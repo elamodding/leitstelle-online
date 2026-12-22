@@ -1,0 +1,66 @@
+# WebSocket-Ereignisse
+
+## Verbindung
+
+- Endpunkt `/ws`, Protokoll STOMP über WebSocket (`wss://` bei TLS).
+- Anmeldung über das Sitzungs-Cookie `LLSESSION`. Ohne Sitzung antwortet der Server mit 401.
+- Nur Verbindungen derselben Herkunft sind erlaubt.
+- Heartbeats alle 15 Sekunden in beide Richtungen.
+- Der Client darf nur abonnieren. `SEND` und Abonnements anderer Ziele werden abgewiesen. Aktionen laufen
+  über die [REST-API](api.md).
+
+## Kanäle
+
+| Ziel | Inhalt |
+|---|---|
+| `/user/queue/state` | eigene Änderungen |
+| `/topic/global` | Meldungen an alle (in Phase 1 nur `maintenance`) |
+
+## Umschlag
+
+```json
+{ "type": "mission.updated", "at": "2026-01-10T12:00:00Z", "data": { } }
+```
+
+`at` ist der Sendezeitpunkt. Nachrichten werden erst nach dem Commit der Änderung gesendet und enthalten den
+dann aktuellen Datensatz.
+
+## Ereignistypen
+
+| `type` | Kanal | `data` |
+|---|---|---|
+| `mission.created` | persönlich | Einsatz (wie im Snapshot) |
+| `mission.updated` | persönlich | Einsatz |
+| `mission.finished` | persönlich | `{ "id": 21, "success": true, "credits": 800 }`; `success: false` = ohne Bearbeitung abgelaufen |
+| `vehicle.status` | persönlich | Fahrzeug ohne Route |
+| `vehicle.route` | persönlich | Fahrzeug mit `route`, `departAt`, `arriveAt` |
+| `building.updated` | persönlich | Gebäude (auch nach dem Neubau) |
+| `radio.message` | persönlich | Funkmeldung |
+| `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
+| `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit) |
+| `maintenance` | `/topic/global` | `{ "enabled": true }` |
+
+Die Objekte sind in [api.md](api.md) beschrieben. `vehicle.status` und `vehicle.route` sind gleich aufgebaut.
+Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spielern dann mit 503.
+
+## Versionsregel
+
+Einsätze und Fahrzeuge tragen `version`. Der Client übernimmt einen Datensatz nur, wenn seine Version nicht
+kleiner als die vorhandene ist. Nach `mission.finished` werden weitere Meldungen zu diesem Einsatz ignoriert.
+Funkmeldungen werden anhand der `id` nur einmal eingetragen. Gebäude, Profil und Credits haben keine
+Version; die zuletzt empfangene Nachricht gilt.
+
+## Reconnect-Ablauf
+
+Umsetzung in `frontend/src/game.ts` und `frontend/src/lib/live.ts`:
+
+1. Beim Start lädt der Client `GET /api/v1/config` und `GET /api/v1/state`, dann öffnet er den WebSocket.
+2. Nach jedem Verbindungsaufbau abonniert er beide Kanäle und puffert eingehende Ereignisse.
+3. Nach 200 ms (der Server registriert Abonnements asynchron) lädt er den Snapshot neu, ersetzt seinen
+   Zustand und wendet danach die gepufferten Ereignisse an.
+4. Bricht die Verbindung ab, fragt er einmal den Snapshot ab. Eine abgelaufene Sitzung führt so zur
+   Anmeldung, Wartung zur Wartungsansicht. Ein neuer Verbindungsversuch folgt alle 2 Sekunden.
+5. Zur Sicherheit lädt er den Snapshot außerdem alle 2 Minuten und wenn der Browser-Tab wieder sichtbar
+   wird.
+
+`serverTime` aus dem Snapshot dient als Zeitbasis für die Fahrzeugbewegung und die Fortschrittsbalken.

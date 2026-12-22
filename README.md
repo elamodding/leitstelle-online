@@ -1,0 +1,143 @@
+# Leitstelle-Live
+
+Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler bauen Wachen auf einer
+echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
+(GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
+
+## Stand: Phase 1 (Version 0.1.0)
+
+### Was geht
+
+- Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), Abmeldung
+- Karte auf Deutschland begrenzt, Ortssuche, Ebenen für Wachen, Einsätze und Fahrzeuge, Vollbild
+- Feuerwache bauen (nur in Deutschland, nahe einer befahrbaren Straße)
+- Fünf Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1) kaufen, Funkrufnamen ändern
+- Einsätze aus fünf Vorlagen im Umkreis der eigenen Wachen
+- Einsatzfenster mit Fahrzeiten, Alarmieren und Rückalarmieren
+- Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 4
+- Abarbeitung, Credits, Kontoauszug, Funkmeldungen
+- Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
+- Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
+- Wartungsmodus, Backups, Installer mit Update und Rollback für Debian 12
+
+### Was bewusst noch fehlt
+
+- E-Mail-Bestätigung, Passwort-Reset und 2FA (ein neues Passwort setzt nur der Betreiber mit
+  `leitstelle-live create-admin`)
+- Chat und Verbünde (das Chat-Panel ist ein Platzhalter)
+- Personal und Lehrgänge (Fahrzeuge rücken immer voll besetzt aus)
+- Rettungsdienst, Polizei, Patienten, Status 5 bis 8
+- Alarmierungsregeln (AAO)
+- Admin-Oberfläche (Spieleinstellungen nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
+- Filter, Sortierung und Suche in der Einsatzliste, Eskalationen, Nachforderungen
+- Verkauf von Fahrzeugen und Gebäuden, Ausbaustufen
+- Impressum, Datenschutzerklärung, Konto-Löschung und Datenexport
+
+Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION.md).
+
+## Repository-Struktur
+
+| Pfad | Inhalt |
+|---|---|
+| `backend/app` | Spiel-Backend (Java 17, Spring Boot), Migrationen, Tests |
+| `backend/routing` | Routing-Dienst (GraphHopper) und OSM-Import |
+| `frontend` | Vue 3, TypeScript, Vite, Leaflet |
+| `installer` | `install.sh`, Vorlagen (Nginx, systemd, Cron), Befehl `leitstelle-live` |
+| `seed` | Startdaten als JSON mit Schemata, Landesgrenze, Spieleinstellungen |
+| `assets/branding` | Logo und Favicon |
+| `docs` | Spezifikation, [Architektur](docs/architektur.md), [API](docs/api.md), [WebSocket](docs/websocket.md) |
+| `.github/workflows` | CI und Release |
+| `build-release.sh` | erzeugt die Installer-Datei |
+
+Installation auf einem Server: [INSTALL.md](INSTALL.md).
+
+## Lokale Entwicklung
+
+Voraussetzungen: JDK 17 oder neuer, Maven, Node.js 22 oder neuer, PostgreSQL 15 mit PostGIS, Redis.
+Alle Befehle gelten ab dem Wurzelverzeichnis des Repositorys.
+
+### 1. Datenbank und Redis
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE leitstelle LOGIN PASSWORD 'dev'"
+sudo -u postgres createdb -O leitstelle leitstelle_live
+sudo -u postgres psql -d leitstelle_live -c "CREATE EXTENSION IF NOT EXISTS postgis"
+redis-server --daemonize yes          # Port 6379, ohne Passwort
+```
+
+### 2. Konfiguration
+
+```bash
+cp .env.example .env                  # DB_PASSWORD und INTERNAL_TOKEN anpassen
+set -a; . ./.env; set +a              # in jedem Terminal, das Java startet
+```
+
+### 3. Bauen und Kartenausschnitt importieren
+
+Für die Entwicklung genügt ein kleiner Ausschnitt von Geofabrik, zum Beispiel Bremen. Gebaut werden kann
+dann nur dort, wo der Ausschnitt Straßen enthält.
+
+```bash
+(cd backend && mvn -DskipTests package)
+mkdir -p routing-data
+curl -L -o routing-data/bremen.osm.pbf https://download.geofabrik.de/europe/germany/bremen-latest.osm.pbf
+java -jar backend/routing/target/leitstelle-live-routing.jar \
+  --import routing-data/bremen.osm.pbf routing-data/graph routing-data/geodata.tsv.gz
+java -jar backend/app/target/leitstelle-live.jar --import-geodata --file=routing-data/geodata.tsv.gz
+```
+
+Der letzte Befehl legt auch das Datenbankschema an (Flyway) und liefert Ortssuche und Einsatzadressen.
+
+### 4. Starten
+
+```bash
+java -jar backend/routing/target/leitstelle-live-routing.jar   # Terminal 1, Port 8990
+java -jar backend/app/target/leitstelle-live.jar               # Terminal 2, Port 8080
+cd frontend && npm ci && npm run dev                           # Terminal 3
+```
+
+Vite zeigt die Adresse an (üblicherweise `http://localhost:5173`) und leitet `/api`, `/ws` und `/tiles`
+weiter. Kacheln kommen in der Entwicklung direkt von OpenStreetMap.
+
+## Tests
+
+Die Backend-Tests brauchen eine eigene Datenbank und Redis. Routing wird in den Integrationstests ersetzt.
+
+```bash
+sudo -u postgres createdb -O leitstelle leitstelle_test
+sudo -u postgres psql -d leitstelle_test -c "CREATE EXTENSION IF NOT EXISTS postgis"
+redis-server --port 6390 --daemonize yes
+(cd backend && mvn package)
+(cd frontend && npm ci && npm run lint && npm test && npm run typecheck)
+```
+
+Vorgaben aus `backend/app/src/test/resources/application-test.yml`, per Umgebungsvariable änderbar:
+
+| Variable | Vorgabe |
+|---|---|
+| `DB_URL` | `jdbc:postgresql://127.0.0.1:5432/leitstelle_test` |
+| `DB_USER` | `leitstelle` |
+| `DB_PASSWORD` | `dev` |
+| `REDIS_PORT` | `6390` |
+| `REDIS_TEST_DB` | `5` |
+
+Achtung: Die Tests in einer Shell starten, in der `.env` **nicht** geladen ist. Sonst überschreiben `DB_URL`
+und `REDIS_PORT` die Testvorgaben, und die Tests schreiben in die Entwicklungsdatenbank.
+
+## Release bauen
+
+```bash
+./build-release.sh               # mit Tests (Testdatenbank und Redis nötig)
+./build-release.sh --skip-tests
+```
+
+Die Version steht in der Datei `VERSION`. Ergebnis: `dist/leitstelle-live-installer-<version>.run` mit
+`.sha256`-Datei. Ein Tag `v<version>` lässt GitHub Actions dieselbe Datei als Release-Asset anlegen.
+
+## Lizenzen und Daten
+
+- Karten-, Straßen- und Adressdaten: © OpenStreetMap-Mitwirkende, ODbL
+  (https://www.openstreetmap.org/copyright)
+- Landesgrenze (`seed/geo/germany.geojson`): aus geo-maps, Datenquelle OpenStreetMap, ODbL
+- Schriften Exo 2 und Inter: SIL Open Font License (OFL), lokal ausgeliefert
+- GraphHopper: Apache License 2.0

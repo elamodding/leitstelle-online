@@ -1,0 +1,283 @@
+# Installation von Leitstelle-Live
+
+## Voraussetzungen
+
+- Debian 12 (bookworm), Root-Zugang per SSH
+- Für ganz Deutschland: mindestens 16 GB RAM und 40 GB freier Speicher unter `/var/lib`.
+  Kleinere Server verwenden mit `--osm-url` ein einzelnes Bundesland.
+- Ports 80 und 443 frei (oder von Nginx belegt)
+- Ausgehende Verbindungen ins Internet (Paketquellen, download.geofabrik.de, tile.openstreetmap.org,
+  Let's Encrypt)
+- Für TLS: eine Domain, deren DNS-Eintrag auf den Server zeigt, Port 80 von außen erreichbar
+- Java 17; fehlt es, installiert der Installer `openjdk-17-jre-headless`
+
+Die Installer-Datei stammt aus einem GitHub-Release oder aus `./build-release.sh` (Ordner `dist/`).
+
+## Hochladen und installieren
+
+Der erste Import der Routing-Daten dauert für ganz Deutschland etwa 30 bis 90 Minuten. Starte die
+Installation deshalb in `tmux` oder `screen` (`apt-get install -y tmux`, dann `tmux`), damit ein
+Verbindungsabbruch sie nicht beendet.
+
+```bash
+# Auf meinem PC:
+scp leitstelle-live-installer-0.1.0.run root@MEIN-SERVER:/root/
+
+# Auf dem Server – der eine Befehl:
+sudo bash /root/leitstelle-live-installer-0.1.0.run
+```
+
+Nicht-interaktiv, für Updates und Automatisierung:
+
+```bash
+sudo bash leitstelle-live-installer-0.1.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+```
+
+Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
+
+Im nicht-interaktiven Modus kommt das Admin-Passwort aus `ADMIN_PASSWORD`
+(`sudo ADMIN_PASSWORD='...' bash ... --non-interactive`). Ohne diese Variable wird eines erzeugt und in
+`/root/leitstelle-live-admin.txt` abgelegt. Ohne `--domain` läuft das Spiel unverschlüsselt über die IP;
+Passwörter werden dann im Klartext übertragen.
+
+## Was der Installer macht
+
+1. System prüfen (Debian 12, Ports, RAM und Speicher)
+2. Einstellungen abfragen (Domain, E-Mail, Admin-Konto)
+3. Pakete installieren: PostgreSQL 15 mit PostGIS, Redis, Nginx, Certbot, ufw und weitere
+4. Systembenutzer `leitstelle` und Verzeichnisse anlegen
+5. Zufällige Passwörter erzeugen und in `/etc/leitstelle-live/.env` ablegen
+6. Datenbank `leitstelle_live` anlegen
+7. Redis nur lokal und mit Passwort einrichten
+8. Programm nach `/opt/leitstelle-live/releases/<version>` kopieren
+9. systemd-Dienste `leitstelle-live` und `leitstelle-live-routing` anlegen
+10. Nginx einrichten (Frontend, `/api`, `/ws`, Kachel-Cache `/tiles/`)
+11. TLS-Zertifikat holen (nur mit Domain)
+12. Firewall: alle erkannten SSH-Ports, 80 und 443 freigeben. War ufw noch nicht aktiv, werden weitere
+    öffentliche Dienste angezeigt und auf Wunsch offen gelassen (nicht-interaktiv: immer offen gelassen).
+13. OSM-Daten laden, Prüfsumme kontrollieren, Routing-Graph und Ortsdaten importieren
+14. Admin-Konto mit Rolle `OWNER` anlegen
+15. Tägliches Backup und Logrotation einrichten
+16. Dienste starten
+17. Gesundheitsprüfung (API, Frontend, WebSocket, Migrationen; bei ganz Deutschland auch eine Testroute)
+
+Schlägt ein Schritt fehl, behebe die Ursache und starte denselben Befehl erneut. Vorhandene Passwörter,
+Daten und der Routing-Graph bleiben erhalten.
+
+## Optionen
+
+| Option | Wirkung |
+|---|---|
+| (keine) | Neuinstallation mit Abfragen oder Update einer vorhandenen Installation |
+| `--update` | vorhandene Installation aktualisieren |
+| `--repair` | Dienste, Nginx, TLS und Rechte neu einrichten |
+| `--rebuild-routing` | OSM-Daten neu laden und Routing-Graph neu berechnen |
+| `--backup-now` | sofortiges Backup |
+| `--uninstall` | Programm entfernen, Datenbank und Konfiguration bleiben erhalten |
+| `--purge` | zusammen mit `--uninstall`: auch Datenbank, Konfiguration, Routing-Daten und Backups löschen |
+| `--yes` | Sicherheitsabfrage beim Entfernen überspringen |
+| `--domain NAME` | Domain oder `keine` für Betrieb über die IP ohne TLS |
+| `--email ADRESSE` | E-Mail-Adresse für Let's Encrypt |
+| `--admin-user NAME` | Name des ersten Admin-Kontos (3 bis 24 Zeichen) |
+| `--admin-email ADRESSE` | E-Mail-Adresse des Admin-Kontos (Standard: Wert von `--email`) |
+| `--osm-url URL` | anderer Geofabrik-Ausschnitt, z. B. ein Bundesland |
+| `--non-interactive` | keine Abfragen |
+| `--help` | Hilfe |
+
+Die Domain später ändern: `--repair --domain neu.example.de --email admin@example.de`.
+
+## Update und Rollback
+
+Die neue Installer-Datei ausführen, entweder direkt oder über den Verwaltungsbefehl:
+
+```bash
+sudo bash leitstelle-live-installer-<version>.run
+sudo leitstelle-live update /root/leitstelle-live-installer-<version>.run
+```
+
+Ablauf: Datenbank sichern, neue Version nach `releases/` kopieren, Symlink `current` umstellen,
+systemd-Units und Nginx-Einbindung erneuern, bei geändertem Routing-Format den Graphen neu berechnen
+(das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung.
+
+Schlägt etwas davon fehl, wird die vorige Version wieder aktiviert. Die Datenbank wird nur dann aus dem
+Backup zurückgespielt, wenn die neue Version das Schema geändert hat. Auch Units, Nginx-Einbindung,
+Routing-Graph und der Befehl `leitstelle-live` kommen auf den vorigen Stand. Die drei neuesten Versionen bleiben liegen.
+
+### Neueste Version von GitHub
+
+```bash
+sudo leitstelle-live update --latest
+```
+
+Ist das Repository privat, braucht der Befehl ein GitHub-Token mit Lesezugriff:
+
+```bash
+read -rs GITHUB_TOKEN
+sudo GITHUB_TOKEN="$GITHUB_TOKEN" leitstelle-live update --latest
+```
+
+## Verwaltungsbefehle
+
+```bash
+leitstelle-live status                 # Version, Dienste, Online-Spieler, überfällige Jobs
+leitstelle-live logs [-f]              # Backend-Logs
+leitstelle-live restart                # Backend und Routing neu starten
+leitstelle-live backup                 # sofortiges Backup
+leitstelle-live restore <datei>        # Datenbank wiederherstellen
+leitstelle-live create-admin           # Admin-Konto anlegen oder Passwort eines Kontos neu setzen
+leitstelle-live maintenance on|off     # Wartungsmodus
+leitstelle-live update <installer.run> # Update aus Datei
+leitstelle-live update --latest        # Update vom GitHub-Release
+```
+
+Außer `help` brauchen alle Befehle Root-Rechte. `create-admin` setzt für ein vorhandenes Konto (gleicher
+Name und gleiche E-Mail-Adresse) Rolle und Passwort neu.
+
+Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist gesperrt, Teammitglieder
+(jede Rolle außer `PLAYER`) bleiben im Spiel.
+
+### Spieleinstellungen
+
+Bis zur Admin-Oberfläche werden Einstellungen in der Datenbank geändert; sie gelten nach wenigen Sekunden.
+
+```bash
+sudo -u postgres psql -d leitstelle_live -c "SELECT * FROM game_settings ORDER BY key"
+sudo -u postgres psql -d leitstelle_live -c \
+  "UPDATE game_settings SET value_json = 'false' WHERE key = 'system.registrationOpen'"
+```
+
+Die Vorgaben stehen in `seed/settings.json`. Updates überschreiben geänderte Werte nicht.
+
+## Backup und Wiederherstellung
+
+Täglich um 04:17 Uhr (Serverzeit) entstehen in `/var/backups/leitstelle-live/`:
+
+- `db-<zeit>.dump` (Datenbank, `pg_dump -Fc`)
+- `config-<zeit>.tar.gz` (`/etc/leitstelle-live`, enthält Passwörter)
+
+Backups, die älter als 14 Tage sind, werden gelöscht. Sie liegen nur auf diesem Server; kopiere sie
+regelmäßig an einen zweiten Ort.
+
+```bash
+sudo leitstelle-live backup
+sudo leitstelle-live restore /var/backups/leitstelle-live/db-<zeit>.dump
+```
+
+`restore` fragt nach, sichert den aktuellen Stand und spielt das Backup zuerst in eine neue Datenbank ein.
+Erst nach Erfolg wird getauscht. Die Konfiguration wird nicht automatisch wiederhergestellt:
+
+```bash
+sudo tar -C /etc -xzf /var/backups/leitstelle-live/config-<zeit>.tar.gz
+```
+
+## Wichtige Pfade
+
+| Pfad | Inhalt |
+|---|---|
+| `/opt/leitstelle-live/current` | aktive Version (Symlink nach `releases/`) |
+| `/etc/leitstelle-live/.env` | Passwörter, Token, Heap-Größen (`APP_HEAP`, `ROUTING_HEAP`) |
+| `/etc/leitstelle-live/installer.conf` | Domain, E-Mail, OSM-URL |
+| `/var/lib/leitstelle-live/routing` | Routing-Graph |
+| `/var/log/leitstelle-live` | `install.log`, `backup.log` |
+| `/var/backups/leitstelle-live` | Backups |
+| `/etc/nginx/sites-available/leitstelle-live` | Nginx-Site (inklusive TLS-Ergänzungen von Certbot) |
+| `/etc/nginx/leitstelle-live/app.conf` | Nginx-Einbindung, wird bei Updates überschrieben |
+| `/var/cache/nginx/leitstelle-tiles` | Kachel-Cache (höchstens 8 GB) |
+| `/usr/local/bin/leitstelle-live` | Verwaltungsbefehl |
+
+Die Logs der Dienste stehen im Journal: `journalctl -u leitstelle-live` und
+`journalctl -u leitstelle-live-routing`.
+
+## Kartenkacheln
+
+Die Kacheln kommen über den eigenen Nginx-Cache von tile.openstreetmap.org. Dieser Server hat
+Nutzungsregeln: https://operations.osmfoundation.org/policies/tiles/. Bei vielen Spielern trage einen
+eigenen Kachelanbieter in `installer/templates/nginx-app.conf` ein (Block `location ~ ^/tiles/`), passe
+gegebenenfalls die Quellenangabe in `frontend/src/components/MapPanel.vue` an und baue eine neue
+Installer-Datei. Änderungen direkt an `/etc/nginx/leitstelle-live/app.conf` gehen beim nächsten Update
+verloren.
+
+## Fehlerbehebung
+
+Zuerst: `leitstelle-live status`, `leitstelle-live logs`, `/var/log/leitstelle-live/install.log`.
+
+### Port 80 oder 443 ist belegt
+
+```bash
+ss -ltnp '( sport = :80 or sport = :443 )'
+systemctl disable --now <dienst>      # z. B. apache2
+```
+
+Danach den Installer erneut starten.
+
+### Zertifikat fehlgeschlagen
+
+Die Installation läuft weiter, aber ohne TLS. Prüfe, ob der DNS-Eintrag der Domain (A und gegebenenfalls
+AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der Firewall des Anbieters).
+Dann:
+
+```bash
+sudo bash leitstelle-live-installer-0.1.0.run --repair
+```
+
+### Zu wenig RAM beim Routing-Import
+
+Verwende ein Bundesland. Während der Erstinstallation:
+
+```bash
+sudo bash leitstelle-live-installer-0.1.0.run \
+  --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
+```
+
+Bei einer bestehenden Installation zusätzlich `--rebuild-routing` angeben. Gebaut werden kann dann nur im
+gewählten Gebiet. Die URL wird nach Erfolg gespeichert. Bricht `--rebuild-routing` ab, läuft das Spiel mit
+dem alten Graphen weiter.
+
+### Download abgebrochen
+
+Denselben Befehl erneut ausführen. Der Download wird fortgesetzt. Passt die Prüfsumme nicht (Geofabrik hat
+inzwischen einen neuen Stand veröffentlicht), lädt der Installer einmal neu.
+
+### Backend startet nicht
+
+```bash
+leitstelle-live logs
+journalctl -u leitstelle-live-routing -n 100 --no-pager
+curl -s http://127.0.0.1:8080/api/health
+systemctl status postgresql redis-server
+```
+
+`/api/health` zeigt, ob Datenbank, Redis oder Routing fehlen. Direkt nach dem Start lädt der Routing-Dienst
+erst den Graphen. Bei Speichermangel `APP_HEAP` oder `ROUTING_HEAP` in `/etc/leitstelle-live/.env` anpassen
+und `leitstelle-live restart` ausführen.
+
+### Karte ohne Kacheln
+
+```bash
+curl -sI http://127.0.0.1/tiles/6/33/21.png -H 'Host: spiel.example.de'   # ohne TLS
+curl -sI https://tile.openstreetmap.org/6/33/21.png -A 'Leitstelle-Live'
+tail -n 50 /var/log/nginx/error.log
+```
+
+Mit TLS: `curl -sI --resolve spiel.example.de:443:127.0.0.1 https://spiel.example.de/tiles/6/33/21.png`.
+Ursachen sind meist fehlende ausgehende Verbindungen, geänderte DNS-Server (dann `--repair`) oder eine
+Sperre durch den Kachelanbieter.
+
+### Firewall
+
+```bash
+ufw status verbose
+ufw allow 443/tcp
+```
+
+Der Installer gibt SSH, 80 und 443 frei. Hat der Anbieter eine eigene Firewall, müssen 80 und 443 auch dort
+offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
+
+## Entfernen
+
+```bash
+sudo bash leitstelle-live-installer-0.1.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.1.0.run --uninstall --purge    # alles löschen
+```
+
+Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

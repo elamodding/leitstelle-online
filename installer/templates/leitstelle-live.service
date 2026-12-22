@@ -1,0 +1,28 @@
+[Unit]
+Description=Leitstelle-Live Spiel-Backend
+After=network-online.target postgresql.service redis-server.service leitstelle-live-routing.service
+Wants=network-online.target leitstelle-live-routing.service
+
+[Service]
+User=leitstelle
+Group=leitstelle
+EnvironmentFile=/etc/leitstelle-live/.env
+WorkingDirectory=/var/lib/leitstelle-live
+ExecStart=/usr/bin/java -Xms512m -Xmx${APP_HEAP} -Dfile.encoding=UTF-8 -jar /opt/leitstelle-live/current/app/leitstelle-live.jar
+# 143 = reguläres Ende nach SIGTERM
+SuccessExitStatus=143
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/leitstelle-live /var/log/leitstelle-live
+
+[Install]
+WantedBy=multi-user.target

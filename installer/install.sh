@@ -1,0 +1,745 @@
+#!/usr/bin/env bash
+# Installer für Leitstelle-Live. Läuft aus dem entpackten Paket heraus (siehe run-header.sh).
+# Jeder Schritt ist wiederholbar: Vorhandene Passwörter, Daten und der Routing-Graph bleiben erhalten.
+set -Eeuo pipefail
+
+PACKAGE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+TEMPLATES="$PACKAGE/installer/templates"
+TOOL="$PACKAGE/installer/bin/leitstelle-live"
+VERSION=$(cat "$PACKAGE/release/VERSION")
+
+OPT=/opt/leitstelle-live
+ETC=/etc/leitstelle-live
+DATA=/var/lib/leitstelle-live
+LOGS=/var/log/leitstelle-live
+ROUTING="$DATA/routing"
+ENV_FILE="$ETC/.env"
+CONF_FILE="$ETC/installer.conf"
+DONE_MARK="$ETC/installed"
+SITE=/etc/nginx/sites-available/leitstelle-live
+DB=leitstelle_live
+SERVICES=(leitstelle-live-routing leitstelle-live)
+GERMANY_URL=https://download.geofabrik.de/europe/germany-latest.osm.pbf
+
+MODE=auto
+INTERACTIVE=true
+PURGE=false
+ASSUME_YES=false
+DOMAIN=
+LE_EMAIL=
+ADMIN_USER=
+ADMIN_EMAIL=
+ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+OSM_URL=
+WARNINGS=()
+STEP=0
+TOTAL=0
+
+# ---------------------------------------------------------------- Ausgabe
+if [[ -t 1 ]]; then RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BOLD=$'\e[1m' OFF=$'\e[0m'
+else RED='' GREEN='' YELLOW='' BOLD='' OFF=''; fi
+step() { STEP=$((STEP + 1)); echo; echo "${BOLD}[$STEP/$TOTAL] $*${OFF}"; }
+ok() { echo "  ${GREEN}✓${OFF} $*"; }
+info() { echo "  $*"; }
+warn() { echo "  ${YELLOW}! $*${OFF}"; WARNINGS+=("$*"); }
+die() { trap - ERR; echo "${RED}FEHLER: $*${OFF}" >&2; exit 1; }
+on_error() {
+  echo "${RED}FEHLER in Zeile $1: $2${OFF}" >&2
+  echo "Vollständiges Protokoll: $LOGS/install.log. Nach der Behebung kannst du denselben Befehl erneut ausführen." >&2
+}
+
+usage() {
+  cat <<HILFE
+Leitstelle-Live $VERSION – Installer
+
+Aufruf: sudo bash leitstelle-live-installer-$VERSION.run [Optionen]
+
+Ohne Optionen: Neuinstallation mit Abfragen oder Update einer vorhandenen Installation.
+
+Modus:
+  --update            vorhandene Installation aktualisieren
+  --repair            Dienste, Nginx, TLS und Rechte neu einrichten
+  --rebuild-routing   OSM-Daten neu laden und Routing-Graph neu berechnen
+  --backup-now        sofortiges Backup
+  --uninstall         Programm entfernen, Datenbank und Konfiguration bleiben erhalten
+      --purge         zusätzlich Datenbank, Konfiguration, Routing-Daten und Backups löschen
+      --yes           Sicherheitsabfrage überspringen
+  --help              diese Hilfe
+
+Einstellungen:
+  --domain NAME       Domain des Spiels oder „keine“ für Betrieb über die IP ohne TLS
+  --email ADRESSE     E-Mail-Adresse für Let's Encrypt
+  --admin-user NAME   Name des ersten Admin-Kontos
+  --admin-email ADR   E-Mail-Adresse des Admin-Kontos (Standard: Wert von --email)
+  --osm-url URL       anderer Geofabrik-Ausschnitt, z. B. ein Bundesland für kleine Server
+  --non-interactive   keine Abfragen. Das Admin-Passwort kommt aus der Umgebungsvariable
+                      ADMIN_PASSWORD oder wird erzeugt und in /root/leitstelle-live-admin.txt abgelegt.
+HILFE
+}
+
+parse_args() {
+  local need_value='--domain --email --admin-user --admin-email --osm-url'
+  while (($#)); do
+    if [[ " $need_value " == *" $1 "* && ($# -lt 2 || ${2:-} == --*) ]]; then die "Für $1 fehlt ein Wert."; fi
+    case $1 in
+      --update) MODE=update ;;
+      --repair) MODE=repair ;;
+      --rebuild-routing) MODE=routing ;;
+      --backup-now) MODE=backup ;;
+      --uninstall) MODE=uninstall ;;
+      --purge) PURGE=true ;;
+      --yes) ASSUME_YES=true ;;
+      --non-interactive) INTERACTIVE=false ;;
+      --domain) DOMAIN=$2; shift ;;
+      --email) LE_EMAIL=$2; shift ;;
+      --admin-user) ADMIN_USER=$2; shift ;;
+      --admin-email) ADMIN_EMAIL=$2; shift ;;
+      --osm-url) OSM_URL=$2; shift ;;
+      --help | -h) usage; exit 0 ;;
+      *) die "Unbekannte Option: $1 (Hilfe: --help)" ;;
+    esac
+    shift
+  done
+}
+
+# ---------------------------------------------------------------- Hilfsfunktionen
+as_postgres() { (cd / && runuser -u postgres -- "$@"); }
+sql() { as_postgres psql -v ON_ERROR_STOP=1 -qAt "$@"; }
+random_secret() { openssl rand -hex 24; }
+env_value() { if [[ -f $ENV_FILE ]]; then sed -n "s/^$1=//p" "$ENV_FILE"; fi; }
+
+# Setzt einen Wert in .env. Ohne „force“ bleibt ein vorhandener Wert unverändert.
+set_env() {
+  local key=$1 value=$2 force=${3:-}
+  if grep -q "^$key=" "$ENV_FILE"; then
+    [[ $force == force ]] && sed -i "s|^$key=.*|$key=$value|" "$ENV_FILE"
+  else
+    echo "$key=$value" >> "$ENV_FILE"
+  fi
+  return 0
+}
+
+save_conf() {
+  printf 'DOMAIN=%q\nLE_EMAIL=%q\nOSM_URL=%q\n' "$DOMAIN" "$LE_EMAIL" "$OSM_URL" > "$CONF_FILE"
+}
+
+# Gespeicherte Angaben laden, Werte von der Kommandozeile haben Vorrang.
+load_conf() {
+  [[ -f $CONF_FILE ]] || return 0
+  local domain=$DOMAIN email=$LE_EMAIL url=$OSM_URL
+  # shellcheck source=/dev/null
+  . "$CONF_FILE"
+  DOMAIN=${domain:-$DOMAIN} LE_EMAIL=${email:-$LE_EMAIL} OSM_URL=${url:-$OSM_URL}
+}
+
+ram_gb() { awk '/MemTotal/ {printf "%d", ($2 + 524288) / 1048576}' /proc/meminfo; }
+has_ipv6() { [[ -s /proc/net/if_inet6 ]]; }
+has_domain() { [[ -n $DOMAIN && $DOMAIN != keine ]]; }
+has_tls() { has_domain && [[ -f /etc/letsencrypt/live/$DOMAIN/fullchain.pem ]]; }
+server_ip() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1; }
+base_url() {
+  if has_tls && grep -qs ssl_certificate "$SITE"; then echo "https://$DOMAIN"; elif has_domain; then echo "http://$DOMAIN"; else echo "http://$(server_ip)"; fi
+}
+
+# ---------------------------------------------------------------- Installationsschritte
+check_system() {
+  step "System prüfen"
+  local os_id os_version os_name
+  # In einer Subshell, weil die Datei auch eine Variable VERSION setzt.
+  # shellcheck source=/dev/null
+  IFS='|' read -r os_id os_version os_name < <(. /etc/os-release && echo "$ID|${VERSION_ID:-}|$PRETTY_NAME")
+  [[ $os_id == debian && $os_version == 12 ]] || die "Dieser Installer unterstützt Debian 12. Gefunden: $os_name."
+  ok "$os_name"
+
+  local port owner
+  for port in 80 443; do
+    owner=$(ss -ltnpH "sport = :$port" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | head -1)
+    [[ -z $owner || $owner == nginx ]] || die "Port $port ist durch „$owner“ belegt. Bitte beende den Dienst zuerst."
+  done
+  ok "Ports 80 und 443 sind verfügbar"
+
+  local ram disk
+  ram=$(ram_gb)
+  disk=$(df --output=avail -BG /var/lib | tail -1 | tr -dc 0-9)
+  if [[ $OSM_URL == "$GERMANY_URL" && ! -f $ROUTING/format ]]; then
+    ((ram >= 15)) || die "Für die Routing-Daten ganz Deutschlands sind mindestens 16 GB RAM nötig, vorhanden: $ram GB. Mit --osm-url kannst du ein einzelnes Bundesland verwenden."
+    ((disk >= 40)) || die "Für die Routing-Daten sind mindestens 40 GB freier Speicher nötig, vorhanden: $disk GB."
+  fi
+  ok "$ram GB RAM, $disk GB freier Speicher"
+}
+
+ask_settings() {
+  step "Einstellungen"
+  if $INTERACTIVE; then
+    [[ -t 0 ]] || die "Keine Eingabe möglich. Bitte im Terminal starten oder --non-interactive verwenden."
+    [[ -n $DOMAIN ]] || read -rp "  Domain (z. B. spiel.example.de, leer = nur über IP ohne TLS): " DOMAIN
+    DOMAIN=${DOMAIN:-keine}
+    if has_domain && [[ -z $LE_EMAIL ]]; then read -rp "  E-Mail-Adresse für Let's Encrypt: " LE_EMAIL; fi
+    [[ -n $ADMIN_USER ]] || read -rp "  Admin-Benutzername: " ADMIN_USER
+    [[ -n $ADMIN_EMAIL ]] || read -rp "  Admin-E-Mail-Adresse${LE_EMAIL:+ [$LE_EMAIL]}: " ADMIN_EMAIL
+    local repeat
+    while [[ -z $ADMIN_PASSWORD ]]; do
+      read -rsp "  Admin-Passwort (mindestens 10 Zeichen): " ADMIN_PASSWORD; echo
+      read -rsp "  Passwort wiederholen: " repeat; echo
+      if [[ $ADMIN_PASSWORD != "$repeat" ]]; then info "Die Passwörter stimmen nicht überein."; ADMIN_PASSWORD=
+      elif ((${#ADMIN_PASSWORD} < 10)); then info "Das Passwort ist zu kurz."; ADMIN_PASSWORD=; fi
+    done
+  else
+    DOMAIN=${DOMAIN:-keine}
+    if [[ -z $ADMIN_PASSWORD ]]; then
+      ADMIN_PASSWORD=$(openssl rand -base64 18)
+      (umask 077; printf 'Benutzer: %s\nPasswort: %s\n' "$ADMIN_USER" "$ADMIN_PASSWORD" > /root/leitstelle-live-admin.txt)
+      info "Erzeugtes Admin-Passwort liegt in /root/leitstelle-live-admin.txt"
+    fi
+  fi
+  ADMIN_EMAIL=${ADMIN_EMAIL:-$LE_EMAIL}
+  if has_domain; then
+    [[ $DOMAIN =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$ ]] || die "Ungültige Domain: $DOMAIN"
+    [[ $LE_EMAIL == *@*.* ]] || die "Für TLS wird eine gültige E-Mail-Adresse benötigt (--email)."
+  fi
+  [[ $ADMIN_USER =~ ^[[:alnum:]_.-]{3,24}$ ]] || die "Der Admin-Name braucht 3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich (--admin-user)."
+  [[ $ADMIN_EMAIL == *@*.* ]] || die "Bitte gib eine gültige Admin-E-Mail-Adresse an (--admin-email)."
+  ((${#ADMIN_PASSWORD} >= 10)) || die "Das Admin-Passwort braucht mindestens 10 Zeichen."
+  ok "Angaben vollständig"
+}
+
+install_packages() {
+  step "Pakete installieren"
+  export DEBIAN_FRONTEND=noninteractive
+  local packages=(postgresql-15 postgresql-15-postgis-3 redis-server nginx certbot python3-certbot-nginx ufw curl
+    openssl ca-certificates cron logrotate iproute2 python3)
+  local major
+  major=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p' | head -1 || true)
+  if [[ ! -x /usr/bin/java ]] || ((${major:-0} < 17)); then packages+=(openjdk-17-jre-headless); fi
+  apt-get update -q
+  apt-get install -y -q --no-install-recommends "${packages[@]}"
+  systemctl enable -q --now postgresql redis-server cron
+  # Nginx startet erst in setup_nginx: Die Beispielseite von Debian verhindert den Start auf Servern ohne IPv6.
+  systemctl enable -q nginx
+  ok "Alle Pakete vorhanden"
+}
+
+prepare_directories() {
+  step "Systembenutzer und Verzeichnisse"
+  id leitstelle &>/dev/null || useradd --system --home-dir "$DATA" --no-create-home --shell /usr/sbin/nologin leitstelle
+  install -d -m 755 "$OPT" "$OPT/releases"
+  install -d -m 700 "$ETC" /var/backups/leitstelle-live
+  install -d -m 750 -o leitstelle -g leitstelle "$DATA" "$ROUTING"
+  install -d -m 750 "$LOGS"
+  ok "Benutzer „leitstelle“ und Verzeichnisse angelegt"
+}
+
+prepare_secrets() {
+  step "Zugangsdaten und Konfiguration"
+  local ram app_heap=1g routing_heap=2g
+  ram=$(ram_gb)
+  if ((ram >= 15)); then app_heap=4g routing_heap=6g; elif ((ram >= 8)); then app_heap=2g routing_heap=3g; fi
+  [[ -f $ENV_FILE ]] || install -m 600 /dev/null "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  set_env DB_URL "jdbc:postgresql://127.0.0.1:5432/$DB"
+  set_env DB_USER leitstelle
+  set_env DB_PASSWORD "$(random_secret)"
+  # Läuft Redis hier schon mit Passwort, wird es übernommen, damit andere Programme weiter funktionieren.
+  local existing
+  existing=$(sed -n 's/^requirepass  *//p' /etc/redis/redis.conf | tail -1 | tr -d '"')
+  set_env REDIS_PASSWORD "${existing:-$(random_secret)}"
+  set_env INTERNAL_TOKEN "$(random_secret)"
+  set_env ROUTING_GRAPH_DIR "$ROUTING/graph"
+  set_env COOKIE_SECURE false
+  set_env APP_HEAP "$app_heap"
+  set_env ROUTING_HEAP "$routing_heap"
+  save_conf
+  ok "Konfiguration in $ENV_FILE (nur für root lesbar)"
+}
+
+setup_database() {
+  step "Datenbank einrichten"
+  local password
+  password=$(env_value DB_PASSWORD)
+  # Über stdin, damit das Passwort nicht in der Prozessliste erscheint.
+  if [[ -z $(sql -c "SELECT 1 FROM pg_roles WHERE rolname = 'leitstelle'") ]]; then
+    sql <<< "CREATE ROLE leitstelle LOGIN PASSWORD '$password'"
+  else
+    sql <<< "ALTER ROLE leitstelle PASSWORD '$password'"
+  fi
+  if [[ -z $(sql -c "SELECT 1 FROM pg_database WHERE datname = '$DB'") ]]; then
+    as_postgres createdb -O leitstelle -E UTF8 -T template0 --locale=C.UTF-8 "$DB"
+  fi
+  sql -d "$DB" -c 'SET client_min_messages = warning; CREATE EXTENSION IF NOT EXISTS postgis' >/dev/null
+  ok "PostgreSQL-Datenbank „$DB“ mit PostGIS"
+}
+
+setup_redis() {
+  step "Redis einrichten"
+  local conf=/etc/redis/leitstelle-live.conf
+  if ! grep -q '^requirepass ' /etc/redis/redis.conf; then
+    printf '# Von Leitstelle-Live verwaltet\nbind 127.0.0.1 -::1\nrequirepass %s\n' "$(env_value REDIS_PASSWORD)" > "$conf"
+    chown redis:redis "$conf"
+    chmod 640 "$conf"
+    grep -qxF "include $conf" /etc/redis/redis.conf || printf '\ninclude %s\n' "$conf" >> /etc/redis/redis.conf
+    systemctl restart redis-server
+  fi
+  REDISCLI_AUTH=$(env_value REDIS_PASSWORD) redis-cli -h 127.0.0.1 ping | grep -q PONG || die "Redis antwortet nicht."
+  ok "Redis läuft nur lokal und mit Passwort"
+}
+
+# Kopiert die neue Version nach releases/ und stellt den Symlink um.
+install_release() {
+  step "Version $VERSION installieren"
+  local target="$OPT/releases/$VERSION"
+  if [[ $(readlink -f "$OPT/current" || true) == "$target" ]]; then target="$target-$(date +%s)"; fi
+  rm -rf "$target"
+  cp -r "$PACKAGE/release" "$target"
+  chown -R root:root "$target"
+  chmod -R u=rwX,go=rX "$target"
+  activate_release "$target"
+  install -m 755 "$TOOL" /usr/local/bin/leitstelle-live
+  ok "Aktiv: $target"
+}
+
+activate_release() {
+  ln -sfn "$1" "$OPT/current.neu"
+  mv -T "$OPT/current.neu" "$OPT/current"
+}
+
+setup_units() {
+  step "systemd-Dienste einrichten"
+  install -m 644 "$TEMPLATES"/leitstelle-live{,-routing}.service /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable -q "${SERVICES[@]}"
+  ok "Dienste angelegt und aktiviert"
+}
+
+write_nginx_app() {
+  local resolvers
+  resolvers=$(awk '/^nameserver/ {print ($2 ~ /:/) ? "[" $2 "]" : $2}' /etc/resolv.conf | grep -v '%' | head -3 | paste -sd' ')
+  install -d /etc/nginx/leitstelle-live /var/cache/nginx
+  install -d -m 700 -o www-data -g root /var/cache/nginx/leitstelle-tiles
+  install -m 644 "$TEMPLATES/nginx-http.conf" /etc/nginx/conf.d/leitstelle-live.conf
+  install -m 644 "$TEMPLATES/nginx-proxy.conf" /etc/nginx/leitstelle-live/proxy.conf
+  sed -e "s|@RESOLVER@|${resolvers:-1.1.1.1}|" -e "s|@VERSION@|$VERSION|" -e "s|@BASE_URL@|$(base_url)|g" \
+    "$TEMPLATES/nginx-app.conf" > /etc/nginx/leitstelle-live/app.conf
+}
+
+setup_nginx() {
+  step "Nginx einrichten"
+  local name=$DOMAIN default=''
+  if ! has_domain; then
+    name=_
+    default=' default_server'
+  fi
+  # Die mitgelieferte Beispielseite beansprucht ebenfalls default_server und braucht IPv6.
+  if [[ -L /etc/nginx/sites-enabled/default ]] && { ! has_domain || ! has_ipv6; }; then
+    rm /etc/nginx/sites-enabled/default
+  fi
+  write_nginx_app
+  ln -sfn "$SITE" /etc/nginx/sites-enabled/leitstelle-live
+  # Eine funktionierende Datei bleibt stehen, weil certbot darin TLS eingetragen hat.
+  if ! grep -qsF "server_name $name;" "$SITE" || ! nginx -t 2>/dev/null; then
+    sed -e "s|@SERVER_NAME@|$name|" -e "s|@DEFAULT@|$default|" "$TEMPLATES/nginx-site.conf" > "$SITE"
+    has_ipv6 || sed -i '/listen \[::\]/d' "$SITE"
+  fi
+  nginx -t 2>&1 | sed 's/^/  /'
+  systemctl reload-or-restart nginx
+  ok "Webserver ausgeliefert unter $(base_url)"
+}
+
+setup_tls() {
+  step "TLS-Zertifikat"
+  if ! has_domain; then
+    set_env COOKIE_SECURE false force
+    warn "Ohne Domain läuft das Spiel unverschlüsselt über HTTP. Passwörter werden dabei im Klartext übertragen."
+    return
+  fi
+  if certbot --nginx -d "$DOMAIN" -m "$LE_EMAIL" --agree-tos --no-eff-email --redirect --non-interactive \
+    --keep-until-expiring; then
+    set_env COOKIE_SECURE true force
+    write_nginx_app
+    systemctl reload nginx
+    systemctl enable -q --now certbot.timer
+    ok "Zertifikat für $DOMAIN aktiv, die Verlängerung läuft automatisch"
+  elif has_tls && grep -q ssl_certificate "$SITE"; then
+    warn "Das Zertifikat konnte nicht geprüft oder erneuert werden. Das vorhandene bleibt aktiv."
+  else
+    set_env COOKIE_SECURE false force
+    warn "Kein Zertifikat erhalten. Zeigt der DNS-Eintrag von $DOMAIN auf diesen Server, und ist Port 80 von außen erreichbar? Danach: Installer mit --repair starten."
+  fi
+}
+
+setup_firewall() {
+  step "Firewall einrichten"
+  local ports port others answer
+  # Alle tatsächlichen SSH-Ports freigeben, bevor die Firewall aktiv wird.
+  ports=$( {
+    /usr/sbin/sshd -T 2>/dev/null | awk '$1 == "port" {print $2}'
+    ss -ltnpH | awk '/"sshd"/ {print $4}' | sed 's/.*://'
+    [[ -z ${SSH_CONNECTION:-} ]] || awk '{print $4}' <<< "$SSH_CONNECTION"
+  } | sort -un)
+  for port in ${ports:-22}; do ufw allow "$port/tcp" comment SSH >/dev/null; done
+  ufw allow 80/tcp comment Leitstelle-Live >/dev/null
+  ufw allow 443/tcp comment Leitstelle-Live >/dev/null
+  if ufw status | grep -q 'Status: active'; then
+    ok "Firewall war schon aktiv, die nötigen Ports sind freigegeben"
+    return
+  fi
+  # Andere öffentliche Dienste dieses Servers nicht unbemerkt aussperren.
+  # shellcheck disable=SC2086 # Die Ports sollen einzeln übergeben werden.
+  others=$( {
+    ss -ltnH | awk '{print $4 "/tcp"}'
+    ss -lunH | awk '{print $4 "/udp"}'
+  } | grep -vE '^(127\.|\[::1\]|\[?fe80|[0-9.]+%lo)' | sed 's/.*://' | sort -u |
+    grep -vxE "$(printf '%s/tcp|' ${ports:-22})80/tcp|443/tcp|68/udp|546/udp" || true)
+  if [[ -n $others ]]; then
+    info "Weitere öffentlich erreichbare Dienste: $(paste -sd' ' <<< "$others")"
+    answer=j
+    if $INTERACTIVE; then read -rp "  Diese Ports weiterhin offen lassen? [J/n] " answer; fi
+    if [[ ${answer:-j} == [jJ]* ]]; then
+      for port in $others; do ufw allow "$port" comment 'vorhandener Dienst' >/dev/null; done
+      warn "Offen gelassen, bitte prüfen: $(paste -sd' ' <<< "$others")"
+    fi
+  fi
+  ufw --force enable >/dev/null
+  ok "Firewall aktiv, SSH bleibt offen auf Port $(paste -sd, <<< "${ports:-22}")"
+}
+
+download_osm() {
+  local target=$1 expected actual attempt
+  for attempt in 1 2; do
+    expected=$(curl -fsSL --retry 5 "$OSM_URL.md5" | awk '{print $1}')
+    [[ $expected =~ ^[0-9a-f]{32}$ ]] || die "Prüfsumme nicht abrufbar: $OSM_URL.md5"
+    curl -fL --retry 5 --retry-delay 10 -C - --progress-bar -o "$target" "$OSM_URL" ||
+      die "Download fehlgeschlagen: $OSM_URL. Beim nächsten Start wird er fortgesetzt."
+    actual=$(md5sum "$target" | cut -d' ' -f1)
+    if [[ $actual == "$expected" ]]; then return 0; fi
+    # Meist hat Geofabrik zwischen Abbruch und Fortsetzung einen neuen Stand veröffentlicht.
+    info "Prüfsumme stimmt nicht (Versuch $attempt), lade neu."
+    rm -f "$target"
+  done
+  die "Die Prüfsumme der OSM-Daten stimmt wiederholt nicht."
+}
+
+# Gespeicherte Routen passen nur zu dem Graphen, mit dem sie berechnet wurden.
+clear_route_cache() {
+  local -x REDISCLI_AUTH
+  REDISCLI_AUTH=$(env_value REDIS_PASSWORD)
+  redis-cli -h 127.0.0.1 --scan --pattern 'leitstelle:route:*' | xargs -r redis-cli -h 127.0.0.1 unlink >/dev/null
+}
+
+restore_routing() {
+  [[ -d $ROUTING/alt/graph ]] || return 0
+  rm -rf "$ROUTING/graph"
+  mv "$ROUTING/alt/graph" "$ROUTING/alt/format" "$ROUTING/"
+  rm -rf "$ROUTING/alt"
+  clear_route_cache
+}
+
+setup_routing() {
+  local force=${1:-} heap pbf="$DATA/osm.pbf" fresh="$ROUTING/neu"
+  step "Routing-Daten"
+  if [[ -z $force ]] && cmp -s "$ROUTING/format" "$PACKAGE/release/ROUTING_FORMAT" && [[ -d $ROUTING/graph ]]; then
+    ok "Routing-Graph ist vorhanden"
+    return
+  fi
+  info "Lade OSM-Daten: $OSM_URL"
+  download_osm "$pbf"
+  chown leitstelle: "$pbf"
+  ok "Download geprüft"
+  heap=$(($(ram_gb) * 6 / 10))
+  ((heap <= 12)) || heap=12
+  ((heap >= 2)) || heap=2
+  info "Berechne den Routing-Graphen mit $heap GB Speicher. Für ganz Deutschland dauert das etwa 30 bis 90 Minuten."
+  info "Bei einer SSH-Verbindung empfiehlt sich tmux oder screen. Ein Abbruch schadet nicht, der Schritt beginnt dann neu."
+  systemctl stop "${SERVICES[@]}" 2>/dev/null || true
+  rm -rf "$fresh"
+  install -d -m 750 -o leitstelle -g leitstelle "$fresh"
+  (cd / && runuser -u leitstelle -- java "-Xmx${heap}g" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
+    -jar "$OPT/current/app/leitstelle-live-routing.jar" --import "$pbf" "$fresh/graph" "$fresh/geodata.tsv.gz") ||
+    die "Der Import ist fehlgeschlagen. Häufigste Ursache ist zu wenig Arbeitsspeicher (siehe INSTALL.md)."
+  leitstelle-live run-app --import-geodata "--file=$fresh/geodata.tsv.gz" | sed 's/^/  /' ||
+    die "Die Ortsdaten konnten nicht importiert werden."
+  # Der alte Graph bleibt liegen, bis die neue Version nachweislich läuft (siehe restore_routing).
+  rm -rf "$ROUTING/alt"
+  if [[ -d $ROUTING/graph ]]; then
+    install -d -m 750 "$ROUTING/alt"
+    mv "$ROUTING/graph" "$ROUTING/format" "$ROUTING/alt/"
+  fi
+  mv "$fresh/graph" "$ROUTING/graph"
+  cp "$PACKAGE/release/ROUTING_FORMAT" "$ROUTING/format"
+  clear_route_cache
+  rm -rf "$fresh" "$pbf"
+  ok "Routing-Graph und Ortsdaten importiert"
+}
+
+create_admin() {
+  step "Admin-Konto anlegen"
+  leitstelle-live run-app --create-admin "--name=$ADMIN_USER" "--email=$ADMIN_EMAIL" --role=OWNER \
+    <<< "$ADMIN_PASSWORD" | sed 's/^/  /'
+}
+
+setup_maintenance_jobs() {
+  step "Backups und Logrotation"
+  install -m 644 "$TEMPLATES/cron" /etc/cron.d/leitstelle-live
+  install -m 644 "$TEMPLATES/logrotate" /etc/logrotate.d/leitstelle-live
+  ok "Tägliches Backup um 04:17 Uhr, 14 Tage Aufbewahrung in /var/backups/leitstelle-live"
+}
+
+wait_for_health() {
+  local i
+  for ((i = 0; i < 90; i++)); do
+    if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/api/health 2>/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+start_services() {
+  step "Dienste starten"
+  systemctl restart "${SERVICES[@]}"
+  info "Warte auf das Spiel-Backend (bis zu 3 Minuten) ..."
+  if ! wait_for_health; then
+    journalctl -u leitstelle-live -u leitstelle-live-routing -n 40 --no-pager || true
+    return 1
+  fi
+  ok "Backend, Datenbank, Redis und Routing antworten"
+}
+
+# Prüft den Weg, den auch Spieler nehmen: über Nginx.
+check_health() {
+  step "Gesundheitsprüfung"
+  local url target code failed=false
+  url=$(base_url)
+  target=127.0.0.1
+  local host=${url#*://} curl_opts=(-sS -m 15)
+  for code in 80 443; do curl_opts+=(--resolve "$host:$code:$target"); done
+  if curl "${curl_opts[@]}" -f "$url/api/health" | grep -q '"status":"ok"'; then ok "API über $url erreichbar"
+  else warn "Die API ist über Nginx nicht erreichbar."; failed=true; fi
+  if curl "${curl_opts[@]}" -f "$url/" | grep -q 'id="app"'; then ok "Frontend wird ausgeliefert"
+  else warn "Das Frontend wird nicht ausgeliefert."; failed=true; fi
+  # Ohne Anmeldung muss der WebSocket-Endpunkt mit 401 antworten.
+  code=$(curl "${curl_opts[@]}" --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+    -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGVzdHRlc3R0ZXN0dGVzdA==' "$url/ws" || true)
+  if [[ $code == 401 ]]; then ok "WebSocket-Endpunkt erreichbar (verlangt Anmeldung)"
+  else warn "WebSocket-Endpunkt antwortet mit $code statt 401."; failed=true; fi
+  if [[ $(sql -d "$DB" -c 'SELECT bool_and(success) FROM flyway_schema_history') == t ]]; then
+    ok "Datenbank-Migrationen vollständig"
+  else warn "Nicht alle Datenbank-Migrationen waren erfolgreich."; failed=true; fi
+  if [[ $OSM_URL == "$GERMANY_URL" ]]; then
+    if curl -fsS -m 20 'http://127.0.0.1:8990/route?fromLat=52.5200&fromLon=13.4050&toLat=52.3906&toLon=13.0645' |
+      grep -q '"timeMs"'; then ok "Testroute Berlin → Potsdam berechnet"
+    else warn "Die Testroute Berlin → Potsdam ist fehlgeschlagen."; failed=true; fi
+  fi
+  ! $failed
+}
+
+summary() {
+  echo
+  echo "${GREEN}${BOLD}Leitstelle-Live $(cat "$OPT/current/VERSION") läuft.${OFF}"
+  echo "  Spiel:          $(base_url)"
+  echo "  Admin-Bereich:  $(base_url)/admin (folgt in Phase 6)"
+  [[ -z $ADMIN_USER ]] || echo "  Admin-Konto:    $ADMIN_USER"
+  echo "  Konfiguration:  $ENV_FILE"
+  echo "  Protokoll:      $LOGS/install.log"
+  echo
+  echo "  leitstelle-live status | logs -f | restart | backup | update <datei>"
+  show_warnings
+}
+
+show_warnings() {
+  ((${#WARNINGS[@]})) || return 0
+  echo
+  echo "${YELLOW}Hinweise:${OFF}"
+  printf '  - %s\n' "${WARNINGS[@]}"
+}
+
+# ---------------------------------------------------------------- Abläufe
+run_install() {
+  TOTAL=17
+  [[ -n $OSM_URL ]] || OSM_URL=$GERMANY_URL
+  check_system
+  ask_settings
+  install_packages
+  prepare_directories
+  prepare_secrets
+  setup_database
+  setup_redis
+  install_release
+  setup_units
+  setup_nginx
+  setup_tls
+  setup_firewall
+  setup_routing
+  create_admin
+  setup_maintenance_jobs
+  start_services || die "Das Backend startet nicht. Details: leitstelle-live logs"
+  touch "$DONE_MARK"
+  rm -rf "$ROUTING/alt"
+  prune_releases
+  check_health || warn "Mindestens eine Prüfung ist fehlgeschlagen (siehe oben)."
+  summary
+}
+
+migration_rank() { sql -d "$DB" -c 'SELECT coalesce(max(installed_rank), 0) FROM flyway_schema_history'; }
+
+run_update() {
+  TOTAL=6
+  local previous old_rank backup
+  previous=$(readlink -f "$OPT/current")
+  info "Update von $(cat "$previous/VERSION") auf $VERSION"
+  step "Datenbank sichern"
+  backup=$(bash "$TOOL" backup | sed -n 's/^Backup erstellt: //p')
+  [[ -s $backup ]] || die "Das Backup ist fehlgeschlagen, das Update wurde nicht begonnen."
+  ok "$backup"
+  old_rank=$(migration_rank)
+  # Außerhalb von „if“, denn dort würde bash Fehler innerhalb der Schritte übergehen.
+  set +e
+  (
+    set -e
+    trap 'on_error $LINENO "$BASH_COMMAND"' ERR
+    apply_update
+  )
+  local result=$?
+  set -e
+  ((result == 0)) || rollback "$previous" "$old_rank" "$backup"
+}
+
+apply_update() {
+  install_release
+  setup_units
+  write_nginx_app
+  nginx -t 2>&1 | sed 's/^/  /'
+  systemctl reload nginx
+  setup_routing
+  start_services
+  check_health
+  rm -rf "$ROUTING/alt"
+  prune_releases
+  summary
+}
+
+# Stellt Programm, Dienste, Nginx-Einbindung, Verwaltungsbefehl, Graph und wenn nötig die Datenbank zurück.
+rollback() {
+  local previous=$1 old_rank=$2 backup=$3 failed=$VERSION
+  echo
+  echo "${RED}Update fehlgeschlagen. Stelle die vorige Version wieder her ...${OFF}"
+  systemctl stop "${SERVICES[@]}" || true
+  activate_release "$previous"
+  restore_routing
+  VERSION=$(cat "$previous/VERSION")
+  TEMPLATES="$previous/installer/templates"
+  setup_units
+  write_nginx_app
+  systemctl reload nginx || warn "Nginx konnte nicht neu geladen werden, bitte mit nginx -t prüfen."
+  # Nur wenn die neue Version das Datenbankschema geändert hat, kommt das Backup zurück.
+  if [[ $(migration_rank) != "$old_rank" ]]; then bash "$TOOL" restore "$backup" --yes; fi
+  install -m 755 "$previous/installer/bin/leitstelle-live" /usr/local/bin/leitstelle-live
+  systemctl restart "${SERVICES[@]}"
+  if wait_for_health; then
+    die "Das Update auf $failed ist fehlgeschlagen. Version $VERSION läuft wieder. Details: $LOGS/install.log"
+  fi
+  die "Update und Wiederherstellung sind fehlgeschlagen. Backup: $backup. Details: leitstelle-live logs"
+}
+
+# Behält die drei neuesten Versionen, die aktive immer.
+prune_releases() {
+  local current dir
+  current=$(readlink -f "$OPT/current")
+  find "$OPT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- |
+    while read -r dir; do [[ $dir == "$current" ]] || rm -rf "$dir"; done
+}
+
+run_repair() {
+  TOTAL=12
+  install_packages
+  prepare_directories
+  prepare_secrets
+  setup_database
+  setup_redis
+  setup_units
+  setup_nginx
+  setup_tls
+  setup_firewall
+  setup_maintenance_jobs
+  install -m 755 "$TOOL" /usr/local/bin/leitstelle-live
+  start_services || die "Das Backend startet nicht. Details: leitstelle-live logs"
+  check_health || warn "Mindestens eine Prüfung ist fehlgeschlagen (siehe oben)."
+  summary
+}
+
+run_routing() {
+  TOTAL=3
+  set +e
+  (set -e; setup_routing force)
+  local result=$?
+  set -e
+  if ((result != 0)); then
+    systemctl start "${SERVICES[@]}" || true
+    die "Die Routing-Daten wurden nicht erneuert. Das Spiel läuft mit dem bisherigen Stand weiter."
+  fi
+  save_conf
+  rm -rf "$ROUTING/alt"
+  start_services || die "Das Backend startet nicht. Details: leitstelle-live logs"
+  check_health || warn "Mindestens eine Prüfung ist fehlgeschlagen (siehe oben)."
+  show_warnings
+}
+
+run_uninstall() {
+  local answer word=entfernen
+  if $PURGE; then
+    word=ALLES-LOESCHEN
+    echo "${RED}Datenbank, Konfiguration, Routing-Daten und alle Backups werden unwiderruflich gelöscht.${OFF}"
+  else
+    echo "Das Programm wird entfernt. Datenbank, Konfiguration, Routing-Daten und Backups bleiben erhalten."
+  fi
+  if ! $ASSUME_YES; then
+    read -rp "Zum Bestätigen „$word“ eingeben: " answer
+    [[ $answer == "$word" ]] || die "Abgebrochen."
+  fi
+  systemctl disable -q --now leitstelle-live leitstelle-live-routing 2>/dev/null || true
+  rm -f /etc/systemd/system/leitstelle-live{,-routing}.service /etc/cron.d/leitstelle-live \
+    /etc/logrotate.d/leitstelle-live /etc/nginx/sites-enabled/leitstelle-live "$SITE" \
+    /etc/nginx/conf.d/leitstelle-live.conf /usr/local/bin/leitstelle-live "$DONE_MARK"
+  rm -rf /etc/nginx/leitstelle-live /var/cache/nginx/leitstelle-tiles "$OPT"
+  systemctl daemon-reload
+  systemctl reload nginx 2>/dev/null || true
+  if $PURGE; then
+    as_postgres dropdb --if-exists --force "$DB"
+    as_postgres dropuser --if-exists leitstelle
+    if [[ -f /etc/redis/leitstelle-live.conf ]]; then
+      sed -i '\|^include /etc/redis/leitstelle-live.conf$|d' /etc/redis/redis.conf
+      rm -f /etc/redis/leitstelle-live.conf
+      systemctl restart redis-server || true
+    fi
+    rm -rf "$ETC" "$DATA" /var/backups/leitstelle-live /root/leitstelle-live-admin.txt
+    userdel leitstelle 2>/dev/null || true
+  fi
+  echo "Leitstelle-Live wurde entfernt. Pakete, Firewall-Regeln und Zertifikate sind unverändert."
+}
+
+main() {
+  parse_args "$@"
+  [[ $EUID -eq 0 ]] || die "Bitte als root ausführen: sudo bash leitstelle-live-installer-$VERSION.run"
+  install -d -m 750 "$LOGS"
+  exec > >(tee -a "$LOGS/install.log") 2>&1
+  trap 'on_error $LINENO "$BASH_COMMAND"' ERR
+  exec 9> /run/leitstelle-live-installer.lock
+  flock -n 9 || die "Der Installer läuft bereits."
+  echo "${BOLD}Leitstelle-Live $VERSION${OFF}, $(date '+%d.%m.%Y %H:%M')"
+
+  local installed=false
+  [[ -f $DONE_MARK && -e $OPT/current ]] && installed=true
+  if [[ $MODE == auto ]]; then if $installed; then MODE=update; else MODE=install; fi; fi
+  if [[ $MODE != install && $MODE != uninstall ]] && ! $installed; then
+    die "Es gibt noch keine abgeschlossene Installation. Starte den Installer ohne Option."
+  fi
+  load_conf
+  case $MODE in
+    install) run_install ;;
+    update) run_update ;;
+    repair) run_repair ;;
+    routing) run_routing ;;
+    backup) bash "$TOOL" backup ;;
+    uninstall) run_uninstall ;;
+  esac
+}
+
+main "$@"

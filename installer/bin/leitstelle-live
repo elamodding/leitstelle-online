@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# Verwaltungsbefehl für Leitstelle-Live
+set -euo pipefail
+
+ETC=/etc/leitstelle-live
+OPT=/opt/leitstelle-live
+BACKUPS=/var/backups/leitstelle-live
+DB=leitstelle_live
+KEEP_DAYS=14
+REPO=elamodding/leitstelle-online
+
+die() { echo "FEHLER: $*" >&2; exit 1; }
+need_root() { [[ $EUID -eq 0 ]] || die "Bitte als root ausführen (sudo leitstelle-live ...)."; }
+as_postgres() { (cd / && runuser -u postgres -- "$@"); }
+env_value() { sed -n "s/^$1=//p" "$ETC/.env"; }
+
+internal() { # internal METHODE PFAD – Token über stdin, damit es nicht in der Prozessliste steht
+  printf 'header = "X-Internal-Token: %s"\n' "$(env_value INTERNAL_TOKEN)" |
+    curl -fsS -m 10 -K - -X "$1" "http://127.0.0.1:8080/internal/$2"
+}
+
+usage() {
+  cat <<'HILFE'
+Aufruf: leitstelle-live <befehl>
+
+  status                 Dienste, Version, Online-Spieler
+  logs [-f]              Backend-Logs anzeigen (-f: laufend)
+  restart                Dienste neu starten
+  backup                 sofortiges Backup
+  restore <datei>        Datenbank aus einem Backup wiederherstellen
+  create-admin           weiteres Admin-Konto anlegen oder Passwort eines Kontos neu setzen
+  maintenance on|off     Wartungsmodus
+  update <installer.run> Update aus einer Installer-Datei
+  update --latest        neueste Version vom GitHub-Release laden und installieren
+HILFE
+}
+
+cmd_status() {
+  need_root
+  echo "Version: $(cat "$OPT/current/VERSION" 2>/dev/null || echo unbekannt)"
+  local unit
+  for unit in leitstelle-live leitstelle-live-routing postgresql redis-server nginx; do
+    printf '%-26s %s\n' "$unit" "$(systemctl is-active "$unit" || true)"
+  done
+  if internal GET status > /tmp/.leitstelle-status.$$ 2>/dev/null; then
+    python3 - /tmp/.leitstelle-status.$$ <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+print(f"Spieler online:            {s['online']}")
+print(f"Wartungsmodus:             {'an' if s['maintenance'] else 'aus'}")
+print(f"Überfällige Jobs:          {s['overdueJobs']}")
+PY
+  else
+    echo "Das Backend antwortet nicht. Details: leitstelle-live logs"
+  fi
+  rm -f /tmp/.leitstelle-status.$$
+}
+
+cmd_logs() {
+  need_root
+  if [[ ${1:-} == -f ]]; then
+    journalctl -u leitstelle-live -n 100 -f
+  else
+    journalctl -u leitstelle-live -n 200 --no-pager
+  fi
+}
+
+cmd_backup() {
+  need_root
+  local stamp target
+  stamp=$(date +%Y-%m-%d_%H%M%S)
+  target="$BACKUPS/db-$stamp.dump"
+  install -d -m 700 "$BACKUPS"
+  # Erst unter anderem Namen schreiben, damit nie ein halbes Backup als fertig gilt.
+  (umask 077; as_postgres pg_dump -Fc "$DB" > "$target.part")
+  mv "$target.part" "$target"
+  (umask 077; tar -C /etc -czf "$BACKUPS/config-$stamp.tar.gz" leitstelle-live)
+  find "$BACKUPS" -maxdepth 1 -type f \( -name 'db-*.dump*' -o -name 'config-*.tar.gz' \) \
+    -mtime "+$KEEP_DAYS" -delete
+  echo "Backup erstellt: $target"
+}
+
+cmd_restore() {
+  need_root
+  local file=${1:-} answer fresh="${DB}_neu" list
+  [[ -n $file ]] || die "Bitte eine Datei angeben. Vorhandene Backups liegen in $BACKUPS."
+  [[ -r $file ]] || die "Datei nicht lesbar: $file"
+  as_postgres pg_restore -l < "$file" > /dev/null || die "Das ist kein gültiges Datenbank-Backup."
+  if [[ ${2:-} != --yes ]]; then
+    read -rp "Der aktuelle Spielstand wird durch $file ersetzt. Fortfahren? [j/N] " answer
+    [[ $answer == [jJ]* ]] || die "Abgebrochen."
+  fi
+  cmd_backup
+  # In eine neue Datenbank einspielen und erst nach Erfolg tauschen.
+  as_postgres dropdb --if-exists "$fresh"
+  as_postgres createdb -O leitstelle "$fresh"
+  as_postgres psql -qd "$fresh" -c 'CREATE EXTENSION IF NOT EXISTS postgis' > /dev/null
+  list=$(mktemp)
+  as_postgres pg_restore -l < "$file" | grep -v ' EXTENSION ' > "$list"
+  chmod 644 "$list"
+  if ! as_postgres pg_restore --exit-on-error --no-owner --role=leitstelle -L "$list" -d "$fresh" < "$file"; then
+    rm -f "$list"
+    as_postgres dropdb --if-exists "$fresh"
+    die "Wiederherstellung fehlgeschlagen. Der bisherige Spielstand ist unverändert."
+  fi
+  rm -f "$list"
+  systemctl stop leitstelle-live
+  as_postgres dropdb --force "$DB"
+  as_postgres psql -qc "ALTER DATABASE $fresh RENAME TO $DB"
+  systemctl start leitstelle-live
+  echo "Wiederherstellung abgeschlossen."
+}
+
+cmd_create_admin() {
+  need_root
+  local name email password repeat role
+  read -rp "Benutzername: " name
+  read -rp "E-Mail-Adresse: " email
+  read -rp "Rolle (OWNER, ADMIN, MODERATOR, CONTENT_EDITOR, SUPPORT) [ADMIN]: " role
+  read -rsp "Passwort (mindestens 10 Zeichen): " password; echo
+  read -rsp "Passwort wiederholen: " repeat; echo
+  [[ $password == "$repeat" ]] || die "Die Passwörter stimmen nicht überein."
+  run_app --create-admin "--name=$name" "--email=$email" "--role=${role:-ADMIN}" <<< "$password"
+}
+
+# Startet das Backend als Kommandozeilenwerkzeug mit der Serverkonfiguration.
+run_app() {
+  (
+    set -a
+    # shellcheck source=/dev/null
+    . "$ETC/.env"
+    set +a
+    cd /
+    export LANG=C.UTF-8
+    runuser -u leitstelle -- java -Xmx1g -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
+      -jar "$OPT/current/app/leitstelle-live.jar" --logging.level.root=warn "$@"
+  )
+}
+
+cmd_maintenance() {
+  need_root
+  case ${1:-} in
+    on) internal POST 'maintenance?enabled=true' > /dev/null; echo "Wartungsmodus ist an." ;;
+    off) internal POST 'maintenance?enabled=false' > /dev/null; echo "Wartungsmodus ist aus." ;;
+    *) die "Aufruf: leitstelle-live maintenance on|off" ;;
+  esac
+}
+
+cmd_update() {
+  need_root
+  local file=${1:-} work
+  if [[ $file == --latest ]]; then
+    work=$(mktemp -d)
+    file=$(download_latest "$work")
+    bash "$file" --update
+    rm -rf "$work"
+  else
+    [[ -r $file ]] || die "Aufruf: leitstelle-live update <installer.run> oder update --latest"
+    bash "$file" --update
+  fi
+}
+
+# Lädt den Installer des neuesten GitHub-Release. Für ein privates Repository GITHUB_TOKEN setzen.
+download_latest() {
+  local work=$1 info name url auth=/dev/null
+  if [[ -n ${GITHUB_TOKEN:-} ]]; then
+    auth="$work/auth"
+    (umask 077; printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" > "$auth")
+  fi
+  curl -fsSL -K "$auth" "https://api.github.com/repos/$REPO/releases/latest" -o "$work/release.json" ||
+    die "Kein Release gefunden. Bei einem privaten Repository bitte GITHUB_TOKEN setzen."
+  info=$(python3 - "$work/release.json" <<'PY'
+import json, sys
+assets = [a for a in json.load(open(sys.argv[1]))["assets"] if a["name"].endswith(".run")]
+print(assets[0]["name"], assets[0]["url"]) if assets else sys.exit("Das Release enthält keine Installer-Datei.")
+PY
+  ) || exit 1
+  name=$(basename "${info%% *}")
+  url=${info#* }
+  echo "Lade $name ..." >&2
+  curl -fL --progress-bar -K "$auth" -H 'Accept: application/octet-stream' "$url" -o "$work/$name"
+  rm -f "$work/auth"
+  echo "$work/$name"
+}
+
+case ${1:-} in
+  status) cmd_status ;;
+  logs) cmd_logs "${2:-}" ;;
+  restart) need_root; systemctl restart leitstelle-live-routing leitstelle-live; echo "Neustart ausgelöst." ;;
+  backup) cmd_backup ;;
+  restore) cmd_restore "${2:-}" "${3:-}" ;;
+  create-admin) cmd_create_admin ;;
+  maintenance) cmd_maintenance "${2:-}" ;;
+  update) cmd_update "${2:-}" ;;
+  run-app) need_root; shift; run_app "$@" ;; # intern, vom Installer genutzt
+  help | --help | -h | '') usage ;;
+  *) usage >&2; die "Unbekannter Befehl: $1" ;;
+esac

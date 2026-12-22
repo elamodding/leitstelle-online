@@ -1,0 +1,27 @@
+[Unit]
+Description=Leitstelle-Live Routing-Dienst (GraphHopper)
+After=network.target
+
+[Service]
+User=leitstelle
+Group=leitstelle
+EnvironmentFile=/etc/leitstelle-live/.env
+WorkingDirectory=/var/lib/leitstelle-live
+ExecStart=/usr/bin/java -Xmx${ROUTING_HEAP} -Dfile.encoding=UTF-8 -jar /opt/leitstelle-live/current/app/leitstelle-live-routing.jar
+SuccessExitStatus=143
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Die Sperrdatei des Graphen liegt im Datenverzeichnis.
+ReadWritePaths=/var/lib/leitstelle-live
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+<configuration>
+  <!-- Gilt für Dienst und Import, der Import läuft ohne Spring. -->
+  <appender name="KONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder><pattern>%d{HH:mm:ss} %-5level %msg%n</pattern></encoder>
+  </appender>
+  <root level="INFO"><appender-ref ref="KONSOLE"/></root>
+</configuration>

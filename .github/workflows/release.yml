@@ -1,0 +1,24 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: maven }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tag und VERSION vergleichen
+        run: '[ "${GITHUB_REF_NAME#v}" = "$(cat VERSION)" ]'
+      # Die Tests laufen im CI-Workflow mit Datenbank.
+      - run: ./build-release.sh --skip-tests
+      - name: Changelog-Abschnitt dieser Version
+        run: awk -v v="$(cat VERSION)" '/^## /{p=index($0,v)>0;next} p' CHANGELOG.md > notes.md
+      - name: Release mit Installer-Datei anlegen
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" dist/*.run dist/*.sha256 --verify-tag --title "Leitstelle-Live $GITHUB_REF_NAME" --notes-file notes.md
