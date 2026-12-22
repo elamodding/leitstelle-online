@@ -32,11 +32,11 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `core` | Event-Bus (`GameEvents`), Fehlerformat, Spieleinstellungen, JSON- und SQL-Hilfen |
 | `users` | Konten, Anmeldung, Rollen, Sicherheit, Rate-Limits, `--create-admin` |
 | `content` | Katalog (Gebäude, Fahrzeuge, Einsatzvorlagen), Laden der Startdaten |
-| `buildings` | Wachen bauen |
+| `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen |
 | `vehicles` | Fahrzeuge kaufen, umbenennen, freigeben, Rückfahrt |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug |
-| `radio` | Funkmeldungen |
+| `radio` | Funkmeldungen und Sprechwünsche |
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
 | `geo` | Deutschlandgrenze, Ortssuche, Adressen, Import |
@@ -97,9 +97,12 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.finish` | Ende der Abarbeitung |
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
-| `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge läuft ab |
-| `vehicle.arrive` | Ankunft am Einsatzort oder auf der Wache |
+| `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab |
+| `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
+| `person.treated` | Ende der Versorgung einer Person |
+| `person.handover` | Ende der Übergabe am Transportziel |
+| `person.leave` | Bett oder Zelle wird wieder frei |
 
 `JobService` plant Jobs in der Transaktion des Aufrufers (`schedule`, `scheduleUnique`, `pullForward`).
 `JobWorker` fragt alle 150 ms fällige Jobs ab, reserviert sie mit `FOR UPDATE SKIP LOCKED` für 60 Sekunden
@@ -132,10 +135,48 @@ bis sie ergänzt sind. Könnte der Fuhrpark des Spielers die Summe nicht erfüll
 
 Beides schreibt einen Eintrag in den Einsatzverlauf (`mission_reports`).
 
+## Patienten und Gefangene
+
+Vorlagen beschreiben Personen in `patients` und `prisoners`; die Zeilen stehen in `mission_persons`.
+`missions/PersonCare` würfelt sie beim Entstehen des Einsatzes und bei einer Eskalation (nur die Differenz zu
+den vorhandenen) aus. Personen entstehen nur, wenn der Spieler sie versorgen kann:
+
+- Patienten nur mit einem Fahrzeug der verlangten Funktion (Standard `RTW`), Gefangene nur mit Fahrzeug
+  (Standard `FUSTW`) und Zellen.
+- Notarztpflicht nur mit NEF im Fuhrpark, Patiententransport nur mit mindestens einem Bett.
+- Eine Vorlage kommt erst infrage, wenn der Fuhrpark jede verlangte Fahrzeugfunktion mindestens einmal hat.
+- Vorlagen, die Personen sicher enthalten (`min` > 0, `probability` 1), werden ohne diese Voraussetzungen gar
+  nicht erzeugt (bei Patienten: Fahrzeug; bei Gefangenen: Fahrzeug und Zellen).
+
+| Zustand | Bedeutung | weiter mit |
+|---|---|---|
+| `WAITING` | wartet auf Fahrzeug oder Notarzt | `TREATING` |
+| `TREATING` | wird versorgt, Job `person.treated` | `READY`, ohne Transport `DONE`; zurück zu `WAITING`, wenn Fahrzeug oder nötiger Notarzt fehlt |
+| `READY` | Fahrzeug meldet Status 5 | `TRANSPORT`; zurück zu `WAITING`, wenn das Fahrzeug abgezogen wird |
+| `TRANSPORT` | Fahrt zum Ziel (Status 7) | `HANDOVER` |
+| `HANDOVER` | Übergabe (Status 8), Job `person.handover` | `ADMITTED` |
+| `ADMITTED` | belegt Bett oder Zelle, Job `person.leave` | `DONE` |
+| `DONE` | abgeschlossen | |
+
+**Zusammenspiel:** `MissionService.evaluate` ruft bei Änderungen an den Fahrzeugen vor Ort
+`PersonCare.update` auf. Dieses ordnet jeder wartenden Person ein freies Fahrzeug passender Funktion zu (ein
+Fahrzeug je Person, ein Notarzt für alle) und unterbricht Versorgungen, denen Fahrzeug oder Notarzt fehlt.
+`TransportService` übernimmt ab dem Ende der Versorgung: Sprechwunsch, Abfahrt, Ankunft, Übergabe mit
+Vergütung und Freiwerden des Platzes.
+
+**Anforderungen:** Der Bedarf der Personen erscheint in den angezeigten Anforderungen. Für den Start der
+Abarbeitung zählen nur die Anforderungen des Einsatzes. Fahrzeuge mit Status 4 oder 5 gelten als vor Ort.
+Beim Abtransport erhält die Zeile in `mission_vehicles` das Kennzeichen `transported`; das Fahrzeug zählt für
+diesen Einsatz weiter, auch wenn es später dorthin zurückkehrt (dann einmal).
+
+**Einsatzende:** Ist die Abarbeitungszeit abgelaufen, aber noch jemand an der Einsatzstelle (`WAITING`,
+`TREATING`, `READY`), bleibt der Einsatz offen (`work_remaining_ms = 0`). Eskalation und Nachforderung
+entfallen dann. Er endet, sobald dort niemand mehr ist; laufende Transporte halten ihn nicht auf.
+
 ## Sperren und Gleichzeitigkeit
 
-- Reihenfolge der Sperren: **erst Einsatz, dann Fahrzeug**. `MissionRepository.lock` sperrt die Einsatzzeile
-  (`SELECT ... FOR UPDATE`).
+- Reihenfolge der Sperren: **erst Einsatz, dann Gebäude, dann Fahrzeug**. `MissionRepository.lock` und
+  `BuildingService.lock` sperren die jeweilige Zeile (`SELECT ... FOR UPDATE`).
 - Umleitungen (`alarm` mit `redirect`) betreffen mehrere Einsätze: Zuerst werden Ziel- und Herkunftseinsätze
   aufsteigend nach ID gesperrt, danach werden die Fahrzeuge geschrieben. So blockieren sich gegenläufige
   Umleitungen nicht.
@@ -144,7 +185,8 @@ Beides schreibt einen Eintrag in den Einsatzverlauf (`mission_reports`).
   zurückgerollt, Jobs werden wiederholt, REST antwortet mit 503).
 - Bei der Alarmierung werden die Routen vor der Transaktion berechnet. Fahrzeuge, die inzwischen nicht mehr
   verfügbar sind, landen in `rejected`, die übrigen rücken aus.
-- Beim Fahrzeugkauf sperrt die Gebäudezeile parallele Käufe.
+- Beim Fahrzeugkauf und bei Erweiterungen sperrt die Gebäudezeile parallele Käufe, beim Transport verhindert
+  sie, dass das letzte Bett doppelt vergeben wird.
 - Credits ändert nur `EconomyService.book` mit einem bedingten `UPDATE`, der negative Stände verhindert.
 
 ## Routing und Zeitstempel
@@ -155,7 +197,8 @@ Profil `einsatzfahrt` schließt Fuß-, Feld- und Waldwege aus.
 Eine Route ist eine Polyline aus `[lon, lat]` mit `times[i]` = Millisekunden seit Abfahrt je Punkt.
 GraphHopper liefert die Fahrzeit je Straßenabschnitt; innerhalb eines Abschnitts wird sie nach Strecke auf
 die Punkte verteilt. Das Backend skaliert die Zeiten: Anfahrt mit `routing.emergencyFactor` mal
-`speedFactor` des Fahrzeugtyps, Rückfahrt nur mit `speedFactor`.
+`speedFactor` des Fahrzeugtyps, Rückfahrt nur mit `speedFactor`. Beim Transport gilt der Faktor für
+Sonderrechte nur für Patienten, Gefangene werden nur mit `speedFactor` gefahren.
 
 Gespeichert werden Route, `depart_at` und `arrive_at`. Server (`Route.positionAt`) und Client
 (`frontend/src/lib/route.ts`) berechnen die Position daraus; der Server sendet keine Positionen. Eine
@@ -200,15 +243,33 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 |---|---|
 | `vehicle-roles.json` | Rollen, die Anforderungen nennen, mit Einzahl und Mehrzahl |
 | `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities` |
-| `building-types.json` | Gebäudetypen |
-| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements` |
+| `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`) und Erweiterungen (`extensions`) |
+| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners` |
 | `settings.json` | Spieleinstellungen |
+
+`unlock.vehicles` zählt nur die eigenen Fahrzeuge der Organisation, zu der die Vorlage gehört (`org`).
+Gebäude ohne Stellplätze erhöhen die Zahl gleichzeitiger Einsätze nicht und ziehen keine Einsätze an.
+
+Spieleinstellungen für Personen und Transport:
+
+| Schlüssel | Vorgabe | Bedeutung |
+|---|---|---|
+| `economy.patientCredits` | 300 | Credits je Patiententransport |
+| `economy.wrongDepartmentFactor` | 0.5 | Anteil davon ohne passende Fachabteilung |
+| `economy.prisonerCredits` | 200 | Credits je Gefangenentransport |
+| `transport.handoverSeconds` | 45 | Dauer der Übergabe |
+| `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |
+| `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
+| `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Personen |
+
+Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 
 Die Dateien werden ins JAR gebaut. Beim Start übernimmt `SeedLoader` nur **neue** Schlüssel. Änderungen an
 vorhandenen Einträgen erreichen eine bestehende Datenbank nicht; dafür braucht es eine Flyway-Migration oder
 eine Änderung in der Datenbank mit anschließendem Neustart. Ausnahme: Sind `escalations_json` oder
-`reinforcements_json` einer vorhandenen Vorlage noch `NULL`, werden die mitgelieferten Werte nachgetragen.
-Eine leere Liste bleibt leer und schaltet die Funktion ab. Vorlagen mit `season` werden derzeit nicht
+`reinforcements_json` (ebenso `patients_json` und `prisoners_json`) einer vorhandenen Vorlage noch `NULL`,
+werden die mitgelieferten Werte nachgetragen.
+Eine leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Vorlagen mit `season` werden derzeit nicht
 erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migration`.
 
 ## Abweichungen von der Spezifikation mit Begründung

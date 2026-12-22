@@ -47,6 +47,29 @@ class SeedLoaderTest extends IntegrationTest {
         db.sql("UPDATE mission_templates SET credits = 450 WHERE key = :key").param("key", EMPTIED).update();
     }
 
+    @Test
+    void personColumnsAreFilledButExistingValuesStay() throws Exception {
+        String custom = "{\"min\": 4, \"max\": 4, \"probability\": 1}";
+        db.sql("UPDATE mission_templates SET patients_json = :json::jsonb, prisoners_json = '{}' "
+                + "WHERE key = 'pol-streit-gaststaette'").param("json", custom).update();
+        db.sql("UPDATE mission_templates SET patients_json = NULL, prisoners_json = NULL "
+                + "WHERE key = 'pol-haeuslicher-streit'").update();
+        try {
+            load();
+
+            var kept = catalog.missionTemplate("pol-streit-gaststaette").orElseThrow();
+            assertThat(kept.patients().min()).isEqualTo(4);
+            assertThat(kept.prisoners().max()).isZero();
+            var filled = catalog.missionTemplate("pol-haeuslicher-streit").orElseThrow();
+            assertThat(filled.patients().certain()).isTrue();
+            assertThat(filled.prisoners().probability()).isEqualTo(0.5);
+        } finally {
+            db.sql("UPDATE mission_templates SET patients_json = NULL, prisoners_json = NULL "
+                    + "WHERE key IN ('pol-streit-gaststaette', 'pol-haeuslicher-streit')").update();
+            load();
+        }
+    }
+
     private void load() throws Exception {
         loader.run(new DefaultApplicationArguments());
     }

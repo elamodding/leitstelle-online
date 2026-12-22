@@ -32,6 +32,11 @@ public class VehicleRepository {
             return route == null || departAt == null ? new LatLon(lat, lon) : route.positionAt(departAt, now);
         }
 
+        /** An der Einsatzstelle, auch mit Sprechwunsch. */
+        public boolean atScene() {
+            return missionId != null && (status == 4 || status == 5);
+        }
+
         /** Status 1 oder 2 und keinem Einsatz zugeordnet. */
         public boolean isAvailable() {
             return (status == 1 || status == 2) && missionId == null;
@@ -68,6 +73,13 @@ public class VehicleRepository {
     public List<Vehicle> ofMission(long missionId) {
         return db.sql(SELECT + "WHERE current_mission_id = :mission ORDER BY id").param("mission", missionId)
                 .query(this::map).list();
+    }
+
+    /** Fahrzeuge, die von diesem Einsatz aus jemanden abtransportiert haben. */
+    public List<Vehicle> transportedFrom(long missionId) {
+        return db.sql(SELECT + "WHERE id IN (SELECT vehicle_id FROM mission_vehicles "
+                        + "WHERE mission_id = :mission AND transported) ORDER BY id")
+                .param("mission", missionId).query(this::map).list();
     }
 
     public long insert(long userId, long buildingId, long typeId, String callsign, int crew, LatLon position) {

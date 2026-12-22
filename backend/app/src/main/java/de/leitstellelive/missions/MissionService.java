@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
@@ -62,6 +63,8 @@ public class MissionService {
     private final VehicleRepository vehicles;
     private final VehicleService vehicleService;
     private final RequirementRules rules;
+    private final PersonCare care;
+    private final PersonRepository persons;
     private final Catalog catalog;
     private final RoutingClient routing;
     private final EconomyService economy;
@@ -71,14 +74,17 @@ public class MissionService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    public MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
-                          RequirementRules rules, Catalog catalog, RoutingClient routing, EconomyService economy,
+    MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
+                          RequirementRules rules, PersonCare care, PersonRepository persons, Catalog catalog,
+                   RoutingClient routing, EconomyService economy,
                           RadioService radio, GameSettings settings, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.rules = rules;
+        this.care = care;
+        this.persons = persons;
         this.catalog = catalog;
         this.routing = routing;
         this.economy = economy;
@@ -95,6 +101,7 @@ public class MissionService {
         Escalation escalation = MissionDevelopment.rollEscalation(template);
         long id = missions.insert(userId, template, reward(template.credits()), position, address, now, escalation,
                 MissionDevelopment.rollReinforcement(template));
+        care.create(userId, id, template);
         scheduleEscalation(id, escalation, now);
         jobs.schedule(EXPIRE_JOB, id, now.plus(Duration.ofHours(settings.getLong("missions.expireHours"))));
         events.publishEvent(new MissionCreated(userId, id));
@@ -195,7 +202,7 @@ public class MissionService {
         return new AlarmResult(alarmed, rejected);
     }
 
-    /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort. */
+    /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort, aber nicht mit wartendem Patienten (Status 5). */
     private static boolean isElsewhere(Vehicle vehicle, long missionId) {
         return (vehicle.status() == 3 || vehicle.status() == 4) && vehicle.missionId() != null
                 && vehicle.missionId() != missionId;
@@ -241,13 +248,32 @@ public class MissionService {
     }
 
     /**
-     * Startet oder pausiert die Abarbeitung, je nachdem ob alle Anforderungen vor Ort erfüllt sind.
+     * Verteilt Fahrzeuge auf Personen und startet oder pausiert die Abarbeitung, je nachdem ob alle Anforderungen
+     * vor Ort erfüllt sind. Ist sie schon fertig, endet der Einsatz, sobald niemand mehr auf den Transport wartet.
      * Der Einsatz muss gesperrt sein.
      */
     void evaluate(long missionId, Instant now) {
         Mission mission = missions.find(missionId).orElseThrow();
-        List<Vehicle> onSite = vehicles.ofMission(missionId).stream().filter(v -> v.status() == 4).toList();
-        boolean fulfilled = !onSite.isEmpty() && rules.evaluate(mission.requirements(), units(onSite)).stream()
+        care.update(missionId, now);
+        // Der Job mission.finish kann sich verspäten. Dann ist die Arbeit trotzdem getan und ruht nicht mit Rest 0.
+        boolean due = mission.workEndsAt() != null && !mission.workEndsAt().isAfter(now);
+        if (due || isWorkDone(mission)) {
+            if (!care.anyAtScene(missionId)) {
+                complete(mission, now);
+                return;
+            }
+            if (due) {
+                missions.finishWork(missionId);
+            } else {
+                missions.touch(missionId);
+            }
+            events.publishEvent(new MissionUpdated(mission.userId(), missionId));
+            return;
+        }
+        List<Vehicle> counting = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene)
+                .toList());
+        counting.addAll(without(vehicles.transportedFrom(missionId), counting));
+        boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units(counting)).stream()
                 .allMatch(s -> s.missing() == 0);
         if (fulfilled && mission.workEndsAt() == null) {
             Instant endsAt = now.plusMillis(mission.workRemainingMs());
@@ -274,6 +300,21 @@ public class MissionService {
                 || mission.workEndsAt().isAfter(now)) {
             return;
         }
+        if (care.anyAtScene(missionId)) {
+            missions.finishWork(missionId);
+            events.publishEvent(new MissionUpdated(mission.userId(), missionId));
+        } else {
+            complete(mission, now);
+        }
+    }
+
+    /** Die Abarbeitungszeit ist abgelaufen, höchstens Personen warten noch. */
+    static boolean isWorkDone(Mission mission) {
+        return mission.workRemainingMs() == 0 && mission.workEndsAt() == null;
+    }
+
+    private void complete(Mission mission, Instant now) {
+        long missionId = mission.id();
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
@@ -292,7 +333,8 @@ public class MissionService {
             return null;
         }
         Instant now = Sql.now();
-        if (!vehicles.ofMission(missionId).isEmpty()) {
+        if (!vehicles.ofMission(missionId).isEmpty() || mission.workEndsAt() != null
+                || isWorkDone(mission) && care.anyAtScene(missionId)) {
             return now.plus(Duration.ofHours(1));
         }
         missions.close(missionId, State.EXPIRED, now);
@@ -332,15 +374,35 @@ public class MissionService {
 
     private MissionView toView(Mission m) {
         List<Vehicle> assigned = vehicles.ofMission(m.id());
-        List<Vehicle> onSite = assigned.stream().filter(v -> v.status() == 4).toList();
+        List<Vehicle> onSite = assigned.stream().filter(Vehicle::atScene).toList();
+        List<PersonRepository.Person> people = persons.ofMission(m.id());
+        // Ohne Personen kann auch niemand abtransportiert worden sein.
+        List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(m.id());
+        Map<String, Integer> needs = PersonCare.needs(people.stream().filter(p -> switch (p.state()) {
+            case WAITING, TREATING, READY -> true;
+            default -> false;
+        }).toList());
+        JsonNode requirements = PersonCare.withNeeds(m.requirements(), needs);
         Map<String, Integer> personnel = new TreeMap<>();
         units(onSite).forEach(u -> personnel.merge(u.type().org(), u.crew(), Integer::sum));
         return new MissionView(m.id(), m.version(), m.org(), m.keyword(), m.previousKeyword(), m.description(),
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
-                personnel, rules.evaluate(m.requirements(), units(onSite)),
-                rules.evaluate(m.requirements(), units(assigned)),
-                rules.helpfulTypes(m.requirements(), catalog.vehicleTypes()), missions.reports(m.id()));
+                personnel, status(requirements, needs, onSite, transported),
+                status(requirements, needs, assigned, transported),
+                rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()));
+    }
+
+    private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,
+                                                List<Vehicle> here, List<Vehicle> transported) {
+        List<Unit> counting = new ArrayList<>(units(here));
+        counting.addAll(units(without(transported, here)));
+        return PersonCare.addNeeds(requirements, rules.evaluate(requirements, counting), needs, units(here), catalog);
+    }
+
+    /** Wer nach einem Transport zum selben Einsatz zurückkehrt, zählt nur einmal. */
+    private static List<Vehicle> without(List<Vehicle> list, List<Vehicle> counted) {
+        return list.stream().filter(v -> counted.stream().noneMatch(c -> c.id() == v.id())).toList();
     }
 
     List<Unit> units(List<Vehicle> list) {

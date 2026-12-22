@@ -8,8 +8,18 @@ const ORG_PATHS: Record<Org, string> = {
   thw: '<circle cx="12" cy="12" r="3.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M17.7 6.3l-2.2 2.2M8.5 15.5l-2.2 2.2"/>',
 }
 
-export function orgIcon(org: Org, size = 18): string {
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ORG_PATHS[org]}</svg>`
+/** Gebäude mit eigenem Zeichen, alle anderen tragen das ihrer Organisation. */
+const BUILDING_PATHS: Record<string, string> = {
+  hospital: '<path d="M7 4v16M17 4v16M7 12h10"/>',
+  'station-doctor': '<path d="M12 4v16M5 8l14 8M19 8L5 16"/>',
+  'station-riot': '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M8.5 9.5h7M8.5 13h7"/>',
+}
+
+export const buildingIcon = (icon: string | undefined, org: Org) => svg(BUILDING_PATHS[icon ?? ''] ?? ORG_PATHS[org], 18)
+export const orgIcon = (org: Org, size = 18) => svg(ORG_PATHS[org], size)
+
+function svg(paths: string, size: number): string {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${paths}</svg>`
 }
 
 /** Fahrzeug von oben, Front zeigt nach Norden, damit es sich in Fahrtrichtung drehen lässt. */

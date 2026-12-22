@@ -4,21 +4,28 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 2 (Version 0.2.0)
+## Stand: Phase 3 (Version 0.3.0)
 
 ### Was geht
 
 - Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), Abmeldung
-- Karte auf Deutschland begrenzt, Ortssuche, Ebenen für Wachen, Einsätze und Fahrzeuge, Vollbild
-- Feuerwache bauen (nur in Deutschland, nahe einer befahrbaren Straße)
-- Fünf Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1) kaufen, Funkrufnamen ändern
-- Einsätze aus 14 Vorlagen im Umkreis der eigenen Wachen, mit Eskalationen und Nachforderungen
-- Einsatzliste mit Statusfiltern, Sortierung und Suche
+- Karte auf Deutschland begrenzt, Ortssuche, Ebenen für Wachen, Krankenhäuser, Einsätze und Fahrzeuge,
+  Vollbild
+- Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei und Krankenhaus bauen (nur
+  in Deutschland, nahe einer befahrbaren Straße)
+- Erweiterungen: Fachabteilungen und Bettenhaus (Krankenhaus), Zellentrakt (Polizeirevier)
+- Zehn Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1, RTW, NEF, KTW, FuStW, GruKw) kaufen,
+  Funkrufnamen ändern
+- Einsätze aus 44 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
+  Eskalationen und Nachforderungen
+- Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
+  die Zelle, Übergabe
+- Einsatzliste mit Status- und Personenfiltern, Sortierung und Suche
 - Einsatzfenster mit Anforderungen, Fahrzeiten, Alarmieren, Weiteralarmieren aus anderen eigenen Einsätzen,
   Rückalarmieren, Rückmeldungen und Verlauf
 - Fahrzeugauswahl mit Reitern, Textfilter und maximaler Entfernung; Blättern und Tastenkürzel (Enter,
   Leertaste, Pfeiltasten)
-- Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 4
+- Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 5, 7 und 8
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
@@ -28,15 +35,15 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 
 - E-Mail-Bestätigung, Passwort-Reset und 2FA (ein neues Passwort setzt nur der Betreiber mit
   `leitstelle-live reset-password`)
-- Chat und Verbünde (das Chat-Panel ist ein Platzhalter)
+- Chat und Verbünde (das Chat-Panel ist ein Platzhalter), Verbundkrankenhäuser
 - Personal und Lehrgänge (Fahrzeuge rücken immer voll besetzt aus)
-- Rettungsdienst, Polizei, Patienten, Status 5 bis 8
+- Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
+  wirkt aber noch nicht)
+- Katastrophenschutz (THW)
 - Alarmierungsregeln (AAO), AAO-Vorlagen im Einsatzfenster und die Tasten 1–9
 - Einsätze freigeben und Verbundschat (Schaltflächen sind sichtbar, aber deaktiviert)
-- Patienten und Personen (Zähler sind sichtbar, aber deaktiviert)
-- Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert, wirkt aber noch nicht)
 - Admin-Oberfläche (Spieleinstellungen nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
-- Verkauf von Fahrzeugen und Gebäuden, Ausbaustufen
+- Bauzeiten, Ausbaustufen, Verkauf von Fahrzeugen und Gebäuden
 - Impressum, Datenschutzerklärung, Konto-Löschung und Datenexport
 
 Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION.md).

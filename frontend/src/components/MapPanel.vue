@@ -4,7 +4,7 @@ import 'leaflet.markercluster'
 import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
 import { useGame } from '@/game'
-import { orgIcon, VEHICLE_SVG } from '@/lib/icons'
+import { buildingIcon, orgIcon, VEHICLE_SVG } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
 import type { Vehicle } from '@/lib/types'
@@ -15,7 +15,7 @@ const game = useGame()
 const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
 const layerMenu = ref(false)
-const visible = reactive({ buildings: true, missions: true, vehicles: true })
+const visible = reactive({ buildings: true, hospitals: true, missions: true, vehicles: true })
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -23,6 +23,7 @@ let frame = 0
 let observer: ResizeObserver | undefined
 const layers = {
   buildings: L.layerGroup(),
+  hospitals: L.layerGroup(),
   missions: L.markerClusterGroup({
     maxClusterRadius: 34,
     showCoverageOnHover: false,
@@ -112,15 +113,17 @@ function syncBuildings() {
   removeMissing(buildingMarkers, game.buildings, layers.buildings)
   for (const building of game.buildings.values()) {
     if (buildingMarkers.has(building.id)) continue
-    const org = game.buildingType.get(building.typeId)?.org ?? 'fire'
+    const type = game.buildingType.get(building.typeId)
+    const org = type?.org ?? 'fire'
+    const layer = building.beds ? layers.hospitals : layers.buildings
     const marker = L.marker([building.lat, building.lon], {
-      icon: icon(`<div class="marker-pin marker-building org-${org}">${orgIcon(org)}</div>`, '', 30),
+      icon: icon(`<div class="marker-pin marker-building org-${org}">${buildingIcon(type?.icon, org)}</div>`, '', 30),
       title: building.name,
     })
       .bindTooltip(label(building.name), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
     buildingMarkers.set(building.id, marker)
-    layers.buildings.addLayer(marker)
+    layer.addLayer(marker)
   }
 }
 
@@ -210,7 +213,7 @@ watch(() => [...game.vehicles.values()], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
 watch(() => game.focus, (f) => f && map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom())))
 watch(visible, () => {
-  for (const key of ['buildings', 'missions', 'vehicles'] as const) {
+  for (const key of ['buildings', 'hospitals', 'missions', 'vehicles'] as const) {
     if (visible[key]) layers[key].addTo(map)
     else layers[key].remove()
   }
@@ -225,6 +228,7 @@ watch(visible, () => {
       <button class="btn" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
       <div v-if="layerMenu" class="menu">
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
+        <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
       </div>

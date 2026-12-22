@@ -1,3 +1,8 @@
 [
-  { "key": "feuerwache", "name": "Feuerwache", "org": "fire", "cost": 80000, "baseSlots": 4, "icon": "station-fire", "extensions": [] }
+  {"key": "feuerwache", "name": "Feuerwache", "org": "fire", "cost": 80000, "baseSlots": 4, "icon": "station-fire", "extensions": []},
+  {"key": "rettungswache", "name": "Rettungswache", "org": "ems", "cost": 70000, "baseSlots": 4, "icon": "station-ems", "extensions": []},
+  {"key": "notarztstandort", "name": "Notarztstandort", "org": "ems", "cost": 35000, "baseSlots": 2, "icon": "station-doctor", "extensions": []},
+  {"key": "polizeirevier", "name": "Polizeirevier", "org": "police", "cost": 75000, "baseSlots": 5, "icon": "station-police", "capacity": {"cells": 3}, "extensions": [{"key": "zellentrakt", "name": "Zellentrakt mit 5 Zellen", "cost": 25000, "cells": 5}]},
+  {"key": "bereitschaftspolizei", "name": "Bereitschaftspolizei", "org": "police", "cost": 110000, "baseSlots": 6, "icon": "station-riot", "extensions": []},
+  {"key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0, "icon": "hospital", "capacity": {"beds": 8, "departments": ["Innere Medizin", "Chirurgie"]}, "extensions": [{"key": "unfallchirurgie", "name": "Fachabteilung Unfallchirurgie", "cost": 40000, "beds": 2, "departments": ["Unfallchirurgie"]}, {"key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "beds": 2, "departments": ["Kardiologie"]}, {"key": "neurologie", "name": "Fachabteilung Neurologie", "cost": 40000, "beds": 2, "departments": ["Neurologie"]}, {"key": "paediatrie", "name": "Fachabteilung Pädiatrie", "cost": 35000, "beds": 2, "departments": ["Pädiatrie"]}, {"key": "bettenhaus", "name": "Bettenhaus mit 10 Betten", "cost": 50000, "beds": 10}]}
 ]

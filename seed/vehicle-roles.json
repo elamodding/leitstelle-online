@@ -1,6 +1,11 @@
 [
-  { "key": "LF", "label": "Löschfahrzeug", "labelPlural": "Löschfahrzeuge" },
-  { "key": "DLK", "label": "Drehleiter", "labelPlural": "Drehleitern" },
-  { "key": "ELW1", "label": "Einsatzleitwagen", "labelPlural": "Einsatzleitwagen" },
-  { "key": "RW", "label": "Rüstfahrzeug", "labelPlural": "Rüstfahrzeuge" }
+  {"key": "LF", "label": "Löschfahrzeug", "labelPlural": "Löschfahrzeuge"},
+  {"key": "DLK", "label": "Drehleiter", "labelPlural": "Drehleitern"},
+  {"key": "ELW1", "label": "Einsatzleitwagen", "labelPlural": "Einsatzleitwagen"},
+  {"key": "RW", "label": "Rüstfahrzeug", "labelPlural": "Rüstfahrzeuge"},
+  {"key": "RTW", "label": "Rettungswagen", "labelPlural": "Rettungswagen"},
+  {"key": "NEF", "label": "Notarzteinsatzfahrzeug", "labelPlural": "Notarzteinsatzfahrzeuge"},
+  {"key": "KTW", "label": "Krankentransportwagen", "labelPlural": "Krankentransportwagen"},
+  {"key": "FUSTW", "label": "Funkstreifenwagen", "labelPlural": "Funkstreifenwagen"},
+  {"key": "RIOT", "label": "Gruppenkraftwagen", "labelPlural": "Gruppenkraftwagen"}
 ]

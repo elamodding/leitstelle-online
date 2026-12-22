@@ -47,6 +47,7 @@ public class MissionDevelopment {
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
     private final RequirementRules rules;
+    private final PersonCare care;
     private final Catalog catalog;
     private final GameSettings settings;
     private final RadioService radio;
@@ -54,13 +55,14 @@ public class MissionDevelopment {
     private final JobService jobs;
 
     MissionDevelopment(MissionService service, MissionRepository missions, VehicleRepository vehicles,
-                       BuildingService buildings, RequirementRules rules, Catalog catalog, GameSettings settings,
-                       RadioService radio, Json json, JobService jobs) {
+                       BuildingService buildings, RequirementRules rules, PersonCare care, Catalog catalog,
+                       GameSettings settings, RadioService radio, Json json, JobService jobs) {
         this.service = service;
         this.missions = missions;
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.rules = rules;
+        this.care = care;
         this.catalog = catalog;
         this.settings = settings;
         this.radio = radio;
@@ -97,7 +99,7 @@ public class MissionDevelopment {
         MissionTemplate target = catalog.missionTemplate(mission.escalatesTo())
                 .filter(t -> isUnlocked(mission.userId(), t)
                         && canFulfil(mission.userId(), json.read(t.requirementsJson(), JsonNode.class))).orElse(null);
-        if (target == null || mission.workEndsAt() != null) {
+        if (target == null || mission.workEndsAt() != null || MissionService.isWorkDone(mission)) {
             missions.cancelEscalation(missionId);
             return;
         }
@@ -110,6 +112,7 @@ public class MissionDevelopment {
         Escalation next = rollEscalation(target);
         missions.escalate(missionId, target, service.reward(target.credits()), remaining,
                 next, rollReinforcement(target));
+        care.create(mission.userId(), missionId, target);
         // Der Zeitpunkt einer alten Nachforderung gilt nicht für die neue Lage.
         jobs.cancelUnique(REINFORCE_JOB, missionId);
         service.scheduleEscalation(missionId, next, now);
@@ -125,7 +128,8 @@ public class MissionDevelopment {
     public Instant reinforce(long missionId) {
         Mission mission = missions.lock(missionId).orElse(null);
         Instant now = Sql.now();
-        if (mission == null || mission.state() != State.OPEN || mission.reinforcement() == null) {
+        if (mission == null || mission.state() != State.OPEN || mission.reinforcement() == null
+                || MissionService.isWorkDone(mission)) {
             return null;
         }
         if (mission.workEndsAt() == null) {
@@ -181,7 +185,7 @@ public class MissionDevelopment {
     }
 
     private List<Vehicle> onSite(long missionId) {
-        return vehicles.ofMission(missionId).stream().filter(v -> v.status() == 4).toList();
+        return vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
     }
 
     /** Was der eigene Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
@@ -193,7 +197,8 @@ public class MissionDevelopment {
     private boolean isUnlocked(long userId, MissionTemplate template) {
         Map<String, Integer> counts = new HashMap<>();
         buildings.ofUser(userId).forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
-        return MissionGenerator.isUnlocked(template.unlock(), counts, vehicles.ofUser(userId).size());
+        return MissionGenerator.isUnlocked(template.unlock(), counts, (int) vehicles.ofUser(userId).stream()
+                .filter(v -> catalog.vehicleType(v.typeId()).org().equals(template.org())).count());
     }
 
     @Component

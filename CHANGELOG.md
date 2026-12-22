@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.0
+
+Phase 3: Rettungsdienst und Polizei. Stand 2026-12-22.
+
+### Für Spieler
+
+- Neue Gebäude: Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei und Krankenhaus, gebaut
+  über „Neues Gebäude bauen“
+- Fünf neue Fahrzeuge: RTW, NEF, KTW, Funkstreifenwagen und Gruppenkraftwagen. Je Organisation muss das erste
+  Fahrzeug das Grundfahrzeug sein (Löschfahrzeug, Rettungswagen bzw. Funkstreifenwagen)
+- Schutz am Spielstart: Ein Bau, nach dem kein erstes Fahrzeug mehr bezahlbar wäre, wird abgelehnt
+- Einsätze entstehen nur, wenn du jede verlangte Fahrzeugart mindestens einmal hast
+- 30 weitere Einsatzvorlagen (insgesamt 44) für Rettungsdienst, Polizei und gemeinsame Einsätze
+- Patienten und Gefangene: Ein Fahrzeug versorgt eine Person, manche Patienten brauchen zusätzlich einen
+  Notarzt. Ein NEF reicht für alle an der Einsatzstelle
+- Sprechwunsch (Status 5): Du wählst Krankenhaus oder Zelle. Das Fahrzeug fährt hin (Status 7), übergibt
+  (Status 8) und ist wieder frei. Patienten werden mit Sonderrechten gefahren, Gefangene nicht
+- Credits je Transport: 300 je Patient (die Hälfte ohne passende Fachabteilung), 200 je Gefangenem
+- Betten und Zellen sind begrenzt und werden nach 20 Minuten wieder frei
+- Erweiterungen: Fachabteilungen und Bettenhaus für Krankenhäuser, Zellentrakt für Polizeireviere
+- Ein Einsatz endet erst, wenn niemand mehr an der Einsatzstelle wartet
+- Filter für Patienten und Gefangene in der Einsatzliste, Wachen nach Organisation filtern, eigene
+  Kartenebene für Krankenhäuser
+- Noch nicht enthalten: Luftrettung und Polizeihubschrauber, Bauzeiten, Verbundkrankenhäuser,
+  Fahrzeugverkauf
+
+### Für Betreiber
+
+- Die Datenbankmigration V4 läuft automatisch
+- Neue Gebäude, Fahrzeuge, Vorlagen und Spieleinstellungen werden beim Start ergänzt; vorhandene Vorlagen
+  erhalten die Angaben zu Patienten nachgetragen
+- Offene Sprechwünsche werden nicht wie andere Funkmeldungen nach einem Tag gelöscht
+
 ## 0.2.0
 
 Phase 2: Einsatzfenster.

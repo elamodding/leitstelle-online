@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
@@ -9,7 +9,16 @@ import BaseDialog from './BaseDialog.vue'
 const props = defineProps<{ type: BuildingType; position: { lat: number; lon: number } }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const name = ref(`${props.type.name} ${game.buildings.size + 1}`)
+const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id).length + 1}`)
+const equipment = computed(() => {
+  const { beds, cells, departments } = props.type.capacity
+  return [
+    props.type.baseSlots && `${props.type.baseSlots} Stellplätze`,
+    beds && `${beds} Betten`,
+    departments.length && `Fachabteilungen ${departments.join(' und ')}`,
+    cells && `${cells} Zellen`,
+  ].filter(Boolean).join(', ')
+})
 const busy = ref(false)
 
 async function build() {
@@ -30,9 +39,9 @@ async function build() {
 <template>
   <BaseDialog :title="`${type.name} bauen`" @close="emit('close')">
     <form id="build" class="form" @submit.prevent="build">
-      <label>Name der Wache <input v-model="name" class="input" maxlength="60" required /></label>
+      <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
       <p>
-        Kosten: <strong>{{ formatNumber(type.cost) }} Credits</strong>, {{ type.baseSlots }} Stellplätze.
+        Kosten: <strong>{{ formatNumber(type.cost) }} Credits</strong>, {{ equipment }}.
         Dein Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits.
       </p>
     </form>

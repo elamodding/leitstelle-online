@@ -1,6 +1,9 @@
 {
   "economy.startCredits": 150000,
   "economy.missionCreditsFactor": 1.0,
+  "economy.patientCredits": 300,
+  "economy.wrongDepartmentFactor": 0.5,
+  "economy.prisonerCredits": 200,
   "missions.intervalSeconds": 75,
   "missions.maxBase": 2,
   "missions.maxPerBuilding": 3,
@@ -8,6 +11,11 @@
   "missions.expireHours": 12,
   "missions.activeMinutes": 10,
   "routing.emergencyFactor": 1.3,
+  "transport.handoverSeconds": 45,
+  "transport.bedMinutes": 20,
+  "transport.cellMinutes": 20,
   "system.maintenance": false,
-  "system.registrationOpen": true
+  "system.registrationOpen": true,
+  "texts.firstNames": ["Anna", "Ben", "Clara", "David", "Elif", "Emil", "Emma", "Felix", "Fatma", "Finn", "Greta", "Hannah", "Henry", "Ida", "Ingrid", "Jan", "Jonas", "Julia", "Karl", "Katrin", "Lea", "Leon", "Lina", "Lukas", "Marie", "Markus", "Mehmet", "Mia", "Milan", "Mila", "Nele", "Noah", "Olga", "Oskar", "Paul", "Paula", "Petra", "Renate", "Samuel", "Sofia", "Stefan", "Theo", "Tim", "Ursula", "Werner", "Yasmin", "Zoe", "Aylin", "Bernd", "Gisela"],
+  "texts.lastNames": ["Albrecht", "Arslan", "Bauer", "Becker", "Berger", "Brandt", "Busch", "Demir", "Dietrich", "Engel", "Fischer", "Frank", "Friedrich", "Graf", "Günther", "Haas", "Hartmann", "Heinrich", "Hofmann", "Horn", "Huber", "Jung", "Kaiser", "Keller", "Klein", "Koch", "König", "Krause", "Kowalski", "Lang", "Lehmann", "Lorenz", "Ludwig", "Maier", "Martin", "Möller", "Nguyen", "Novak", "Otto", "Peters", "Pohl", "Richter", "Roth", "Schäfer", "Schreiber", "Seidel", "Simon", "Sommer", "Vogel", "Vogt", "Weiß", "Winkler", "Wolf", "Yilmaz", "Ziegler"]
 }

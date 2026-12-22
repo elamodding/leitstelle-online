@@ -104,6 +104,12 @@ class MissionRepository {
                 .param("remaining", remainingMs).param("id", id).update();
     }
 
+    /** Arbeit erledigt, aber es warten noch Personen auf den Abtransport. */
+    void finishWork(long id) {
+        db.sql("UPDATE missions SET work_ends_at = NULL, work_remaining_ms = 0, version = version + 1 WHERE id = :id")
+                .param("id", id).update();
+    }
+
     void cancelEscalation(long id) {
         db.sql("UPDATE missions SET escalates_to = NULL WHERE id = :id").param("id", id).update();
     }
@@ -157,7 +163,8 @@ class MissionRepository {
 
     void assign(long missionId, long vehicleId, Instant alarmedAt, Instant arriveAt) {
         db.sql("""
-                        INSERT INTO mission_vehicles VALUES (:mission, :vehicle, 'ENROUTE', :alarmed, :arrive)
+                        INSERT INTO mission_vehicles (mission_id, vehicle_id, state, alarmed_at, arrive_at)
+                        VALUES (:mission, :vehicle, 'ENROUTE', :alarmed, :arrive)
                         ON CONFLICT (mission_id, vehicle_id) DO UPDATE
                         SET state = 'ENROUTE', alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
@@ -167,6 +174,13 @@ class MissionRepository {
     void setVehicleState(long missionId, long vehicleId, String state) {
         db.sql("UPDATE mission_vehicles SET state = :state WHERE mission_id = :mission AND vehicle_id = :vehicle")
                 .param("state", state).param("mission", missionId).param("vehicle", vehicleId).update();
+    }
+
+    /** Das Fahrzeug verlässt die Einsatzstelle mit einer Person. Seine Aufgabe dort bleibt erfüllt. */
+    void markTransported(long missionId, long vehicleId) {
+        db.sql("UPDATE mission_vehicles SET state = 'RELEASED', transported = true "
+                        + "WHERE mission_id = :mission AND vehicle_id = :vehicle")
+                .param("mission", missionId).param("vehicle", vehicleId).update();
     }
 
     private Mission map(ResultSet rs, int row) throws SQLException {
