@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useGame } from '@/game'
+import AccountDialog from './AccountDialog.vue'
+import BuildDialog from './BuildDialog.vue'
+import BuildingDialog from './BuildingDialog.vue'
+import ChatPanel from './ChatPanel.vue'
+import MapPanel from './MapPanel.vue'
+import MissionDialog from './MissionDialog.vue'
+import MissionList from './MissionList.vue'
+import RadioPanel from './RadioPanel.vue'
+import StationPanel from './StationPanel.vue'
+import TopBar from './TopBar.vue'
+
+/** Neue Panels brauchen hier nur einen Eintrag und einen Platz im Raster. */
+const PANELS = [
+  { key: 'map', label: 'Karte' },
+  { key: 'missions', label: 'Einsätze' },
+  { key: 'stations', label: 'Wachen' },
+  { key: 'chat', label: 'Chat' },
+  { key: 'radio', label: 'Funk' },
+] as const
+
+const game = useGame()
+/** Sichtbares Panel auf schmalen Bildschirmen. */
+const tab = ref<(typeof PANELS)[number]['key']>('map')
+const buildAt = ref<{ lat: number; lon: number }>()
+
+// Karte zeigen, wenn dort etwas platziert oder zentriert werden soll.
+watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
+  if (placing || focus !== oldFocus) tab.value = 'map'
+})
+</script>
+
+<template>
+  <div class="dashboard">
+    <TopBar />
+    <nav class="tabs" aria-label="Bereiche">
+      <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
+        {{ panel.label }}
+      </button>
+    </nav>
+    <main class="grid" :data-tab="tab">
+      <MapPanel class="area-map" @place="buildAt = $event" />
+      <MissionList class="area-missions" />
+      <StationPanel class="area-stations" />
+      <ChatPanel class="area-chat" />
+      <RadioPanel class="area-radio" />
+    </main>
+
+    <BuildDialog v-if="game.placing && buildAt" :type="game.placing" :position="buildAt" @close="buildAt = undefined" />
+    <MissionDialog v-if="game.dialog?.kind === 'mission'" :id="game.dialog.id" :key="`m${game.dialog.id}`" @close="game.dialog = null" />
+    <BuildingDialog v-else-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
+    <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
+  </div>
+</template>
+
+<style scoped>
+.dashboard { display: flex; flex-direction: column; height: 100%; }
+.grid {
+  flex: 1; min-height: 0; display: grid; gap: 4px; padding: 4px; background: var(--brand-black);
+  grid-template: 'map map missions' 3fr 'stations chat radio' 2fr / 1fr 1fr 1.05fr;
+}
+.grid > * { min-width: 0; min-height: 0; }
+.area-map { grid-area: map; }
+.area-missions { grid-area: missions; }
+.area-stations { grid-area: stations; }
+.area-chat { grid-area: chat; }
+.area-radio { grid-area: radio; }
+.tabs { display: none; }
+
+@media (max-width: 1199px) {
+  .tabs { display: flex; background: var(--surface-3); }
+  .tabs button { flex: 1; padding: 11px 4px; background: none; border: 0; border-bottom: 3px solid transparent; }
+  .tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+  .grid { display: block; padding: 0; }
+  .grid > * { display: none; }
+  .grid[data-tab='map'] > .area-map { display: block; }
+  .grid[data-tab='missions'] > .area-missions,
+  .grid[data-tab='stations'] > .area-stations,
+  .grid[data-tab='chat'] > .area-chat,
+  .grid[data-tab='radio'] > .area-radio { display: flex; }
+}
+</style>

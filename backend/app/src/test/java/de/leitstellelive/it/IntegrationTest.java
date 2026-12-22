@@ -1,0 +1,211 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.missions.MissionService;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.Route;
+import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.users.UserService;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import org.awaitility.core.ConditionFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+/** Gemeinsame Basis: ein Server für alle Klassen, Routing ersetzt, PostgreSQL und Redis sind echt. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+abstract class IntegrationTest {
+
+    static final LatLon BERLIN = new LatLon(52.520, 13.405);
+    static final LatLon SCENE = new LatLon(52.530, 13.420);
+    static final String PASSWORD = "geheimes-passwort";
+    static final String ONE_LF = "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":1}]";
+
+    @LocalServerPort
+    int port;
+    @Autowired
+    ObjectMapper mapper;
+    @Autowired
+    JdbcClient db;
+    @Autowired
+    StringRedisTemplate redis;
+    @Autowired
+    GameSettings settings;
+    @Autowired
+    UserService users;
+    @Autowired
+    Catalog catalog;
+    @Autowired
+    MissionService missions;
+    @MockitoBean
+    RoutingClient routing;
+
+    /** Fahrzeit der Testroute vor Anwendung der Geschwindigkeitsfaktoren. */
+    volatile long travelMillis = 600;
+
+    @BeforeEach
+    void prepare() {
+        Set<String> keys = redis.keys("leitstelle:rate:*");
+        if (keys != null && !keys.isEmpty()) {
+            redis.delete(keys);
+        }
+        settings.set("system.maintenance", false);
+        // Ohne Straßenname und ohne Ortsdaten erzeugt der Generator keine zufälligen Einsätze.
+        when(routing.snap(any())).thenAnswer(i -> {
+            LatLon p = i.getArgument(0);
+            return Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
+        });
+        when(routing.route(any(), any())).thenAnswer(i -> Optional.of(route(i.getArgument(0), i.getArgument(1))));
+    }
+
+    Route route(LatLon from, LatLon to) {
+        return new Route(1000, travelMillis, new double[][] {{from.lon(), from.lat()}, {to.lon(), to.lat()}},
+                new long[] {0, travelMillis});
+    }
+
+    static ConditionFactory eventually() {
+        return await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(40));
+    }
+
+    static String uniqueName() {
+        return "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    }
+
+    record Response(int status, JsonNode body) {
+    }
+
+    /** Ein Browser-Ersatz mit eigenem Cookie-Speicher und CSRF-Header. */
+    final class Client {
+        final CookieManager cookies = new CookieManager();
+        final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
+        final String name = uniqueName();
+        long id;
+
+        String cookie(String cookieName) {
+            return cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals(cookieName))
+                    .map(java.net.HttpCookie::getValue).findFirst().orElse(null);
+        }
+
+        Response send(String method, String path, Object body, boolean csrf) {
+            try {
+                var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .header("Content-Type", "application/json")
+                        .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                                : HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));
+                if (csrf && !method.equals("GET")) {
+                    if (cookie("XSRF-TOKEN") == null) {
+                        send("GET", "/api/v1/config", null, false);
+                    }
+                    request.header("X-XSRF-TOKEN", cookie("XSRF-TOKEN"));
+                }
+                var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+                String text = response.body();
+                return new Response(response.statusCode(), text.isBlank() ? null : mapper.readTree(text));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        Response get(String path) {
+            return send("GET", path, null, false);
+        }
+
+        Response post(String path, Object body) {
+            return send("POST", path, body, true);
+        }
+
+        Response register() {
+            Response response = post("/api/v1/auth/register",
+                    Map.of("name", name, "email", name + "@example.org", "password", PASSWORD));
+            if (response.status() == 200) {
+                id = response.body().get("id").asLong();
+            }
+            return response;
+        }
+
+        Response build(LatLon at) {
+            return post("/api/v1/buildings",
+                    Map.of("type", "feuerwache", "name", "Wache", "lat", at.lat(), "lon", at.lon()));
+        }
+
+        Response buy(long buildingId, String type) {
+            return post("/api/v1/buildings/" + buildingId + "/vehicles", Map.of("type", type));
+        }
+
+        Response alarm(long missionId, Long... vehicleIds) {
+            return post("/api/v1/missions/" + missionId + "/alarm", Map.of("vehicleIds", List.of(vehicleIds)));
+        }
+
+        Response recall(long missionId, Long... vehicleIds) {
+            return post("/api/v1/missions/" + missionId + "/recall", Map.of("vehicleIds", List.of(vehicleIds)));
+        }
+    }
+
+    Client player() {
+        Client client = new Client();
+        assertThat(client.register().status()).isEqualTo(200);
+        return client;
+    }
+
+    long station(Client client) {
+        Response response = client.build(BERLIN);
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().get("id").asLong();
+    }
+
+    long vehicle(Client client, long stationId) {
+        Response response = client.buy(stationId, "lf-20");
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().get("id").asLong();
+    }
+
+    /** Testvorlage mit kurzer Dauer; die ID stammt von einer echten Vorlage (Fremdschlüssel). */
+    long mission(Client client, int durationSeconds, long credits) {
+        long templateId = catalog.missionTemplates().get(0).id();
+        var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "fire", ONE_LF, durationSeconds,
+                credits, mapper.createObjectNode(), List.of("ADDRESS"), 1);
+        return missions.create(client.id, template, SCENE, "Teststraße 1");
+    }
+
+    <T> T value(String sql, long id, Class<T> type) {
+        return db.sql(sql).param("id", id).query(type).single();
+    }
+
+    Callable<Integer> vehicleStatus(long vehicleId) {
+        return () -> value("SELECT status FROM vehicles WHERE id = :id", vehicleId, Integer.class);
+    }
+
+    String missionState(long missionId) {
+        return value("SELECT state FROM missions WHERE id = :id", missionId, String.class);
+    }
+
+    long credits(Client client) {
+        return value("SELECT credits FROM users WHERE id = :id", client.id, Long.class);
+    }
+}

@@ -1,0 +1,66 @@
+import type { Building, Place, Profile, PublicConfig, Snapshot, Transaction, TravelTime, Vehicle } from './types'
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly maintenance = false,
+  ) {
+    super(message)
+  }
+}
+
+function csrfToken(): string | undefined {
+  return document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1]
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (method !== 'GET') {
+    // Der Server setzt das CSRF-Cookie mit jeder Antwort. Nach dem Abmelden fehlt es kurz.
+    if (!csrfToken()) await fetch('/api/v1/config')
+    headers['X-XSRF-TOKEN'] = decodeURIComponent(csrfToken() ?? '')
+  }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  let response: Response
+  try {
+    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  } catch {
+    throw new ApiError(0, 'Der Server ist nicht erreichbar.')
+  }
+  const text = await response.text()
+  let data: unknown
+  try {
+    data = text ? JSON.parse(text) : undefined
+  } catch {
+    data = undefined
+  }
+  if (!response.ok) {
+    const error = (data ?? {}) as { message?: string; maintenance?: boolean }
+    throw new ApiError(response.status, error.message ?? 'Der Server antwortet nicht richtig.', error.maintenance)
+  }
+  return data as T
+}
+
+export const api = {
+  config: () => request<PublicConfig>('GET', '/api/v1/config'),
+  register: (name: string, email: string, password: string) =>
+    request<Profile>('POST', '/api/v1/auth/register', { name, email, password }),
+  login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
+  logout: () => request<void>('POST', '/api/v1/auth/logout'),
+  state: () => request<Snapshot>('GET', '/api/v1/state'),
+  setSpeed: (speed: number) => request<Profile>('PUT', '/api/v1/me/speed', { speed }),
+  transactions: (before?: number) =>
+    request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
+  places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
+  build: (type: string, name: string, lat: number, lon: number) =>
+    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon }),
+  buyVehicle: (buildingId: number, type: string) =>
+    request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
+  renameVehicle: (id: number, callsign: string) => request<Vehicle>('PATCH', `/api/v1/vehicles/${id}`, { callsign }),
+  alarm: (missionId: number, vehicleIds: number[]) =>
+    request<{ alarmed: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, { vehicleIds }),
+  recall: (missionId: number, vehicleIds: number[]) =>
+    request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
+  travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),
+}

@@ -1,0 +1,117 @@
+:root {
+  --brand-black: #000000;
+  --brand-white: #ffffff;
+  --brand-red: #e3121b;
+  --surface-1: #121212;
+  --surface-2: #1c1c1c;
+  --surface-3: #262626;
+  --line: #363636;
+  --text: #e4e4e4;
+  --text-muted: #a3a3a3;
+
+  /* Status der Fahrzeuge (FMS) */
+  --fms-1: #2f9e44;
+  --fms-2: #2f9e44;
+  --fms-3: #f2c80f;
+  --fms-4: #f08c00;
+  --fms-5: #e03131;
+  --fms-6: #000000;
+  --fms-7: #1c7ed6;
+  --fms-8: #1c7ed6;
+
+  /* Organisationen */
+  --org-fire: #c92a2a;
+  --org-ems: #d9480f;
+  --org-police: #1b7a3d;
+  --org-thw: #1864ab;
+
+  /* Einsatzstatus */
+  --mission-open: #a51d1d;
+  --mission-enroute: #f2c80f;
+  --mission-working: #2b8a3e;
+
+  --font-head: 'Exo 2', 'Arial Narrow', sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  background: var(--brand-black);
+  color: var(--text);
+  font: 13px/1.45 var(--font-body);
+  overflow: hidden;
+}
+h1, h2, h3 { margin: 0; color: var(--brand-white); font-family: var(--font-head); font-weight: 800; font-style: italic; }
+p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+.btn {
+  background: var(--surface-3);
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: #343434; }
+.btn-primary { background: var(--brand-red); border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: #bf0f17; }
+.btn-small { padding: 2px 7px; font-size: 12px; }
+.link { background: none; border: 0; padding: 0; text-align: left; color: var(--text); }
+.link:hover { color: #fff; text-decoration: underline; }
+
+.input {
+  width: 100%;
+  background: var(--brand-black);
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  padding: 7px 9px;
+}
+.muted { color: var(--text-muted); }
+.empty { padding: 18px 14px; color: var(--text-muted); text-align: center; }
+
+.table { width: 100%; border-collapse: collapse; }
+.table th { position: sticky; top: 0; z-index: 1; background: var(--surface-3); text-align: left; font-weight: 600; color: var(--text-muted); }
+.table th, .table td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.org-fire { --org: var(--org-fire); }
+.org-ems { --org: var(--org-ems); }
+.org-police { --org: var(--org-police); }
+.org-thw { --org: var(--org-thw); }
+.phase-open { --phase: var(--mission-open); --phase-text: #fff; }
+.phase-enroute { --phase: var(--mission-enroute); --phase-text: #111; }
+.phase-working { --phase: var(--mission-working); --phase-text: #fff; }
+
+/* Kartenmarker */
+.leaflet-container { background: #1a1a1a; font: inherit; }
+.marker-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+}
+.marker-mission { border-radius: 50% 50% 50% 4px; background: var(--phase); color: var(--phase-text); }
+.marker-building { border-radius: 5px; background: var(--org); }
+.marker-cluster-count {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--surface-3);
+  color: #fff;
+  font-weight: 600;
+}
+.marker-vehicle > div { width: 26px; height: 26px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%)); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

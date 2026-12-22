@@ -1,0 +1,54 @@
+package de.leitstellelive.routing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+class RouteTest {
+
+    private static final Instant START = Instant.parse("2026-01-01T12:00:00Z");
+    // Punkte als [lon, lat]; die Abschnitte dauern bewusst unterschiedlich lang (1 s, dann 9 s).
+    private final Route route = new Route(1000, 10_000,
+            new double[][] {{10, 50}, {11, 51}, {13, 53}}, new long[] {0, 1_000, 10_000});
+
+    @Test
+    void fasterScalesTimesButKeepsGeometry() {
+        Route fast = route.faster(2);
+        assertThat(fast.times()).containsExactly(0, 500, 5_000);
+        assertThat(fast.timeMs()).isEqualTo(5_000);
+        assertThat(fast.distance()).isEqualTo(1000);
+        assertThat(fast.points()).isSameAs(route.points());
+        assertThat(route.times()).containsExactly(0, 1_000, 10_000);
+    }
+
+    @Test
+    void positionClampsBeforeStartAndAfterArrival() {
+        assertPosition(route, -5_000, 50, 10);
+        assertPosition(route, 0, 50, 10);
+        assertPosition(route, 10_000, 53, 13);
+        assertPosition(route, 60_000, 53, 13);
+    }
+
+    @Test
+    void positionInterpolatesPerSegmentWithUnevenTimes() {
+        assertPosition(route, 500, 50.5, 10.5);
+        assertPosition(route, 1_000, 51, 11);
+        assertPosition(route, 5_500, 52, 12);
+    }
+
+    @Test
+    void positionHandlesSegmentsWithZeroDuration() {
+        Route stop = new Route(1, 2_000, new double[][] {{10, 50}, {11, 51}, {12, 52}, {13, 53}},
+                new long[] {0, 1_000, 1_000, 2_000});
+        assertPosition(stop, 1_000, 52, 12);
+        assertPosition(stop, 1_500, 52.5, 12.5);
+    }
+
+    private static void assertPosition(Route r, long millis, double lat, double lon) {
+        LatLon p = r.positionAt(START, START.plusMillis(millis));
+        assertThat(p.lat()).isCloseTo(lat, within(1e-9));
+        assertThat(p.lon()).isCloseTo(lon, within(1e-9));
+    }
+}

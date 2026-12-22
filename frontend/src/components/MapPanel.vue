@@ -1,0 +1,248 @@
+<script setup lang="ts">
+import L from 'leaflet'
+import 'leaflet.markercluster'
+import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import germanyUrl from '@seed/geo/germany.geojson?url'
+import { useGame } from '@/game'
+import { orgIcon, VEHICLE_SVG } from '@/lib/icons'
+import { phaseOf } from '@/lib/mission'
+import { poseAt } from '@/lib/route'
+import type { Vehicle } from '@/lib/types'
+
+const emit = defineEmits<{ place: [position: { lat: number; lon: number }] }>()
+
+const game = useGame()
+const container = useTemplateRef<HTMLDivElement>('container')
+const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
+const layerMenu = ref(false)
+const visible = reactive({ buildings: true, missions: true, vehicles: true })
+
+const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
+let map: L.Map
+let frame = 0
+let observer: ResizeObserver | undefined
+const layers = {
+  buildings: L.layerGroup(),
+  missions: L.markerClusterGroup({
+    maxClusterRadius: 34,
+    showCoverageOnHover: false,
+    iconCreateFunction: (cluster) => icon(`<div class="marker-cluster-count">${cluster.getChildCount()}</div>`, '', 34),
+  }),
+  vehicles: L.layerGroup(),
+}
+const buildingMarkers = new Map<number, L.Marker>()
+const missionMarkers = new Map<number, L.Marker & { phase?: string }>()
+const vehicleMarkers = new Map<number, L.Marker>()
+let routeLine: L.Polyline | undefined
+
+function icon(html: string, className: string, size: number) {
+  return L.divIcon({ html, className, iconSize: [size, size] })
+}
+
+/** Name als Text einsetzen, nie als HTML: Namen kommen von Spielern. */
+function label(text: string): HTMLElement {
+  const element = document.createElement('span')
+  element.textContent = text
+  return element
+}
+
+onMounted(async () => {
+  map = L.map(container.value!, {
+    minZoom: 6,
+    maxZoom: 18,
+    maxBounds: GERMANY.pad(0.25),
+    maxBoundsViscosity: 0.9,
+    attributionControl: true,
+  }).fitBounds(GERMANY)
+  L.tileLayer('/tiles/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
+  }).addTo(map)
+  map.attributionControl.setPrefix('Leaflet')
+  L.control.scale({ imperial: false }).addTo(map)
+  Object.values(layers).forEach((layer) => layer.addTo(map))
+  map.on('click', (e) => {
+    if (game.placing) emit('place', { lat: e.latlng.lat, lon: e.latlng.lng })
+    else game.selectedVehicleId = undefined
+  })
+  observer = new ResizeObserver(() => map.invalidateSize())
+  observer.observe(container.value!)
+
+  syncBuildings()
+  syncMissions()
+  syncVehicles()
+  if (game.buildings.size) {
+    map.fitBounds(L.latLngBounds([...game.buildings.values()].map((b) => [b.lat, b.lon])).pad(0.3), { maxZoom: 13 })
+  }
+  frame = requestAnimationFrame(animate)
+  await drawMask()
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  observer?.disconnect()
+  map.remove()
+})
+
+/** Dunkelt alles außerhalb Deutschlands ab: ein großes Rechteck mit der Landesfläche als Loch. */
+async function drawMask() {
+  const response = await fetch(germanyUrl).catch(() => null)
+  if (!response?.ok) return
+  const feature = (await response.json()) as { geometry: { coordinates: [number, number][][][] } }
+  const outer: L.LatLngTuple[] = [[30, -30], [30, 50], [70, 50], [70, -30]]
+  const holes = feature.geometry.coordinates.map((polygon) =>
+    polygon[0]!.map(([lon, lat]): L.LatLngTuple => [lat, lon]),
+  )
+  if (!container.value) return
+  L.polygon([outer, ...holes], {
+    stroke: true, color: '#e3121b', weight: 1, fillColor: '#000', fillOpacity: 0.6, interactive: false,
+  }).addTo(map)
+}
+
+function removeMissing<T>(markers: Map<number, L.Marker>, current: Map<number, T>, layer: L.LayerGroup) {
+  for (const [id, marker] of markers) {
+    if (!current.has(id)) {
+      layer.removeLayer(marker)
+      markers.delete(id)
+    }
+  }
+}
+
+function syncBuildings() {
+  removeMissing(buildingMarkers, game.buildings, layers.buildings)
+  for (const building of game.buildings.values()) {
+    if (buildingMarkers.has(building.id)) continue
+    const org = game.buildingType.get(building.typeId)?.org ?? 'fire'
+    const marker = L.marker([building.lat, building.lon], {
+      icon: icon(`<div class="marker-pin marker-building org-${org}">${orgIcon(org)}</div>`, '', 30),
+      title: building.name,
+    })
+      .bindTooltip(label(building.name), { direction: 'top', offset: [0, -14] })
+      .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
+    buildingMarkers.set(building.id, marker)
+    layers.buildings.addLayer(marker)
+  }
+}
+
+function syncMissions() {
+  removeMissing(missionMarkers, game.missions, layers.missions)
+  for (const mission of game.missions.values()) {
+    const phase = phaseOf(mission)
+    let marker = missionMarkers.get(mission.id)
+    if (marker?.phase === phase) continue
+    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}">${orgIcon(mission.org)}</div>`, '', 30)
+    if (marker) {
+      marker.setIcon(pin)
+    } else {
+      marker = L.marker([mission.lat, mission.lon], { icon: pin, title: mission.keyword })
+        .bindTooltip(label(`${mission.keyword}, ${mission.address}`), { direction: 'top', offset: [0, -14] })
+        .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
+      missionMarkers.set(mission.id, marker)
+      layers.missions.addLayer(marker)
+    }
+    marker.phase = phase
+  }
+}
+
+/** Fahrzeuge auf der Wache stehen nicht einzeln auf der Karte. */
+function syncVehicles() {
+  const outside = new Map([...game.vehicles].filter(([, v]) => v.status !== 2))
+  removeMissing(vehicleMarkers, outside, layers.vehicles)
+  for (const vehicle of outside.values()) {
+    if (vehicleMarkers.has(vehicle.id)) continue
+    const org = game.vehicleType.get(vehicle.typeId)?.org ?? 'fire'
+    const marker = L.marker([vehicle.lat, vehicle.lon], {
+      icon: icon(`<div class="org-${org}">${VEHICLE_SVG}</div>`, 'marker-vehicle', 26),
+      title: vehicle.callsign,
+      zIndexOffset: 500,
+    })
+      .bindTooltip(label(vehicle.callsign), { direction: 'top', offset: [0, -12] })
+      .on('click', () => (game.selectedVehicleId = vehicle.id))
+    vehicleMarkers.set(vehicle.id, marker)
+    layers.vehicles.addLayer(marker)
+  }
+  drawRoute()
+}
+
+function drawRoute() {
+  routeLine?.remove()
+  routeLine = undefined
+  const route = game.selectedVehicleId ? game.vehicles.get(game.selectedVehicleId)?.route : undefined
+  if (route) {
+    routeLine = L.polyline(route.points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
+      color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
+    }).addTo(map)
+  }
+}
+
+/** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
+function animate() {
+  if (visible.vehicles) {
+    const now = game.serverNow()
+    for (const [id, marker] of vehicleMarkers) {
+      const vehicle = game.vehicles.get(id)
+      if (vehicle) moveMarker(marker, vehicle, now)
+    }
+  }
+  frame = requestAnimationFrame(animate)
+}
+
+function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
+  if (!vehicle.route || !vehicle.departAt) {
+    const position = marker.getLatLng()
+    if (position.lat !== vehicle.lat || position.lng !== vehicle.lon) marker.setLatLng([vehicle.lat, vehicle.lon])
+    return
+  }
+  const pose = poseAt(vehicle.route, now - new Date(vehicle.departAt).getTime())
+  marker.setLatLng([pose.lat, pose.lon])
+  const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
+  if (body) body.style.transform = `rotate(${pose.bearing}deg)`
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen()
+  else void wrapper.value?.requestFullscreen()
+}
+
+watch(() => [...game.buildings.values()], syncBuildings)
+watch(() => [...game.missions.values()], syncMissions)
+watch(() => [...game.vehicles.values()], syncVehicles)
+watch(() => game.selectedVehicleId, drawRoute)
+watch(() => game.focus, (f) => f && map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom())))
+watch(visible, () => {
+  for (const key of ['buildings', 'missions', 'vehicles'] as const) {
+    if (visible[key]) layers[key].addTo(map)
+    else layers[key].remove()
+  }
+})
+</script>
+
+<template>
+  <section ref="wrapper" class="map" :class="{ placing: game.placing }" aria-label="Karte">
+    <div ref="container" class="canvas" />
+    <button class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen">⛶</button>
+    <div class="control layers">
+      <button class="btn" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
+      <div v-if="layerMenu" class="menu">
+        <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
+        <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
+        <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
+      </div>
+    </div>
+    <div v-if="game.placing" class="hint" role="status">
+      Klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
+      <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.map { position: relative; height: 100%; min-height: 0; isolation: isolate; }
+.canvas { height: 100%; }
+.placing .canvas { cursor: crosshair; }
+.control { position: absolute; z-index: 1000; }
+.fullscreen { left: 10px; top: 82px; width: 34px; height: 34px; padding: 0; font-size: 16px; }
+.layers { right: 10px; top: 10px; text-align: right; }
+.menu { margin-top: 4px; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
+.hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: 4px; color: #fff; }
+</style>

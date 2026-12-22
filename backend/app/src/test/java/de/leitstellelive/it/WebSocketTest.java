@@ -1,0 +1,123 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompFrameHandler;
+import org.springframework.messaging.simp.stomp.StompHeaders;
+import org.springframework.messaging.simp.stomp.StompSession;
+import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.messaging.WebSocketStompClient;
+
+class WebSocketTest extends IntegrationTest {
+
+    @Autowired
+    SimpUserRegistry registry;
+
+    private final WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient());
+
+    @AfterEach
+    void stop() {
+        stomp.stop();
+    }
+
+    /** Sammelt ERROR-Frames und Verbindungsabbrüche. */
+    private static final class Errors extends StompSessionHandlerAdapter {
+        final List<Object> seen = new CopyOnWriteArrayList<>();
+
+        @Override
+        public Type getPayloadType(StompHeaders headers) {
+            return byte[].class;
+        }
+
+        @Override
+        public void handleFrame(StompHeaders headers, Object payload) {
+            seen.add("ERROR " + headers.getFirst("message"));
+        }
+
+        @Override
+        public void handleTransportError(StompSession session, Throwable exception) {
+            seen.add(exception);
+        }
+
+        @Override
+        public void handleException(StompSession s, StompCommand c, StompHeaders h, byte[] p, Throwable e) {
+            seen.add(e);
+        }
+    }
+
+    private StompSession connect(Client client, Errors errors) throws Exception {
+        var headers = new WebSocketHttpHeaders();
+        headers.add("Cookie", "LLSESSION=" + client.cookie("LLSESSION"));
+        return stomp.connectAsync("ws://127.0.0.1:" + port + "/ws", headers, errors).get(5, TimeUnit.SECONDS);
+    }
+
+    private static StompFrameHandler frames(Consumer<String> consumer) {
+        return new StompFrameHandler() {
+            @Override
+            public Type getPayloadType(StompHeaders headers) {
+                return byte[].class;
+            }
+
+            @Override
+            public void handleFrame(StompHeaders headers, Object payload) {
+                consumer.accept(new String((byte[]) payload, StandardCharsets.UTF_8));
+            }
+        };
+    }
+
+    @Test
+    void alarmPushesVehicleRouteToOwnQueue() throws Exception {
+        Client player = player();
+        long vehicle = vehicle(player, station(player));
+        long mission = mission(player, 30, 100);
+        travelMillis = 30_000;
+        List<String> messages = new CopyOnWriteArrayList<>();
+        connect(player, new Errors()).subscribe("/user/queue/state", frames(messages::add));
+        // Erst alarmieren, wenn der Server das Abonnement kennt.
+        eventually().until(() -> {
+            var user = registry.getUser(Long.toString(player.id));
+            return user != null && user.getSessions().stream().anyMatch(s -> !s.getSubscriptions().isEmpty());
+        });
+
+        player.alarm(mission, vehicle);
+
+        eventually().untilAsserted(() -> assertThat(messages).anySatisfy(text -> {
+            var message = mapper.readTree(text);
+            assertThat(message.get("type").asText()).isEqualTo("vehicle.route");
+            assertThat(message.at("/data/id").asLong()).isEqualTo(vehicle);
+            assertThat(message.at("/data/route/points")).hasSize(2);
+        }));
+    }
+
+    @Test
+    void sendIsRejected() throws Exception {
+        Errors errors = new Errors();
+        StompSession session = connect(player(), errors);
+        session.send("/topic/global", "x".getBytes(StandardCharsets.UTF_8));
+        eventually().until(() -> !errors.seen.isEmpty() && !session.isConnected());
+    }
+
+    @Test
+    void foreignSubscriptionsAreRejected() throws Exception {
+        Client victim = player();
+        for (String destination : List.of("/user/" + victim.id + "/queue/state", "/queue/state", "/queue/**")) {
+            Errors errors = new Errors();
+            StompSession session = connect(player(), errors);
+            session.subscribe(destination, frames(m -> { }));
+            eventually().alias(destination).until(() -> !errors.seen.isEmpty() && !session.isConnected());
+        }
+    }
+}

@@ -1,0 +1,17 @@
+import type { Org } from './types'
+
+/** Eigene Outline-Icons, 24×24, Strichfarbe = aktuelle Textfarbe. */
+const ORG_PATHS: Record<Org, string> = {
+  fire: '<path d="M12 3c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 1-3.4 2-4.5.3 1.6 1 2.4 1.9 2.8C10 8.6 10.3 5.5 12 3z"/>',
+  ems: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
+  police: '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M12 8.5v6M9 11.5h6"/>',
+  thw: '<circle cx="12" cy="12" r="3.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M17.7 6.3l-2.2 2.2M8.5 15.5l-2.2 2.2"/>',
+}
+
+export function orgIcon(org: Org, size = 18): string {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ORG_PATHS[org]}</svg>`
+}
+
+/** Fahrzeug von oben, Front zeigt nach Norden, damit es sich in Fahrtrichtung drehen lässt. */
+export const VEHICLE_SVG =
+  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5 12 1.5l4 4V21a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 21z" fill="var(--org)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.8 8.5h4.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>'

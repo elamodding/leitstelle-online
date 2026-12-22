@@ -1,0 +1,78 @@
+package de.leitstellelive.missions;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.VehicleRole;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.missions.RequirementRule.Status;
+import de.leitstellelive.missions.RequirementRule.Unit;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class RequirementRulesTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private final Catalog catalog = mock(Catalog.class);
+    private final RequirementRules rules = new RequirementRules(List.of(new RequirementRules.VehicleRule(catalog),
+            new RequirementRules.PersonnelRule(), new RequirementRules.CapabilityRule()));
+
+    @Test
+    void vehicleRuleCountsUnitsWithRole() {
+        when(catalog.role("LF")).thenReturn(new VehicleRole("LF", "Löschfahrzeug", "Löschfahrzeuge"));
+        var requirement = json("[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":2}]");
+
+        Status one = rules.evaluate(requirement, List.of(unit("fire", 9, "{\"roles\":[\"LF\",\"RW\"]}"),
+                unit("fire", 3, "{\"roles\":[\"DLK\"]}"))).get(0);
+        assertThat(one.present()).isEqualTo(1);
+        assertThat(one.missing()).isEqualTo(1);
+        assertThat(one.label()).isEqualTo("Löschfahrzeug");
+
+        Status none = rules.evaluate(requirement, List.of()).get(0);
+        assertThat(none.missing()).isEqualTo(2);
+        assertThat(none.label()).isEqualTo("Löschfahrzeuge");
+    }
+
+    @Test
+    void personnelRuleSumsCrewOfSameOrganisationOnly() {
+        Status status = rules.evaluate(json("[{\"type\":\"personnel\",\"org\":\"fire\",\"count\":12}]"),
+                List.of(unit("fire", 9, "{}"), unit("fire", 6, "{}"), unit("ems", 2, "{}"))).get(0);
+        assertThat(status.present()).isEqualTo(15);
+        assertThat(status.missing()).isZero();
+    }
+
+    @Test
+    void capabilityRuleSumsAmountsAndIgnoresUnitsWithout() {
+        Status status = rules.evaluate(
+                json("[{\"type\":\"capability\",\"key\":\"water\",\"label\":\"Liter\",\"amount\":3000}]"),
+                List.of(unit("fire", 9, "{\"water\":2000}"), unit("fire", 6, "{\"water\":750}"),
+                        unit("fire", 3, "{}"))).get(0);
+        assertThat(status.present()).isEqualTo(2750);
+        assertThat(status.missing()).isEqualTo(250);
+    }
+
+    @Test
+    void unknownRequirementTypeFails() {
+        assertThatThrownBy(() -> rules.evaluate(json("[{\"type\":\"magic\"}]"), List.of()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private static Unit unit(String org, int crew, String capabilities) {
+        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x"),
+                crew);
+    }
+
+    private static JsonNode json(String text) {
+        try {
+            return MAPPER.readTree(text);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
