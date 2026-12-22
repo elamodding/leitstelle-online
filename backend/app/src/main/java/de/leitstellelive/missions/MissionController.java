@@ -1,8 +1,13 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -23,16 +28,29 @@ class MissionController {
                             Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds) {
     }
 
-    private final MissionService missions;
+    /** @param redirect auch Fahrzeuge abziehen, die in einem anderen eigenen Einsatz gebunden sind */
+    record AlarmRequest(@NotNull(message = "Bitte wähle Fahrzeuge aus.")
+                        Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, boolean redirect) {
+    }
 
-    MissionController(MissionService missions) {
+    record ReportRequest(@NotBlank(message = "Bitte gib eine Rückmeldung ein.")
+                         @Size(max = 500, message = "Die Rückmeldung darf höchstens 500 Zeichen haben.")
+                         @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.")
+                         String text) {
+    }
+
+    private final MissionService missions;
+    private final RateLimiter limiter;
+
+    MissionController(MissionService missions, RateLimiter limiter) {
         this.missions = missions;
+        this.limiter = limiter;
     }
 
     @PostMapping("/alarm")
     MissionService.AlarmResult alarm(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
-                                     @Valid @RequestBody VehicleSelection body) {
-        return missions.alarm(user.id(), id, body.vehicleIds);
+                                     @Valid @RequestBody AlarmRequest body) {
+        return missions.alarm(user.id(), id, body.vehicleIds, body.redirect);
     }
 
     @PostMapping("/recall")
@@ -40,6 +58,14 @@ class MissionController {
     void recall(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                 @Valid @RequestBody VehicleSelection body) {
         missions.recall(user.id(), id, body.vehicleIds);
+    }
+
+    @PostMapping("/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void report(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                @Valid @RequestBody ReportRequest body) {
+        limiter.check("report:" + user.id(), 20, Duration.ofMinutes(1));
+        missions.report(user.id(), id, body.text);
     }
 
     @GetMapping("/travel-times")

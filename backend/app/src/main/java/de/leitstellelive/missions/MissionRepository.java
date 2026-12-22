@@ -3,7 +3,9 @@ package de.leitstellelive.missions;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.Reinforcement;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.routing.LatLon;
@@ -22,13 +24,20 @@ class MissionRepository {
 
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
-                   State state, long workRemainingMs, Instant workEndsAt, Instant createdAt, long version) {
+                   State state, long workRemainingMs, Instant workEndsAt, Instant createdAt, long version,
+                   String escalatesTo, Reinforcement reinforcement) {
     }
+
+    /** Eintrag im Einsatzverlauf. Ohne {@code author} stammt er vom Spiel. */
+    record Report(long id, String author, String text, Instant createdAt) {
+    }
+
+    private static final int REPORT_LIMIT = 30;
 
     private static final String SELECT = """
             SELECT id, user_id, org, keyword, previous_keyword, description, requirements_json, credits,
                    duration_seconds, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, address, state,
-                   work_remaining_ms, work_ends_at, created_at, version
+                   work_remaining_ms, work_ends_at, created_at, version, escalates_to, reinforcement_json
             FROM missions
             """;
 
@@ -59,13 +68,17 @@ class MissionRepository {
                 .query(Long.class).single();
     }
 
-    long insert(long userId, MissionTemplate template, long credits, LatLon position, String address, Instant now) {
+    long insert(long userId, MissionTemplate template, long credits, LatLon position, String address, Instant now,
+                Escalation escalation, Reinforcement reinforcement) {
         return db.sql("""
                         INSERT INTO missions (user_id, template_id, org, keyword, description, requirements_json, credits,
-                            duration_seconds, geom, address, work_remaining_ms, created_at)
+                            duration_seconds, geom, address, work_remaining_ms, created_at,
+                            escalates_to, reinforcement_json)
                         VALUES (:user, :template, :org, :keyword, :description, :requirements::jsonb, :credits,
                             :duration, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :address,
-                            :duration * 1000, :now) RETURNING id""")
+                            :duration * 1000, :now, :escalates, :reinforcement::jsonb) RETURNING id""")
+                .param("escalates", escalation == null ? null : escalation.template())
+                .param("reinforcement", reinforcement == null ? null : json.write(reinforcement))
                 .param("user", userId).param("template", template.id()).param("org", template.org())
                 .param("keyword", template.keyword()).param("description", template.description())
                 .param("requirements", template.requirementsJson()).param("credits", credits)
@@ -89,6 +102,52 @@ class MissionRepository {
         db.sql("UPDATE missions SET work_ends_at = NULL, work_remaining_ms = :remaining, version = version + 1 "
                         + "WHERE id = :id")
                 .param("remaining", remainingMs).param("id", id).update();
+    }
+
+    void cancelEscalation(long id) {
+        db.sql("UPDATE missions SET escalates_to = NULL WHERE id = :id").param("id", id).update();
+    }
+
+    void escalate(long id, MissionTemplate target, long credits, long remainingMs, Escalation next,
+                  Reinforcement reinforcement) {
+        db.sql("""
+                        UPDATE missions SET previous_keyword = keyword, template_id = :template, org = :org,
+                            keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
+                            credits = :credits, duration_seconds = :duration, work_remaining_ms = :remaining,
+                            escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
+                        WHERE id = :id""")
+                .param("template", target.id()).param("org", target.org()).param("keyword", target.keyword())
+                .param("description", target.description()).param("requirements", target.requirementsJson())
+                .param("credits", credits).param("duration", target.durationSeconds())
+                .param("remaining", remainingMs).param("next", next == null ? null : next.template())
+                .param("reinforcement", reinforcement == null ? null : json.write(reinforcement))
+                .param("id", id).update();
+    }
+
+    void cancelReinforcement(long id) {
+        db.sql("UPDATE missions SET reinforcement_json = NULL WHERE id = :id").param("id", id).update();
+    }
+
+    void reinforce(long id, String requirements, long extraCredits) {
+        db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, credits = credits + :credits, "
+                        + "reinforcement_json = NULL, version = version + 1 WHERE id = :id")
+                .param("requirements", requirements).param("credits", extraCredits).param("id", id).update();
+    }
+
+    void addReport(long missionId, Long userId, String text, Instant now) {
+        db.sql("INSERT INTO mission_reports (mission_id, user_id, text, created_at) "
+                        + "VALUES (:mission, :user, :text, :now)")
+                .param("mission", missionId).param("user", userId).param("text", text).param("now", ts(now)).update();
+    }
+
+    /** Neueste zuerst. */
+    List<Report> reports(long missionId) {
+        return db.sql("SELECT r.id, u.name, r.text, r.created_at FROM mission_reports r "
+                        + "LEFT JOIN users u ON u.id = r.user_id WHERE r.mission_id = :mission "
+                        + "ORDER BY r.id DESC LIMIT :limit")
+                .param("mission", missionId).param("limit", REPORT_LIMIT)
+                .query((rs, i) -> new Report(rs.getLong(1), rs.getString(2), rs.getString(3),
+                        Sql.instant(rs, "created_at"))).list();
     }
 
     void close(long id, State state, Instant now) {
@@ -116,6 +175,7 @@ class MissionRepository {
                 json.read(rs.getString("requirements_json"), JsonNode.class), rs.getLong("credits"),
                 rs.getInt("duration_seconds"), new LatLon(rs.getDouble("lat"), rs.getDouble("lon")),
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
-                Sql.instant(rs, "work_ends_at"), Sql.instant(rs, "created_at"), rs.getLong("version"));
+                Sql.instant(rs, "work_ends_at"), Sql.instant(rs, "created_at"), rs.getLong("version"),
+                rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class));
     }
 }

@@ -7,6 +7,7 @@ import de.leitstellelive.core.GameEvents.MaintenanceChanged;
 import de.leitstellelive.core.GameEvents.MissionCreated;
 import de.leitstellelive.core.GameEvents.MissionFinished;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
+import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
@@ -92,6 +93,11 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(SettingsChanged e) {
+        send(e.userId(), "me.updated", users.profile(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ProfileChanged e) {
         send(e.userId(), "me.updated", users.profile(e.userId()));
     }
 

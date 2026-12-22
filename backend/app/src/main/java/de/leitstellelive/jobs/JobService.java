@@ -35,6 +35,12 @@ public class JobService {
                 .param("at", ts(latest)).param("key", type + ":" + refId).update();
     }
 
+    /** Verwirft einen mit {@link #scheduleUnique} geplanten, noch nicht laufenden Job. */
+    public void cancelUnique(String type, long refId) {
+        db.sql("DELETE FROM jobs WHERE unique_key = :key AND claimed_until IS NULL")
+                .param("key", type + ":" + refId).update();
+    }
+
     public long overdue(Instant before) {
         return db.sql("SELECT count(*) FROM jobs WHERE run_at < :t").param("t", ts(before)).query(Long.class).single();
     }

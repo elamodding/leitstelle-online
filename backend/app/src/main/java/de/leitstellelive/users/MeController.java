@@ -41,6 +41,12 @@ class MeController {
         return users.profile(user.id());
     }
 
+    @PutMapping("/settings")
+    UserService.Profile settings(@AuthenticationPrincipal SessionUser user, @RequestBody UserService.Settings body) {
+        users.saveSettings(user.id(), body);
+        return users.profile(user.id());
+    }
+
     @GetMapping("/transactions")
     List<EconomyService.Entry> transactions(@AuthenticationPrincipal SessionUser user,
                                             @RequestParam(defaultValue = "9223372036854775807") long before) {

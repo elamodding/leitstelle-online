@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.Json;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -35,7 +36,16 @@ public class Catalog {
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
-                                  List<String> locationTypes, int weight) {
+                                  List<String> locationTypes, int weight, List<Escalation> escalations,
+                                  List<Reinforcement> reinforcements) {
+    }
+
+    /** Mit {@code probability} wird der Einsatz nach rund {@code afterSeconds} zur Vorlage {@code template}. */
+    public record Escalation(String template, double probability, int afterSeconds) {
+    }
+
+    /** Mit {@code probability} kommen während der Abarbeitung Anforderungen dazu, {@code credits} ist der Zuschlag. */
+    public record Reinforcement(double probability, String text, JsonNode requirements, long credits) {
     }
 
     private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
@@ -43,6 +53,10 @@ public class Catalog {
     }
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Escalation>> ESCALATIONS = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Reinforcement>> REINFORCEMENTS = new TypeReference<>() {
     };
 
     private final JdbcClient db;
@@ -72,9 +86,15 @@ public class Catalog {
                         rs.getString("description"), rs.getString("org"), rs.getString("requirements_json"),
                         rs.getInt("duration_seconds"), rs.getLong("credits"),
                         json.read(rs.getString("unlock_json"), JsonNode.class),
-                        json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"))).list();
+                        json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"),
+                        list(rs.getString("escalations_json"), ESCALATIONS),
+                        list(rs.getString("reinforcements_json"), REINFORCEMENTS))).list();
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
                 byKey(roles, VehicleRole::key), missions);
+    }
+
+    private <T> List<T> list(String text, TypeReference<List<T>> type) {
+        return text == null ? List.of() : json.read(text, type);
     }
 
     private static <K, T> Map<K, T> byKey(List<T> list, Function<T, K> key) {
@@ -103,6 +123,10 @@ public class Catalog {
 
     public List<MissionTemplate> missionTemplates() {
         return data().missions;
+    }
+
+    public Optional<MissionTemplate> missionTemplate(String key) {
+        return data().missions.stream().filter(t -> t.key().equals(key)).findFirst();
     }
 
     public BuildingType buildingType(long id) {

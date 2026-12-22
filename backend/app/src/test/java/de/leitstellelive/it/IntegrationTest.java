@@ -8,7 +8,9 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.Reinforcement;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.routing.LatLon;
@@ -21,6 +23,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -162,6 +166,15 @@ abstract class IntegrationTest {
             return post("/api/v1/missions/" + missionId + "/alarm", Map.of("vehicleIds", List.of(vehicleIds)));
         }
 
+        Response redirect(long missionId, Long... vehicleIds) {
+            return post("/api/v1/missions/" + missionId + "/alarm",
+                    Map.of("vehicleIds", List.of(vehicleIds), "redirect", true));
+        }
+
+        Response report(long missionId, String text) {
+            return post("/api/v1/missions/" + missionId + "/reports", Map.of("text", text));
+        }
+
         Response recall(long missionId, Long... vehicleIds) {
             return post("/api/v1/missions/" + missionId + "/recall", Map.of("vehicleIds", List.of(vehicleIds)));
         }
@@ -180,17 +193,46 @@ abstract class IntegrationTest {
     }
 
     long vehicle(Client client, long stationId) {
-        Response response = client.buy(stationId, "lf-20");
-        assertThat(response.status()).isEqualTo(200);
-        return response.body().get("id").asLong();
+        return vehicle(client, stationId, "lf-20");
     }
 
     /** Testvorlage mit kurzer Dauer; die ID stammt von einer echten Vorlage (Fremdschlüssel). */
     long mission(Client client, int durationSeconds, long credits) {
+        return mission(client, ONE_LF, durationSeconds, credits, List.of(), List.of());
+    }
+
+    long mission(Client client, String requirements, int durationSeconds, long credits, List<Escalation> escalations,
+                 List<Reinforcement> reinforcements) {
         long templateId = catalog.missionTemplates().get(0).id();
-        var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "fire", ONE_LF, durationSeconds,
-                credits, mapper.createObjectNode(), List.of("ADDRESS"), 1);
+        var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "fire", requirements,
+                durationSeconds, credits, mapper.createObjectNode(), List.of("ADDRESS"), 1, escalations,
+                reinforcements);
         return missions.create(client.id, template, SCENE, "Teststraße 1");
+    }
+
+    long vehicle(Client client, long stationId, String type) {
+        Response response = client.buy(stationId, type);
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().get("id").asLong();
+    }
+
+    /** Der Einsatz so, wie ihn der Client aus dem Gesamtzustand liest. */
+    JsonNode missionView(Client client, long missionId) {
+        Response state = client.get("/api/v1/state");
+        assertThat(state.status()).isEqualTo(200);
+        for (JsonNode mission : state.body().get("missions")) {
+            if (mission.get("id").asLong() == missionId) {
+                return mission;
+            }
+        }
+        throw new AssertionError("Einsatz " + missionId + " fehlt im Zustand");
+    }
+
+    Instant workEndsAt(long missionId) {
+        return db.sql("SELECT work_ends_at FROM missions WHERE id = :id").param("id", missionId)
+                .query((rs, i) -> Optional.ofNullable(rs.getObject(1, OffsetDateTime.class))
+                        .map(OffsetDateTime::toInstant))
+                .single().orElse(null);
     }
 
     <T> T value(String sql, long id, Class<T> type) {

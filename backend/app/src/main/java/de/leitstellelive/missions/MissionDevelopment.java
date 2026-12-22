@@ -1,0 +1,239 @@
+package de.leitstellelive.missions;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.Escalation;
+import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.Reinforcement;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Json;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.missions.MissionRepository.Mission;
+import de.leitstellelive.missions.MissionRepository.State;
+import de.leitstellelive.radio.RadioService;
+import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Lageentwicklung: Eskalation und Nachforderungen. Ob beides eintritt, wird beim Entstehen des Einsatzes
+ * ausgewürfelt und gespeichert, der Zeitpunkt ist ein geplanter Job.
+ */
+@Service
+public class MissionDevelopment {
+
+    static final String ESCALATE_JOB = "mission.escalate";
+    static final String REINFORCE_JOB = "mission.reinforce";
+    /** Ruht die Abarbeitung gerade, wird die Nachforderung nach dieser Zeit erneut geprüft. */
+    private static final int RETRY_SECONDS = 30;
+    private static final double MIN_WORK_AFTER_ESCALATION = 0.3;
+
+    private final MissionService service;
+    private final MissionRepository missions;
+    private final VehicleRepository vehicles;
+    private final BuildingService buildings;
+    private final RequirementRules rules;
+    private final Catalog catalog;
+    private final GameSettings settings;
+    private final RadioService radio;
+    private final Json json;
+    private final JobService jobs;
+
+    MissionDevelopment(MissionService service, MissionRepository missions, VehicleRepository vehicles,
+                       BuildingService buildings, RequirementRules rules, Catalog catalog, GameSettings settings,
+                       RadioService radio, Json json, JobService jobs) {
+        this.service = service;
+        this.missions = missions;
+        this.vehicles = vehicles;
+        this.buildings = buildings;
+        this.rules = rules;
+        this.catalog = catalog;
+        this.settings = settings;
+        this.radio = radio;
+        this.json = json;
+        this.jobs = jobs;
+    }
+
+    static Escalation rollEscalation(MissionTemplate template) {
+        return roll(template.escalations(), Escalation::probability, ThreadLocalRandom.current().nextDouble());
+    }
+
+    static Reinforcement rollReinforcement(MissionTemplate template) {
+        return roll(template.reinforcements(), Reinforcement::probability, ThreadLocalRandom.current().nextDouble());
+    }
+
+    /** @return höchstens ein Eintrag, {@code null} für den Rest der Wahrscheinlichkeit */
+    static <T> T roll(List<T> entries, ToDoubleFunction<T> probability, double ticket) {
+        for (T entry : entries) {
+            ticket -= probability.applyAsDouble(entry);
+            if (ticket < 0) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    /** Wandelt den Einsatz um, falls die Lage bis dahin nicht unter Kontrolle ist. */
+    @Transactional
+    public void escalate(long missionId) {
+        Mission mission = missions.lock(missionId).orElse(null);
+        if (mission == null || mission.state() != State.OPEN || mission.escalatesTo() == null) {
+            return;
+        }
+        MissionTemplate target = catalog.missionTemplate(mission.escalatesTo())
+                .filter(t -> isUnlocked(mission.userId(), t)
+                        && canFulfil(mission.userId(), json.read(t.requirementsJson(), JsonNode.class))).orElse(null);
+        if (target == null || mission.workEndsAt() != null) {
+            missions.cancelEscalation(missionId);
+            return;
+        }
+        Instant now = Sql.now();
+        // Bereits geleistete Arbeit zählt anteilig weiter. Ein Mindestrest bleibt, sonst gäbe es die höhere
+        // Belohnung für wenige Sekunden Arbeit.
+        double open = Math.max(MIN_WORK_AFTER_ESCALATION,
+                mission.workRemainingMs() / (1000.0 * mission.durationSeconds()));
+        long remaining = Math.round(1000 * target.durationSeconds() * open);
+        Escalation next = rollEscalation(target);
+        missions.escalate(missionId, target, service.reward(target.credits()), remaining,
+                next, rollReinforcement(target));
+        // Der Zeitpunkt einer alten Nachforderung gilt nicht für die neue Lage.
+        jobs.cancelUnique(REINFORCE_JOB, missionId);
+        service.scheduleEscalation(missionId, next, now);
+        missions.addReport(missionId, null,
+                "Lage verschärft: aus „" + mission.keyword() + "“ wird „" + target.keyword() + "“.", now);
+        onSite(missionId).stream().findFirst().ifPresent(v ->
+                radio.send(v.userId(), v.id(), missionId, 4, "Lage verschärft: " + target.keyword()));
+        service.evaluate(missionId, now);
+    }
+
+    /** @return neuer Prüfzeitpunkt, wenn die Abarbeitung gerade ruht */
+    @Transactional
+    public Instant reinforce(long missionId) {
+        Mission mission = missions.lock(missionId).orElse(null);
+        Instant now = Sql.now();
+        if (mission == null || mission.state() != State.OPEN || mission.reinforcement() == null) {
+            return null;
+        }
+        if (mission.workEndsAt() == null) {
+            return now.plusSeconds(RETRY_SECONDS);
+        }
+        if (!mission.workEndsAt().isAfter(now)) {
+            return null;
+        }
+        Reinforcement extra = mission.reinforcement();
+        JsonNode merged = merge(mission.requirements(), extra.requirements());
+        if (!canFulfil(mission.userId(), merged)) {
+            missions.cancelReinforcement(missionId);
+            return null;
+        }
+        missions.reinforce(missionId, json.write(merged), service.reward(extra.credits()));
+        String wanted = rules.evaluate(extra.requirements(), List.of()).stream()
+                .map(s -> s.required() + " " + s.label()).collect(Collectors.joining(", "));
+        missions.addReport(missionId, null, extra.text() + " Nachgefordert: " + wanted + ".", now);
+        onSite(missionId).stream().findFirst().ifPresent(v ->
+                radio.send(v.userId(), v.id(), missionId, 4, "Nachforderung: " + wanted));
+        service.evaluate(missionId, now);
+        return null;
+    }
+
+    /** Addiert gleichartige Anforderungen, neue Arten kommen hinzu. */
+    static JsonNode merge(JsonNode requirements, JsonNode additions) {
+        ArrayNode result = requirements.deepCopy();
+        for (JsonNode addition : additions) {
+            boolean found = false;
+            for (JsonNode existing : result) {
+                if (kind(existing).equals(kind(addition))) {
+                    String field = amountField(existing);
+                    ((ObjectNode) existing).put(field, existing.get(field).asLong() + addition.get(field).asLong());
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                result.add(addition.deepCopy());
+            }
+        }
+        return result;
+    }
+
+    private static JsonNode kind(JsonNode requirement) {
+        ObjectNode copy = requirement.deepCopy();
+        copy.remove(List.of("count", "amount"));
+        return copy;
+    }
+
+    private static String amountField(JsonNode requirement) {
+        return requirement.has("amount") ? "amount" : "count";
+    }
+
+    private List<Vehicle> onSite(long missionId) {
+        return vehicles.ofMission(missionId).stream().filter(v -> v.status() == 4).toList();
+    }
+
+    /** Was der eigene Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
+    private boolean canFulfil(long userId, JsonNode requirements) {
+        return rules.evaluate(requirements, service.units(vehicles.ofUser(userId))).stream()
+                .allMatch(s -> s.missing() == 0);
+    }
+
+    private boolean isUnlocked(long userId, MissionTemplate template) {
+        Map<String, Integer> counts = new HashMap<>();
+        buildings.ofUser(userId).forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
+        return MissionGenerator.isUnlocked(template.unlock(), counts, vehicles.ofUser(userId).size());
+    }
+
+    @Component
+    static class EscalateHandler implements JobHandler {
+
+        private final MissionDevelopment development;
+
+        EscalateHandler(MissionDevelopment development) {
+            this.development = development;
+        }
+
+        @Override
+        public String type() {
+            return ESCALATE_JOB;
+        }
+
+        @Override
+        public Instant run(long missionId) {
+            development.escalate(missionId);
+            return null;
+        }
+    }
+
+    @Component
+    static class ReinforceHandler implements JobHandler {
+
+        private final MissionDevelopment development;
+
+        ReinforceHandler(MissionDevelopment development) {
+            this.development = development;
+        }
+
+        @Override
+        public String type() {
+            return REINFORCE_JOB;
+        }
+
+        @Override
+        public Instant run(long missionId) {
+            return development.reinforce(missionId);
+        }
+    }
+}

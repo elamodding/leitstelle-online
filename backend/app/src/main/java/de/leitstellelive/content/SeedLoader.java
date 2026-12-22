@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Übernimmt neue Einträge aus seed/ in die Datenbank. Vorhandene Einträge bleiben unangetastet, damit ein
- * Update keine im Admin-Bereich geänderten Werte überschreibt.
+ * Übernimmt neue Einträge aus seed/ in die Datenbank. Vorhandene Werte bleiben unangetastet, damit ein Update
+ * keine im Admin-Bereich geänderten Werte überschreibt. Nur neu hinzugekommene, noch leere Spalten werden befüllt.
  */
 @Component
 @Order(0)
@@ -64,16 +64,24 @@ public class SeedLoader implements ApplicationRunner {
                 .param("buildings", n.get("allowedBuildings").toString()).param("icon", text(n, "icon")).update());
         each("mission-templates", n -> db.sql("""
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
-                            duration_seconds, credits, unlock_json, location_types_json, weight, season)
+                            duration_seconds, credits, unlock_json, location_types_json, weight, season,
+                            escalations_json, reinforcements_json)
                         VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
-                            :unlock::jsonb, :locations::jsonb, :weight, :season)
-                        ON CONFLICT (key) DO NOTHING""")
+                            :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb, :reinforcements::jsonb)
+                        ON CONFLICT (key) DO UPDATE SET
+                            escalations_json = coalesce(mission_templates.escalations_json,
+                                excluded.escalations_json),
+                            reinforcements_json = coalesce(mission_templates.reinforcements_json,
+                                excluded.reinforcements_json)""")
                 .param("key", text(n, "key")).param("keyword", text(n, "keyword"))
                 .param("description", text(n, "description")).param("org", text(n, "org"))
                 .param("requirements", n.get("requirements").toString())
                 .param("duration", n.get("durationSeconds").asInt()).param("credits", n.get("credits").asLong())
                 .param("unlock", n.get("unlock").toString()).param("locations", n.get("locationTypes").toString())
-                .param("weight", n.get("weight").asInt()).param("season", n.path("season").asText(null)).update());
+                .param("weight", n.get("weight").asInt()).param("season", n.path("season").asText(null))
+                .param("escalations", n.path("escalations").isMissingNode() ? "[]" : n.get("escalations").toString())
+                .param("reinforcements", n.path("reinforcements").isMissingNode() ? "[]"
+                        : n.get("reinforcements").toString()).update());
         catalog.reload();
     }
 

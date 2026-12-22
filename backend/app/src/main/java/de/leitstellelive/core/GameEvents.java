@@ -17,6 +17,11 @@ public final class GameEvents {
     public record CreditsChanged(long userId, long transactionId, long balance, long amount, String reason) {
     }
 
+    /** Persönliche Einstellungen ohne Einfluss auf den Spielablauf. */
+    public record ProfileChanged(long userId) {
+    }
+
+    /** Spielgeschwindigkeit geändert. */
     public record SettingsChanged(long userId) {
     }
 

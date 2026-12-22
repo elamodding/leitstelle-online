@@ -6,7 +6,6 @@ import static org.mockito.Mockito.doAnswer;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -118,13 +117,6 @@ class MissionFlowTest extends IntegrationTest {
         assertThat(responses.stream().mapToInt(r -> r.body().get("rejected").size()).sum()).isEqualTo(1);
         assertThat(value("SELECT count(*) FROM mission_vehicles WHERE vehicle_id = :id", vehicle, Long.class))
                 .isEqualTo(1);
-    }
-
-    private Instant workEndsAt(long mission) {
-        return db.sql("SELECT work_ends_at FROM missions WHERE id = :id").param("id", mission)
-                .query((rs, i) -> Optional.ofNullable(rs.getObject(1, OffsetDateTime.class))
-                        .map(OffsetDateTime::toInstant))
-                .single().orElse(null);
     }
 
     private static <T> T call(java.util.concurrent.Callable<T> callable) {

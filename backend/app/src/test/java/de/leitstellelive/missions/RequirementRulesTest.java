@@ -58,6 +58,26 @@ class RequirementRulesTest {
     }
 
     @Test
+    void helpfulTypesListsContributingTypesPerRequirement() {
+        when(catalog.role("LF")).thenReturn(new VehicleRole("LF", "Löschfahrzeug", "Löschfahrzeuge"));
+        var requirements = json("[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":5},"
+                + "{\"type\":\"personnel\",\"org\":\"fire\",\"count\":30},"
+                + "{\"type\":\"capability\",\"key\":\"water\",\"label\":\"Liter\",\"amount\":9000},"
+                + "{\"type\":\"personnel\",\"org\":\"police\",\"count\":1}]");
+
+        assertThat(rules.helpfulTypes(requirements, List.of(
+                type(1, "fire", 9, "{\"roles\":[\"LF\"],\"water\":2000}"),
+                type(2, "fire", 3, "{\"roles\":[\"DLK\"]}"),
+                type(3, "ems", 2, "{}"))))
+                .containsExactly(List.of(1L), List.of(1L, 2L), List.of(1L), List.of());
+        assertThat(rules.helpfulTypes(json("[]"), List.of(type(1, "fire", 9, "{}")))).isEmpty();
+    }
+
+    private static VehicleType type(long id, String org, int maxCrew, String capabilities) {
+        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x");
+    }
+
+    @Test
     void unknownRequirementTypeFails() {
         assertThatThrownBy(() -> rules.evaluate(json("[{\"type\":\"magic\"}]"), List.of()))
                 .isInstanceOf(IllegalStateException.class);

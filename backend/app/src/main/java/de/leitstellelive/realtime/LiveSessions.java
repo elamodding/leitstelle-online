@@ -1,0 +1,71 @@
+package de.leitstellelive.realtime;
+
+import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.users.UserService;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketSession;
+
+/**
+ * Offene Live-Verbindungen. Trennt sie, wenn das Konto gesperrt ist oder Passwort bzw. Rolle seit der Anmeldung
+ * geändert wurden (Gegenstück zum SessionCheckFilter, der nur bei HTTP-Anfragen greift). Regelmäßig geprüft
+ * statt per Ereignis, weil die Kommandozeile das Passwort in einem eigenen Prozess ändert.
+ */
+@Component
+@ConditionalOnWebApplication
+class LiveSessions {
+
+    private static final Logger log = LoggerFactory.getLogger(LiveSessions.class);
+
+    private final Set<WebSocketSession> sessions = ConcurrentHashMap.newKeySet();
+    private final UserService users;
+
+    LiveSessions(UserService users) {
+        this.users = users;
+    }
+
+    void add(WebSocketSession session) {
+        sessions.add(session);
+    }
+
+    void remove(WebSocketSession session) {
+        sessions.remove(session);
+    }
+
+    @Scheduled(fixedDelay = 10_000)
+    void closeInvalid() {
+        Map<WebSocketSession, SessionUser> open = new HashMap<>();
+        for (WebSocketSession session : sessions) {
+            if (session.getPrincipal() instanceof Authentication auth
+                    && auth.getPrincipal() instanceof SessionUser user) {
+                open.put(session, user);
+            }
+        }
+        Map<Long, Integer> valid = users.sessionVersions(
+                open.values().stream().map(SessionUser::id).collect(Collectors.toSet()));
+        open.forEach((session, user) -> {
+            if (!Integer.valueOf(user.version()).equals(valid.get(user.id()))) {
+                close(session);
+            }
+        });
+    }
+
+    private void close(WebSocketSession session) {
+        try {
+            session.close(CloseStatus.POLICY_VIOLATION);
+        } catch (IOException e) {
+            log.debug("Live-Verbindung ließ sich nicht sauber schließen: {}", e.getMessage());
+        }
+    }
+}

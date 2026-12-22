@@ -9,11 +9,14 @@ import java.util.Map;
  *
  * @param requirements    Stand mit den Fahrzeugen vor Ort
  * @param withEnroute     Stand, sobald auch alle anfahrenden Fahrzeuge da sind (gleiche Reihenfolge)
+ * @param helpfulTypes    je Anforderung die Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge)
+ * @param reports         Verlauf, neueste zuerst
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
  */
 public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
                           String description, String address, double lat, double lon, long credits,
                           int durationSeconds, long workRemainingMs, Instant workEndsAt, Instant createdAt,
                           int vehiclesEnroute, int vehiclesOnSite, Map<String, Integer> personnelOnSite,
-                          List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute) {
+                          List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
+                          List<List<Long>> helpfulTypes, List<MissionRepository.Report> reports) {
 }

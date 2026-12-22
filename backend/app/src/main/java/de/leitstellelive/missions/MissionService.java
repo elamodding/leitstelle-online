@@ -1,6 +1,7 @@
 package de.leitstellelive.missions;
 
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionCreated;
@@ -28,9 +29,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,18 +92,42 @@ public class MissionService {
     @Transactional
     public long create(long userId, MissionTemplate template, LatLon position, String address) {
         Instant now = Sql.now();
-        long credits = Math.round(template.credits() * settings.getDouble("economy.missionCreditsFactor"));
-        long id = missions.insert(userId, template, credits, position, address, now);
+        Escalation escalation = MissionDevelopment.rollEscalation(template);
+        long id = missions.insert(userId, template, reward(template.credits()), position, address, now, escalation,
+                MissionDevelopment.rollReinforcement(template));
+        scheduleEscalation(id, escalation, now);
         jobs.schedule(EXPIRE_JOB, id, now.plus(Duration.ofHours(settings.getLong("missions.expireHours"))));
         events.publishEvent(new MissionCreated(userId, id));
         return id;
     }
 
+    long reward(long credits) {
+        return Math.round(credits * settings.getDouble("economy.missionCreditsFactor"));
+    }
+
+    void scheduleEscalation(long missionId, Escalation escalation, Instant now) {
+        if (escalation != null) {
+            jobs.schedule(MissionDevelopment.ESCALATE_JOB, missionId, now.plusMillis(Math.round(
+                    1000 * escalation.afterSeconds() * ThreadLocalRandom.current().nextDouble(0.7, 1.3))));
+        }
+    }
+
+    /** Rückmeldung des Spielers für den Einsatzverlauf. */
+    @Transactional
+    public void report(long userId, long missionId, String text) {
+        requireOpen(missions.lock(missionId), userId);
+        missions.addReport(missionId, userId, text.trim(), Sql.now());
+        missions.touch(missionId);
+        events.publishEvent(new MissionUpdated(userId, missionId));
+    }
+
     /**
      * Alarmiert eigene Fahrzeuge. Die Routen entstehen vor der Transaktion. Beim Speichern entscheidet die
      * Versionsnummer jedes Fahrzeugs, ob es noch verfügbar ist.
+     *
+     * @param redirect auch Fahrzeuge umleiten, die gerade in einem anderen eigenen Einsatz gebunden sind
      */
-    public AlarmResult alarm(long userId, long missionId, Set<Long> vehicleIds) {
+    public AlarmResult alarm(long userId, long missionId, Set<Long> vehicleIds, boolean redirect) {
         if (vehicleIds.isEmpty() || vehicleIds.size() > MAX_VEHICLES_PER_ALARM) {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES_PER_ALARM + " Fahrzeuge aus.");
         }
@@ -115,7 +143,7 @@ public class MissionService {
         List<Trip> trips = new ArrayList<>();
         Map<LatLon, Optional<Route>> routes = new HashMap<>();
         for (Vehicle vehicle : selected) {
-            if (!vehicle.isAvailable()) {
+            if (!vehicle.isAvailable() && !(redirect && isElsewhere(vehicle, missionId))) {
                 rejected.add(vehicle.id());
                 continue;
             }
@@ -132,7 +160,15 @@ public class MissionService {
 
         List<Long> alarmed = new ArrayList<>();
         tx.executeWithoutResult(status -> {
-            requireOpen(missions.lock(missionId), userId);
+            // Immer in aufsteigender Reihenfolge sperren, sonst blockieren sich gegenläufige Umleitungen.
+            Set<Long> sources = new TreeSet<>();
+            trips.stream().map(t -> t.vehicle.missionId()).filter(Objects::nonNull).forEach(sources::add);
+            Set<Long> locks = new TreeSet<>(sources);
+            locks.add(missionId);
+            Map<Long, Optional<Mission>> locked = new HashMap<>();
+            locks.forEach(id -> locked.put(id, missions.lock(id)));
+            requireOpen(locked.get(missionId), userId);
+            Set<Long> left = new TreeSet<>();
             Instant depart = Sql.now();
             for (Trip trip : trips) {
                 Instant arrive = depart.plusMillis(trip.route.timeMs());
@@ -140,18 +176,29 @@ public class MissionService {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
+                if (trip.vehicle.missionId() != null) {
+                    missions.setVehicleState(trip.vehicle.missionId(), trip.vehicle.id(), "RELEASED");
+                    left.add(trip.vehicle.missionId());
+                }
                 missions.assign(missionId, trip.vehicle.id(), depart, arrive);
                 jobs.schedule(VehicleService.ARRIVE_JOB, trip.vehicle.id(), arrive);
                 radio.send(userId, trip.vehicle.id(), missionId, 3, "Einsatz übernommen");
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
+            left.forEach(id -> evaluate(id, depart));
             if (!alarmed.isEmpty()) {
                 missions.touch(missionId);
                 events.publishEvent(new MissionUpdated(userId, missionId));
             }
         });
         return new AlarmResult(alarmed, rejected);
+    }
+
+    /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort. */
+    private static boolean isElsewhere(Vehicle vehicle, long missionId) {
+        return (vehicle.status() == 3 || vehicle.status() == 4) && vehicle.missionId() != null
+                && vehicle.missionId() != missionId;
     }
 
     /** Ruft Fahrzeuge zurück, egal ob noch auf Anfahrt oder schon vor Ort. */
@@ -197,7 +244,7 @@ public class MissionService {
      * Startet oder pausiert die Abarbeitung, je nachdem ob alle Anforderungen vor Ort erfüllt sind.
      * Der Einsatz muss gesperrt sein.
      */
-    private void evaluate(long missionId, Instant now) {
+    void evaluate(long missionId, Instant now) {
         Mission mission = missions.find(missionId).orElseThrow();
         List<Vehicle> onSite = vehicles.ofMission(missionId).stream().filter(v -> v.status() == 4).toList();
         boolean fulfilled = !onSite.isEmpty() && rules.evaluate(mission.requirements(), units(onSite)).stream()
@@ -206,6 +253,10 @@ public class MissionService {
             Instant endsAt = now.plusMillis(mission.workRemainingMs());
             missions.startWork(missionId, now, endsAt);
             jobs.schedule(FINISH_JOB, missionId, endsAt);
+            if (mission.reinforcement() != null) {
+                jobs.scheduleUnique(MissionDevelopment.REINFORCE_JOB, missionId, now.plusMillis(Math.round(
+                        mission.workRemainingMs() * ThreadLocalRandom.current().nextDouble(0.2, 0.7))));
+            }
         } else if (!fulfilled && mission.workEndsAt() != null) {
             missions.pauseWork(missionId, Math.max(0, Duration.between(now, mission.workEndsAt()).toMillis()));
         } else {
@@ -249,11 +300,12 @@ public class MissionService {
         return null;
     }
 
-    /** Fahrzeiten aller verfügbaren eigenen Fahrzeuge zum Einsatzort, schnellstes zuerst. */
+    /** Fahrzeiten aller freien und in anderen Einsätzen gebundenen eigenen Fahrzeuge, schnellstes zuerst. */
     public List<TravelTime> travelTimes(long userId, long missionId) {
         Mission mission = requireOpen(missions.find(missionId), userId);
         Instant now = Sql.now();
-        List<Vehicle> free = vehicles.ofUser(userId).stream().filter(Vehicle::isAvailable).toList();
+        List<Vehicle> free = vehicles.ofUser(userId).stream()
+                .filter(v -> v.isAvailable() || isElsewhere(v, missionId)).toList();
         List<LatLon> starts = free.stream().map(v -> v.positionAt(now)).distinct().toList();
         List<RoutingClient.TravelTime> matrix = routing.matrix(starts, mission.position());
         double emergencyFactor = settings.getDouble("routing.emergencyFactor");
@@ -287,10 +339,11 @@ public class MissionService {
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
                 personnel, rules.evaluate(m.requirements(), units(onSite)),
-                rules.evaluate(m.requirements(), units(assigned)));
+                rules.evaluate(m.requirements(), units(assigned)),
+                rules.helpfulTypes(m.requirements(), catalog.vehicleTypes()), missions.reports(m.id()));
     }
 
-    private List<Unit> units(List<Vehicle> list) {
+    List<Unit> units(List<Vehicle> list) {
         return list.stream().map(v -> new Unit(catalog.vehicleType(v.typeId()), v.crew())).toList();
     }
 

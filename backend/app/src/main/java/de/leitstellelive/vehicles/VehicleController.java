@@ -4,6 +4,7 @@ import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,6 +17,7 @@ class VehicleController {
 
     record RenameRequest(@NotBlank(message = "Bitte gib einen Funkrufnamen ein.")
                          @Size(max = 60, message = "Der Funkrufname darf höchstens 60 Zeichen haben.")
+                         @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.")
                          String callsign) {
     }
 

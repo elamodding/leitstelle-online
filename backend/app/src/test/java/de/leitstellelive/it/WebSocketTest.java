@@ -1,10 +1,13 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -119,5 +122,33 @@ class WebSocketTest extends IntegrationTest {
             session.subscribe(destination, frames(m -> { }));
             eventually().alias(destination).until(() -> !errors.seen.isEmpty() && !session.isConnected());
         }
+    }
+
+    @Test
+    void passwordResetAndBanCloseOpenConnectionsButNotValidOnes() throws Exception {
+        Client reset = player();
+        Client banned = player();
+        Client valid = player();
+        Client expiredBan = player();
+        db.sql("UPDATE users SET banned_until = now() - interval '1 minute' WHERE id = :id")
+                .param("id", expiredBan.id).update();
+        StompSession resetSession = connect(reset, new Errors());
+        StompSession bannedSession = connect(banned, new Errors());
+        StompSession expiredBanSession = connect(expiredBan, new Errors());
+        List<String> messages = new CopyOnWriteArrayList<>();
+        StompSession validSession = connect(valid, new Errors());
+        validSession.subscribe("/user/queue/state", frames(messages::add));
+
+        assertThat(users.resetPassword(reset.name, "ganz-neues-passwort")).isTrue();
+        db.sql("UPDATE users SET banned_until = now() + interval '1 day' WHERE id = :id")
+                .param("id", banned.id).update();
+
+        // Geprüft wird alle 10 Sekunden.
+        await().atMost(Duration.ofSeconds(15)).until(() -> !resetSession.isConnected()
+                && !bannedSession.isConnected());
+        assertThat(expiredBanSession.isConnected()).isTrue();
+        assertThat(validSession.isConnected()).isTrue();
+        valid.send("PUT", "/api/v1/me/settings", Map.of("maxDistanceKm", 10), true);
+        eventually().until(() -> messages.stream().anyMatch(m -> m.contains("me.updated")));
     }
 }

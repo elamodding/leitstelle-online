@@ -15,9 +15,13 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 /**
  * STOMP über WebSocket unter /ws. Die Verbindung nutzt die Anmeldesitzung (Cookie). Spring lässt ohne weitere
@@ -31,9 +35,11 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private static final Set<String> TOPICS = Set.of("/user/queue/state", "/topic/global");
 
     private final TaskScheduler scheduler;
+    private final LiveSessions sessions;
 
-    WebSocketConfig(@Lazy TaskScheduler taskScheduler) {
+    WebSocketConfig(@Lazy TaskScheduler taskScheduler, @Lazy LiveSessions sessions) {
         this.scheduler = taskScheduler;
+        this.sessions = sessions;
     }
 
     /** Gemeinsamer Zeitplaner für Heartbeats, Job-Abfrage und Wartungsaufgaben. */
@@ -48,6 +54,23 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws");
+    }
+
+    @Override
+    public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(handler -> new WebSocketHandlerDecorator(handler) {
+            @Override
+            public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+                sessions.add(session);
+                super.afterConnectionEstablished(session);
+            }
+
+            @Override
+            public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
+                sessions.remove(session);
+                super.afterConnectionClosed(session, status);
+            }
+        });
     }
 
     @Override

@@ -2,6 +2,7 @@ package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -27,6 +28,21 @@ public class RequirementRules {
             }
             return rule.evaluate(requirement, units);
         }).toList();
+    }
+
+    /** Je Anforderung die IDs der Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge). */
+    public List<List<Long>> helpfulTypes(JsonNode requirements, List<Catalog.VehicleType> types) {
+        List<List<Long>> result = StreamSupport.stream(requirements.spliterator(), false)
+                .<List<Long>>map(r -> new ArrayList<>()).toList();
+        for (Catalog.VehicleType type : types) {
+            var alone = evaluate(requirements, List.of(new RequirementRule.Unit(type, type.maxCrew())));
+            for (int i = 0; i < alone.size(); i++) {
+                if (alone.get(i).present() > 0) {
+                    result.get(i).add(type.id());
+                }
+            }
+        }
+        return result;
     }
 
     /** {@code {"type": "vehicle", "role": "LF", "count": 2}} */

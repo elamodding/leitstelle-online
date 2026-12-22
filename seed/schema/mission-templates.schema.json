@@ -1,5 +1,91 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "requirement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "vehicle"
+            },
+            "role": {
+              "type": "string",
+              "minLength": 1
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "role",
+            "count"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "personnel"
+            },
+            "org": {
+              "enum": [
+                "fire",
+                "ems",
+                "police",
+                "thw"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "org",
+            "count"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "capability"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "key",
+            "label",
+            "amount"
+          ]
+        }
+      ]
+    },
+    "probability": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    }
+  },
   "type": "array",
   "items": {
     "type": "object",
@@ -29,83 +115,7 @@
         "type": "array",
         "minItems": 1,
         "items": {
-          "oneOf": [
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "type": {
-                  "const": "vehicle"
-                },
-                "role": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "count": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              },
-              "required": [
-                "type",
-                "role",
-                "count"
-              ]
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "type": {
-                  "const": "personnel"
-                },
-                "org": {
-                  "enum": [
-                    "fire",
-                    "ems",
-                    "police",
-                    "thw"
-                  ]
-                },
-                "count": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              },
-              "required": [
-                "type",
-                "org",
-                "count"
-              ]
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "type": {
-                  "const": "capability"
-                },
-                "key": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "label": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "amount": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              },
-              "required": [
-                "type",
-                "key",
-                "label",
-                "amount"
-              ]
-            }
-          ]
+          "$ref": "#/$defs/requirement"
         }
       },
       "durationSeconds": {
@@ -150,6 +160,64 @@
       "season": {
         "type": "string",
         "minLength": 1
+      },
+      "escalations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "template": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "probability": {
+              "$ref": "#/$defs/probability"
+            },
+            "afterSeconds": {
+              "type": "integer",
+              "minimum": 60
+            }
+          },
+          "required": [
+            "template",
+            "probability",
+            "afterSeconds"
+          ]
+        }
+      },
+      "reinforcements": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "probability": {
+              "$ref": "#/$defs/probability"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "requirements": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/requirement"
+              }
+            },
+            "credits": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "probability",
+            "text",
+            "requirements",
+            "credits"
+          ]
+        }
       }
     },
     "required": [
