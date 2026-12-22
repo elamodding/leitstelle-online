@@ -1,0 +1,71 @@
+package de.leitstellelive.geo;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.zip.GZIPInputStream;
+import javax.sql.DataSource;
+import org.postgresql.copy.CopyIn;
+import org.postgresql.PGConnection;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+/** CLI: {@code --import-geodata --file=geodata.tsv.gz} ersetzt alle Orte und Adressen. */
+@Component
+@Order(10)
+class GeodataImporter implements ApplicationRunner {
+
+    private final DataSource dataSource;
+
+    GeodataImporter(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) throws Exception {
+        if (args.containsOption("import-geodata")) {
+            Path file = Path.of(args.getOptionValues("file").get(0));
+            System.out.println(importFile(file) + " Orte und Adressen importiert.");
+        }
+    }
+
+    long importFile(Path file) throws Exception {
+        try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            sql.execute("CREATE TEMP TABLE geo_import (k text, a text, b text, c text, d text, "
+                    + "lat double precision, lon double precision) ON COMMIT DROP");
+            CopyIn copy = connection.unwrap(PGConnection.class).getCopyAPI()
+                    .copyIn("COPY geo_import FROM STDIN");
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                    new GZIPInputStream(Files.newInputStream(file)), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = in.readLine()) != null) {
+                    byte[] bytes = (line + "\n").getBytes(StandardCharsets.UTF_8);
+                    copy.writeToCopy(bytes, 0, bytes.length);
+                }
+                copy.endCopy();
+            } finally {
+                if (copy.isActive()) {
+                    copy.cancelCopy();
+                }
+            }
+            sql.execute("TRUNCATE places, addresses");
+            long places = sql.executeUpdate("INSERT INTO places (kind, name, postcode, population, geom) "
+                    + "SELECT a, b, c, d::int, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
+                    + "FROM geo_import WHERE k = 'P'");
+            long addresses = sql.executeUpdate("INSERT INTO addresses (street, house_number, postcode, city, geom) "
+                    + "SELECT a, b, c, d, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
+                    + "FROM geo_import WHERE k = 'A'");
+            connection.commit();
+            sql.execute("ANALYZE places, addresses");
+            connection.commit();
+            return places + addresses;
+        }
+    }
+}

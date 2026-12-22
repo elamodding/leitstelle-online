@@ -1,0 +1,30 @@
+# Build-Artefakte
+target/
+build/
+dist/
+node_modules/
+*.run
+*.tsbuildinfo
+# Geheimnisse
+.env
+*.env
+!.env.example
+*.pem
+*.key
+# Routing-Daten
+*.osm.pbf
+*.osm.gz
+*.osm.bz2
+graph-cache/
+routing-data/
+geodata.tsv.gz
+# Datenbank-Sicherungen
+*.dump
+*.sql.gz
+# IDE / System
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log
+.claude/settings.local.json

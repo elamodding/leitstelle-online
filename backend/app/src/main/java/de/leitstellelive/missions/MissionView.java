@@ -1,0 +1,19 @@
+package de.leitstellelive.missions;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Einsatz, wie ihn der Client sieht.
+ *
+ * @param requirements    Stand mit den Fahrzeugen vor Ort
+ * @param withEnroute     Stand, sobald auch alle anfahrenden Fahrzeuge da sind (gleiche Reihenfolge)
+ * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
+ */
+public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
+                          String description, String address, double lat, double lon, long credits,
+                          int durationSeconds, long workRemainingMs, Instant workEndsAt, Instant createdAt,
+                          int vehiclesEnroute, int vehiclesOnSite, Map<String, Integer> personnelOnSite,
+                          List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute) {
+}

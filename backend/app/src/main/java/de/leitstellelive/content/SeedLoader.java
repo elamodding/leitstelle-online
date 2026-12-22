@@ -1,0 +1,93 @@
+package de.leitstellelive.content;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.function.Consumer;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Übernimmt neue Einträge aus seed/ in die Datenbank. Vorhandene Einträge bleiben unangetastet, damit ein
+ * Update keine im Admin-Bereich geänderten Werte überschreibt.
+ */
+@Component
+@Order(0)
+public class SeedLoader implements ApplicationRunner {
+
+    private final JdbcClient db;
+    private final ObjectMapper mapper;
+    private final Catalog catalog;
+
+    public SeedLoader(JdbcClient db, ObjectMapper mapper, Catalog catalog) {
+        this.db = db;
+        this.mapper = mapper;
+        this.catalog = catalog;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) throws IOException {
+        read("settings").fields().forEachRemaining(e -> db.sql("INSERT INTO game_settings (key, value_json) "
+                        + "VALUES (:key, :value::jsonb) ON CONFLICT DO NOTHING")
+                .param("key", e.getKey()).param("value", e.getValue().toString()).update());
+        each("vehicle-roles", n -> db.sql("INSERT INTO vehicle_roles VALUES (:key, :label, :plural) "
+                        + "ON CONFLICT DO NOTHING")
+                .param("key", text(n, "key")).param("label", text(n, "label"))
+                .param("plural", text(n, "labelPlural")).update());
+        each("building-types", n -> db.sql("""
+                        INSERT INTO building_types (key, name, org, base_cost, base_slots, extensions_json, icon)
+                        VALUES (:key, :name, :org, :cost, :slots, :extensions::jsonb, :icon)
+                        ON CONFLICT (key) DO NOTHING""")
+                .param("key", text(n, "key")).param("name", text(n, "name")).param("org", text(n, "org"))
+                .param("cost", n.get("cost").asLong()).param("slots", n.get("baseSlots").asInt())
+                .param("extensions", n.get("extensions").toString()).param("icon", text(n, "icon")).update());
+        each("vehicle-types", n -> db.sql("""
+                        INSERT INTO vehicle_types (key, name, short_name, org, min_crew, max_crew, radio_code,
+                            required_trainings_json, capabilities_json, speed_factor, cost,
+                            allowed_building_types_json, icon)
+                        VALUES (:key, :name, :short, :org, :min, :max, :radio, :trainings::jsonb,
+                            :capabilities::jsonb, :speed, :cost, :buildings::jsonb, :icon)
+                        ON CONFLICT (key) DO NOTHING""")
+                .param("key", text(n, "key")).param("name", text(n, "name")).param("short", text(n, "shortName"))
+                .param("org", text(n, "org")).param("min", n.get("minCrew").asInt())
+                .param("max", n.get("maxCrew").asInt()).param("radio", text(n, "radioCode"))
+                .param("trainings", n.get("requiredTrainings").toString())
+                .param("capabilities", n.get("capabilities").toString())
+                .param("speed", n.get("speedFactor").asDouble()).param("cost", n.get("cost").asLong())
+                .param("buildings", n.get("allowedBuildings").toString()).param("icon", text(n, "icon")).update());
+        each("mission-templates", n -> db.sql("""
+                        INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
+                            duration_seconds, credits, unlock_json, location_types_json, weight, season)
+                        VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
+                            :unlock::jsonb, :locations::jsonb, :weight, :season)
+                        ON CONFLICT (key) DO NOTHING""")
+                .param("key", text(n, "key")).param("keyword", text(n, "keyword"))
+                .param("description", text(n, "description")).param("org", text(n, "org"))
+                .param("requirements", n.get("requirements").toString())
+                .param("duration", n.get("durationSeconds").asInt()).param("credits", n.get("credits").asLong())
+                .param("unlock", n.get("unlock").toString()).param("locations", n.get("locationTypes").toString())
+                .param("weight", n.get("weight").asInt()).param("season", n.path("season").asText(null)).update());
+        catalog.reload();
+    }
+
+    private JsonNode read(String name) throws IOException {
+        try (InputStream in = new ClassPathResource("seed/" + name + ".json").getInputStream()) {
+            return mapper.readTree(in);
+        }
+    }
+
+    private void each(String name, Consumer<JsonNode> action) throws IOException {
+        read(name).forEach(action);
+    }
+
+    private static String text(JsonNode node, String field) {
+        return node.get(field).asText();
+    }
+}

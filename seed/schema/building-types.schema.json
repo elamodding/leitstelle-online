@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "key": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "org": {
+        "enum": [
+          "fire",
+          "ems",
+          "police",
+          "thw"
+        ]
+      },
+      "cost": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "baseSlots": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "icon": {
+        "type": "string",
+        "minLength": 1
+      },
+      "extensions": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "key",
+      "name",
+      "org",
+      "cost",
+      "baseSlots",
+      "icon",
+      "extensions"
+    ]
+  }
+}

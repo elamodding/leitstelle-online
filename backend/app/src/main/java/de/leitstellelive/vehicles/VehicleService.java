@@ -1,0 +1,146 @@
+package de.leitstellelive.vehicles;
+
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.VehicleChanged;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.Route;
+import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.time.Instant;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Kauf, Umbenennen und Rückfahrt von Fahrzeugen. */
+@Service
+public class VehicleService implements JobHandler {
+
+    /** Berechnet die Rückfahrt eines freigegebenen Fahrzeugs. */
+    public static final String RETURN_JOB = "vehicle.return";
+    /** Ankunft an Einsatzstelle oder Wache, bearbeitet vom VehicleArrivalHandler. */
+    public static final String ARRIVE_JOB = "vehicle.arrive";
+
+    private static final Logger log = LoggerFactory.getLogger(VehicleService.class);
+
+    private final JdbcClient db;
+    private final VehicleRepository vehicles;
+    private final BuildingService buildings;
+    private final Catalog catalog;
+    private final EconomyService economy;
+    private final RoutingClient routing;
+    private final JobService jobs;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
+
+    public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
+                          EconomyService economy, RoutingClient routing, JobService jobs,
+                          ApplicationEventPublisher events, TransactionTemplate tx) {
+        this.db = db;
+        this.vehicles = vehicles;
+        this.buildings = buildings;
+        this.catalog = catalog;
+        this.economy = economy;
+        this.routing = routing;
+        this.jobs = jobs;
+        this.events = events;
+        this.tx = tx;
+    }
+
+    @Transactional
+    public Vehicle buy(long userId, long buildingId, String typeKey) {
+        VehicleType type = catalog.vehicleTypes().stream().filter(t -> t.key().equals(typeKey)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Unbekannter Fahrzeugtyp."));
+        // Zeilensperre, damit parallele Käufe die Stellplatzgrenze nicht überschreiten.
+        db.sql("SELECT id FROM buildings WHERE id = :id AND user_id = :user FOR UPDATE")
+                .param("id", buildingId).param("user", userId).query(Long.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+        Building building = buildings.find(buildingId).orElseThrow();
+        if (!type.allowedBuildings().contains(catalog.buildingType(building.typeId()).key())) {
+            throw ApiException.badRequest("Dieses Fahrzeug passt nicht zu diesem Gebäude.");
+        }
+        long count = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id").param("id", buildingId)
+                .query(Long.class).single();
+        if (count >= building.slots()) {
+            throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
+        }
+        String callsign = suggestCallsign(userId, building, type);
+        // Ohne Personalverwaltung (Phase 4) rückt jedes Fahrzeug mit voller Besatzung aus.
+        long id = vehicles.insert(userId, buildingId, type.id(), callsign, type.maxCrew(), building.position());
+        economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
+        events.publishEvent(new VehicleChanged(userId, id));
+        return vehicles.find(id).orElseThrow();
+    }
+
+    /** Beispiel: „Florian Bayreuth 1/44-2“ = erste Wache, zweites LF 20. */
+    private String suggestCallsign(long userId, Building building, VehicleType type) {
+        long stationNumber = db.sql("SELECT count(*) FROM buildings WHERE user_id = :user AND id <= :id")
+                .param("user", userId).param("id", building.id()).query(Long.class).single();
+        long sameType = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id AND type_id = :type")
+                .param("id", building.id()).param("type", type.id()).query(Long.class).single();
+        String place = building.place().isEmpty() ? building.name() : building.place();
+        return "Florian %s %d/%s-%d".formatted(place, stationNumber, type.radioCode(), sameType + 1);
+    }
+
+    @Transactional
+    public Vehicle rename(long userId, long vehicleId, String callsign) {
+        if (!vehicles.rename(vehicleId, userId, callsign.trim())) {
+            throw ApiException.notFound("Fahrzeug nicht gefunden.");
+        }
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return vehicles.find(vehicleId).orElseThrow();
+    }
+
+    /**
+     * Gibt ein Fahrzeug an seiner aktuellen Position frei (Status 1). Die Rückfahrtroute berechnet ein Job,
+     * damit ein Ausfall des Routing-Dienstes nie den Einsatzabschluss blockiert. Bis dahin steht es.
+     */
+    @Transactional
+    public void release(Vehicle vehicle, Instant now) {
+        vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, null, null);
+        jobs.schedule(RETURN_JOB, vehicle.id(), now);
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+    }
+
+    @Override
+    public String type() {
+        return RETURN_JOB;
+    }
+
+    @Override
+    public Instant run(long vehicleId) {
+        Vehicle vehicle = vehicles.find(vehicleId).orElse(null);
+        if (vehicle == null || vehicle.status() != 1 || vehicle.missionId() != null || vehicle.arriveAt() != null) {
+            return null;
+        }
+        LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
+        Optional<Route> route = routing.route(new LatLon(vehicle.lat(), vehicle.lon()), home);
+        tx.executeWithoutResult(status -> {
+            if (route.isEmpty()) {
+                log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es auf die Wache", vehicleId);
+                vehicles.update(vehicle, 2, null, home, null, null, null);
+            } else {
+                // Rückfahrt ohne Sonderrechte.
+                Route scaled = route.get().faster(catalog.vehicleType(vehicle.typeId()).speedFactor());
+                Instant depart = Sql.now();
+                Instant arrive = depart.plusMillis(scaled.timeMs());
+                vehicles.update(vehicle, 1, null, new LatLon(vehicle.lat(), vehicle.lon()), scaled, depart, arrive);
+                jobs.schedule(ARRIVE_JOB, vehicleId, arrive);
+            }
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+        });
+        return null;
+    }
+}

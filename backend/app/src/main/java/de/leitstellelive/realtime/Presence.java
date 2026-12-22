@@ -1,0 +1,49 @@
+package de.leitstellelive.realtime;
+
+import de.leitstellelive.missions.MissionGenerator;
+import de.leitstellelive.users.UserService;
+import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.event.EventListener;
+import org.springframework.messaging.simp.user.SimpUser;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.messaging.SessionConnectedEvent;
+
+/** Hält „zuletzt gesehen“ für verbundene Spieler aktuell und startet deren Einsatzgenerierung. */
+@Component
+@ConditionalOnWebApplication
+public class Presence {
+
+    private final SimpUserRegistry registry;
+    private final UserService users;
+    private final MissionGenerator generator;
+
+    Presence(SimpUserRegistry registry, UserService users, MissionGenerator generator) {
+        this.registry = registry;
+        this.users = users;
+        this.generator = generator;
+    }
+
+    public int onlineCount() {
+        return registry.getUserCount();
+    }
+
+    @EventListener
+    void onConnect(SessionConnectedEvent event) {
+        if (event.getUser() != null) {
+            markActive(List.of(Long.valueOf(event.getUser().getName())));
+        }
+    }
+
+    @Scheduled(fixedDelay = 60_000)
+    void refresh() {
+        markActive(registry.getUsers().stream().map(SimpUser::getName).map(Long::valueOf).toList());
+    }
+
+    private void markActive(List<Long> ids) {
+        users.touch(ids);
+        ids.forEach(generator::ensureRunning);
+    }
+}

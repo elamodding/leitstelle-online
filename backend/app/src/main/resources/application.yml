@@ -1,0 +1,46 @@
+app:
+  version: "@project.version@"
+  # Token für lokale Verwaltungsaufrufe (/internal). Leer = gesperrt.
+  internal-token: ${INTERNAL_TOKEN:}
+  routing-url: ${ROUTING_URL:http://127.0.0.1:8990}
+server:
+  address: 127.0.0.1
+  port: ${APP_PORT:8080}
+  # Nginx auf demselben Rechner setzt X-Forwarded-For/-Proto.
+  forward-headers-strategy: native
+  shutdown: graceful
+  compression:
+    enabled: true
+  servlet:
+    session:
+      timeout: 14d
+      cookie:
+        name: LLSESSION
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+        max-age: 14d
+spring:
+  application:
+    name: leitstelle-live
+  main:
+    banner-mode: "off"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/leitstelle_live}
+    username: ${DB_USER:leitstelle}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+  session:
+    redis:
+      namespace: "leitstelle:session"
+  jackson:
+    default-property-inclusion: non_null
+  lifecycle:
+    timeout-per-shutdown-phase: 20s

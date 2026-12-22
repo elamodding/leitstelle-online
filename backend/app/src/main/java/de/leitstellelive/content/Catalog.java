@@ -1,0 +1,119 @@
+package de.leitstellelive.content;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.core.Json;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Gebäude-, Fahrzeug- und Einsatztypen aus der Datenbank, im Speicher gehalten. */
+@Component
+public class Catalog {
+
+    public record BuildingType(long id, String key, String name, String org, long cost, int baseSlots, String icon) {
+    }
+
+    public record VehicleRole(String key, String label, String labelPlural) {
+        public String labelFor(long count) {
+            return count == 1 ? label : labelPlural;
+        }
+    }
+
+    public record VehicleType(long id, String key, String name, String shortName, String org, int minCrew,
+                              int maxCrew, String radioCode, JsonNode capabilities, double speedFactor, long cost,
+                              List<String> allowedBuildings, String icon) {
+        public boolean hasRole(String role) {
+            return StreamSupport.stream(capabilities.path("roles").spliterator(), false)
+                    .anyMatch(r -> r.asText().equals(role));
+        }
+    }
+
+    public record MissionTemplate(long id, String key, String keyword, String description, String org,
+                                  String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
+                                  List<String> locationTypes, int weight) {
+    }
+
+    private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
+                        Map<String, VehicleRole> roles, List<MissionTemplate> missions) {
+    }
+
+    private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
+    };
+
+    private final JdbcClient db;
+    private final Json json;
+    private volatile Data data;
+
+    public Catalog(JdbcClient db, Json json) {
+        this.db = db;
+        this.json = json;
+    }
+
+    /** Nach Änderungen an Inhalten aufrufen. */
+    public synchronized void reload() {
+        var buildings = db.sql("SELECT * FROM building_types ORDER BY id").query((rs, i) -> new BuildingType(
+                rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
+                rs.getLong("base_cost"), rs.getInt("base_slots"), rs.getString("icon"))).list();
+        var vehicles = db.sql("SELECT * FROM vehicle_types ORDER BY id").query((rs, i) -> new VehicleType(
+                rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
+                rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
+                json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getDouble("speed_factor"),
+                rs.getLong("cost"), json.read(rs.getString("allowed_building_types_json"), STRINGS),
+                rs.getString("icon"))).list();
+        var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
+                rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
+        var missions = db.sql("SELECT * FROM mission_templates WHERE active AND season IS NULL ORDER BY id")
+                .query((rs, i) -> new MissionTemplate(rs.getLong("id"), rs.getString("key"), rs.getString("keyword"),
+                        rs.getString("description"), rs.getString("org"), rs.getString("requirements_json"),
+                        rs.getInt("duration_seconds"), rs.getLong("credits"),
+                        json.read(rs.getString("unlock_json"), JsonNode.class),
+                        json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"))).list();
+        data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
+                byKey(roles, VehicleRole::key), missions);
+    }
+
+    private static <K, T> Map<K, T> byKey(List<T> list, Function<T, K> key) {
+        return list.stream().collect(Collectors.toMap(key, Function.identity(), (a, b) -> a,
+                java.util.LinkedHashMap::new));
+    }
+
+    private Data data() {
+        if (data == null) {
+            reload();
+        }
+        return data;
+    }
+
+    public List<BuildingType> buildingTypes() {
+        return List.copyOf(data().buildings.values());
+    }
+
+    public List<VehicleType> vehicleTypes() {
+        return List.copyOf(data().vehicles.values());
+    }
+
+    public List<VehicleRole> roles() {
+        return List.copyOf(data().roles.values());
+    }
+
+    public List<MissionTemplate> missionTemplates() {
+        return data().missions;
+    }
+
+    public BuildingType buildingType(long id) {
+        return data().buildings.get(id);
+    }
+
+    public VehicleType vehicleType(long id) {
+        return data().vehicles.get(id);
+    }
+
+    public VehicleRole role(String key) {
+        return data().roles.getOrDefault(key, new VehicleRole(key, key, key));
+    }
+}

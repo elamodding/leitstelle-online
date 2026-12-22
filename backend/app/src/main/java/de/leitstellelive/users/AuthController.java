@@ -1,0 +1,127 @@
+package de.leitstellelive.users;
+
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@ConditionalOnWebApplication
+@RequestMapping("/api/v1/auth")
+class AuthController {
+
+    record RegisterRequest(
+            @NotNull(message = "Bitte gib einen Spielernamen ein.")
+            @Pattern(regexp = "[\\p{L}\\p{N}_.-]{3,24}",
+                    message = "Der Name braucht 3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich.")
+            String name,
+            @NotBlank(message = "Bitte gib eine E-Mail-Adresse ein.")
+            @Email(message = "Die E-Mail-Adresse ist ungültig.")
+            @Size(max = 200, message = "Die E-Mail-Adresse ist zu lang.")
+            String email,
+            @NotNull(message = "Bitte gib ein Passwort ein.")
+            @Size(min = 10, message = "Das Passwort braucht mindestens 10 Zeichen.")
+            String password) {
+    }
+
+    record LoginRequest(@NotBlank(message = "Bitte gib Name oder E-Mail-Adresse ein.")
+                        @Size(max = 200, message = "Eingabe zu lang.") String login,
+                        @NotNull(message = "Bitte gib dein Passwort ein.")
+                        @Size(max = 200, message = "Eingabe zu lang.") String password) {
+    }
+
+    private final UserService users;
+    private final PasswordEncoder passwords;
+    private final SecurityContextRepository contexts;
+    private final RateLimiter limiter;
+    private final GameSettings settings;
+    /** Vergleichswert für unbekannte Namen, damit die Antwortzeit nichts verrät. */
+    private final String dummyHash;
+
+    AuthController(UserService users, PasswordEncoder passwords, SecurityContextRepository contexts,
+                   RateLimiter limiter, GameSettings settings) {
+        this.users = users;
+        this.passwords = passwords;
+        this.contexts = contexts;
+        this.limiter = limiter;
+        this.settings = settings;
+        this.dummyHash = passwords.encode("unbekanntes-konto");
+    }
+
+    @PostMapping("/register")
+    UserService.Profile register(@Valid @RequestBody RegisterRequest body, HttpServletRequest request,
+                                 HttpServletResponse response) {
+        if (!settings.getBoolean("system.registrationOpen")) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Die Registrierung ist zurzeit geschlossen.");
+        }
+        checkPasswordLength(body.password);
+        limiter.check("register:" + request.getRemoteAddr(), 10, Duration.ofHours(1));
+        SessionUser user = users.register(body.name, body.email, body.password, Role.PLAYER);
+        startSession(user, request, response);
+        return users.profile(user.id());
+    }
+
+    @PostMapping("/login")
+    UserService.Profile login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
+                              HttpServletResponse response) {
+        limiter.check("login-ip:" + request.getRemoteAddr(), 30, Duration.ofMinutes(15));
+        limiter.check("login-name:" + request.getRemoteAddr() + ":" + body.login.trim().toLowerCase(Locale.ROOT),
+                8, Duration.ofMinutes(15));
+        var login = users.findLogin(body.login);
+        String hash = login.map(UserService.Login::passwordHash).orElse(dummyHash);
+        boolean matches = body.password.getBytes(StandardCharsets.UTF_8).length <= 72
+                && passwords.matches(body.password, hash);
+        if (!matches || login.isEmpty()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Name oder Passwort ist falsch.");
+        }
+        Instant bannedUntil = login.get().bannedUntil();
+        if (bannedUntil != null && bannedUntil.isAfter(Instant.now())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Dein Konto ist gesperrt bis "
+                    + DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"))
+                    .format(bannedUntil) + " Uhr.");
+        }
+        startSession(new SessionUser(login.get().id(), login.get().role()), request, response);
+        return users.profile(login.get().id());
+    }
+
+    /** BCrypt verarbeitet höchstens 72 Bytes. */
+    static void checkPasswordLength(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw ApiException.badRequest("Das Passwort ist zu lang (höchstens 72 Zeichen).");
+        }
+    }
+
+    private void startSession(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
+        // Neue Sitzungs-ID gegen Session-Fixation.
+        request.getSession(true);
+        request.changeSessionId();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
+        SecurityContextHolder.setContext(context);
+        contexts.saveContext(context, request, response);
+    }
+}

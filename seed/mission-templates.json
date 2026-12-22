@@ -1,0 +1,22 @@
+[
+  { "key": "b1-muellbehaelter", "keyword": "Brennt Müllbehälter", "org": "fire",
+    "description": "Passanten melden Flammen aus einer Abfalltonne am Gehweg. Abstand zu geparkten Autos ist gering.",
+    "requirements": [ { "type": "vehicle", "role": "LF", "count": 1 } ],
+    "durationSeconds": 90, "credits": 450, "unlock": { "buildings": { "feuerwache": 1 } }, "locationTypes": ["ADDRESS"], "weight": 30 },
+  { "key": "b2-pkw", "keyword": "Pkw in Vollbrand", "org": "fire",
+    "description": "Fahrzeug brennt am Fahrbahnrand, dichter schwarzer Rauch. Die Insassen sind laut Anrufer bereits ausgestiegen.",
+    "requirements": [ { "type": "vehicle", "role": "LF", "count": 1 }, { "type": "capability", "key": "water", "label": "Liter Löschwasser", "amount": 1500 } ],
+    "durationSeconds": 150, "credits": 800, "unlock": { "buildings": { "feuerwache": 1 } }, "locationTypes": ["ROAD"], "weight": 20 },
+  { "key": "h1-baum", "keyword": "Baum auf Fahrbahn", "org": "fire",
+    "description": "Umgestürzter Baum versperrt beide Fahrspuren. Keine Verletzten bekannt, erste Autofahrer wenden bereits.",
+    "requirements": [ { "type": "vehicle", "role": "LF", "count": 1 }, { "type": "personnel", "org": "fire", "count": 6 } ],
+    "durationSeconds": 120, "credits": 600, "unlock": { "buildings": { "feuerwache": 1 } }, "locationTypes": ["ROAD"], "weight": 25 },
+  { "key": "h2-vu-eingeklemmt", "keyword": "Verkehrsunfall, Tür klemmt", "org": "fire",
+    "description": "Zwei Pkw sind zusammengestoßen. Eine Fahrertür lässt sich nicht öffnen, Betriebsstoffe laufen aus.",
+    "requirements": [ { "type": "vehicle", "role": "LF", "count": 2 }, { "type": "vehicle", "role": "RW", "count": 1 }, { "type": "personnel", "org": "fire", "count": 12 } ],
+    "durationSeconds": 240, "credits": 1900, "unlock": { "buildings": { "feuerwache": 1 }, "vehicles": 3 }, "locationTypes": ["ROAD"], "weight": 12 },
+  { "key": "b3-keller", "keyword": "Kellerbrand im Mehrfamilienhaus", "org": "fire",
+    "description": "Rauch dringt aus den Kellerfenstern in das Treppenhaus. Mehrere Bewohner machen sich an den Fenstern bemerkbar.",
+    "requirements": [ { "type": "vehicle", "role": "LF", "count": 2 }, { "type": "vehicle", "role": "DLK", "count": 1 }, { "type": "vehicle", "role": "ELW1", "count": 1 }, { "type": "personnel", "org": "fire", "count": 18 } ],
+    "durationSeconds": 360, "credits": 3400, "unlock": { "buildings": { "feuerwache": 1 }, "vehicles": 4 }, "locationTypes": ["ADDRESS"], "weight": 8 }
+]

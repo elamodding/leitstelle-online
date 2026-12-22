@@ -1,0 +1,33 @@
+package de.leitstellelive.vehicles;
+
+import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class VehicleController {
+
+    record RenameRequest(@NotBlank(message = "Bitte gib einen Funkrufnamen ein.")
+                         @Size(max = 60, message = "Der Funkrufname darf höchstens 60 Zeichen haben.")
+                         String callsign) {
+    }
+
+    private final VehicleService vehicles;
+
+    VehicleController(VehicleService vehicles) {
+        this.vehicles = vehicles;
+    }
+
+    @PatchMapping("/api/v1/vehicles/{id}")
+    Vehicle rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                   @Valid @RequestBody RenameRequest body) {
+        return vehicles.rename(user.id(), id, body.callsign);
+    }
+}

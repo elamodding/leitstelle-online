@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="von Hand erstellt">
+  <node id="1" lat="50.0" lon="11.0"/>
+  <node id="2" lat="50.01" lon="11.01"/>
+  <node id="3" lat="50.0" lon="11.02"/>
+  <node id="10" lat="50.0" lon="11.01"><tag k="place" v="town"/><tag k="name" v="Musterstadt"/><tag k="postal_code" v="95444"/><tag k="population" v="12.000"/></node>
+  <node id="11" lat="50.005" lon="11.0049"><tag k="addr:street" v="Teststraße"/><tag k="addr:housenumber" v="7a"/><tag k="addr:postcode" v="95444"/><tag k="addr:city" v="Musterstadt"/></node>
+  <way id="100"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="name" v="Teststraße"/></way>
+  <way id="101"><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/><tag k="maxspeed" v="100"/><tag k="name" v="Bundesstraße"/></way>
+  <way id="102"><nd ref="1"/><nd ref="3"/><tag k="highway" v="track"/></way>
+</osm>

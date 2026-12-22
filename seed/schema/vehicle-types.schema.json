@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "key": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "shortName": {
+        "type": "string",
+        "minLength": 1
+      },
+      "org": {
+        "enum": [
+          "fire",
+          "ems",
+          "police",
+          "thw"
+        ]
+      },
+      "minCrew": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "maxCrew": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "radioCode": {
+        "type": "string",
+        "minLength": 1
+      },
+      "speedFactor": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "cost": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "allowedBuildings": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "minItems": 1
+      },
+      "requiredTrainings": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      },
+      "capabilities": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": {
+          "type": "number"
+        }
+      },
+      "icon": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "key",
+      "name",
+      "shortName",
+      "org",
+      "minCrew",
+      "maxCrew",
+      "radioCode",
+      "speedFactor",
+      "cost",
+      "allowedBuildings",
+      "requiredTrainings",
+      "capabilities",
+      "icon"
+    ]
+  }
+}

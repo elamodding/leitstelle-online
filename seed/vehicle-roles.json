@@ -1,0 +1,6 @@
+[
+  { "key": "LF", "label": "Löschfahrzeug", "labelPlural": "Löschfahrzeuge" },
+  { "key": "DLK", "label": "Drehleiter", "labelPlural": "Drehleitern" },
+  { "key": "ELW1", "label": "Einsatzleitwagen", "labelPlural": "Einsatzleitwagen" },
+  { "key": "RW", "label": "Rüstfahrzeug", "labelPlural": "Rüstfahrzeuge" }
+]

@@ -1,0 +1,123 @@
+package de.leitstellelive.vehicles;
+
+import static de.leitstellelive.core.Sql.ts;
+
+import de.leitstellelive.core.Json;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.Route;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class VehicleRepository {
+
+    /**
+     * Fahrzeugzustand. Während einer Fahrt sind {@code route}, {@code departAt} und {@code arriveAt} gesetzt,
+     * {@code lat/lon} enthält dann den letzten festen Standort.
+     */
+    public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
+                          Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
+                          long version) {
+
+        /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
+        public LatLon positionAt(Instant now) {
+            return route == null || departAt == null ? new LatLon(lat, lon) : route.positionAt(departAt, now);
+        }
+
+        /** Status 1 oder 2 und keinem Einsatz zugeordnet. */
+        public boolean isAvailable() {
+            return (status == 1 || status == 2) && missionId == null;
+        }
+    }
+
+    private static final String SELECT = """
+            SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
+                   depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version
+            FROM vehicles
+            """;
+
+    private final JdbcClient db;
+    private final Json json;
+
+    public VehicleRepository(JdbcClient db, Json json) {
+        this.db = db;
+        this.json = json;
+    }
+
+    public Optional<Vehicle> find(long id) {
+        return db.sql(SELECT + "WHERE id = :id").param("id", id).query(this::map).optional();
+    }
+
+    public List<Vehicle> findAll(Collection<Long> ids) {
+        return ids.isEmpty() ? List.of()
+                : db.sql(SELECT + "WHERE id IN (:ids) ORDER BY id").param("ids", ids).query(this::map).list();
+    }
+
+    public List<Vehicle> ofUser(long userId) {
+        return db.sql(SELECT + "WHERE user_id = :user ORDER BY id").param("user", userId).query(this::map).list();
+    }
+
+    public List<Vehicle> ofMission(long missionId) {
+        return db.sql(SELECT + "WHERE current_mission_id = :mission ORDER BY id").param("mission", missionId)
+                .query(this::map).list();
+    }
+
+    public long insert(long userId, long buildingId, long typeId, String callsign, int crew, LatLon position) {
+        return db.sql("""
+                        INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, geom)
+                        VALUES (:user, :building, :type, :callsign, :crew,
+                                ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) RETURNING id""")
+                .param("user", userId).param("building", buildingId).param("type", typeId)
+                .param("callsign", callsign).param("crew", crew)
+                .param("lat", position.lat()).param("lon", position.lon()).query(Long.class).single();
+    }
+
+    /**
+     * Setzt den Bewegungszustand mit optimistischer Sperre.
+     *
+     * @return false, wenn das Fahrzeug seit dem Lesen verändert wurde
+     */
+    public boolean tryUpdate(Vehicle old, int status, Long missionId, LatLon position, Route route, Instant departAt,
+                             Instant arriveAt) {
+        return db.sql("""
+                        UPDATE vehicles SET status = :status, current_mission_id = :mission,
+                            geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
+                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1
+                        WHERE id = :id AND version = :version""")
+                .param("status", status).param("mission", missionId)
+                .param("lat", position.lat()).param("lon", position.lon())
+                .param("route", route == null ? null : json.write(route))
+                .param("depart", ts(departAt)).param("arrive", ts(arriveAt))
+                .param("id", old.id).param("version", old.version).update() == 1;
+    }
+
+    /** Wie {@link #tryUpdate}, löst bei einem Konflikt aber eine Ausnahme aus (Transaktion wird zurückgerollt). */
+    public void update(Vehicle old, int status, Long missionId, LatLon position, Route route, Instant departAt,
+                       Instant arriveAt) {
+        if (!tryUpdate(old, status, missionId, position, route, departAt, arriveAt)) {
+            throw new OptimisticLockingFailureException("Fahrzeug " + old.id + " wurde gleichzeitig geändert");
+        }
+    }
+
+    public boolean rename(long id, long userId, String callsign) {
+        return db.sql("UPDATE vehicles SET callsign = :callsign, version = version + 1 "
+                        + "WHERE id = :id AND user_id = :user")
+                .param("callsign", callsign).param("id", id).param("user", userId).update() == 1;
+    }
+
+    private Vehicle map(ResultSet rs, int row) throws SQLException {
+        return new Vehicle(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getLong("type_id"),
+                rs.getString("callsign"), rs.getInt("crew"), rs.getInt("status"),
+                Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
+                Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
+                rs.getLong("version"));
+    }
+}

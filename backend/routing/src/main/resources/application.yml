@@ -1,0 +1,12 @@
+server:
+  address: 127.0.0.1
+  port: ${ROUTING_PORT:8990}
+  compression:
+    enabled: true
+spring:
+  application:
+    name: leitstelle-live-routing
+  main:
+    banner-mode: "off"
+routing:
+  graph-dir: ${ROUTING_GRAPH_DIR:./routing-data/graph}

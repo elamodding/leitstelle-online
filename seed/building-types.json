@@ -1,0 +1,3 @@
+[
+  { "key": "feuerwache", "name": "Feuerwache", "org": "fire", "cost": 80000, "baseSlots": 4, "icon": "station-fire", "extensions": [] }
+]

@@ -1,0 +1,95 @@
+package de.leitstellelive.missions;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+import org.springframework.stereotype.Component;
+
+/** Wertet Anforderungslisten aus und enthält die Grundregeln. */
+@Component
+public class RequirementRules {
+
+    private final Map<String, RequirementRule> rules;
+
+    public RequirementRules(List<RequirementRule> rules) {
+        this.rules = rules.stream().collect(Collectors.toMap(RequirementRule::type, Function.identity()));
+    }
+
+    public List<RequirementRule.Status> evaluate(JsonNode requirements, List<RequirementRule.Unit> units) {
+        return StreamSupport.stream(requirements.spliterator(), false).map(requirement -> {
+            RequirementRule rule = rules.get(requirement.path("type").asText());
+            if (rule == null) {
+                throw new IllegalStateException("Unbekannte Anforderungsart: " + requirement);
+            }
+            return rule.evaluate(requirement, units);
+        }).toList();
+    }
+
+    /** {@code {"type": "vehicle", "role": "LF", "count": 2}} */
+    @Component
+    static class VehicleRule implements RequirementRule {
+
+        private final Catalog catalog;
+
+        VehicleRule(Catalog catalog) {
+            this.catalog = catalog;
+        }
+
+        @Override
+        public String type() {
+            return "vehicle";
+        }
+
+        @Override
+        public Status evaluate(JsonNode requirement, List<Unit> units) {
+            String role = requirement.get("role").asText();
+            long required = requirement.get("count").asLong();
+            long present = units.stream().filter(u -> u.type().hasRole(role)).count();
+            long missing = Math.max(0, required - present);
+            return new Status("Fahrzeuge", catalog.role(role).labelFor(missing == 0 ? required : missing), required,
+                    present);
+        }
+    }
+
+    /** {@code {"type": "personnel", "org": "fire", "count": 9}} */
+    @Component
+    static class PersonnelRule implements RequirementRule {
+
+        private static final Map<String, String> LABELS = Map.of("fire", "Einsatzkräfte der Feuerwehr",
+                "ems", "Kräfte des Rettungsdienstes", "police", "Polizeikräfte", "thw", "THW-Kräfte");
+
+        @Override
+        public String type() {
+            return "personnel";
+        }
+
+        @Override
+        public Status evaluate(JsonNode requirement, List<Unit> units) {
+            String org = requirement.get("org").asText();
+            long present = units.stream().filter(u -> u.type().org().equals(org)).mapToLong(Unit::crew).sum();
+            return new Status("Personal", LABELS.getOrDefault(org, org), requirement.get("count").asLong(), present);
+        }
+    }
+
+    /** {@code {"type": "capability", "key": "water", "label": "Liter Löschwasser", "amount": 2000}} */
+    @Component
+    static class CapabilityRule implements RequirementRule {
+
+        @Override
+        public String type() {
+            return "capability";
+        }
+
+        @Override
+        public Status evaluate(JsonNode requirement, List<Unit> units) {
+            String key = requirement.get("key").asText();
+            long present = units.stream().mapToLong(u -> u.type().capabilities().path(key).asLong(0)).sum();
+            return new Status("Ausstattung", requirement.get("label").asText(), requirement.get("amount").asLong(),
+                    present);
+        }
+    }
+}

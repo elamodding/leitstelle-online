@@ -1,0 +1,78 @@
+package de.leitstellelive.realtime;
+
+import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.config.ChannelRegistration;
+import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
+import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
+import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+
+/**
+ * STOMP über WebSocket unter /ws. Die Verbindung nutzt die Anmeldesitzung (Cookie). Spring lässt ohne weitere
+ * Angabe nur Verbindungen derselben Herkunft zu, fremde Seiten können also keine Verbindung aufbauen.
+ */
+@Configuration
+@ConditionalOnWebApplication
+@EnableWebSocketMessageBroker
+class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    private static final Set<String> TOPICS = Set.of("/user/queue/state", "/topic/global");
+
+    private final TaskScheduler scheduler;
+
+    WebSocketConfig(@Lazy TaskScheduler taskScheduler) {
+        this.scheduler = taskScheduler;
+    }
+
+    /** Gemeinsamer Zeitplaner für Heartbeats, Job-Abfrage und Wartungsaufgaben. */
+    @Bean
+    static ThreadPoolTaskScheduler taskScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(4);
+        scheduler.setThreadNamePrefix("zeitplan-");
+        return scheduler;
+    }
+
+    @Override
+    public void registerStompEndpoints(StompEndpointRegistry registry) {
+        registry.addEndpoint("/ws");
+    }
+
+    @Override
+    public void configureMessageBroker(MessageBrokerRegistry registry) {
+        registry.enableSimpleBroker("/queue", "/topic")
+                .setHeartbeatValue(new long[] {15_000, 15_000}).setTaskScheduler(scheduler);
+        registry.setUserDestinationPrefix("/user");
+        // Nachrichten einer Verbindung kommen in der Reihenfolge an, in der sie gesendet wurden.
+        registry.setPreservePublishOrder(true);
+    }
+
+    /** Der Client darf nur lauschen: Aktionen laufen über REST, fremde Kanäle sind gesperrt. */
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(new ChannelInterceptor() {
+            @Override
+            public Message<?> preSend(Message<?> message, MessageChannel channel) {
+                StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
+                StompCommand command = accessor.getCommand();
+                if (command == StompCommand.SEND
+                        || command == StompCommand.SUBSCRIBE && !TOPICS.contains(accessor.getDestination())) {
+                    throw new MessagingException(message, "Nicht erlaubt");
+                }
+                return message;
+            }
+        });
+    }
+}
