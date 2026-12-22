@@ -1,0 +1,56 @@
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
+import { useGame } from './game'
+import { arrangeMissions, MISSION_SORTS, phaseOf, type MissionPhase, type MissionSort } from './lib/mission'
+
+const SORT_KEY = 'missionSort'
+
+/** Filter, Sortierung und Reihenfolge der Einsatzliste. Das Einsatzfenster blättert in derselben Reihenfolge. */
+export const useMissionList = defineStore('missionList', () => {
+  const game = useGame()
+  /** Eingeschaltete Statusfilter. Leer = alle anzeigen. */
+  const phases = ref(new Set<MissionPhase>())
+  const search = ref('')
+  const saved = localStorage.getItem(SORT_KEY)
+  const sort = ref<MissionSort>(MISSION_SORTS.find((s) => s === saved) ?? 'oldest')
+  watch(sort, (value) => localStorage.setItem(SORT_KEY, value))
+
+  const all = computed(() => [...game.missions.values()])
+  const counts = computed(() => {
+    const result = { open: 0, enroute: 0, working: 0 }
+    all.value.forEach((m) => result[phaseOf(m)]++)
+    return result
+  })
+  const visible = computed(() =>
+    arrangeMissions(all.value, {
+      phases: phases.value,
+      search: search.value,
+      sort: sort.value,
+      stations: [...game.buildings.values()],
+    }),
+  )
+
+  function togglePhase(phase: MissionPhase) {
+    if (!phases.value.delete(phase)) phases.value.add(phase)
+  }
+
+  /** Nachbar in der angezeigten Reihenfolge, am Ende geht es vorn weiter. */
+  function neighbour(id: number, step: 1 | -1): number | undefined {
+    const ids = visible.value.map((m) => m.id)
+    if (!ids.length) return undefined
+    const index = ids.indexOf(id)
+    const next = index < 0 ? (step > 0 ? 0 : ids.length - 1) : (index + step + ids.length) % ids.length
+    return ids[next] === id ? undefined : ids[next]
+  }
+
+  /** Nächster Einsatz, dem auch mit den anfahrenden Fahrzeugen noch etwas fehlt. */
+  function nextOpen(id: number): number | undefined {
+    const list = visible.value
+    const start = list.findIndex((m) => m.id === id) + 1
+    return [...list.slice(start), ...list.slice(0, start)].find(
+      (m) => m.id !== id && m.withEnroute.some((r) => r.present < r.required),
+    )?.id
+  }
+
+  return { phases, search, sort, all, counts, visible, togglePhase, neighbour, nextOpen }
+})

@@ -8,6 +8,14 @@ export interface Profile {
   credits: number
   premiumCurrency: number
   gameSpeed: number
+  settings: PlayerSettings
+}
+
+export interface PlayerSettings {
+  /** Größte Fahrstrecke freier Fahrzeuge im Einsatzfenster. */
+  maxDistanceKm: number
+  /** Wie oben für Luftfahrzeuge, 0 = unbegrenzt. */
+  maxAirDistanceKm: number
 }
 
 export interface BuildingType {
@@ -75,6 +83,14 @@ export interface RequirementStatus {
   present: number
 }
 
+/** Eintrag im Einsatzverlauf. Ohne `author` stammt er vom Spiel (Eskalation, Nachforderung). */
+export interface MissionReport {
+  id: number
+  author?: string
+  text: string
+  createdAt: string
+}
+
 export interface Mission {
   id: number
   version: number
@@ -95,6 +111,10 @@ export interface Mission {
   personnelOnSite: Partial<Record<Org, number>>
   requirements: RequirementStatus[]
   withEnroute: RequirementStatus[]
+  /** Je Anforderung (gleiche Reihenfolge) die Fahrzeugtypen, die etwas dazu beitragen. */
+  helpfulTypes: number[][]
+  /** Verlauf, neueste zuerst. */
+  reports: MissionReport[]
 }
 
 export interface RadioMessage {

@@ -49,7 +49,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     </main>
 
     <BuildDialog v-if="game.placing && buildAt" :type="game.placing" :position="buildAt" @close="buildAt = undefined" />
-    <MissionDialog v-if="game.dialog?.kind === 'mission'" :id="game.dialog.id" :key="`m${game.dialog.id}`" @close="game.dialog = null" />
+    <MissionDialog v-if="game.dialog?.kind === 'mission'" :id="game.dialog.id" @close="game.dialog = null" />
     <BuildingDialog v-else-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
   </div>

@@ -1,18 +1,44 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useGame } from '@/game'
-import { phaseOf } from '@/lib/mission'
+import type { MissionPhase } from '@/lib/mission'
+import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
+import CounterTile from './CounterTile.vue'
 import MissionCard from './MissionCard.vue'
 
 const SPEED = ['Pause', '1x', '2x']
+const ICON = {
+  play: '<path d="M7 4.5l12 7.5-12 7.5z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  own: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4.5 3.4-7 7.5-7s7.5 2.5 7.5 7"/>',
+  alliance: '<circle cx="9" cy="9" r="3.5"/><path d="M2.5 20c0-4 2.9-6 6.5-6s6.5 2 6.5 6M16 5.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.7 3.5 5.5"/>',
+  major: '<path d="M12 2l2.4 6 6.1-2-3 5.6 4.5 4.4-6.4.6.4 5.9-4-4.5-4 4.5.4-5.9L2 16l4.5-4.4-3-5.6 6.1 2z"/>',
+  planned: '<path d="M4 5.5h16V20H4zM4 10h16M8.5 3v5M15.5 3v5"/>',
+  open: '<path d="M12 3.5L22 20.5H2zM12 10v4.5M12 17.5v.01"/>',
+  enroute: '<path d="M2.5 6h11v10h-11zM13.5 9.5h4.5l3.5 3.5v3h-8"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  working: '<path d="M14.5 4a5 5 0 0 0-5 6.5L3.5 17a2.1 2.1 0 0 0 3 3l6.5-6a5 5 0 0 0 6.5-6.5l-3 3-3-1-1-3 3-3z"/>',
+  patients: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
+  persons: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21l1-7-2-1 1.5-4h7l1.5 4-2 1 1 7"/>',
+}
+/** Gibt es im Spiel noch nicht. */
+const LATER = [
+  { icon: ICON.alliance, label: 'Verbundseinsätze (kommen mit den Verbünden)' },
+  { icon: ICON.major, label: 'Großlagen (kommen mit den Verbünden)' },
+  { icon: ICON.planned, label: 'Geplante Einsätze (kommen später)' },
+]
+const PHASES: { key: MissionPhase; caption: string }[] = [
+  { key: 'open', caption: 'nicht alarmiert' },
+  { key: 'enroute', caption: 'Anfahrt' },
+  { key: 'working', caption: 'in Arbeit' },
+]
+
 const game = useGame()
-const missions = computed(() => [...game.missions.values()].sort((a, b) => a.id - b.id))
-const count = computed(() => {
-  const result = { open: 0, enroute: 0, working: 0 }
-  missions.value.forEach((m) => result[phaseOf(m)]++)
-  return result
-})
+const list = useMissionList()
+
+function resetFilter() {
+  list.phases.clear()
+  list.search = ''
+}
 </script>
 
 <template>
@@ -21,33 +47,76 @@ const count = computed(() => {
       <button class="btn btn-small" :aria-pressed="game.sound" @click="game.toggleSound">
         Ton {{ game.sound ? 'an' : 'aus' }}
       </button>
-      <button class="btn btn-small" title="Spielgeschwindigkeit: 1x, 2x, Pause" @click="game.cycleSpeed">
-        {{ game.me?.gameSpeed ? '▶' : '⏸' }} {{ SPEED[game.me?.gameSpeed ?? 1] }}
-      </button>
     </template>
     <template #toolbar>
-      <div class="counters">
-        <span title="Eigene Einsätze, aktiv und maximal"><b>{{ missions.length }}/{{ game.maxMissions }}</b> eigene</span>
-        <span><i class="dot phase-open" /><b>{{ count.open }}</b> nicht alarmiert</span>
-        <span><i class="dot phase-enroute" /><b>{{ count.enroute }}</b> Anfahrt</span>
-        <span><i class="dot phase-working" /><b>{{ count.working }}</b> vor Ort</span>
+      <div class="toolbar">
+        <div class="tiles">
+          <CounterTile
+            :icon="game.me?.gameSpeed === 0 ? ICON.pause : ICON.play"
+            :value="SPEED[game.me?.gameSpeed ?? 1] ?? ''"
+            label="Spielgeschwindigkeit wechseln (1x, 2x, Pause)"
+            @click="game.cycleSpeed"
+          />
+          <CounterTile
+            :icon="ICON.own"
+            :value="`${list.all.length}/${game.maxMissions}`"
+            label="Eigene Einsätze, aktiv und maximal. Zeigt alle eigenen"
+            @click="list.phases.clear()"
+          />
+          <CounterTile v-for="tile in LATER" :key="tile.label" :icon="tile.icon" value="0/0" :label="tile.label" disabled />
+        </div>
+        <div class="tiles" role="group" aria-label="Statusfilter">
+          <CounterTile
+            v-for="phase in PHASES"
+            :key="phase.key"
+            :class="`phase-${phase.key} status`"
+            :icon="ICON[phase.key]"
+            :value="list.counts[phase.key]"
+            :caption="phase.caption"
+            :label="`Filter ${phase.caption}`"
+            :aria-pressed="list.phases.has(phase.key)"
+            @click="list.togglePhase(phase.key)"
+          />
+          <CounterTile :icon="ICON.patients" :value="0" caption="Patienten" label="Patienten: Kommt mit dem Rettungsdienst" aria-pressed="false" disabled />
+          <CounterTile :icon="ICON.persons" :value="0" caption="Personen" label="Personen: Kommt mit der Polizei" aria-pressed="false" disabled />
+        </div>
+        <div class="controls">
+          <select v-model="list.sort" class="input sort" aria-label="Einsätze sortieren">
+            <option value="oldest">Älteste</option>
+            <option value="newest">Neueste</option>
+            <option value="distance">Entfernung</option>
+            <option value="credits">Credits</option>
+            <option disabled>Freigegebene zuerst</option>
+          </select>
+          <input v-model="list.search" class="input search" type="search" placeholder="Einsatz suchen" aria-label="Einsatz suchen" />
+        </div>
       </div>
     </template>
     <TransitionGroup name="mission">
-      <MissionCard v-for="mission in missions" :key="mission.id" :mission="mission" />
+      <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
     </TransitionGroup>
-    <p v-if="!missions.length" class="empty">
+    <p v-if="!list.all.length" class="empty">
       <template v-if="!game.buildings.size">Baue deine erste Feuerwache, dann kommen Einsätze in ihrem Umkreis.</template>
       <template v-else-if="game.me?.gameSpeed === 0">Das Spiel ist pausiert. Es entstehen keine neuen Einsätze.</template>
       <template v-else>Alles ruhig. Der nächste Einsatz kommt bestimmt.</template>
     </p>
+    <div v-else-if="!list.visible.length" class="empty">
+      <p>Kein Einsatz passt zum Filter.</p>
+      <button class="btn reset" @click="resetFilter">Filter zurücksetzen</button>
+    </div>
   </BasePanel>
 </template>
 
 <style scoped>
-.counters { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
-b { color: #fff; }
-.dot { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; background: var(--phase); }
+.toolbar { display: grid; gap: 4px; padding: 6px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.status { --tile-icon: var(--phase); }
+.phase-open { --tile-icon: var(--fms-5); }
+.controls { display: flex; flex-wrap: wrap; gap: 4px; }
+.controls .input { padding: 4px 6px; }
+.sort { flex: 0 1 auto; width: auto; }
+.search { flex: 1 1 130px; min-width: 0; }
+.reset { margin-top: 8px; }
 .mission-enter-active { transition: opacity 0.4s, transform 0.4s; }
 .mission-enter-from { opacity: 0; transform: translateX(30px); }
 </style>

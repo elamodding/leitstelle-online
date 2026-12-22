@@ -185,7 +185,13 @@ export const useGame = defineStore('game', () => {
         if (putNewer(missions, event.data) && !finished.has(event.data.id) && sound.value) playAlert()
         break
       case 'mission.updated':
-        if (!finished.has(event.data.id)) putNewer(missions, event.data)
+        if (!finished.has(event.data.id)) {
+          const before = missions.value.get(event.data.id)?.keyword
+          if (putNewer(missions, event.data) && before && before !== event.data.keyword) {
+            toast(`Lage verschärft: ${event.data.keyword}, ${event.data.address}`, 'error')
+            if (sound.value) playAlert()
+          }
+        }
         break
       case 'mission.finished': {
         const { id, success, credits } = event.data

@@ -30,3 +30,17 @@ export function formatRelative(iso: string, now: number): string {
   if (abs < 86_400) return relative.format(Math.round(seconds / 3600), 'hour')
   return relative.format(Math.round(seconds / 86_400), 'day')
 }
+
+const dayMonth = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit' })
+const dayKey = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' })
+
+/** „vor einem Tag (gestern um 11:27 Uhr)“, Kalendertage nach deutscher Zeit. */
+export function formatMoment(iso: string, now: number): string {
+  const date = new Date(iso)
+  const days = Math.round((Date.parse(dayKey.format(now)) - Date.parse(dayKey.format(date))) / 86_400_000)
+  const day = days === 0 ? 'heute' : days === 1 ? 'gestern' : `am ${dayMonth.format(date)}`
+  // Ganze Tage ausschreiben, sonst stünde dort „gestern (gestern um …)“.
+  const age = Math.round((now - date.getTime()) / 86_400_000)
+  const ago = now - date.getTime() < 86_370_000 ? formatRelative(iso, now) : age === 1 ? 'vor einem Tag' : `vor ${age} Tagen`
+  return `${ago} (${day} um ${clock.format(date)} Uhr)`
+}

@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 
-defineProps<{ title: string; wide?: boolean }>()
+defineProps<{ title: string; wide?: boolean; full?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const element = useTemplateRef<HTMLDialogElement>('element')
+const frame = useTemplateRef<HTMLDivElement>('frame')
+defineExpose({ focus: () => frame.value?.focus() })
 
 // Das native Dialog-Element übernimmt Esc, Fokusfalle und Hintergrundsperre.
 onMounted(() => element.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="element" :class="{ wide }" :aria-label="title" @close="emit('close')" @click.self="element?.close()">
-    <div class="frame">
+  <dialog ref="element" :class="{ wide, full }" :aria-label="title" @close="emit('close')" @click.self="element?.close()">
+    <!-- Der Rahmen erhält den ersten Fokus, damit Tastenkürzel nicht versehentlich „Schließen“ auslösen. -->
+    <div ref="frame" class="frame" tabindex="-1" autofocus>
       <header>
         <slot name="title"><h2>{{ title }}</h2></slot>
         <button class="btn btn-small close" aria-label="Schließen" @click="element?.close()">✕</button>
@@ -26,6 +29,8 @@ onMounted(() => element.value?.showModal())
 dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid #4a4a4a; border-radius: 6px; background: var(--surface-1); color: inherit; overflow: hidden; }
 dialog:focus-visible { outline: none; }
 dialog.wide { width: 95vw; height: 94vh; max-height: none; }
+dialog.full { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+.frame:focus { outline: none; }
 dialog::backdrop { background: rgb(0 0 0 / 70%); }
 .frame { display: flex; flex-direction: column; max-height: 92vh; }
 .wide .frame { height: 100%; max-height: none; }

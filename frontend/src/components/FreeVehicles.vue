@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { useGame } from '@/game'
+import { formatDuration } from '@/lib/format'
+import { useSorting } from '@/lib/sorting'
+import type { Mission, TravelTime, Vehicle } from '@/lib/types'
+import { availability, inRange, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
+import FmsBadge from './FmsBadge.vue'
+import SortHeader from './SortHeader.vue'
+
+const BUSY_TAB = 'busy'
+
+const props = defineProps<{
+  mission: Mission
+  candidates: Vehicle[]
+  selected: ReadonlyMap<number, unknown>
+  times: ReadonlyMap<number, TravelTime>
+  loading: boolean
+  /** Abfrage der Fahrzeiten gescheitert. Dann ist nichts über die Erreichbarkeit bekannt. */
+  failed: boolean
+}>()
+const emit = defineEmits<{ toggle: [vehicle: Vehicle] }>()
+const game = useGame()
+const tab = ref('all')
+const filtering = ref(false)
+const text = ref('')
+const input = useTemplateRef<HTMLInputElement>('input')
+
+const typeOf = (v: Vehicle) => game.vehicleType.get(v.typeId)
+const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
+const seconds = (v: Vehicle) => props.times.get(v.id)?.seconds ?? Number.MAX_SAFE_INTEGER
+/** Erst wenn die Fahrzeiten da sind, steht fest, dass keine Straße hinführt. */
+const unreachable = (v: Vehicle) => !props.loading && !props.failed && !props.times.has(v.id)
+
+const near = computed(() =>
+  props.candidates.filter((v) => !game.me || inRange(typeOf(v), props.times.get(v.id), game.me.settings)),
+)
+const free = computed(() => near.value.filter((v) => availability(v, props.mission.id) === 'free'))
+const busy = computed(() => near.value.filter((v) => availability(v, props.mission.id) === 'busy'))
+const tabs = computed(() => [
+  ...VEHICLE_TABS.map(({ key, label, matches }) => ({
+    key,
+    label,
+    vehicles: free.value.filter((v) => {
+      const type = typeOf(v)
+      return type && matches(type)
+    }),
+  })),
+  { key: BUSY_TAB, label: 'Weiteralarmieren', vehicles: busy.value },
+])
+const rows = computed(() => {
+  const needle = text.value.trim().toLowerCase()
+  const list = tabs.value.find((t) => t.key === tab.value)?.vehicles ?? []
+  return list.filter((v) => `${v.callsign} ${typeOf(v)?.shortName} ${station(v)}`.toLowerCase().includes(needle))
+})
+const hidden = computed(() => props.candidates.length - near.value.length)
+const needed = computed(() => neededTypes(props.mission))
+const { sorted, sortBy, ariaSort } = useSorting(
+  rows,
+  { status: (v) => v.status, name: (v) => v.callsign, time: seconds, station },
+  'time',
+)
+
+function toggle(vehicle: Vehicle) {
+  if (!unreachable(vehicle)) emit('toggle', vehicle)
+}
+
+async function toggleFilter() {
+  filtering.value = !filtering.value
+  text.value = ''
+  await nextTick()
+  input.value?.focus()
+}
+</script>
+
+<template>
+  <div class="tabs" role="group" aria-label="Fahrzeuge nach Art">
+    <button
+      v-for="item in tabs" :key="item.key" type="button" class="btn btn-small" :class="{ on: tab === item.key }"
+      :aria-pressed="tab === item.key" @click="tab = item.key"
+    >
+      {{ item.label }} <span :class="{ zero: !item.vehicles.length }">{{ item.vehicles.length }}</span>
+    </button>
+  </div>
+  <p v-if="tab === BUSY_TAB" class="hint">
+    Diese Fahrzeuge sind in anderen Einsätzen gebunden. Beim Alarmieren verlassen sie diese sofort.
+  </p>
+  <div class="scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">
+            <button class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter">🔍</button>
+          </th>
+          <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
+          <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Fahrzeug</SortHeader>
+          <SortHeader :sort="ariaSort('time')" @sort="sortBy('time')">Entfernung</SortHeader>
+          <SortHeader :sort="ariaSort('station')" @sort="sortBy('station')">Wache</SortHeader>
+        </tr>
+        <tr v-if="filtering" class="filter">
+          <td colspan="5"><input ref="input" v-model="text" class="input" type="search" placeholder="Funkrufname, Typ oder Wache" aria-label="Fahrzeuge filtern" /></td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="vehicle in sorted" :key="vehicle.id"
+          :class="{ chosen: selected.has(vehicle.id), needed: needed.has(vehicle.typeId), off: unreachable(vehicle) }"
+          @click="toggle(vehicle)"
+        >
+          <td>
+            <input
+              type="checkbox" :checked="selected.has(vehicle.id)" :disabled="unreachable(vehicle)"
+              :aria-label="`${vehicle.callsign} auswählen`" @click.stop="toggle(vehicle)"
+            />
+          </td>
+          <td><FmsBadge :status="vehicle.status" /></td>
+          <td>
+            {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
+            <span v-if="needed.has(vehicle.typeId)" class="tag">benötigt</span>
+            <small v-if="tab === BUSY_TAB" class="muted">
+              {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
+            </small>
+          </td>
+          <td class="time">
+            <template v-if="times.has(vehicle.id)">{{ formatDuration(seconds(vehicle)) }}</template>
+            <template v-else>{{ loading ? '…' : failed ? 'Fahrzeit unbekannt' : 'keine Straßenverbindung' }}</template>
+          </td>
+          <td>{{ station(vehicle) }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-if="!rows.length" class="empty">Hier ist gerade kein Fahrzeug verfügbar.</p>
+  </div>
+  <p v-if="hidden" class="hint">{{ hidden }} weiter entfernte {{ hidden === 1 ? 'Fahrzeug' : 'Fahrzeuge' }} ausgeblendet.</p>
+</template>
+
+<style scoped>
+.tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+.on, .on:hover:not(:disabled) { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+.zero { opacity: 0.55; }
+.hint { padding: 4px 0; color: var(--text-muted); }
+.scroll { overflow-x: auto; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--surface-2); }
+.needed td:first-child { box-shadow: inset 3px 0 0 var(--mission-enroute); }
+.chosen, tbody .chosen:hover { background: #1f3d27; }
+.off { cursor: not-allowed; opacity: 0.6; }
+.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 3px; color: var(--mission-enroute); font-size: 11px; }
+.time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+small { display: block; }
+</style>

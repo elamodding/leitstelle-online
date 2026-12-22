@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { formatNumber } from '@/lib/format'
+import type { Mission } from '@/lib/types'
+
+const props = defineProps<{ mission: Mission; full: boolean }>()
+const emit = defineEmits<{ refresh: []; toggleFull: [] }>()
+const open = ref(true)
+
+/** Anforderungen je Kategorie, jeweils mit dem Stand vor Ort und einschließlich Anfahrt. */
+const groups = computed(() => {
+  const result = new Map<string, { label: string; required: number; present: number; coming: number }[]>()
+  props.mission.requirements.forEach((r, i) => {
+    const list = result.get(r.category) ?? []
+    list.push({ ...r, coming: props.mission.withEnroute[i]?.present ?? 0 })
+    result.set(r.category, list)
+  })
+  return result
+})
+</script>
+
+<template>
+  <section class="info" :class="`org-${mission.org}`">
+    <header>
+      <h3>{{ mission.keyword }}</h3>
+      <div class="tools">
+        <button class="btn btn-small" disabled aria-label="Teilen" title="Teilen kommt mit den Verbünden">⤴</button>
+        <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open">{{ open ? '▴' : '▾' }}</button>
+        <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')">⟳</button>
+        <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')">⛶</button>
+      </div>
+    </header>
+    <template v-if="open">
+      <p>{{ mission.description }}</p>
+      <div class="groups">
+        <div v-for="[category, items] in groups" :key="category">
+          <h4>{{ category }}</h4>
+          <ul>
+            <li v-for="item in items" :key="item.label" :class="{ done: item.present >= item.required }">
+              {{ formatNumber(item.required) }} {{ item.label }}
+              <small>{{ formatNumber(item.present) }} vor Ort, {{ formatNumber(item.coming) }} mit Anfahrt</small>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.info { margin-top: 12px; padding: 8px 12px; border-radius: 4px; background: color-mix(in srgb, var(--org) 45%, #000); color: #fff; }
+header { display: flex; align-items: center; gap: 8px; }
+h3 { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+h4 { margin: 6px 0 0; }
+.tools { display: flex; gap: 4px; margin-left: auto; }
+.groups { display: flex; flex-wrap: wrap; gap: 0 28px; }
+ul { margin: 2px 0; padding-left: 18px; }
+small { display: block; opacity: 0.8; }
+.done { list-style: '✓ '; }
+.reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / 40%); font-weight: 600; }
+</style>

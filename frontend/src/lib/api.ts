@@ -1,4 +1,4 @@
-import type { Building, Place, Profile, PublicConfig, Snapshot, Transaction, TravelTime, Vehicle } from './types'
+import type { Building, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TravelTime, Vehicle } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -50,6 +50,7 @@ export const api = {
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
   state: () => request<Snapshot>('GET', '/api/v1/state'),
   setSpeed: (speed: number) => request<Profile>('PUT', '/api/v1/me/speed', { speed }),
+  saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),
   transactions: (before?: number) =>
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
   places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
@@ -58,8 +59,14 @@ export const api = {
   buyVehicle: (buildingId: number, type: string) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
   renameVehicle: (id: number, callsign: string) => request<Vehicle>('PATCH', `/api/v1/vehicles/${id}`, { callsign }),
-  alarm: (missionId: number, vehicleIds: number[]) =>
-    request<{ alarmed: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, { vehicleIds }),
+  /** `redirect` erlaubt auch Fahrzeuge, die gerade in einem anderen eigenen Einsatz gebunden sind. */
+  alarm: (missionId: number, vehicleIds: number[], redirect = false) =>
+    request<{ alarmed: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, {
+      vehicleIds,
+      redirect,
+    }),
+  report: (missionId: number, text: string) =>
+    request<void>('POST', `/api/v1/missions/${missionId}/reports`, { text }),
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
   travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),
