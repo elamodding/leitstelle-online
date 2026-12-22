@@ -2,6 +2,7 @@
 # Installer für Leitstelle-Live. Läuft aus dem entpackten Paket heraus (siehe run-header.sh).
 # Jeder Schritt ist wiederholbar: Vorhandene Passwörter, Daten und der Routing-Graph bleiben erhalten.
 set -Eeuo pipefail
+umask 022
 
 PACKAGE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TEMPLATES="$PACKAGE/installer/templates"
@@ -16,6 +17,7 @@ ROUTING="$DATA/routing"
 ENV_FILE="$ETC/.env"
 CONF_FILE="$ETC/installer.conf"
 DONE_MARK="$ETC/installed"
+UPDATE_STATE="$ETC/update-laeuft"
 SITE=/etc/nginx/sites-available/leitstelle-live
 DB=leitstelle_live
 SERVICES=(leitstelle-live-routing leitstelle-live)
@@ -32,6 +34,7 @@ ADMIN_EMAIL=
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
 OSM_URL=
 WARNINGS=()
+RESULT=0
 STEP=0
 TOTAL=0
 
@@ -249,6 +252,7 @@ prepare_secrets() {
   set_env APP_HEAP "$app_heap"
   set_env ROUTING_HEAP "$routing_heap"
   save_conf
+  chmod 600 "$CONF_FILE"
   ok "Konfiguration in $ENV_FILE (nur für root lesbar)"
 }
 
@@ -312,7 +316,7 @@ setup_units() {
 
 write_nginx_app() {
   local resolvers
-  resolvers=$(awk '/^nameserver/ {print ($2 ~ /:/) ? "[" $2 "]" : $2}' /etc/resolv.conf | grep -v '%' | head -3 | paste -sd' ')
+  resolvers=$(awk '/^nameserver/ {print ($2 ~ /:/) ? "[" $2 "]" : $2}' /etc/resolv.conf | grep -v '%' | head -3 | paste -sd' ' || true)
   install -d /etc/nginx/leitstelle-live /var/cache/nginx
   install -d -m 700 -o www-data -g root /var/cache/nginx/leitstelle-tiles
   install -m 644 "$TEMPLATES/nginx-http.conf" /etc/nginx/conf.d/leitstelle-live.conf
@@ -426,6 +430,7 @@ clear_route_cache() {
 }
 
 restore_routing() {
+  rm -rf "$ROUTING/neu" "$DATA/osm.pbf"
   [[ -d $ROUTING/alt/graph ]] || return 0
   rm -rf "$ROUTING/graph"
   mv "$ROUTING/alt/graph" "$ROUTING/alt/format" "$ROUTING/"
@@ -583,23 +588,51 @@ migration_rank() { sql -d "$DB" -c 'SELECT coalesce(max(installed_rank), 0) FROM
 run_update() {
   TOTAL=6
   local previous old_rank backup
+  if [[ -f $UPDATE_STATE ]]; then
+    info "Das letzte Update wurde unterbrochen. Stelle zuerst die vorige Version wieder her."
+    # shellcheck source=/dev/null
+    . "$UPDATE_STATE"
+    local version=$VERSION templates=$TEMPLATES
+    trap '' INT TERM HUP
+    rollback "$previous" "$old_rank" "$backup"
+    trap - INT TERM HUP
+    VERSION=$version TEMPLATES=$templates STEP=0
+  fi
   previous=$(readlink -f "$OPT/current")
+  if [[ $(printf '%s\n' "$VERSION" "$(cat "$previous/VERSION")" | sort -V | tail -1) != "$VERSION" ]]; then
+    die "Installiert ist die neuere Version $(cat "$previous/VERSION"). Ein Wechsel auf $VERSION ist nicht möglich."
+  fi
   info "Update von $(cat "$previous/VERSION") auf $VERSION"
   step "Datenbank sichern"
   backup=$(bash "$TOOL" backup | sed -n 's/^Backup erstellt: //p')
   [[ -s $backup ]] || die "Das Backup ist fehlgeschlagen, das Update wurde nicht begonnen."
   ok "$backup"
   old_rank=$(migration_rank)
-  # Außerhalb von „if“, denn dort würde bash Fehler innerhalb der Schritte übergehen.
+  # Überlebt auch Absturz und Stromausfall: Der nächste Lauf stellt dann zuerst die alte Version wieder her.
+  printf 'previous=%q\nold_rank=%q\nbackup=%q\n' "$previous" "$old_rank" "$backup" > "$UPDATE_STATE"
+  # Bei Strg+C oder abgebrochener SSH-Verbindung endet nur der laufende Schritt, danach folgt das Rollback.
+  trap : INT TERM HUP
+  guarded apply_update
+  trap '' INT TERM HUP
+  if ((RESULT == 0)); then rm -f "$UPDATE_STATE"; return; fi
+  local failed=$VERSION
+  rollback "$previous" "$old_rank" "$backup"
+  die "Das Update auf $failed ist fehlgeschlagen. Version $VERSION läuft wieder. Details: $LOGS/install.log"
+}
+
+# Führt Schritte in einer Subshell aus und legt das Ergebnis in RESULT ab. Nicht in „if“ aufrufen,
+# denn dort würde bash Fehler innerhalb der Schritte übergehen.
+guarded() {
+  trap - ERR
   set +e
   (
     set -e
     trap 'on_error $LINENO "$BASH_COMMAND"' ERR
-    apply_update
+    "$@"
   )
-  local result=$?
+  RESULT=$?
   set -e
-  ((result == 0)) || rollback "$previous" "$old_rank" "$backup"
+  trap 'on_error $LINENO "$BASH_COMMAND"' ERR
 }
 
 apply_update() {
@@ -618,9 +651,9 @@ apply_update() {
 
 # Stellt Programm, Dienste, Nginx-Einbindung, Verwaltungsbefehl, Graph und wenn nötig die Datenbank zurück.
 rollback() {
-  local previous=$1 old_rank=$2 backup=$3 failed=$VERSION
+  local previous=$1 old_rank=$2 backup=$3
   echo
-  echo "${RED}Update fehlgeschlagen. Stelle die vorige Version wieder her ...${OFF}"
+  echo "${RED}Stelle die vorige Version wieder her ...${OFF}"
   systemctl stop "${SERVICES[@]}" || true
   activate_release "$previous"
   restore_routing
@@ -630,13 +663,15 @@ rollback() {
   write_nginx_app
   systemctl reload nginx || warn "Nginx konnte nicht neu geladen werden, bitte mit nginx -t prüfen."
   # Nur wenn die neue Version das Datenbankschema geändert hat, kommt das Backup zurück.
-  if [[ $(migration_rank) != "$old_rank" ]]; then bash "$TOOL" restore "$backup" --yes; fi
+  if [[ $(migration_rank) != "$old_rank" ]]; then
+    bash "$TOOL" restore "$backup" --yes ||
+      warn "Der Spielstand konnte nicht zurückgespielt werden. Backup: $backup"
+  fi
   install -m 755 "$previous/installer/bin/leitstelle-live" /usr/local/bin/leitstelle-live
   systemctl restart "${SERVICES[@]}"
-  if wait_for_health; then
-    die "Das Update auf $failed ist fehlgeschlagen. Version $VERSION läuft wieder. Details: $LOGS/install.log"
-  fi
-  die "Update und Wiederherstellung sind fehlgeschlagen. Backup: $backup. Details: leitstelle-live logs"
+  wait_for_health ||
+    die "Auch die vorige Version $VERSION startet nicht. Backup: $backup. Details: leitstelle-live logs"
+  rm -f "$UPDATE_STATE"
 }
 
 # Behält die drei neuesten Versionen, die aktive immer.
@@ -665,19 +700,26 @@ run_repair() {
   summary
 }
 
+rebuild_routing() {
+  setup_routing force
+  start_services
+}
+
 run_routing() {
   TOTAL=3
-  set +e
-  (set -e; setup_routing force)
-  local result=$?
-  set -e
-  if ((result != 0)); then
-    systemctl start "${SERVICES[@]}" || true
+  trap : INT TERM HUP
+  guarded rebuild_routing
+  if ((RESULT != 0)); then
+    trap '' INT TERM HUP
+    systemctl stop "${SERVICES[@]}" || true
+    restore_routing
+    systemctl start "${SERVICES[@]}"
+    wait_for_health || die "Das Spiel startet auch mit den bisherigen Routing-Daten nicht. Details: leitstelle-live logs"
     die "Die Routing-Daten wurden nicht erneuert. Das Spiel läuft mit dem bisherigen Stand weiter."
   fi
+  trap - INT TERM HUP
   save_conf
   rm -rf "$ROUTING/alt"
-  start_services || die "Das Backend startet nicht. Details: leitstelle-live logs"
   check_health || warn "Mindestens eine Prüfung ist fehlgeschlagen (siehe oben)."
   show_warnings
 }
@@ -719,7 +761,8 @@ main() {
   parse_args "$@"
   [[ $EUID -eq 0 ]] || die "Bitte als root ausführen: sudo bash leitstelle-live-installer-$VERSION.run"
   install -d -m 750 "$LOGS"
-  exec > >(tee -a "$LOGS/install.log") 2>&1
+  # tee überlebt Strg+C und Verbindungsabbruch, damit ein Rollback bis zum Ende protokolliert wird.
+  exec > >(trap '' INT TERM HUP; exec tee -a "$LOGS/install.log") 2>&1
   trap 'on_error $LINENO "$BASH_COMMAND"' ERR
   exec 9> /run/leitstelle-live-installer.lock
   flock -n 9 || die "Der Installer läuft bereits."

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Verwaltungsbefehl für Leitstelle-Live
 set -euo pipefail
+umask 022
 
 ETC=/etc/leitstelle-live
 OPT=/opt/leitstelle-live
 BACKUPS=/var/backups/leitstelle-live
 DB=leitstelle_live
 KEEP_DAYS=14
+KEEP_MIN=5
 REPO=elamodding/leitstelle-online
 
 die() { echo "FEHLER: $*" >&2; exit 1; }
@@ -28,7 +30,8 @@ Aufruf: leitstelle-live <befehl>
   restart                Dienste neu starten
   backup                 sofortiges Backup
   restore <datei>        Datenbank aus einem Backup wiederherstellen
-  create-admin           weiteres Admin-Konto anlegen oder Passwort eines Kontos neu setzen
+  create-admin           Teamkonto anlegen, bei vorhandenem Konto Rolle und Passwort setzen
+  reset-password         neues Passwort für ein Konto, die Rolle bleibt
   maintenance on|off     Wartungsmodus
   update <installer.run> Update aus einer Installer-Datei
   update --latest        neueste Version vom GitHub-Release laden und installieren
@@ -75,14 +78,24 @@ cmd_backup() {
   (umask 077; as_postgres pg_dump -Fc "$DB" > "$target.part")
   mv "$target.part" "$target"
   (umask 077; tar -C /etc -czf "$BACKUPS/config-$stamp.tar.gz" leitstelle-live)
-  find "$BACKUPS" -maxdepth 1 -type f \( -name 'db-*.dump*' -o -name 'config-*.tar.gz' \) \
-    -mtime "+$KEEP_DAYS" -delete
+  [[ ${1:-} != --prune ]] || prune_backups
   echo "Backup erstellt: $target"
+}
+
+# Nur im täglichen Lauf: löscht alte Backups, behält aber immer die neuesten.
+prune_backups() {
+  local pattern
+  find "$BACKUPS" -maxdepth 1 -type f -name '*.part' -mtime +1 -delete
+  for pattern in 'db-*.dump' 'config-*.tar.gz'; do
+    find "$BACKUPS" -maxdepth 1 -type f -name "$pattern" -printf '%T@ %p\n' | sort -rn |
+      tail -n "+$((KEEP_MIN + 1))" | cut -d' ' -f2- |
+      while read -r file; do find "$file" -mtime "+$KEEP_DAYS" -delete; done
+  done
 }
 
 cmd_restore() {
   need_root
-  local file=${1:-} answer fresh="${DB}_neu" list
+  local file=${1:-} answer fresh="${DB}_neu" old="${DB}_alt" list
   [[ -n $file ]] || die "Bitte eine Datei angeben. Vorhandene Backups liegen in $BACKUPS."
   [[ -r $file ]] || die "Datei nicht lesbar: $file"
   as_postgres pg_restore -l < "$file" > /dev/null || die "Das ist kein gültiges Datenbank-Backup."
@@ -91,12 +104,13 @@ cmd_restore() {
     [[ $answer == [jJ]* ]] || die "Abgebrochen."
   fi
   cmd_backup
-  # In eine neue Datenbank einspielen und erst nach Erfolg tauschen.
+  # In eine neue Datenbank einspielen und erst nach Erfolg tauschen. PostGIS und seine Referenztabelle
+  # spatial_ref_sys legt die Erweiterung selbst an, der Eigentümer der Tabellen dürfte sie nicht schreiben.
   as_postgres dropdb --if-exists "$fresh"
   as_postgres createdb -O leitstelle "$fresh"
   as_postgres psql -qd "$fresh" -c 'CREATE EXTENSION IF NOT EXISTS postgis' > /dev/null
   list=$(mktemp)
-  as_postgres pg_restore -l < "$file" | grep -v ' EXTENSION ' > "$list"
+  as_postgres pg_restore -l < "$file" | grep -vE ' EXTENSION | public spatial_ref_sys ' > "$list"
   chmod 644 "$list"
   if ! as_postgres pg_restore --exit-on-error --no-owner --role=leitstelle -L "$list" -d "$fresh" < "$file"; then
     rm -f "$list"
@@ -105,22 +119,43 @@ cmd_restore() {
   fi
   rm -f "$list"
   systemctl stop leitstelle-live
-  as_postgres dropdb --force "$DB"
-  as_postgres psql -qc "ALTER DATABASE $fresh RENAME TO $DB"
+  as_postgres dropdb --if-exists --force "$old"
+  as_postgres psql -qAt -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = '$DB'" >/dev/null
+  # Beide Umbenennungen in einer Transaktion: Entweder ist der Tausch vollständig oder gar nicht passiert.
+  if ! as_postgres psql -qv ON_ERROR_STOP=1 -1 -c "ALTER DATABASE $DB RENAME TO $old" \
+    -c "ALTER DATABASE $fresh RENAME TO $DB"; then
+    systemctl start leitstelle-live
+    die "Die Datenbanken konnten nicht getauscht werden. Der bisherige Spielstand ist unverändert."
+  fi
+  as_postgres dropdb "$old"
   systemctl start leitstelle-live
   echo "Wiederherstellung abgeschlossen."
 }
 
 cmd_create_admin() {
   need_root
-  local name email password repeat role
+  local name email password role
   read -rp "Benutzername: " name
   read -rp "E-Mail-Adresse: " email
-  read -rp "Rolle (OWNER, ADMIN, MODERATOR, CONTENT_EDITOR, SUPPORT) [ADMIN]: " role
+  read -rp "Rolle (OWNER, ADMIN, MODERATOR, CONTENT_EDITOR, SUPPORT): " role
+  [[ $role =~ ^(OWNER|ADMIN|MODERATOR|CONTENT_EDITOR|SUPPORT)$ ]] || die "Unbekannte Rolle: $role"
+  read_password
+  run_app --create-admin "--name=$name" "--email=$email" "--role=$role" <<< "$password"
+}
+
+cmd_reset_password() {
+  need_root
+  local name password
+  read -rp "Benutzername: " name
+  read_password
+  run_app --reset-password "--name=$name" <<< "$password"
+}
+
+read_password() { # setzt password des Aufrufers
+  local repeat
   read -rsp "Passwort (mindestens 10 Zeichen): " password; echo
   read -rsp "Passwort wiederholen: " repeat; echo
   [[ $password == "$repeat" ]] || die "Die Passwörter stimmen nicht überein."
-  run_app --create-admin "--name=$name" "--email=$email" "--role=${role:-ADMIN}" <<< "$password"
 }
 
 # Startet das Backend als Kommandozeilenwerkzeug mit der Serverkonfiguration.
@@ -187,9 +222,10 @@ case ${1:-} in
   status) cmd_status ;;
   logs) cmd_logs "${2:-}" ;;
   restart) need_root; systemctl restart leitstelle-live-routing leitstelle-live; echo "Neustart ausgelöst." ;;
-  backup) cmd_backup ;;
+  backup) cmd_backup "${2:-}" ;;
   restore) cmd_restore "${2:-}" "${3:-}" ;;
   create-admin) cmd_create_admin ;;
+  reset-password) cmd_reset_password ;;
   maintenance) cmd_maintenance "${2:-}" ;;
   update) cmd_update "${2:-}" ;;
   run-app) need_root; shift; run_app "$@" ;; # intern, vom Installer genutzt

@@ -103,6 +103,10 @@ Schlägt etwas davon fehl, wird die vorige Version wieder aktiviert. Die Datenba
 Backup zurückgespielt, wenn die neue Version das Schema geändert hat. Auch Units, Nginx-Einbindung,
 Routing-Graph und der Befehl `leitstelle-live` kommen auf den vorigen Stand. Die drei neuesten Versionen bleiben liegen.
 
+Bricht das Update ab (Strg+C, SSH-Verbindung, Stromausfall), kommt ebenfalls die vorige Version zurück,
+notfalls beim nächsten Start des Installers. Ein Wechsel auf eine ältere Version wird abgelehnt. Muss der
+Graph neu berechnet werden, starte auch das Update in `tmux`.
+
 ### Neueste Version von GitHub
 
 ```bash
@@ -124,14 +128,16 @@ leitstelle-live logs [-f]              # Backend-Logs
 leitstelle-live restart                # Backend und Routing neu starten
 leitstelle-live backup                 # sofortiges Backup
 leitstelle-live restore <datei>        # Datenbank wiederherstellen
-leitstelle-live create-admin           # Admin-Konto anlegen oder Passwort eines Kontos neu setzen
+leitstelle-live create-admin           # Teamkonto anlegen
+leitstelle-live reset-password         # neues Passwort setzen, Rolle bleibt
 leitstelle-live maintenance on|off     # Wartungsmodus
 leitstelle-live update <installer.run> # Update aus Datei
 leitstelle-live update --latest        # Update vom GitHub-Release
 ```
 
 Außer `help` brauchen alle Befehle Root-Rechte. `create-admin` setzt für ein vorhandenes Konto (gleicher
-Name und gleiche E-Mail-Adresse) Rolle und Passwort neu.
+Name und gleiche E-Mail-Adresse) Rolle und Passwort neu. `reset-password` ändert nur das Passwort. Beide
+beenden alle laufenden Sitzungen des Kontos.
 
 Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist gesperrt, Teammitglieder
 (jede Rolle außer `PLAYER`) bleiben im Spiel.
@@ -155,7 +161,7 @@ Täglich um 04:17 Uhr (Serverzeit) entstehen in `/var/backups/leitstelle-live/`:
 - `db-<zeit>.dump` (Datenbank, `pg_dump -Fc`)
 - `config-<zeit>.tar.gz` (`/etc/leitstelle-live`, enthält Passwörter)
 
-Backups, die älter als 14 Tage sind, werden gelöscht. Sie liegen nur auf diesem Server; kopiere sie
+Der tägliche Lauf löscht Backups, die älter als 14 Tage sind, behält aber immer die fünf neuesten. Sie liegen nur auf diesem Server; kopiere sie
 regelmäßig an einen zweiten Ort.
 
 ```bash

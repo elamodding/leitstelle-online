@@ -13,6 +13,8 @@ if [[ $ACTUAL != "$EXPECTED" ]]; then
 fi
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/leitstelle-live.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
+# Bei Abbruch wartet diese Hülle, bis install.sh aufgeräumt hat. Erst dann verschwindet das Paket.
+trap : INT TERM HUP
 tail -n +"$SKIP" "$FILE" | tar -xzf - -C "$WORK"
 bash "$WORK/installer/install.sh" "$@"
 exit 0

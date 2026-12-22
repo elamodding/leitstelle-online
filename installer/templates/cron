@@ -1,4 +1,4 @@
 # Tägliche Sicherung von Leitstelle-Live
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-17 4 * * * root /usr/local/bin/leitstelle-live backup >> /var/log/leitstelle-live/backup.log 2>&1
+17 4 * * * root /usr/local/bin/leitstelle-live backup --prune >> /var/log/leitstelle-live/backup.log 2>&1

@@ -19,8 +19,8 @@ Phase 1: Grundgerüst.
 ### Für Betreiber
 
 - Installation auf Debian 12 aus einer Datei, interaktiv oder mit `--non-interactive`
-- Update mit automatischem Backup und Rollback
-- Verwaltungsbefehl `leitstelle-live` (Status, Logs, Backup, Restore, Admin-Konto, Wartungsmodus, Update)
+- Update mit automatischem Backup und Rollback, auch nach einem Abbruch
+- Verwaltungsbefehl `leitstelle-live` (Status, Logs, Backup, Restore, Teamkonten, Passwort neu setzen, Wartungsmodus, Update)
 - Tägliches Backup mit 14 Tagen Aufbewahrung
 - TLS per Let's Encrypt, Firewall, Kachel-Cache
 - Eigener Routing-Dienst, Ortssuche und Einsatzadressen aus dem OSM-Import
