@@ -6,7 +6,8 @@ Antworten. Zeitangaben sind ISO-8601 in UTC.
 
 ## Anmeldung, Sitzung, CSRF
 
-- Neues Passwort, neue Rolle oder Sperre beenden alle Sitzungen des Kontos (nächste Anfrage: 401).
+- Neues Passwort, neue Rolle oder Sperre beenden alle Sitzungen des Kontos (nächste Anfrage: 401). Offene
+  [Live-Verbindungen](websocket.md) werden binnen rund 10 Sekunden getrennt.
 - Die Sitzung liegt in Redis, das Cookie `LLSESSION` ist `HttpOnly`, `SameSite=Lax`, gilt 14 Tage und ist
   bei TLS `Secure`.
 - Ohne Anmeldung erreichbar: `GET /api/health`, `GET /api/v1/config`, `POST /api/v1/auth/login`,
@@ -46,6 +47,7 @@ Statustext als `message`.
 | Registrierung | 10 je Stunde und IP |
 | Login | 30 je 15 Minuten und IP |
 | Login | 8 je 15 Minuten je IP und Anmeldename |
+| Rückmeldungen | 20 je Minute und Spieler |
 
 Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 
@@ -56,7 +58,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.1.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.2.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -66,7 +68,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.1.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.2.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -93,7 +95,8 @@ Im Wartungsmodus gesperrt.
 Profil:
 
 ```json
-{ "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1 }
+{ "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
+  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0 } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -111,6 +114,23 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 ```json
 { "speed": 2 }
 ```
+
+### PUT /api/v1/me/settings
+
+Speichert die persönlichen Einstellungen. Antwort: Profil.
+
+```json
+{ "maxDistanceKm": 50, "maxAirDistanceKm": 0 }
+```
+
+| Feld | Bedeutung | erlaubte Werte | Vorgabe |
+|---|---|---|---|
+| `maxDistanceKm` | größte Fahrstrecke angezeigter Fahrzeuge im Einsatzfenster | 1, 5, 10, 20, 40, 50, 100, 200, 300, 400 | 50 |
+| `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
+
+Sende immer beide Felder: Fehlende oder unzulässige Zahlen werden durch die Vorgabe ersetzt und so
+gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
+Client; `alarm` prüft sie nicht. Luftfahrzeuge gibt es noch nicht.
 
 ### GET /api/v1/me/transactions?before={id}
 
@@ -165,11 +185,21 @@ Standort.
   "workRemainingMs": 150000, "createdAt": "2026-01-10T11:59:00Z",
   "vehiclesEnroute": 1, "vehiclesOnSite": 0, "personnelOnSite": {},
   "requirements": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 0 } ],
-  "withEnroute": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 1 } ] }
+  "withEnroute": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 1 } ],
+  "helpfulTypes": [ [ 1, 2, 3 ] ],
+  "reports": [ { "id": 4, "author": "Florian_1", "text": "Feuer aus.", "createdAt": "2026-01-10T12:01:00Z" } ] }
 ```
 
 `requirements` zählt Fahrzeuge vor Ort, `withEnroute` zusätzlich die anfahrenden. `workEndsAt` ist gesetzt,
-solange abgearbeitet wird; `previousKeyword` ist für Eskalationen vorgesehen.
+solange abgearbeitet wird.
+
+- `helpfulTypes`: je Anforderung (gleiche Reihenfolge wie `requirements`) die IDs der Fahrzeugtypen, die etwas
+  dazu beitragen.
+- `reports`: Einsatzverlauf, neueste zuerst, höchstens 30 Einträge. Ohne `author` stammt der Eintrag vom Spiel
+  (Eskalation, Nachforderung).
+- `previousKeyword`: nach einer Eskalation das vorherige Stichwort. Die Eskalation ersetzt Stichwort,
+  Organisation, Beschreibung, Anforderungen, Dauer und Credits; eine Nachforderung erhöht Anforderungen und
+  Credits. Ob und was eintritt, wird dem Client vorher nicht mitgeteilt.
 
 ```json
 { "id": 5, "vehicleId": 11, "missionId": 21, "status": 3, "text": "Einsatz übernommen",
@@ -224,10 +254,14 @@ Einsätze erzeugt nur der Server; es gibt keinen Endpunkt zum Anlegen.
 Alarmiert 1 bis 50 eigene Fahrzeuge. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
 
 ```json
-{ "vehicleIds": [11, 12] }
+{ "vehicleIds": [11, 12], "redirect": false }
 ```
 
-Antwort: alarmierte und abgelehnte Fahrzeuge (nicht mehr verfügbar oder ohne Straßenverbindung).
+`redirect` ist optional (Vorgabe `false`). Mit `true` sind zusätzlich Fahrzeuge alarmierbar, die bei einem
+anderen eigenen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4). Sie verlassen diesen Einsatz sofort;
+reichen die verbliebenen Kräfte dort nicht mehr, ruht die Abarbeitung.
+
+Antwort: alarmierte und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
 
 ```json
 { "alarmed": [11], "rejected": [12] }
@@ -241,9 +275,21 @@ Ruft Fahrzeuge zurück, auf Anfahrt oder vor Ort. Antwort 204.
 { "vehicleIds": [11] }
 ```
 
+### POST /api/v1/missions/{id}/reports
+
+Schreibt eine Rückmeldung in den Einsatzverlauf. Antwort 204.
+
+```json
+{ "text": "Feuer aus." }
+```
+
+`text` darf nicht leer sein und höchstens 500 Zeichen haben (sonst 400). Grenze: 20 Rückmeldungen je Minute
+und Spieler (429). Fremde oder unbekannte Einsätze: 404, beendete: 409.
+
 ### GET /api/v1/missions/{id}/travel-times
 
-Fahrzeiten aller verfügbaren eigenen Fahrzeuge zum Einsatzort, schnellstes zuerst. Fahrzeuge ohne
+Fahrzeiten zum Einsatzort, schnellstes zuerst, für alle verfügbaren eigenen Fahrzeuge und für jene, die bei
+einem anderen eigenen Einsatz auf Anfahrt oder vor Ort sind. `meters` ist die Fahrstrecke. Fahrzeuge ohne
 Straßenverbindung fehlen.
 
 ```json
@@ -259,7 +305,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.1.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.2.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.

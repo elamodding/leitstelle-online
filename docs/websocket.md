@@ -8,13 +8,16 @@
 - Heartbeats alle 15 Sekunden in beide Richtungen.
 - Der Client darf nur abonnieren. `SEND` und Abonnements anderer Ziele werden abgewiesen. Aktionen laufen
   über die [REST-API](api.md).
+- Der Server prüft offene Verbindungen alle 10 Sekunden und trennt sie mit Code 1008 (Policy Violation),
+  wenn das Konto gesperrt ist oder nicht mehr existiert oder Passwort bzw. Rolle seit der Anmeldung geändert
+  wurden.
 
 ## Kanäle
 
 | Ziel | Inhalt |
 |---|---|
 | `/user/queue/state` | eigene Änderungen |
-| `/topic/global` | Meldungen an alle (in Phase 1 nur `maintenance`) |
+| `/topic/global` | Meldungen an alle (derzeit nur `maintenance`) |
 
 ## Umschlag
 
@@ -37,8 +40,14 @@ dann aktuellen Datensatz.
 | `building.updated` | persönlich | Gebäude (auch nach dem Neubau) |
 | `radio.message` | persönlich | Funkmeldung |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
-| `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit) |
+| `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
+
+`mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und
+Rückmeldung. Eigene Ereignistypen für Eskalation, Nachforderung und Rückmeldung gibt es nicht: Die Nachricht
+enthält den ganzen Einsatz samt `reports`. Der Client erkennt eine Eskalation am geänderten `keyword` und zeigt
+dann einen Hinweis (mit Signalton, falls eingeschaltet). Ist ein Fahrzeug vor Ort, kommt bei Eskalation und
+Nachforderung zusätzlich `radio.message`.
 
 Die Objekte sind in [api.md](api.md) beschrieben. `vehicle.status` und `vehicle.route` sind gleich aufgebaut.
 Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spielern dann mit 503.

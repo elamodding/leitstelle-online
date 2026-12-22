@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 1 (Version 0.1.0)
+## Stand: Phase 2 (Version 0.2.0)
 
 ### Was geht
 
@@ -12,8 +12,12 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Karte auf Deutschland begrenzt, Ortssuche, Ebenen für Wachen, Einsätze und Fahrzeuge, Vollbild
 - Feuerwache bauen (nur in Deutschland, nahe einer befahrbaren Straße)
 - Fünf Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1) kaufen, Funkrufnamen ändern
-- Einsätze aus fünf Vorlagen im Umkreis der eigenen Wachen
-- Einsatzfenster mit Fahrzeiten, Alarmieren und Rückalarmieren
+- Einsätze aus 14 Vorlagen im Umkreis der eigenen Wachen, mit Eskalationen und Nachforderungen
+- Einsatzliste mit Statusfiltern, Sortierung und Suche
+- Einsatzfenster mit Anforderungen, Fahrzeiten, Alarmieren, Weiteralarmieren aus anderen eigenen Einsätzen,
+  Rückalarmieren, Rückmeldungen und Verlauf
+- Fahrzeugauswahl mit Reitern, Textfilter und maximaler Entfernung; Blättern und Tastenkürzel (Enter,
+  Leertaste, Pfeiltasten)
 - Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 4
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
@@ -27,9 +31,11 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Chat und Verbünde (das Chat-Panel ist ein Platzhalter)
 - Personal und Lehrgänge (Fahrzeuge rücken immer voll besetzt aus)
 - Rettungsdienst, Polizei, Patienten, Status 5 bis 8
-- Alarmierungsregeln (AAO)
+- Alarmierungsregeln (AAO), AAO-Vorlagen im Einsatzfenster und die Tasten 1–9
+- Einsätze freigeben und Verbundschat (Schaltflächen sind sichtbar, aber deaktiviert)
+- Patienten und Personen (Zähler sind sichtbar, aber deaktiviert)
+- Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert, wirkt aber noch nicht)
 - Admin-Oberfläche (Spieleinstellungen nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
-- Filter, Sortierung und Suche in der Einsatzliste, Eskalationen, Nachforderungen
 - Verkauf von Fahrzeugen und Gebäuden, Ausbaustufen
 - Impressum, Datenschutzerklärung, Konto-Löschung und Datenexport
 

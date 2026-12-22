@@ -34,13 +34,13 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `content` | Katalog (Gebäude, Fahrzeuge, Einsatzvorlagen), Laden der Startdaten |
 | `buildings` | Wachen bauen |
 | `vehicles` | Fahrzeuge kaufen, umbenennen, freigeben, Rückfahrt |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug |
 | `radio` | Funkmeldungen |
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
 | `geo` | Deutschlandgrenze, Ortssuche, Adressen, Import |
-| `realtime` | WebSocket, Live-Updates, Anwesenheit |
+| `realtime` | WebSocket, Live-Updates, Anwesenheit, Trennen ungültiger Verbindungen (`LiveSessions`) |
 | `system` | Snapshot, Konfiguration, Gesundheit, `/internal`, Wartungsmodus |
 
 Der Routing-Dienst liegt getrennt in `backend/routing`.
@@ -48,7 +48,7 @@ Der Routing-Dienst liegt getrennt in `backend/routing`.
 ## Event-Bus
 
 `core/GameEvents` definiert die Ereignisse, verteilt über den `ApplicationEventPublisher` von Spring:
-`UserRegistered`, `CreditsChanged`, `SettingsChanged`, `BuildingChanged`, `VehicleChanged`,
+`UserRegistered`, `CreditsChanged`, `ProfileChanged`, `SettingsChanged`, `BuildingChanged`, `VehicleChanged`,
 `VehicleArrived`, `MissionCreated`, `MissionUpdated`, `MissionFinished`, `RadioMessageCreated`,
 `MaintenanceChanged`.
 
@@ -95,6 +95,8 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 |---|---|
 | `mission.generate` | nächster Einsatz eines aktiven Spielers (höchstens ein Job pro Spieler) |
 | `mission.finish` | Ende der Abarbeitung |
+| `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
+| `mission.reinforce` | Nachforderung während der Abarbeitung |
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge läuft ab |
 | `vehicle.arrive` | Ankunft am Einsatzort oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
@@ -109,10 +111,34 @@ laufen kann.
 Ein Einsatz-Generator läuft nur, solange der Spieler eine Wache hat, nicht pausiert und in den letzten
 `missions.activeMinutes` Minuten verbunden war.
 
+## Lageentwicklung
+
+`missions/MissionDevelopment` setzt Eskalationen und Nachforderungen um. Beide stehen je Vorlage mit einer
+Wahrscheinlichkeit in `escalations` und `reinforcements`. Beim Entstehen des Einsatzes wird jeweils höchstens
+ein Eintrag ausgewürfelt und am Einsatz gespeichert (`escalates_to`, `reinforcement_json`); der Client erfährt
+davon nichts.
+
+**Eskalation:** Der Job läuft nach `afterSeconds`, zufällig um bis zu 30 % verkürzt oder verlängert. Sie tritt
+nur ein, wenn in diesem Moment die Abarbeitung nicht läuft, die Zielvorlage für den Spieler freigeschaltet ist
+und sein gesamter Fuhrpark deren Anforderungen erfüllen kann; sonst entfällt sie endgültig. Der Einsatz
+übernimmt die Werte der Zielvorlage, der noch offene Anteil der Arbeit bleibt erhalten,
+mindestens aber 30 %. Für die neue Lage wird
+erneut gewürfelt.
+
+**Nachforderung:** Der Job wird beim Beginn der Abarbeitung geplant, nach 20 bis 70 % der dann verbleibenden
+Zeit. Ruht die Abarbeitung bei Fälligkeit, wird 30 Sekunden später erneut geprüft. Die zusätzlichen
+Anforderungen werden auf die vorhandenen addiert. Decken die Kräfte vor Ort das nicht, ruht die Abarbeitung,
+bis sie ergänzt sind. Könnte der Fuhrpark des Spielers die Summe nicht erfüllen, entfällt die Nachforderung.
+
+Beides schreibt einen Eintrag in den Einsatzverlauf (`mission_reports`).
+
 ## Sperren und Gleichzeitigkeit
 
 - Reihenfolge der Sperren: **erst Einsatz, dann Fahrzeug**. `MissionRepository.lock` sperrt die Einsatzzeile
   (`SELECT ... FOR UPDATE`).
+- Umleitungen (`alarm` mit `redirect`) betreffen mehrere Einsätze: Zuerst werden Ziel- und Herkunftseinsätze
+  aufsteigend nach ID gesperrt, danach werden die Fahrzeuge geschrieben. So blockieren sich gegenläufige
+  Umleitungen nicht.
 - Fahrzeuge haben eine optimistische Sperre: `VehicleRepository.tryUpdate` schreibt nur, wenn `version`
   unverändert ist. `update` wirft sonst `OptimisticLockingFailureException` (Transaktion wird
   zurückgerollt, Jobs werden wiederholt, REST antwortet mit 503).
@@ -145,12 +171,22 @@ kommen Änderungen über den WebSocket. Jede Änderungsnachricht zu Einsätzen u
 ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen. Details:
 [websocket.md](websocket.md).
 
+## Frontend-Muster
+
+- `missionList.ts` (Pinia-Store) hält Statusfilter, Suche und Sortierung der Einsatzliste. Das Einsatzfenster
+  blättert in derselben Reihenfolge. Die Sortierung wird in `localStorage` gespeichert.
+- `lib/vehicles.ts` bündelt Verfügbarkeit, Entfernungsfilter und benötigte Typen. Die Reiter der freien
+  Fahrzeuge stehen in `VEHICLE_TABS`; ein neuer Reiter ist ein Eintrag dort.
+- `lib/sorting.ts` (`useSorting`) liefert die Sortierung per Spaltenkopf (Komponente `SortHeader`) für die
+  Fahrzeugtabellen.
+
 ## Neue Anforderungsart ergänzen
 
 1. Eine Spring-Komponente schreiben, die `missions/RequirementRule` implementiert: `type()` liefert den
    Wert des Feldes `type` in der Anforderung, `evaluate(requirement, units)` liefert
-   `Status(category, label, required, present)`. Vorbilder stehen in `RequirementRules`.
-2. Die neue Form in `seed/schema/mission-templates.schema.json` ergänzen, sonst schlägt `SeedDataTest` fehl.
+   `Status(category, label, required, present)`. Vorbilder stehen in `RequirementRules`. Soll die Art in
+   Nachforderungen vorkommen, muss die Menge in `count` oder `amount` stehen (`MissionDevelopment.merge`).
+2. Die neue Form in `seed/schema/mission-templates.schema.json` unter `$defs/requirement` ergänzen, sonst schlägt `SeedDataTest` fehl.
 3. Vorlagen in `seed/mission-templates.json` damit versehen.
 4. Optional: Bei einer neuen `category` das passende Wort in `PREFIX` in `frontend/src/lib/mission.ts`
    eintragen (sonst steht dort „Fehlt:“).
@@ -165,12 +201,14 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `vehicle-roles.json` | Rollen, die Anforderungen nennen, mit Einzahl und Mehrzahl |
 | `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities` |
 | `building-types.json` | Gebäudetypen |
-| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight` |
+| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements` |
 | `settings.json` | Spieleinstellungen |
 
 Die Dateien werden ins JAR gebaut. Beim Start übernimmt `SeedLoader` nur **neue** Schlüssel. Änderungen an
 vorhandenen Einträgen erreichen eine bestehende Datenbank nicht; dafür braucht es eine Flyway-Migration oder
-eine Änderung in der Datenbank mit anschließendem Neustart. Vorlagen mit `season` werden in Phase 1 nicht
+eine Änderung in der Datenbank mit anschließendem Neustart. Ausnahme: Sind `escalations_json` oder
+`reinforcements_json` einer vorhandenen Vorlage noch `NULL`, werden die mitgelieferten Werte nachgetragen.
+Eine leere Liste bleibt leer und schaltet die Funktion ab. Vorlagen mit `season` werden derzeit nicht
 erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migration`.
 
 ## Abweichungen von der Spezifikation mit Begründung

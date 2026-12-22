@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.2.0
+
+Phase 2: Einsatzfenster.
+
+### Für Spieler
+
+- Einsatzliste mit Statusfiltern, Sortierung (älteste, neueste, Entfernung, Credits) und Suche
+- Neues Einsatzfenster: Fortschritt, Kräfte vor Ort, Anforderungen, Fahrzeuge vor Ort und auf Anfahrt mit
+  sortierbaren Tabellen
+- Freie Fahrzeuge mit Reitern nach Art, Textfilter, maximaler Entfernung (wird gespeichert) und Markierung
+  benötigter Fahrzeuge
+- Fahrzeuge aus anderen eigenen Einsätzen weiteralarmieren
+- Blättern zwischen Einsätzen; Tasten: Enter alarmiert, Leertaste alarmiert und wechselt zum nächsten offenen
+  Einsatz, Pfeiltasten wechseln den Einsatz
+- Rückmeldungen mit Textbausteinen und Verlauf im Einsatz
+- Einsätze können eskalieren oder Nachforderungen auslösen
+- Neun weitere Einsatzvorlagen (insgesamt 14)
+- Noch nicht enthalten: Freigeben, Verbundschat, AAO-Vorlagen und Tasten 1–9, Patienten und Personen,
+  Luftfahrzeuge. Dafür vorhandene Schaltflächen sind deaktiviert; die Entfernungsauswahl für Luftfahrzeuge
+  wird gespeichert, wirkt aber noch nicht.
+
+### Für Betreiber
+
+- Die Datenbankmigration V3 läuft automatisch
+- Eskalationen und Nachforderungen der mitgelieferten Vorlagen werden auch bei bereits vorhandenen Vorlagen
+  nachgetragen; einmal gesetzte Werte überschreibt ein Update nicht
+- Offene Live-Verbindungen enden bei Sperre, Passwort- oder Rollenwechsel binnen rund 10 Sekunden
+- Der Release-Workflow ergänzt ein vorhandenes Release, statt abzubrechen
+
 ## 0.1.0
 
 Phase 1: Grundgerüst.
