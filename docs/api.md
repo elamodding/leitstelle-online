@@ -6,6 +6,7 @@ Antworten. Zeitangaben sind ISO-8601 in UTC.
 
 ## Anmeldung, Sitzung, CSRF
 
+- Neues Passwort, neue Rolle oder Sperre beenden alle Sitzungen des Kontos (nächste Anfrage: 401).
 - Die Sitzung liegt in Redis, das Cookie `LLSESSION` ist `HttpOnly`, `SameSite=Lax`, gilt 14 Tage und ist
   bei TLS `Secure`.
 - Ohne Anmeldung erreichbar: `GET /api/health`, `GET /api/v1/config`, `POST /api/v1/auth/login`,
@@ -203,6 +204,8 @@ Kauft ein Fahrzeug (`tsf-w`, `lf-20`, `hlf-20`, `dlk-23`, `elw-1`). Antwort: Fah
 ```json
 { "type": "lf-20" }
 ```
+
+Das erste Fahrzeug eines Spielers muss ein Löschfahrzeug sein, sonst antwortet der Server mit 409.
 
 ### PATCH /api/v1/vehicles/{id}
 

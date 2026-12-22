@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
@@ -132,5 +133,19 @@ class MissionFlowTest extends IntegrationTest {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    void changingSpeedDoesNotBringMissionsEarlierThanRegularInterval() {
+        Client player = player();
+        station(player);
+        db.sql("UPDATE users SET last_generated_at = now() WHERE id = :id").param("id", player.id).update();
+        db.sql("DELETE FROM jobs WHERE type = 'mission.generate' AND ref_id = :id").param("id", player.id).update();
+        player.send("PUT", "/api/v1/me/speed", Map.of("speed", 1), true);
+        player.send("PUT", "/api/v1/me/speed", Map.of("speed", 2), true);
+        double seconds = value("SELECT extract(epoch FROM j.run_at - u.last_generated_at)::float8 FROM jobs j "
+                + "JOIN users u ON u.id = j.ref_id WHERE j.type = 'mission.generate' AND u.id = :id",
+                player.id, Double.class);
+        assertThat(seconds).isGreaterThan(settings.getDouble("missions.intervalSeconds") / 2 - 1);
     }
 }

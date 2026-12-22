@@ -1,7 +1,10 @@
 package de.leitstellelive.users;
 
 import de.leitstellelive.core.ApiException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +30,20 @@ public class RateLimiter {
 
     public RateLimiter(StringRedisTemplate redis) {
         this.redis = redis;
+    }
+
+    /** Fasst IPv6-Adressen auf ihr /64-Netz zusammen, denn das bekommt jeder Anschluss für sich allein. */
+    static String network(String address) {
+        if (!address.contains(":")) {
+            return address;
+        }
+        try {
+            // Eine reine Adresse löst keine DNS-Abfrage aus.
+            byte[] bytes = InetAddress.getByName(address).getAddress();
+            return bytes.length == 16 ? HexFormat.of().formatHex(bytes, 0, 8) : address;
+        } catch (UnknownHostException e) {
+            return address;
+        }
     }
 
     public void check(String key, int max, Duration window) {

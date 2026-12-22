@@ -58,7 +58,7 @@ Umsetzung in `frontend/src/game.ts` und `frontend/src/lib/live.ts`:
 2. Nach jedem Verbindungsaufbau abonniert er beide Kanäle und puffert eingehende Ereignisse.
 3. Nach 200 ms (der Server registriert Abonnements asynchron) lädt er den Snapshot neu, ersetzt seinen
    Zustand und wendet danach die gepufferten Ereignisse an.
-4. Bricht die Verbindung ab, fragt er einmal den Snapshot ab. Eine abgelaufene Sitzung führt so zur
+4. Bricht die Verbindung ab, fragt er den Snapshot ab, danach höchstens alle 10 Sekunden erneut. Eine abgelaufene Sitzung führt so zur
    Anmeldung, Wartung zur Wartungsansicht. Ein neuer Verbindungsversuch folgt alle 2 Sekunden.
 5. Zur Sicherheit lädt er den Snapshot außerdem alle 2 Minuten und wenn der Browser-Tab wieder sichtbar
    wird.

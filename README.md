@@ -23,7 +23,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 ### Was bewusst noch fehlt
 
 - E-Mail-Bestätigung, Passwort-Reset und 2FA (ein neues Passwort setzt nur der Betreiber mit
-  `leitstelle-live create-admin`)
+  `leitstelle-live reset-password`)
 - Chat und Verbünde (das Chat-Panel ist ein Platzhalter)
 - Personal und Lehrgänge (Fahrzeuge rücken immer voll besetzt aus)
 - Rettungsdienst, Polizei, Patienten, Status 5 bis 8

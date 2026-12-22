@@ -60,7 +60,7 @@ public class MissionGenerator implements JobHandler {
 
     /** Stellt sicher, dass für einen aktiven Spieler Einsätze entstehen. */
     public void ensureRunning(long userId) {
-        jobs.scheduleUnique(JOB, userId, Sql.now().plusSeconds(FIRST_MISSION_SECONDS));
+        jobs.scheduleUnique(JOB, userId, earliest(userId));
     }
 
     @EventListener
@@ -71,7 +71,20 @@ public class MissionGenerator implements JobHandler {
     @EventListener
     void onSettings(SettingsChanged event) {
         ensureRunning(event.userId());
-        jobs.pullForward(JOB, event.userId(), Sql.now().plusSeconds(FIRST_MISSION_SECONDS));
+        jobs.pullForward(JOB, event.userId(), earliest(event.userId()));
+    }
+
+    /**
+     * Kurz nach jetzt, aber nie vor Ablauf des regulären Abstands seit dem letzten Lauf. Sonst ließe sich die
+     * Einsatzrate durch Pausieren und Tempowechsel erhöhen.
+     */
+    private Instant earliest(long userId) {
+        Instant soon = Sql.now().plusSeconds(FIRST_MISSION_SECONDS);
+        return db.sql("SELECT game_speed, last_generated_at FROM users WHERE id = :id AND last_generated_at IS NOT NULL")
+                .param("id", userId)
+                .query((rs, i) -> Sql.instant(rs, "last_generated_at").plusMillis(Math.round(
+                        1000 * settings.getDouble("missions.intervalSeconds") / Math.max(1, rs.getInt(1)))))
+                .optional().filter(regular -> regular.isAfter(soon)).orElse(soon);
     }
 
     /** Höchstzahl gleichzeitiger eigener Einsätze. */
@@ -97,6 +110,8 @@ public class MissionGenerator implements JobHandler {
         if (missions.countOpen(userId) < maxMissions(own.size())) {
             generate(userId, own);
         }
+        db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
+                .param("now", Sql.ts(Sql.now())).param("id", userId).update();
         double seconds = settings.getDouble("missions.intervalSeconds") / player.speed
                 * ThreadLocalRandom.current().nextDouble(0.7, 1.3);
         return Sql.now().plusMillis(Math.max(1000, Math.round(seconds * 1000)));

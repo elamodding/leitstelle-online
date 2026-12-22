@@ -24,8 +24,8 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, MaintenanceFilter maintenance)
-            throws Exception {
+    SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, MaintenanceFilter maintenance,
+                                 UserService users) throws Exception {
         // Token steht im lesbaren Cookie XSRF-TOKEN, der Client schickt es im Header X-XSRF-TOKEN zurück.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null);
@@ -41,6 +41,7 @@ class SecurityConfig {
                         .requestMatchers("/internal/**", "/error").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())
+                .addFilterBefore(new SessionCheckFilter(users), AuthorizationFilter.class)
                 .addFilterAfter(maintenance, AuthorizationFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> message(res, 401, "Bitte melde dich an."))

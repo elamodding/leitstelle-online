@@ -135,7 +135,7 @@ Gespeichert werden Route, `depart_at` und `arrive_at`. Server (`Route.positionAt
 (`frontend/src/lib/route.ts`) berechnen die Position daraus; der Server sendet keine Positionen. Eine
 Alarmierung auf der Rückfahrt startet an der aktuellen Position.
 
-Einzelrouten werden 7 Tage in Redis gespeichert. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
+Einzelrouten werden eine Stunde in Redis gespeichert. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
 Dienst nicht erreichbar, gibt es keine Luftlinien-Ersatzroute, die Aktion schlägt mit 503 fehl.
 
 ## Snapshot und Deltas

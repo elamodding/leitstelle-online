@@ -94,4 +94,13 @@ class BuildingTest extends IntegrationTest {
             pool.shutdown();
         }
     }
+
+    @Test
+    void firstVehicleMustBeFirefightingVehicle() {
+        Client player = player();
+        long station = station(player);
+        assertThat(player.buy(station, "elw-1").status()).isEqualTo(409);
+        assertThat(player.buy(station, "tsf-w").status()).isEqualTo(200);
+        assertThat(player.buy(station, "elw-1").status()).isEqualTo(200);
+    }
 }

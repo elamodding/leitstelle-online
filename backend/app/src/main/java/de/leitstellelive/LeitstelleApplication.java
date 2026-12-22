@@ -8,13 +8,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Einstiegspunkt des Spiel-Backends. Mit {@code --create-admin} oder {@code --import-geodata} läuft das JAR
+ * Einstiegspunkt des Spiel-Backends. Mit einem Befehl aus {@link #COMMANDS} läuft das JAR
  * als Kommandozeilenwerkzeug: ohne Webserver, Jobs und Zeitpläne, dafür mit Datenbankmigration.
  */
 @SpringBootApplication
 public class LeitstelleApplication {
 
-    private static final Set<String> COMMANDS = Set.of("--create-admin", "--import-geodata");
+    private static final Set<String> COMMANDS = Set.of("--create-admin", "--reset-password", "--import-geodata");
 
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(LeitstelleApplication.class);

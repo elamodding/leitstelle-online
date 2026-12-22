@@ -36,7 +36,8 @@ public class RoutingClient {
     }
 
     private static final Logger log = LoggerFactory.getLogger(RoutingClient.class);
-    private static final Duration CACHE_TTL = Duration.ofDays(7);
+    /** Kurz, weil Einsatzorte fast immer einmalig sind und jede Route mehrere Kilobyte belegt. */
+    private static final Duration CACHE_TTL = Duration.ofHours(1);
 
     private final RestClient http;
     private final StringRedisTemplate redis;

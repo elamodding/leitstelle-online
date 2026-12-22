@@ -76,12 +76,24 @@ public class VehicleService implements JobHandler {
         if (count >= building.slots()) {
             throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
         }
+        requireFirefightingVehicleFirst(userId, type);
         String callsign = suggestCallsign(userId, building, type);
         // Ohne Personalverwaltung (Phase 4) rückt jedes Fahrzeug mit voller Besatzung aus.
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, type.maxCrew(), building.position());
         economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
         events.publishEvent(new VehicleChanged(userId, id));
         return vehicles.find(id).orElseThrow();
+    }
+
+    /**
+     * Jeder Einsatz braucht ein Löschfahrzeug, und Fahrzeuge lassen sich nicht verkaufen. Ohne diese Regel könnte
+     * ein neuer Spieler alle Stellplätze und Credits verbrauchen und käme nie zu einem lösbaren Einsatz.
+     */
+    private void requireFirefightingVehicleFirst(long userId, VehicleType type) {
+        if (!type.hasRole("LF") && vehicles.ofUser(userId).stream()
+                .noneMatch(v -> catalog.vehicleType(v.typeId()).hasRole("LF"))) {
+            throw ApiException.conflict("Kaufe zuerst ein Löschfahrzeug. Ohne kannst du keinen Einsatz abschließen.");
+        }
     }
 
     /** Beispiel: „Florian Bayreuth 1/44-2“ = erste Wache, zweites LF 20. */

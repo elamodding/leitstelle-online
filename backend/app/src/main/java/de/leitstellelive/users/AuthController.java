@@ -79,7 +79,7 @@ class AuthController {
             throw new ApiException(HttpStatus.FORBIDDEN, "Die Registrierung ist zurzeit geschlossen.");
         }
         checkPasswordLength(body.password);
-        limiter.check("register:" + request.getRemoteAddr(), 10, Duration.ofHours(1));
+        limiter.check("register:" + RateLimiter.network(request.getRemoteAddr()), 10, Duration.ofHours(1));
         SessionUser user = users.register(body.name, body.email, body.password, Role.PLAYER);
         startSession(user, request, response);
         return users.profile(user.id());
@@ -88,8 +88,9 @@ class AuthController {
     @PostMapping("/login")
     UserService.Profile login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
                               HttpServletResponse response) {
-        limiter.check("login-ip:" + request.getRemoteAddr(), 30, Duration.ofMinutes(15));
-        limiter.check("login-name:" + request.getRemoteAddr() + ":" + body.login.trim().toLowerCase(Locale.ROOT),
+        String network = RateLimiter.network(request.getRemoteAddr());
+        limiter.check("login-ip:" + network, 30, Duration.ofMinutes(15));
+        limiter.check("login-name:" + network + ":" + body.login.trim().toLowerCase(Locale.ROOT),
                 8, Duration.ofMinutes(15));
         var login = users.findLogin(body.login);
         String hash = login.map(UserService.Login::passwordHash).orElse(dummyHash);
@@ -104,7 +105,7 @@ class AuthController {
                     + DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"))
                     .format(bannedUntil) + " Uhr.");
         }
-        startSession(new SessionUser(login.get().id(), login.get().role()), request, response);
+        startSession(new SessionUser(login.get().id(), login.get().role(), login.get().sessionVersion()), request, response);
         return users.profile(login.get().id());
     }
 

@@ -25,7 +25,7 @@ public class UserService {
     public record Profile(long id, String name, Role role, long credits, long premiumCurrency, int gameSpeed) {
     }
 
-    public record Login(long id, Role role, String passwordHash, Instant bannedUntil) {
+    public record Login(long id, Role role, int sessionVersion, String passwordHash, Instant bannedUntil) {
     }
 
     private final JdbcClient db;
@@ -57,24 +57,39 @@ public class UserService {
         }
         economy.book(id, settings.getLong("economy.startCredits"), "Startkapital", null, null);
         events.publishEvent(new UserRegistered(id));
-        return new SessionUser(id, role);
+        return new SessionUser(id, role, 0);
     }
 
     /** Setzt für ein vorhandenes Konto Rolle und Passwort (nur Kommandozeile). */
     @Transactional
     public boolean promote(String name, String email, String password, Role role) {
-        return db.sql("UPDATE users SET password_hash = :hash, role = :role "
+        return db.sql("UPDATE users SET password_hash = :hash, role = :role, session_version = session_version + 1 "
                         + "WHERE lower(name) = lower(:name) AND lower(email) = lower(:email)")
                 .param("hash", passwords.encode(password)).param("role", role.name())
                 .param("name", name.trim()).param("email", email.trim()).update() > 0;
     }
 
+    /** Setzt nur das Passwort und beendet alle Sitzungen des Kontos (nur Kommandozeile). */
+    @Transactional
+    public boolean resetPassword(String name, String password) {
+        return db.sql("UPDATE users SET password_hash = :hash, session_version = session_version + 1 "
+                        + "WHERE lower(name) = lower(:name)")
+                .param("hash", passwords.encode(password)).param("name", name.trim()).update() > 0;
+    }
+
+    /** Falsch, wenn das Konto fehlt, gesperrt ist oder Passwort bzw. Rolle seit der Anmeldung geändert wurden. */
+    boolean isSessionValid(SessionUser user) {
+        return db.sql("SELECT session_version = :version AND (banned_until IS NULL OR banned_until < now()) "
+                        + "FROM users WHERE id = :id")
+                .param("version", user.version()).param("id", user.id()).query(Boolean.class).optional().orElse(false);
+    }
+
     public Optional<Login> findLogin(String nameOrEmail) {
-        return db.sql("SELECT id, role, password_hash, banned_until FROM users "
+        return db.sql("SELECT id, role, session_version, password_hash, banned_until FROM users "
                         + "WHERE lower(name) = lower(:login) OR lower(email) = lower(:login)")
                 .param("login", nameOrEmail.trim())
-                .query((rs, i) -> new Login(rs.getLong(1), Role.valueOf(rs.getString(2)), rs.getString(3),
-                        Sql.instant(rs, "banned_until"))).optional();
+                .query((rs, i) -> new Login(rs.getLong(1), Role.valueOf(rs.getString(2)), rs.getInt(3),
+                        rs.getString(4), Sql.instant(rs, "banned_until"))).optional();
     }
 
     public Profile profile(long id) {
@@ -86,8 +101,11 @@ public class UserService {
 
     @Transactional
     public void setGameSpeed(long id, int speed) {
-        db.sql("UPDATE users SET game_speed = :speed WHERE id = :id").param("speed", speed).param("id", id).update();
-        events.publishEvent(new SettingsChanged(id));
+        int changed = db.sql("UPDATE users SET game_speed = :speed WHERE id = :id AND game_speed <> :speed")
+                .param("speed", speed).param("id", id).update();
+        if (changed > 0) {
+            events.publishEvent(new SettingsChanged(id));
+        }
     }
 
     public void touch(Collection<Long> ids) {

@@ -51,4 +51,25 @@ class AuthTest extends IntegrationTest {
                 "email", uniqueName() + "@example.org", "password", PASSWORD));
         assertThat(response.status()).isEqualTo(409);
     }
+
+    @Test
+    void newPasswordEndsAllSessionsButKeepsRole() {
+        Client player = player();
+        assertThat(users.resetPassword(player.name, "ganz-neues-passwort")).isTrue();
+        assertThat(player.get("/api/v1/me").status()).isEqualTo(401);
+
+        Client again = new Client();
+        assertThat(again.post("/api/v1/auth/login", Map.of("login", player.name, "password", PASSWORD))
+                .status()).isEqualTo(401);
+        assertThat(again.post("/api/v1/auth/login", Map.of("login", player.name, "password", "ganz-neues-passwort"))
+                .status()).isEqualTo(200);
+        assertThat(again.get("/api/v1/me").body().get("role").asText()).isEqualTo("PLAYER");
+    }
+
+    @Test
+    void banEndsRunningSession() {
+        Client player = player();
+        db.sql("UPDATE users SET banned_until = now() + interval '1 day' WHERE id = :id").param("id", player.id).update();
+        assertThat(player.get("/api/v1/me").status()).isEqualTo(401);
+    }
 }

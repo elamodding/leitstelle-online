@@ -27,6 +27,7 @@ type Dialog = { kind: 'mission'; id: number } | { kind: 'building'; id: number }
 
 const RADIO_LIMIT = 50
 const RESYNC_MS = 120_000
+const OFFLINE_CHECK_MS = 10_000
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
@@ -57,6 +58,8 @@ export const useGame = defineStore('game', () => {
   let pending: LiveEvent[] | null = null
   let resyncTimer: ReturnType<typeof setInterval> | undefined
   let loadId = 0
+  let lastLoad = 0
+  let lastTransactionId = 0
   const finished = new Set<number>()
 
   setInterval(() => (now.value = serverNow()), 500)
@@ -128,7 +131,8 @@ export const useGame = defineStore('game', () => {
       },
       disconnected: () => {
         // Bei abgelaufener Sitzung oder Wartung schlägt auch die Abfrage fehl und führt zur passenden Ansicht.
-        if (connected.value) void loadSnapshot()
+        // Das gilt auch für jeden gescheiterten Neuaufbau, denn die Sitzung kann währenddessen ablaufen.
+        if (connected.value || Date.now() - lastLoad > OFFLINE_CHECK_MS) void loadSnapshot()
         connected.value = false
       },
       event: receive,
@@ -140,6 +144,7 @@ export const useGame = defineStore('game', () => {
 
   async function loadSnapshot() {
     const id = ++loadId
+    lastLoad = Date.now()
     pending ??= []
     try {
       const snapshot = await api.state()
@@ -211,7 +216,11 @@ export const useGame = defineStore('game', () => {
         }
         break
       case 'credits.changed':
-        if (me.value) me.value = { ...me.value, credits: event.data.credits }
+        // Zwei fast gleichzeitige Buchungen können in falscher Reihenfolge ankommen.
+        if (me.value && event.data.transactionId > lastTransactionId) {
+          lastTransactionId = event.data.transactionId
+          me.value = { ...me.value, credits: event.data.credits }
+        }
         break
       case 'me.updated':
         me.value = event.data
@@ -236,6 +245,7 @@ export const useGame = defineStore('game', () => {
   function stop() {
     loadId++
     pending = null
+    lastTransactionId = 0
     clearInterval(resyncTimer)
     disconnect?.()
     disconnect = undefined
