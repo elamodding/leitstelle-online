@@ -16,7 +16,47 @@ import org.springframework.stereotype.Component;
 @Component
 public class Catalog {
 
-    public record BuildingType(long id, String key, String name, String org, long cost, int baseSlots, String icon) {
+    /** {@code capacity} ist die Grundausstattung, dazu kommen gekaufte Erweiterungen. */
+    public record BuildingType(long id, String key, String name, String org, long cost, int baseSlots, String icon,
+                               Capacity capacity, List<Extension> extensions) {
+    }
+
+    /** Betten, Zellen und Fachabteilungen eines Gebäudes. */
+    public record Capacity(int beds, int cells, List<String> departments) {
+        public Capacity {
+            departments = departments == null ? List.of() : departments;
+        }
+    }
+
+    /** Einmalig kaufbare Erweiterung eines Gebäudes. */
+    public record Extension(String key, String name, long cost, int slots, int beds, int cells,
+                            List<String> departments) {
+        public Extension {
+            departments = departments == null ? List.of() : departments;
+        }
+    }
+
+    /**
+     * Personen am Einsatzort: mit {@code probability} zwischen {@code min} und {@code max}.
+     *
+     * @param role Funktion des Fahrzeugs, das sie versorgt, {@code null} = RTW oder Funkstreifenwagen
+     */
+    public record PersonGroup(int min, int max, double probability, String role, List<String> departments,
+                              double doctorProbability, double transportProbability, int treatmentSeconds) {
+        public static final PersonGroup NONE = new PersonGroup(0, 0, 0, null, null, 0, 0, 0);
+
+        public PersonGroup {
+            departments = departments == null ? List.of() : departments;
+        }
+
+        /** Ohne diese Personen ergibt der Einsatz keinen Sinn. */
+        public boolean certain() {
+            return min > 0 && probability >= 1;
+        }
+
+        public String roleOr(String fallback) {
+            return role == null ? fallback : role;
+        }
     }
 
     public record VehicleRole(String key, String label, String labelPlural) {
@@ -32,12 +72,21 @@ public class Catalog {
             return StreamSupport.stream(capabilities.path("roles").spliterator(), false)
                     .anyMatch(r -> r.asText().equals(role));
         }
+
+        /** Grundfahrzeug seiner Organisation, mit dem sich allein schon Einsätze abschließen lassen. */
+        public boolean isBasic() {
+            return BASIC_ROLES.containsKey(org) && hasRole(BASIC_ROLES.get(org));
+        }
     }
+
+    /** Funktion des Grundfahrzeugs je Organisation. */
+    public static final Map<String, String> BASIC_ROLES = Map.of("fire", "LF", "ems", "RTW", "police", "FUSTW");
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
                                   List<String> locationTypes, int weight, List<Escalation> escalations,
-                                  List<Reinforcement> reinforcements) {
+                                  List<Reinforcement> reinforcements, PersonGroup patients,
+                                  PersonGroup prisoners) {
     }
 
     /** Mit {@code probability} wird der Einsatz nach rund {@code afterSeconds} zur Vorlage {@code template}. */
@@ -53,6 +102,8 @@ public class Catalog {
     }
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Extension>> EXTENSIONS = new TypeReference<>() {
     };
     private static final TypeReference<List<Escalation>> ESCALATIONS = new TypeReference<>() {
     };
@@ -72,7 +123,9 @@ public class Catalog {
     public synchronized void reload() {
         var buildings = db.sql("SELECT * FROM building_types ORDER BY id").query((rs, i) -> new BuildingType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
-                rs.getLong("base_cost"), rs.getInt("base_slots"), rs.getString("icon"))).list();
+                rs.getLong("base_cost"), rs.getInt("base_slots"), rs.getString("icon"),
+                json.read(rs.getString("properties_json"), Capacity.class),
+                json.read(rs.getString("extensions_json"), EXTENSIONS))).list();
         var vehicles = db.sql("SELECT * FROM vehicle_types ORDER BY id").query((rs, i) -> new VehicleType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
                 rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
@@ -88,9 +141,14 @@ public class Catalog {
                         json.read(rs.getString("unlock_json"), JsonNode.class),
                         json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"),
                         list(rs.getString("escalations_json"), ESCALATIONS),
-                        list(rs.getString("reinforcements_json"), REINFORCEMENTS))).list();
+                        list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
+                        persons(rs.getString("prisoners_json")))).list();
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
                 byKey(roles, VehicleRole::key), missions);
+    }
+
+    private PersonGroup persons(String text) {
+        return text == null ? PersonGroup.NONE : json.read(text, PersonGroup.class);
     }
 
     private <T> List<T> list(String text, TypeReference<List<T>> type) {

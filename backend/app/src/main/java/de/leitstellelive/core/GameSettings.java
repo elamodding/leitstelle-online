@@ -2,7 +2,9 @@ package de.leitstellelive.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.StreamSupport;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -41,6 +43,10 @@ public class GameSettings {
                         + "ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json")
                 .param("key", key).param("value", json.write(value)).update();
         snapshot = new Snapshot(Map.of(), 0);
+    }
+
+    public List<String> getStrings(String key) {
+        return StreamSupport.stream(get(key).spliterator(), false).map(JsonNode::asText).toList();
     }
 
     private JsonNode get(String key) {

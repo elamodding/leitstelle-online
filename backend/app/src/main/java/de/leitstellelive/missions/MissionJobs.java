@@ -18,21 +18,23 @@ final class MissionJobs {
     private MissionJobs() {
     }
 
-    /** Ankunft eines Fahrzeugs: am Einsatzort (Status 3 → 4) oder auf der Wache (Status 1 → 2). */
+    /** Ankunft: am Einsatzort (Status 3 → 4), am Transportziel (7 → 8) oder auf der Wache (1 → 2). */
     @Component
     static class VehicleArrivalHandler implements JobHandler {
 
         private final VehicleRepository vehicles;
         private final BuildingService buildings;
         private final MissionService missions;
+        private final TransportService transports;
         private final ApplicationEventPublisher events;
         private final TransactionTemplate tx;
 
         VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, MissionService missions,
-                              ApplicationEventPublisher events, TransactionTemplate tx) {
+                              TransportService transports, ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.buildings = buildings;
             this.missions = missions;
+            this.transports = transports;
             this.events = events;
             this.tx = tx;
         }
@@ -51,6 +53,8 @@ final class MissionJobs {
             }
             if (vehicle.status() == 3) {
                 missions.arrive(vehicle.missionId(), vehicleId);
+            } else if (vehicle.status() == 7) {
+                transports.arrive(vehicle);
             } else if (vehicle.status() == 1) {
                 var home = buildings.find(vehicle.buildingId()).orElseThrow().position();
                 tx.executeWithoutResult(status -> {

@@ -113,7 +113,7 @@
       },
       "requirements": {
         "type": "array",
-        "minItems": 1,
+        "minItems": 0,
         "items": {
           "$ref": "#/$defs/requirement"
         }
@@ -218,6 +218,93 @@
             "credits"
           ]
         }
+      },
+      "patients": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "probability": {
+            "$ref": "#/$defs/probability"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "treatmentSeconds": {
+            "type": "integer",
+            "minimum": 10
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "doctorProbability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "transportProbability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "probability",
+          "departments",
+          "doctorProbability",
+          "transportProbability",
+          "treatmentSeconds"
+        ]
+      },
+      "prisoners": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "probability": {
+            "$ref": "#/$defs/probability"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "treatmentSeconds": {
+            "type": "integer",
+            "minimum": 10
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "probability",
+          "treatmentSeconds"
+        ]
       }
     },
     "required": [

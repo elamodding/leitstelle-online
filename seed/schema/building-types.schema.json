@@ -27,14 +27,77 @@
       },
       "baseSlots": {
         "type": "integer",
-        "minimum": 1
+        "minimum": 0
       },
       "icon": {
         "type": "string",
         "minLength": 1
       },
       "extensions": {
-        "type": "array"
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cost": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "slots": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "beds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cells": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "departments": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "key",
+            "name",
+            "cost"
+          ]
+        }
+      },
+      "capacity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "beds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cells": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
       }
     },
     "required": [

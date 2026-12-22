@@ -15,6 +15,7 @@ import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +34,7 @@ public class VehicleService implements JobHandler {
     /** Ankunft an Einsatzstelle oder Wache, bearbeitet vom VehicleArrivalHandler. */
     public static final String ARRIVE_JOB = "vehicle.arrive";
 
+    private static final Map<String, String> CALL_NAMES = Map.of("ems", "Rettung", "police", "Polizei");
     private static final Logger log = LoggerFactory.getLogger(VehicleService.class);
 
     private final JdbcClient db;
@@ -76,7 +78,7 @@ public class VehicleService implements JobHandler {
         if (count >= building.slots()) {
             throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
         }
-        requireFirefightingVehicleFirst(userId, type);
+        requireBasicVehicleFirst(userId, type);
         String callsign = suggestCallsign(userId, building, type);
         // Ohne Personalverwaltung (Phase 4) rückt jedes Fahrzeug mit voller Besatzung aus.
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, type.maxCrew(), building.position());
@@ -86,13 +88,15 @@ public class VehicleService implements JobHandler {
     }
 
     /**
-     * Jeder Einsatz braucht ein Löschfahrzeug, und Fahrzeuge lassen sich nicht verkaufen. Ohne diese Regel könnte
-     * ein neuer Spieler alle Stellplätze und Credits verbrauchen und käme nie zu einem lösbaren Einsatz.
+     * Fast jeder Einsatz einer Organisation braucht ihr Grundfahrzeug, und Fahrzeuge lassen sich nicht verkaufen.
+     * Ohne diese Regel könnte ein neuer Spieler alle Credits verbrauchen und käme nie zu einem lösbaren Einsatz.
      */
-    private void requireFirefightingVehicleFirst(long userId, VehicleType type) {
-        if (!type.hasRole("LF") && vehicles.ofUser(userId).stream()
-                .noneMatch(v -> catalog.vehicleType(v.typeId()).hasRole("LF"))) {
-            throw ApiException.conflict("Kaufe zuerst ein Löschfahrzeug. Ohne kannst du keinen Einsatz abschließen.");
+    private void requireBasicVehicleFirst(long userId, VehicleType type) {
+        String basic = Catalog.BASIC_ROLES.get(type.org());
+        if (basic != null && !type.hasRole(basic) && vehicles.ofUser(userId).stream()
+                .noneMatch(v -> catalog.vehicleType(v.typeId()).hasRole(basic))) {
+            throw ApiException.conflict("Kaufe zuerst: " + catalog.role(basic).label()
+                    + ". Ohne kannst du diese Einsätze nicht abschließen.");
         }
     }
 
@@ -103,7 +107,7 @@ public class VehicleService implements JobHandler {
         long sameType = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id AND type_id = :type")
                 .param("id", building.id()).param("type", type.id()).query(Long.class).single();
         String place = building.place().isEmpty() ? building.name() : building.place();
-        return "Florian %s %d/%s-%d".formatted(place, stationNumber, type.radioCode(), sameType + 1);
+        return "%s %s %d/%s-%d".formatted(CALL_NAMES.getOrDefault(type.org(), "Florian"), place, stationNumber, type.radioCode(), sameType + 1);
     }
 
     @Transactional

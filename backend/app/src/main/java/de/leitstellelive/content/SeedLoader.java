@@ -42,12 +42,15 @@ public class SeedLoader implements ApplicationRunner {
                 .param("key", text(n, "key")).param("label", text(n, "label"))
                 .param("plural", text(n, "labelPlural")).update());
         each("building-types", n -> db.sql("""
-                        INSERT INTO building_types (key, name, org, base_cost, base_slots, extensions_json, icon)
-                        VALUES (:key, :name, :org, :cost, :slots, :extensions::jsonb, :icon)
+                        INSERT INTO building_types (key, name, org, base_cost, base_slots, extensions_json, icon,
+                            properties_json)
+                        VALUES (:key, :name, :org, :cost, :slots, :extensions::jsonb, :icon,
+                            :properties::jsonb)
                         ON CONFLICT (key) DO NOTHING""")
                 .param("key", text(n, "key")).param("name", text(n, "name")).param("org", text(n, "org"))
                 .param("cost", n.get("cost").asLong()).param("slots", n.get("baseSlots").asInt())
-                .param("extensions", n.get("extensions").toString()).param("icon", text(n, "icon")).update());
+                .param("extensions", n.get("extensions").toString()).param("icon", text(n, "icon"))
+                .param("properties", object(n, "capacity")).update());
         each("vehicle-types", n -> db.sql("""
                         INSERT INTO vehicle_types (key, name, short_name, org, min_crew, max_crew, radio_code,
                             required_trainings_json, capabilities_json, speed_factor, cost,
@@ -65,14 +68,17 @@ public class SeedLoader implements ApplicationRunner {
         each("mission-templates", n -> db.sql("""
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
                             duration_seconds, credits, unlock_json, location_types_json, weight, season,
-                            escalations_json, reinforcements_json)
+                            escalations_json, reinforcements_json, patients_json, prisoners_json)
                         VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
-                            :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb, :reinforcements::jsonb)
+                            :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb,
+                            :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb)
                         ON CONFLICT (key) DO UPDATE SET
                             escalations_json = coalesce(mission_templates.escalations_json,
                                 excluded.escalations_json),
                             reinforcements_json = coalesce(mission_templates.reinforcements_json,
-                                excluded.reinforcements_json)""")
+                                excluded.reinforcements_json),
+                            patients_json = coalesce(mission_templates.patients_json, excluded.patients_json),
+                            prisoners_json = coalesce(mission_templates.prisoners_json, excluded.prisoners_json)""")
                 .param("key", text(n, "key")).param("keyword", text(n, "keyword"))
                 .param("description", text(n, "description")).param("org", text(n, "org"))
                 .param("requirements", n.get("requirements").toString())
@@ -81,7 +87,8 @@ public class SeedLoader implements ApplicationRunner {
                 .param("weight", n.get("weight").asInt()).param("season", n.path("season").asText(null))
                 .param("escalations", n.path("escalations").isMissingNode() ? "[]" : n.get("escalations").toString())
                 .param("reinforcements", n.path("reinforcements").isMissingNode() ? "[]"
-                        : n.get("reinforcements").toString()).update());
+                        : n.get("reinforcements").toString())
+                .param("patients", object(n, "patients")).param("prisoners", object(n, "prisoners")).update());
         catalog.reload();
     }
 
@@ -93,6 +100,10 @@ public class SeedLoader implements ApplicationRunner {
 
     private void each(String name, Consumer<JsonNode> action) throws IOException {
         read(name).forEach(action);
+    }
+
+    private static String object(JsonNode node, String field) {
+        return node.has(field) ? node.get(field).toString() : "{}";
     }
 
     private static String text(JsonNode node, String field) {
