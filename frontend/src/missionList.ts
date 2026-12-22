@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { arrangeMissions, MISSION_SORTS, phaseOf, type MissionPhase, type MissionSort } from './lib/mission'
+import { personsAtScene } from './lib/persons'
+import type { PersonKind } from './lib/types'
 
 const SORT_KEY = 'missionSort'
 
@@ -10,6 +12,8 @@ export const useMissionList = defineStore('missionList', () => {
   const game = useGame()
   /** Eingeschaltete Statusfilter. Leer = alle anzeigen. */
   const phases = ref(new Set<MissionPhase>())
+  /** Nur Einsätze mit wartenden Patienten oder Gefangenen. */
+  const persons = ref(new Set<PersonKind>())
   const search = ref('')
   const saved = localStorage.getItem(SORT_KEY)
   const sort = ref<MissionSort>(MISSION_SORTS.find((s) => s === saved) ?? 'oldest')
@@ -21,9 +25,14 @@ export const useMissionList = defineStore('missionList', () => {
     all.value.forEach((m) => result[phaseOf(m)]++)
     return result
   })
+  const personCounts = computed(() => ({
+    PATIENT: all.value.reduce((sum, m) => sum + personsAtScene(m, 'PATIENT').length, 0),
+    PRISONER: all.value.reduce((sum, m) => sum + personsAtScene(m, 'PRISONER').length, 0),
+  }))
   const visible = computed(() =>
     arrangeMissions(all.value, {
       phases: phases.value,
+      persons: persons.value,
       search: search.value,
       sort: sort.value,
       stations: [...game.buildings.values()],
@@ -32,6 +41,10 @@ export const useMissionList = defineStore('missionList', () => {
 
   function togglePhase(phase: MissionPhase) {
     if (!phases.value.delete(phase)) phases.value.add(phase)
+  }
+
+  function togglePersons(kind: PersonKind) {
+    if (!persons.value.delete(kind)) persons.value.add(kind)
   }
 
   /** Nachbar in der angezeigten Reihenfolge, am Ende geht es vorn weiter. */
@@ -52,5 +65,7 @@ export const useMissionList = defineStore('missionList', () => {
     )?.id
   }
 
-  return { phases, search, sort, all, counts, visible, togglePhase, neighbour, nextOpen }
+  return {
+    phases, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen,
+  }
 })

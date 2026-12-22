@@ -1,11 +1,13 @@
 import { formatNumber } from './format'
-import type { Mission, RequirementStatus } from './types'
+import { personsAtScene } from './persons'
+import type { Mission, PersonKind, RequirementStatus } from './types'
 
 export type MissionPhase = 'open' | 'enroute' | 'working'
 
 /** Rot = nichts alarmiert, Gelb = Anfahrt, Grün = Fahrzeuge vor Ort. */
 export function phaseOf(mission: Mission): MissionPhase {
-  if (mission.vehiclesOnSite > 0) return 'working'
+  // Läuft die Arbeit, kann das letzte Fahrzeug schon mit einem Patienten unterwegs sein.
+  if (mission.vehiclesOnSite > 0 || mission.workEndsAt) return 'working'
   return mission.vehiclesEnroute > 0 ? 'enroute' : 'open'
 }
 
@@ -17,6 +19,9 @@ export function progressOf(mission: Mission, now: number): number {
     : mission.workRemainingMs
   return Math.min(1, Math.max(0, 1 - remaining / total))
 }
+
+/** Die Arbeit ist getan, es warten nur noch Patienten oder Gefangene auf Versorgung oder Transport. */
+export const waitsForTransport = (mission: Mission) => mission.workRemainingMs === 0 && !mission.workEndsAt
 
 const PREFIX: Record<string, string> = { Personal: 'Fehlendes', Fahrzeuge: 'Fehlende', Ausstattung: 'Fehlende', Ausbildungen: 'Fehlende' }
 
@@ -48,15 +53,16 @@ export function airDistance(a: Point, b: Point): number {
   return Math.hypot(x, (b.lat - a.lat) * rad) * 6_371_000
 }
 
-/** Filtert und sortiert die Einsatzliste. Ohne Statusfilter erscheinen alle Einsätze. */
+/** Filtert und sortiert die Einsatzliste. Ohne Statusfilter erscheinen alle Einsätze, `persons` zeigt nur solche mit Personen. */
 export function arrangeMissions(
   missions: Mission[],
-  options: { phases: Set<MissionPhase>; search: string; sort: MissionSort; stations: Point[] },
+  options: { phases: Set<MissionPhase>; persons?: Set<PersonKind>; search: string; sort: MissionSort; stations: Point[] },
 ): Mission[] {
   const text = options.search.trim().toLowerCase()
   const shown = missions.filter(
     (m) =>
       (!options.phases.size || options.phases.has(phaseOf(m))) &&
+      (!options.persons?.size || [...options.persons].some((kind) => personsAtScene(m, kind).length)) &&
       `${m.keyword} ${m.previousKeyword ?? ''} ${m.address}`.toLowerCase().includes(text),
   )
   const nearest = new Map(

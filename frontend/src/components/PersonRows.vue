@@ -1,0 +1,65 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useGame } from '@/game'
+import { DOCTOR, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
+import type { Mission, Vehicle } from '@/lib/types'
+
+/** Patienten und Gefangene eines Einsatzes. `all` zeigt auch bereits abtransportierte. */
+const props = defineProps<{ mission: Mission; all?: boolean }>()
+const game = useGame()
+
+const persons = computed(() => props.mission.persons.filter((p) => props.all || isAtScene(p)))
+const hasRole = (vehicle: Vehicle, role: string) =>
+  game.vehicleType.get(vehicle.typeId)?.capabilities.roles?.includes(role) ?? false
+const onSite = computed(() => [...game.vehicles.values()].filter((v) => v.missionId === props.mission.id && v.status === 4))
+const doctorOnSite = computed(() => onSite.value.some((v) => hasRole(v, DOCTOR)))
+
+/** Wartende, für die schon ein freies Fahrzeug vor Ort steht. Ihnen fehlt höchstens der Notarzt. */
+const served = computed(() => {
+  const busy = new Set(props.mission.persons.map((p) => p.vehicleId))
+  const free = onSite.value.filter((v) => !busy.has(v.id))
+  const result = new Set<number>()
+  for (const person of props.mission.persons) {
+    const index = person.state === 'WAITING' ? free.findIndex((v) => hasRole(v, person.role)) : -1
+    if (index >= 0) {
+      free.splice(index, 1)
+      result.add(person.id)
+    }
+  }
+  return result
+})
+</script>
+
+<template>
+  <ul v-if="persons.length" class="persons">
+    <li v-for="person in persons" :key="person.id" :class="{ gone: !isAtScene(person) }">
+      <span class="name">
+        <span class="kind" :class="person.kind === 'PATIENT' ? 'org-ems' : 'org-police'">{{ person.kind === 'PATIENT' ? 'Patient' : 'Gefangener' }}</span>
+        {{ person.name }}
+        <small v-if="all && person.department" class="muted">{{ person.department }}{{ person.needsDoctor ? ', Notarzt' : '' }}</small>
+      </span>
+      <span v-if="isAtScene(person)" class="bar" role="progressbar" :aria-label="`Versorgung ${person.name}`" :aria-valuenow="Math.round(treatmentProgress(person, game.now) * 100)">
+        <span :style="{ width: `${treatmentProgress(person, game.now) * 100}%` }" />
+      </span>
+      <button
+        v-if="person.state === 'READY' && person.vehicleId" class="btn btn-small btn-primary"
+        @click="game.openTransport(person.vehicleId)"
+      >
+        Ziel wählen
+      </button>
+      <span v-else class="state" :class="{ wanted: person.state === 'WAITING' }">{{ personStatus(person, doctorOnSite, served.has(person.id)) }}</span>
+    </li>
+  </ul>
+</template>
+
+<style scoped>
+.persons { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; background: var(--surface-3); border-radius: 3px; }
+.name { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+.name small { display: block; }
+.kind { padding: 0 5px; border-radius: 3px; background: var(--org); color: #fff; font-size: 11px; }
+.bar { flex: 0 1 90px; height: 8px; background: #000; border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
+.wanted { color: #ffb3b3; font-weight: 600; }
+.gone { opacity: 0.7; }
+</style>

@@ -1,4 +1,4 @@
-import type { Building, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TravelTime, Vehicle } from './types'
+import type { Building, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -56,6 +56,13 @@ export const api = {
   places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
   build: (type: string, name: string, lat: number, lon: number) =>
     request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon }),
+  extendBuilding: (id: number, key: string) =>
+    request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key }),
+  /** Mögliche Ziele für ein Fahrzeug mit Sprechwunsch. */
+  transportOptions: (vehicleId: number) =>
+    request<TransportOptions>('GET', `/api/v1/vehicles/${vehicleId}/transport`),
+  transport: (vehicleId: number, buildingId: number) =>
+    request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
   buyVehicle: (buildingId: number, type: string) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
   renameVehicle: (id: number, callsign: string) => request<Vehicle>('PATCH', `/api/v1/vehicles/${id}`, { callsign }),

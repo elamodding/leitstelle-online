@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useGame } from '@/game'
 import type { MissionPhase } from '@/lib/mission'
+import type { PersonKind } from '@/lib/types'
 import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
 import CounterTile from './CounterTile.vue'
@@ -32,11 +33,21 @@ const PHASES: { key: MissionPhase; caption: string }[] = [
   { key: 'working', caption: 'in Arbeit' },
 ]
 
+const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }[] = [
+  { key: 'PATIENT', icon: ICON.patients, caption: 'Patienten', label: 'Patienten an Einsatzstellen' },
+  { key: 'PRISONER', icon: ICON.persons, caption: 'Personen', label: 'Gefangene an Einsatzstellen' },
+]
+
 const game = useGame()
 const list = useMissionList()
 
-function resetFilter() {
+function showAll() {
   list.phases.clear()
+  list.persons.clear()
+}
+
+function resetFilter() {
+  showAll()
   list.search = ''
 }
 </script>
@@ -61,7 +72,7 @@ function resetFilter() {
             :icon="ICON.own"
             :value="`${list.all.length}/${game.maxMissions}`"
             label="Eigene Einsätze, aktiv und maximal. Zeigt alle eigenen"
-            @click="list.phases.clear()"
+            @click="showAll"
           />
           <CounterTile v-for="tile in LATER" :key="tile.label" :icon="tile.icon" value="0/0" :label="tile.label" disabled />
         </div>
@@ -77,8 +88,16 @@ function resetFilter() {
             :aria-pressed="list.phases.has(phase.key)"
             @click="list.togglePhase(phase.key)"
           />
-          <CounterTile :icon="ICON.patients" :value="0" caption="Patienten" label="Patienten: Kommt mit dem Rettungsdienst" aria-pressed="false" disabled />
-          <CounterTile :icon="ICON.persons" :value="0" caption="Personen" label="Personen: Kommt mit der Polizei" aria-pressed="false" disabled />
+          <CounterTile
+            v-for="person in PERSONS"
+            :key="person.key"
+            :icon="person.icon"
+            :value="list.personCounts[person.key]"
+            :caption="person.caption"
+            :label="`Filter ${person.label}`"
+            :aria-pressed="list.persons.has(person.key)"
+            @click="list.togglePersons(person.key)"
+          />
         </div>
         <div class="controls">
           <select v-model="list.sort" class="input sort" aria-label="Einsätze sortieren">
@@ -96,7 +115,8 @@ function resetFilter() {
       <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
     </TransitionGroup>
     <p v-if="!list.all.length" class="empty">
-      <template v-if="!game.buildings.size">Baue deine erste Feuerwache, dann kommen Einsätze in ihrem Umkreis.</template>
+      <template v-if="!game.buildings.size">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
+      <template v-else-if="!game.vehicles.size">Kaufe dein erstes Fahrzeug unter „Details“, dann kommen passende Einsätze.</template>
       <template v-else-if="game.me?.gameSpeed === 0">Das Spiel ist pausiert. Es entstehen keine neuen Einsätze.</template>
       <template v-else>Alles ruhig. Der nächste Einsatz kommt bestimmt.</template>
     </p>

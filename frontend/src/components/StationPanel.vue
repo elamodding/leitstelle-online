@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
-import { poseAt } from '@/lib/route'
-import type { Vehicle } from '@/lib/types'
+import type { Building, Org } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
+import BuildMenu from './BuildMenu.vue'
 import FmsBadge from './FmsBadge.vue'
 import OrgIcon from './OrgIcon.vue'
 
 const game = useGame()
 const search = ref('')
+/** Eingeschaltete Filter. Leer = alle anzeigen. */
+const orgs = ref(new Set<Org>())
+const TABS: { org: Org; label: string }[] = [
+  { org: 'fire', label: 'Feuerwehr' },
+  { org: 'ems', label: 'Rettung' },
+  { org: 'police', label: 'Polizei' },
+  { org: 'thw', label: 'Katastrophenschutz' },
+]
 const collapsed = ref(new Set<number>())
 
+const orgOf = (b: Building) => game.buildingType.get(b.typeId)?.org ?? 'fire'
 const stations = computed(() => {
   const text = search.value.trim().toLowerCase()
   const vehicles = [...game.vehicles.values()]
   return [...game.buildings.values()]
+    .filter((b) => !orgs.value.size || orgs.value.has(orgOf(b)))
     .filter((b) => `${b.name} ${b.place}`.toLowerCase().includes(text))
     .map((building) => ({ building, vehicles: vehicles.filter((v) => v.buildingId === building.id) }))
 })
@@ -23,39 +33,39 @@ function toggle(id: number) {
   if (!collapsed.value.delete(id)) collapsed.value.add(id)
 }
 
-/** Zentriert die Karte auf die aktuelle Position und zeigt die Route. */
-function locate(vehicle: Vehicle) {
-  const position = vehicle.route && vehicle.departAt
-    ? poseAt(vehicle.route, game.serverNow() - new Date(vehicle.departAt).getTime())
-    : vehicle
-  game.selectedVehicleId = vehicle.id
-  game.focusOn(position.lat, position.lon)
+function toggleOrg(org: Org) {
+  if (!orgs.value.delete(org)) orgs.value.add(org)
 }
 </script>
 
 <template>
   <BasePanel title="Wachen">
     <template #actions>
-      <button
-        v-for="type in game.buildingTypes" :key="type.id" class="btn btn-small btn-primary"
-        @click="game.placing = type"
-      >
-        {{ type.name }} bauen
-      </button>
+      <BuildMenu />
       <input v-model="search" class="input find" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" />
+    </template>
+    <template #toolbar>
+      <div class="filter" role="group" aria-label="Wachen nach Organisation">
+        <button v-for="{ org, label } in TABS" :key="org" class="btn btn-small" :class="{ on: orgs.has(org) }" :aria-pressed="orgs.has(org)" @click="toggleOrg(org)">{{ label }}</button>
+        <button class="btn btn-small all" :disabled="!orgs.size" @click="orgs.clear()">Alle anzeigen</button>
+      </div>
     </template>
     <section v-for="{ building, vehicles } in stations" :key="building.id">
       <div class="station">
         <button class="link name" :aria-expanded="!collapsed.has(building.id)" @click="toggle(building.id)">
-          <OrgIcon :org="game.buildingType.get(building.typeId)?.org ?? 'fire'" :size="14" />
-          {{ building.name }} <span class="muted">{{ vehicles.length }}/{{ building.slots }}</span>
+          <OrgIcon :org="orgOf(building)" :size="14" />
+          {{ building.name }} <span class="muted">
+            <template v-if="building.slots">{{ vehicles.length }}/{{ building.slots }}</template>
+            <template v-if="building.beds"> Betten {{ building.occupied }}/{{ building.beds }}</template>
+            <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>
+          </span>
         </button>
         <button class="btn btn-small" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
       </div>
-      <ul v-if="!collapsed.has(building.id)">
+      <ul v-if="building.slots && !collapsed.has(building.id)">
         <li v-for="vehicle in vehicles" :key="vehicle.id">
           <FmsBadge :status="vehicle.status" />
-          <button class="link" title="Auf der Karte zeigen" @click="locate(vehicle)">{{ vehicle.callsign }}</button>
+          <button class="link" title="Auf der Karte zeigen" @click="game.locate(vehicle)">{{ vehicle.callsign }}</button>
           <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
         </li>
         <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
@@ -69,6 +79,9 @@ function locate(vehicle: Vehicle) {
 
 <style scoped>
 .find { width: 130px; padding: 2px 8px; }
+.filter { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.on, .on:hover { background: #2b7a3a; border-color: #2b7a3a; color: #fff; }
+.all { margin-left: auto; }
 .station { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
 .name .muted { font-weight: 400; }

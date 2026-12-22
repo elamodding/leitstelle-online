@@ -26,6 +26,19 @@ export interface BuildingType {
   cost: number
   baseSlots: number
   icon: string
+  capacity: { beds: number; cells: number; departments: string[] }
+  extensions: BuildingExtension[]
+}
+
+/** Einmalig kaufbare Erweiterung. */
+export interface BuildingExtension {
+  key: string
+  name: string
+  cost: number
+  slots: number
+  beds: number
+  cells: number
+  departments: string[]
 }
 
 export interface VehicleType {
@@ -50,6 +63,13 @@ export interface Building {
   lon: number
   level: number
   slots: number
+  /** Schlüssel der gekauften Erweiterungen. In slots, beds, cells und departments sind sie eingerechnet. */
+  extensions: string[]
+  beds: number
+  cells: number
+  departments: string[]
+  /** Belegte Betten oder Zellen, einschließlich laufender Transporte dorthin. */
+  occupied: number
 }
 
 /** Polyline aus [lon, lat] mit Millisekunden seit Abfahrt je Punkt. */
@@ -91,6 +111,44 @@ export interface MissionReport {
   createdAt: string
 }
 
+export type PersonKind = 'PATIENT' | 'PRISONER'
+
+/** Patient oder Gefangener. Bis READY an der Einsatzstelle, danach auf dem Weg oder untergebracht. */
+export interface Person {
+  id: number
+  kind: PersonKind
+  name: string
+  department?: string
+  needsDoctor: boolean
+  needsTransport: boolean
+  /** Funktion des Fahrzeugs, das die Person braucht, z. B. RTW. */
+  role: string
+  state: 'WAITING' | 'TREATING' | 'READY' | 'TRANSPORT' | 'HANDOVER' | 'ADMITTED' | 'DONE'
+  treatmentMs: number
+  remainingMs: number
+  treatedUntil?: string
+  vehicleId?: number
+  buildingId?: number
+}
+
+export interface TransportDestination {
+  buildingId: number
+  name: string
+  suitable: boolean
+  free: number
+  capacity: number
+  /** Fehlt ohne Straßenverbindung. */
+  seconds?: number
+  meters?: number
+}
+
+export interface TransportOptions {
+  person: Person
+  credits: number
+  creditsUnsuitable: number
+  destinations: TransportDestination[]
+}
+
 export interface Mission {
   id: number
   version: number
@@ -113,6 +171,8 @@ export interface Mission {
   withEnroute: RequirementStatus[]
   /** Je Anforderung (gleiche Reihenfolge) die Fahrzeugtypen, die etwas dazu beitragen. */
   helpfulTypes: number[][]
+  /** Patienten und Gefangene, auch bereits abtransportierte. */
+  persons: Person[]
   /** Verlauf, neueste zuerst. */
   reports: MissionReport[]
 }
@@ -124,6 +184,8 @@ export interface RadioMessage {
   status: number
   text: string
   createdAt: string
+  /** Erledigter Sprechwunsch. */
+  handled: boolean
 }
 
 export interface Snapshot {

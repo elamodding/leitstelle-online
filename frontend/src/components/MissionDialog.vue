@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatMoment } from '@/lib/format'
-import { missingLines, progressOf } from '@/lib/mission'
+import { missingLines, progressOf, waitsForTransport } from '@/lib/mission'
 import type { Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { AIR_DISTANCES, availability, DISTANCES, inRange, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
@@ -14,6 +14,7 @@ import MissionInfo from './MissionInfo.vue'
 import MissionReports from './MissionReports.vue'
 import MissionVehicles from './MissionVehicles.vue'
 import OrgIcon from './OrgIcon.vue'
+import PersonRows from './PersonRows.vue'
 
 const ORGS: { org: Org; label: string }[] = [
   { org: 'fire', label: 'Feuerwehr' },
@@ -42,7 +43,7 @@ const full = ref(false)
 const mission = computed(() => game.missions.get(props.id))
 const vehicles = computed(() => [...game.vehicles.values()])
 const assigned = computed(() => vehicles.value.filter((v) => v.missionId === props.id))
-const onSite = computed(() => assigned.value.filter((v) => v.status === 4))
+const onSite = computed(() => assigned.value.filter((v) => v.status === 4 || v.status === 5))
 const enroute = computed(() => assigned.value.filter((v) => v.status === 3))
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
 const candidates = computed(() => vehicles.value.filter((v) => availability(v, props.id)))
@@ -178,6 +179,7 @@ function onClick(event: MouseEvent) {
         <div class="bar" role="progressbar" aria-label="Fortschritt" :aria-valuenow="Math.round(progress * 100)"><div :style="{ width: `${progress * 100}%` }" /></div>
         <p>
           <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}</span>
+          <span v-else-if="waitsForTransport(mission)">Es warten noch Personen</span>
           <span v-else-if="progress > 0">Abarbeitung unterbrochen</span>
           <span v-for="{ org, label } in ORGS" :key="org" class="staff" :class="[`org-${org}`, { none: !mission.personnelOnSite[org] }]" :title="`Kräfte vor Ort: ${label}`">
             {{ label }} <b>{{ mission.personnelOnSite[org] ?? 0 }}</b>
@@ -193,6 +195,11 @@ function onClick(event: MouseEvent) {
 
     <div class="columns">
       <div>
+        <template v-if="mission.persons.length">
+          <h3>Patienten und Gefangene</h3>
+          <PersonRows :mission="mission" all />
+        </template>
+
         <h3>Fahrzeuge an der Einsatzstelle</h3>
         <MissionVehicles v-if="onSite.length" :vehicles="onSite" :busy="busy" @recall="recall" />
         <p v-else class="empty">Noch kein Fahrzeug vor Ort.</p>

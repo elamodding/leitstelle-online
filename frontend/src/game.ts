@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, triggerRef } from 'vue'
 import { api, ApiError } from './lib/api'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
+import { poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
 import type {
   Building,
@@ -23,7 +24,12 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-type Dialog = { kind: 'mission'; id: number } | { kind: 'building'; id: number } | { kind: 'account' } | null
+type Dialog =
+  | { kind: 'mission'; id: number }
+  | { kind: 'building'; id: number }
+  | { kind: 'account' }
+  | { kind: 'transport'; id: number; missionId?: number }
+  | null
 
 const RADIO_LIMIT = 50
 const RESYNC_MS = 120_000
@@ -67,9 +73,11 @@ export const useGame = defineStore('game', () => {
     if (!document.hidden && phase.value === 'game' && connected.value) void loadSnapshot()
   })
 
-  const maxMissions = computed(() =>
-    buildings.value.size ? limits.value.maxBase + limits.value.maxPerBuilding * buildings.value.size : 0,
-  )
+  /** Krankenhäuser ohne Stellplätze zählen wie auf dem Server nicht mit. */
+  const maxMissions = computed(() => {
+    const stations = [...buildings.value.values()].filter((b) => b.slots > 0).length
+    return stations ? limits.value.maxBase + limits.value.maxPerBuilding * stations : 0
+  })
   const vehicleType = computed(() => new Map(vehicleTypes.value.map((t) => [t.id, t])))
   const buildingType = computed(() => new Map(buildingTypes.value.map((t) => [t.id, t])))
 
@@ -217,8 +225,12 @@ export const useGame = defineStore('game', () => {
         triggerRef(buildings)
         break
       case 'radio.message':
-        if (!radio.value.some((r) => r.id === event.data.id)) {
-          radio.value = [event.data, ...radio.value].sort((a, b) => b.id - a.id).slice(0, RADIO_LIMIT)
+        if (event.data.handled) {
+          radio.value = radio.value.filter((r) => r.id !== event.data.id)
+        } else if (!radio.value.some((r) => r.id === event.data.id)) {
+          const list = [event.data, ...radio.value].sort((a, b) => b.id - a.id)
+          // Offene Sprechwünsche bleiben stehen, auch wenn viele neue Meldungen kommen.
+          radio.value = list.filter((r, i) => i < RADIO_LIMIT || r.status === 5)
         }
         break
       case 'credits.changed':
@@ -280,6 +292,30 @@ export const useGame = defineStore('game', () => {
     if (sound.value) playAlert()
   }
 
+  /** Öffnet den Sprechwunsch. Aus dem Einsatzfenster heraus geht es danach dorthin zurück. */
+  function openTransport(vehicleId: number) {
+    dialog.value = {
+      kind: 'transport',
+      id: vehicleId,
+      missionId: dialog.value?.kind === 'mission' ? dialog.value.id : undefined,
+    }
+  }
+
+  function closeTransport() {
+    if (dialog.value?.kind !== 'transport') return
+    const { missionId } = dialog.value
+    dialog.value = missionId !== undefined && missions.value.has(missionId) ? { kind: 'mission', id: missionId } : null
+  }
+
+  /** Zentriert die Karte auf die aktuelle Position und zeigt die Route. */
+  function locate(vehicle: Vehicle) {
+    const position = vehicle.route && vehicle.departAt
+      ? poseAt(vehicle.route, serverNow() - new Date(vehicle.departAt).getTime())
+      : vehicle
+    selectedVehicleId.value = vehicle.id
+    focusOn(position.lat, position.lon)
+  }
+
   function focusOn(lat: number, lon: number, zoom = 15) {
     focus.value = { lat, lon, zoom, key: Date.now() }
   }
@@ -287,6 +323,7 @@ export const useGame = defineStore('game', () => {
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
-    serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, apply,
+    serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
+    openTransport, closeTransport, apply,
   }
 })

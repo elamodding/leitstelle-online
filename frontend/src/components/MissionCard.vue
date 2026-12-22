@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { missingLines, phaseOf, progressOf } from '@/lib/mission'
+import { missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
 import type { Mission } from '@/lib/types'
 import OrgIcon from './OrgIcon.vue'
+import PersonRows from './PersonRows.vue'
 
 const props = defineProps<{ mission: Mission }>()
 const game = useGame()
@@ -13,7 +14,7 @@ const missing = computed(() => missingLines(props.mission.requirements))
 /** Vor Ort fehlt noch etwas, mit den anfahrenden Fahrzeugen reicht es aber. */
 const covered = computed(() => props.mission.withEnroute.every((r) => r.present >= r.required))
 const progress = computed(() => progressOf(props.mission, game.now))
-const interrupted = computed(() => progress.value > 0 && !props.mission.workEndsAt)
+const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !props.mission.workEndsAt)
 </script>
 
 <template>
@@ -41,12 +42,14 @@ const interrupted = computed(() => progress.value > 0 && !props.mission.workEnds
           <div :style="{ width: `${progress * 100}%`, background: `hsl(${progress * 120} 65% 40%)` }" />
         </div>
         <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>
+        <p v-if="waitsForTransport(mission)" class="interrupted">Arbeit beendet, es warten noch Personen</p>
         <template v-if="missing.length">
           <p v-if="covered" class="box covered">Alle Kräfte auf Anfahrt</p>
           <ul v-else class="box missing">
             <li v-for="line in missing" :key="line">{{ line }}</li>
           </ul>
         </template>
+        <PersonRows :mission="mission" />
       </div>
     </div>
   </article>
