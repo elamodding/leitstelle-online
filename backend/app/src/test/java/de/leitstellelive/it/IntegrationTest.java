@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.Catalog.Reinforcement;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.MissionService;
@@ -206,7 +207,7 @@ abstract class IntegrationTest {
         long templateId = catalog.missionTemplates().get(0).id();
         var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "fire", requirements,
                 durationSeconds, credits, mapper.createObjectNode(), List.of("ADDRESS"), 1, escalations,
-                reinforcements);
+                reinforcements, PersonGroup.NONE, PersonGroup.NONE);
         return missions.create(client.id, template, SCENE, "Teststraße 1");
     }
 

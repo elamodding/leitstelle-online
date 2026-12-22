@@ -72,6 +72,58 @@ class SeedDataTest {
         });
     }
 
+    @Test
+    void everyPersonRoleAndDepartmentExists() throws IOException {
+        Set<String> roles = new HashSet<>();
+        read("seed/vehicle-types.json")
+                .forEach(v -> v.path("capabilities").path("roles").forEach(r -> roles.add(r.asText())));
+        Set<String> departments = new HashSet<>();
+        read("seed/building-types.json").forEach(b -> {
+            b.path("capacity").path("departments").forEach(d -> departments.add(d.asText()));
+            b.path("extensions").forEach(e -> e.path("departments").forEach(d -> departments.add(d.asText())));
+        });
+        read("seed/mission-templates.json").forEach(m -> {
+            String key = m.get("key").asText();
+            if (m.has("patients")) {
+                assertThat(roles).as(key).contains(m.get("patients").path("role").asText("RTW"));
+                m.get("patients").path("departments")
+                        .forEach(d -> assertThat(departments).as(key).contains(d.asText()));
+            }
+            if (m.has("prisoners")) {
+                assertThat(roles).as(key).contains(m.get("prisoners").path("role").asText("FUSTW"));
+            }
+        });
+    }
+
+    @Test
+    void everyUnlockBuildingExists() throws IOException {
+        Set<String> buildings = new HashSet<>();
+        read("seed/building-types.json").forEach(b -> buildings.add(b.get("key").asText()));
+        read("seed/mission-templates.json").forEach(m -> m.path("unlock").path("buildings").fieldNames()
+                .forEachRemaining(key -> assertThat(buildings).as(m.get("key").asText()).contains(key)));
+    }
+
+    /** Was eine Vorlage sicher verlangt, muss in den Gebäuden kaufbar sein, die sie freischalten. */
+    @Test
+    void everyRequiredRoleCanBeBoughtInTheUnlockingBuildings() throws IOException {
+        Map<String, Set<String>> rolesByBuilding = new HashMap<>();
+        read("seed/vehicle-types.json").forEach(v -> v.path("allowedBuildings").forEach(b -> v.path("capabilities")
+                .path("roles").forEach(r -> rolesByBuilding.computeIfAbsent(b.asText(), k -> new HashSet<>())
+                        .add(r.asText()))));
+        read("seed/mission-templates.json").forEach(m -> {
+            Set<String> buyable = new HashSet<>();
+            m.path("unlock").path("buildings").fieldNames()
+                    .forEachRemaining(b -> buyable.addAll(rolesByBuilding.getOrDefault(b, Set.of())));
+            Set<String> required = new HashSet<>();
+            collectRoles(m.get("requirements"), required);
+            JsonNode patients = m.path("patients");
+            if (patients.path("min").asInt() > 0 && patients.path("probability").asDouble() >= 1) {
+                required.add(patients.path("role").asText("RTW"));
+            }
+            assertThat(buyable).as(m.get("key").asText()).containsAll(required);
+        });
+    }
+
     private static void collectRoles(JsonNode requirements, Set<String> roles) {
         requirements.forEach(r -> {
             if (r.get("type").asText().equals("vehicle")) {
