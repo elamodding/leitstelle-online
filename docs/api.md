@@ -30,7 +30,7 @@ Im Wartungsmodus zusätzlich `"maintenance": true`.
 | 401 | nicht angemeldet oder falsche Zugangsdaten |
 | 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen |
 | 404 | nicht gefunden (auch: gehört einem anderen Spieler) |
-| 409 | Konflikt (Name vergeben, Credits reichen nicht, Stellplätze belegt, Einsatz beendet) |
+| 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten oder Zellen belegt, Einsatz beendet, Sprechwunsch erledigt) |
 | 429 | Rate-Limit |
 | 500 | interner Fehler |
 | 503 | Wartung, Routing nicht erreichbar oder vorübergehender Datenbankfehler |
@@ -58,7 +58,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.2.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.3.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -68,7 +68,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.2.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.3.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -158,15 +158,37 @@ Vollständiger Zustand für Start und Wiederverbindung.
 }
 ```
 
-`radio` enthält die letzten 50 Funkmeldungen (Meldungen werden nach einem Tag gelöscht), `missions` nur
-offene Einsätze.
+`radio` enthält die letzten 50 Funkmeldungen und alle offenen Sprechwünsche, ohne erledigte (`handled`).
+Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
+Einsätze.
 
 Objekte:
 
+Gebäudetyp (`buildingTypes`):
+
+```json
+{ "id": 6, "key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0,
+  "icon": "hospital",
+  "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"] },
+  "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "slots": 0,
+                    "beds": 2, "cells": 0, "departments": ["Kardiologie"] } ] }
+```
+
+`capacity` ist die Grundausstattung, `extensions` sind die kaufbaren Erweiterungen.
+
+Gebäude:
+
 ```json
 { "id": 3, "userId": 7, "typeId": 1, "name": "Wache 1", "place": "Bremen",
-  "lat": 53.08, "lon": 8.80, "level": 1, "slots": 4 }
+  "lat": 53.08, "lon": 8.80, "level": 1, "slots": 4,
+  "extensions": [], "beds": 0, "cells": 0, "departments": [], "occupied": 0 }
 ```
+
+`extensions` enthält die Schlüssel der gebauten Erweiterungen. `slots`, `beds`, `cells` und `departments`
+rechnen diese ein. `occupied` zählt belegte Betten oder Zellen einschließlich der Transporte, die dorthin
+unterwegs sind. Ein Krankenhaus hat keine Stellplätze (`slots: 0`).
+
+Fahrzeug:
 
 ```json
 { "id": 11, "userId": 7, "buildingId": 3, "typeId": 2, "callsign": "Florian Bremen 1/44-1", "crew": 9,
@@ -179,6 +201,8 @@ Objekte:
 Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` ist dann der letzte feste
 Standort.
 
+Einsatz:
+
 ```json
 { "id": 21, "version": 2, "org": "fire", "keyword": "Pkw in Vollbrand", "description": "...",
   "address": "Hauptstraße, Bremen", "lat": 53.09, "lon": 8.81, "credits": 800, "durationSeconds": 150,
@@ -187,11 +211,24 @@ Standort.
   "requirements": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 0 } ],
   "withEnroute": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 1 } ],
   "helpfulTypes": [ [ 1, 2, 3 ] ],
+  "persons": [ { "id": 8, "userId": 7, "missionId": 21, "kind": "PATIENT", "name": "Anna Becker",
+                 "department": "Chirurgie", "needsDoctor": false, "needsTransport": true, "role": "RTW",
+                 "state": "TREATING", "treatmentMs": 90000, "remainingMs": 90000,
+                 "treatedUntil": "2026-01-10T12:03:00Z", "vehicleId": 14 } ],
   "reports": [ { "id": 4, "author": "Florian_1", "text": "Feuer aus.", "createdAt": "2026-01-10T12:01:00Z" } ] }
 ```
 
-`requirements` zählt Fahrzeuge vor Ort, `withEnroute` zusätzlich die anfahrenden. `workEndsAt` ist gesetzt,
-solange abgearbeitet wird.
+`requirements` zählt Fahrzeuge vor Ort (Status 4 und 5) und solche, die von diesem Einsatz aus jemanden
+abtransportiert haben; `withEnroute` zusätzlich die anfahrenden. Brauchen die Personen vor Ort Fahrzeuge, die
+die Vorlage nicht nennt (z. B. RTW oder NEF), stehen diese mit in der Liste. `vehiclesOnSite` zählt Status 4
+und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
+Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
+
+- `persons`: Patienten (`PATIENT`) und Gefangene (`PRISONER`), auch bereits abtransportierte. `role` ist die
+  Fahrzeugfunktion, die die Person versorgt und transportiert. `department` und `needsDoctor` betreffen nur
+  Patienten. `state`: `WAITING`, `TREATING`, `READY` (an der Einsatzstelle), `TRANSPORT`, `HANDOVER`,
+  `ADMITTED` (belegt Bett oder Zelle), `DONE`. `remainingMs` ist die offene Versorgungszeit; während
+  `TREATING` gilt `treatedUntil`. `vehicleId` und `buildingId` fehlen, solange nicht zugeordnet.
 
 - `helpfulTypes`: je Anforderung (gleiche Reihenfolge wie `requirements`) die IDs der Fahrzeugtypen, die etwas
   dazu beitragen.
@@ -201,10 +238,15 @@ solange abgearbeitet wird.
   Organisation, Beschreibung, Anforderungen, Dauer und Credits; eine Nachforderung erhöht Anforderungen und
   Credits. Ob und was eintritt, wird dem Client vorher nicht mitgeteilt.
 
+Funkmeldung:
+
 ```json
 { "id": 5, "vehicleId": 11, "missionId": 21, "status": 3, "text": "Einsatz übernommen",
-  "createdAt": "2026-01-10T12:00:00Z" }
+  "createdAt": "2026-01-10T12:00:00Z", "handled": false }
 ```
+
+Eine Meldung mit `status: 5` und `handled: false` ist ein offener Sprechwunsch (siehe
+[Transport](#transport-sprechwunsch)). Meldungen ab der Abfahrt zum Transportziel haben keine `missionId`.
 
 ## Orte
 
@@ -216,26 +258,55 @@ Orte, deren Name mit der Eingabe beginnt (mindestens 2 Zeichen, höchstens 8 Tre
 [ { "name": "Bremen", "kind": "city", "postcode": "", "lat": 53.08, "lon": 8.80 } ]
 ```
 
-## Wachen und Fahrzeuge
+## Gebäude und Fahrzeuge
 
 ### POST /api/v1/buildings
 
-Baut eine Wache. Sie muss in Deutschland liegen und höchstens 300 m von einer befahrbaren Straße entfernt
-sein. Antwort: Gebäude.
+Baut ein Gebäude (`feuerwache`, `rettungswache`, `notarztstandort`, `polizeirevier`,
+`bereitschaftspolizei`, `krankenhaus`). Es muss in Deutschland liegen und höchstens 300 m von einer
+befahrbaren Straße entfernt sein. `name` höchstens 60 Zeichen, ohne Steuerzeichen. Antwort: Gebäude.
 
 ```json
 { "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80 }
 ```
 
+### POST /api/v1/buildings/{id}/extensions
+
+Kauft eine Erweiterung aus `extensions` des Gebäudetyps. Jede gibt es je Gebäude einmal. Antwort: Gebäude.
+
+```json
+{ "key": "kardiologie" }
+```
+
+| Gebäudetyp | `key` |
+|---|---|
+| `krankenhaus` | `unfallchirurgie`, `kardiologie`, `neurologie`, `paediatrie`, `bettenhaus` |
+| `polizeirevier` | `zellentrakt` |
+
+Fremdes oder unbekanntes Gebäude: 404. Gibt es die Erweiterung dort nicht: 400. Schon gebaut oder Credits
+reichen nicht: 409.
+
 ### POST /api/v1/buildings/{id}/vehicles
 
-Kauft ein Fahrzeug (`tsf-w`, `lf-20`, `hlf-20`, `dlk-23`, `elw-1`). Antwort: Fahrzeug.
+Kauft ein Fahrzeug. Der Typ muss zum Gebäude passen (`allowedBuildings`). Antwort: Fahrzeug.
+
+| Typ | Gebäude |
+|---|---|
+| `tsf-w`, `lf-20`, `hlf-20`, `dlk-23`, `elw-1` | `feuerwache` |
+| `rtw`, `ktw` | `rettungswache` |
+| `nef` | `rettungswache`, `notarztstandort` |
+| `fustw` | `polizeirevier` |
+| `grukw` | `bereitschaftspolizei` |
 
 ```json
 { "type": "lf-20" }
 ```
 
-Das erste Fahrzeug eines Spielers muss ein Löschfahrzeug sein, sonst antwortet der Server mit 409.
+Je Organisation muss das erste Fahrzeug das Grundfahrzeug sein (Löschfahrzeug, Rettungswagen bzw.
+Funkstreifenwagen), sonst antwortet der Server mit 409.
+
+Solange der Spieler noch kein Grundfahrzeug besitzt, lehnt der Server auch Bauten und Erweiterungen mit 409 ab,
+nach denen keine passende Wache da wäre oder das Geld für das Grundfahrzeug fehlen würde.
 
 ### PATCH /api/v1/vehicles/{id}
 
@@ -258,7 +329,7 @@ Alarmiert 1 bis 50 eigene Fahrzeuge. Verfügbar sind Fahrzeuge in Status 1 oder 
 ```
 
 `redirect` ist optional (Vorgabe `false`). Mit `true` sind zusätzlich Fahrzeuge alarmierbar, die bei einem
-anderen eigenen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4). Sie verlassen diesen Einsatz sofort;
+anderen eigenen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4, nicht mit Sprechwunsch). Sie verlassen diesen Einsatz sofort;
 reichen die verbliebenen Kräfte dort nicht mehr, ruht die Abarbeitung.
 
 Antwort: alarmierte und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
@@ -269,7 +340,8 @@ Antwort: alarmierte und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straße
 
 ### POST /api/v1/missions/{id}/recall
 
-Ruft Fahrzeuge zurück, auf Anfahrt oder vor Ort. Antwort 204.
+Ruft Fahrzeuge zurück, auf Anfahrt oder vor Ort, auch mit Sprechwunsch; die Person wartet dann wieder.
+Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Einsatz. Antwort 204.
 
 ```json
 { "vehicleIds": [11] }
@@ -296,6 +368,40 @@ Straßenverbindung fehlen.
 [ { "vehicleId": 11, "seconds": 160, "meters": 2400 } ]
 ```
 
+## Transport (Sprechwunsch)
+
+Ein Fahrzeug mit Status 5 wartet auf ein Ziel für seinen Patienten oder Gefangenen.
+
+### GET /api/v1/vehicles/{id}/transport
+
+Mögliche Ziele: eigene Gebäude mit Betten (Patient) bzw. Zellen (Gefangener), höchstens 15. Zuerst stehen
+erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden, dann nach Fahrzeit.
+
+```json
+{ "person": { },
+  "credits": 300, "creditsUnsuitable": 150,
+  "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
+                      "seconds": 210, "meters": 3400 } ] }
+```
+
+`person` ist aufgebaut wie in `persons` des Einsatzes. `credits` gilt bei passender, `creditsUnsuitable` bei
+fehlender Fachabteilung; bei Gefangenen sind beide gleich. Ohne Straßenverbindung fehlen `seconds` und
+`meters`.
+
+### POST /api/v1/vehicles/{id}/transport
+
+Schickt das Fahrzeug zum Ziel (Status 7). Antwort 204.
+
+```json
+{ "buildingId": 9 }
+```
+
+Nach der Ankunft folgt die Übergabe (Status 8). An deren Ende werden die Credits gebucht, und das Fahrzeug
+ist wieder frei (Status 1). Bett oder Zelle wird später wieder frei.
+
+Fremdes oder unbekanntes Fahrzeug oder Gebäude: 404. Ziel ohne Betten bzw. Zellen: 400. Kein Sprechwunsch
+(mehr), kein Platz frei oder keine Straßenverbindung: 409.
+
 ## Interne Schnittstelle (/internal)
 
 Nur für den Befehl `leitstelle-live`. Nginx leitet `/internal` nicht weiter, das Backend lauscht nur auf
@@ -305,7 +411,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.2.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.3.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.

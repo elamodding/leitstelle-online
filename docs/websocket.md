@@ -37,17 +37,21 @@ dann aktuellen Datensatz.
 | `mission.finished` | persönlich | `{ "id": 21, "success": true, "credits": 800 }`; `success: false` = ohne Bearbeitung abgelaufen |
 | `vehicle.status` | persönlich | Fahrzeug ohne Route |
 | `vehicle.route` | persönlich | Fahrzeug mit `route`, `departAt`, `arriveAt` |
-| `building.updated` | persönlich | Gebäude (auch nach dem Neubau) |
-| `radio.message` | persönlich | Funkmeldung |
+| `building.updated` | persönlich | Gebäude (nach Neubau, Erweiterung und wenn Betten oder Zellen belegt oder frei werden) |
+| `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 
 `mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und
-Rückmeldung. Eigene Ereignistypen für Eskalation, Nachforderung und Rückmeldung gibt es nicht: Die Nachricht
+Rückmeldung, außerdem auf Versorgung, Transport und Übergabe von Patienten und Gefangenen (`persons` im
+Einsatz). Eigene Ereignistypen für Eskalation, Nachforderung und Rückmeldung gibt es nicht: Die Nachricht
 enthält den ganzen Einsatz samt `reports`. Der Client erkennt eine Eskalation am geänderten `keyword` und zeigt
 dann einen Hinweis (mit Signalton, falls eingeschaltet). Ist ein Fahrzeug vor Ort, kommt bei Eskalation und
 Nachforderung zusätzlich `radio.message`.
+
+`radio.message` wird für eine vorhandene `id` erneut gesendet, wenn ein Sprechwunsch erledigt ist
+(`handled: true`): Der Client entfernt die Meldung dann aus dem Funk.
 
 Die Objekte sind in [api.md](api.md) beschrieben. `vehicle.status` und `vehicle.route` sind gleich aufgebaut.
 Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spielern dann mit 503.
@@ -56,7 +60,8 @@ Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spieler
 
 Einsätze und Fahrzeuge tragen `version`. Der Client übernimmt einen Datensatz nur, wenn seine Version nicht
 kleiner als die vorhandene ist. Nach `mission.finished` werden weitere Meldungen zu diesem Einsatz ignoriert.
-Funkmeldungen werden anhand der `id` nur einmal eingetragen. Gebäude, Profil und Credits haben keine
+Funkmeldungen werden anhand der `id` nur einmal eingetragen und bei `handled: true` entfernt. Offene
+Sprechwünsche bleiben auch über die Grenze von 50 Meldungen hinaus stehen. Gebäude, Profil und Credits haben keine
 Version; die zuletzt empfangene Nachricht gilt.
 
 ## Reconnect-Ablauf
