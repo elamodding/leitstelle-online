@@ -215,9 +215,17 @@ install_packages() {
   major=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p' | head -1 || true)
   if [[ ! -x /usr/bin/java ]] || ((${major:-0} < 17)); then packages+=(openjdk-17-jre-headless); fi
   apt-get update -q
-  apt-get install -y -q --no-install-recommends "${packages[@]}"
+  # Debian startet Nginx sofort mit einer Beispielseite, die IPv6 verlangt. Ohne IPv6 würde die Paketinstallation
+  # daran scheitern, deshalb bleibt der Dienst solange gesperrt.
+  local masked=false
+  if ! has_ipv6 && ! systemctl is-active -q nginx; then systemctl mask -q nginx; masked=true; fi
+  if ! apt-get install -y -q --no-install-recommends "${packages[@]}"; then
+    if $masked; then systemctl unmask -q nginx; fi
+    die "Die Paketinstallation ist fehlgeschlagen (siehe oben)."
+  fi
+  if $masked; then systemctl unmask -q nginx; fi
   systemctl enable -q --now postgresql redis-server cron
-  # Nginx startet erst in setup_nginx: Die Beispielseite von Debian verhindert den Start auf Servern ohne IPv6.
+  # Gestartet wird Nginx erst in setup_nginx mit der eigenen Konfiguration.
   systemctl enable -q nginx
   ok "Alle Pakete vorhanden"
 }
@@ -408,6 +416,9 @@ setup_firewall() {
 
 download_osm() {
   local target=$1 expected actual attempt
+  # Fortsetzen ist nur mit derselben Quelle sinnvoll.
+  [[ $(cat "$target.url" 2>/dev/null || true) == "$OSM_URL" ]] || rm -f "$target"
+  echo "$OSM_URL" > "$target.url"
   for attempt in 1 2; do
     expected=$(curl -fsSL --retry 5 "$OSM_URL.md5" | awk '{print $1}')
     [[ $expected =~ ^[0-9a-f]{32}$ ]] || die "Prüfsumme nicht abrufbar: $OSM_URL.md5"
@@ -430,7 +441,7 @@ clear_route_cache() {
 }
 
 restore_routing() {
-  rm -rf "$ROUTING/neu" "$DATA/osm.pbf"
+  rm -rf "$ROUTING/neu"
   [[ -d $ROUTING/alt/graph ]] || return 0
   rm -rf "$ROUTING/graph"
   mv "$ROUTING/alt/graph" "$ROUTING/alt/format" "$ROUTING/"
@@ -471,7 +482,7 @@ setup_routing() {
   mv "$fresh/graph" "$ROUTING/graph"
   cp "$PACKAGE/release/ROUTING_FORMAT" "$ROUTING/format"
   clear_route_cache
-  rm -rf "$fresh" "$pbf"
+  rm -rf "$fresh" "$pbf" "$pbf.url"
   ok "Routing-Graph und Ortsdaten importiert"
 }
 
@@ -588,10 +599,15 @@ migration_rank() { sql -d "$DB" -c 'SELECT coalesce(max(installed_rank), 0) FROM
 run_update() {
   TOTAL=6
   local previous old_rank backup
-  if [[ -f $UPDATE_STATE ]]; then
+  # shellcheck source=/dev/null
+  [[ ! -f $UPDATE_STATE ]] || . "$UPDATE_STATE"
+  if [[ -f $UPDATE_STATE && $(readlink -f "$OPT/current") != "$previous" ]] &&
+    systemctl is-active -q leitstelle-live && wait_for_health; then
+    # Nach einem Neustart des Servers läuft die neue Version längst. Ein Rollback würde den Spielstand seitdem löschen.
+    info "Das letzte Update wurde unterbrochen, die neue Version läuft aber. Sie bleibt erhalten."
+    finish_update
+  elif [[ -f $UPDATE_STATE ]]; then
     info "Das letzte Update wurde unterbrochen. Stelle zuerst die vorige Version wieder her."
-    # shellcheck source=/dev/null
-    . "$UPDATE_STATE"
     local version=$VERSION templates=$TEMPLATES
     trap '' INT TERM HUP
     rollback "$previous" "$old_rank" "$backup"
@@ -619,6 +635,9 @@ run_update() {
   rollback "$previous" "$old_rank" "$backup"
   die "Das Update auf $failed ist fehlgeschlagen. Version $VERSION läuft wieder. Details: $LOGS/install.log"
 }
+
+# Ab hier gibt es kein Zurück mehr zur vorigen Version.
+finish_update() { rm -rf "$ROUTING/alt" "$UPDATE_STATE"; }
 
 # Führt Schritte in einer Subshell aus und legt das Ergebnis in RESULT ab. Nicht in „if“ aufrufen,
 # denn dort würde bash Fehler innerhalb der Schritte übergehen.
@@ -665,7 +684,7 @@ rollback() {
   # Nur wenn die neue Version das Datenbankschema geändert hat, kommt das Backup zurück.
   if [[ $(migration_rank) != "$old_rank" ]]; then
     bash "$TOOL" restore "$backup" --yes ||
-      warn "Der Spielstand konnte nicht zurückgespielt werden. Backup: $backup"
+      die "Der Spielstand konnte nicht zurückgespielt werden, das Spiel ist gestoppt. Behebe die Ursache und starte den Installer erneut. Backup: $backup"
   fi
   install -m 755 "$previous/installer/bin/leitstelle-live" /usr/local/bin/leitstelle-live
   systemctl restart "${SERVICES[@]}"
@@ -696,6 +715,7 @@ run_repair() {
   setup_maintenance_jobs
   install -m 755 "$TOOL" /usr/local/bin/leitstelle-live
   start_services || die "Das Backend startet nicht. Details: leitstelle-live logs"
+  finish_update
   check_health || warn "Mindestens eine Prüfung ist fehlgeschlagen (siehe oben)."
   summary
 }
@@ -715,7 +735,7 @@ run_routing() {
     restore_routing
     systemctl start "${SERVICES[@]}"
     wait_for_health || die "Das Spiel startet auch mit den bisherigen Routing-Daten nicht. Details: leitstelle-live logs"
-    die "Die Routing-Daten wurden nicht erneuert. Das Spiel läuft mit dem bisherigen Stand weiter."
+    die "Die Routing-Daten wurden nicht erneuert. Das Spiel läuft mit dem bisherigen Straßennetz weiter. Bei einem Wechsel der Region wiederhole den Befehl, damit auch die Ortssuche dazu passt."
   fi
   trap - INT TERM HUP
   save_conf

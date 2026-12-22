@@ -119,6 +119,7 @@ cmd_restore() {
   fi
   rm -f "$list"
   systemctl stop leitstelle-live
+  clear_sessions
   as_postgres dropdb --if-exists --force "$old"
   as_postgres psql -qAt -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = '$DB'" >/dev/null
   # Beide Umbenennungen in einer Transaktion: Entweder ist der Tausch vollständig oder gar nicht passiert.
@@ -130,6 +131,13 @@ cmd_restore() {
   as_postgres dropdb "$old"
   systemctl start leitstelle-live
   echo "Wiederherstellung abgeschlossen."
+}
+
+# Nach dem Zurückspielen können Konto-IDs neu vergeben werden. Eine alte Sitzung würde dann ein fremdes Konto öffnen.
+clear_sessions() {
+  local -x REDISCLI_AUTH
+  REDISCLI_AUTH=$(env_value REDIS_PASSWORD)
+  redis-cli -h 127.0.0.1 --scan --pattern 'leitstelle:session:*' | xargs -r redis-cli -h 127.0.0.1 unlink > /dev/null
 }
 
 cmd_create_admin() {

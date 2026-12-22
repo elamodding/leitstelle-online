@@ -104,7 +104,7 @@ Backup zurückgespielt, wenn die neue Version das Schema geändert hat. Auch Uni
 Routing-Graph und der Befehl `leitstelle-live` kommen auf den vorigen Stand. Die drei neuesten Versionen bleiben liegen.
 
 Bricht das Update ab (Strg+C, SSH-Verbindung, Stromausfall), kommt ebenfalls die vorige Version zurück,
-notfalls beim nächsten Start des Installers. Ein Wechsel auf eine ältere Version wird abgelehnt. Muss der
+notfalls beim nächsten Start des Installers. Läuft die neue Version nach einem Stromausfall bereits, bleibt sie. Ein Wechsel auf eine ältere Version wird abgelehnt. Muss der
 Graph neu berechnet werden, starte auch das Update in `tmux`.
 
 ### Neueste Version von GitHub
@@ -170,7 +170,7 @@ sudo leitstelle-live restore /var/backups/leitstelle-live/db-<zeit>.dump
 ```
 
 `restore` fragt nach, sichert den aktuellen Stand und spielt das Backup zuerst in eine neue Datenbank ein.
-Erst nach Erfolg wird getauscht. Die Konfiguration wird nicht automatisch wiederhergestellt:
+Erst nach Erfolg wird getauscht. Alle Spieler müssen sich danach neu anmelden. Die Konfiguration wird nicht automatisch wiederhergestellt:
 
 ```bash
 sudo tar -C /etc -xzf /var/backups/leitstelle-live/config-<zeit>.tar.gz
