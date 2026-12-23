@@ -2,6 +2,7 @@ package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.TrainingNeed;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,8 @@ public class RequirementRules {
         List<List<Long>> result = StreamSupport.stream(requirements.spliterator(), false)
                 .<List<Long>>map(r -> new ArrayList<>()).toList();
         for (Catalog.VehicleType type : types) {
-            var alone = evaluate(requirements, List.of(new RequirementRule.Unit(type, type.maxCrew())));
+            var alone = evaluate(requirements, List.of(new RequirementRule.Unit(type, type.maxCrew(),
+                    type.requiredTrainings().stream().collect(Collectors.toMap(TrainingNeed::key, TrainingNeed::count)))));
             for (int i = 0; i < alone.size(); i++) {
                 if (alone.get(i).present() > 0) {
                     result.get(i).add(type.id());
@@ -88,6 +90,29 @@ public class RequirementRules {
             String org = requirement.get("org").asText();
             long present = units.stream().filter(u -> u.type().org().equals(org)).mapToLong(Unit::crew).sum();
             return new Status("Personal", LABELS.getOrDefault(org, org), requirement.get("count").asLong(), present);
+        }
+    }
+
+    /** {@code {"type": "training", "key": "gefahrgut", "count": 3}} */
+    @Component
+    static class TrainingRule implements RequirementRule {
+
+        private final Catalog catalog;
+
+        TrainingRule(Catalog catalog) {
+            this.catalog = catalog;
+        }
+
+        @Override
+        public String type() {
+            return "training";
+        }
+
+        @Override
+        public Status evaluate(JsonNode requirement, List<Unit> units) {
+            String key = requirement.get("key").asText();
+            long present = units.stream().mapToLong(u -> u.trainings().getOrDefault(key, 0)).sum();
+            return new Status("Ausbildungen", catalog.trainingName(key), requirement.get("count").asLong(), present);
         }
     }
 

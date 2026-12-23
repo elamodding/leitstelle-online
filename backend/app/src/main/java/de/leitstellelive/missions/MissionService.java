@@ -406,7 +406,7 @@ public class MissionService {
     }
 
     List<Unit> units(List<Vehicle> list) {
-        return list.stream().map(v -> new Unit(catalog.vehicleType(v.typeId()), v.crew())).toList();
+        return list.stream().map(v -> new Unit(catalog.vehicleType(v.typeId()), v.crew(), v.trainings())).toList();
     }
 
     private static Mission requireOpen(Optional<Mission> mission, long userId) {

@@ -37,7 +37,9 @@ dann aktuellen Datensatz.
 | `mission.finished` | persönlich | `{ "id": 21, "success": true, "credits": 800 }`; `success: false` = ohne Bearbeitung abgelaufen |
 | `vehicle.status` | persönlich | Fahrzeug ohne Route |
 | `vehicle.route` | persönlich | Fahrzeug mit `route`, `departAt`, `arriveAt` |
-| `building.updated` | persönlich | Gebäude (nach Neubau, Erweiterung und wenn Betten oder Zellen belegt oder frei werden) |
+| `building.updated` | persönlich | Gebäude (nach Neubau, Erweiterung, Fahrzeugkauf und Verlegung, bei Änderungen an Personal, Besatzung, Dienst oder Lehrgängen und wenn Betten oder Zellen belegt oder frei werden) |
+| `course.finished` | persönlich | `{ "id": 4, "training": "Gefahrgut", "participants": 3 }`; `training` ist der Name des Lehrgangs |
+| `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
@@ -53,6 +55,10 @@ Nachforderung zusätzlich `radio.message`.
 `radio.message` wird für eine vorhandene `id` erneut gesendet, wenn ein Sprechwunsch erledigt ist
 (`handled: true`): Der Client entfernt die Meldung dann aus dem Funk.
 
+Für Personal gibt es keinen eigenen Ereignistyp: Die Liste steht nicht im Snapshot, `GET /api/v1/personnel`
+liefert den aktuellen Stand. Änderungen daran meldet `building.updated`. Ändern sich Besatzung oder Status
+eines Fahrzeugs, kommt zusätzlich `vehicle.status`.
+
 Die Objekte sind in [api.md](api.md) beschrieben. `vehicle.status` und `vehicle.route` sind gleich aufgebaut.
 Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spielern dann mit 503.
 
@@ -61,7 +67,7 @@ Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spieler
 Einsätze und Fahrzeuge tragen `version`. Der Client übernimmt einen Datensatz nur, wenn seine Version nicht
 kleiner als die vorhandene ist. Nach `mission.finished` werden weitere Meldungen zu diesem Einsatz ignoriert.
 Funkmeldungen werden anhand der `id` nur einmal eingetragen und bei `handled: true` entfernt. Offene
-Sprechwünsche bleiben auch über die Grenze von 50 Meldungen hinaus stehen. Gebäude, Profil und Credits haben keine
+Sprechwünsche bleiben auch über die Grenze von 50 Meldungen hinaus stehen. Gebäude, AAO-Vorlagen, Profil und Credits haben keine
 Version; die zuletzt empfangene Nachricht gilt.
 
 ## Reconnect-Ablauf

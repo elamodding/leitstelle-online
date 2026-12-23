@@ -190,7 +190,8 @@ public class MissionDevelopment {
 
     /** Was der eigene Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
     private boolean canFulfil(long userId, JsonNode requirements) {
-        return rules.evaluate(requirements, service.units(vehicles.ofUser(userId))).stream()
+        return rules.evaluate(requirements, service.units(vehicles.ofUser(userId).stream()
+                .filter(v -> v.status() != 6).toList())).stream()
                 .allMatch(s -> s.missing() == 0);
     }
 

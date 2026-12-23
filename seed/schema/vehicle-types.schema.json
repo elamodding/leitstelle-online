@@ -56,8 +56,22 @@
       "requiredTrainings": {
         "type": "array",
         "items": {
-          "type": "string",
-          "pattern": "^[a-z0-9-]+$"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "key",
+            "count"
+          ]
         }
       },
       "capabilities": {

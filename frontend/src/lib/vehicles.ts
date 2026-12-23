@@ -1,4 +1,4 @@
-import type { Mission, PlayerSettings, TravelTime, Vehicle, VehicleType } from './types'
+import type { Mission, PlayerSettings, Training, TravelTime, Vehicle, VehicleType } from './types'
 
 export const DISTANCES = [1, 5, 10, 20, 40, 50, 100, 200, 300, 400]
 /** 0 = unbegrenzt */
@@ -45,6 +45,12 @@ export function withinDistance(time: TravelTime | undefined, maxKm: number): boo
 /** Prüft die vom Spieler gewählte größte Entfernung, getrennt für Boden- und Luftfahrzeuge. */
 export function inRange(type: VehicleType | undefined, time: TravelTime | undefined, settings: PlayerSettings): boolean {
   return withinDistance(time, isAirborne(type) ? settings.maxAirDistanceKm : settings.maxDistanceKm)
+}
+
+/** Ausbildungen, die auch mit den anfahrenden Kräften noch fehlen. */
+export function neededTrainings(mission: Mission, trainings: Training[]): Training[] {
+  const labels = new Set(mission.withEnroute.filter((r) => r.category === 'Ausbildungen' && r.present < r.required).map((r) => r.label))
+  return trainings.filter((t) => labels.has(t.name))
 }
 
 /** Fahrzeugtypen, die eine auch mit den anfahrenden Kräften noch offene Anforderung erfüllen helfen. */

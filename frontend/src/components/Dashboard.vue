@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
+import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
@@ -12,6 +13,7 @@ import RadioPanel from './RadioPanel.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
 import TransportDialog from './TransportDialog.vue'
+import VehicleDialog from './VehicleDialog.vue'
 
 /** Neue Panels brauchen hier nur einen Eintrag und einen Platz im Raster. */
 const PANELS = [
@@ -62,6 +64,8 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <MissionDialog v-if="missionId !== undefined" :id="missionId" @close="closeMission" />
     <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
+    <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
+    <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
   </div>
 </template>

@@ -8,11 +8,13 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog.VehicleRole;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.missions.RequirementRule.Status;
 import de.leitstellelive.missions.RequirementRule.Unit;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class RequirementRulesTest {
@@ -21,7 +23,8 @@ class RequirementRulesTest {
 
     private final Catalog catalog = mock(Catalog.class);
     private final RequirementRules rules = new RequirementRules(List.of(new RequirementRules.VehicleRule(catalog),
-            new RequirementRules.PersonnelRule(), new RequirementRules.CapabilityRule()));
+            new RequirementRules.PersonnelRule(), new RequirementRules.CapabilityRule(),
+            new RequirementRules.TrainingRule(catalog)));
 
     @Test
     void vehicleRuleCountsUnitsWithRole() {
@@ -73,8 +76,38 @@ class RequirementRulesTest {
         assertThat(rules.helpfulTypes(json("[]"), List.of(type(1, "fire", 9, "{}")))).isEmpty();
     }
 
+    @Test
+    void trainingRuleSumsTrainedCrewOfAllUnits() {
+        when(catalog.trainingName("gefahrgut")).thenReturn("Gefahrgut");
+        var requirement = json("[{\"type\":\"training\",\"key\":\"gefahrgut\",\"count\":4}]");
+
+        Status status = rules.evaluate(requirement, List.of(trained(Map.of("gefahrgut", 2)),
+                trained(Map.of("gefahrgut", 1, "taucher", 3)), trained(Map.of("taucher", 2)))).get(0);
+        assertThat(status.category()).isEqualTo("Ausbildungen");
+        assertThat(status.label()).isEqualTo("Gefahrgut");
+        assertThat(status.required()).isEqualTo(4);
+        assertThat(status.present()).isEqualTo(3);
+        assertThat(status.missing()).isEqualTo(1);
+
+        assertThat(rules.evaluate(requirement, List.of()).get(0).missing()).isEqualTo(4);
+    }
+
+    @Test
+    void helpfulTypesForTrainingAreThoseThatRequireIt() {
+        var requirement = json("[{\"type\":\"training\",\"key\":\"gefahrgut\",\"count\":4}]");
+        VehicleType special = new VehicleType(2, "x", "x", "x", "fire", 2, 3, "1", json("{}"), 1, 0, List.of(), "x",
+                List.of(new TrainingNeed("gefahrgut", 2)));
+
+        assertThat(rules.helpfulTypes(requirement, List.of(type(1, "fire", 9, "{}"), special)))
+                .containsExactly(List.of(2L));
+    }
+
+    private static Unit trained(Map<String, Integer> trainings) {
+        return new Unit(type(1, "fire", 9, "{}"), 9, trainings);
+    }
+
     private static VehicleType type(long id, String org, int maxCrew, String capabilities) {
-        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x");
+        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x", List.of());
     }
 
     @Test
@@ -84,8 +117,8 @@ class RequirementRulesTest {
     }
 
     private static Unit unit(String org, int crew, String capabilities) {
-        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x"),
-                crew);
+        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x", List.of()),
+                crew, Map.of());
     }
 
     private static JsonNode json(String text) {

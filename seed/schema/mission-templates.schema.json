@@ -77,6 +77,28 @@
             "label",
             "amount"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "training"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "key",
+            "count"
+          ]
         }
       ]
     },

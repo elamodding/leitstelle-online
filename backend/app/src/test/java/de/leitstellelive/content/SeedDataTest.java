@@ -25,7 +25,7 @@ class SeedDataTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @ParameterizedTest(name = "{0} matches its schema")
-    @ValueSource(strings = {"vehicle-types", "building-types", "mission-templates", "vehicle-roles"})
+    @ValueSource(strings = {"vehicle-types", "building-types", "mission-templates", "vehicle-roles", "trainings"})
     void seedMatchesSchema(String name) throws IOException {
         var schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
                 .getSchema(read("seed/schema/" + name + ".schema.json"));

@@ -31,9 +31,11 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 |---|---|
 | `core` | Event-Bus (`GameEvents`), Fehlerformat, Spieleinstellungen, JSON- und SQL-Hilfen |
 | `users` | Konten, Anmeldung, Rollen, Sicherheit, Rate-Limits, `--create-admin` |
-| `content` | Katalog (Gebäude, Fahrzeuge, Einsatzvorlagen), Laden der Startdaten |
+| `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten |
 | `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen |
-| `vehicles` | Fahrzeuge kaufen, umbenennen, freigeben, Rückfahrt |
+| `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie |
+| `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
+| `aao` | AAO-Vorlagen |
 | `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug |
 | `radio` | Funkmeldungen und Sprechwünsche |
@@ -48,7 +50,8 @@ Der Routing-Dienst liegt getrennt in `backend/routing`.
 ## Event-Bus
 
 `core/GameEvents` definiert die Ereignisse, verteilt über den `ApplicationEventPublisher` von Spring:
-`UserRegistered`, `CreditsChanged`, `ProfileChanged`, `SettingsChanged`, `BuildingChanged`, `VehicleChanged`,
+`UserRegistered`, `CreditsChanged`, `ProfileChanged`, `SettingsChanged`, `BuildingBuilt`, `BuildingChanged`,
+`CourseFinished`, `AaoChanged`, `VehicleChanged`,
 `VehicleArrived`, `MissionCreated`, `MissionUpdated`, `MissionFinished`, `RadioMessageCreated`,
 `MaintenanceChanged`.
 
@@ -103,6 +106,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `person.treated` | Ende der Versorgung einer Person |
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
+| `course.finish` | Ende eines Lehrgangs |
 
 `JobService` plant Jobs in der Transaktion des Aufrufers (`schedule`, `scheduleUnique`, `pullForward`).
 `JobWorker` fragt alle 150 ms fällige Jobs ab, reserviert sie mit `FOR UPDATE SKIP LOCKED` für 60 Sekunden
@@ -144,7 +148,8 @@ den vorhandenen) aus. Personen entstehen nur, wenn der Spieler sie versorgen kan
 - Patienten nur mit einem Fahrzeug der verlangten Funktion (Standard `RTW`), Gefangene nur mit Fahrzeug
   (Standard `FUSTW`) und Zellen.
 - Notarztpflicht nur mit NEF im Fuhrpark, Patiententransport nur mit mindestens einem Bett.
-- Eine Vorlage kommt erst infrage, wenn der Fuhrpark jede verlangte Fahrzeugfunktion mindestens einmal hat.
+- Eine Vorlage kommt erst infrage, wenn der Fuhrpark jede verlangte Fahrzeugfunktion mindestens einmal hat
+  und die Besatzungen genug Personen mit jeder verlangten Ausbildung (Anforderungsart `training`).
 - Vorlagen, die Personen sicher enthalten (`min` > 0, `probability` 1), werden ohne diese Voraussetzungen gar
   nicht erzeugt (bei Patienten: Fahrzeug; bei Gefangenen: Fahrzeug und Zellen).
 
@@ -173,6 +178,32 @@ diesen Einsatz weiter, auch wenn es später dorthin zurückkehrt (dann einmal).
 `TREATING`, `READY`), bleibt der Einsatz offen (`work_remaining_ms = 0`). Eskalation und Nachforderung
 entfallen dann. Er endet, sobald dort niemand mehr ist; laufende Transporte halten ihn nicht auf.
 
+## Personal, Besatzung und Lehrgänge
+
+Personen stehen in `personnel` und gehören zu einer Wache, optional fest zu einem Fahrzeug und zu einem
+laufenden Lehrgang (`courses`). Ein neues Gebäude erhält sein Grundpersonal in der Transaktion des Baus
+(Ereignis `BuildingBuilt`).
+
+Am Fahrzeug stehen abgeleitet `crew` und `crew_trainings_json`, jeweils ohne Lehrgangsteilnehmer.
+`PersonnelService.refresh` berechnet sie und den Status neu, aber nur auf der Wache (Status 2 oder 6):
+Status 2, wenn das Fahrzeug im Dienst ist und `VehicleType.canRespond` Mindestbesatzung und Pflichtausbildungen
+bestätigt, sonst 6. Unterwegs gilt, womit es ausgerückt ist; bei der Rückkehr wird erneut berechnet.
+
+Fahrzeuge in Status 6 zählen nicht, wenn geprüft wird, welche Einsätze, Personen, Eskalationen und
+Nachforderungen der Fuhrpark erfüllen kann.
+
+**Übernahme alter Spielstände:** `PersonnelService` läuft beim Start nach dem `SeedLoader` und besetzt jede
+Wache mit `staffed = false` einmal: je vorhandenem Fahrzeug `maxCrew` Personen samt Pflichtausbildungen, dazu
+Grundpersonal, soweit die Besatzungen es nicht schon abdecken.
+
+**Verlegen:** Das Fahrzeug wechselt sofort mit seiner Besatzung die Wache, wird freigegeben (Status 1) und
+fährt über den Job `vehicle.return` dorthin.
+
+## Alarm- und Ausrückeordnung
+
+`aao/AaoService` speichert nur die Vorlagen (`aao_presets`). Die Auswahl der Fahrzeuge macht das Einsatzfenster
+aus den Fahrzeiten von `travel-times`; alarmiert wird über den normalen Endpunkt.
+
 ## Sperren und Gleichzeitigkeit
 
 - Reihenfolge der Sperren: **erst Einsatz, dann Gebäude, dann Fahrzeug**. `MissionRepository.lock` und
@@ -180,6 +211,9 @@ entfallen dann. Er endet, sobald dort niemand mehr ist; laufende Transporte halt
 - Umleitungen (`alarm` mit `redirect`) betreffen mehrere Einsätze: Zuerst werden Ziel- und Herkunftseinsätze
   aufsteigend nach ID gesperrt, danach werden die Fahrzeuge geschrieben. So blockieren sich gegenläufige
   Umleitungen nicht.
+- Personal wird unter der Sperre seines Gebäudes geändert. Sind mehrere Gebäude betroffen (Verlegen,
+  Lehrgänge), werden sie aufsteigend nach ID gesperrt.
+- Änderungen an AAO-Vorlagen eines Spielers laufen über eine Advisory-Sperre nacheinander.
 - Fahrzeuge haben eine optimistische Sperre: `VehicleRepository.tryUpdate` schreibt nur, wenn `version`
   unverändert ist. `update` wirft sonst `OptimisticLockingFailureException` (Transaktion wird
   zurückgerollt, Jobs werden wiederholt, REST antwortet mit 503).
@@ -234,7 +268,7 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 4. Optional: Bei einer neuen `category` das passende Wort in `PREFIX` in `frontend/src/lib/mission.ts`
    eintragen (sonst steht dort „Fehlt:“).
 
-`units` enthält Fahrzeugtyp und Besatzung. Braucht eine Regel weitere Angaben (z. B. die Uhrzeit), muss
+`units` enthält Fahrzeugtyp, Besatzung und Ausbildungen. Braucht eine Regel weitere Angaben (z. B. die Uhrzeit), muss
 `Unit` oder die Schnittstelle erweitert werden.
 
 ## Neue Inhalte über seed/
@@ -242,15 +276,16 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | Datei | Inhalt |
 |---|---|
 | `vehicle-roles.json` | Rollen, die Anforderungen nennen, mit Einzahl und Mehrzahl |
-| `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities` |
-| `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`) und Erweiterungen (`extensions`) |
+| `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities`, Pflichtausbildungen in `requiredTrainings` |
+| `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`, auch Personal und Lehrsäle) und Erweiterungen (`extensions`) |
+| `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
 | `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners` |
 | `settings.json` | Spieleinstellungen |
 
 `unlock.vehicles` zählt nur die eigenen Fahrzeuge der Organisation, zu der die Vorlage gehört (`org`).
 Gebäude ohne Stellplätze erhöhen die Zahl gleichzeitiger Einsätze nicht und ziehen keine Einsätze an.
 
-Spieleinstellungen für Personen und Transport:
+Spieleinstellungen für Personen, Transport und Personal:
 
 | Schlüssel | Vorgabe | Bedeutung |
 |---|---|---|
@@ -260,7 +295,9 @@ Spieleinstellungen für Personen und Transport:
 | `transport.handoverSeconds` | 45 | Dauer der Übergabe |
 | `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
-| `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Personen |
+| `economy.hireCost` | 300 | Credits je eingestellter Person |
+| `trainings.durationFactor` | 1.0 | Faktor auf die Dauer der Lehrgänge |
+| `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Patienten, Gefangenen und des Personals |
 
 Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 
@@ -269,6 +306,8 @@ vorhandenen Einträgen erreichen eine bestehende Datenbank nicht; dafür braucht
 eine Änderung in der Datenbank mit anschließendem Neustart. Ausnahme: Sind `escalations_json` oder
 `reinforcements_json` (ebenso `patients_json` und `prisoners_json`) einer vorhandenen Vorlage noch `NULL`,
 werden die mitgelieferten Werte nachgetragen.
+Ebenso füllt er neue Felder vorhandener Einträge: fehlende Schlüssel in der Ausstattung (`capacity`) eines
+Gebäudetyps und noch nie befüllte Pflichtausbildungen eines Fahrzeugtyps. Vorhandene Werte haben Vorrang.
 Eine leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Vorlagen mit `season` werden derzeit nicht
 erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migration`.
 

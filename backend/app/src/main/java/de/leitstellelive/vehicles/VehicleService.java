@@ -5,6 +5,7 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -13,8 +14,10 @@ import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -42,19 +45,21 @@ public class VehicleService implements JobHandler {
     private final BuildingService buildings;
     private final Catalog catalog;
     private final EconomyService economy;
+    private final PersonnelService personnel;
     private final RoutingClient routing;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-                          EconomyService economy, RoutingClient routing, JobService jobs,
+                          EconomyService economy, PersonnelService personnel, RoutingClient routing, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.catalog = catalog;
         this.economy = economy;
+        this.personnel = personnel;
         this.routing = routing;
         this.jobs = jobs;
         this.events = events;
@@ -80,8 +85,9 @@ public class VehicleService implements JobHandler {
         }
         requireBasicVehicleFirst(userId, type);
         String callsign = suggestCallsign(userId, building, type);
-        // Ohne Personalverwaltung (Phase 4) rückt jedes Fahrzeug mit voller Besatzung aus.
-        long id = vehicles.insert(userId, buildingId, type.id(), callsign, type.maxCrew(), building.position());
+        long id = vehicles.insert(userId, buildingId, type.id(), callsign, building.position());
+        personnel.crewNew(id);
+        events.publishEvent(new BuildingChanged(userId, buildingId));
         economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
         events.publishEvent(new VehicleChanged(userId, id));
         return vehicles.find(id).orElseThrow();
@@ -108,6 +114,52 @@ public class VehicleService implements JobHandler {
                 .param("id", building.id()).param("type", type.id()).query(Long.class).single();
         String place = building.place().isEmpty() ? building.name() : building.place();
         return "%s %s %d/%s-%d".formatted(CALL_NAMES.getOrDefault(type.org(), "Florian"), place, stationNumber, type.radioCode(), sameType + 1);
+    }
+
+    public record MissionEntry(long missionId, String keyword, String address, Instant alarmedAt, String state) {
+    }
+
+    /** Die letzten Einsätze eines Fahrzeugs, neueste zuerst. */
+    public List<MissionEntry> history(long userId, long vehicleId) {
+        return db.sql("""
+                        SELECT m.id, m.keyword, m.address, mv.alarmed_at, m.state
+                        FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id
+                            JOIN vehicles v ON v.id = mv.vehicle_id
+                        WHERE mv.vehicle_id = :id AND v.user_id = :user ORDER BY mv.alarmed_at DESC LIMIT 20""")
+                .param("id", vehicleId).param("user", userId).query((rs, i) -> new MissionEntry(rs.getLong(1),
+                        rs.getString(2), rs.getString(3), Sql.instant(rs, "alarmed_at"), rs.getString(5))).list();
+    }
+
+    /** Verlegt ein Fahrzeug samt Besatzung auf eine andere eigene Wache. Es fährt über die Straße dorthin. */
+    @Transactional
+    public Vehicle relocate(long userId, long vehicleId, long targetId) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        if (known.buildingId() == targetId) {
+            throw ApiException.badRequest("Das Fahrzeug steht schon auf dieser Wache.");
+        }
+        // Immer in derselben Reihenfolge sperren, sonst blockieren sich gegenläufige Verlegungen.
+        buildings.lock(Math.min(known.buildingId(), targetId));
+        buildings.lock(Math.max(known.buildingId(), targetId));
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        Building target = buildings.find(targetId).filter(b -> b.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+        if (vehicle.buildingId() != known.buildingId() || vehicle.status() != 2) {
+            throw ApiException.conflict("Verlegen geht nur einsatzbereit auf der Wache (Status 2).");
+        }
+        if (!catalog.vehicleType(vehicle.typeId()).allowedBuildings()
+                .contains(catalog.buildingType(target.typeId()).key())) {
+            throw ApiException.badRequest("Dieses Fahrzeug passt nicht zu diesem Gebäude.");
+        }
+        if (vehicles.ofBuilding(targetId).size() >= target.slots()) {
+            throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
+        }
+        personnel.moveCrew(vehicleId, target);
+        release(vehicle, Sql.now());
+        vehicles.setBuilding(vehicleId, targetId);
+        events.publishEvent(new BuildingChanged(userId, known.buildingId()));
+        events.publishEvent(new BuildingChanged(userId, targetId));
+        return vehicles.find(vehicleId).orElseThrow();
     }
 
     @Transactional
@@ -147,6 +199,7 @@ public class VehicleService implements JobHandler {
             if (route.isEmpty()) {
                 log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es auf die Wache", vehicleId);
                 vehicles.update(vehicle, 2, null, home, null, null, null);
+                personnel.refresh(vehicleId);
             } else {
                 // Rückfahrt ohne Sonderrechte.
                 Route scaled = route.get().faster(catalog.vehicleType(vehicle.typeId()).speedFactor());

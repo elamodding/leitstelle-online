@@ -6,6 +6,7 @@ import { connectLive } from './lib/live'
 import { poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
 import type {
+  AaoPreset,
   Building,
   BuildingType,
   LiveEvent,
@@ -14,7 +15,9 @@ import type {
   PublicConfig,
   RadioMessage,
   Snapshot,
+  Training,
   Vehicle,
+  VehicleRole,
   VehicleType,
 } from './lib/types'
 
@@ -27,6 +30,9 @@ export interface Toast {
 type Dialog =
   | { kind: 'mission'; id: number }
   | { kind: 'building'; id: number }
+  /** `from`: Wache, zu der es nach dem Schließen zurückgeht. */
+  | { kind: 'vehicle'; id: number; from?: number }
+  | { kind: 'aao' }
   | { kind: 'account' }
   | { kind: 'transport'; id: number; missionId?: number }
   | null
@@ -43,7 +49,10 @@ export const useGame = defineStore('game', () => {
   const me = ref<Profile>()
   const buildingTypes = ref<BuildingType[]>([])
   const vehicleTypes = ref<VehicleType[]>([])
-  const limits = ref({ maxBase: 0, maxPerBuilding: 0 })
+  const vehicleRoles = ref<VehicleRole[]>([])
+  const trainings = ref<Training[]>([])
+  const aao = ref<AaoPreset[]>([])
+  const limits = ref({ maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1 })
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
@@ -174,6 +183,9 @@ export const useGame = defineStore('game', () => {
     me.value = s.me
     buildingTypes.value = s.buildingTypes
     vehicleTypes.value = s.vehicleTypes
+    vehicleRoles.value = s.vehicleRoles
+    trainings.value = s.trainings
+    aao.value = s.aao
     limits.value = s.limits
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
@@ -240,6 +252,12 @@ export const useGame = defineStore('game', () => {
           me.value = { ...me.value, credits: event.data.credits }
         }
         break
+      case 'course.finished':
+        toast(`Lehrgang ${event.data.training} beendet, Teilnehmer: ${event.data.participants}`, 'success')
+        break
+      case 'aao.updated':
+        aao.value = event.data
+        break
       case 'me.updated':
         me.value = event.data
         break
@@ -301,6 +319,13 @@ export const useGame = defineStore('game', () => {
     }
   }
 
+  /** Schließt die Fahrzeugdetails. Aus der Wache heraus geht es dorthin zurück. */
+  function closeVehicle() {
+    if (dialog.value?.kind !== 'vehicle') return
+    const { from } = dialog.value
+    dialog.value = from === undefined ? null : { kind: 'building', id: from }
+  }
+
   function closeTransport() {
     if (dialog.value?.kind !== 'transport') return
     const { missionId } = dialog.value
@@ -324,6 +349,6 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    openTransport, closeTransport, apply,
+    openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
   }
 })

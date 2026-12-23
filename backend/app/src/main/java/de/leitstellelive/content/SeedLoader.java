@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Übernimmt neue Einträge aus seed/ in die Datenbank. Vorhandene Werte bleiben unangetastet, damit ein Update
- * keine im Admin-Bereich geänderten Werte überschreibt. Nur neu hinzugekommene, noch leere Spalten werden befüllt.
+ * keine im Admin-Bereich geänderten Werte überschreibt. Nur neu hinzugekommene, noch leere Spalten und Felder werden befüllt.
  */
 @Component
 @Order(0)
@@ -41,12 +41,20 @@ public class SeedLoader implements ApplicationRunner {
                         + "ON CONFLICT DO NOTHING")
                 .param("key", text(n, "key")).param("label", text(n, "label"))
                 .param("plural", text(n, "labelPlural")).update());
+        each("trainings", n -> db.sql("""
+                        INSERT INTO trainings (key, name, org, duration_minutes, cost, school, description)
+                        VALUES (:key, :name, :org, :minutes, :cost, :school, :description)
+                        ON CONFLICT (key) DO NOTHING""")
+                .param("key", text(n, "key")).param("name", text(n, "name")).param("org", text(n, "org"))
+                .param("minutes", n.get("durationMinutes").asInt()).param("cost", n.get("cost").asLong())
+                .param("school", text(n, "school")).param("description", text(n, "description")).update());
         each("building-types", n -> db.sql("""
                         INSERT INTO building_types (key, name, org, base_cost, base_slots, extensions_json, icon,
                             properties_json)
                         VALUES (:key, :name, :org, :cost, :slots, :extensions::jsonb, :icon,
                             :properties::jsonb)
-                        ON CONFLICT (key) DO NOTHING""")
+                        ON CONFLICT (key) DO UPDATE SET
+                            properties_json = excluded.properties_json || building_types.properties_json""")
                 .param("key", text(n, "key")).param("name", text(n, "name")).param("org", text(n, "org"))
                 .param("cost", n.get("cost").asLong()).param("slots", n.get("baseSlots").asInt())
                 .param("extensions", n.get("extensions").toString()).param("icon", text(n, "icon"))
@@ -57,7 +65,8 @@ public class SeedLoader implements ApplicationRunner {
                             allowed_building_types_json, icon)
                         VALUES (:key, :name, :short, :org, :min, :max, :radio, :trainings::jsonb,
                             :capabilities::jsonb, :speed, :cost, :buildings::jsonb, :icon)
-                        ON CONFLICT (key) DO NOTHING""")
+                        ON CONFLICT (key) DO UPDATE SET required_trainings_json =
+                            coalesce(vehicle_types.required_trainings_json, excluded.required_trainings_json)""")
                 .param("key", text(n, "key")).param("name", text(n, "name")).param("short", text(n, "shortName"))
                 .param("org", text(n, "org")).param("min", n.get("minCrew").asInt())
                 .param("max", n.get("maxCrew").asInt()).param("radio", text(n, "radioCode"))

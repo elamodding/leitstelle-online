@@ -1,0 +1,14 @@
+[
+  {"key": "zugfuehrer", "name": "Zugführer", "org": "fire", "durationMinutes": 120, "cost": 3000, "school": "feuerwehrschule", "description": "Wird gebraucht, um bei größeren Einsätzen mehrere Trupps und Fahrzeuge als Zug zu führen."},
+  {"key": "elw2-fuehrung", "name": "ELW-2-Führung", "org": "fire", "durationMinutes": 150, "cost": 4000, "school": "feuerwehrschule", "description": "Befähigt zur Arbeit im Einsatzleitwagen 2, wenn viele Einheiten gleichzeitig koordiniert werden müssen."},
+  {"key": "gefahrgut", "name": "Gefahrgut", "org": "fire", "durationMinutes": 180, "cost": 3500, "school": "feuerwehrschule", "description": "Ist nötig, um austretende Gefahrstoffe unter Schutzausrüstung zu erkunden und abzudichten."},
+  {"key": "hoehenrettung", "name": "Höhenrettung", "org": "fire", "durationMinutes": 210, "cost": 4500, "school": "feuerwehrschule", "description": "Braucht man, um Menschen aus Höhen und Tiefen mit Seiltechnik zu retten."},
+  {"key": "taucher", "name": "Taucher", "org": "fire", "durationMinutes": 240, "cost": 5000, "school": "feuerwehrschule", "description": "Ist Voraussetzung für Rettungs- und Bergungseinsätze unter Wasser."},
+  {"key": "notarzt", "name": "Notarzt", "org": "ems", "durationMinutes": 180, "cost": 5000, "school": "rettungsschule", "description": "Wird für das Notarzteinsatzfahrzeug und die ärztliche Versorgung schwer erkrankter oder verletzter Menschen gebraucht."},
+  {"key": "notfallsanitaeter", "name": "Notfallsanitäter", "org": "ems", "durationMinutes": 150, "cost": 3500, "school": "rettungsschule", "description": "Befähigt zu erweiterten Maßnahmen bei lebensbedrohlichen Notfällen und zum Dienst im Intensivtransport."},
+  {"key": "orgl", "name": "Organisatorischer Leiter Rettungsdienst", "org": "ems", "durationMinutes": 90, "cost": 3000, "school": "rettungsschule", "description": "Organisiert bei vielen Verletzten die Abschnitte, Kräfte und Abtransporte."},
+  {"key": "intensivtransport", "name": "Intensivtransport", "org": "ems", "durationMinutes": 120, "cost": 4000, "school": "rettungsschule", "description": "Ist nötig, um beatmete und überwachungspflichtige Patienten zwischen Kliniken zu verlegen."},
+  {"key": "diensthund", "name": "Diensthundführer", "org": "police", "durationMinutes": 240, "cost": 4500, "school": "polizeischule", "description": "Braucht man, um mit einem Diensthund nach Personen zu suchen oder Flüchtende zu stellen."},
+  {"key": "einsatzfuehrung", "name": "Einsatzführung", "org": "police", "durationMinutes": 150, "cost": 4000, "school": "polizeischule", "description": "Befähigt zur Führung größerer Polizeilagen aus dem Befehlskraftwagen."},
+  {"key": "verkehrsunfallaufnahme", "name": "Verkehrsunfallaufnahme", "org": "police", "durationMinutes": 60, "cost": 2000, "school": "polizeischule", "description": "Wird gebraucht, um schwere Unfälle gerichtsfest zu vermessen und zu dokumentieren."}
+]

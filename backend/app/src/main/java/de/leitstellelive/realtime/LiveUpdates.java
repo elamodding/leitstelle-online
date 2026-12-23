@@ -1,7 +1,10 @@
 package de.leitstellelive.realtime;
 
+import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.core.GameEvents.AaoChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
 import de.leitstellelive.core.GameEvents.MaintenanceChanged;
 import de.leitstellelive.core.GameEvents.MissionCreated;
@@ -41,15 +44,17 @@ class LiveUpdates {
     private final BuildingService buildings;
     private final RadioService radio;
     private final UserService users;
+    private final AaoService aao;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
-                BuildingService buildings, RadioService radio, UserService users) {
+                BuildingService buildings, RadioService radio, UserService users, AaoService aao) {
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.radio = radio;
         this.users = users;
+        this.aao = aao;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -78,6 +83,17 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(BuildingChanged e) {
         buildings.find(e.buildingId()).ifPresent(b -> send(e.userId(), "building.updated", b));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(CourseFinished e) {
+        send(e.userId(), "course.finished", Map.of("id", e.courseId(), "training", e.training(),
+                "participants", e.participants()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(AaoChanged e) {
+        send(e.userId(), "aao.updated", aao.ofUser(e.userId()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

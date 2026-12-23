@@ -69,6 +69,14 @@
                 "type": "string",
                 "minLength": 1
               }
+            },
+            "personnel": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "classrooms": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
@@ -96,6 +104,42 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "personnel": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "trainings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  }
+                }
+              },
+              "required": [
+                "count",
+                "trainings"
+              ]
+            }
+          },
+          "classrooms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       }

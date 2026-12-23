@@ -1,0 +1,326 @@
+package de.leitstellelive.staff;
+
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.Staff;
+import de.leitstellelive.content.Catalog.TrainingNeed;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.BuildingBuilt;
+import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.VehicleChanged;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.staff.PersonnelRepository.Member;
+import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Einstellen, Entlassen und Einteilen von Personal. Gesperrt wird erst das Gebäude, dann das Fahrzeug. Die Besatzung
+ * eines Fahrzeugs ändert sich nur auf der Wache. Unterwegs gilt, womit es ausgerückt ist.
+ */
+@Service
+@Order(1)
+public class PersonnelService implements ApplicationRunner {
+
+    private final JdbcClient db;
+    private final PersonnelRepository personnel;
+    private final BuildingService buildings;
+    private final VehicleRepository vehicles;
+    private final Catalog catalog;
+    private final EconomyService economy;
+    private final GameSettings settings;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
+
+    PersonnelService(JdbcClient db, PersonnelRepository personnel, BuildingService buildings,
+                     VehicleRepository vehicles, Catalog catalog, EconomyService economy, GameSettings settings,
+                     ApplicationEventPublisher events, TransactionTemplate tx) {
+        this.db = db;
+        this.personnel = personnel;
+        this.buildings = buildings;
+        this.vehicles = vehicles;
+        this.catalog = catalog;
+        this.economy = economy;
+        this.settings = settings;
+        this.events = events;
+        this.tx = tx;
+    }
+
+    /** Wachen aus Versionen ohne Personal erhalten beim ersten Start Grundpersonal und volle Besatzungen. */
+    @Override
+    public void run(ApplicationArguments args) {
+        db.sql("SELECT id FROM buildings WHERE NOT staffed ORDER BY id").query(Long.class).list()
+                .forEach(id -> tx.executeWithoutResult(status -> equip(id)));
+    }
+
+    @EventListener
+    void onBuilt(BuildingBuilt event) {
+        equip(event.buildingId());
+    }
+
+    private void equip(long buildingId) {
+        Building building = buildings.lock(buildingId).orElseThrow();
+        boolean open = db.sql("UPDATE buildings SET staffed = true WHERE id = :id AND NOT staffed")
+                .param("id", buildingId).update() == 1;
+        if (!open) {
+            return;
+        }
+        int crews = 0;
+        for (Vehicle listed : vehicles.ofBuilding(buildingId)) {
+            // Beim Start laufen schon überfällige Jobs. Erst die Sperre schützt den Status, den setCrew mitschreibt.
+            Vehicle vehicle = vehicles.lock(listed.id()).orElseThrow();
+            VehicleType type = catalog.vehicleType(vehicle.typeId());
+            List<String> trainings = new ArrayList<>();
+            type.requiredTrainings().forEach(n -> trainings.addAll(Collections.nCopies(n.count(), n.key())));
+            for (int i = 0; i < type.maxCrew(); i++) {
+                hireOne(building, vehicle.id(), i < trainings.size() ? List.of(trainings.get(i)) : List.of());
+                crews++;
+            }
+            setCrew(vehicle, personnel.ofVehicle(vehicle.id()));
+        }
+        // Das Grundpersonal steckt in den Besatzungen vorhandener Fahrzeuge, aufgefüllt wird nur der Rest.
+        for (Staff staff : catalog.buildingType(building.typeId()).capacity().staff()) {
+            for (int i = 0; i < staff.count(); i++) {
+                if (crews > 0) {
+                    crews--;
+                } else {
+                    hireOne(building, null, staff.trainings());
+                }
+            }
+        }
+        events.publishEvent(new BuildingChanged(building.userId(), buildingId));
+    }
+
+    private void hireOne(Building building, Long vehicleId, List<String> trainings) {
+        personnel.insert(building.userId(), building.id(), vehicleId, settings.randomName(), trainings);
+    }
+
+    public List<Member> ofUser(long userId) {
+        return personnel.ofUser(userId);
+    }
+
+    @Transactional
+    public void hire(long userId, long buildingId, int count) {
+        Building building = lockOwn(userId, buildingId);
+        if (building.personnel() + count > building.personnelCapacity()) {
+            throw ApiException.conflict("Hier ist nur Platz für " + building.personnelCapacity() + " Personen.");
+        }
+        for (int i = 0; i < count; i++) {
+            hireOne(building, null, List.of());
+        }
+        // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+        economy.book(userId, -count * settings.getLong("economy.hireCost"),
+                "Einstellung: " + count + (count == 1 ? " Person, " : " Personen, ") + building.name(),
+                "building", buildingId);
+        buildings.requireFirstVehicleAffordable(userId);
+    }
+
+    /** Das Grundpersonal samt Ausbildungen muss bleiben, sonst könnte ein Spieler ohne Credits festsitzen. */
+    @Transactional
+    public void dismiss(long userId, long buildingId, Set<Long> ids) {
+        Building building = lockOwn(userId, buildingId);
+        List<Member> members = members(buildingId, ids);
+        if (members.stream().anyMatch(Member::inCourse)) {
+            throw ApiException.conflict("Teilnehmer eines Lehrgangs kannst du nicht entlassen.");
+        }
+        List<Staff> basic = catalog.buildingType(building.typeId()).capacity().staff();
+        int minimum = basic.stream().mapToInt(Staff::count).sum();
+        if (building.personnel() - members.size() < minimum) {
+            throw ApiException.conflict("Mindestens " + minimum + " Personen müssen auf dieser Wache bleiben.");
+        }
+        Map<String, Integer> present = countTrainings(personnel.ofBuilding(buildingId));
+        countTrainings(members).forEach((key, leaving) -> {
+            int needed = basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum();
+            if (needed > 0 && present.get(key) - leaving < needed) {
+                throw ApiException.conflict("Auf dieser Wache muss bleiben: " + needed + " "
+                        + catalog.trainingName(key) + ".");
+            }
+        });
+        List<Vehicle> affected = lockAtStation(members);
+        personnel.delete(ids);
+        affected.forEach(v -> refresh(v.id()));
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+    }
+
+    /** Legt die Besatzung fest. Wer nicht in {@code ids} steht, gehört danach nicht mehr zum Fahrzeug. */
+    @Transactional
+    public Vehicle assign(long userId, long vehicleId, Set<Long> ids) {
+        Vehicle vehicle = lockVehicle(userId, vehicleId);
+        if (ids.size() > catalog.vehicleType(vehicle.typeId()).maxCrew()) {
+            throw ApiException.badRequest("So viele Sitzplätze hat dieses Fahrzeug nicht.");
+        }
+        for (Member m : members(vehicle.buildingId(), ids)) {
+            boolean here = Objects.equals(m.vehicleId(), vehicleId);
+            if (!here && (m.vehicleId() != null || m.inCourse())) {
+                throw ApiException.conflict(m.name() + " ist nicht mehr frei.");
+            }
+        }
+        personnel.assign(personnel.ofVehicle(vehicleId).stream().map(Member::id).toList(), null);
+        personnel.assign(ids, vehicleId);
+        return changed(vehicle);
+    }
+
+    /** Füllt die Besatzung mit freien Kräften der Wache auf. */
+    @Transactional
+    public Vehicle autoAssign(long userId, long vehicleId) {
+        Vehicle vehicle = lockVehicle(userId, vehicleId);
+        fill(vehicle);
+        Vehicle after = changed(vehicle);
+        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        if (!type.canRespond(after.crew(), after.trainings())) {
+            throw ApiException.conflict("Auf der Wache fehlen freie Kräfte. Nötig sind mindestens " + type.minCrew()
+                    + type.requiredTrainings().stream()
+                    .map(n -> ", davon " + n.count() + " mit " + catalog.trainingName(n.key()))
+                    .collect(Collectors.joining()) + ".");
+        }
+        return after;
+    }
+
+    /** Besetzt ein gerade gekauftes Fahrzeug, soweit möglich. Das Gebäude ist bereits gesperrt. */
+    public void crewNew(long vehicleId) {
+        fill(vehicles.lock(vehicleId).orElseThrow());
+        refresh(vehicleId);
+    }
+
+    /** Die Besatzung zieht mit um. Teilnehmer von Lehrgängen wechseln die Wache nicht, siehe {@link CourseService}. */
+    public void moveCrew(long vehicleId, Building target) {
+        List<Member> crew = personnel.ofVehicle(vehicleId);
+        if (crew.stream().anyMatch(Member::inCourse)) {
+            throw ApiException.conflict("Ein Teil der Besatzung ist gerade in einem Lehrgang.");
+        }
+        if (target.personnel() + crew.size() > target.personnelCapacity()) {
+            throw ApiException.conflict("Auf " + target.name() + " ist nicht genug Platz für die Besatzung.");
+        }
+        personnel.move(vehicleId, target.id());
+    }
+
+    /** Nimmt ein Fahrzeug außer Dienst (Status 6) oder wieder in Dienst. */
+    @Transactional
+    public Vehicle setOutOfService(long userId, long vehicleId, boolean outOfService) {
+        Vehicle vehicle = lockVehicle(userId, vehicleId);
+        vehicles.setOutOfService(vehicleId, outOfService);
+        return changed(vehicle);
+    }
+
+    /**
+     * Leitet Besatzung und Status aus dem Personal ab. Unterwegs bleibt alles, wie es ist, der nächste Aufruf folgt
+     * dann bei der Rückkehr. Die Fahrzeugsperre sorgt dafür, dass dabei keine Änderung verloren geht.
+     */
+    @Transactional
+    public void refresh(long vehicleId) {
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        if (vehicle.atStation()) {
+            setCrew(vehicle, personnel.ofVehicle(vehicleId));
+        }
+    }
+
+    private void setCrew(Vehicle vehicle, List<Member> assigned) {
+        List<Member> crew = assigned.stream().filter(m -> !m.inCourse()).toList();
+        Map<String, Integer> trainings = countTrainings(crew);
+        boolean ready = !vehicle.outOfService()
+                && catalog.vehicleType(vehicle.typeId()).canRespond(crew.size(), trainings);
+        int status = !vehicle.atStation() ? vehicle.status() : ready ? 2 : 6;
+        if (vehicle.crew() != crew.size() || vehicle.status() != status || !vehicle.trainings().equals(trainings)) {
+            vehicles.setCrew(vehicle.id(), crew.size(), trainings, status);
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+        }
+    }
+
+    /**
+     * Erst die Pflichtausbildungen, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung. Wer wenig Ausbildungen hat, kommt zuerst dran,
+     * damit Spezialisten für andere Fahrzeuge frei bleiben. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
+     * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
+     */
+    private void fill(Vehicle vehicle) {
+        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        List<Member> assigned = personnel.ofVehicle(vehicle.id());
+        List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.inCourse()).toList());
+        personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.inCourse())
+                .sorted(Comparator.comparingInt((Member m) -> m.trainings().size())).forEach(pool::add);
+        List<Member> crew = new ArrayList<>();
+        for (TrainingNeed need : type.requiredTrainings()) {
+            long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
+            crew.addAll(pool.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
+                    .limit(Math.max(0, missing)).toList());
+        }
+        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, type.maxCrew() - crew.size())).toList()
+                .forEach(crew::add);
+        if (crew.size() <= type.maxCrew() && type.canRespond(crew.size(), countTrainings(crew))) {
+            assigned.stream().filter(Member::inCourse).limit(type.maxCrew() - crew.size()).forEach(crew::add);
+            personnel.assign(assigned.stream().map(Member::id).toList(), null);
+            personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
+        }
+    }
+
+    private static Map<String, Integer> countTrainings(List<Member> members) {
+        Map<String, Integer> result = new HashMap<>();
+        members.forEach(m -> m.trainings().forEach(t -> result.merge(t, 1, Integer::sum)));
+        return result;
+    }
+
+    private Vehicle changed(Vehicle vehicle) {
+        refresh(vehicle.id());
+        // Zeigt anderen offenen Ansichten, dass sich die Einteilung geändert hat.
+        events.publishEvent(new BuildingChanged(vehicle.userId(), vehicle.buildingId()));
+        return vehicles.find(vehicle.id()).orElseThrow();
+    }
+
+    /** Sperrt die Fahrzeuge dieser Personen in fester Reihenfolge und verlangt, dass sie auf der Wache stehen. */
+    List<Vehicle> lockAtStation(List<Member> members) {
+        Set<Long> ids = members.stream().map(Member::vehicleId).filter(Objects::nonNull)
+                .collect(Collectors.toCollection(TreeSet::new));
+        List<Vehicle> result = ids.stream().map(id -> vehicles.lock(id).orElseThrow()).toList();
+        result.forEach(PersonnelService::requireAtStation);
+        return result;
+    }
+
+    private Vehicle lockVehicle(long userId, long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        buildings.lock(known.buildingId());
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        requireAtStation(vehicle);
+        return vehicle;
+    }
+
+    private static void requireAtStation(Vehicle vehicle) {
+        if (!vehicle.atStation()) {
+            throw ApiException.conflict(vehicle.callsign() + " ist unterwegs. Das geht nur auf der Wache.");
+        }
+    }
+
+    private Building lockOwn(long userId, long buildingId) {
+        return buildings.lock(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+    }
+
+    private List<Member> members(long buildingId, Set<Long> ids) {
+        List<Member> members = personnel.findAll(ids);
+        if (members.size() != ids.size() || members.stream().anyMatch(m -> m.buildingId() != buildingId)) {
+            throw ApiException.notFound("Mindestens eine Person gehört nicht zu dieser Wache.");
+        }
+        return members;
+    }
+}

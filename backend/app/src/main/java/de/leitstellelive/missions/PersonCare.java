@@ -20,6 +20,7 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,22 +60,26 @@ class PersonCare {
         this.json = json;
     }
 
-    /** Fahrzeugfunktionen im Fuhrpark und ob es Zellen gibt. */
-    record Ability(Set<String> roles, boolean cells) {
+    /** Funktionen und Ausbildungen der einsatzfähigen Fahrzeuge und ob es Zellen gibt. */
+    record Ability(Set<String> roles, Map<String, Integer> trainings, boolean cells) {
     }
 
     Ability ability(long userId) {
-        return new Ability(fleetRoles(userId), hasCells(userId));
+        return new Ability(fleetRoles(userId), trainings(userId), hasCells(userId));
     }
 
     /**
-     * Ein Einsatz entsteht erst, wenn der Spieler jede verlangte Fahrzeugfunktion mindestens einmal hat und
-     * Personen versorgen kann, um die es darin zwingend geht.
+     * Ein Einsatz entsteht erst, wenn der Spieler jede verlangte Fahrzeugfunktion mindestens einmal und genug
+     * ausgebildete Kräfte auf seinen Fahrzeugen hat und Personen versorgen kann, um die es darin zwingend geht.
      */
     boolean canHandle(Ability ability, MissionTemplate template) {
         Set<String> roles = ability.roles();
         for (JsonNode r : json.read(template.requirementsJson(), JsonNode.class)) {
             if ("vehicle".equals(r.path("type").asText()) && !roles.contains(r.path("role").asText())) {
+                return false;
+            }
+            if ("training".equals(r.path("type").asText())
+                    && ability.trainings().getOrDefault(r.path("key").asText(), 0) < r.path("count").asInt()) {
                 return false;
             }
         }
@@ -99,7 +104,7 @@ class PersonCare {
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
                 String department = patients.departments().isEmpty() ? null
                         : patients.departments().get(random.nextInt(patients.departments().size()));
-                persons.insert(userId, missionId, Kind.PATIENT, randomName(), department,
+                persons.insert(userId, missionId, Kind.PATIENT, settings.randomName(), department,
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
                         hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients));
             }
@@ -108,7 +113,7 @@ class PersonCare {
         role = prisoners.roleOr(PRISONER_ROLE);
         if (roles.contains(role) && hasCells(userId)) {
             for (int i = count(prisoners) - count(existing, Kind.PRISONER); i > 0; i--) {
-                persons.insert(userId, missionId, Kind.PRISONER, randomName(), null, false, true, role,
+                persons.insert(userId, missionId, Kind.PRISONER, settings.randomName(), null, false, true, role,
                         treatment(prisoners));
             }
         }
@@ -216,9 +221,20 @@ class PersonCare {
 
     private Set<String> fleetRoles(long userId) {
         Set<String> roles = new HashSet<>();
-        vehicles.ofUser(userId).forEach(v -> catalog.vehicleType(v.typeId()).capabilities().path("roles")
+        staffed(userId).forEach(v -> catalog.vehicleType(v.typeId()).capabilities().path("roles")
                 .forEach(r -> roles.add(r.asText())));
         return roles;
+    }
+
+    private Map<String, Integer> trainings(long userId) {
+        Map<String, Integer> result = new HashMap<>();
+        staffed(userId).forEach(v -> v.trainings().forEach((key, count) -> result.merge(key, count, Integer::sum)));
+        return result;
+    }
+
+    /** Fahrzeuge ohne Besatzung oder außer Dienst (Status 6) können nichts beitragen. */
+    private List<Vehicle> staffed(long userId) {
+        return vehicles.ofUser(userId).stream().filter(v -> v.status() != 6).toList();
     }
 
     private boolean hasCells(long userId) {
@@ -241,13 +257,5 @@ class PersonCare {
 
     private static long treatment(PersonGroup group) {
         return Math.round(1000 * group.treatmentSeconds() * ThreadLocalRandom.current().nextDouble(0.7, 1.3));
-    }
-
-    private String randomName() {
-        return pick(settings.getStrings("texts.firstNames")) + " " + pick(settings.getStrings("texts.lastNames"));
-    }
-
-    private static String pick(List<String> list) {
-        return list.get(ThreadLocalRandom.current().nextInt(list.size()));
     }
 }

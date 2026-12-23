@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.VehicleType;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Eine Art von Einsatzanforderung. Neue Anforderungsarten entstehen als weitere Spring-Komponente mit
@@ -10,8 +11,12 @@ import java.util.List;
  */
 public interface RequirementRule {
 
-    /** Fahrzeug mit seiner Besatzung, das für die Auswertung zählt. */
-    record Unit(VehicleType type, int crew) {
+    /**
+     * Fahrzeug mit seiner Besatzung, das für die Auswertung zählt.
+     *
+     * @param trainings wie viele Personen der Besatzung welche Ausbildung haben
+     */
+    record Unit(VehicleType type, int crew, Map<String, Integer> trainings) {
     }
 
     /** Ergebnis: {@code category} ist die Überschrift in der Oberfläche, z. B. „Fahrzeuge“. */

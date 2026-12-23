@@ -3,15 +3,20 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
+import { notReadyReason, requiredText } from '@/lib/staff'
 import type { BuildingExtension, Vehicle, VehicleType } from '@/lib/types'
+import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
+import CourseSection from './CourseSection.vue'
 import FmsBadge from './FmsBadge.vue'
+import StaffSection from './StaffSection.vue'
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
-const editing = ref<{ id: number; callsign: string }>()
+const { members, loaded, reload } = useStaff()
+const staff = computed(() => members.value.filter((m) => m.buildingId === props.id))
 
 const building = computed(() => game.buildings.get(props.id))
 const vehicles = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.id))
@@ -29,6 +34,10 @@ async function buy(type: VehicleType) {
 }
 
 const extensions = computed(() => game.buildingType.get(building.value?.typeId ?? 0)?.extensions ?? [])
+const benefit = (e: BuildingExtension) => [
+  e.slots && `+${e.slots} Stellplätze`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
+  e.personnel && `+${e.personnel} Personal`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
+].filter(Boolean).join(', ')
 const built = (extension: BuildingExtension) => building.value?.extensions.includes(extension.key) ?? false
 
 async function extend(extension: BuildingExtension) {
@@ -38,14 +47,13 @@ async function extend(extension: BuildingExtension) {
   busy.value = false
 }
 
-async function rename(vehicle: Vehicle) {
-  const callsign = editing.value?.callsign.trim()
-  if (callsign && callsign !== vehicle.callsign) {
-    const renamed = await game.attempt(() => api.renameVehicle(vehicle.id, callsign))
-    if (!renamed) return
-    game.apply({ type: 'vehicle.status', at: '', data: renamed })
-  }
-  editing.value = undefined
+const reason = (vehicle: Vehicle) => notReadyReason(vehicle, game.vehicleType.get(vehicle.typeId), game.trainings)
+
+async function fill(vehicle: Vehicle) {
+  busy.value = true
+  const result = await game.attempt(() => api.autoCrew(vehicle.id))
+  if (result) game.apply({ type: 'vehicle.status', at: '', data: result })
+  busy.value = false
 }
 </script>
 
@@ -55,29 +63,7 @@ async function rename(vehicle: Vehicle) {
       <h3>{{ building.beds ? 'Betten' : 'Zellen' }} <span class="muted">{{ building.occupied }} von {{ building.beds || building.cells }} belegt</span></h3>
       <p v-if="building.departments.length" class="text">Fachabteilungen: {{ building.departments.join(', ') }}</p>
     </template>
-    <template v-if="extensions.length">
-      <h3>Erweiterungen <span class="muted">Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits</span></h3>
-      <table class="table">
-        <thead><tr><th>Erweiterung</th><th class="num">Betten</th><th class="num">Zellen</th><th class="num">Preis</th><th /></tr></thead>
-        <tbody>
-          <tr v-for="extension in extensions" :key="extension.key">
-            <td>{{ extension.name }}</td>
-            <td class="num">{{ extension.beds ? `+${extension.beds}` : '–' }}</td>
-            <td class="num">{{ extension.cells ? `+${extension.cells}` : '–' }}</td>
-            <td class="num">{{ formatNumber(extension.cost) }}</td>
-            <td class="num">
-              <span v-if="built(extension)" class="muted">✓ gebaut</span>
-              <button
-                v-else class="btn btn-small btn-primary" :disabled="busy || (game.me?.credits ?? 0) < extension.cost"
-                :aria-label="`${extension.name} bauen`" @click="extend(extension)"
-              >
-                Bauen
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </template>
+    <CourseSection v-if="building.classrooms" :school="building" :members="members" :loaded="loaded" @changed="reload" />
 
     <template v-if="building.slots">
     <h3>Fahrzeuge <span class="muted">{{ vehicles.length }} von {{ building.slots }} Stellplätzen belegt</span></h3>
@@ -86,19 +72,12 @@ async function rename(vehicle: Vehicle) {
       <tbody>
         <tr v-for="vehicle in vehicles" :key="vehicle.id">
           <td><FmsBadge :status="vehicle.status" /></td>
-          <td>
-            <form v-if="editing?.id === vehicle.id" @submit.prevent="rename(vehicle)">
-              <input v-model="editing.callsign" class="input" maxlength="60" aria-label="Funkrufname" @keydown.esc.prevent.stop="editing = undefined" />
-            </form>
-            <template v-else>{{ vehicle.callsign }}</template>
-          </td>
+          <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small></td>
           <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</td>
           <td class="num">{{ vehicle.crew }}</td>
           <td class="num">
-            <button v-if="editing?.id === vehicle.id" class="btn btn-small" @click="rename(vehicle)">Speichern</button>
-            <button v-else class="btn btn-small" @click="editing = { id: vehicle.id, callsign: vehicle.callsign }">
-              Umbenennen
-            </button>
+            <button v-if="vehicle.status === 6 && !vehicle.outOfService" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
+            <button class="btn btn-small" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id, from: id }">Details</button>
           </td>
         </tr>
       </tbody>
@@ -111,7 +90,7 @@ async function rename(vehicle: Vehicle) {
       <thead><tr><th>Typ</th><th class="num">Besatzung</th><th class="num">Wasser</th><th class="num">Preis</th><th /></tr></thead>
       <tbody>
         <tr v-for="type in offers" :key="type.id">
-          <td><strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span></td>
+          <td><strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span><small v-if="type.requiredTrainings.length" class="reason">Ausbildung nötig: {{ requiredText(type, game.trainings) }}</small></td>
           <td class="num">{{ type.minCrew }}–{{ type.maxCrew }}</td>
           <td class="num">{{ type.capabilities.water ? `${formatNumber(Number(type.capabilities.water))} l` : '–' }}</td>
           <td class="num">{{ formatNumber(type.cost) }}</td>
@@ -127,6 +106,30 @@ async function rename(vehicle: Vehicle) {
       </tbody>
     </table>
     </template>
+    <StaffSection v-if="building.personnelCapacity" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
+
+    <template v-if="extensions.length">
+      <h3>Erweiterungen <span class="muted">Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits</span></h3>
+      <table class="table">
+        <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Preis</th><th /></tr></thead>
+        <tbody>
+          <tr v-for="extension in extensions" :key="extension.key">
+            <td>{{ extension.name }}</td>
+            <td>{{ benefit(extension) }}</td>
+            <td class="num">{{ formatNumber(extension.cost) }}</td>
+            <td class="num">
+              <span v-if="built(extension)" class="muted">✓ gebaut</span>
+              <button
+                v-else class="btn btn-small btn-primary" :disabled="busy || (game.me?.credits ?? 0) < extension.cost"
+                :aria-label="`${extension.name} bauen`" @click="extend(extension)"
+              >
+                Bauen
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
   </BaseDialog>
 </template>
 
@@ -134,5 +137,6 @@ async function rename(vehicle: Vehicle) {
 h3 { padding: 14px 10px 8px; font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .text { padding: 0 10px 8px; }
+.reason { display: block; color: var(--fms-3); }
 .note { padding: 0 10px 8px; color: var(--fms-3); }
 </style>

@@ -25,11 +25,12 @@ watch(() => game.me?.credits ?? 0, (target) => {
 <template>
   <header class="topbar">
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
-    <PlaceSearch />
+    <PlaceSearch class="search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <div class="right">
+      <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
       <button class="credits" title="Kontoauszug öffnen" @click="game.dialog = { kind: 'account' }">
-        <strong>{{ formatNumber(shown) }}</strong> Credits
+        <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
       <span class="name">{{ game.me?.name }}</span>
       <button class="btn" @click="game.logout">Abmelden</button>
@@ -46,5 +47,6 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .credits:hover { background: var(--surface-3); }
 .credits strong { font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
 .offline { color: var(--fms-3); }
-@media (max-width: 700px) { .name { display: none; } .topbar { gap: 8px; } .wordmark { font-size: 16px; } }
+@media (max-width: 700px) { .name, .unit { display: none; } .topbar { gap: 8px; } .right { gap: 6px; } .right .btn { padding: 5px 7px; } .wordmark { font-size: 16px; } }
+@media (max-width: 520px) { .topbar { flex-wrap: wrap; height: auto; padding: 6px 12px; } .search { order: 1; flex: 1 0 100%; width: 100%; } }
 </style>

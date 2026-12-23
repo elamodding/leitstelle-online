@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { notReadyReason } from '@/lib/staff'
 import type { Building, Org } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
@@ -10,12 +11,14 @@ import OrgIcon from './OrgIcon.vue'
 const game = useGame()
 const search = ref('')
 /** Eingeschaltete Filter. Leer = alle anzeigen. */
-const orgs = ref(new Set<Org>())
-const TABS: { org: Org; label: string }[] = [
-  { org: 'fire', label: 'Feuerwehr' },
-  { org: 'ems', label: 'Rettung' },
-  { org: 'police', label: 'Polizei' },
-  { org: 'thw', label: 'Katastrophenschutz' },
+type Filter = Org | 'school'
+const filters = ref(new Set<Filter>())
+const TABS: { key: Filter; label: string }[] = [
+  { key: 'fire', label: 'Feuerwehr' },
+  { key: 'ems', label: 'Rettung' },
+  { key: 'police', label: 'Polizei' },
+  { key: 'thw', label: 'Katastrophenschutz' },
+  { key: 'school', label: 'Schulen' },
 ]
 const collapsed = ref(new Set<number>())
 
@@ -24,7 +27,7 @@ const stations = computed(() => {
   const text = search.value.trim().toLowerCase()
   const vehicles = [...game.vehicles.values()]
   return [...game.buildings.values()]
-    .filter((b) => !orgs.value.size || orgs.value.has(orgOf(b)))
+    .filter((b) => !filters.value.size || filters.value.has(orgOf(b)) || (filters.value.has('school') && b.classrooms > 0))
     .filter((b) => `${b.name} ${b.place}`.toLowerCase().includes(text))
     .map((building) => ({ building, vehicles: vehicles.filter((v) => v.buildingId === building.id) }))
 })
@@ -33,8 +36,8 @@ function toggle(id: number) {
   if (!collapsed.value.delete(id)) collapsed.value.add(id)
 }
 
-function toggleOrg(org: Org) {
-  if (!orgs.value.delete(org)) orgs.value.add(org)
+function toggleFilter(key: Filter) {
+  if (!filters.value.delete(key)) filters.value.add(key)
 }
 </script>
 
@@ -45,9 +48,9 @@ function toggleOrg(org: Org) {
       <input v-model="search" class="input find" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" />
     </template>
     <template #toolbar>
-      <div class="filter" role="group" aria-label="Wachen nach Organisation">
-        <button v-for="{ org, label } in TABS" :key="org" class="btn btn-small" :class="{ on: orgs.has(org) }" :aria-pressed="orgs.has(org)" @click="toggleOrg(org)">{{ label }}</button>
-        <button class="btn btn-small all" :disabled="!orgs.size" @click="orgs.clear()">Alle anzeigen</button>
+      <div class="filter" role="group" aria-label="Wachen filtern">
+        <button v-for="{ key, label } in TABS" :key="key" class="btn btn-small" :class="{ on: filters.has(key) }" :aria-pressed="filters.has(key)" @click="toggleFilter(key)">{{ label }}</button>
+        <button class="btn btn-small all" :disabled="!filters.size" @click="filters.clear()">Alle anzeigen</button>
       </div>
     </template>
     <section v-for="{ building, vehicles } in stations" :key="building.id">
@@ -56,6 +59,8 @@ function toggleOrg(org: Org) {
           <OrgIcon :org="orgOf(building)" :size="14" />
           {{ building.name }} <span class="muted">
             <template v-if="building.slots">{{ vehicles.length }}/{{ building.slots }}</template>
+            <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>
+            <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
             <template v-if="building.beds"> Betten {{ building.occupied }}/{{ building.beds }}</template>
             <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>
           </span>
@@ -67,6 +72,8 @@ function toggleOrg(org: Org) {
           <FmsBadge :status="vehicle.status" />
           <button class="link" title="Auf der Karte zeigen" @click="game.locate(vehicle)">{{ vehicle.callsign }}</button>
           <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
+          <button class="btn btn-small more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
+          <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, game.vehicleType.get(vehicle.typeId), game.trainings) }}</small>
         </li>
         <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
       </ul>
@@ -86,5 +93,7 @@ function toggleOrg(org: Org) {
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
 .name .muted { font-weight: 400; }
 ul { margin: 0; padding: 4px 8px 8px 20px; list-style: none; }
-li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.more { margin-left: auto; }
+.reason { flex-basis: 100%; padding-left: 28px; color: var(--fms-3); }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
 </style>

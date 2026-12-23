@@ -28,6 +28,16 @@ public final class GameEvents {
     public record BuildingChanged(long userId, long buildingId) {
     }
 
+    /** Neues Gebäude, noch in derselben Transaktion. */
+    public record BuildingBuilt(long userId, long buildingId) {
+    }
+
+    public record CourseFinished(long userId, long courseId, String training, int participants) {
+    }
+
+    public record AaoChanged(long userId) {
+    }
+
     /** Status, Route oder Stammdaten eines Fahrzeugs haben sich geändert. */
     public record VehicleChanged(long userId, long vehicleId) {
     }

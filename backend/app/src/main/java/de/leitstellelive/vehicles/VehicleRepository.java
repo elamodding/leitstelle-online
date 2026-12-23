@@ -2,6 +2,7 @@ package de.leitstellelive.vehicles;
 
 import static de.leitstellelive.core.Sql.ts;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.routing.LatLon;
@@ -11,6 +12,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,10 +24,14 @@ public class VehicleRepository {
     /**
      * Fahrzeugzustand. Während einer Fahrt sind {@code route}, {@code departAt} und {@code arriveAt} gesetzt,
      * {@code lat/lon} enthält dann den letzten festen Standort.
+     *
+     * @param crew         einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge
+     * @param trainings    wie viele Personen der Besatzung welche Ausbildung haben
+     * @param outOfService vom Spieler außer Dienst genommen
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
-                          long version) {
+                          long version, Map<String, Integer> trainings, boolean outOfService) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -37,6 +43,11 @@ public class VehicleRepository {
             return missionId != null && (status == 4 || status == 5);
         }
 
+        /** Auf der Wache, einsatzbereit oder nicht. Nur dann darf sich die Besatzung ändern. */
+        public boolean atStation() {
+            return status == 2 || status == 6;
+        }
+
         /** Status 1 oder 2 und keinem Einsatz zugeordnet. */
         public boolean isAvailable() {
             return (status == 1 || status == 2) && missionId == null;
@@ -45,9 +56,13 @@ public class VehicleRepository {
 
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
-                   depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version
+                   depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
+                   crew_trainings_json, out_of_service
             FROM vehicles
             """;
+
+    private static final TypeReference<Map<String, Integer>> COUNTS = new TypeReference<>() {
+    };
 
     private final JdbcClient db;
     private final Json json;
@@ -59,6 +74,17 @@ public class VehicleRepository {
 
     public Optional<Vehicle> find(long id) {
         return db.sql(SELECT + "WHERE id = :id").param("id", id).query(this::map).optional();
+    }
+
+    /** Sperrt die Fahrzeugzeile bis zum Ende der Transaktion und liest danach den aktuellen Stand. */
+    public Optional<Vehicle> lock(long id) {
+        db.sql("SELECT id FROM vehicles WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();
+        return find(id);
+    }
+
+    public List<Vehicle> ofBuilding(long buildingId) {
+        return db.sql(SELECT + "WHERE building_id = :building ORDER BY id").param("building", buildingId)
+                .query(this::map).list();
     }
 
     public List<Vehicle> findAll(Collection<Long> ids) {
@@ -82,13 +108,13 @@ public class VehicleRepository {
                 .param("mission", missionId).query(this::map).list();
     }
 
-    public long insert(long userId, long buildingId, long typeId, String callsign, int crew, LatLon position) {
+    public long insert(long userId, long buildingId, long typeId, String callsign, LatLon position) {
         return db.sql("""
                         INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, geom)
-                        VALUES (:user, :building, :type, :callsign, :crew,
+                        VALUES (:user, :building, :type, :callsign, 0,
                                 ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) RETURNING id""")
                 .param("user", userId).param("building", buildingId).param("type", typeId)
-                .param("callsign", callsign).param("crew", crew)
+                .param("callsign", callsign)
                 .param("lat", position.lat()).param("lon", position.lon()).query(Long.class).single();
     }
 
@@ -119,6 +145,24 @@ public class VehicleRepository {
         }
     }
 
+    /** Nur unter der Zeilensperre aus {@link #lock} aufrufen. */
+    public void setCrew(long id, int crew, Map<String, Integer> trainings, int status) {
+        db.sql("UPDATE vehicles SET crew = :crew, crew_trainings_json = :trainings::jsonb, status = :status, "
+                        + "version = version + 1 WHERE id = :id")
+                .param("crew", crew).param("trainings", json.write(trainings)).param("status", status)
+                .param("id", id).update();
+    }
+
+    public void setOutOfService(long id, boolean outOfService) {
+        db.sql("UPDATE vehicles SET out_of_service = :out, version = version + 1 WHERE id = :id")
+                .param("out", outOfService).param("id", id).update();
+    }
+
+    public void setBuilding(long id, long buildingId) {
+        db.sql("UPDATE vehicles SET building_id = :building, version = version + 1 WHERE id = :id")
+                .param("building", buildingId).param("id", id).update();
+    }
+
     public boolean rename(long id, long userId, String callsign) {
         return db.sql("UPDATE vehicles SET callsign = :callsign, version = version + 1 "
                         + "WHERE id = :id AND user_id = :user")
@@ -130,6 +174,7 @@ public class VehicleRepository {
                 rs.getString("callsign"), rs.getInt("crew"), rs.getInt("status"),
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
                 Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
-                rs.getLong("version"));
+                rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
+                rs.getBoolean("out_of_service"));
     }
 }

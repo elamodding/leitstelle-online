@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.4.0
+
+Phase 4: Personal, Lehrgänge und Alarm- und Ausrückeordnung (AAO). Stand 2026-12-23.
+
+### Für Spieler
+
+- Jede Wache hat Personal. Beim Bau ist Grundpersonal im Preis enthalten; weitere Kräfte stellst du ein
+  (300 Credits je Person, bis zur Höchstzahl der Wache), entlassen kannst du bis zur Zahl und
+  den Ausbildungen des Grundpersonals
+- Fahrzeuge haben eine Besatzung aus dem Personal ihrer Wache. Sie ändert sich nur, solange das Fahrzeug auf
+  der Wache steht
+- Status 6: Ein Fahrzeug mit zu kleiner Besatzung, fehlender Pflichtausbildung oder „außer Dienst“ kann nicht
+  alarmiert werden
+- Neue Gebäude: Feuerwehrschule, Rettungsdienstschule und Polizeischule (zusätzliche Lehrsäle als Erweiterung)
+- Zwölf Lehrgänge, die in Echtzeit laufen. Teilnehmer fehlen bis zum Ende auf ihrem Fahrzeug
+- Neun neue Fahrzeuge: ELW 2, GW Gefahrgut, GW Höhenrettung, GW Taucher, RW, ITW, KdoW OrgL,
+  Diensthundewagen und Befehlskraftwagen
+- Das NEF braucht jetzt eine Person mit der Ausbildung Notarzt. Ein Notarztstandort bringt eine im
+  Grundpersonal mit, weitere bildet die Rettungsdienstschule aus
+- 16 weitere Einsatzvorlagen (insgesamt 60); manche verlangen ausgebildete Kräfte
+- Fahrzeuge lassen sich auf eine andere eigene Wache verlegen; sie fahren mit ihrer Besatzung über die Straße
+  dorthin
+- Einsatzhistorie je Fahrzeug
+- AAO-Vorlagen mit Fahrzeugfunktionen oder -typen, Farbe, Reihenfolge und Taste 1 bis 9. Im Einsatzfenster
+  wählen sie die nach Fahrzeit nächsten freien Fahrzeuge aus
+- Oberfläche: Personal, Besatzung und Lehrgänge in den Wachendetails, Fahrzeugdetails, AAO-Editor in der
+  Kopfzeile, Filter „Schulen“
+- Noch nicht enthalten: laufende Kosten für Personal
+
+### Für Betreiber
+
+- Die Datenbankmigration V5 läuft automatisch
+- Vorhandene Wachen erhalten beim ersten Start Grundpersonal und ihre Fahrzeuge volle Besatzungen samt
+  Pflichtausbildungen. Niemand muss etwas tun
+- Lehrgänge, Gebäude, Fahrzeuge, Vorlagen und die Einstellungen `economy.hireCost` und
+  `trainings.durationFactor` werden beim Start ergänzt. Neue Felder vorhandener Gebäude- und Fahrzeugtypen
+  werden nachgefüllt, geänderte Werte bleiben
+
 ## 0.3.0
 
 Phase 3: Rettungsdienst und Polizei. Stand 2026-12-22.
