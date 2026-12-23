@@ -613,7 +613,7 @@ download_osm() { # DATEI VON BIS
     expected=$(curl -fsSL --retry 5 "$OSM_URL.md5" | awk '{print $1}')
     [[ $expected =~ ^[0-9a-f]{32}$ ]] || die "Prüfsumme nicht abrufbar: $OSM_URL.md5"
     with_progress "$2" "$3" - "OSM-Daten werden geladen" \
-      curl -fsSL --retry 5 --retry-delay 10 -C - -o "$target" "$OSM_URL" ||
+      curl -fsSL --retry 5 --retry-delay 10 --speed-limit 1000 --speed-time 60 -C - -o "$target" "$OSM_URL" ||
       die "Download fehlgeschlagen: $OSM_URL. Beim nächsten Start wird er fortgesetzt."
     info "Prüfe den Download ..."
     actual=$(md5sum "$target" | cut -d' ' -f1)
@@ -644,10 +644,15 @@ restore_routing() {
   clear_route_cache
 }
 
+show_import_error() {
+  { grep -E 'Exception|Error|Caused by' "$IMPORT_LOG" || tail -n 5 "$IMPORT_LOG"; } | tail -n 5 | cut -c1-300 | sed 's/^/  /' || true
+}
+
+# Ohne ExitOnOutOfMemoryError kann GraphHopper bei Speichermangel endlos auf einen beendeten Thread warten.
 run_routing_app() { # GB ARGUMENTE...
   local heap=$1
   shift
-  (cd / && exec runuser -u leitstelle -- java "-Xmx${heap}g" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
+  (cd / && exec runuser -u leitstelle -- java "-Xmx${heap}g" -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
     -jar "$OPT/current/app/leitstelle-live-routing.jar" "$@")
 }
 
@@ -673,7 +678,7 @@ setup_routing() {
   install -d -m 750 -o leitstelle -g leitstelle "$fresh"
   : > "$IMPORT_LOG"
   with_progress 20 88 "$IMPORT_LOG" "Import startet" run_routing_app "$heap" --import "$pbf" "$fresh/graph" "$fresh/geodata.tsv.gz" || {
-    tail -n 15 "$IMPORT_LOG" | cut -c1-300 | sed 's/^/  /'
+    show_import_error
     die "Der Import ist fehlgeschlagen. Häufigste Ursache ist zu wenig Arbeitsspeicher (siehe INSTALL.md). Einzelheiten: $IMPORT_LOG"
   }
   with_progress 88 95 - "Orte und Adressen werden in die Datenbank übernommen" \
@@ -729,7 +734,7 @@ load_geodata() {
   chown leitstelle: "$pbf" || return 1
   : > "$IMPORT_LOG"
   with_progress 40 85 "$IMPORT_LOG" "Import startet" run_routing_app 2 --geodata "$pbf" "$geodata" || {
-    tail -n 15 "$IMPORT_LOG" | cut -c1-300 | sed 's/^/  /'
+    show_import_error
     return 1
   }
   with_progress 85 100 - "Orte und Adressen werden in die Datenbank übernommen" \

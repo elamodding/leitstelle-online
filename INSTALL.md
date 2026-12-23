@@ -76,7 +76,7 @@ passiert und wie lange der Vorgang schon läuft:
 ```
 
 Solange sich das Zeichen am Anfang dreht, läuft der Installer. Der Import meldet sich alle drei Sekunden. Bleibt er
-länger als 90 Sekunden still, steht dort „KEINE RÜCKMELDUNG“: Meist ist dann der Arbeitsspeicher zu knapp. Die Prozentzahl
+länger als 90 Sekunden still, steht dort „KEINE RÜCKMELDUNG“. Geht ihm der Arbeitsspeicher aus, bricht er mit einer Fehlermeldung ab. Die Prozentzahl
 ist eine Schätzung und wächst nicht gleichmäßig. Ohne Terminal kommt stattdessen alle fünf Minuten eine Zeile.
 
 ## Optionen
