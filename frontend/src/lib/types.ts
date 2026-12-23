@@ -198,6 +198,8 @@ export interface Vehicle {
   outOfService: boolean
   status: number
   missionId?: number
+  /** Folgeeinsatz, zu dem es fährt, sobald es frei wird. */
+  nextMissionId?: number
   route?: Route
   departAt?: string
   arriveAt?: string

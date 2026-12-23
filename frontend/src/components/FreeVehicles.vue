@@ -20,6 +20,8 @@ const props = defineProps<{
   /** Abfrage der Fahrzeiten gescheitert. Dann ist nichts über die Erreichbarkeit bekannt. */
   failed: boolean
 }>()
+/** Gebundene Fahrzeuge verlassen ihren Einsatz sofort, statt ihn erst zu beenden. */
+const immediate = defineModel<boolean>('immediate', { required: true })
 const emit = defineEmits<{ toggle: [vehicle: Vehicle] }>()
 const game = useGame()
 const tab = ref('all')
@@ -87,9 +89,11 @@ async function toggleFilter() {
       {{ item.label }} <span :class="{ zero: !item.vehicles.length }">{{ item.vehicles.length }}</span>
     </button>
   </div>
-  <p v-if="tab === BUSY_TAB" class="hint">
-    Diese Fahrzeuge sind in anderen Einsätzen gebunden. Beim Alarmieren verlassen sie diese sofort.
-  </p>
+  <div v-if="tab === BUSY_TAB" class="hint">
+    <p v-if="immediate">Diese Fahrzeuge verlassen ihren jetzigen Einsatz sofort. Dort fehlen sie dann.</p>
+    <p v-else>Diese Fahrzeuge beenden erst ihren jetzigen Einsatz und fahren dann direkt hierher.</p>
+    <label><input v-model="immediate" type="checkbox" /> Sofort abziehen</label>
+  </div>
   <div class="scroll">
     <table class="table">
       <thead>
@@ -125,6 +129,7 @@ async function toggleFilter() {
             <small v-if="trained(vehicle)" class="muted">{{ trained(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
+              <template v-if="vehicle.nextMissionId">, danach {{ game.missions.get(vehicle.nextMissionId)?.keyword ?? 'weiterer Einsatz' }}</template>
             </small>
           </td>
           <td class="time">

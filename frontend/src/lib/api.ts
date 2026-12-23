@@ -115,11 +115,15 @@ export const api = {
   deleteAao: (id: number) => request<AaoPreset[]>('DELETE', `/api/v1/aao/${id}`),
   orderAao: (ids: number[]) => request<AaoPreset[]>('PUT', '/api/v1/aao/order', { ids }),
   renameVehicle: (id: number, callsign: string) => request<Vehicle>('PATCH', `/api/v1/vehicles/${id}`, { callsign }),
-  /** `redirect` erlaubt auch Fahrzeuge, die gerade in einem anderen eigenen Einsatz gebunden sind. */
-  alarm: (missionId: number, vehicleIds: number[], redirect = false) =>
-    request<{ alarmed: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, {
+  /**
+   * `busy` regelt Fahrzeuge, die gerade in einem anderen eigenen Einsatz gebunden sind: Mit `followUp` kommen sie
+   * danach, mit `redirect` verlassen sie ihn sofort.
+   */
+  alarm: (missionId: number, vehicleIds: number[], busy?: 'followUp' | 'redirect') =>
+    request<{ alarmed: number[]; queued: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, {
       vehicleIds,
-      redirect,
+      redirect: busy === 'redirect',
+      followUp: busy === 'followUp',
     }),
   /** `toChat`: auch im Verbundschat posten. */
   report: (missionId: number, text: string, toChat = false) =>

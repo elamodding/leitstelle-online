@@ -7,13 +7,14 @@ import type { Vehicle } from '@/lib/types'
 import FmsBadge from './FmsBadge.vue'
 import SortHeader from './SortHeader.vue'
 
-/** Fahrzeuge vor Ort oder auf Anfahrt. `dismissable`: Der Spieler darf auch fremde entlassen. */
-const props = defineProps<{ vehicles: Vehicle[]; enroute?: boolean; busy: boolean; dismissable?: boolean }>()
+/** Fahrzeuge vor Ort, auf Anfahrt oder weiteralarmiert (`queued`). `dismissable`: Der Spieler darf auch fremde entlassen. */
+const props = defineProps<{ vehicles: Vehicle[]; enroute?: boolean; queued?: boolean; busy: boolean; dismissable?: boolean }>()
 const emit = defineEmits<{ recall: [vehicles: Vehicle[]] }>()
 const game = useGame()
 
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? '–'
 const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.memberName(v.userId))
+const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer Einsatz'
 const arrival = (v: Vehicle) => new Date(v.arriveAt ?? 0).getTime()
 const { sorted, sortBy, ariaSort } = useSorting(
   computed(() => props.vehicles),
@@ -39,12 +40,14 @@ const { sorted, sortBy, ariaSort } = useSorting(
       <tbody>
         <tr v-for="vehicle in sorted" :key="vehicle.id">
           <td><FmsBadge :status="vehicle.status" /></td>
-          <td>{{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }})</span></td>
+          <td>{{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }})</span>
+            <small v-if="queued" class="muted">kommt nach: {{ keyword(vehicle.missionId) }}</small>
+            <small v-else-if="vehicle.nextMissionId" class="muted">danach: {{ keyword(vehicle.nextMissionId) }}</small></td>
           <td v-if="enroute" class="num" data-label="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</td>
           <td>{{ station(vehicle) }}</td>
           <td class="num" data-label="Kräfte">{{ vehicle.crew }}</td>
           <td>{{ owner(vehicle) }}</td>
-          <td><button v-if="game.isMine(vehicle)" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">Rückalarmieren</button>
+          <td><button v-if="game.isMine(vehicle)" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
             <button v-else-if="dismissable" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button></td>
         </tr>
       </tbody>
@@ -54,4 +57,5 @@ const { sorted, sortBy, ariaSort } = useSorting(
 
 <style scoped>
 .scroll { max-height: 34vh; overflow: auto; }
+small { display: block; }
 </style>

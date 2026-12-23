@@ -1,6 +1,6 @@
 # REST-API
 
-Stand: Version 0.9.2.
+Stand: Version 0.9.3.
 
 Alle Spiel-Endpunkte liegen unter `/api/v1` und verwenden JSON. Änderungen an Daten erfolgen nur über REST,
 Benachrichtigungen kommen über den [WebSocket](websocket.md). Felder ohne Wert (`null`) fehlen in den
@@ -74,7 +74,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.9.2", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.9.3", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -84,7 +84,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.2", "registrationOpen": true, "maintenance": false }
+{ "version": "0.9.3", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -287,7 +287,8 @@ Fahrzeug:
 Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` ist dann der letzte feste
 Standort. `crew` ist die einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, `trainings` zählt, wie
 viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, weniger
-als `minCrew` Personen oder eine Pflichtausbildung aus `requiredTrainings` fehlt.
+als `minCrew` Personen oder eine Pflichtausbildung aus `requiredTrainings` fehlt. `nextMissionId` ist gesetzt,
+wenn das Fahrzeug weiteralarmiert ist: Zu diesem Einsatz fährt es, sobald es frei wird.
 
 Einsatz:
 
@@ -632,22 +633,29 @@ Alarmiert 1 bis 50 eigene Fahrzeuge zu einem eigenen Einsatz, einem freigegebene
 des Verbunds. Dasselbe Zugriffsrecht gilt für `recall`, `reports` und `travel-times`. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
 
 ```json
-{ "vehicleIds": [11, 12], "redirect": false }
+{ "vehicleIds": [11, 12, 13], "redirect": false, "followUp": true }
 ```
 
-`redirect` ist optional (Vorgabe `false`). Mit `true` sind zusätzlich Fahrzeuge alarmierbar, die bei einem
-anderen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4, nicht mit Sprechwunsch). Sie verlassen diesen Einsatz sofort;
-reichen die verbliebenen Kräfte dort nicht mehr, ruht die Abarbeitung.
+`followUp` und `redirect` sind optional (Vorgabe `false`) und schließen sich aus. Beide machen zusätzlich Fahrzeuge
+alarmierbar, die bei einem anderen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4, nicht mit Sprechwunsch):
 
-Antwort: alarmierte und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
+- `followUp` (Weiteralarmieren): Das Fahrzeug bleibt bis zum Ende im bisherigen Einsatz, zählt dort weiter und fährt
+  von dort direkt hierher, auch nach einer vorzeitigen Entlassung oder einem Transport. Bis dahin steht dieser Einsatz
+  in seinem Feld `nextMissionId`, und es zählt hier in `withEnroute`. Jedes Fahrzeug hat höchstens einen Folgeeinsatz,
+  der letzte gilt. Endet er vorher, fährt es zur Wache.
+- `redirect` (Umleiten): Das Fahrzeug verlässt den bisherigen Einsatz sofort. Reichen die verbliebenen Kräfte dort
+  nicht mehr, ruht die Abarbeitung.
+
+Antwort: alarmierte, weiteralarmierte (`queued`) und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
 
 ```json
-{ "alarmed": [11], "rejected": [12] }
+{ "alarmed": [11], "queued": [13], "rejected": [12] }
 ```
 
 ### POST /api/v1/missions/{id}/recall
 
 Ruft eigene Fahrzeuge zurück, auf Anfahrt oder vor Ort, auch mit Sprechwunsch; die Person wartet dann wieder.
+Weiteralarmierte (`nextMissionId`) werden abbestellt und bleiben in ihrem jetzigen Einsatz.
 Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Einsatz. Der Besitzer eines freigegebenen
 Einsatzes darf auch fremde Fahrzeuge entlassen, bei Großlagen ruft jeder nur die eigenen zurück. Nicht erlaubte IDs
 werden übergangen. Antwort 204.
@@ -1011,7 +1019,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.9.2", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.9.3", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.

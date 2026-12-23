@@ -28,10 +28,12 @@ public class VehicleRepository {
      * @param crew         einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge
      * @param trainings    wie viele Personen der Besatzung welche Ausbildung haben
      * @param outOfService vom Spieler außer Dienst genommen
+     * @param nextMissionId Folgeeinsatz, zu dem es fährt, sobald es frei wird
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
-                          long version, Map<String, Integer> trainings, boolean outOfService) {
+                          long version, Map<String, Integer> trainings, boolean outOfService,
+                          Long nextMissionId) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -62,7 +64,7 @@ public class VehicleRepository {
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
-                   crew_trainings_json, out_of_service
+                   crew_trainings_json, out_of_service, next_mission_id
             FROM vehicles
             """;
 
@@ -144,7 +146,8 @@ public class VehicleRepository {
     }
 
     /**
-     * Setzt den Bewegungszustand mit optimistischer Sperre.
+     * Setzt den Bewegungszustand mit optimistischer Sperre. Eine neue Alarmierung (Status 3) und die Ankunft auf der
+     * Wache (Status 2) erledigen den Folgeeinsatz.
      *
      * @return false, wenn das Fahrzeug seit dem Lesen verändert wurde
      */
@@ -153,7 +156,8 @@ public class VehicleRepository {
         return db.sql("""
                         UPDATE vehicles SET status = :status, current_mission_id = :mission,
                             geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
-                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1
+                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1,
+                            next_mission_id = CASE WHEN :status IN (2, 3) THEN NULL ELSE next_mission_id END
                         WHERE id = :id AND version = :version""")
                 .param("status", status).param("mission", missionId)
                 .param("lat", position.lat()).param("lon", position.lon())
@@ -168,6 +172,18 @@ public class VehicleRepository {
         if (!tryUpdate(old, status, missionId, position, route, departAt, arriveAt)) {
             throw new OptimisticLockingFailureException("Fahrzeug " + old.id + " wurde gleichzeitig geändert");
         }
+    }
+
+    /** Ohne neue Version, damit eine gleichzeitige Ankunft nicht daran scheitert. */
+    public void setNextMission(long id, Long missionId) {
+        db.sql("UPDATE vehicles SET next_mission_id = :mission WHERE id = :id")
+                .param("mission", missionId).param("id", id).update();
+    }
+
+    /** Fahrzeuge, die nach ihrem jetzigen Einsatz zu diesem fahren. */
+    public List<Vehicle> followersOf(long missionId) {
+        return db.sql(SELECT + "WHERE next_mission_id = :mission ORDER BY id").param("mission", missionId)
+                .query(this::map).list();
     }
 
     /** Nur unter der Zeilensperre aus {@link #lock} aufrufen. */
@@ -200,6 +216,6 @@ public class VehicleRepository {
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
                 Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
-                rs.getBoolean("out_of_service"));
+                rs.getBoolean("out_of_service"), Sql.nullableLong(rs, "next_mission_id"));
     }
 }
