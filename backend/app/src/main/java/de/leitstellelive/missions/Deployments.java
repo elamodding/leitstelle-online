@@ -61,7 +61,7 @@ public class Deployments {
     }
 
     /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
-    public record Overview(long id, String title, String createdBy, Instant runAt, String state, String error,
+    public record Overview(long id, String title, String target, String createdBy, Instant runAt, String state, String error,
                            JsonNode request, long items, long done, long failed) {
     }
 
@@ -156,15 +156,21 @@ public class Deployments {
 
     public List<Overview> latest() {
         return db.sql("""
-                        SELECT d.*, u.name AS admin, count(i.id) AS items,
+                        SELECT d.*, u.name AS admin,
+                               CASE d.request_json ->> 'audience'
+                                   WHEN 'PLAYER' THEN (SELECT p.name FROM users p
+                                       WHERE p.id = (d.request_json ->> 'audienceId')::bigint)
+                                   WHEN 'ALLIANCE' THEN (SELECT a.name FROM alliances a
+                                       WHERE a.id = (d.request_json ->> 'audienceId')::bigint)
+                               END AS target, count(i.id) AS items,
                                count(i.id) FILTER (WHERE i.state = 'DONE') AS done,
                                count(i.id) FILTER (WHERE i.state = 'FAILED') AS failed,
                                coalesce(d.error, min(i.error)) AS problem
                         FROM deployments d LEFT JOIN users u ON u.id = d.created_by
                             LEFT JOIN deployment_items i ON i.deployment_id = d.id
                         GROUP BY d.id, u.name ORDER BY d.state <> 'PLANNED', d.id DESC LIMIT 50""")
-                .query((rs, i) -> new Overview(rs.getLong("id"), rs.getString("title"), rs.getString("admin"),
-                        Sql.instant(rs, "run_at"), rs.getString("state"), rs.getString("problem"),
+                .query((rs, i) -> new Overview(rs.getLong("id"), rs.getString("title"), rs.getString("target"),
+                        rs.getString("admin"), Sql.instant(rs, "run_at"), rs.getString("state"), rs.getString("problem"),
                         json.read(rs.getString("request_json"), JsonNode.class), rs.getLong("items"),
                         rs.getLong("done"), rs.getLong("failed"))).list();
     }

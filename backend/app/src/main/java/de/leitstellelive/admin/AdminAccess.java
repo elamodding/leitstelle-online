@@ -64,7 +64,7 @@ public class AdminAccess {
             throw ApiException.badRequest("Die Rechte dieser Rolle sind fest.");
         }
         db.sql("DELETE FROM role_permissions WHERE role = :role").param("role", role.name()).update();
-        for (Permission p : EnumSet.copyOf(permissions)) {
+        for (Permission p : Set.copyOf(permissions)) {
             db.sql("INSERT INTO role_permissions VALUES (:role, :permission)").param("role", role.name())
                     .param("permission", p.name()).update();
         }

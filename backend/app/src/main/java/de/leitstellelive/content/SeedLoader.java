@@ -54,7 +54,10 @@ public class SeedLoader implements ApplicationRunner {
                         VALUES (:key, :name, :org, :cost, :slots, :extensions::jsonb, :icon,
                             :properties::jsonb)
                         ON CONFLICT (key) DO UPDATE SET
-                            properties_json = excluded.properties_json || building_types.properties_json""")
+                            properties_json = excluded.properties_json || building_types.properties_json
+                        -- Im Editor geleerte Felder bleiben leer.
+                        WHERE NOT EXISTS (SELECT 1 FROM content_versions v
+                            WHERE v.kind = 'building-types' AND v.key = building_types.key)""")
                 .param("key", text(n, "key")).param("name", text(n, "name")).param("org", text(n, "org"))
                 .param("cost", n.get("cost").asLong()).param("slots", n.get("baseSlots").asInt())
                 .param("extensions", n.get("extensions").toString()).param("icon", text(n, "icon"))

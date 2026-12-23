@@ -63,6 +63,7 @@ class AdminAccessTest extends AdminFixtures {
         Client owner = admin(Role.OWNER);
         Client support = admin(Role.SUPPORT);
         ok(put(owner, ADMIN + "/team/roles/SUPPORT", Map.of("permissions", List.of("DASHBOARD", "AUDIT"))));
+        ok(put(owner, ADMIN + "/team/roles/SUPPORT", Map.of("permissions", List.of())));
         // Alle Sitzungen dieser Rolle sind beendet.
         assertThat(support.get(ADMIN + "/players").status()).isEqualTo(401);
         assertThat(put(owner, ADMIN + "/team/roles/OWNER", Map.of("permissions", List.of())).status()).isEqualTo(400);

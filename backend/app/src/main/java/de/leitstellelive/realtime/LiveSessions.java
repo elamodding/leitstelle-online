@@ -1,5 +1,7 @@
 package de.leitstellelive.realtime;
 
+import de.leitstellelive.admin.AdminAccess;
+import de.leitstellelive.admin.AdminLeft;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import java.io.IOException;
@@ -11,6 +13,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -25,6 +28,9 @@ import org.springframework.web.socket.WebSocketSession;
 @Component
 @ConditionalOnWebApplication
 class LiveSessions {
+
+    /** Merkmal einer Verbindung, die den Admin-Kanal abonniert hat. */
+    static final String WATCHES_ADMIN = "watchesAdmin";
 
     private static final Logger log = LoggerFactory.getLogger(LiveSessions.class);
 
@@ -55,10 +61,28 @@ class LiveSessions {
         Map<Long, Integer> valid = users.sessionVersions(
                 open.values().stream().map(SessionUser::id).collect(Collectors.toSet()));
         open.forEach((session, user) -> {
-            if (!Integer.valueOf(user.version()).equals(valid.get(user.id()))) {
+            if (!Integer.valueOf(user.version()).equals(valid.get(user.id())) || isExpiredAdmin(session)) {
                 close(session);
             }
         });
+    }
+
+    /** Andere offene Leitstände derselben Person verbinden sich neu, solange ihre Sitzung bestätigt ist. */
+    @EventListener
+    void adminLeft(AdminLeft event) {
+        for (WebSocketSession session : sessions) {
+            if (session.getAttributes().containsKey(WATCHES_ADMIN)
+                    && session.getPrincipal() instanceof Authentication auth
+                    && auth.getPrincipal() instanceof SessionUser user && user.id() == event.userId()) {
+                close(session);
+            }
+        }
+    }
+
+    /** Der zweite Faktor gilt nur begrenzt, ein offener Leitstand endet mit ihm. */
+    private static boolean isExpiredAdmin(WebSocketSession session) {
+        return session.getAttributes().containsKey(WATCHES_ADMIN)
+                && !AdminAccess.isVerified(session.getAttributes().get(AdminAccess.VERIFIED_AT));
     }
 
     private void close(WebSocketSession session) {

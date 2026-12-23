@@ -103,8 +103,8 @@ class ContentController {
             throw ApiException.badRequest("Der Schlüssel lässt sich nicht ändern.");
         }
         Kind k = Kind.of(kind);
-        JsonNode before = content.list(k).stream().filter(i -> i.key().equals(key)).findFirst()
-                .map(ContentService.Item::data).orElse(null);
+        SaveRequest before = content.list(k).stream().filter(i -> i.key().equals(key)).findFirst()
+                .map(i -> new SaveRequest((ObjectNode) i.data(), i.active())).orElse(null);
         content.save(k, List.of(new Change(body.data, body.active)), name(admin), () -> audit.log(admin,
                 before == null ? "Inhalt angelegt" : "Inhalt geändert", target(k, key), null, before, body));
     }

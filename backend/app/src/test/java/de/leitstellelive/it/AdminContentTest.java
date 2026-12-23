@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.content.SeedLoader;
 import de.leitstellelive.users.Role;
 import java.io.IOException;
 import java.util.List;
@@ -11,10 +12,15 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.core.io.ClassPathResource;
 
 /** Inhalts-Editoren: Prüfung, Versionen, Entwürfe, Import und Export. */
 class AdminContentTest extends AdminFixtures {
+
+    @Autowired
+    SeedLoader loader;
 
     private static final String TEMPLATES = ADMIN + "/content/mission-templates";
 
@@ -110,6 +116,21 @@ class AdminContentTest extends AdminFixtures {
         assertThat(put(editor, ADMIN + "/content/vehicle-types/anders", Map.of("data", vehicle, "active", true))
                 .status()).isEqualTo(400);
         assertThat(editor.get(ADMIN + "/content/users").status()).isEqualTo(404);
+    }
+
+    @Test
+    void clearedFieldsStayClearedAfterARestart() throws Exception {
+        Client editor = admin(Role.CONTENT_EDITOR);
+        ObjectNode original = item(editor, "building-types", "feuerwache").deepCopy();
+        ObjectNode changed = original.deepCopy();
+        assertThat(((ObjectNode) changed.get("capacity")).remove("staff")).isNotNull();
+        try {
+            ok(save(editor, "building-types", changed, true));
+            loader.run(new DefaultApplicationArguments());
+            assertThat(item(editor, "building-types", "feuerwache").get("capacity").has("staff")).isFalse();
+        } finally {
+            ok(save(editor, "building-types", original, true));
+        }
     }
 
     @Test

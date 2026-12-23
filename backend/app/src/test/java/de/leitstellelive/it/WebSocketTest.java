@@ -164,7 +164,8 @@ class WebSocketTest extends AdminFixtures {
 
         Client support = admin(Role.SUPPORT);
         List<String> messages = new CopyOnWriteArrayList<>();
-        connect(support, new Errors()).subscribe("/topic/admin", frames(messages::add));
+        StompSession live = connect(support, new Errors());
+        live.subscribe("/topic/admin", frames(messages::add));
         eventually().until(() -> !registry.findSubscriptions(s -> s.getDestination().equals("/topic/admin")).isEmpty());
         Client player = settled();
         long mission = mission(player, 30, 100);
@@ -174,5 +175,10 @@ class WebSocketTest extends AdminFixtures {
             assertThat(message.at("/data/id").asLong()).isEqualTo(mission);
             assertThat(message.at("/data/owner").asText()).isEqualTo(player.name);
         }));
+
+        // Wer den Admin-Bereich verlässt, sieht auch die Lage nicht mehr.
+        assertThat(live.isConnected()).isTrue();
+        ok(delete(support, ADMIN + "/session"));
+        eventually().until(() -> !live.isConnected());
     }
 }

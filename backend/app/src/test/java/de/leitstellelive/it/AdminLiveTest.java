@@ -238,7 +238,7 @@ class AdminLiveTest extends AdminFixtures {
         JsonNode dashboard = support.get(ADMIN + "/dashboard").body();
         assertThat(dashboard.at("/tiles/players").asLong()).isPositive();
         assertThat(dashboard.at("/tiles/openMissions").asLong()).isPositive();
-        assertThat(dashboard.get("missionsPerHour")).hasSize(24);
+        assertThat(dashboard.get("missionsPerHour")).hasSize(168);
         assertThat(dashboard.get("heat")).isNotEmpty();
         assertThat(dashboard.at("/system/dbMax").asInt()).isPositive();
         assertThat(dashboard.at("/system/requests").asLong()).isPositive();

@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,8 +55,11 @@ class AdminSessionController {
     private final AdminAccess access;
     private final RateLimiter limiter;
     private final LoginLog logins;
+    private final ApplicationEventPublisher events;
 
-    AdminSessionController(UserService users, AdminAccess access, RateLimiter limiter, LoginLog logins) {
+    AdminSessionController(UserService users, AdminAccess access, RateLimiter limiter, LoginLog logins,
+                           ApplicationEventPublisher events) {
+        this.events = events;
         this.users = users;
         this.access = access;
         this.limiter = limiter;
@@ -112,8 +116,9 @@ class AdminSessionController {
 
     /** Verlässt den Admin-Bereich, die Anmeldung im Spiel bleibt bestehen. */
     @DeleteMapping
-    void leave(HttpSession session) {
+    void leave(@AuthenticationPrincipal SessionUser user, HttpSession session) {
         session.removeAttribute(AdminAccess.VERIFIED_AT);
+        events.publishEvent(new AdminLeft(user.id()));
     }
 
     private void limit(SessionUser user) {

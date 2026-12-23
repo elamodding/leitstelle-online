@@ -89,7 +89,7 @@ class DashboardController {
                         rs.getLong("credits_total"))).list();
         List<Hour> hours = db.sql("""
                         SELECT h.at, count(m.id) AS n
-                        FROM generate_series(date_trunc('hour', now()) - interval '23 hours', date_trunc('hour', now()),
+                        FROM generate_series(date_trunc('hour', now()) - interval '167 hours', date_trunc('hour', now()),
                                  interval '1 hour') AS h(at)
                             LEFT JOIN missions m ON m.created_at >= h.at AND m.created_at < h.at + interval '1 hour'
                         GROUP BY h.at ORDER BY h.at""")

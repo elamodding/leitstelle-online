@@ -107,6 +107,9 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         && !(ADMIN_TOPIC.equals(accessor.getDestination()) && isAdmin(accessor))) {
                     throw new MessagingException(message, "Nicht erlaubt");
                 }
+                if (command == StompCommand.SUBSCRIBE && ADMIN_TOPIC.equals(accessor.getDestination())) {
+                    accessor.getSessionAttributes().put(LiveSessions.WATCHES_ADMIN, true);
+                }
                 return message;
             }
         });

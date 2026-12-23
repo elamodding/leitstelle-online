@@ -150,8 +150,9 @@ public class AllianceController {
                      @Valid @RequestBody RankRequest body) {
         var before = memberships.require(userId);
         alliances.setRank(userId, body.rank);
-        audit.log(admin, "Rang geändert", target(detail(before.allianceId())), players.account(userId).name(),
-                before.rank(), body.rank);
+        audit.log(admin, "Rang geändert", target(detail(before.allianceId())), null,
+                Map.of("userId", userId, "rank", before.rank()),
+                Map.of("userId", userId, "name", players.account(userId).name(), "rank", body.rank));
     }
 
     @DeleteMapping("/players/{userId}/alliance")
