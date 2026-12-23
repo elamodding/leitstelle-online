@@ -123,12 +123,15 @@ Das ist dabei anders als sonst:
 - Der Proxy muss die Adresse des Spielers im Header `X-Forwarded-For` mitschicken (bei den genannten Proxys
   üblich). Sonst sieht das Spiel alle Spieler unter einer Adresse, und die Grenzen für Anmeldungen und
   Registrierungen gelten für alle gemeinsam.
+  Es zählt nur der letzte Eintrag, also genau ein Proxy zwischen Spieler und Spiel.
+- Läuft der Proxy in Docker ohne IPv6, sieht er bei IPv6-Besuchern nur eine Docker-Adresse statt der echten. Lege
+  für die Domain dann keinen AAAA-Eintrag an oder schalte IPv6 im Docker-Netz ein.
 - Der Installer schaltet die Firewall nicht ein, weil auf dem Server schon andere Dienste laufen. Ist ufw bereits
   aktiv, gibt er den Port für den Proxy frei.
 
 Ohne `--domain` ist das Spiel mit `--port 8090` direkt unter `http://SERVER-IP:8090` erreichbar, unverschlüsselt
 und nur zum Testen gedacht. Der Port wird gespeichert und gilt auch bei Updates. Ändern oder zurückstellen:
-`--repair --port 8091` oder `--repair --port 80`.
+`--repair --port 8091` oder `--repair --port 80`. Aktualisiere eine ältere Installation vorher auf die neue Version.
 
 ## Update und Rollback
 

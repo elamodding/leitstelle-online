@@ -24,6 +24,8 @@ DONE_MARK="$ETC/installed"
 UPDATE_STATE="$ETC/update-laeuft"
 SITE=/etc/nginx/sites-available/leitstelle-live
 DB=leitstelle_live
+# Spiel, Routing, Datenbank und Redis, nur auf diesem Rechner erreichbar.
+INTERNAL_PORTS='8080 8990 5432 6379'
 SERVICES=(leitstelle-live-routing leitstelle-live)
 GERMANY_URL=https://download.geofabrik.de/europe/germany-latest.osm.pbf
 
@@ -39,6 +41,8 @@ ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
 OSM_URL=
 # Leer oder 80: Nginx bedient 80 und 443 selbst. Sonst läuft das Spiel auf diesem Port hinter einem vorhandenen Proxy.
 HTTP_PORT=
+SAVED_PORT=80
+PORT_GIVEN=false
 WARNINGS=()
 RESULT=0
 STEP=0
@@ -100,7 +104,7 @@ parse_args() {
       --uninstall) MODE=uninstall ;;
       --purge) PURGE=true ;;
       --yes) ASSUME_YES=true ;;
-      --port) HTTP_PORT=$2; shift ;;
+      --port) HTTP_PORT=$2 PORT_GIVEN=true; shift ;;
       --non-interactive) INTERACTIVE=false ;;
       --domain) DOMAIN=$2; shift ;;
       --email) LE_EMAIL=$2; shift ;;
@@ -114,6 +118,7 @@ parse_args() {
   done
   [[ -z $HTTP_PORT || $HTTP_PORT == 80 ]] || { [[ $HTTP_PORT =~ ^[1-9][0-9]{3,4}$ ]] && ((HTTP_PORT >= 1024 && HTTP_PORT <= 65535)); } ||
     die "Ungültiger Port: $HTTP_PORT. Erlaubt sind 1024 bis 65535 oder 80."
+  [[ " $INTERNAL_PORTS " != *" $HTTP_PORT "* ]] || die "Den Port $HTTP_PORT braucht das Spiel intern. Wähle einen anderen, z. B. 8090."
 }
 
 # ---------------------------------------------------------------- Hilfsfunktionen
@@ -141,8 +146,10 @@ save_conf() {
 load_conf() {
   [[ -f $CONF_FILE ]] || return 0
   local domain=$DOMAIN email=$LE_EMAIL url=$OSM_URL port=$HTTP_PORT
+  HTTP_PORT=
   # shellcheck source=/dev/null
   . "$CONF_FILE"
+  SAVED_PORT=${HTTP_PORT:-80}
   DOMAIN=${domain:-$DOMAIN} LE_EMAIL=${email:-$LE_EMAIL} OSM_URL=${url:-$OSM_URL} HTTP_PORT=${port:-$HTTP_PORT}
 }
 
@@ -158,6 +165,13 @@ base_url() {
   elif has_tls && grep -qs ssl_certificate "$SITE"; then echo "https://$DOMAIN"; elif has_domain; then echo "http://$DOMAIN"; else echo "http://$(server_ip)"; fi
 }
 
+# Ob ein Port einem Dienst des Spiels gehört. Java kann auch zu einem fremden Programm gehören.
+is_own_service() {
+  local pid
+  [[ $1 != @(postgres|redis-server) ]] || return 0
+  pid=$(ss -ltnpH "sport = :$2" | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1)
+  [[ $1 == java && $(stat -c %U "/proc/$pid" 2>/dev/null) == leitstelle ]]
+}
 port_owner() { ss -ltnpH "sport = :$1" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | head -1; }
 
 # ---------------------------------------------------------------- Installationsschritte
@@ -169,20 +183,7 @@ check_system() {
   IFS='|' read -r os_id os_version os_name < <(. /etc/os-release && echo "$ID|${VERSION_ID:-}|$PRETTY_NAME")
   [[ $os_id == debian && $os_version == 12 ]] || die "Dieser Installer unterstützt Debian 12. Gefunden: $os_name."
   ok "$os_name"
-
-  local port owner ports='80 443'
-  if own_port; then ports=$HTTP_PORT; fi
-  for port in $ports; do
-    owner=$(port_owner "$port")
-    [[ -z $owner || $owner == nginx ]] || die "Port $port ist durch „$owner“ belegt$([[ $owner != docker-proxy ]] || echo ", also durch einen Docker-Container"). Wird der Dienst nicht mehr gebraucht, beende ihn. Soll er weiterlaufen, installiere das Spiel mit --port auf einem freien Port, z. B. --port 8090 (siehe INSTALL.md)."
-  done
-  # Diese Ports nutzen Spiel, Routing, Datenbank und Redis intern.
-  for port in 8080 8990 5432 6379; do
-    owner=$(port_owner "$port")
-    [[ -z $owner || $owner == @(java|postgres|redis-server) ]] ||
-      die "Das Spiel braucht intern den Port $port, er ist durch „$owner“ belegt. Lege den anderen Dienst auf einen anderen Port."
-  done
-  ok "Benötigte Ports sind verfügbar"
+  check_ports
 
   local ram disk
   ram=$(ram_gb)
@@ -192,6 +193,22 @@ check_system() {
     ((disk >= 40)) || die "Für die Routing-Daten sind mindestens 40 GB freier Speicher nötig, vorhanden: $disk GB."
   fi
   ok "$ram GB RAM, $disk GB freier Speicher"
+}
+
+# Vor jeder Änderung: Einen belegten Port meldet Nginx beim Neuladen nicht als Fehler.
+check_ports() {
+  local port owner ports='80 443'
+  if own_port; then ports=$HTTP_PORT; fi
+  for port in $ports; do
+    owner=$(port_owner "$port")
+    [[ -z $owner || $owner == nginx ]] || die "Port $port ist durch „$owner“ belegt$([[ $owner != docker-proxy ]] || echo ", also durch einen Docker-Container"). Wird der Dienst nicht mehr gebraucht, beende ihn. Soll er weiterlaufen, installiere das Spiel mit --port auf einem freien Port, z. B. --port 8090 (siehe INSTALL.md)."
+  done
+  for port in $INTERNAL_PORTS; do
+    owner=$(port_owner "$port")
+    [[ -z $owner ]] || is_own_service "$owner" "$port" ||
+      die "Das Spiel braucht intern den Port $port, er ist durch „$owner“ belegt. Lege den anderen Dienst auf einen anderen Port."
+  done
+  ok "Benötigte Ports sind verfügbar"
 }
 
 ask_settings() {
@@ -391,8 +408,15 @@ setup_nginx() {
   fi
   if own_port; then default=' default_server'; fi
   # Die mitgelieferte Beispielseite beansprucht ebenfalls default_server und braucht IPv6.
-  if [[ -L /etc/nginx/sites-enabled/default ]] && { own_port || ! has_domain || ! has_ipv6; }; then
+  if [[ -L /etc/nginx/sites-enabled/default ]] && { ! has_domain || ! has_ipv6; } && ! own_port; then
     rm /etc/nginx/sites-enabled/default
+  elif own_port && [[ -L /etc/nginx/sites-enabled/default ]]; then
+    # Liefert Nginx auf Port 80 schon eine andere Seite aus, bleibt sie erhalten.
+    if [[ $(port_owner 80) == nginx ]]; then
+      warn "Nginx bedient auf Port 80 weiterhin die Seite /etc/nginx/sites-enabled/default. Wird sie nicht gebraucht, lösche diese Verknüpfung und lade Nginx neu."
+    else
+      rm /etc/nginx/sites-enabled/default
+    fi
   fi
   write_nginx_app
   ln -sfn "$SITE" /etc/nginx/sites-enabled/leitstelle-live
@@ -838,6 +862,7 @@ prune_releases() {
 
 run_repair() {
   TOTAL=12
+  check_ports
   install_packages
   prepare_directories
   prepare_secrets
@@ -930,6 +955,11 @@ main() {
     die "Es gibt noch keine abgeschlossene Installation. Starte den Installer ohne Option."
   fi
   load_conf
+  if $PORT_GIVEN && [[ $HTTP_PORT != "$SAVED_PORT" ]]; then
+    [[ $MODE != @(update|routing) ]] || die "Den Port ändert nur --repair --port $HTTP_PORT."
+    [[ $MODE != repair || $VERSION == "$(cat "$OPT/current/VERSION")" ]] ||
+      die "Installiert ist Version $(cat "$OPT/current/VERSION"). Aktualisiere zuerst auf $VERSION, danach ändere den Port mit --repair --port $HTTP_PORT."
+  fi
   case $MODE in
     install) run_install ;;
     update) run_update ;;
