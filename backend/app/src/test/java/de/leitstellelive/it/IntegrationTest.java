@@ -2,8 +2,6 @@ package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,14 +36,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** Gemeinsame Basis: ein Server für alle Klassen, Routing ersetzt, PostgreSQL und Redis sind echt. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@Import(FakeRouting.class)
 abstract class IntegrationTest {
 
     static final LatLon BERLIN = new LatLon(52.520, 13.405);
@@ -69,8 +68,8 @@ abstract class IntegrationTest {
     Catalog catalog;
     @Autowired
     MissionService missions;
-    @MockitoBean
-    RoutingClient routing;
+    @Autowired
+    FakeRouting routing;
 
     /** Fahrzeit der Testroute vor Anwendung der Geschwindigkeitsfaktoren. */
     volatile long travelMillis = 600;
@@ -86,19 +85,11 @@ abstract class IntegrationTest {
         settings.set("night.from", 0);
         settings.set("night.to", 0);
         settings.set("calls.share", 0);
-        // Rufen Hintergrundaufträge den Mock gleichzeitig auf, kann Mockito eine Vorgabe verlieren.
-        do {
-            prepareRouting();
-        } while (routing.snap(BERLIN).isEmpty() || routing.route(BERLIN, BERLIN).isEmpty());
-    }
-
-    private void prepareRouting() {
         // Ohne Straßenname und ohne Ortsdaten erzeugt der Generator keine zufälligen Einsätze.
-        when(routing.snap(any())).thenAnswer(i -> {
-            LatLon p = i.getArgument(0);
-            return Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
-        });
-        when(routing.route(any(), any())).thenAnswer(i -> Optional.of(route(i.getArgument(0), i.getArgument(1))));
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
+        routing.routes = (from, to) -> Optional.of(route(from, to));
+        routing.matrices = (from, to) -> List.of();
+        routing.coverages = (sources, seconds) -> new RoutingClient.Coverage(0, new int[0]);
     }
 
     Route route(LatLon from, LatLon to) {

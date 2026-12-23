@@ -1,8 +1,6 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.MissionTemplate;
@@ -230,8 +228,7 @@ class EmergencyCallTest extends AllianceFixtures {
 
     @Test
     void generatorCreatesCallsUnlessThePlayerOrTheTeamSaysNo() {
-        doAnswer(i -> Optional.of(new RoutingClient.SnappedPoint(SCENE.lat(), SCENE.lon(), "Teststraße", 5)))
-                .when(routing).snap(any());
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(SCENE.lat(), SCENE.lon(), "Teststraße", 5));
         settings.set("calls.share", 1);
         Client player = rich();
         vehicle(player, station(player));

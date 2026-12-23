@@ -1,8 +1,6 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.PersonGroup;
@@ -148,10 +146,7 @@ class PersonGenerationTest extends PersonFixtures {
     }
 
     private Client generatingPlayer() {
-        doAnswer(i -> {
-            de.leitstellelive.routing.LatLon p = i.getArgument(0);
-            return Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
-        }).when(routing).snap(any());
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
         Client player = rich();
         db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
         return player;

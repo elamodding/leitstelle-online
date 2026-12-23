@@ -1,8 +1,6 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.missions.Deployments;
@@ -121,10 +119,7 @@ class AdminLiveTest extends AdminFixtures {
         request.put("region", List.of(new LatLon(own.lat() - d, own.lon() - d), new LatLon(own.lat() - d, own.lon() + d),
                 new LatLon(own.lat() + d, own.lon())));
         // Mit Straßennamen findet sich nahe der Wache ein Einsatzort.
-        doAnswer(i -> {
-            LatLon p = i.getArgument(0);
-            return Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Testweg", 5));
-        }).when(routing).snap(any());
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Testweg", 5));
         awaitDone(admin, deploy(admin, request), 1);
         assertThat(state(inside).get("missions")).hasSize(1);
         assertThat(state(outside).get("missions")).isEmpty();
