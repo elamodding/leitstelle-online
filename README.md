@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 5 (Version 0.5.0)
+## Stand: Phase 6, Teil 1 (Version 0.6.0)
 
 ### Was geht
 
@@ -41,20 +41,25 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
+- Admin-Bereich unter `/admin` mit Rollenrechten und zweitem Faktor: Dashboard, Live-Leitstand,
+  Spieler- und Verbundsverwaltung, Massenaktionen, Inhalts-Editor, Audit-Log
+  ([Handbuch](docs/ADMIN-HANDBUCH.md))
+- Admin-Einsätze und Events, Hinweise des Teams, Postfach
 - Wartungsmodus, Backups, Installer mit Update und Rollback für Debian 12
 
 ### Was bewusst noch fehlt
 
-- E-Mail-Bestätigung, Passwort-Reset und 2FA (ein neues Passwort setzt nur der Betreiber mit
-  `leitstelle-live reset-password`)
-- Bearbeitung gemeldeter Chatnachrichten (kommt mit der Admin-Oberfläche in Phase 6)
+- E-Mail-Bestätigung, Passwort-Reset durch Spieler (ein neues Passwort setzt das Team oder
+  `leitstelle-live reset-password`), zweiter Faktor für Spielerkonten
+- Admin-Seiten Wirtschaft, Events, Moderation (auch gemeldete Chatnachrichten), Kommunikation, Tickets und
+  System (folgen in 0.7.0; Spieleinstellungen bis dahin nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
+- Symbol-Upload, regionale Funkrufnamen-Schemata, Textbausteine, Verwarnungen, Anti-Cheat
 - Laufende Kosten für Personal (in der Spezifikation optional)
 - Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
   wirkt aber noch nicht)
 - Katastrophenschutz (THW)
-- Admin-Oberfläche (Spieleinstellungen nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
-- Bauzeiten, Ausbaustufen, Verkauf von Fahrzeugen und Gebäuden
-- Impressum, Datenschutzerklärung, Konto-Löschung und Datenexport
+- Bauzeiten, Ausbau von Gebäuden durch Spieler, Verkauf von Fahrzeugen und Gebäuden
+- Impressum, Datenschutzerklärung, Konto-Löschung durch Spieler und Datenexport
 
 Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION.md).
 
@@ -68,7 +73,7 @@ Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION
 | `installer` | `install.sh`, Vorlagen (Nginx, systemd, Cron), Befehl `leitstelle-live` |
 | `seed` | Startdaten als JSON mit Schemata, Landesgrenze, Spieleinstellungen |
 | `assets/branding` | Logo und Favicon |
-| `docs` | Spezifikation, [Architektur](docs/architektur.md), [API](docs/api.md), [WebSocket](docs/websocket.md) |
+| `docs` | Spezifikation, [Architektur](docs/architektur.md), [API](docs/api.md), [WebSocket](docs/websocket.md), [Admin-Handbuch](docs/ADMIN-HANDBUCH.md) |
 | `.github/workflows` | CI und Release |
 | `build-release.sh` | erzeugt die Installer-Datei |
 

@@ -1,5 +1,7 @@
 # WebSocket-Ereignisse
 
+Stand: Version 0.6.0.
+
 ## Verbindung
 
 - Endpunkt `/ws`, Protokoll STOMP über WebSocket (`wss://` bei TLS).
@@ -17,7 +19,8 @@
 | Ziel | Inhalt |
 |---|---|
 | `/user/queue/state` | eigene Änderungen und die des Verbunds |
-| `/topic/global` | Meldungen an alle (derzeit nur `maintenance`) |
+| `/topic/global` | Meldungen an alle (`maintenance`, `catalog.changed`) |
+| `/topic/admin` | [Lage für den Live-Leitstand](#topicadmin), nur Team |
 
 ## Umschlag
 
@@ -52,7 +55,12 @@ dann aktuellen Datensatz.
 | `alliance.radio` | persönlich | Funkmeldung eines anderen Mitglieds, nur bei eingeschaltetem Verbundsfunk |
 | `chat.message` | persönlich | Chatnachricht; `deleted: true` mit leerem `text`, wenn sie gelöscht wurde |
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
+| `mission.deleted` | persönlich | `{ "id": 21 }`; vom Team gelöscht |
+| `state.reset` | persönlich | `{}`; Snapshot neu laden (Gebäude verlegt oder gelöscht, Fahrzeug gelöscht) |
+| `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
+| `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
+| `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
 
 `mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und
 Rückmeldung, außerdem auf Versorgung, Transport und Übergabe von Patienten und Gefangenen (`persons` im
@@ -85,6 +93,24 @@ es nicht.
   Einsatzes: Der Client zeigt fremde Fahrzeuge nur, solange sie dort stehen. Nach `mission.shared` werden die
   schon zugeordneten Fahrzeuge nachgeliefert.
 
+## `/topic/admin`
+
+Abonnement nur mit Teamrolle, in der Sitzung bestätigtem zweiten Faktor (höchstens 12 Stunden alt) und Recht
+`LIVE_VIEW`. Sonst wird es abgewiesen. Der Stand der Bestätigung wird beim Verbindungsaufbau übernommen: Nach
+`session/verify` ist eine neue Verbindung nötig. Der Server trennt Verbindungen mit diesem Abonnement, sobald das
+Teammitglied den Admin-Bereich verlässt (`DELETE /admin/session`), und spätestens nach zehn Sekunden, wenn die
+Bestätigung abläuft oder sich Rolle, Rechte oder Passwort ändern.
+
+Nachrichten entstehen nur, solange jemand abonniert hat. Anfangsstand: `GET /api/v1/admin/live`.
+
+| `type` | `data` |
+|---|---|
+| `mission` | `id`, `version`, `userId`, `owner`, `allianceId`, `allianceTag`, `major`, `special`, `org`, `keyword`, `address`, `lat`, `lon`, `credits`, `working`, `enroute`, `onSite`, `createdAt` |
+| `mission.removed` | `{ "id": 21 }`; beendet oder gelöscht |
+| `vehicle` | `id`, `version`, `userId`, `owner`, `allianceId`, `callsign`, `typeId`, `status`, `missionId`, `route` (auf 60 Punkte ausgedünnt), `departAt`, `arriveAt`, `lat`, `lon` |
+
+Fahrzeuge in Status 2 oder 6 verschwinden von der Karte.
+
 ## Versionsregel
 
 Einsätze, Fahrzeuge (auch fremde) und der Verbund tragen `version`. Der Client übernimmt einen Datensatz nur, wenn seine Version nicht
@@ -99,7 +125,7 @@ Version; die zuletzt empfangene Nachricht gilt.
 Umsetzung in `frontend/src/game.ts` und `frontend/src/lib/live.ts`:
 
 1. Beim Start lädt der Client `GET /api/v1/config` und `GET /api/v1/state`, dann öffnet er den WebSocket.
-2. Nach jedem Verbindungsaufbau abonniert er beide Kanäle und puffert eingehende Ereignisse.
+2. Nach jedem Verbindungsaufbau abonniert er beide Spielerkanäle und puffert eingehende Ereignisse.
 3. Nach 200 ms (der Server registriert Abonnements asynchron) lädt er den Snapshot neu, ersetzt seinen
    Zustand und wendet danach die gepufferten Ereignisse an.
 4. Bricht die Verbindung ab, fragt er den Snapshot ab, danach höchstens alle 10 Sekunden erneut. Eine abgelaufene Sitzung führt so zur
@@ -108,3 +134,6 @@ Umsetzung in `frontend/src/game.ts` und `frontend/src/lib/live.ts`:
    wird.
 
 `serverTime` aus dem Snapshot dient als Zeitbasis für die Fahrzeugbewegung und die Fortschrittsbalken.
+
+Die Leseansicht (`/?ansicht=<Nummer>`) öffnet keinen WebSocket, sondern lädt
+`GET /api/v1/admin/players/{id}/state` alle 5 Sekunden.
