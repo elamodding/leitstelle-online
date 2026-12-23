@@ -10,3 +10,6 @@ spring:
     redis:
       port: ${REDIS_PORT:6390}
       database: ${REDIS_TEST_DB:5}
+app:
+  task-requests: target/tasks/requests
+  task-status: target/tasks/status.json

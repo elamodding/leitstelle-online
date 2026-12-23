@@ -1,27 +1,31 @@
 package de.leitstellelive.chat;
 
-import de.leitstellelive.users.UserService;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import static de.leitstellelive.core.Sql.ts;
 
-import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Memberships.Membership;
+import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Rank.Right;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.moderation.TextFilter;
+import de.leitstellelive.users.UserService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Verbundschat mit Flüstern, Löschen und Melden. */
@@ -50,11 +54,16 @@ public class ChatService {
 
     private final JdbcClient db;
     private final Memberships memberships;
+    private final GameSettings settings;
+    private final TextFilter filter;
     private final ApplicationEventPublisher events;
 
-    ChatService(JdbcClient db, Memberships memberships, ApplicationEventPublisher events) {
+    ChatService(JdbcClient db, Memberships memberships, GameSettings settings, TextFilter filter,
+                ApplicationEventPublisher events) {
         this.db = db;
         this.memberships = memberships;
+        this.settings = settings;
+        this.filter = filter;
         this.events = events;
     }
 
@@ -86,12 +95,28 @@ public class ChatService {
                 });
     }
 
+    /** Dieselbe Nachricht zum dritten Mal innerhalb einer Minute gilt als Spam. */
+    private void requireNoSpam(long userId, String text) {
+        long same = db.sql("SELECT count(*) FROM chat_messages WHERE user_id = :user AND created_at > :since "
+                        + "AND lower(text) = lower(:text)")
+                .param("user", userId).param("since", ts(Sql.now().minusSeconds(60)))
+                .param("text", filter.mask(text)).query(Long.class).single();
+        if (same >= 2) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Diese Nachricht hast du gerade schon geschickt. Bitte warte einen Moment.");
+        }
+    }
+
     private void insert(long allianceId, long userId, Long recipientId, Long missionId, String text) {
+        if (!settings.getBoolean("feature.chat")) {
+            throw ApiException.forbidden("Der Chat ist zurzeit abgeschaltet.");
+        }
         requireNotMuted(userId);
+        requireNoSpam(userId, text.trim());
         long id = db.sql("INSERT INTO chat_messages (alliance_id, user_id, recipient_id, mission_id, text, created_at) "
                         + "VALUES (:alliance, :user, :recipient, :mission, :text, :now) RETURNING id")
                 .param("alliance", allianceId).param("user", userId).param("recipient", recipientId, Types.BIGINT)
-                .param("mission", missionId, Types.BIGINT).param("text", text.trim()).param("now", ts(Sql.now()))
+                .param("mission", missionId, Types.BIGINT).param("text", filter.mask(text.trim())).param("now", ts(Sql.now()))
                 .query(Long.class).single();
         events.publishEvent(new ChatMessageChanged(id));
     }
@@ -136,11 +161,21 @@ public class ChatService {
                 .param("user", userId).param("limit", HISTORY).query(ChatService::map).list();
     }
 
-    /** Alte Nachrichten verschwinden, gemeldete bleiben für die Bearbeitung erhalten. */
+    /** Löscht eine gemeldete Nachricht durch das Team. Geflüstertes gehört dazu, denn es wurde gemeldet. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteByTeam(long adminId, long messageId) {
+        if (db.sql("UPDATE chat_messages SET deleted_by = :admin WHERE id = :id AND deleted_by IS NULL")
+                .param("admin", adminId).param("id", messageId).update() > 0) {
+            events.publishEvent(new ChatMessageChanged(messageId));
+        }
+    }
+
+    /** Alte Nachrichten verschwinden, gemeldete bleiben für die Bearbeitung und danach noch 30 Tage erhalten. */
     @Scheduled(fixedDelay = 3_600_000, initialDelay = 90_000)
     void deleteOld() {
         db.sql("DELETE FROM chat_messages c WHERE c.created_at < :limit "
-                        + "AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = c.id)")
+                        + "AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = c.id "
+                        + "AND (r.resolved_at IS NULL OR r.resolved_at > :limit))")
                 .param("limit", ts(Instant.now().minus(Duration.ofDays(KEEP_DAYS)))).update();
     }
 

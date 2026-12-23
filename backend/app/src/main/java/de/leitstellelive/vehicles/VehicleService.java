@@ -1,15 +1,16 @@
 package de.leitstellelive.vehicles;
 
-import de.leitstellelive.core.GameEvents.StateReset;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.economy.Prices;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.routing.LatLon;
@@ -38,7 +39,6 @@ public class VehicleService implements JobHandler {
     /** Ankunft an Einsatzstelle oder Wache, bearbeitet vom VehicleArrivalHandler. */
     public static final String ARRIVE_JOB = "vehicle.arrive";
 
-    private static final Map<String, String> CALL_NAMES = Map.of("ems", "Rettung", "police", "Polizei");
     private static final Logger log = LoggerFactory.getLogger(VehicleService.class);
 
     private final JdbcClient db;
@@ -47,13 +47,16 @@ public class VehicleService implements JobHandler {
     private final Catalog catalog;
     private final EconomyService economy;
     private final PersonnelService personnel;
+    private final Prices prices;
+    private final CallsignService callsigns;
     private final RoutingClient routing;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-                          EconomyService economy, PersonnelService personnel, RoutingClient routing, JobService jobs,
+                          EconomyService economy, PersonnelService personnel, Prices prices,
+                          CallsignService callsigns, RoutingClient routing, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -61,6 +64,8 @@ public class VehicleService implements JobHandler {
         this.catalog = catalog;
         this.economy = economy;
         this.personnel = personnel;
+        this.prices = prices;
+        this.callsigns = callsigns;
         this.routing = routing;
         this.jobs = jobs;
         this.events = events;
@@ -109,7 +114,7 @@ public class VehicleService implements JobHandler {
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
         if (pay) {
-            economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
+            economy.book(userId, -prices.vehicle(type.cost()), "Fahrzeugkauf: " + callsign, "vehicle", id);
         }
         events.publishEvent(new VehicleChanged(userId, id));
         return vehicles.find(id).orElseThrow();
@@ -128,14 +133,14 @@ public class VehicleService implements JobHandler {
         }
     }
 
-    /** Beispiel: „Florian Bayreuth 1/44-2“ = erste Wache, zweites LF 20. */
+    /** Nach dem Schema des Bundeslands oder dem, das der Spieler gewählt hat. */
     private String suggestCallsign(long userId, Building building, VehicleType type) {
         long stationNumber = db.sql("SELECT count(*) FROM buildings WHERE user_id = :user AND id <= :id")
                 .param("user", userId).param("id", building.id()).query(Long.class).single();
         long sameType = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id AND type_id = :type")
                 .param("id", building.id()).param("type", type.id()).query(Long.class).single();
         String place = building.place().isEmpty() ? building.name() : building.place();
-        return "%s %s %d/%s-%d".formatted(CALL_NAMES.getOrDefault(type.org(), "Florian"), place, stationNumber, type.radioCode(), sameType + 1);
+        return callsigns.suggest(userId, building.position(), type, place, stationNumber, sameType + 1);
     }
 
     public record MissionEntry(long missionId, String keyword, String address, Instant alarmedAt, String state) {

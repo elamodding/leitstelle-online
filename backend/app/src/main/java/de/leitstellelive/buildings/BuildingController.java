@@ -1,5 +1,6 @@
 package de.leitstellelive.buildings;
 
+import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -40,14 +41,17 @@ class BuildingController {
 
     private final BuildingService buildings;
     private final VehicleService vehicles;
+    private final TextFilter filter;
 
-    BuildingController(BuildingService buildings, VehicleService vehicles) {
+    BuildingController(BuildingService buildings, VehicleService vehicles, TextFilter filter) {
         this.buildings = buildings;
         this.vehicles = vehicles;
+        this.filter = filter;
     }
 
     @PostMapping
     BuildingService.Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
+        filter.requireClean(body.name);
         return buildings.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon));
     }
 

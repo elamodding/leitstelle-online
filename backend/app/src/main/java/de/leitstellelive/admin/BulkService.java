@@ -7,9 +7,11 @@ import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.InboxService;
+import de.leitstellelive.users.PlayerLevel;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.TransientDataAccessException;
@@ -29,9 +31,12 @@ public class BulkService implements JobHandler {
 
     /**
      * @param allianceId nur dessen Mitglieder, {@code null} = alle Spieler
+     * @param level      nur Spieler dieser Stufe, {@code null} = alle
+     * @param userIds    nur diese Spieler, {@code null} = alle
      * @param text       Begründung der Buchung oder Text der Nachricht
      */
-    public record Request(Action action, Long allianceId, long amount, String training, String title, String text) {
+    public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
+                          PlayerLevel level, List<Long> userIds) {
     }
 
     public record Overview(long id, String createdBy, Request request, int done, int skipped, int total,
@@ -46,7 +51,9 @@ public class BulkService implements JobHandler {
     /** So viele Spieler je Joblauf, deutlich innerhalb der Reservierungszeit eines Jobs. */
     private static final int STEP = 100;
     private static final String AUDIENCE = " FROM users u WHERE (CAST(:alliance AS bigint) IS NULL OR EXISTS (SELECT 1 "
-            + "FROM alliance_members m WHERE m.user_id = u.id AND m.alliance_id = :alliance))";
+            + "FROM alliance_members m WHERE m.user_id = u.id AND m.alliance_id = :alliance)) "
+            + "AND (CAST(:level AS text) IS NULL OR " + PlayerLevel.SQL + " = :level) "
+            + "AND (CAST(:users AS text) IS NULL OR u.id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
 
     private final JdbcClient db;
     private final Json json;
@@ -67,14 +74,20 @@ public class BulkService implements JobHandler {
         this.tx = tx;
     }
 
-    public int count(Long allianceId) {
-        return db.sql("SELECT count(*)" + AUDIENCE).param("alliance", allianceId, Types.BIGINT)
-                .query(Integer.class).single();
+    public int count(Request r) {
+        return audience(db.sql("SELECT count(*)" + AUDIENCE), r).query(Integer.class).single();
+    }
+
+    private static JdbcClient.StatementSpec audience(JdbcClient.StatementSpec statement, Request r) {
+        return statement.param("alliance", r.allianceId, Types.BIGINT)
+                .param("level", r.level == null ? null : r.level.name(), Types.VARCHAR)
+                .param("users", r.userIds == null ? null : r.userIds.stream().map(String::valueOf)
+                        .collect(Collectors.joining(",")), Types.VARCHAR);
     }
 
     @Transactional
     public long create(long adminId, Request request) {
-        int total = count(request.allianceId);
+        int total = count(request);
         if (total == 0) {
             throw ApiException.conflict("Diese Auswahl trifft niemanden.");
         }
@@ -111,9 +124,9 @@ public class BulkService implements JobHandler {
         }
         Request r = progress.request;
         // Wer sich erst nach dem Start angemeldet hat, gehört nicht mehr dazu.
-        List<Long> users = db.sql("SELECT u.id" + AUDIENCE + " AND u.id > :last AND u.created_at <= "
-                        + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY u.id LIMIT :limit")
-                .param("alliance", r.allianceId, Types.BIGINT).param("last", progress.lastUserId).param("id", id)
+        List<Long> users = audience(db.sql("SELECT u.id" + AUDIENCE + " AND u.id > :last AND u.created_at <= "
+                        + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY u.id LIMIT :limit"), r)
+                .param("last", progress.lastUserId).param("id", id)
                 .param("limit", STEP).query(Long.class).list();
         for (long userId : users) {
             step(id, userId, r);

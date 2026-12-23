@@ -1,13 +1,16 @@
 package de.leitstellelive.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.StreamSupport;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Spieleinstellungen aus der Datenbank, im Speicher für wenige Sekunden zwischengespeichert. */
 @Component
@@ -43,7 +46,36 @@ public class GameSettings {
         db.sql("INSERT INTO game_settings (key, value_json) VALUES (:key, :value::jsonb) "
                         + "ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json")
                 .param("key", key).param("value", json.write(value)).update();
+        forget();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            // Zwischen Schreiben und Commit kann eine andere Anfrage wieder den alten Stand geladen haben.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    forget();
+                }
+            });
+        }
+    }
+
+    /** Verwirft den Zwischenspeicher. */
+    public void forget() {
         snapshot = new Snapshot(Map.of(), 0);
+    }
+
+    /** Einer der hinterlegten Texte, {@code {name}} darin wird durch {@code value} ersetzt. */
+    public String text(String key, String name, String value) {
+        return pick(getStrings(key)).replace("{" + name + "}", value);
+    }
+
+    public String text(String key) {
+        return pick(getStrings(key));
+    }
+
+    /** Zeitpunkt oder {@code null}. */
+    public Instant getInstant(String key) {
+        JsonNode node = get(key);
+        return node.isNull() ? null : Instant.parse(node.asText());
     }
 
     /** Zufälliger Name aus den Namenslisten. */
@@ -59,7 +91,7 @@ public class GameSettings {
         return StreamSupport.stream(get(key).spliterator(), false).map(JsonNode::asText).toList();
     }
 
-    private JsonNode get(String key) {
+    public JsonNode get(String key) {
         Snapshot current = snapshot;
         if (current.loadedAt == 0 || System.currentTimeMillis() - current.loadedAt > CACHE_MILLIS) {
             Map<String, JsonNode> values = new HashMap<>();

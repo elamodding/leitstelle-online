@@ -27,7 +27,8 @@ class DashboardController {
 
     /** @param alarmsPerMinute Durchschnitt der letzten fünf Minuten */
     record Tiles(int online, long players, long registeredToday, long registeredWeek, long openMissions,
-                 double alarmsPerMinute, long alliances, long openReports, long creditsTotal) {
+                 double alarmsPerMinute, long alliances, long openReports, long openTickets,
+                 long creditsTotal) {
     }
 
     record Sample(Instant at, int online, int openMissions, long creditsTotal) {
@@ -79,11 +80,13 @@ class DashboardController {
                                (SELECT count(*) FROM mission_vehicles
                                 WHERE alarmed_at >= now() - interval '5 minutes') / 5.0 AS alarms,
                                (SELECT count(*) FROM alliances) AS alliances,
-                               (SELECT count(*) FROM chat_reports) AS reports,
+                               (SELECT count(DISTINCT message_id) FROM chat_reports WHERE resolved_at IS NULL)
+                                   + (SELECT count(DISTINCT user_id) FROM profile_reports WHERE resolved_at IS NULL) AS reports,
+                               (SELECT count(*) FROM tickets WHERE state <> 'DONE') AS tickets,
                                (SELECT coalesce(sum(credits), 0) FROM users) AS credits""")
                 .query((rs, i) -> new Tiles(presence.onlineCount(), rs.getLong("players"), rs.getLong("today"),
                         rs.getLong("week"), rs.getLong("missions"), rs.getDouble("alarms"), rs.getLong("alliances"),
-                        rs.getLong("reports"), rs.getLong("credits"))).single();
+                        rs.getLong("reports"), rs.getLong("tickets"), rs.getLong("credits"))).single();
         List<Sample> samples = db.sql("SELECT * FROM stats_samples WHERE at >= now() - interval '7 days' ORDER BY at")
                 .query((rs, i) -> new Sample(Sql.instant(rs, "at"), rs.getInt("online"), rs.getInt("open_missions"),
                         rs.getLong("credits_total"))).list();

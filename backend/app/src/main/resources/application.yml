@@ -3,6 +3,9 @@ app:
   # Token für lokale Verwaltungsaufrufe (/internal). Leer = gesperrt.
   internal-token: ${INTERNAL_TOKEN:}
   routing-url: ${ROUTING_URL:http://127.0.0.1:8990}
+  # Aufträge an leitstelle-live task und dessen Stand (siehe docs/architektur.md).
+  task-requests: ${TASK_REQUESTS:/var/lib/leitstelle-live/requests}
+  task-status: ${TASK_STATUS:/var/lib/leitstelle-live-tasks/status.json}
 server:
   address: 127.0.0.1
   port: ${APP_PORT:8080}

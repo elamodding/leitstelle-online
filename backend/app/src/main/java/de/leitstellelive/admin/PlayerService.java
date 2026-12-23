@@ -3,8 +3,8 @@ package de.leitstellelive.admin;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Rank;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionDeleted;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
@@ -17,8 +17,8 @@ import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.LoginLog;
 import de.leitstellelive.users.Role;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -53,7 +53,7 @@ public class PlayerService {
     public record Detail(Account account, AllianceRef alliance, List<Building> buildings, List<Vehicle> vehicles,
                          List<Member> personnel, List<MissionView> missions,
                          List<EconomyService.Entry> transactions, List<LoginLog.Entry> logins,
-                         List<Related> related) {
+                         List<Related> related, List<ModerationService.Warning> warnings) {
     }
 
     private static final int PAGE = 50;
@@ -119,6 +119,9 @@ public class PlayerService {
                         + "JOIN alliances a ON a.id = m.alliance_id WHERE m.user_id = :id").param("id", id)
                 .query((rs, i) -> new AllianceRef(rs.getLong(1), rs.getString(2), rs.getString(3),
                         Rank.valueOf(rs.getString(4)))).optional().orElse(null);
+        List<ModerationService.Warning> warnings = db.sql("SELECT * FROM warnings WHERE user_id = :id ORDER BY id DESC")
+                .param("id", id).query((rs, i) -> new ModerationService.Warning(rs.getLong("id"),
+                        rs.getString("admin_name"), rs.getString("reason"), Sql.instant(rs, "created_at"))).list();
         List<Related> related = db.sql("""
                         SELECT u.id, u.name, u.banned_until, string_agg(DISTINCT o.ip, ' ') AS ips
                         FROM (SELECT DISTINCT ip FROM login_log WHERE user_id = :id AND kind <> 'FAILED') mine
@@ -129,7 +132,7 @@ public class PlayerService {
                         Sql.instant(rs, "banned_until"), List.of(rs.getString("ips").split(" ")))).list();
         return new Detail(account, alliance, buildings.ofUser(id), vehicles.ofUser(id), personnel.ofUser(id),
                 missions.openVisibleTo(id).stream().filter(m -> m.ownerId() == id && !m.major()).toList(),
-                economy.statement(id, Long.MAX_VALUE), logins.latest(id), related);
+                economy.statement(id, Long.MAX_VALUE), logins.latest(id), related, warnings);
     }
 
     /** Bucht mit Begründung, sichtbar im Kontoauszug des Spielers. */
@@ -180,6 +183,14 @@ public class PlayerService {
                 .param("muted", Sql.ts(mutedUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("premium", Sql.ts(premiumUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("notes", notes).param("id", id).update();
+    }
+
+    /** Befristete Sperre. Eine längere bleibt bestehen, laufende Sitzungen enden. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void ban(long id, Instant until, String reason) {
+        db.sql("UPDATE users SET banned_until = greatest(banned_until, :until), ban_reason = :reason, "
+                        + "session_version = session_version + 1 WHERE id = :id")
+                .param("until", Sql.ts(until)).param("reason", reason).param("id", id).update();
     }
 
     /**

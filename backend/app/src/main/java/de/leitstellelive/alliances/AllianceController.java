@@ -2,6 +2,7 @@ package de.leitstellelive.alliances;
 
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
@@ -104,13 +105,15 @@ class AllianceController {
     private final TreasuryService treasury;
     private final AllianceBuildingService buildings;
     private final RateLimiter limiter;
+    private final TextFilter filter;
 
     AllianceController(AllianceService alliances, TreasuryService treasury, AllianceBuildingService buildings,
-                       RateLimiter limiter) {
+                       RateLimiter limiter, TextFilter filter) {
         this.alliances = alliances;
         this.treasury = treasury;
         this.buildings = buildings;
         this.limiter = limiter;
+        this.filter = filter;
     }
 
     @GetMapping("/alliances")
@@ -120,6 +123,7 @@ class AllianceController {
 
     @PostMapping("/alliances")
     AllianceService.View found(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody FoundRequest body) {
+        filter.requireClean(body.name, body.tag, body.description);
         alliances.found(user.id(), body.name, body.tag, body.description);
         return own(user);
     }
@@ -128,6 +132,7 @@ class AllianceController {
     List<AllianceService.OwnRequest> apply(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                            @Valid @RequestBody TextRequest body) {
         limitRequests(user);
+        filter.requireClean(body.text);
         alliances.apply(user.id(), id, body.text);
         return alliances.requestsOf(user.id());
     }
@@ -159,12 +164,14 @@ class AllianceController {
 
     @PutMapping("/alliance/profile")
     AllianceService.View profile(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody ProfileRequest body) {
+        filter.requireClean(body.name, body.tag, body.description, body.rules);
         alliances.updateProfile(user.id(), body.name, body.tag, body.description, body.rules);
         return own(user);
     }
 
     @PutMapping("/alliance/notice")
     AllianceService.View notice(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody TextRequest body) {
+        filter.requireClean(body.text);
         alliances.setNotice(user.id(), body.text);
         return own(user);
     }
@@ -223,6 +230,7 @@ class AllianceController {
 
     @PostMapping("/alliance/buildings")
     Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
+        filter.requireClean(body.name);
         return buildings.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon));
     }
 

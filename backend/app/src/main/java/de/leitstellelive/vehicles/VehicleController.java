@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import jakarta.validation.Valid;
@@ -29,9 +30,11 @@ class VehicleController {
     }
 
     private final VehicleService vehicles;
+    private final TextFilter filter;
 
-    VehicleController(VehicleService vehicles) {
+    VehicleController(VehicleService vehicles, TextFilter filter) {
         this.vehicles = vehicles;
+        this.filter = filter;
     }
 
     @GetMapping("/api/v1/vehicles/{id}/missions")
@@ -48,6 +51,7 @@ class VehicleController {
     @PatchMapping("/api/v1/vehicles/{id}")
     Vehicle rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                    @Valid @RequestBody RenameRequest body) {
+        filter.requireClean(body.callsign);
         return vehicles.rename(user.id(), id, body.callsign);
     }
 }

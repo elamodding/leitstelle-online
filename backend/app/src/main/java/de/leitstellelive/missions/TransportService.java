@@ -1,9 +1,9 @@
 package de.leitstellelive.missions;
 
-import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.alliances.Memberships;
-import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
@@ -20,8 +20,8 @@ import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Duration;
 import java.time.Instant;
@@ -251,7 +251,7 @@ public class TransportService {
                         "TEST".equals(mission.special()) ? 0 : reward(person.kind(), isSuitable(target, person))),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
-        radio.send(vehicle.userId(), vehicle.id(), null, 1, "Übergabe beendet, wieder frei");
+        radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.handedOver"));
         missions.touch(person.missionId());
         events.publishEvent(new MissionUpdated(person.userId(), person.missionId()));
     }

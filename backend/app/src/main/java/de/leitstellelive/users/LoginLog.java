@@ -2,6 +2,7 @@ package de.leitstellelive.users;
 
 import de.leitstellelive.core.Sql;
 import jakarta.servlet.http.HttpServletRequest;
+import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -26,10 +27,11 @@ public class LoginLog {
         this.db = db;
     }
 
-    public void add(long userId, Kind kind, HttpServletRequest request) {
+    /** @param userId fehlt bei Fehlversuchen mit unbekanntem Namen */
+    public void add(Long userId, Kind kind, HttpServletRequest request) {
         String agent = request.getHeader("User-Agent");
         db.sql("INSERT INTO login_log (user_id, kind, ip, user_agent) VALUES (:user, :kind, :ip, left(:agent, 300))")
-                .param("user", userId).param("kind", kind.name()).param("ip", request.getRemoteAddr())
+                .param("user", userId, Types.BIGINT).param("kind", kind.name()).param("ip", request.getRemoteAddr())
                 .param("agent", agent == null ? "" : agent).update();
     }
 

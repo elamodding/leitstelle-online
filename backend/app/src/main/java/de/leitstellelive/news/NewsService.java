@@ -1,0 +1,157 @@
+package de.leitstellelive.news;
+
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.WorldChanged;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.events.WorldRefresh;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.users.PlayerLevel;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Ankündigungen als Banner und Neuigkeiten. */
+@Service
+public class NewsService {
+
+    public enum Level { INFO, WARNING }
+
+    public enum Audience { ALL, ALLIANCE, LEVEL }
+
+    public record Announcement(long id, String text, Level level, Audience audience, Long allianceId, String alliance,
+                               PlayerLevel playerLevel, Instant startAt, Instant endAt) {
+    }
+
+    /** Was ein Spieler davon sieht. */
+    public record Banner(long id, String text, Level level) {
+    }
+
+    /** @param publishedAt {@code null} bei Entwürfen */
+    public record Article(long id, String title, String text, String author, Instant publishedAt, Instant updatedAt) {
+    }
+
+    private static final String SELECT =
+            "SELECT n.*, a.name AS alliance FROM announcements n LEFT JOIN alliances a ON a.id = n.alliance_id ";
+
+    private final JdbcClient db;
+    private final JobService jobs;
+    private final ApplicationEventPublisher events;
+
+    NewsService(JdbcClient db, JobService jobs, ApplicationEventPublisher events) {
+        this.db = db;
+        this.jobs = jobs;
+        this.events = events;
+    }
+
+    /** Laufende Ankündigungen für diesen Spieler, Warnungen zuerst. */
+    public List<Banner> banners(long userId) {
+        return db.sql("SELECT n.id, n.text, n.level FROM announcements n JOIN users u ON u.id = :user "
+                        + "WHERE n.start_at <= now() AND n.end_at > now() AND (n.audience = 'ALL' "
+                        + "OR n.audience = 'ALLIANCE' AND n.alliance_id = (SELECT m.alliance_id FROM alliance_members m "
+                        + "WHERE m.user_id = u.id) OR n.audience = 'LEVEL' AND n.player_level = " + PlayerLevel.SQL + ") "
+                        + "ORDER BY n.level DESC, n.start_at, n.id")
+                .param("user", userId).query((rs, i) -> new Banner(rs.getLong(1), rs.getString(2),
+                        Level.valueOf(rs.getString(3)))).list();
+    }
+
+    public List<Announcement> announcements() {
+        return db.sql(SELECT + "ORDER BY n.end_at DESC, n.id DESC LIMIT 100").query(NewsService::announcement).list();
+    }
+
+    public Optional<Announcement> announcement(long id) {
+        return db.sql(SELECT + "WHERE n.id = :id").param("id", id).query(NewsService::announcement).optional();
+    }
+
+    /** Mit Nummer 0 entsteht eine neue. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long save(Announcement a) {
+        if (a.audience == Audience.ALLIANCE && db.sql("SELECT count(*) FROM alliances WHERE id = :id")
+                .param("id", a.allianceId, Types.BIGINT).query(Long.class).single() == 0) {
+            throw ApiException.badRequest("Wähle einen Verbund.");
+        }
+        var statement = a.id == 0 ? db.sql("""
+                        INSERT INTO announcements (text, level, audience, alliance_id, player_level, start_at, end_at)
+                        VALUES (:text, :level, :audience, :alliance, :player, :start, :end) RETURNING id""")
+                : db.sql("""
+                        UPDATE announcements SET text = :text, level = :level, audience = :audience,
+                            alliance_id = :alliance, player_level = :player, start_at = :start, end_at = :end
+                        WHERE id = :id RETURNING id""").param("id", a.id);
+        long id = statement.param("text", a.text).param("level", a.level.name()).param("audience", a.audience.name())
+                .param("alliance", a.audience == Audience.ALLIANCE ? a.allianceId : null, Types.BIGINT)
+                .param("player", a.audience == Audience.LEVEL ? a.playerLevel.name() : null, Types.VARCHAR)
+                .param("start", Sql.ts(a.startAt)).param("end", Sql.ts(a.endAt)).query(Long.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Diese Ankündigung gibt es nicht mehr."));
+        jobs.schedule(WorldRefresh.JOB, id, a.startAt);
+        jobs.schedule(WorldRefresh.JOB, id, a.endAt);
+        events.publishEvent(new WorldChanged());
+        return id;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAnnouncement(long id) {
+        db.sql("DELETE FROM announcements WHERE id = :id").param("id", id).update();
+        events.publishEvent(new WorldChanged());
+    }
+
+    /** Veröffentlichte Artikel, neueste zuerst. */
+    public List<Article> published() {
+        return db.sql("SELECT * FROM news WHERE published_at IS NOT NULL ORDER BY published_at DESC, id DESC LIMIT 30")
+                .query(NewsService::article).list();
+    }
+
+    /** Zeitpunkt der letzten Veröffentlichung, daran erkennt der Client Ungelesenes. */
+    public Optional<Instant> latest() {
+        return db.sql("SELECT max(published_at) AS at FROM news")
+                .query((rs, i) -> Optional.ofNullable(Sql.instant(rs, "at"))).single();
+    }
+
+    public List<Article> articles() {
+        return db.sql("SELECT * FROM news ORDER BY published_at DESC NULLS FIRST, id DESC LIMIT 200")
+                .query(NewsService::article).list();
+    }
+
+    public Optional<Article> article(long id) {
+        return db.sql("SELECT * FROM news WHERE id = :id").param("id", id).query(NewsService::article).optional();
+    }
+
+    /** Beim ersten Veröffentlichen zählt der Zeitpunkt, spätere Korrekturen lassen ihn stehen. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long saveArticle(long id, String title, String text, String author, boolean publish) {
+        var statement = id == 0 ? db.sql("INSERT INTO news (title, text, author, published_at) VALUES (:title, :text, "
+                        + ":author, CASE WHEN :publish THEN now() END) RETURNING id").param("author", author)
+                : db.sql("UPDATE news SET title = :title, text = :text, updated_at = now(), "
+                        + "published_at = CASE WHEN :publish THEN coalesce(published_at, now()) END "
+                        + "WHERE id = :id RETURNING id").param("id", id);
+        long saved = statement.param("title", title).param("text", text).param("publish", publish).query(Long.class)
+                .optional().orElseThrow(() -> ApiException.notFound("Diesen Artikel gibt es nicht mehr."));
+        events.publishEvent(new WorldChanged());
+        return saved;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteArticle(long id) {
+        db.sql("DELETE FROM news WHERE id = :id").param("id", id).update();
+        events.publishEvent(new WorldChanged());
+    }
+
+    private static Announcement announcement(ResultSet rs, int row) throws SQLException {
+        String level = rs.getString("player_level");
+        return new Announcement(rs.getLong("id"), rs.getString("text"), Level.valueOf(rs.getString("level")),
+                Audience.valueOf(rs.getString("audience")), Sql.nullableLong(rs, "alliance_id"),
+                rs.getString("alliance"), level == null ? null : PlayerLevel.valueOf(level),
+                Sql.instant(rs, "start_at"), Sql.instant(rs, "end_at"));
+    }
+
+    private static Article article(ResultSet rs, int row) throws SQLException {
+        return new Article(rs.getLong("id"), rs.getString("title"), rs.getString("text"), rs.getString("author"),
+                Sql.instant(rs, "published_at"), Sql.instant(rs, "updated_at"));
+    }
+}

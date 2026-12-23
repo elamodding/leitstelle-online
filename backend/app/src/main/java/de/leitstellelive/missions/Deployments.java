@@ -2,15 +2,16 @@ package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.alliances.Memberships;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.geo.Polygons;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.LocationFinder.Location;
@@ -352,24 +353,11 @@ public class Deployments {
         for (int i = 0; i < 200; i++) {
             point = new LatLon(lat.getMin() + random.nextDouble() * (lat.getMax() - lat.getMin()),
                     lon.getMin() + random.nextDouble() * (lon.getMax() - lon.getMin()));
-            if (contains(polygon, point)) {
+            if (Polygons.contains(polygon, point)) {
                 return point;
             }
         }
         return point;
-    }
-
-    static boolean contains(List<LatLon> polygon, LatLon p) {
-        boolean inside = false;
-        for (int i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
-            LatLon a = polygon.get(i);
-            LatLon b = polygon.get(j);
-            if (a.lat() > p.lat() != b.lat() > p.lat()
-                    && p.lon() < (b.lon() - a.lon()) * (p.lat() - a.lat()) / (b.lat() - a.lat()) + a.lon()) {
-                inside = !inside;
-            }
-        }
-        return inside;
     }
 
     @Component
