@@ -1,6 +1,6 @@
 # WebSocket-Ereignisse
 
-Stand: Version 0.7.0.
+Stand: Version 0.8.0.
 
 ## Verbindung
 
@@ -75,7 +75,8 @@ Spieler ab (Zielgruppen), deshalb ist `data` leer. Interne Notizen an Tickets l�
 `mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und
 Rückmeldung, außerdem auf Versorgung, Transport und Übergabe von Patienten und Gefangenen (`persons` im
 Einsatz). Eigene Ereignistypen für Eskalation, Nachforderung und Rückmeldung gibt es nicht: Die Nachricht
-enthält den ganzen Einsatz samt `reports`. Der Client erkennt eine Eskalation am geänderten `keyword` und zeigt
+enthält den ganzen Einsatz samt `reports`. Auch Fragen und Einstufung eines [Notrufs](api.md#notruf) kommen so an; beim
+Eintreffen des ersten Fahrzeugs fehlt `call`, und der Einsatz zeigt die wahre Lage. Der Client erkennt eine Eskalation am geänderten `keyword` und zeigt
 dann einen Hinweis (mit Signalton, falls eingeschaltet). Ist ein Fahrzeug vor Ort, kommt bei Eskalation und
 Nachforderung zusätzlich `radio.message`.
 

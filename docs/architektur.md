@@ -37,7 +37,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
 | `aao` | AAO-Vorlagen |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Freigabe und Großlagen (`SharedMissions`) |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Notrufabfrage (`EmergencyCalls`), Freigabe und Großlagen (`SharedMissions`) |
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
@@ -50,6 +50,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
 | `geo` | Deutschlandgrenze, Kartengrenzen (`PlayArea`), Bundesländer, Ortssuche, Adressen, Import |
 | `realtime` | WebSocket, Live-Updates, Anwesenheit, Trennen ungültiger Verbindungen (`LiveSessions`) |
+| `statistics` | Hilfsfrist, Auslastung, Rangliste (`StatisticsService`), Gebietsabdeckung (`CoverageService`) |
 | `system` | Snapshot, Spielwelt (`WorldService`), Konfiguration, Gesundheit, `/internal`, Wartungsmodus, Aufträge an den Server |
 
 Der Routing-Dienst liegt getrennt in `backend/routing`.
@@ -152,6 +153,37 @@ Anforderungen werden auf die vorhandenen addiert. Decken die Kräfte vor Ort das
 bis sie ergänzt sind. Könnte der Fuhrpark des Spielers die Summe nicht erfüllen, entfällt die Nachforderung.
 
 Beides schreibt einen Eintrag in den Einsatzverlauf (`mission_reports`).
+
+## Notrufabfrage
+
+`missions/EmergencyCalls` steuert Einsätze, die als Anruf hereinkommen. Der Einsatz entsteht wie jeder andere mit
+seiner wahren Lage; dazu speichert `missions.call_json` das Gespräch, die Auswahl der Stichworte und die Einstufung.
+`call_state` ist leer (kein Notruf), `RINGING`, `CLASSIFIED` oder `CONFIRMED`.
+
+Was der Spieler sieht, entscheidet allein `MissionService.view`: vor der Einstufung nur das Gespräch, danach die
+Werte seiner Einstufung. Personen, wahres Stichwort und die Richtigkeit der Einstufung verlassen den Server erst
+mit `reveal`: beim Eintreffen des ersten Fahrzeugs, bei einer Eskalation oder wenn das Team eingreift. Neue Stellen,
+die ein Stichwort ausgeben (Funk, Chat, Verlauf), müssen `Mission.knownKeyword()` benutzen. Der Leitstand zeigt dem
+Team immer die wahre Lage (`fullView`).
+
+Der Generator macht aus einem Anteil `calls.share` der Einsätze Notrufe, wenn die Vorlage ein Meldebild (`call`) hat
+und der Spieler es nicht abgeschaltet hat. Die falschen Antworten kommen zuerst aus `call.similar`, dann aus derselben
+Organisation, immer nur aus Vorlagen, die der Spieler selbst bekommen könnte.
+
+## Hilfsfrist und Abdeckung
+
+`missions.first_arrival_at` hält das erste Eintreffen fest, `mission_vehicles.released_at` das Ende der Bindung eines
+Fahrzeugs. Daraus berechnet `statistics/StatisticsService` alles bei der Abfrage, es gibt keine Summentabellen.
+
+Für die Abdeckung schickt `CoverageService` je Wache das schnellste Fahrzeug in Status 2 an `/coverage` des
+Routing-Dienstes. `CoverageMap` sucht von allen Wachen gleichzeitig über das Straßennetz (Dijkstra mit mehreren
+Startpunkten) und trägt die Fahrzeit in Rasterzellen der Zoomstufe 17 ein, bei mehr als 60.000 Zellen gröber. Das
+Ergebnis liegt zehn Minuten in Redis.
+
+## Tag und Nacht
+
+`core/DayNight` liefert zwei Faktoren nach deutscher Zeit: `night.speedFactor` für alle Fahrten und
+`night.missionsFactor` für die Häufigkeit neuer Einsätze. Gleicher Beginn und gleiches Ende schalten beides ab.
 
 ## Patienten und Gefangene
 
@@ -427,13 +459,13 @@ Einsatzes braucht. Nicht jeder Weg braucht alle Stufen.
 
 ## Routing und Zeitstempel
 
-Der Routing-Dienst lauscht nur auf 127.0.0.1 und bietet `/route`, `/matrix`, `/snap` und `/health`. Das
+Der Routing-Dienst lauscht nur auf 127.0.0.1 und bietet `/route`, `/matrix`, `/coverage`, `/snap` und `/health`. Das
 Profil `einsatzfahrt` schließt Fuß-, Feld- und Waldwege aus.
 
 Eine Route ist eine Polyline aus `[lon, lat]` mit `times[i]` = Millisekunden seit Abfahrt je Punkt.
 GraphHopper liefert die Fahrzeit je Straßenabschnitt; innerhalb eines Abschnitts wird sie nach Strecke auf
 die Punkte verteilt. Das Backend skaliert die Zeiten: Anfahrt mit `routing.emergencyFactor` mal
-`speedFactor` des Fahrzeugtyps, Rückfahrt nur mit `speedFactor`. Beim Transport gilt der Faktor für
+`speedFactor` des Fahrzeugtyps, Rückfahrt nur mit `speedFactor`, nachts jeweils mal `night.speedFactor`. Beim Transport gilt der Faktor für
 Sonderrechte nur für Patienten, Gefangene werden nur mit `speedFactor` gefahren.
 
 Gespeichert werden Route, `depart_at` und `arrive_at`. Server (`Route.positionAt`) und Client
@@ -481,7 +513,7 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities`, Pflichtausbildungen in `requiredTrainings` |
 | `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`, auch Personal und Lehrsäle) und Erweiterungen (`extensions`) |
 | `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
-| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners` |
+| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |
 | `settings.json` | Spieleinstellungen |
 | `callsigns.json` | Funkrufnamen-Schema je Bundesland |
 | `geo/germany.geojson`, `geo/states.geojson` | Landesgrenze und Grenzen der Bundesländer |
@@ -517,8 +549,8 @@ Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 Die Dateien werden ins JAR gebaut. Beim Start übernimmt `SeedLoader` nur **neue** Schlüssel. Für vorhandene
 Einträge ist die Datenbank führend, ob im Admin-Bereich bearbeitet oder nicht: Änderungen an den Dateien
 erreichen eine bestehende Installation nicht; dafür braucht es eine Flyway-Migration oder eine Bearbeitung im
-Admin-Bereich. Ausnahme: Sind `escalations_json` oder `reinforcements_json` (ebenso `patients_json` und
-`prisoners_json`) einer vorhandenen Vorlage noch `NULL`, werden die mitgelieferten Werte nachgetragen. Ebenso
+Admin-Bereich. Ausnahme: Sind `escalations_json` oder `reinforcements_json` (ebenso `patients_json`,
+`prisoners_json` und `call_json`) einer vorhandenen Vorlage noch `NULL`, werden die mitgelieferten Werte nachgetragen. Ebenso
 füllt er neue Felder vorhandener Einträge: fehlende Schlüssel in der Ausstattung (`capacity`) eines
 Gebäudetyps und noch nie befüllte Pflichtausbildungen eines Fahrzeugtyps. Vorhandene Werte haben Vorrang. Eine
 leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Im Editor bearbeitete Gebäudetypen (Eintrag in
@@ -539,5 +571,5 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Einbahnstraßen gelten auch für Einsatzfahrzeuge; Höhen- und Gewichtsgrenzen werden noch nicht beachtet | In der Spezifikation optional. |
 | Tabellen späterer Phasen fehlen | Sie entstehen erst mit ihrer Migration. |
 | Bei Anmeldungen im Admin-Bereich keine Ortsbestimmung, nur IP-Adresse und Browser | Dafür bräuchte es eine fremde Datenbank oder einen fremden Dienst. |
-| Meldebilder sind noch keine pflegbaren Textbausteine | Sie folgen mit der Notrufabfrage (Phase 7). |
+| Meldebilder stehen an der Einsatzvorlage statt in den Textlisten | Antworten und Verwechslungen gehören zum jeweiligen Einsatz; nur die Sätze zu Ort und Zahl der Verletzten sind Textbausteine. |
 | Auffälligkeiten sind nur Hinweise ohne automatische Strafe | Die Muster treffen auch ehrliche Spieler; entscheiden soll ein Mensch. |

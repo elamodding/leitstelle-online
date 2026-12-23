@@ -1,6 +1,6 @@
 # REST-API
 
-Stand: Version 0.7.0.
+Stand: Version 0.8.0.
 
 Alle Spiel-Endpunkte liegen unter `/api/v1` und verwenden JSON. Änderungen an Daten erfolgen nur über REST,
 Benachrichtigungen kommen über den [WebSocket](websocket.md). Felder ohne Wert (`null`) fehlen in den
@@ -62,6 +62,7 @@ Statustext als `message`.
 | dieselbe Chatnachricht | 2 je 60 Sekunden und Spieler, die dritte wird abgewiesen |
 | [Tickets](#tickets): anlegen und antworten zusammen | 10 je 10 Minuten und Spieler |
 | [Profil melden](#spieler-melden) | 10 je Stunde und Spieler |
+| [Statistik](#statistik-und-abdeckung) / Abdeckung | 60 / 40 je Minute und Spieler |
 | zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
 Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
@@ -73,7 +74,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.7.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.8.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -83,7 +84,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.7.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.8.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -114,7 +115,8 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
-  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "" } }
+  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "",
+                "emergencyCalls": true } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -139,7 +141,7 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY" }
+{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "emergencyCalls": true }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -148,6 +150,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
 | `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
+| `emergencyCalls` | ein Teil der neuen Einsätze kommt als [Notruf](#notruf) herein | `true`, `false` | `true` |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
@@ -302,6 +305,7 @@ haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser 
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
+- `call`: nur bei einem [Notruf](#notruf), dessen Lage noch nicht vor Ort bestätigt ist.
 - `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, sonst fehlt das Feld. Solche Einsätze
   zählen nicht zur Höchstzahl und nicht als laufende Großlage.
 - `ownerId`, `ownerName`: Besitzer, bei Großlagen wer sie gestartet hat. `allianceId` ist gesetzt, wenn der
@@ -338,9 +342,10 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 ```json
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
               "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0,
-              "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2 },
+              "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
+              "responseMinutes": 12, "callBonus": 0.1 },
   "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
-                "premium": true },
+                "premium": true, "emergencyCalls": true },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ],
@@ -667,6 +672,64 @@ Straßenverbindung und solche in Status 6 fehlen.
 [ { "vehicleId": 11, "seconds": 160, "meters": 2400 } ]
 ```
 
+### Notruf
+
+Ein Einsatz kann als Anruf hereinkommen. Solange die Lage nicht bestätigt ist, enthält er `call`:
+
+```json
+{ "state": "RINGING", "opening": "Hallo? Hier am Gehweg qualmt was!",
+  "answers": [ { "question": "LOCATION", "text": "Ich bin hier: Hauptstraße 4, Bremen. Bitte beeilen Sie sich." } ],
+  "options": [ { "key": "b1-muellbehaelter", "keyword": "Brennt Müllbehälter", "org": "fire" } ] }
+```
+
+| `state` | Bedeutung |
+|---|---|
+| `RINGING` | wird abgefragt. `org` ist `"call"`, `keyword` „Notruf“, Anforderungen und Credits sind leer. Vor der Frage `LOCATION` fehlt die Adresse, und die Position ist auf 0,01° gerundet. `alarm`, `reports`, `share` und `travel-times`: 409 |
+| `CLASSIFIED` | eingestuft. Stichwort, Anforderungen, Dauer und Credits gehören zur eigenen Einstufung, `options` ist leer. Ob sie stimmt, teilt der Server nicht mit |
+
+Trifft das erste Fahrzeug ein, eskaliert der Einsatz oder greift das Team ein, entfällt `call`, und der Einsatz
+zeigt die wahre Lage samt Personen. Bei richtiger Einstufung steigen die Credits um `limits.callBonus`, sonst nennt
+`previousKeyword` das falsche Stichwort. Eskalationen beginnen erst mit der Einstufung.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/missions/{id}/call/questions` | `{ "question": "WHAT" }`: `LOCATION`, `WHAT`, `COUNT`, `INJURIES` oder `CALLER`. Antwort 204, die Antwort des Anrufers kommt mit `mission.updated`. Wiederholungen ändern nichts |
+| `POST /api/v1/missions/{id}/call/classification` | `{ "template": "b1-muellbehaelter" }`, ein `key` aus `options` (sonst 400). Ohne vorherige Frage `LOCATION`: 409 |
+
+Beides darf nur der Besitzer (sonst 404), nach der Einstufung 409.
+
+## Statistik und Abdeckung
+
+### GET /api/v1/statistics?days={1|7|30}
+
+```json
+{ "days": 7, "finished": 42, "expired": 3, "credits": 38200,
+  "response": { "limitMinutes": 12, "inTime": 38, "late": 4, "missed": 2, "median": 260, "p95": 810 },
+  "perDay": [ { "day": "2026-01-10", "inTime": 6, "late": 1 } ],
+  "calls": { "classified": 11, "correct": 9 },
+  "utilization": [ { "org": "fire", "vehicles": 5, "share": 0.31 } ],
+  "ranking": [ { "rank": 1, "userId": 7, "name": "Florian_1", "missions": 42 } ],
+  "own": { "rank": 1, "userId": 7, "name": "Florian_1", "missions": 42 } }
+```
+
+- `response`: Zeit vom Eingang bis zum ersten Fahrzeug vor Ort, in Echtzeit. `median` und `p95` in Sekunden, sie
+  fehlen ohne Messwert. `missed`: Frist ohne Fahrzeug verstrichen. Großlagen und Testeinsätze zählen nicht.
+- `perDay`: Tage nach deutscher Zeit, `late` einschließlich nicht erreichter Einsätze.
+- `utilization`: Anteil der Zeit in Einsätzen je Organisation, 0 bis 1.
+- `ranking`: die ersten 20 nach abgeschlossenen eigenen Einsätzen, höchstens eine Minute alt. `own` fehlt ohne
+  abgeschlossenen Einsatz.
+
+### GET /api/v1/coverage?minutes={1–20}&org={fire}
+
+Was die Fahrzeuge erreichen, die jetzt in Status 2 auf eigenen Wachen stehen. `org` ist optional.
+
+```json
+{ "zoom": 17, "cells": [ 69535, 42990, 0, 69536, 42990, 14 ] }
+```
+
+`cells` enthält je Zelle drei Zahlen: Spalte und Zeile im Web-Mercator-Raster der Stufe `zoom` und die Fahrzeit in
+Sekunden. Bei sehr großen Gebieten sinkt `zoom`. Routing nicht erreichbar: 503.
+
 ## Transport (Sprechwunsch)
 
 Ein Fahrzeug mit Status 5 wartet auf ein Ziel für seinen Patienten oder Gefangenen.
@@ -939,7 +1002,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.7.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.8.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.
@@ -1030,7 +1093,7 @@ Anfrage für `POST /deployments`:
 { "audience": "REGION", "region": [ { "lat": 53.0, "lon": 8.7 }, { "lat": 53.2, "lon": 8.7 }, { "lat": 53.1, "lon": 9.0 } ],
   "place": "AREA", "area": [ { "lat": 53.0, "lon": 8.7 }, { "lat": 53.1, "lon": 8.7 }, { "lat": 53.1, "lon": 8.9 } ],
   "template": "h1-wasser-keller", "count": 3, "bonus": 500, "special": "EVENT",
-  "notice": "Unwetter über der Region.", "activeOnly": true, "at": "2026-01-10T18:00:00Z" }
+  "notice": "Unwetter über der Region.", "activeOnly": true, "asCall": false, "at": "2026-01-10T18:00:00Z" }
 ```
 
 | Feld | Bedeutung |
@@ -1042,6 +1105,7 @@ Anfrage für `POST /deployments`:
 | `count`, `bonus` | 1 bis 200 Einsätze je Empfänger; Zuschlag in Credits, 0 bis 10.000.000 |
 | `special` | `ADMIN` oder `EVENT` |
 | `notice` | Banner, höchstens 200 Zeichen, optional |
+| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE` |
 | `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
 | `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
 
@@ -1158,6 +1222,7 @@ Recht `ECONOMY`.
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `missions.intervalSeconds` | 10 bis 3600 |
 | `missions.maxBase` / `missions.maxPerBuilding` | 1 bis 50 / 0 bis 20 |
+| `calls.share` / `calls.bonus` | 0 bis 1 / 0 bis 2 |
 
 Unbekannter Schlüssel (auch einer der anderen Seite) oder Wert außerhalb des Bereichs: 400.
 
@@ -1308,7 +1373,10 @@ Recht `SYSTEM`; `restore` und `routing` nur der Owner.
 | `alliance.maxMajors` / `alliance.majorMinMembers` | 1 bis 10 / 1 bis 50 |
 | `alliance.majorCooldownMinutes` | 0 bis 10.080 |
 | `map.south`, `map.north` / `map.west`, `map.east` | 47 bis 56 / 5 bis 16; Süden unter Norden, Westen unter Osten |
-| `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.premium` | `true`, `false` |
+| `stats.responseMinutes` | 1 bis 60 |
+| `night.from`, `night.to` | 0 bis 23, gleiche Werte = keine Nacht |
+| `night.speedFactor` / `night.missionsFactor` | 0,5 bis 2 / 0,1 bis 3 |
+| `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.premium`, `feature.emergencyCalls` | `true`, `false` |
 
 ### Texte, Funkrufnamen und Symbole
 
@@ -1329,8 +1397,11 @@ Recht `CONTENT`.
 | `texts.reports` | 300 | | ja |
 | `texts.ticketAnswers` | 2000 | | ja |
 | `texts.radio.accepted`, `.arrived`, `.aborted`, `.finished`, `.handedOver` | 150 | | nein |
-| `texts.radio.escalated` | 150 | `{lage}` | nein |
+| `texts.radio.escalated`, `.callWrong` | 150 | `{lage}` | nein |
 | `texts.radio.reinforcement` | 150 | `{kräfte}` | nein |
+| `texts.call.location` | 200 | `{ort}` | nein |
+| `texts.call.injured` | 200 | `{anzahl}` | nein |
+| `texts.call.nobody` | 200 | | nein |
 | `texts.firstNames`, `texts.lastNames` | 30 | | nein |
 
 - Funkrufnamen: je Organisation genau ein Muster mit höchstens 80 Zeichen und dem Platzhalter `{nr}`; weitere:

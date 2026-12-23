@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 6 abgeschlossen (Version 0.7.0)
+## Stand: Phase 7, Teil 1 (Version 0.8.0)
 
 ### Was geht
 
@@ -27,6 +27,10 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
 - Einsätze für den Verbund freigeben und gemeinsam bearbeiten; sieben Großlagen
 - Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam
+- Notrufabfrage: Ein Teil der Einsätze kommt als Anruf herein. Der Spieler fragt ab und wählt das Stichwort,
+  die wahre Lage zeigt sich erst vor Ort (abschaltbar)
+- Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
+- Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
 - Einsätze aus 60 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
   Eskalationen und Nachforderungen; 20 saisonale Vorlagen während passender Events
@@ -53,7 +57,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 
 - E-Mail-Bestätigung, Passwort-Reset durch Spieler (ein neues Passwort setzt das Team oder
   `leitstelle-live reset-password`), zweiter Faktor für Spielerkonten
-- Notrufabfrage samt Meldebildern als Textbausteinen
+- Wasser-, Berg- und Seenotrettung, Tutorial, vollständige Ansicht für Mobilgeräte (0.9.0)
 - Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
 - Laufende Kosten für Personal (in der Spezifikation optional)
 - Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,

@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.8.0
+
+Phase 7, Teil 1: Realismus. Stand 2026-12-23.
+
+### Für Spieler
+
+- Notrufabfrage: Etwa drei von zehn Einsätzen kommen als Anruf herein. Frage den Anrufer aus und vergib das
+  Stichwort. Was wirklich los ist, zeigt sich, sobald das erste Fahrzeug eintrifft; eine richtige Einstufung bringt
+  10 % mehr Credits. In den Einstellungen abschaltbar
+- „Statistik“ in der Kopfzeile: Hilfsfrist mit Verlauf und 95-%-Wert, abgeschlossene Einsätze, Auslastung der
+  Fahrzeuge, Rangliste
+- Kartenebene „Abdeckung“: Was deine einsatzbereiten Fahrzeuge in 1 bis 20 Minuten über das Straßennetz erreichen.
+  Leere Wachen hinterlassen Lücken
+- Zwischen 22 und 6 Uhr fahren Fahrzeuge 10 % schneller, und es gibt weniger Einsätze
+
+### Für das Team
+
+- Meldebilder an 72 mitgelieferten Einsatzvorlagen, bearbeitbar unter „Inhalte“; Sätze des Anrufers unter „Texte“
+- Einsätze aus dem Leitstand auf Wunsch als Notruf
+- Neue Einstellungen für Anteil und Zuschlag der Notrufe, Hilfsfrist und Nachtzeit, dazu ein Schalter für die
+  Notrufabfrage
+
+### Für Betreiber
+
+- Die Datenbankmigration V9 läuft automatisch. Meldebilder werden beim Start ergänzt, auch bei bearbeiteten Vorlagen
+- Backend und Routing-Dienst müssen dieselbe Version haben, der Installer aktualisiert beide
+
+### Noch offen
+
+- Die Auslastung zählt nur Einsätze seit dem Update, weil das Ende früherer Zuordnungen nicht gespeichert wurde
+- Großlagen, Verkehrskontrollen, Demonstrationen, Krankentransporte und ähnliche Einsätze kommen nie als Notruf
+- Weitere Organisationen, Tutorial und eine vollständige Ansicht für Mobilgeräte folgen mit 0.9.0
+
 ## 0.7.0
 
 Phase 6, Teil 2: Verwaltung. Stand 2026-12-23.
