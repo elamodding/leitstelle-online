@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
+import { isRinging } from '@/lib/call'
 import { SPECIAL_LABEL, missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
 import type { Mission } from '@/lib/types'
 import MissionOwner from './MissionOwner.vue'
@@ -11,6 +12,7 @@ const props = defineProps<{ mission: Mission }>()
 const game = useGame()
 const PHASE_LABEL = { open: 'nicht alarmiert', enroute: 'Anfahrt', working: 'Fahrzeuge vor Ort' }
 const phase = computed(() => phaseOf(props.mission))
+const ringing = computed(() => isRinging(props.mission))
 const missing = computed(() => missingLines(props.mission.requirements))
 /** Vor Ort fehlt noch etwas, mit den anfahrenden Fahrzeugen reicht es aber. */
 const covered = computed(() => props.mission.withEnroute.every((r) => r.present >= r.required))
@@ -21,21 +23,22 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 <template>
   <article class="card" :class="`phase-${phase}`">
     <header>
-      <button class="alarm" :aria-label="`Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
-        Alarm
+      <button class="alarm" :aria-label="ringing ? 'Notruf annehmen' : `Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
+        {{ ringing ? 'Annehmen' : 'Alarm' }}
       </button>
       <MissionOwner :mission="mission" />
       <button class="link title" title="Auf der Karte zeigen" @click="game.focusOn(mission.lat, mission.lon)">
         <span class="sr-only">Status {{ PHASE_LABEL[phase] }}: </span>
         <s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s>
-        {{ ' ' }}<strong>{{ mission.keyword }}</strong>, {{ mission.address }}
+        {{ ' ' }}<strong>{{ mission.keyword }}</strong><template v-if="mission.address">, {{ mission.address }}</template>
         <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
       </button>
     </header>
     <div class="body">
       <OrgIcon :org="mission.org" />
       <div class="info">
-        <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
+        <p v-if="ringing" class="interrupted">„{{ mission.description }}“</p>
+        <div v-else class="bar" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
           <div :style="{ width: `${progress * 100}%`, background: `hsl(${progress * 120} 65% 40%)` }" />
         </div>
         <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>

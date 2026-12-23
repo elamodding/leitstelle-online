@@ -83,6 +83,7 @@ async function remove() {
       <dd><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', mission.ownerId)"><u>{{ mission.ownerName }}</u></button><template v-else>{{ mission.ownerName }}</template></dd>
       <dt>Seit</dt><dd>{{ formatDateTime(mission.createdAt) }}</dd>
       <dt>Credits</dt><dd>{{ formatNumber(mission.credits) }}</dd>
+      <template v-if="mission.call"><dt>Notruf</dt><dd>{{ mission.call.state === 'RINGING' ? 'wird noch abgefragt' : 'eingestuft, Lage noch nicht bestätigt' }}</dd></template>
       <dt>Personen</dt><dd>{{ mission.persons.length }}</dd>
     </dl>
     <ul v-if="missingLines(mission.requirements).length" class="missing"><li v-for="line in missingLines(mission.requirements)" :key="line">{{ line }}</li></ul>

@@ -1,4 +1,4 @@
-import type { AaoPreset, Alliance, AllianceSummary, Article, Building, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
+import type { AaoPreset, Alliance, AllianceSummary, Article, Building, CallQuestion, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -163,4 +163,11 @@ export const api = {
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
   travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),
+  askCaller: (missionId: number, question: CallQuestion) =>
+    request<void>('POST', `/api/v1/missions/${missionId}/call/questions`, { question }),
+  classifyCall: (missionId: number, template: string) =>
+    request<void>('POST', `/api/v1/missions/${missionId}/call/classification`, { template }),
+  statistics: (days: 1 | 7 | 30) => request<Statistics>('GET', `/api/v1/statistics?days=${days}`),
+  coverage: (minutes: number, org: Org | '') =>
+    request<Coverage>('GET', `/api/v1/coverage?minutes=${minutes}${org && `&org=${org}`}`),
 }

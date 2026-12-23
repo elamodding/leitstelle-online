@@ -8,6 +8,7 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const scheme = ref(game.me?.settings.callsignScheme ?? '')
 const allianceRadio = ref(game.me?.settings.allianceRadio ?? true)
+const emergencyCalls = ref(game.me?.settings.emergencyCalls ?? true)
 const busy = ref(false)
 
 async function save() {
@@ -18,7 +19,7 @@ async function save() {
   const profile = await game.attempt(async () => {
     // Der Funk braucht danach einen neuen Stand, das übernimmt der Schalter im Spiel.
     if (radioChanged) await game.toggleAllianceRadio()
-    return api.saveSettings({ ...settings, allianceRadio: allianceRadio.value, callsignScheme: scheme.value })
+    return api.saveSettings({ ...settings, allianceRadio: allianceRadio.value, emergencyCalls: emergencyCalls.value, callsignScheme: scheme.value })
   })
   busy.value = false
   if (!profile) return
@@ -39,6 +40,7 @@ async function save() {
         <small class="muted">Vorhandene Fahrzeuge behalten ihren Namen. In den Fahrzeugdetails kannst du jeden Namen ändern.</small>
       </label>
       <label class="check"><input v-model="allianceRadio" type="checkbox" /> Funk der Verbundsmitglieder mithören</label>
+      <label v-if="game.has('emergencyCalls')" class="check"><input v-model="emergencyCalls" type="checkbox" /> Notrufe selbst abfragen und einstufen</label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
     </form>

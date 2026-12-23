@@ -144,7 +144,7 @@ export function parseImport(text: string): { items: ContentData[] } | { error: s
 
 /** Felder, die die Formulare als Liste oder Objekt erwarten. */
 const SHAPES: Record<ContentKind, { lists: string[]; objects: string[] }> = {
-  'mission-templates': { lists: ['requirements', 'locationTypes', 'escalations', 'reinforcements'], objects: ['unlock', 'patients', 'prisoners'] },
+  'mission-templates': { lists: ['requirements', 'locationTypes', 'escalations', 'reinforcements'], objects: ['unlock', 'patients', 'prisoners', 'call'] },
   'vehicle-types': { lists: ['allowedBuildings', 'requiredTrainings'], objects: ['capabilities'] },
   'building-types': { lists: ['extensions'], objects: ['capacity'] },
   trainings: { lists: [], objects: [] },

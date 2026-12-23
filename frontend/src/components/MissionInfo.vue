@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
+import CallTranscript from './CallTranscript.vue'
 
 /** `shareable`: Der Einsatz gehört dem Spieler und lässt sich noch freigeben. */
 const props = defineProps<{ mission: Mission; full: boolean; shareable: boolean }>()
@@ -34,7 +35,11 @@ const groups = computed(() => {
       </div>
     </header>
     <template v-if="open">
-      <p>{{ mission.description }}</p>
+      <template v-if="mission.call">
+        <p>Deine Einstufung nach dem Notruf. Was wirklich los ist, zeigt sich, sobald das erste Fahrzeug eintrifft.</p>
+        <details><summary>Gespräch nachlesen</summary><CallTranscript :call="mission.call" /></details>
+      </template>
+      <p v-else>{{ mission.description }}</p>
       <div class="groups">
         <div v-for="[category, items] in groups" :key="category">
           <h4>{{ category }}</h4>
@@ -64,5 +69,8 @@ ul { margin: 2px 0; padding-left: 18px; }
 small { display: block; opacity: 0.8; }
 .done { list-style: '✓ '; }
 .split { margin-top: 6px; opacity: 0.85; }
+details { margin: 6px 0; }
+summary { cursor: pointer; }
+details dl { margin-top: 6px; }
 .reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / 40%); font-weight: 600; }
 </style>

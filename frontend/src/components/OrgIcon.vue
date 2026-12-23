@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { orgIcon } from '@/lib/icons'
-import type { Org } from '@/lib/types'
+import type { MissionOrg } from '@/lib/types'
 
-defineProps<{ org: Org; size?: number }>()
+defineProps<{ org: MissionOrg; size?: number }>()
 </script>
 
 <template>

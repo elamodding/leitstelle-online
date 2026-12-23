@@ -26,6 +26,7 @@ const form = reactive({
   special: 'ADMIN' as DeployRequest['special'],
   notice: '',
   activeOnly: true,
+  asCall: false,
   planned: false,
   at: '',
 })
@@ -39,6 +40,9 @@ const isBroad = computed(() => form.audience === 'REGION' || form.audience === '
 /** Ein Verbundseinsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
 const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isAlliance.value) ?? [])
 const chosen = computed(() => templates.value.find((t) => t.key === form.template))
+
+/** Nur Vorlagen mit Meldebild lassen sich als Notruf senden, eine Großlage nie. */
+const canCall = computed(() => form.source === 'template' && !isAlliance.value && !!chosen.value?.call)
 
 watch(templates, (list) => {
   if (!list.some((t) => t.key === form.template)) form.template = list[0]?.key ?? ''
@@ -82,6 +86,7 @@ async function send() {
     bonus: form.bonus,
     special: form.special,
     notice: form.notice.trim() || undefined,
+    asCall: canCall.value && form.asCall,
     activeOnly: isBroad.value && form.activeOnly,
     at: form.planned ? new Date(form.at).toISOString() : undefined,
   }))
@@ -146,6 +151,7 @@ async function send() {
       <label class="field">Sonderbelohnung <input v-model.number="form.bonus" class="input" type="number" min="0" max="10000000" required /></label>
       <label class="field">Kennzeichnung <select v-model="form.special" class="input"><option value="ADMIN">Admin-Einsatz</option><option value="EVENT">Event</option></select></label>
       <label class="field full">Hinweis als Banner mit Ton (optional) <input v-model="form.notice" class="input" maxlength="200" /></label>
+      <label v-if="canCall" class="check"><input v-model="form.asCall" type="checkbox" /> Als Notruf, den der Spieler erst abfragen muss</label>
       <label class="check"><input v-model="form.planned" type="checkbox" /> Später starten</label>
       <label v-if="form.planned" class="field">Startzeit <input v-model="form.at" class="input" type="datetime-local" required /></label>
     </div>

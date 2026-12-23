@@ -55,6 +55,7 @@ type Dialog =
   | { kind: 'help'; tab?: HelpTab }
   | { kind: 'events' }
   | { kind: 'settings' }
+  | { kind: 'statistics' }
   | { kind: 'report'; id: number; name: string }
   | { kind: 'alliance'; tab?: AllianceTab }
   | { kind: 'transport'; id: number; missionId?: number }
@@ -80,9 +81,9 @@ export const useGame = defineStore('game', () => {
   const world = shallowRef<World>({
     limits: {
       maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-      majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2,
+      majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
-    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true },
+    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
   const limits = computed(() => world.value.limits)
@@ -363,10 +364,14 @@ export const useGame = defineStore('game', () => {
         break
       case 'mission.updated':
         if (!finished.has(event.data.id) && !withdrawn.has(event.data.id)) {
-          const before = missions.value.get(event.data.id)?.keyword
+          const old = missions.value.get(event.data.id)
+          const before = old?.keyword
           const concerned = event.data.major || event.data.ownerId === me.value?.id
-          if (putNewer(missions, event.data) && concerned && before && before !== event.data.keyword) {
-            toast(`Lage verschärft: ${event.data.keyword}, ${event.data.address}`, 'error')
+          // Das eigene Einstufen eines Notrufs ändert das Stichwort auch, ist aber keine Neuigkeit.
+          const news = before !== event.data.keyword && event.data.call?.state !== 'CLASSIFIED'
+          if (putNewer(missions, event.data) && concerned && before && news) {
+            const what = old?.call ? 'Lage anders als gemeldet' : 'Lage verschärft'
+            toast(`${what}: ${event.data.keyword}, ${event.data.address}`, 'error')
             if (sound.value) playAlert()
           }
         }

@@ -24,6 +24,7 @@
   --org-ems: #d9480f;
   --org-police: #1b7a3d;
   --org-thw: #1864ab;
+  --org-call: #6741d9;
 
   /* Einsatzstatus */
   --mission-open: #a51d1d;
@@ -82,6 +83,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .org-ems { --org: var(--org-ems); }
 .org-police { --org: var(--org-police); }
 .org-thw { --org: var(--org-thw); }
+.org-call { --org: var(--org-call); }
 .phase-open { --phase: var(--mission-open); --phase-text: #fff; }
 .phase-enroute { --phase: var(--mission-enroute); --phase-text: #111; }
 .phase-working { --phase: var(--mission-working); --phase-text: #fff; }
@@ -119,3 +121,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+.marker-call { background: var(--org); color: #fff; animation: ring 1.2s ease-in-out infinite; }
+@keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(103 65 217 / 45%); } }
+@media (prefers-reduced-motion: reduce) { .marker-call { animation: none; } }
+.coverage-tile { image-rendering: pixelated; }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue'
 import { formatDateTime, formatNumber } from '@/lib/format'
-import { formatAxis, nearest, ticksFor, timeTicks, type Datum } from './scale'
+import { formatAxis, nearest, ticksFor, timeTicks, type Datum } from '@/lib/scale'
 
 /** Eine Messgröße über die Zeit: Linie für Bestände, Säulen für Mengen je Zeitraum. */
 const props = defineProps<{ title: string; unit: string; data: Datum[]; kind: 'line' | 'bars'; zero?: boolean }>()

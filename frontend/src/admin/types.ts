@@ -27,6 +27,8 @@ export interface TemplateRef {
   org: Org
   major: boolean
   credits: number
+  /** Hat ein Meldebild für den Notruf. */
+  call: boolean
 }
 
 /** Kataloge für Auswahlfelder. */
@@ -140,9 +142,23 @@ export interface MissionContent {
   reinforcements?: { probability: number; text: string; requirements: Requirement[]; credits: number }[]
   patients?: PersonGroup
   prisoners?: PersonGroup
+  call?: CallScript
+}
+
+/** Was der Anrufer sagt. Ohne diese Angaben entsteht der Einsatz nie als Notruf. */
+export interface CallScript {
+  opening: string
+  caller: string
+  what: string
+  count: string
+  injuries?: string
+  /** Ähnliche Vorlagen, die beim Einstufen als falsche Antworten erscheinen. */
+  similar?: string[]
 }
 
 export interface DeployRequest {
+  /** Als Notruf, den der Spieler erst abfragen muss. */
+  asCall: boolean
   audience: 'PLAYER' | 'ALLIANCE' | 'REGION' | 'ALL'
   audienceId?: number
   region?: Position[]
