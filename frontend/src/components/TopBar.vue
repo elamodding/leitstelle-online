@@ -37,7 +37,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
         Post<span v-if="game.inboxUnread" class="badge">{{ game.inboxUnread }}</span>
       </button>
       <a v-if="staff" class="btn admin" href="/admin">Admin</a>
-      <button class="credits" title="Kontoauszug öffnen" @click="game.dialog = { kind: 'account' }">
+      <button class="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
       <span class="name">{{ game.me?.name }}</span>
@@ -52,7 +52,8 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .wordmark b { color: var(--brand-red); font-weight: inherit; }
 .right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .credits { background: none; border: 0; padding: 4px 6px; border-radius: 4px; }
-.credits:hover { background: var(--surface-3); }
+.credits:disabled { opacity: 1; cursor: default; }
+.credits:hover:not(:disabled) { background: var(--surface-3); }
 .credits strong { font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
 .badge { margin-left: 6px; padding: 0 5px; border-radius: 8px; background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
 .admin { color: inherit; text-decoration: none; }
