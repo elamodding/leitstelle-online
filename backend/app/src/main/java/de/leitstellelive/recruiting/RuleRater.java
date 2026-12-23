@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,7 @@ class RuleRater {
     record Rules(List<List<String>> topics, List<String> details, List<String> harmful) {
     }
 
+    private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final int MIN_WORDS = 6;
     private static final int LONG_TEXT = 25;
 
@@ -29,12 +31,13 @@ class RuleRater {
 
     RuleRater(Json json) throws IOException {
         try (var in = new ClassPathResource("seed/recruiting-rules.json").getInputStream()) {
-            rules = json.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), Rules.class);
+            Rules raw = json.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), Rules.class);
+            rules = new Rules(raw.topics.stream().map(RuleRater::plain).toList(), plain(raw.details), plain(raw.harmful));
         }
     }
 
     Rating rate(String text) {
-        String[] words = text.toLowerCase(Locale.GERMAN).split("[^\\p{L}\\p{N}]+");
+        String[] words = SEPARATORS.split(text.toLowerCase(Locale.GERMAN));
         String plain = " " + String.join(" ", words) + " ";
         if (rules.harmful.stream().anyMatch(w -> plain.contains(" " + w))) {
             return new Rating(0, "Mit Druck, Täuschung oder Gefahren gewinnt ihr niemanden für die Feuerwehr.",
@@ -61,6 +64,11 @@ class RuleRater {
             case 4 -> "Eine starke Aktion mit klarem Plan.";
             default -> "Eine sehr überzeugende Aktion: mehrere Wege, genau geplant.";
         }, Source.RULES);
+    }
+
+    /** Schreibt Stichworte wie den Text, z. B. „info-stand“ als „info stand“. */
+    private static List<String> plain(List<String> keywords) {
+        return keywords.stream().map(k -> SEPARATORS.matcher(k).replaceAll(" ")).toList();
     }
 
     private static int count(List<Boolean> hits) {

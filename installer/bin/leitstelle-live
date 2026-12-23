@@ -307,7 +307,7 @@ HILFE
   read -rsp "API-Schlüssel (Eingabe bleibt unsichtbar): " key; echo
   [[ $key =~ ^[A-Za-z0-9_-]{20,300}$ ]] || die "Das sieht nicht nach einem API-Schlüssel aus."
   echo "Prüfe den Schlüssel ..."
-  models=$(run_app --ai-models <<< "$key" | grep $'\t' || true)
+  models=$(run_app --ai-models <<< "$key" | grep -E $'^[A-Za-z0-9._:-]+\t' || true)
   [[ -n $models ]] || die "Mit diesem Schlüssel lässt sich kein Modell abrufen. Die Ursache steht oben."
   echo "Verfügbare Modelle:"
   awk -F'\t' '{ printf "%3d  %s (%s)\n", NR, $2, $1 }' <<< "$models"
@@ -323,9 +323,12 @@ HILFE
 
 # Schreibt über stdin statt über Argumente, damit Geheimnisse nicht in der Prozessliste stehen.
 write_env() { # NAME WERT
-  local rest
-  rest=$(grep -v "^$1=" "$ETC/.env" || true)
-  printf '%s\n%s=%s\n' "$rest" "$1" "$2" > "$ETC/.env"
+  local new
+  # Erst vollständig schreiben, dann tauschen: Ein Abbruch darf die übrigen Zugangsdaten nicht kosten.
+  new=$(mktemp "$ETC/.env.XXXXXX")
+  cp -p "$ETC/.env" "$new"
+  { sed "/^$1=/d" "$ETC/.env" && printf '%s=%s\n' "$1" "$2"; } > "$new" || { rm -f "$new"; die "$ETC/.env ist nicht beschreibbar."; }
+  mv "$new" "$ETC/.env"
 }
 
 cmd_update() {

@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.moderation.TextFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.CallScript;
 import de.leitstellelive.content.Catalog.Escalation;
@@ -98,11 +99,12 @@ public class EmergencyCalls {
     private final JobService jobs;
     private final Json json;
     private final PatientDetails details;
+    private final TextFilter filter;
     private final ApplicationEventPublisher events;
 
     EmergencyCalls(MissionRepository missions, PersonRepository persons, VehicleRepository vehicles,
                    RadioService radio, GameSettings settings, JobService jobs, Json json,
-                   PatientDetails details, ApplicationEventPublisher events) {
+                   PatientDetails details, TextFilter filter, ApplicationEventPublisher events) {
         this.missions = missions;
         this.persons = persons;
         this.vehicles = vehicles;
@@ -111,6 +113,7 @@ public class EmergencyCalls {
         this.jobs = jobs;
         this.json = json;
         this.details = details;
+        this.filter = filter;
         this.events = events;
     }
 
@@ -179,7 +182,7 @@ public class EmergencyCalls {
         }
     }
 
-    /** Speichert das Protokoll. Es begleitet den Einsatz bis zu seinem Ende. */
+    /** Speichert das Protokoll. Bei freigegebenen Einsätzen liest es der Verbund mit. Es begleitet den Einsatz bis zu seinem Ende. */
     @Transactional
     public void document(long userId, long missionId, Map<Field, String> protocol) {
         Mission mission = missions.lock(missionId).filter(m -> m.userId() == userId && m.call() != null)
@@ -190,7 +193,7 @@ public class EmergencyCalls {
         Map<Field, String> clean = new EnumMap<>(Field.class);
         protocol.forEach((field, text) -> {
             if (text != null && !text.isBlank()) {
-                clean.put(field, text.strip());
+                clean.put(field, filter.mask(text.strip()));
             }
         });
         if (!clean.equals(mission.call().protocol())) {

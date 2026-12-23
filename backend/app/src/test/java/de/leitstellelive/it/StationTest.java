@@ -205,6 +205,26 @@ class StationTest extends StaffFixtures {
     }
 
     @Test
+    void relocatingDoesNotSkipTheWait() {
+        settings.set("volunteer.turnoutMinSeconds", 60);
+        settings.set("volunteer.turnoutMaxSeconds", 60);
+        travelMillis = 60_000;
+        Client player = player();
+        db.sql("UPDATE users SET credits = 500000 WHERE id = :id").param("id", player.id).update();
+        long vehicle = only(volunteers(player, "lf-20"));
+        long target = build(player, "feuerwache", null, true).body().get("id").asLong();
+        Instant before = Instant.now();
+
+        assertThat(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/station", Map.of("buildingId", target), true)
+                .status()).isLessThan(300);
+        assertThat(status(vehicle)).isEqualTo(1);
+        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).hasSize(1);
+
+        assertThat(status(vehicle)).isEqualTo(3);
+        assertThat(departAt(vehicle)).isAfter(before.plusSeconds(55));
+    }
+
+    @Test
     void professionalsLeaveAtOnce() {
         Client player = player();
         Response station = build(player, "feuerwache", "lf-20", false);

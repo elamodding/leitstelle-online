@@ -104,8 +104,12 @@ public class SalaryService implements JobHandler, ApplicationRunner {
             int people = stations.stream().mapToInt(Building::personnel).sum();
             // Ohne Fahrzeug verdient niemand etwas und braucht sein Geld noch für das erste.
             long credits = db.sql("SELECT credits FROM users WHERE id = :id AND last_seen >= :since "
+                            // Nach einem Absturz läuft der Job noch einmal, die Stunde ist dann schon bezahlt.
+                            + "AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.user_id = users.id "
+                            + "AND t.ref_type = 'salary' AND t.created_at > :paid) "
                             + "AND EXISTS (SELECT 1 FROM vehicles v WHERE v.user_id = users.id) FOR UPDATE OF users")
-                    .param("id", userId).param("since", Sql.ts(now.minus(PERIOD))).query(Long.class).optional()
+                    .param("id", userId).param("since", Sql.ts(now.minus(PERIOD)))
+                    .param("paid", Sql.ts(now.minus(PERIOD.dividedBy(2)))).query(Long.class).optional()
                     .orElse(0L);
             long amount = Math.min(credits, people * settings.getLong("staff.salaryPerHour"));
             if (amount > 0) {

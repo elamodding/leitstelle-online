@@ -175,10 +175,10 @@ public class Turnout {
         return (int) (min + Math.max(min, settings.getLong("volunteer." + kind + "MaxSeconds"))) / 2;
     }
 
-    /** Umgeleitet, während die Leute noch zur Wache fahren: Die restliche Wartezeit bleibt. */
+    /** Umgeleitet oder beim Verlegen alarmiert, während die Leute noch zur Wache fahren: Der Rest der Wartezeit bleibt. */
     private static Map<Long, Delay> waiting(Collection<Vehicle> vehicles, Instant now) {
         Map<Long, Delay> result = new HashMap<>();
-        vehicles.stream().filter(v -> v.status() == 3 && v.departAt() != null && v.departAt().isAfter(now))
+        vehicles.stream().filter(v -> (v.status() == 3 || v.status() == 1) && v.departAt() != null && v.departAt().isAfter(now))
                 .forEach(v -> result.put(v.id(), new Delay(Duration.between(now, v.departAt()), false)));
         return result;
     }

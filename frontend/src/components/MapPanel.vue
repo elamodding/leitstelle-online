@@ -288,7 +288,7 @@ function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
 const ready = computed(() => [...game.vehicles.values()].filter((v) => v.status === 2)
-  .map((v) => `${v.buildingId}:${v.typeId}`).sort().join())
+  .map((v) => `${v.buildingId}:${v.typeId}:${game.buildings.get(v.buildingId)?.volunteer}`).sort().join())
 
 async function loadCoverage() {
   const current = ++coverageRequest

@@ -1,10 +1,17 @@
+<script lang="ts">
+import type { Protocol } from '@/lib/types'
+
+/** Mitschriften dieser Sitzung je Einsatz. Sie überstehen Schließen, Wiederöffnen und Verbindungsfehler. */
+const drafts = new Map<number, Protocol>()
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { FIELD_LENGTH, fieldOf, noteDown, PATIENT_QUESTIONS, PROTOCOL_FIELDS, QUESTIONS } from '@/lib/call'
 import { formatDuration } from '@/lib/format'
-import type { CallQuestion, Mission, Protocol } from '@/lib/types'
+import type { CallQuestion, Mission } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import CallTranscript from './CallTranscript.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -13,6 +20,7 @@ import OrgIcon from './OrgIcon.vue'
 const props = defineProps<{ mission: Mission }>()
 const emit = defineEmits<{ close: [] }>()
 const SAVE_MS = 800
+const RETRY_MS = 5000
 
 const game = useGame()
 const busy = ref(false)
@@ -29,21 +37,34 @@ const hint = computed(() => {
 })
 
 /** Eigene Mitschrift. Sie geht kurz nach dem Tippen an den Server. */
-const protocol = ref<Protocol>({ ...props.mission.protocol })
+const protocol = ref<Protocol>({ ...props.mission.protocol, ...drafts.get(props.mission.id) })
 let timer: ReturnType<typeof setTimeout> | undefined
 let unsaved = false
+let open = true
 async function save() {
   clearTimeout(timer)
   if (!unsaved) return
   unsaved = false
-  await game.attempt(() => api.saveProtocol(props.mission.id, protocol.value))
+  const id = props.mission.id
+  const fields = { ...protocol.value }
+  const saved = await game.attempt(() => api.saveProtocol(id, fields).then(() => true))
+  // Fehlgeschlagen und nichts Neues getippt: Später noch einmal, solange der Notruf offen ist.
+  if (!saved && !unsaved && open && game.missions.has(id)) {
+    unsaved = true
+    timer = setTimeout(save, RETRY_MS)
+  }
 }
 watch(protocol, () => {
   unsaved = true
+  // Gleich im Spiel merken, damit beim schnellen Wiederöffnen nichts fehlt.
+  drafts.set(props.mission.id, protocol.value)
   clearTimeout(timer)
   timer = setTimeout(save, SAVE_MS)
 }, { deep: true })
-onUnmounted(() => void save())
+onUnmounted(() => {
+  open = false
+  void save()
+})
 
 const adopt = (question: CallQuestion, text: string) => (protocol.value = noteDown(protocol.value, fieldOf(question), text))
 

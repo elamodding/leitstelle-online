@@ -48,7 +48,6 @@ public class SituationReports {
     private final MissionRepository missions;
     private final PersonRepository persons;
     private final VehicleRepository vehicles;
-    private final RequirementRules rules;
     private final ReportTexts texts;
     private final Catalog catalog;
     private final GameSettings settings;
@@ -58,14 +57,13 @@ public class SituationReports {
     private final ApplicationEventPublisher events;
 
     SituationReports(MissionService service, MissionRepository missions, PersonRepository persons,
-                     VehicleRepository vehicles, RequirementRules rules, ReportTexts texts, Catalog catalog,
+                     VehicleRepository vehicles, ReportTexts texts, Catalog catalog,
                      GameSettings settings, RadioService radio, UserService users, JobService jobs,
                      ApplicationEventPublisher events) {
         this.service = service;
         this.missions = missions;
         this.persons = persons;
         this.vehicles = vehicles;
-        this.rules = rules;
         this.texts = texts;
         this.catalog = catalog;
         this.settings = settings;
@@ -155,8 +153,8 @@ public class SituationReports {
     }
 
     private String describe(Mission mission, RadioMessage request) {
-        List<Vehicle> here = vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene).toList();
-        List<String> missing = rules.evaluate(mission.requirements(), service.units(here)).stream()
+        // Derselbe Stand wie im Einsatzfenster, mit dem Bedarf der Personen und den abgerückten Transporten.
+        List<String> missing = service.fullView(mission.id()).orElseThrow().requirements().stream()
                 .filter(s -> s.missing() > 0).map(s -> s.missing() + " " + s.label()).toList();
         long waiting = persons.atScene(mission.id()).size();
         return texts.compose(mission.org(), mission.keyword(), mission.address(),

@@ -101,6 +101,8 @@ class RaterTest {
         assertThat(vague).isEqualTo(1);
         assertThat(planned).isEqualTo(5);
         assertThat(rules("Wir machen einen Tag der offenen Tür für alle")).isBetween(1, 2);
+        assertThat(rules("Wir machen einen Info-Stand und eine Live-Übung für alle")).as("mit Bindestrich").isEqualTo(2);
+        assertThat(rules("Wir sprechen in der Schule über Drogenprävention, niemand wird gezwungen")).isPositive();
     }
 
     @Test

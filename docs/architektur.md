@@ -175,7 +175,8 @@ Organisation, immer nur aus Vorlagen, die der Spieler selbst bekommen könnte.
 Vor dem Abheben (`call_state` `RINGING`, `answered: false`) gibt der Server nur das Klingeln preis. Angaben zum Patienten
 (`PatientDetails`) würfelt er aus `seed/patient-details.json` passend zur wahren Lage; ohne Verletzte sagt der Anrufer
 das. Die Rückrufnummern stammen aus dem Bereich, den die Bundesnetzagentur für Film und Fernsehen freihält. Das
-Protokoll ist nur eine Notiz des Spielers und hat keinen Einfluss auf den Einsatz.
+Protokoll hat keinen Einfluss auf den Einsatz. Bei freigegebenen Einsätzen liest es der Verbund, deshalb läuft es durch
+den Wortfilter.
 
 ## Lagemeldungen
 
@@ -187,14 +188,14 @@ Sprechwunsch.
 
 ## Freiwillige Feuerwehr
 
-`Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), aber nur aus Status 2 auf einer freiwilligen Wache.
-Fahrzeuge auf dem Rückweg fahren sofort. Je Wache gibt es bis zu acht Wohnorte mit echter Straßenroute zur Wache, einmal
+`Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf einer freiwilligen Wache steht,
+auch beim Verlegen. Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu acht Wohnorte mit echter Straßenroute zur Wache, einmal
 berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim Alarm wird die Ausrückzeit gewürfelt, und die
 Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Weitere Fahrzeuge desselben Alarms oder eines späteren teilen
 sich die laufende Anfahrt.
 
 Dienste ergeben sich aus einem geheimen Zufallswert je Wache (`duty_seed`): ein- bis zweimal die Woche, abends oder am
-Samstag. Der Plan verlässt den Server nie, sichtbar ist nur der laufende Dienst. So kann ihn niemand vorhersehen oder
+Samstag. Spieler bekommen den Plan nie, sichtbar ist nur der laufende Dienst. So kann ihn niemand vorhersehen oder
 ausnutzen.
 
 ## Hilfsfrist und Abdeckung
