@@ -32,10 +32,12 @@ public class Catalog {
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
      * @param volunteerOption der Spieler wählt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr
+     * @param buildMinutes Bauzeit eines neuen Gebäudes
+     * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
-                           boolean volunteerOption) {
+                           boolean volunteerOption, int buildMinutes, Levels levels) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
@@ -45,6 +47,15 @@ public class Catalog {
         public boolean buildableBy(boolean alliance) {
             return "BOTH".equals(owner) || (alliance ? "ALLIANCE" : "PLAYER").equals(owner);
         }
+    }
+
+    /**
+     * Ausbaustufen einer Wache. Jede bringt einen Stellplatz. Stufe n kostet n-mal so viel und dauert n-mal so lange
+     * wie die erste.
+     *
+     * @param personnel zusätzliche Personalplätze je Stufe
+     */
+    public record Levels(int max, long cost, int minutes, int personnel) {
     }
 
     public record Staff(int count, List<String> trainings) {
@@ -62,10 +73,18 @@ public class Catalog {
     public record TrainingNeed(String key, int count) {
     }
 
-    /** Einmalig kaufbare Erweiterung eines Gebäudes. */
+    /**
+     * Einmalig kaufbare Erweiterung eines Gebäudes.
+     *
+     * @param minutes  Bauzeit
+     * @param requires Schlüssel der Erweiterungen, die vorher fertig sein müssen
+     * @param minBeds  so viele Betten müssen vorher da sein
+     */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
-                            List<String> departments, int personnel, int classrooms) {
+                            List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
+                            int minBeds) {
         public Extension {
+            requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
         }
     }

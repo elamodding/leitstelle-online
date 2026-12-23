@@ -9,7 +9,7 @@ import type {
   AaoPreset,
   Alliance,
   Building,
-  BuildingExtension,
+  BuildingExtension, BuildingLevels,
   BuildingType,
   ChatMessage,
   Feature,
@@ -80,7 +80,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: {
-      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, buildTimeFactor: 1, skipPerMinute: 0, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
       majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
     features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true, aiRating: false },
@@ -155,6 +155,16 @@ export const useGame = defineStore('game', () => {
     return Math.round(type.cost * limits.value.buildingFactor)
   }
   const extensionPrice = (extension: BuildingExtension) => Math.round(extension.cost * limits.value.buildingFactor)
+  /** Nach einem Abriss, ohne auf die Meldung des Servers zu warten. */
+  function removeBuilding(id: number) {
+    buildings.value.delete(id)
+    for (const v of vehicles.value.values()) if (v.buildingId === id) vehicles.value.delete(v.id)
+    triggerRef(buildings)
+    triggerRef(vehicles)
+  }
+  const levelPrice = (levels: BuildingLevels, level: number) => Math.round(levels.cost * level * limits.value.buildingFactor)
+  /** Bauzeit in Sekunden. */
+  const buildSeconds = (minutes: number) => Math.round(minutes * 60 * limits.value.buildTimeFactor)
   const vehiclePrice = (type: VehicleType) => Math.round(type.cost * limits.value.vehicleFactor)
 
   /** Fahrzeuge anderer Mitglieder, aber nur solange sie einem sichtbaren Einsatz zugeordnet sind. */
@@ -488,6 +498,11 @@ export const useGame = defineStore('game', () => {
       case 'course.finished':
         toast(`Lehrgang ${event.data.training} beendet, Teilnehmer: ${event.data.participants}`, 'success')
         break
+      case 'construction.finished': {
+        const { building, work } = event.data
+        toast(work ? `${building}: ${work} ist fertig gebaut` : `${building} ist fertig gebaut`, 'success')
+        break
+      }
       case 'campaign.finished': {
         const { building, joined, noSpace } = event.data
         toast(`Personalwerbung für ${building} beendet, neu dabei: ${joined}${noSpace ? '. Für weitere war kein Platz' : ''}`, 'success')
@@ -617,7 +632,7 @@ export const useGame = defineStore('game', () => {
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
-    chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, vehiclePrice, newsUnread,
+    chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }
 })

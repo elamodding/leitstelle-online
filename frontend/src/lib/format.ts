@@ -28,6 +28,13 @@ export function formatDuration(seconds: number): string {
   return hours > 0 ? `${hours} Std. ${rest}` : rest
 }
 
+/** Feste Dauer ohne überflüssige Nullen, z. B. „1 Std. 30 Min.“ oder „sofort“. */
+export function formatSpan(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const parts = [[Math.floor(total / 3600), 'Std.'], [Math.floor((total % 3600) / 60), 'Min.'], [total % 60, 'Sek.']] as const
+  return parts.filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join(' ') || 'sofort'
+}
+
 export function formatRelative(iso: string, now: number): string {
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000)
   const abs = Math.abs(seconds)

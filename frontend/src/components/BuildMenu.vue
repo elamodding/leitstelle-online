@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
+import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { BuildingType, Org } from '@/lib/types'
@@ -16,7 +17,7 @@ const groups = computed(() => [
   { title: 'Für den Verbund', alliance: true, types: game.has('allianceBuildings') ? game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)) : [] },
 ].filter((g) => g.types.length))
 
-const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianceId).length)
+const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianceId && !isUnfinished(b)).length)
 const locked = (type: BuildingType, alliance: boolean) => !alliance && own.value < type.capacity.minBuildings
 
 function choose(type: BuildingType, alliance: boolean) {

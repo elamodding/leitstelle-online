@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { blocked, isUnfinished, PARALLEL_WORKS } from '@/lib/construction'
+import { formatNumber, formatSpan } from '@/lib/format'
+import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
+
+/** Ausbaustufen und Erweiterungen eines Gebäudes. */
+const props = defineProps<{ building: Building; type: BuildingType; editable: boolean }>()
+const game = useGame()
+const busy = ref(false)
+const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const waiting = computed(() => isUnfinished(props.building) || props.building.constructions.length >= PARALLEL_WORKS)
+const levels = computed(() => props.type.capacity.levels)
+const next = computed(() => props.building.level + 1)
+const raising = computed(() => props.building.constructions.some((c) => c.kind === 'LEVEL'))
+const inProgress = (extension: BuildingExtension) => props.building.constructions.some((c) => c.key === extension.key)
+const benefit = (e: BuildingExtension) => [
+  e.slots && `+${e.slots} ${e.slots === 1 ? 'Stellplatz' : 'Stellplätze'}`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
+  e.personnel && `+${e.personnel} Personal`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
+].filter(Boolean).join(', ')
+
+async function run(action: () => Promise<Building>) {
+  busy.value = true
+  const result = await game.attempt(action)
+  if (result) game.apply({ type: 'building.updated', at: '', data: result })
+  busy.value = false
+}
+const extend = (e: BuildingExtension) =>
+  run(() => (props.building.allianceId ? api.extendAllianceBuilding : api.extendBuilding)(props.building.id, e.key))
+</script>
+
+<template>
+  <div class="expansion">
+    <p class="muted">
+      {{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}: {{ formatNumber(funds) }} Credits. Höchstens {{ PARALLEL_WORKS }} Bauarbeiten laufen gleichzeitig.
+    </p>
+    <section v-if="levels" class="level">
+      <div>
+        <h3>Ausbaustufe {{ building.level }} <span class="muted">von {{ levels.max }}</span></h3>
+        <p v-if="next <= levels.max">Stufe {{ next }}: +1 Stellplatz<template v-if="levels.personnel">, +{{ levels.personnel }} Personalplätze</template>, Bauzeit {{ formatSpan(game.buildSeconds(levels.minutes * next)) }}</p>
+        <p v-else>Die höchste Stufe ist erreicht.</p>
+      </div>
+      <span v-if="raising" class="muted">im Bau</span>
+      <button
+        v-else-if="editable && next <= levels.max" class="btn btn-primary" :disabled="busy || waiting || funds < game.levelPrice(levels, next)"
+        @click="run(() => api.raiseBuilding(building))"
+      >
+        Auf Stufe {{ next }} ausbauen, {{ formatNumber(game.levelPrice(levels, next)) }} Credits
+      </button>
+    </section>
+    <template v-if="type.extensions.length">
+      <h3>Erweiterungen</h3>
+      <table class="table cards">
+        <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Bauzeit</th><th class="num">Preis</th><th /></tr></thead>
+        <tbody>
+          <tr v-for="extension in type.extensions" :key="extension.key">
+            <td class="main"><strong>{{ extension.name }}</strong>
+              <small v-if="!building.extensions.includes(extension.key) && blocked(extension, building, type)" class="reason">{{ blocked(extension, building, type) }}</small></td>
+            <td class="main">{{ benefit(extension) }}</td>
+            <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes)) }}</td>
+            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}</td>
+            <td class="num">
+              <span v-if="building.extensions.includes(extension.key)" class="muted">✓ gebaut</span>
+              <span v-else-if="inProgress(extension)" class="muted">im Bau</span>
+              <button
+                v-else-if="editable" class="btn btn-small btn-primary"
+                :disabled="busy || waiting || !!blocked(extension, building, type) || funds < game.extensionPrice(extension)"
+                :aria-label="`${extension.name} bauen`" @click="extend(extension)"
+              >
+                Bauen
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.expansion { display: grid; gap: 12px; }
+.level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+h3 { font-size: 15px; }
+h3 .muted { font: 400 13px var(--font-body); }
+.reason { display: block; color: var(--fms-3); }
+</style>

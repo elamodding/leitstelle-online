@@ -6,16 +6,16 @@ import static de.leitstellelive.admin.Permission.PLAYERS_EDIT;
 
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.PlayerService.Account;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.missions.MissionControl;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.SessionUser;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -56,8 +56,8 @@ public class AssetController {
     record ConfigureRequest(@NotBlank(message = "Bitte gib dem Gebäude einen Namen.")
                             @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
                             @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String name,
-                            @Min(value = 1, message = "Die Ausbaustufe geht von 1 bis 10.")
-                            @Max(value = 10, message = "Die Ausbaustufe geht von 1 bis 10.") int level,
+                            @Min(value = 0, message = "Die Ausbaustufe geht von 0 bis 20.")
+                            @Max(value = 20, message = "Die Ausbaustufe geht von 0 bis 20.") int level,
                             @NotNull(message = "Die Erweiterungen fehlen.") Set<String> extensions) {
     }
 

@@ -68,7 +68,8 @@ public class PersonnelService implements ApplicationRunner {
     /** Wachen aus Versionen ohne Personal erhalten beim ersten Start Grundpersonal und volle Besatzungen. */
     @Override
     public void run(ApplicationArguments args) {
-        db.sql("SELECT id FROM buildings WHERE NOT staffed ORDER BY id").query(Long.class).list()
+        db.sql("SELECT id FROM buildings b WHERE NOT staffed AND NOT EXISTS (SELECT 1 FROM "
+                        + "constructions c WHERE c.building_id = b.id AND c.kind = 'BUILDING') ORDER BY id").query(Long.class).list()
                 .forEach(id -> tx.executeWithoutResult(status -> equip(id)));
     }
 
@@ -107,6 +108,7 @@ public class PersonnelService implements ApplicationRunner {
                 }
             }
         }
+        db.sql("UPDATE personnel SET starter_of = building_id WHERE building_id = :id").param("id", buildingId).update();
         events.publishEvent(new BuildingChanged(building.userId(), buildingId));
     }
 

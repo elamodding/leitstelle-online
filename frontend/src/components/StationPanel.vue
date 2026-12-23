@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { isUnfinished, remaining } from '@/lib/construction'
+import { formatDuration } from '@/lib/format'
 import { notReadyReason } from '@/lib/staff'
 import type { Building, Org } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
@@ -66,6 +68,7 @@ function toggleFilter(key: Filter) {
           {{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
             <template v-if="building.volunteer">FF · </template>
+            <template v-if="building.constructions.length"><span class="work">{{ isUnfinished(building) ? 'im Bau' : 'Ausbau' }}, noch {{ formatDuration(remaining(building.constructions[0]!, game.now)) }}</span> </template>
             <template v-if="building.slots">{{ vehicles.length }}/{{ building.slots }}</template>
             <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>
             <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
@@ -102,6 +105,7 @@ function toggleFilter(key: Filter) {
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
 .name .muted { font-weight: 400; }
 ul { margin: 0; padding: 4px 8px 8px 20px; list-style: none; }
+.work { color: #e0a526; }
 .more { margin-left: auto; }
 .reason { flex-basis: 100%; padding-left: 28px; color: var(--fms-3); }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }

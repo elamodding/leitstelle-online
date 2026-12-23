@@ -14,6 +14,7 @@ import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.CampaignFinished;
 import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
+import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
 import de.leitstellelive.core.GameEvents.EventProgressChanged;
@@ -45,6 +46,7 @@ import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -197,6 +199,15 @@ class LiveUpdates {
     void on(CourseFinished e) {
         send(e.userId(), "course.finished", Map.of("id", e.courseId(), "training", e.training(),
                 "participants", e.participants()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ConstructionFinished e) {
+        Map<String, Object> data = new HashMap<>(Map.of("buildingId", e.buildingId(), "building", e.building()));
+        if (e.work() != null) {
+            data.put("work", e.work());
+        }
+        send(e.userId(), "construction.finished", data);
     }
 
     @TransactionalEventListener(fallbackExecution = true)

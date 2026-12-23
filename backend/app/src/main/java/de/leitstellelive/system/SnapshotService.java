@@ -86,7 +86,7 @@ public class SnapshotService {
         var profile = users.profile(userId);
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
                 catalog.roles(), catalog.trainings(), aao.ofUser(userId),
-                buildings.usableBy(userId),
+                buildings.visibleTo(userId),
                 vehicles.ofUser(userId), missions.openVisibleTo(userId), radio.latest(userId), world.of(userId),
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 vehicles.ofComrades(userId),

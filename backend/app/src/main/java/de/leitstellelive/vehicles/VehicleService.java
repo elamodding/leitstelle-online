@@ -8,6 +8,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
+import de.leitstellelive.core.GameEvents.VehicleOrdered;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -81,22 +83,32 @@ public class VehicleService implements JobHandler {
         if (!type.active()) {
             throw ApiException.conflict("Dieses Fahrzeug wird nicht mehr angeboten.");
         }
-        return add(userId, buildingId, type, true);
+        return add(userId, buildingId, type, Source.PURCHASE);
     }
 
-    /** Kauft beim Bau einer Wache das erste Fahrzeug. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
-    @Transactional
-    public Vehicle buyFirst(long userId, long buildingId, String typeKey) {
-        if (!type(typeKey).isStarter()) {
-            throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug einer Wache.");
+    /** Prüft das erste Fahrzeug einer neuen Wache. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
+    public VehicleType requireStarter(long userId, Catalog.BuildingType station, String typeKey) {
+        VehicleType type = type(typeKey);
+        if (!type.isStarter() || !type.active() || !type.allowedBuildings().contains(station.key())) {
+            throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug dieser Wache.");
         }
-        return buy(userId, buildingId, typeKey);
+        requireBasicVehicleFirst(userId, type);
+        return type;
+    }
+
+    @EventListener
+    void onOrdered(VehicleOrdered event) {
+        Vehicle vehicle = add(event.userId(), event.buildingId(), type(event.type()), Source.ORDER);
+        // Bezahlt ist es seit Baubeginn. Ab jetzt gehört die Buchung zum Fahrzeug.
+        db.sql("UPDATE transactions SET ref_type = 'vehicle', ref_id = :vehicle WHERE user_id = :user "
+                        + "AND ref_type = 'vehicle-order' AND ref_id = :building").param("vehicle", vehicle.id())
+                .param("user", event.userId()).param("building", event.buildingId()).update();
     }
 
     /** Stellt ein Fahrzeug ohne Bezahlung in die Wache (Admin-Bereich). */
     @Transactional
     public Vehicle grant(long userId, long buildingId, String typeKey) {
-        return add(userId, buildingId, type(typeKey), false);
+        return add(userId, buildingId, type(typeKey), Source.GIFT);
     }
 
     private VehicleType type(String typeKey) {
@@ -104,28 +116,34 @@ public class VehicleService implements JobHandler {
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Fahrzeugtyp."));
     }
 
-    private Vehicle add(long userId, long buildingId, VehicleType type, boolean pay) {
+    /** Woher ein neues Fahrzeug kommt. Bestellungen sind schon geprüft und bezahlt. */
+    private enum Source { PURCHASE, GIFT, ORDER }
+
+    private Vehicle add(long userId, long buildingId, VehicleType type, Source source) {
         // Zeilensperre, damit parallele Käufe die Stellplatzgrenze nicht überschreiten.
         db.sql("SELECT id FROM buildings WHERE id = :id AND user_id = :user FOR UPDATE")
                 .param("id", buildingId).param("user", userId).query(Long.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
         Building building = buildings.find(buildingId).orElseThrow();
-        if (!type.allowedBuildings().contains(catalog.buildingType(building.typeId()).key())) {
+        // Inhalte können sich während des Baus ändern, daran darf er nicht hängen bleiben.
+        if (source != Source.ORDER
+                && !type.allowedBuildings().contains(catalog.buildingType(building.typeId()).key())) {
             throw ApiException.badRequest("Dieses Fahrzeug passt nicht zu diesem Gebäude.");
         }
         long count = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id").param("id", buildingId)
                 .query(Long.class).single();
-        if (count >= building.slots()) {
+        if (source != Source.ORDER && count >= building.slots()) {
             throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
         }
-        if (pay) {
+        if (source == Source.PURCHASE) {
             requireBasicVehicleFirst(userId, type);
         }
         String callsign = suggestCallsign(userId, building, type);
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, building.position());
+        db.sql("UPDATE vehicles SET bought_in = building_id WHERE id = :id").param("id", id).update();
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
-        if (pay) {
+        if (source == Source.PURCHASE) {
             economy.book(userId, -prices.vehicle(type.cost()), "Fahrzeugkauf: " + callsign, "vehicle", id);
         }
         events.publishEvent(new VehicleChanged(userId, id));

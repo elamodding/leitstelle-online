@@ -38,6 +38,9 @@ export interface ExtensionData {
   personnel?: number
   classrooms?: number
   departments?: string[]
+  minutes?: number
+  minBeds?: number
+  requires?: string[]
 }
 
 export interface BuildingData extends ContentData {
@@ -57,6 +60,8 @@ export interface BuildingData extends ContentData {
     seats?: number
     departments?: string[]
     volunteerOption?: boolean
+    buildMinutes?: number
+    levels?: { max?: number; cost?: number; minutes?: number; personnel?: number }
     staff?: { count?: number; trainings: string[] }[]
   }
   extensions: ExtensionData[]

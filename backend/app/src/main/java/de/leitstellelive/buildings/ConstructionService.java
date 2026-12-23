@@ -1,0 +1,385 @@
+package de.leitstellelive.buildings;
+
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService.Construction;
+import de.leitstellelive.buildings.BuildingService.Plan;
+import de.leitstellelive.buildings.BuildingService.Work;
+import de.leitstellelive.content.Catalog.BuildingType;
+import de.leitstellelive.content.Catalog.Extension;
+import de.leitstellelive.content.Catalog.Levels;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.BuildingBuilt;
+import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.ConstructionFinished;
+import de.leitstellelive.core.GameEvents.VehicleOrdered;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.economy.Prices;
+import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.routing.LatLon;
+import java.sql.Types;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Function;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Bauen, ausbauen und abreißen. Alles braucht Bauzeit, die sich gegen Credits überspringen lässt. Bezahlt wird bei
+ * Baubeginn. Verbundsgebäude nutzen dieselben Abläufe mit der Verbundskasse als {@link Account}.
+ */
+@Service
+public class ConstructionService implements JobHandler {
+
+    /** Konto, das zahlt oder etwas zurückbekommt. */
+    public interface Account {
+        void book(long amount, String reason, String refType, long buildingId);
+    }
+
+    /**
+     * Folgen eines Abrisses.
+     *
+     * @param refund    Erstattung aller Ausgaben für das Gebäude und dort gekaufte Fahrzeuge
+     * @param fee       Kosten des Abrisses
+     * @param freeUntil bis dahin ist er kostenlos und wird alles erstattet
+     */
+    public record Demolition(long refund, long fee, Instant freeUntil) {
+    }
+
+    static final String JOB = "building.construction";
+    /** So viele Bauarbeiten laufen in einem Gebäude höchstens gleichzeitig. */
+    static final int PARALLEL = 2;
+
+    private final JdbcClient db;
+    private final BuildingService buildings;
+    private final Catalog catalog;
+    private final EconomyService economy;
+    private final Prices prices;
+    private final GameSettings settings;
+    private final JobService jobs;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
+
+    ConstructionService(JdbcClient db, BuildingService buildings, Catalog catalog, EconomyService economy,
+                        Prices prices, GameSettings settings, JobService jobs, ApplicationEventPublisher events,
+                        TransactionTemplate tx) {
+        this.db = db;
+        this.buildings = buildings;
+        this.catalog = catalog;
+        this.economy = economy;
+        this.prices = prices;
+        this.settings = settings;
+        this.jobs = jobs;
+        this.events = events;
+        this.tx = tx;
+    }
+
+    /**
+     * @param volunteer    Freiwillige Feuerwehr statt Berufsfeuerwehr, nur bei Gebäudetypen mit dieser Auswahl
+     * @param firstVehicle prüft und nennt das erste Fahrzeug, das mit der Wache fertig wird, {@code null} ohne
+     */
+    public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer,
+                          Function<BuildingType, VehicleType> firstVehicle) {
+        Plan plan = buildings.plan(typeKey, position, false);
+        if (volunteer) {
+            BuildingService.requireVolunteerOption(plan.type());
+        }
+        return tx.execute(status -> {
+            // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
+            db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
+            requireExperience(userId, plan.type());
+            VehicleType vehicle = firstVehicle == null ? null : firstVehicle.apply(plan.type());
+            long cost = prices.building(plan.type(), stationsOf(userId));
+            long id = buildings.insert(plan, name, userId, null);
+            db.sql("UPDATE buildings SET volunteer = :volunteer WHERE id = :id").param("volunteer", volunteer)
+                    .param("id", id).update();
+            // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
+            events.publishEvent(new BuildingChanged(userId, id));
+            economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
+            if (vehicle != null) {
+                economy.book(userId, -prices.vehicle(vehicle.cost()), "Fahrzeugkauf: " + vehicle.shortName() + " für "
+                        + name.trim(), "vehicle-order", id);
+            }
+            begin(buildings.find(id).orElseThrow(), Work.BUILDING, null, vehicle,
+                    plan.type().capacity().buildMinutes());
+            buildings.requireFirstVehicleAffordable(userId);
+            return buildings.find(id).orElseThrow();
+        });
+    }
+
+    private void requireExperience(long userId, BuildingType type) {
+        long finished = buildings.ofUser(userId).stream().filter(b -> !b.unfinished()).count();
+        long missing = type.capacity().minBuildings() - finished;
+        if (missing > 0) {
+            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + type.capacity().minBuildings()
+                    + " eigene fertige Gebäude, es fehlen noch " + missing + ".");
+        }
+    }
+
+    /** Zahl der eigenen Gebäude mit Stellplätzen in der Grundausstattung. */
+    private int stationsOf(long userId) {
+        return (int) buildings.ofUser(userId).stream()
+                .filter(b -> catalog.buildingType(b.typeId()).baseSlots() > 0).count();
+    }
+
+    @Transactional
+    public Building extend(long userId, long buildingId, String key) {
+        Building building = own(userId, buildingId);
+        buildings.changed(building);
+        extend(building, key, account(userId));
+        buildings.requireFirstVehicleAffordable(userId);
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    @Transactional
+    public Building raise(long userId, long buildingId) {
+        Building building = own(userId, buildingId);
+        buildings.changed(building);
+        raise(building, account(userId));
+        buildings.requireFirstVehicleAffordable(userId);
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    @Transactional
+    public Building skip(long userId, long buildingId, long constructionId) {
+        Building building = own(userId, buildingId);
+        buildings.changed(building);
+        // Das allererste Gebäude soll niemanden beim Einstieg aufhalten.
+        boolean free = building.unfinished() && buildings.ofUser(userId).size() == 1;
+        skip(building, constructionId, free, account(userId));
+        buildings.requireFirstVehicleAffordable(userId);
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    public Demolition demolition(long userId, long buildingId) {
+        return demolition(buildings.find(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(ConstructionService::notFound));
+    }
+
+    @Transactional
+    public void demolish(long userId, long buildingId, long acceptedFee) {
+        demolish(own(userId, buildingId), acceptedFee, account(userId));
+        buildings.requireFirstVehicleAffordable(userId, true);
+    }
+
+    private Building own(long userId, long buildingId) {
+        return buildings.lock(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(ConstructionService::notFound);
+    }
+
+    private static ApiException notFound() {
+        return ApiException.notFound("Gebäude nicht gefunden.");
+    }
+
+    private Account account(long userId) {
+        return (amount, reason, refType, id) -> economy.book(userId, amount, reason, refType, id);
+    }
+
+    // Ab hier: Das Gebäude ist gesperrt, und der Aufrufer hat das Recht geprüft.
+
+    /** Beginnt den Bau eines Verbundsgebäudes. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void begin(Building building) {
+        begin(building, Work.BUILDING, null, null,
+                catalog.buildingType(building.typeId()).capacity().buildMinutes());
+    }
+
+    /** Baut eine Erweiterung, z. B. eine Fachabteilung oder zusätzliche Betten. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void extend(Building building, String key, Account account) {
+        List<Extension> offers = catalog.buildingType(building.typeId()).extensions();
+        Extension extension = offers.stream().filter(e -> e.key().equals(key)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Diese Erweiterung gibt es hier nicht."));
+        if (building.extensions().contains(key)) {
+            throw ApiException.conflict("Diese Erweiterung ist bereits gebaut.");
+        }
+        if (building.constructions().stream().anyMatch(c -> key.equals(c.key()))) {
+            throw ApiException.conflict("Diese Erweiterung ist schon im Bau.");
+        }
+        requireCapacity(building);
+        List<String> missing = offers.stream().filter(e -> extension.requires().contains(e.key())
+                && !building.extensions().contains(e.key())).map(Extension::name).toList();
+        if (!missing.isEmpty()) {
+            throw ApiException.conflict(extension.name() + ": Zuerst brauchst du hier " + String.join(" und ", missing)
+                    + ".");
+        }
+        if (building.beds() < extension.minBeds()) {
+            throw ApiException.conflict(extension.name() + ": Dafür braucht das Haus mindestens " + extension.minBeds()
+                    + " Betten.");
+        }
+        account.book(-prices.building(extension.cost()), "Erweiterung: " + extension.name() + ", " + building.name(),
+                "building", building.id());
+        begin(building, Work.EXTENSION, key, null, extension.minutes());
+    }
+
+    /** Baut die nächste Ausbaustufe. Es geht nur eine nach der anderen. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void raise(Building building, Account account) {
+        Levels levels = catalog.buildingType(building.typeId()).capacity().levels();
+        if (levels == null) {
+            throw ApiException.badRequest("Dieses Gebäude hat keine Ausbaustufen.");
+        }
+        if (building.constructions().stream().anyMatch(c -> c.kind() == Work.LEVEL)) {
+            throw ApiException.conflict("Die nächste Ausbaustufe ist schon im Bau.");
+        }
+        int next = building.level() + 1;
+        if (next > levels.max()) {
+            throw ApiException.conflict("Die höchste Ausbaustufe ist erreicht.");
+        }
+        requireCapacity(building);
+        account.book(-prices.building(levels.cost() * next), "Ausbaustufe " + next + ": " + building.name(),
+                "building", building.id());
+        begin(building, Work.LEVEL, null, null, levels.minutes() * next);
+    }
+
+    private static void requireCapacity(Building building) {
+        building.requireFinished();
+        if (building.constructions().size() >= PARALLEL) {
+            throw ApiException.conflict("Hier laufen schon " + PARALLEL + " Bauarbeiten. Warte, bis eine fertig ist.");
+        }
+    }
+
+    private void begin(Building building, Work kind, String key, VehicleType vehicle, int minutes) {
+        Instant now = Sql.now();
+        Instant endsAt = now.plus(Duration.ofSeconds(Math.round(minutes * 60
+                * settings.getDouble("construction.timeFactor"))));
+        long id = db.sql("INSERT INTO constructions (building_id, kind, key, vehicle_type_id, started_at, ends_at) "
+                        + "VALUES (:building, :kind, :key, :vehicle, :start, :end) RETURNING id")
+                .param("building", building.id()).param("kind", kind.name()).param("key", key, Types.VARCHAR)
+                .param("vehicle", vehicle == null ? null : vehicle.id(), Types.BIGINT).param("start", Sql.ts(now))
+                .param("end", Sql.ts(endsAt)).query(Long.class).single();
+        if (endsAt.isAfter(now)) {
+            jobs.schedule(JOB, id, endsAt);
+        } else {
+            finish(building, new Construction(id, kind, key, vehicle == null ? null : vehicle.key(), now, endsAt));
+        }
+    }
+
+    /** Stellt einen Bau gegen Credits sofort fertig. Der Preis richtet sich nach der Restzeit. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void skip(Building building, long constructionId, boolean free, Account account) {
+        Construction construction = building.constructions().stream().filter(c -> c.id() == constructionId).findFirst()
+                .orElseThrow(() -> ApiException.conflict("Dieser Bau ist schon fertig."));
+        long seconds = Math.max(0, Duration.between(Sql.now(), construction.endsAt()).toSeconds());
+        long price = free ? 0 : (seconds + 59) / 60 * settings.getLong("construction.skipPerMinute");
+        if (price > 0) {
+            account.book(-price, "Bauzeit übersprungen: " + building.name(), "building", building.id());
+        }
+        finish(building, construction);
+    }
+
+    private void finish(Building building, Construction construction) {
+        db.sql("DELETE FROM constructions WHERE id = :id").param("id", construction.id()).update();
+        switch (construction.kind()) {
+            case EXTENSION -> db.sql("UPDATE buildings SET extensions_json = extensions_json || to_jsonb(:key::text) "
+                            + "WHERE id = :id AND NOT jsonb_exists(extensions_json, :key)")
+                    .param("key", construction.key()).param("id", building.id()).update();
+            case LEVEL -> db.sql("UPDATE buildings SET level = level + 1 WHERE id = :id").param("id", building.id())
+                    .update();
+            case BUILDING -> {
+                if (building.allianceId() == null) {
+                    events.publishEvent(new BuildingBuilt(building.userId(), building.id()));
+                    if (construction.vehicle() != null) {
+                        events.publishEvent(new VehicleOrdered(building.userId(), building.id(),
+                                construction.vehicle()));
+                    }
+                }
+            }
+        }
+        buildings.changed(building);
+    }
+
+    public Demolition demolition(Building building) {
+        Instant built = db.sql("SELECT created_at FROM buildings WHERE id = :id").param("id", building.id())
+                .query((rs, i) -> Sql.instant(rs, "created_at")).single();
+        Instant freeUntil = built.plus(Duration.ofHours(settings.getLong("demolition.refundHours")));
+        if (freeUntil.isAfter(Sql.now())) {
+            return new Demolition(Math.max(0, paid(building, built)), 0, freeUntil);
+        }
+        long price = prices.building(catalog.buildingType(building.typeId()).cost());
+        int stages = 1 + building.level() + building.extensions().size();
+        return new Demolition(0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
+    }
+
+    /** Fahrzeuge zählen nur, wenn sie hier gekauft wurden und noch hier stehen. */
+    private long paid(Building building, Instant built) {
+        return db.sql(building.allianceId() != null
+                        ? "SELECT coalesce(-sum(amount), 0)::bigint FROM alliance_transactions WHERE building_id = :id"
+                        : """
+                        SELECT coalesce(-sum(t.amount), 0)::bigint FROM transactions t WHERE t.user_id = :user
+                            AND (t.ref_type IN ('building', 'vehicle-order') AND t.ref_id = :id
+                                OR t.ref_type = 'vehicle' AND t.created_at >= :built AND t.ref_id IN (
+                                    SELECT v.id FROM vehicles v WHERE v.building_id = :id AND v.bought_in = :id))""")
+                .param("id", building.id()).param("user", building.userId()).param("built", Sql.ts(built))
+                .query(Long.class).single();
+    }
+
+    /** Fahrzeuge und Personal gehen mit. Niemand darf von dort oder dorthin unterwegs sein. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void demolish(Building building, long acceptedFee, Account account) {
+        buildings.requireIdle(building.id());
+        if (!building.courses().isEmpty()) {
+            throw ApiException.conflict("Hier läuft noch ein Lehrgang. Warte, bis er vorbei ist.");
+        }
+        Demolition result = demolition(building);
+        if (result.freeUntil().isAfter(Sql.now()) && db.sql("SELECT EXISTS (SELECT 1 FROM personnel "
+                + "WHERE starter_of = :id AND building_id <> :id)").param("id", building.id())
+                .query(Boolean.class).single()) {
+            throw ApiException.conflict("Grundpersonal dieser Wache arbeitet inzwischen woanders. Hole es zurück, "
+                    + "sonst gibt es keine volle Erstattung.");
+        }
+        if (result.fee() > acceptedFee) {
+            throw ApiException.conflict("Der Abriss kostet jetzt " + result.fee() + " Credits. Bitte bestätige ihn neu.");
+        }
+        buildings.delete(building.id());
+        if (result.refund() > 0) {
+            account.book(result.refund(), "Erstattung nach Abriss: " + building.name(), "refund", building.id());
+        } else if (result.fee() > 0) {
+            account.book(-result.fee(), "Abriss: " + building.name(), "demolition", building.id());
+        }
+    }
+
+    @Override
+    public String type() {
+        return JOB;
+    }
+
+    @Override
+    public Instant run(long constructionId) {
+        return tx.execute(status -> {
+            Building building = db.sql("SELECT building_id FROM constructions WHERE id = :id")
+                    .param("id", constructionId).query(Long.class).optional().flatMap(buildings::lock).orElse(null);
+            // Erst unter der Sperre des Gebäudes gilt der Stand. Übersprungen oder abgerissen: nichts zu tun.
+            Construction construction = building == null ? null : building.constructions().stream()
+                    .filter(c -> c.id() == constructionId).findFirst().orElse(null);
+            if (construction == null) {
+                return null;
+            }
+            finish(building, construction);
+            if (building.allianceId() == null) {
+                events.publishEvent(new ConstructionFinished(building.userId(), building.id(), building.name(),
+                        title(building, construction)));
+            }
+            return null;
+        });
+    }
+
+    private String title(Building building, Construction construction) {
+        return switch (construction.kind()) {
+            case BUILDING -> null;
+            case LEVEL -> "Ausbaustufe " + (building.level() + 1);
+            case EXTENSION -> catalog.buildingType(building.typeId()).extensions().stream()
+                    .filter(e -> e.key().equals(construction.key())).findFirst().map(Extension::name)
+                    .orElse(construction.key());
+        };
+    }
+}

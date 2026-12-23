@@ -33,7 +33,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `users` | Konten, Anmeldung, Rollen, Sicherheit, IP-Sperren, Rate-Limits, Anmeldeprotokoll, Postfach, `--create-admin`, `--reset-password`, `--reset-2fa` |
 | `admin` | REST unter `/api/v1/admin`, Rechte, zweiter Faktor, Audit-Log, Spielerverwaltung, Massenaktionen, Dashboard |
 | `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`), Symbole (`IconService`) |
-| `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen, Dienste der Freiwilligen (`DutyPlan`, `DutyService`) |
+| `buildings` | Gebäude bauen, Bauzeiten, Ausbaustufen, Erweiterungen und Abriss (`ConstructionService`, Job `building.construction`), Betten und Zellen, Dienste der Freiwilligen (`DutyPlan`, `DutyService`) |
 | `vehicles` | Fahrwege und Fahrzeiten (`Journeys`), Ausrückzeit der Freiwilligen (`Turnout`), Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge, Gehälter (`SalaryService`) |
 | `recruiting` | Personalwerbung und Öffentlichkeitsarbeit, Bewertung durch KI (`AiRater`) oder Regeln (`RuleRater`), `--ai-models` |
@@ -595,6 +595,10 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer Freiwilligen Feuerwehr |
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
 | `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |
+| `construction.timeFactor` | 1.0 | Faktor auf alle Bauzeiten, 0 = sofort fertig |
+| `construction.skipPerMinute` | 500 | Preis je angefangener Minute beim Überspringen |
+| `demolition.refundHours` | 24 | Frist für kostenlosen Abriss mit voller Erstattung |
+| `demolition.feePercent` | 10 | Gebühr danach in Prozent des Baupreises, je Ausbau |
 | `trainings.durationFactor` | 1.0 | Faktor auf die Dauer der Lehrgänge |
 | `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Patienten, Gefangenen und des Personals |
 | `alliance.foundingCost` | 25000 | Kosten der Gründung |
@@ -640,4 +644,6 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Freiwillige oder Berufsfeuerwehr gibt es nur bei Feuerwachen, Gehalt nur bei Berufsfeuerwehren | Gewünscht war es für die Feuerwehr. Andere Wachen werben bezahlt und ohne Gehalt. |
 | Gehalt nur für Stunden, in denen der Spieler aktiv war | Eine Pause soll das Guthaben nicht aufbrauchen. |
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
-| Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie kostet Geld und schickt Texte an einen fremden Dienst. Ohne sie bewerten feste Regeln. |
+| Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
+| Groq statt Gemini | Googles Bedingungen erlauben für Nutzer in der EU nur bezahlte Gemini-Dienste. |
+| Nach der Frist gibt es beim Abriss keine Erstattung | Sonst ließe sich Geld in Gebäuden parken; so war es gewünscht. |

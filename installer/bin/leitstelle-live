@@ -35,8 +35,9 @@ Aufruf: leitstelle-live <befehl>
   create-admin           Teamkonto anlegen, bei vorhandenem Konto Rolle und Passwort setzen
   reset-password         neues Passwort für ein Konto, die Rolle bleibt
   reset-2fa              zweiten Faktor eines Teammitglieds zurücksetzen (Telefon verloren)
+  reset                  Hard-Reset: ausgewählte Teile des Spielstands löschen, vorher mit Backup
   maintenance on|off     Wartungsmodus
-  ai                     KI für die Bewertung der Öffentlichkeitsarbeit einrichten
+  ai                     kostenlose KI für die Bewertung der Öffentlichkeitsarbeit einrichten
   ai off                 KI abschalten, dann bewerten feste Regeln
   update <installer.run> Update aus einer Installer-Datei
   update --latest        neueste Version vom GitHub-Release laden und installieren
@@ -139,6 +140,84 @@ cmd_restore() {
   echo "Wiederherstellung abgeschlossen."
 }
 
+RESET_PARTS=(missions buildings alliances credits chats support players team content settings logs)
+RESET_LABELS=(
+  'Einsätze, Funk und Statistik'
+  'Gebäude, Fahrzeuge und Personal (auch Einsätze)'
+  'Verbände mit Kassen, Gebäuden und Chat (auch Einsätze)'
+  'Kontostände, zurück auf das Startkapital'
+  'Chats und Postfächer'
+  'Tickets, Meldungen, Verwarnungen, Neuigkeiten und Ankündigungen'
+  'Konten aller Spieler (auch Verbände und Einsätze)'
+  'Konten des Teams, auch dein eigenes (auch Verbände und Einsätze)'
+  'Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole (auch Gebäude und Einsätze)'
+  'Einstellungen, Events und gesperrte Adressen'
+  'Protokolle, Anmeldungen und Verlauf der Kennzahlen')
+
+# Löscht Teile des Spielstands. Ohne Angabe fragt ein Menü ab, was gelöscht wird.
+cmd_reset() { # [TEIL,TEIL... --yes]
+  need_root
+  local parts=${1:-} answer
+  if [[ -z $parts ]]; then
+    choose_reset_parts
+    read -rp "Das löscht die markierten Teile endgültig. Zum Fortfahren LÖSCHEN eingeben: " answer
+    [[ $answer == LÖSCHEN ]] || die "Abgebrochen."
+  elif [[ ${2:-} != --yes ]]; then
+    die "Aufruf: leitstelle-live reset"
+  fi
+  valid_reset_parts "$parts" || die "Unbekannte Auswahl: $parts"
+  cmd_backup
+  # Auch bei Fehlern und Strg+C läuft das Spiel danach wieder.
+  trap 'systemctl start leitstelle-live' EXIT
+  systemctl stop leitstelle-live
+  # Die Abmeldung kommt zuerst: Scheitert sie, ist noch nichts gelöscht.
+  if ! clear_sessions || ! run_app --hard-reset "--parts=$parts"; then
+    die "Der Hard-Reset ist fehlgeschlagen. Der bisherige Spielstand ist unverändert."
+  fi
+  trap - EXIT
+  systemctl start leitstelle-live
+  echo "Hard-Reset abgeschlossen. Der alte Stand liegt als Backup in $BACKUPS."
+  [[ ,$parts, != *,team,* ]] || echo "Lege jetzt ein neues Admin-Konto an: leitstelle-live create-admin"
+}
+
+choose_reset_parts() { # setzt parts des Aufrufers
+  local -a on=()
+  local i answer
+  while true; do
+    echo; echo "Was soll gelöscht werden?"
+    for i in "${!RESET_PARTS[@]}"; do
+      printf '  %2d [%s] %s\n' "$((i + 1))" "${on[i]:- }" "${RESET_LABELS[i]}"
+    done
+    echo "   a wirklich alles   f fertig   q abbrechen"
+    read -rp "Nummer zum An- oder Abwählen: " answer
+    case $answer in
+      a) for i in "${!RESET_PARTS[@]}"; do on[i]=x; done ;;
+      f)
+        parts=''
+        for i in "${!RESET_PARTS[@]}"; do [[ ${on[i]:- } != x ]] || parts+=",${RESET_PARTS[i]}"; done
+        parts=${parts#,}
+        [[ -z $parts ]] || return 0
+        echo "Es ist noch nichts ausgewählt." ;;
+      q) die "Abgebrochen." ;;
+      *)
+        if [[ $answer =~ ^[0-9]{1,2}$ ]] && ((10#$answer >= 1 && 10#$answer <= ${#RESET_PARTS[@]})); then
+          i=$((10#$answer - 1))
+          if [[ ${on[i]:- } == x ]]; then on[i]=' '; else on[i]=x; fi
+        else
+          echo "Bitte eine Nummer von 1 bis ${#RESET_PARTS[@]}, a, f oder q eingeben."
+        fi ;;
+    esac
+  done
+}
+
+valid_reset_parts() {
+  local part
+  [[ $1 =~ ^[a-z]+(,[a-z]+)*$ ]] || return 1
+  for part in ${1//,/ }; do
+    [[ " ${RESET_PARTS[*]} " == *" $part "* ]] || return 1
+  done
+}
+
 # Nach dem Zurückspielen können Konto-IDs neu vergeben werden. Eine alte Sitzung würde dann ein fremdes Konto öffnen.
 clear_sessions() {
   local -x REDISCLI_AUTH
@@ -209,6 +288,13 @@ cmd_task() {
       }
       # Nicht während eines Updates, das selbst ein Backup einspielen könnte.
       run=(flock -n /run/leitstelle-live-installer.lock bash "$0" restore "$BACKUPS/$name" --yes) ;;
+    'reset '*)
+      name=${request#reset }
+      valid_reset_parts "$name" || {
+        write_task_status reset FAILED 'Diese Auswahl ist nicht möglich.'
+        die "Unbekannte Auswahl im Auftrag."
+      }
+      run=(flock -n /run/leitstelle-live-installer.lock bash "$0" reset "$name" --yes) ;;
     *) die "Unbekannter Auftrag." ;;
   esac
   run_task "${request%% *}" "${run[@]}"
@@ -288,10 +374,10 @@ cmd_maintenance() {
 # Schlüssel und Modell landen nur in der .env. Ohne beides bewertet das Spiel nach festen Regeln.
 cmd_ai() {
   need_root
-  local key models choice model
+  local key models choice model=openai/gpt-oss-120b
   case ${1:-} in
     off)
-      write_env ANTHROPIC_API_KEY ''
+      write_env AI_API_KEY ''
       write_env AI_MODEL ''
       systemctl restart leitstelle-live
       echo "Die KI ist abgeschaltet. Ab jetzt bewerten feste Regeln."
@@ -300,22 +386,29 @@ cmd_ai() {
     *) die "Aufruf: leitstelle-live ai oder ai off" ;;
   esac
   cat <<'HILFE'
-Eine KI von Anthropic kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist.
-Dafür brauchst du einen API-Schlüssel aus der Claude Console (platform.claude.com). Jede Bewertung kostet dort Geld.
+Eine KI kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist. Voreingestellt ist der Anbieter Groq.
+Sein kostenloser Tarif reicht dafür. Lege unter https://console.groq.com/keys ein Konto und einen API-Schlüssel an und
+hinterlege dort keine Zahlungsdaten, dann entstehen keine Kosten.
+Ist das Gratis-Kontingent aufgebraucht, bewerten feste Regeln weiter.
 Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt.
 HILFE
   read -rsp "API-Schlüssel (Eingabe bleibt unsichtbar): " key; echo
-  [[ $key =~ ^[A-Za-z0-9_-]{20,300}$ ]] || die "Das sieht nicht nach einem API-Schlüssel aus."
+  [[ $key =~ ^[A-Za-z0-9._-]{8,300}$ ]] || die "Das sieht nicht nach einem API-Schlüssel aus."
   echo "Prüfe den Schlüssel ..."
-  models=$(run_app --ai-models <<< "$key" | grep -E $'^[A-Za-z0-9._:-]+\t' || true)
+  models=$(run_app --ai-models <<< "$key" | grep -E '^[A-Za-z0-9._:/-]+$' || true)
   [[ -n $models ]] || die "Mit diesem Schlüssel lässt sich kein Modell abrufen. Die Ursache steht oben."
-  echo "Verfügbare Modelle:"
-  awk -F'\t' '{ printf "%3d  %s (%s)\n", NR, $2, $1 }' <<< "$models"
-  read -rp "Nummer des Modells: " choice
-  [[ $choice =~ ^[0-9]{1,3}$ ]] || die "Bitte gib eine Nummer aus der Liste ein."
-  model=$(sed -n "$((10#$choice))p" <<< "$models" | cut -f1)
-  [[ $model =~ ^[A-Za-z0-9._:-]+$ ]] || die "Diese Nummer steht nicht in der Liste."
-  write_env ANTHROPIC_API_KEY "$key"
+  # Sonst wählt der Betreiber selbst, denn Anbieter tauschen ihre Modelle aus.
+  if ! grep -qxF "$model" <<< "$models"; then
+    echo "Verfügbare Modelle (nimm ein Sprachmodell, keines für Audio):"
+    awk '{ printf "%3d  %s\n", NR, $0 }' <<< "$models"
+    read -rp "Nummer des Modells: " choice
+    [[ $choice =~ ^[0-9]{1,3}$ ]] || die "Bitte gib eine Nummer aus der Liste ein."
+    model=$(sed -n "$((10#$choice))p" <<< "$models")
+    [[ -n $model ]] || die "Diese Nummer steht nicht in der Liste."
+  fi
+  # Bis 0.10 stand hier der Schlüssel eines anderen Anbieters, er wird nicht mehr gebraucht.
+  sed -i '/^ANTHROPIC_/d' "$ETC/.env"
+  write_env AI_API_KEY "$key"
   write_env AI_MODEL "$model"
   systemctl restart leitstelle-live
   echo "Eingerichtet mit $model. Das Spiel startet gerade neu."
@@ -374,6 +467,7 @@ case ${1:-} in
   restart) need_root; systemctl restart leitstelle-live-routing leitstelle-live; echo "Neustart ausgelöst." ;;
   backup) cmd_backup "${2:-}" ;;
   restore) cmd_restore "${2:-}" "${3:-}" ;;
+  reset) cmd_reset "${2:-}" "${3:-}" ;;
   create-admin) cmd_create_admin ;;
   reset-password) cmd_reset_password ;;
   reset-2fa) cmd_reset_2fa ;;

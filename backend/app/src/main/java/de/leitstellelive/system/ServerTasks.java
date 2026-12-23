@@ -10,15 +10,17 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Aufgaben, für die Systemrechte nötig sind: Backups, Wiederherstellung, Neuimport der Straßendaten. Das Backend läuft
- * ohne solche Rechte. Es legt nur einen Auftrag ab, den {@code leitstelle-live task} als root prüft und ausführt. Dieser
+ * Aufgaben, für die Systemrechte nötig sind: Backups, Wiederherstellung, Hard-Reset, Neuimport der Straßendaten. Das
+ * Backend läuft ohne solche Rechte. Es legt nur einen Auftrag ab, den {@code leitstelle-live task} als root prüft und ausführt. Dieser
  * Befehl schreibt auch den Stand, den die Verwaltung hier liest.
  */
 @Component
@@ -29,7 +31,7 @@ public class ServerTasks {
     public record Backup(String name, long size, Instant createdAt) {
     }
 
-    /** @param task backup, restore oder routing, {@code null} wenn noch nichts lief */
+    /** @param task backup, restore, reset oder routing, {@code null} wenn noch nichts lief */
     public record Status(String task, State state, String message, Instant startedAt, Instant finishedAt,
                          List<Backup> backups) {
     }
@@ -88,6 +90,10 @@ public class ServerTasks {
             throw ApiException.notFound("Dieses Backup gibt es nicht.");
         }
         request("restore " + name);
+    }
+
+    public void reset(Set<HardReset.Part> parts) {
+        request("reset " + parts.stream().map(HardReset.Part::key).collect(Collectors.joining(",")));
     }
 
     private synchronized void request(String text) {

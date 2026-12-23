@@ -118,7 +118,7 @@ class SecurityService {
                                   AND created_at > now() - interval '7 days' GROUP BY user_id) d
                             JOIN users u ON u.id = d.user_id
                             LEFT JOIN LATERAL (SELECT coalesce(sum(t.amount), 0) AS income FROM transactions t
-                                WHERE t.user_id = u.id AND t.amount > 0
+                                WHERE t.user_id = u.id AND t.amount > 0 AND t.ref_type IS DISTINCT FROM 'refund'
                                     AND t.created_at > now() - interval '7 days') i ON true
                         WHERE d.donated >= :min AND d.donated >= 0.8 * i.income ORDER BY d.donated DESC LIMIT 50""")
                 .param("min", DONATED).query(rs -> {

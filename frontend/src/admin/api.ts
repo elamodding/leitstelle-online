@@ -178,6 +178,7 @@ export const adminApi = {
   restartJobs: () => post<{ count: number }>('/system/jobs/restart'),
   backup: () => post('/system/backup'),
   restore: (name: string) => post('/system/restore', { name, confirm: name }),
+  hardReset: (parts: string[], confirm: string) => post('/system/reset', { parts, confirm }),
   rebuildRouting: () => post('/system/routing'),
 
   team: () => get<Team>('/team'),

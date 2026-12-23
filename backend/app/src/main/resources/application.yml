@@ -8,9 +8,9 @@ app:
   task-status: ${TASK_STATUS:/var/lib/leitstelle-live-tasks/status.json}
   # Bewertung der Öffentlichkeitsarbeit durch eine KI. Ohne Schlüssel und Modell bewerten eingebaute Regeln.
   ai:
-    key: ${ANTHROPIC_API_KEY:}
+    key: ${AI_API_KEY:}
     model: ${AI_MODEL:}
-    url: ${AI_URL:}
+    url: ${AI_URL:https://api.groq.com/openai/v1}
 server:
   address: 127.0.0.1
   port: ${APP_PORT:8080}

@@ -1,0 +1,36 @@
+import type { Building, BuildingExtension, BuildingType, Construction } from './types'
+
+/** So viele Bauarbeiten laufen in einem Gebäude höchstens gleichzeitig. */
+export const PARALLEL_WORKS = 2
+
+/** Das Gebäude selbst wird noch gebaut. */
+export const isUnfinished = (building: Building) => building.constructions.some((c) => c.kind === 'BUILDING')
+
+export function workName(construction: Construction, building: Building, type?: BuildingType): string {
+  if (construction.kind === 'BUILDING') return 'Neubau'
+  if (construction.kind === 'LEVEL') return `Ausbaustufe ${building.level + 1}`
+  return type?.extensions.find((e) => e.key === construction.key)?.name ?? 'Erweiterung'
+}
+
+/** Restzeit in Sekunden, nie negativ. */
+export const remaining = (construction: Construction, now: number) =>
+  Math.max(0, Math.ceil((new Date(construction.endsAt).getTime() - now) / 1000))
+
+export function progress(construction: Construction, now: number): number {
+  const start = new Date(construction.startedAt).getTime()
+  const total = new Date(construction.endsAt).getTime() - start
+  return total > 0 ? Math.min(1, Math.max(0, (now - start) / total)) : 1
+}
+
+/** Preis fürs Überspringen. Berechnet wird jede angefangene Minute, abgerechnet nach der Uhr des Servers. */
+export const skipPrice = (construction: Construction, now: number, perMinute: number) =>
+  Math.ceil(remaining(construction, now) / 60) * perMinute
+
+/** Warum sich eine Erweiterung noch nicht bauen lässt. */
+export function blocked(extension: BuildingExtension, building: Building, type: BuildingType): string | undefined {
+  const missing = extension.requires.filter((key) => !building.extensions.includes(key))
+    .map((key) => type.extensions.find((e) => e.key === key)?.name ?? key)
+  if (missing.length) return `Zuerst nötig: ${missing.join(' und ')}`
+  if (building.beds < extension.minBeds) return `Erst ab ${extension.minBeds} Betten`
+  return undefined
+}

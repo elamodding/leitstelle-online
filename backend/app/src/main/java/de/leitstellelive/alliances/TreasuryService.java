@@ -8,6 +8,7 @@ import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.TreasuryChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -92,9 +93,15 @@ public class TreasuryService {
     /** Bucht auf die Kasse. Reicht das Geld für eine Ausgabe nicht, wird die ganze Transaktion verworfen. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void book(long allianceId, long userId, long amount, String reason) {
+        book(allianceId, userId, amount, reason, null);
+    }
+
+    /** @param buildingId Gebäude, für das die Kasse zahlt oder etwas zurückbekommt */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void book(long allianceId, long userId, long amount, String reason, Long buildingId) {
         change(allianceId, amount);
-        db.sql("INSERT INTO alliance_transactions (alliance_id, user_id, amount, reason) "
-                        + "VALUES (:alliance, :user, :amount, :reason)")
+        db.sql("INSERT INTO alliance_transactions (alliance_id, user_id, amount, reason, building_id) "
+                        + "VALUES (:alliance, :user, :amount, :reason, :building)").param("building", buildingId, Types.BIGINT)
                 .param("alliance", allianceId).param("user", userId).param("amount", amount).param("reason", reason)
                 .update();
     }

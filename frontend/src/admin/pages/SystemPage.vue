@@ -7,6 +7,7 @@ import { formatStamp, fromLocalInput } from '../dates'
 import { JOB_LABEL } from '../labels'
 import { useAdmin } from '../store'
 import type { SystemOverview } from '../types'
+import HardReset from './system/HardReset.vue'
 import ServerTasks from './system/ServerTasks.vue'
 
 const REFRESH_MS = 10_000
@@ -83,6 +84,7 @@ async function restart() {
         </section>
       </div>
       <ServerTasks :tasks="data.tasks" :routing="data.routing" @changed="load" />
+      <HardReset v-if="admin.isOwner" :parts="data.resetParts" :available="data.tasks.available" :busy="data.tasks.busy" @changed="load" />
       <h2>Spieleinstellungen</h2>
       <SettingsForm :settings="data.settings" :save="adminApi.saveSystem" @saved="data.settings = $event" />
     </template>

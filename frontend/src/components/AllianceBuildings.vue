@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
+import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import type { BuildingType } from '@/lib/types'
 import OrgIcon from './OrgIcon.vue'
@@ -28,7 +29,8 @@ function build(type: BuildingType) {
             <td>{{ game.buildingType.get(building.typeId)?.name }}</td>
             <td>{{ building.place }}</td>
             <td>
-              <template v-if="building.beds">Betten {{ building.occupied }}/{{ building.beds }}</template>
+              <template v-if="isUnfinished(building)">im Bau</template>
+              <template v-else-if="building.beds">Betten {{ building.occupied }}/{{ building.beds }}</template>
               <template v-else-if="building.cells">Zellen {{ building.occupied }}/{{ building.cells }}</template>
               <template v-else-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
             </td>

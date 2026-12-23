@@ -61,7 +61,7 @@ async function submit() {
       </div>
       <p class="muted">
         Kostet nichts. Je sinnvoller die Idee, desto mehr Leute kommen.
-        <template v-if="game.has('aiRating')">Eine KI bewertet sie, dafür geht nur dieser Text an den Dienst von Anthropic. Schreib keine persönlichen Daten hinein.</template>
+        <template v-if="game.has('aiRating')">Eine KI bewertet sie, dafür geht nur dieser Text an einen KI-Dienst. Schreib keine persönlichen Daten hinein.</template>
         <template v-else>Bewertet wird nach festen Regeln auf diesem Server.</template>
       </p>
     </form>

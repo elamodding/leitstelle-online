@@ -112,7 +112,7 @@ public class CourseService implements JobHandler {
         stations.add(schoolId);
         stations.forEach(this::buildingChanged);
         economy.book(userId, -training.cost() * members.size(),
-                "Lehrgang: " + training.name() + ", Teilnehmer: " + members.size(), "building", schoolId);
+                "Lehrgang: " + training.name() + ", Teilnehmer: " + members.size(), "course", schoolId);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(schoolId).orElseThrow();
     }
