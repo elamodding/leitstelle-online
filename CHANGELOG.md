@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1
+
+Betrieb neben anderen Diensten. Stand 2026-12-23.
+
+### Für Betreiber
+
+- Neue Installer-Option `--port`: Sind 80 und 443 schon belegt, zum Beispiel durch einen Proxy in Docker, läuft das
+  Spiel auf einem eigenen Port dahinter. Der vorhandene Proxy übernimmt TLS (siehe INSTALL.md)
+- Der Installer erkennt belegte interne Ports (8080, 8990, 5432, 6379) vor der Installation und nennt bei belegtem
+  Port 80 oder 443 den Ausweg
+- INSTALL.md nennt für das Update auf 0.9.0 oder neuer den richtigen Speicherbedarf: rund 10 GB
+
 ## 0.9.0
 
 Phase 7, Teil 2: Feinschliff. Stand 2026-12-23.

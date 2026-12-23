@@ -1,6 +1,6 @@
 # WebSocket-Ereignisse
 
-Stand: Version 0.9.0.
+Stand: Version 0.9.1.
 
 ## Verbindung
 

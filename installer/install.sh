@@ -24,6 +24,8 @@ DONE_MARK="$ETC/installed"
 UPDATE_STATE="$ETC/update-laeuft"
 SITE=/etc/nginx/sites-available/leitstelle-live
 DB=leitstelle_live
+# Spiel, Routing, Datenbank und Redis, nur auf diesem Rechner erreichbar.
+INTERNAL_PORTS='8080 8990 5432 6379'
 SERVICES=(leitstelle-live-routing leitstelle-live)
 GERMANY_URL=https://download.geofabrik.de/europe/germany-latest.osm.pbf
 
@@ -37,6 +39,10 @@ ADMIN_USER=
 ADMIN_EMAIL=
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
 OSM_URL=
+# Leer oder 80: Nginx bedient 80 und 443 selbst. Sonst läuft das Spiel auf diesem Port hinter einem vorhandenen Proxy.
+HTTP_PORT=
+SAVED_PORT=80
+PORT_GIVEN=false
 WARNINGS=()
 RESULT=0
 STEP=0
@@ -76,6 +82,8 @@ Modus:
 Einstellungen:
   --domain NAME       Domain des Spiels oder „keine“ für Betrieb über die IP ohne TLS
   --email ADRESSE     E-Mail-Adresse für Let's Encrypt
+  --port PORT         eigener Port, wenn 80 und 443 schon belegt sind (z. B. 8090). Mit --domain
+                      übernimmt der vorhandene Proxy (z. B. in Docker) das TLS. 80 hebt das wieder auf.
   --admin-user NAME   Name des ersten Admin-Kontos
   --admin-email ADR   E-Mail-Adresse des Admin-Kontos (Standard: Wert von --email)
   --osm-url URL       anderer Geofabrik-Ausschnitt, z. B. ein Bundesland für kleine Server
@@ -85,7 +93,7 @@ HILFE
 }
 
 parse_args() {
-  local need_value='--domain --email --admin-user --admin-email --osm-url'
+  local need_value='--domain --email --admin-user --admin-email --osm-url --port'
   while (($#)); do
     if [[ " $need_value " == *" $1 "* && ($# -lt 2 || ${2:-} == --*) ]]; then die "Für $1 fehlt ein Wert."; fi
     case $1 in
@@ -96,6 +104,7 @@ parse_args() {
       --uninstall) MODE=uninstall ;;
       --purge) PURGE=true ;;
       --yes) ASSUME_YES=true ;;
+      --port) HTTP_PORT=$2 PORT_GIVEN=true; shift ;;
       --non-interactive) INTERACTIVE=false ;;
       --domain) DOMAIN=$2; shift ;;
       --email) LE_EMAIL=$2; shift ;;
@@ -107,6 +116,9 @@ parse_args() {
     esac
     shift
   done
+  [[ -z $HTTP_PORT || $HTTP_PORT == 80 ]] || { [[ $HTTP_PORT =~ ^[1-9][0-9]{3,4}$ ]] && ((HTTP_PORT >= 1024 && HTTP_PORT <= 65535)); } ||
+    die "Ungültiger Port: $HTTP_PORT. Erlaubt sind 1024 bis 65535 oder 80."
+  [[ " $INTERNAL_PORTS " != *" $HTTP_PORT "* ]] || die "Den Port $HTTP_PORT braucht das Spiel intern. Wähle einen anderen, z. B. 8090."
 }
 
 # ---------------------------------------------------------------- Hilfsfunktionen
@@ -127,26 +139,40 @@ set_env() {
 }
 
 save_conf() {
-  printf 'DOMAIN=%q\nLE_EMAIL=%q\nOSM_URL=%q\n' "$DOMAIN" "$LE_EMAIL" "$OSM_URL" > "$CONF_FILE"
+  printf 'DOMAIN=%q\nLE_EMAIL=%q\nOSM_URL=%q\nHTTP_PORT=%q\n' "$DOMAIN" "$LE_EMAIL" "$OSM_URL" "$HTTP_PORT" > "$CONF_FILE"
 }
 
 # Gespeicherte Angaben laden, Werte von der Kommandozeile haben Vorrang.
 load_conf() {
   [[ -f $CONF_FILE ]] || return 0
-  local domain=$DOMAIN email=$LE_EMAIL url=$OSM_URL
+  local domain=$DOMAIN email=$LE_EMAIL url=$OSM_URL port=$HTTP_PORT
+  HTTP_PORT=
   # shellcheck source=/dev/null
   . "$CONF_FILE"
-  DOMAIN=${domain:-$DOMAIN} LE_EMAIL=${email:-$LE_EMAIL} OSM_URL=${url:-$OSM_URL}
+  SAVED_PORT=${HTTP_PORT:-80}
+  DOMAIN=${domain:-$DOMAIN} LE_EMAIL=${email:-$LE_EMAIL} OSM_URL=${url:-$OSM_URL} HTTP_PORT=${port:-$HTTP_PORT}
 }
 
 ram_gb() { awk '/MemTotal/ {printf "%d", ($2 + 524288) / 1048576}' /proc/meminfo; }
 has_ipv6() { [[ -s /proc/net/if_inet6 ]]; }
 has_domain() { [[ -n $DOMAIN && $DOMAIN != keine ]]; }
+own_port() { [[ -n $HTTP_PORT && $HTTP_PORT != 80 ]]; }
 has_tls() { has_domain && [[ -f /etc/letsencrypt/live/$DOMAIN/fullchain.pem ]]; }
 server_ip() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1; }
 base_url() {
-  if has_tls && grep -qs ssl_certificate "$SITE"; then echo "https://$DOMAIN"; elif has_domain; then echo "http://$DOMAIN"; else echo "http://$(server_ip)"; fi
+  if own_port; then
+    if has_domain; then echo "https://$DOMAIN"; else echo "http://$(server_ip):$HTTP_PORT"; fi
+  elif has_tls && grep -qs ssl_certificate "$SITE"; then echo "https://$DOMAIN"; elif has_domain; then echo "http://$DOMAIN"; else echo "http://$(server_ip)"; fi
 }
+
+# Ob ein Port einem Dienst des Spiels gehört. Java kann auch zu einem fremden Programm gehören.
+is_own_service() {
+  local pid
+  [[ $1 != @(postgres|redis-server) ]] || return 0
+  pid=$(ss -ltnpH "sport = :$2" | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1)
+  [[ $1 == java && $(stat -c %U "/proc/$pid" 2>/dev/null) == leitstelle ]]
+}
+port_owner() { ss -ltnpH "sport = :$1" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | head -1; }
 
 # ---------------------------------------------------------------- Installationsschritte
 check_system() {
@@ -157,13 +183,7 @@ check_system() {
   IFS='|' read -r os_id os_version os_name < <(. /etc/os-release && echo "$ID|${VERSION_ID:-}|$PRETTY_NAME")
   [[ $os_id == debian && $os_version == 12 ]] || die "Dieser Installer unterstützt Debian 12. Gefunden: $os_name."
   ok "$os_name"
-
-  local port owner
-  for port in 80 443; do
-    owner=$(ss -ltnpH "sport = :$port" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | head -1)
-    [[ -z $owner || $owner == nginx ]] || die "Port $port ist durch „$owner“ belegt. Bitte beende den Dienst zuerst."
-  done
-  ok "Ports 80 und 443 sind verfügbar"
+  check_ports
 
   local ram disk
   ram=$(ram_gb)
@@ -173,6 +193,22 @@ check_system() {
     ((disk >= 40)) || die "Für die Routing-Daten sind mindestens 40 GB freier Speicher nötig, vorhanden: $disk GB."
   fi
   ok "$ram GB RAM, $disk GB freier Speicher"
+}
+
+# Vor jeder Änderung: Einen belegten Port meldet Nginx beim Neuladen nicht als Fehler.
+check_ports() {
+  local port owner ports='80 443'
+  if own_port; then ports=$HTTP_PORT; fi
+  for port in $ports; do
+    owner=$(port_owner "$port")
+    [[ -z $owner || $owner == nginx ]] || die "Port $port ist durch „$owner“ belegt$([[ $owner != docker-proxy ]] || echo ", also durch einen Docker-Container"). Wird der Dienst nicht mehr gebraucht, beende ihn. Soll er weiterlaufen, installiere das Spiel mit --port auf einem freien Port, z. B. --port 8090 (siehe INSTALL.md)."
+  done
+  for port in $INTERNAL_PORTS; do
+    owner=$(port_owner "$port")
+    [[ -z $owner ]] || is_own_service "$owner" "$port" ||
+      die "Das Spiel braucht intern den Port $port, er ist durch „$owner“ belegt. Lege den anderen Dienst auf einen anderen Port."
+  done
+  ok "Benötigte Ports sind verfügbar"
 }
 
 ask_settings() {
@@ -219,10 +255,10 @@ install_packages() {
   major=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p' | head -1 || true)
   if [[ ! -x /usr/bin/java ]] || ((${major:-0} < 17)); then packages+=(openjdk-17-jre-headless); fi
   apt-get update -q
-  # Debian startet Nginx sofort mit einer Beispielseite, die IPv6 verlangt. Ohne IPv6 würde die Paketinstallation
-  # daran scheitern, deshalb bleibt der Dienst solange gesperrt.
+  # Debian startet Nginx sofort mit einer Beispielseite, die IPv6 verlangt. Ohne IPv6 oder mit belegtem Port 80 würde
+  # die Paketinstallation daran scheitern, deshalb bleibt der Dienst solange gesperrt.
   local masked=false
-  if ! has_ipv6 && ! systemctl is-active -q nginx; then systemctl mask -q nginx; masked=true; fi
+  if { ! has_ipv6 || own_port; } && ! systemctl is-active -q nginx; then systemctl mask -q nginx; masked=true; fi
   if ! apt-get install -y -q --no-install-recommends "${packages[@]}"; then
     if $masked; then systemctl unmask -q nginx; fi
     die "Die Paketinstallation ist fehlgeschlagen (siehe oben)."
@@ -347,6 +383,18 @@ write_nginx_app() {
   install -d -m 700 -o www-data -g root /var/cache/nginx/leitstelle-tiles
   install -m 644 "$TEMPLATES/nginx-http.conf" /etc/nginx/conf.d/leitstelle-live.conf
   install -m 644 "$TEMPLATES/nginx-proxy.conf" /etc/nginx/leitstelle-live/proxy.conf
+  # Hinter einem fremden Proxy kommt die Verschlüsselung und die Adresse des Spielers von dort.
+  if own_port; then
+    # shellcheck disable=SC2016 # Nginx-Variable
+    sed -i -e 's|^proxy_set_header X-Forwarded-Proto .*|&\nproxy_set_header X-Forwarded-Port $server_port;|' \
+      /etc/nginx/leitstelle-live/proxy.conf
+    if has_domain; then
+      sed -i -e "s|^proxy_set_header Host .*|proxy_set_header Host $DOMAIN;|" \
+        -e 's|^proxy_set_header X-Forwarded-Proto .*|proxy_set_header X-Forwarded-Proto https;|' \
+        -e 's|^proxy_set_header X-Forwarded-Port .*|proxy_set_header X-Forwarded-Port 443;|' \
+        /etc/nginx/leitstelle-live/proxy.conf
+    fi
+  fi
   sed -e "s|@RESOLVER@|${resolvers:-1.1.1.1}|" -e "s|@VERSION@|$VERSION|" -e "s|@BASE_URL@|$(base_url)|g" \
     "$TEMPLATES/nginx-app.conf" > /etc/nginx/leitstelle-live/app.conf
 }
@@ -358,15 +406,30 @@ setup_nginx() {
     name=_
     default=' default_server'
   fi
+  if own_port; then default=' default_server'; fi
   # Die mitgelieferte Beispielseite beansprucht ebenfalls default_server und braucht IPv6.
-  if [[ -L /etc/nginx/sites-enabled/default ]] && { ! has_domain || ! has_ipv6; }; then
+  if [[ -L /etc/nginx/sites-enabled/default ]] && { ! has_domain || ! has_ipv6; } && ! own_port; then
     rm /etc/nginx/sites-enabled/default
+  elif own_port && [[ -L /etc/nginx/sites-enabled/default ]]; then
+    # Liefert Nginx auf Port 80 schon eine andere Seite aus, bleibt sie erhalten.
+    if [[ $(port_owner 80) == nginx ]]; then
+      warn "Nginx bedient auf Port 80 weiterhin die Seite /etc/nginx/sites-enabled/default. Wird sie nicht gebraucht, lösche diese Verknüpfung und lade Nginx neu."
+    else
+      rm /etc/nginx/sites-enabled/default
+    fi
   fi
   write_nginx_app
   ln -sfn "$SITE" /etc/nginx/sites-enabled/leitstelle-live
   # Eine funktionierende Datei bleibt stehen, weil certbot darin TLS eingetragen hat.
-  if ! grep -qsF "server_name $name;" "$SITE" || ! nginx -t 2>/dev/null; then
-    sed -e "s|@SERVER_NAME@|$name|" -e "s|@DEFAULT@|$default|" "$TEMPLATES/nginx-site.conf" > "$SITE"
+  local used wanted=80 template=nginx-site.conf
+  used=$(sed -n 's/^# Eigener Port: //p' "$SITE" 2>/dev/null || true)
+  if own_port; then
+    wanted=$HTTP_PORT
+    if has_domain; then template=nginx-site-proxy.conf; fi
+  fi
+  if ! grep -qsF "server_name $name;" "$SITE" || [[ ${used:-80} != "$wanted" ]] || ! nginx -t 2>/dev/null; then
+    sed -e "s|@SERVER_NAME@|$name|" -e "s|@DEFAULT@|$default|" -e "s|@PORT@|$wanted|" "$TEMPLATES/$template" > "$SITE"
+    if own_port; then sed -i "1i # Eigener Port: $HTTP_PORT" "$SITE"; fi
     has_ipv6 || sed -i '/listen \[::\]/d' "$SITE"
   fi
   nginx -t 2>&1 | sed 's/^/  /'
@@ -376,6 +439,11 @@ setup_nginx() {
 
 setup_tls() {
   step "TLS-Zertifikat"
+  if own_port && has_domain; then
+    set_env COOKIE_SECURE true force
+    warn "TLS übernimmt dein vorhandener Proxy. Leite dort https://$DOMAIN an http://<Adresse dieses Servers>:$HTTP_PORT weiter, mit WebSocket-Unterstützung (siehe INSTALL.md). Erst dann ist das Spiel erreichbar."
+    return
+  fi
   if ! has_domain; then
     set_env COOKIE_SECURE false force
     warn "Ohne Domain läuft das Spiel unverschlüsselt über HTTP. Passwörter werden dabei im Klartext übertragen."
@@ -398,6 +466,22 @@ setup_tls() {
 
 setup_firewall() {
   step "Firewall einrichten"
+  if own_port; then
+    # Auf diesem Server laufen schon andere Dienste, deshalb wird keine Firewall neu eingeschaltet.
+    if ! ufw status | grep -q 'Status: active'; then
+      warn "Die Firewall ufw ist nicht aktiv. Wegen der anderen Dienste auf diesem Server schaltet der Installer sie nicht ein."
+    elif has_domain; then
+      local net
+      for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do
+        ufw allow from "$net" to any port "$HTTP_PORT" proto tcp comment Leitstelle-Live >/dev/null
+      done
+      ok "Port $HTTP_PORT ist für den Proxy auf diesem Server freigegeben"
+    else
+      ufw allow "$HTTP_PORT/tcp" comment Leitstelle-Live >/dev/null
+      ok "Port $HTTP_PORT ist freigegeben"
+    fi
+    return
+  fi
   local ports port others answer
   # Alle tatsächlichen SSH-Ports freigeben, bevor die Firewall aktiv wird.
   ports=$( {
@@ -588,7 +672,12 @@ check_health() {
   url=$(base_url)
   target=127.0.0.1
   local host=${url#*://} curl_opts=(-sS -m 15)
-  for code in 80 443; do curl_opts+=(--resolve "$host:$code:$target"); done
+  if own_port; then
+    # Der Weg über den fremden Proxy lässt sich erst prüfen, wenn er eingerichtet ist.
+    url=http://127.0.0.1:$HTTP_PORT
+  else
+    for code in 80 443; do curl_opts+=(--resolve "$host:$code:$target"); done
+  fi
   if curl "${curl_opts[@]}" -f "$url/api/health" | grep -q '"status":"ok"'; then ok "API über $url erreichbar"
   else warn "Die API ist über Nginx nicht erreichbar."; failed=true; fi
   if curl "${curl_opts[@]}" -f "$url/" | grep -q 'id="app"'; then ok "Frontend wird ausgeliefert"
@@ -773,6 +862,7 @@ prune_releases() {
 
 run_repair() {
   TOTAL=12
+  check_ports
   install_packages
   prepare_directories
   prepare_secrets
@@ -865,6 +955,11 @@ main() {
     die "Es gibt noch keine abgeschlossene Installation. Starte den Installer ohne Option."
   fi
   load_conf
+  if $PORT_GIVEN && [[ $HTTP_PORT != "$SAVED_PORT" ]]; then
+    [[ $MODE != @(update|routing) ]] || die "Den Port ändert nur --repair --port $HTTP_PORT."
+    [[ $MODE != repair || $VERSION == "$(cat "$OPT/current/VERSION")" ]] ||
+      die "Installiert ist Version $(cat "$OPT/current/VERSION"). Aktualisiere zuerst auf $VERSION, danach ändere den Port mit --repair --port $HTTP_PORT."
+  fi
   case $MODE in
     install) run_install ;;
     update) run_update ;;
