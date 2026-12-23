@@ -187,6 +187,22 @@ class AllianceLiveTest extends AllianceFixtures {
     }
 
     @Test
+    void finishedConstructionIsReportedToItsOwner() throws Exception {
+        settings.set("construction.timeFactor", 1);
+        Client player = player();
+        Inbox inbox = new Inbox(player);
+        long station = player.build(BERLIN).body().get("id").asLong();
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'building.construction' AND ref_id IN "
+                + "(SELECT id FROM constructions WHERE building_id = :id)").param("id", station).update();
+        eventually().until(() -> value("SELECT count(*) FROM constructions WHERE building_id = :id", station,
+                Long.class) == 0);
+        inbox.drain();
+        assertThat(inbox.of("construction.finished")).singleElement()
+                .satisfies(d -> assertThat(d.get("buildingId").asLong()).isEqualTo(station));
+        assertThat(inbox.of("building.updated")).last().satisfies(d -> assertThat(d.get("slots").asInt()).isPositive());
+    }
+
+    @Test
     void changesToTheAllianceReachMembersWithTheirOwnView() throws Exception {
         List<Client> a = alliance(2);
         Client leader = a.get(0);
@@ -207,7 +223,7 @@ class AllianceLiveTest extends AllianceFixtures {
         assertThat(memberInbox.of("alliance.updated")).last().satisfies(d -> assertThat(d.get("requests")).isEmpty());
         assertThat(memberInbox.of("alliance.treasury")).last()
                 .satisfies(d -> assertThat(d.get("treasury").asLong()).isEqualTo(10_000));
-        assertThat(memberInbox.of("building.updated")).hasSize(1);
+        assertThat(memberInbox.of("building.updated")).isNotEmpty();
         assertThat(applicantInbox.of("alliance.requests")).hasSize(1);
         assertNothing(applicantInbox);
 

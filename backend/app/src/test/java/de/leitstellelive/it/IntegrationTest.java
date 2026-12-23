@@ -85,6 +85,7 @@ abstract class IntegrationTest {
         settings.set("night.from", 0);
         settings.set("night.to", 0);
         settings.set("calls.share", 0);
+        settings.set("construction.timeFactor", 0);
         // Ohne Straßenname und ohne Ortsdaten erzeugt der Generator keine zufälligen Einsätze.
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
         routing.routes = (from, to) -> Optional.of(route(from, to));

@@ -10,7 +10,6 @@ import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
-import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlayArea;
@@ -25,13 +24,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.LongConsumer;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class BuildingService {
@@ -47,15 +44,38 @@ public class BuildingService {
      * @param campaign laufende Personalwerbung, sonst {@code null}
      * @param duty     gerade ist Dienst, bei einer Freiwilligen Feuerwehr sind also schon Leute auf der Wache
      * @param muster   laufende Anfahrt der Einsatzkräfte zur Wache, sonst {@code null}
+     * @param level    Ausbaustufe, beginnt bei 0
+     * @param constructions laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
                            int level, int slots, List<String> extensions, int beds, int cells,
                            List<String> departments, int occupied, int personnel, int personnelCapacity, int classrooms,
                            int seats, List<Course> courses, Long allianceId, boolean volunteer,
-                           Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster) {
+                           Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster,
+                           List<Construction> constructions) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
+
+        /** Das Gebäude selbst wird noch gebaut. */
+        public boolean unfinished() {
+            return constructions.stream().anyMatch(c -> c.kind == Work.BUILDING);
+        }
+
+        void requireFinished() {
+            if (unfinished()) {
+                throw ApiException.conflict("Dieses Gebäude ist noch im Bau.");
+            }
+        }
+    }
+
+    public enum Work { BUILDING, LEVEL, EXTENSION }
+
+    /**
+     * @param key     Schlüssel der Erweiterung, sonst {@code null}
+     * @param vehicle Schlüssel des mitbestellten ersten Fahrzeugs, sonst {@code null}
+     */
+    public record Construction(long id, Work kind, String key, String vehicle, Instant startedAt, Instant endsAt) {
     }
 
     public record Course(long id, String training, int participants, Instant endsAt) {
@@ -101,7 +121,11 @@ public class BuildingService {
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'training', t.key, 'endsAt', c.ends_at,
                         'participants', (SELECT count(*) FROM personnel p WHERE p.course_id = c.id))
                         ORDER BY c.ends_at, c.id), '[]')
-                    FROM courses c JOIN trainings t ON t.id = c.training_id WHERE c.building_id = b.id) AS courses
+                    FROM courses c JOIN trainings t ON t.id = c.training_id WHERE c.building_id = b.id) AS courses,
+                   (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.kind, 'key', c.key,
+                        'vehicle', v.key, 'startedAt', c.started_at, 'endsAt', c.ends_at) ORDER BY c.ends_at, c.id), '[]')
+                    FROM constructions c LEFT JOIN vehicle_types v ON v.id = c.vehicle_type_id
+                    WHERE c.building_id = b.id) AS constructions
             FROM buildings b
             """;
 
@@ -109,6 +133,9 @@ public class BuildingService {
     };
 
     private static final TypeReference<List<Route>> ROUTES = new TypeReference<>() {
+    };
+
+    private static final TypeReference<List<Construction>> CONSTRUCTIONS = new TypeReference<>() {
     };
 
     private static final TypeReference<List<Course>> COURSES = new TypeReference<>() {
@@ -120,26 +147,22 @@ public class BuildingService {
     private final PlayArea area;
     private final PlaceService places;
     private final RoutingClient routing;
-    private final EconomyService economy;
     private final Prices prices;
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
-    private final TransactionTemplate tx;
 
     public BuildingService(JdbcClient db, Catalog catalog, Json json, PlayArea area, PlaceService places,
-                           RoutingClient routing, EconomyService economy, Prices prices, GameSettings settings,
-                           ApplicationEventPublisher events, TransactionTemplate tx) {
+                           RoutingClient routing, Prices prices, GameSettings settings,
+                           ApplicationEventPublisher events) {
         this.db = db;
         this.catalog = catalog;
         this.json = json;
         this.area = area;
         this.places = places;
         this.routing = routing;
-        this.economy = economy;
         this.prices = prices;
         this.settings = settings;
         this.events = events;
-        this.tx = tx;
     }
 
     /** Geprüfter Bauplatz für einen Gebäudetyp. */
@@ -188,7 +211,7 @@ public class BuildingService {
                 });
     }
 
-    /** Legt das Gebäude für einen Spieler oder einen Verbund an. Bezahlen und Ereignisse übernimmt der Aufrufer. */
+    /** Legt das Gebäude für einen Spieler oder einen Verbund an. Bezahlen, Bauzeit und Ereignisse übernimmt der Aufrufer. */
     public long insert(Plan plan, String name, Long userId, Long allianceId) {
         return db.sql("""
                         INSERT INTO buildings (user_id, alliance_id, type_id, name, place, geom, staffed)
@@ -200,36 +223,7 @@ public class BuildingService {
                 .param("lat", plan.position.lat()).param("lon", plan.position.lon()).query(Long.class).single();
     }
 
-    /**
-     * @param volunteer    Freiwillige Feuerwehr statt Berufsfeuerwehr, nur bei Gebäudetypen mit dieser Auswahl
-     * @param firstVehicle kauft in derselben Transaktion das erste Fahrzeug, {@code null} für eine leere Wache
-     */
-    public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer,
-                          LongConsumer firstVehicle) {
-        Plan plan = plan(typeKey, position, false);
-        if (volunteer) {
-            requireVolunteerOption(plan.type);
-        }
-        return tx.execute(status -> {
-            // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
-            db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
-            requireExperience(userId, plan.type);
-            long cost = prices.building(plan.type, stationsOf(userId));
-            long id = insert(plan, name, userId, null);
-            db.sql("UPDATE buildings SET volunteer = :volunteer WHERE id = :id").param("volunteer", volunteer)
-                    .param("id", id).update();
-            events.publishEvent(new BuildingBuilt(userId, id));
-            events.publishEvent(new BuildingChanged(userId, id));
-            if (firstVehicle != null) {
-                firstVehicle.accept(id);
-            }
-            economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
-            requireFirstVehicleAffordable(userId);
-            return find(id).orElseThrow();
-        });
-    }
-
-    private static void requireVolunteerOption(Catalog.BuildingType type) {
+    static void requireVolunteerOption(Catalog.BuildingType type) {
         if (!type.capacity().volunteerOption()) {
             throw ApiException.badRequest(type.name() + ": Hier gibt es keine Freiwillige Feuerwehr.");
         }
@@ -241,6 +235,7 @@ public class BuildingService {
         Building building = lock(buildingId).filter(b -> b.userId() == userId)
                 .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
         requireVolunteerOption(catalog.buildingType(building.typeId()));
+        building.requireFinished();
         if (building.volunteer() == volunteer) {
             return building;
         }
@@ -259,46 +254,6 @@ public class BuildingService {
                 .param("volunteer", volunteer).param("now", Sql.ts(Sql.now())).param("id", buildingId).update();
         events.publishEvent(new BuildingChanged(userId, buildingId));
         return find(buildingId).orElseThrow();
-    }
-
-    private void requireExperience(long userId, Catalog.BuildingType type) {
-        int missing = type.capacity().minBuildings() - ofUser(userId).size();
-        if (missing > 0) {
-            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + type.capacity().minBuildings()
-                    + " eigene Gebäude, es fehlen noch " + missing + ".");
-        }
-    }
-
-    /** Zahl der eigenen Gebäude mit Stellplätzen in der Grundausstattung. */
-    private int stationsOf(long userId) {
-        return (int) ofUser(userId).stream().filter(b -> catalog.buildingType(b.typeId()).baseSlots() > 0).count();
-    }
-
-    /** Kauft eine Erweiterung, z. B. eine Fachabteilung oder zusätzliche Betten. */
-    public Building extend(long userId, long buildingId, String key) {
-        return tx.execute(status -> {
-            Building building = lock(buildingId).filter(b -> b.userId() == userId)
-                    .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
-            Catalog.Extension extension = addExtension(building, key);
-            events.publishEvent(new BuildingChanged(userId, buildingId));
-            economy.book(userId, -prices.building(extension.cost()), "Erweiterung: " + extension.name() + ", " + building.name(),
-                    "building", buildingId);
-            requireFirstVehicleAffordable(userId);
-            return find(buildingId).orElseThrow();
-        });
-    }
-
-    /** Baut die Erweiterung ein. Das Gebäude muss gesperrt sein. */
-    public Catalog.Extension addExtension(Building building, String key) {
-        Catalog.Extension extension = catalog.buildingType(building.typeId()).extensions().stream()
-                .filter(e -> e.key().equals(key)).findFirst()
-                .orElseThrow(() -> ApiException.badRequest("Diese Erweiterung gibt es hier nicht."));
-        if (building.extensions().contains(key)) {
-            throw ApiException.conflict("Diese Erweiterung ist bereits gebaut.");
-        }
-        db.sql("UPDATE buildings SET extensions_json = extensions_json || to_jsonb(:key::text) WHERE id = :id")
-                .param("key", key).param("id", building.id()).update();
-        return extension;
     }
 
     /** Legt ein Gebäude ohne Bezahlung an (Admin-Bereich). */
@@ -361,6 +316,13 @@ public class BuildingService {
     @Transactional
     public void delete(long id) {
         Building building = require(id);
+        requireIdle(id);
+        db.sql("DELETE FROM buildings WHERE id = :id").param("id", id).update();
+        reset(building);
+    }
+
+    /** Sperrt die Fahrzeuge und stellt sicher, dass niemand von dort oder dorthin unterwegs ist. */
+    void requireIdle(long id) {
         boolean busy = db.sql("SELECT status FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE")
                 .param("id", id).query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6);
         if (busy) {
@@ -370,8 +332,6 @@ public class BuildingService {
                 + "AND state IN ('TRANSPORT', 'HANDOVER'))").param("id", id).query(Boolean.class).single()) {
             throw ApiException.conflict("Es sind noch Transporte dorthin unterwegs.");
         }
-        db.sql("DELETE FROM buildings WHERE id = :id").param("id", id).update();
-        reset(building);
     }
 
     /** Verschwundene und verlegte Gebäude kennt der Client nur nach dem Neuladen richtig. */
@@ -410,20 +370,46 @@ public class BuildingService {
      * das Konto bis zum Ende der Transaktion sperrt.
      */
     public void requireFirstVehicleAffordable(long userId) {
-        List<Long> fleet = db.sql("SELECT DISTINCT type_id FROM vehicles WHERE user_id = :user").param("user", userId)
+        requireFirstVehicleAffordable(userId, false);
+    }
+
+    /** @param demolished nach einem Abriss darf die Wache fehlen, wenn das Geld für einen neuen Anfang reicht */
+    void requireFirstVehicleAffordable(long userId, boolean demolished) {
+        List<Long> fleet = db.sql("SELECT type_id FROM vehicles WHERE user_id = :user "
+                        + "UNION SELECT c.vehicle_type_id FROM constructions c JOIN buildings b ON b.id = c.building_id "
+                        + "WHERE b.user_id = :user AND c.vehicle_type_id IS NOT NULL").param("user", userId)
                 .query(Long.class).list();
         if (fleet.stream().anyMatch(type -> catalog.vehicleType(type).isBasic())) {
             return;
         }
         long credits = db.sql("SELECT credits FROM users WHERE id = :user").param("user", userId)
                 .query(Long.class).single();
-        List<String> stations = ofUser(userId).stream().filter(b -> b.slots() > 0)
-                .map(b -> catalog.buildingType(b.typeId()).key()).toList();
-        if (catalog.vehicleTypes().stream().noneMatch(v -> v.active() && v.isBasic() && prices.vehicle(v.cost()) <= credits
-                && v.allowedBuildings().stream().anyMatch(stations::contains))) {
-            throw ApiException.conflict("Dann könntest du dir kein erstes Fahrzeug mehr leisten. Baue zuerst eine "
-                    + "Feuerwache, eine Rettungswache oder ein Polizeirevier und kaufe dort ein Fahrzeug.");
+        // Eine Wache im Bau zählt mit, sie hat nur noch keine Stellplätze.
+        List<Building> own = ofUser(userId);
+        List<Catalog.BuildingType> stations = own.stream().filter(b -> b.slots() > 0 || b.unfinished())
+                .map(b -> catalog.buildingType(b.typeId())).filter(t -> t.baseSlots() > 0).toList();
+        if (cheapestBasicVehicle(stations) <= credits) {
+            return;
         }
+        if (demolished) {
+            int count = (int) own.stream().filter(b -> catalog.buildingType(b.typeId()).baseSlots() > 0).count();
+            if (catalog.buildingTypes().stream().filter(t -> t.active() && t.baseSlots() > 0
+                            && t.capacity().buildableBy(false) && t.capacity().minBuildings() <= own.size())
+                    .anyMatch(t -> prices.building(t, count) + cheapestBasicVehicle(List.of(t)) <= credits)) {
+                return;
+            }
+            throw ApiException.conflict("Danach reichen deine Credits nicht für eine neue Wache mit einem ersten "
+                    + "Fahrzeug, und du könntest nicht weiterspielen.");
+        }
+        throw ApiException.conflict("Dann könntest du dir kein erstes Fahrzeug mehr leisten. Baue zuerst eine "
+                + "Feuerwache, eine Rettungswache oder ein Polizeirevier und kaufe dort ein Fahrzeug.");
+    }
+
+    /** So hoch, dass es niemand zahlen kann, wenn auf keine dieser Wachen ein Grundfahrzeug passt. */
+    private long cheapestBasicVehicle(List<Catalog.BuildingType> stations) {
+        return catalog.vehicleTypes().stream().filter(v -> v.active() && v.isBasic()
+                        && stations.stream().anyMatch(s -> v.allowedBuildings().contains(s.key())))
+                .mapToLong(v -> prices.vehicle(v.cost())).min().orElse(Long.MAX_VALUE / 2);
     }
 
     /** Sperrt die Gebäudezeile bis zum Ende der Transaktion und liest danach den aktuellen Stand. */
@@ -457,23 +443,32 @@ public class BuildingService {
         Catalog.BuildingType type = catalog.buildingType(rs.getLong("type_id"));
         int level = rs.getInt("level");
         List<String> keys = json.read(rs.getString("extensions_json"), STRINGS);
-        var built = type.extensions().stream().filter(e -> keys.contains(e.key())).toList();
+        List<Construction> constructions = json.read(rs.getString("constructions"), CONSTRUCTIONS);
+        // 0 bis zur Fertigstellung: Damit ist ein Gebäude im Bau überall im Spiel noch nicht nutzbar.
+        int ready = constructions.stream().anyMatch(c -> c.kind == Work.BUILDING) ? 0 : 1;
+        boolean station = type.baseSlots() > 0;
+        // Ohne Stellplätze vervielfacht die Stufe die Grundausstattung, das geht nur im Admin-Bereich.
+        int factor = station ? ready : ready * (1 + level);
+        Catalog.Levels levels = type.capacity().levels();
+        var built = type.extensions().stream().filter(e -> ready > 0 && keys.contains(e.key())).toList();
         return new Building(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("type_id"), rs.getString("name"),
                 rs.getString("place"),
                 rs.getDouble("lat"), rs.getDouble("lon"), level,
-                type.baseSlots() * level + built.stream().mapToInt(Catalog.Extension::slots).sum()
-                        + rs.getInt("bonus_slots"), keys,
-                type.capacity().beds() * level + built.stream().mapToInt(Catalog.Extension::beds).sum(),
-                type.capacity().cells() * level + built.stream().mapToInt(Catalog.Extension::cells).sum(),
-                Stream.concat(type.capacity().departments().stream(),
+                ready * ((station ? type.baseSlots() + level : 0) + rs.getInt("bonus_slots"))
+                        + built.stream().mapToInt(Catalog.Extension::slots).sum(), keys,
+                type.capacity().beds() * factor + built.stream().mapToInt(Catalog.Extension::beds).sum(),
+                type.capacity().cells() * factor + built.stream().mapToInt(Catalog.Extension::cells).sum(),
+                Stream.concat(type.capacity().departments().stream().filter(d -> ready > 0),
                         built.stream().flatMap(e -> e.departments().stream())).distinct().toList(),
                 rs.getInt("occupied"), rs.getInt("personnel"),
-                type.capacity().personnel() * level + built.stream().mapToInt(Catalog.Extension::personnel).sum(),
-                type.capacity().classrooms() * level + built.stream().mapToInt(Catalog.Extension::classrooms).sum(),
+                type.capacity().personnel() * factor + (levels == null ? 0 : levels.personnel() * level * ready)
+                        + built.stream().mapToInt(Catalog.Extension::personnel).sum(),
+                type.capacity().classrooms() * factor + built.stream().mapToInt(Catalog.Extension::classrooms).sum(),
                 type.capacity().seats(), json.read(rs.getString("courses"), COURSES),
                 Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("volunteer"), staffingLock(rs),
                 rs.getString("campaign") == null ? null : json.read(rs.getString("campaign"), Campaign.class),
-                rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs));
+                rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs),
+                constructions);
     }
 
     private Muster muster(ResultSet rs) throws SQLException {

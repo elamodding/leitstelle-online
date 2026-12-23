@@ -23,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.9.3.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.11.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.9.3.run
+sudo bash /root/leitstelle-live-installer-0.11.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.3.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.11.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -100,7 +100,12 @@ ist eine Schätzung und wächst nicht gleichmäßig. Ohne Terminal kommt stattde
 | `--non-interactive` | keine Abfragen |
 | `--help` | Hilfe |
 
-Die Domain später ändern: `--repair --domain neu.example.de --email admin@example.de`.
+Eine Domain nachträglich einrichten oder ändern: Der DNS-Eintrag (A) muss schon auf den Server zeigen, Port 80 und 443
+müssen erreichbar sein. Der Installer der laufenden Version liegt auf dem Server:
+
+```bash
+sudo bash /opt/leitstelle-live/current/installer/install.sh --repair --domain spiel.example.de --email admin@example.de
+```
 
 ## Betrieb hinter einem vorhandenen Proxy
 
@@ -108,7 +113,7 @@ Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel
 oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.3.run --port 8090 --domain spiel.example.de --email admin@example.de
+sudo bash leitstelle-live-installer-0.11.0.run --port 8090 --domain spiel.example.de --email admin@example.de
 ```
 
 Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
@@ -193,6 +198,7 @@ leitstelle-live logs [-f]              # Backend-Logs
 leitstelle-live restart                # Backend und Routing neu starten
 leitstelle-live backup                 # sofortiges Backup
 leitstelle-live restore <datei>        # Datenbank wiederherstellen
+leitstelle-live reset                  # Hard-Reset, fragt ab, was gelöscht wird
 leitstelle-live create-admin           # Teamkonto anlegen
 leitstelle-live reset-password         # neues Passwort setzen, Rolle bleibt
 leitstelle-live reset-2fa              # zweiten Faktor eines Teammitglieds zurücksetzen
@@ -211,20 +217,37 @@ Kontos.
 Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist gesperrt, Teammitglieder
 (jede Rolle außer `PLAYER`) bleiben im Spiel.
 
+### Hard-Reset
+
+```bash
+sudo leitstelle-live reset
+```
+
+Ein Menü fragt ab, was gelöscht wird: Einsätze, Gebäude, Verbände, Kontostände, Chats, Tickets, Spielerkonten, Teamkonten,
+eigene Inhalte, Einstellungen, Protokolle oder alles. Zur Bestätigung tippst du LÖSCHEN. Vorher entsteht ein Backup, während
+des Löschens ist das Spiel kurz gestoppt. Danach müssen sich alle neu anmelden. Hast du die Teamkonten gelöscht, legst du mit
+`leitstelle-live create-admin` ein neues Admin-Konto an. Straßendaten und Adressen bleiben immer erhalten.
+
 ### KI für die Öffentlichkeitsarbeit
 
 Freiwillige Feuerwehren gewinnen Mitglieder mit selbst beschriebenen Aktionen. Ohne weitere Einrichtung bewertet das
-Spiel sie nach festen Regeln. Mit einem API-Schlüssel aus der [Claude Console](https://platform.claude.com) übernimmt
-das eine KI von Anthropic:
+Spiel sie nach festen Regeln. Auf Wunsch übernimmt das eine KI beim Anbieter [Groq](https://console.groq.com/keys), dessen
+kostenloser Tarif dafür reicht:
+
+1. Konto anlegen, keine Zahlungsdaten hinterlegen, dann entstehen keine Kosten
+2. Unter „API Keys“ einen Schlüssel erstellen
+3. Auf dem Server einrichten:
 
 ```bash
 sudo leitstelle-live ai
 ```
 
-Der Befehl fragt den Schlüssel unsichtbar ab, prüft ihn und lässt dich ein Modell auswählen. Beides steht danach nur in
-`/etc/leitstelle-live/.env`. Jede Bewertung kostet Geld beim Anbieter, die Höchstzahl je Tag steht im Admin-Bereich unter
-„Wirtschaft“. Übertragen wird nur der Text der Aktion, kein Name und keine Adresse. Nenne das in deiner
-Datenschutzerklärung. Der Server muss `api.anthropic.com` erreichen; klappt das nicht, gelten die festen Regeln.
+Der Befehl fragt den Schlüssel unsichtbar ab, prüft ihn und wählt ein passendes Modell. Beides steht danach nur in
+`/etc/leitstelle-live/.env`. Ist das Gratis-Kontingent verbraucht oder `api.groq.com` nicht erreichbar, gelten die festen
+Regeln. Übertragen wird nur der Text der Aktion, kein Name und keine Adresse. Nenne das in deiner Datenschutzerklärung.
+
+Andere Anbieter mit derselben Schnittstelle (OpenAI-kompatibel) lassen sich mit `AI_URL` in der `.env` eintragen.
+Googles kostenloses Gemini-Kontingent ist für Dienste mit Nutzern in der EU nicht zugelassen.
 
 ### Admin-Bereich
 
@@ -256,6 +279,7 @@ root nur diese drei Aufgaben ausführt und den Stand für den Admin-Bereich schr
 |---|---|
 | Backup | `leitstelle-live backup` |
 | Wiederherstellung | `leitstelle-live restore <Datei>` ohne Rückfrage, nur Dateien `db-….dump` aus dem Backup-Ordner |
+| Hard-Reset | `leitstelle-live reset <Teile> --yes`, nur bekannte Teile |
 | Neuimport | `bash leitstelle-live-installer-<version>.run --rebuild-routing` mit dem installierten Stand |
 
 Während der Wiederherstellung und der Berechnung des Graphen ist das Spiel nicht erreichbar. Die
@@ -344,7 +368,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.3.run --repair
+sudo bash leitstelle-live-installer-0.11.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -352,7 +376,7 @@ sudo bash leitstelle-live-installer-0.9.3.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.3.run \
+sudo bash leitstelle-live-installer-0.11.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -416,8 +440,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.3.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.9.3.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.11.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.11.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

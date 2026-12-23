@@ -34,8 +34,16 @@ public final class GameEvents {
     public record AllianceBuildingChanged(long allianceId, long buildingId) {
     }
 
-    /** Neues Gebäude, noch in derselben Transaktion. */
+    /** Ein neues Gebäude ist fertig, noch in derselben Transaktion. */
     public record BuildingBuilt(long userId, long buildingId) {
+    }
+
+    /** Das beim Bau mitbestellte und schon bezahlte erste Fahrzeug kommt auf die Wache, in derselben Transaktion. */
+    public record VehicleOrdered(long userId, long buildingId, String type) {
+    }
+
+    /** @param work fertige Stufe oder Erweiterung, {@code null} für das Gebäude selbst */
+    public record ConstructionFinished(long userId, long buildingId, String building, String work) {
     }
 
     public record CourseFinished(long userId, long courseId, String training, int participants) {

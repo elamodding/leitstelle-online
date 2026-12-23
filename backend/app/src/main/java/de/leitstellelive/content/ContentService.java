@@ -349,7 +349,9 @@ public class ContentService {
         Set<String> known = stream(data.path("extensions")).map(e -> e.path("key").asText())
                 .collect(Collectors.toSet());
         db.sql("SELECT DISTINCT e FROM buildings b JOIN building_types t ON t.id = b.type_id "
-                        + "CROSS JOIN jsonb_array_elements_text(b.extensions_json) e WHERE t.key = :type")
+                        + "CROSS JOIN jsonb_array_elements_text(b.extensions_json) e WHERE t.key = :type "
+                        + "UNION SELECT c.key FROM constructions c JOIN buildings b ON b.id = c.building_id "
+                        + "JOIN building_types t ON t.id = b.type_id WHERE t.key = :type AND c.key IS NOT NULL")
                 .param("type", type).query(String.class).list().stream().filter(e -> !known.contains(e)).findFirst()
                 .ifPresent(e -> {
                     throw ApiException.conflict("Die Erweiterung " + e + " haben Spieler schon gebaut. "
@@ -505,6 +507,16 @@ public class ContentService {
             }
             require(staff <= data.path("capacity").path("personnel").asInt(),
                     "Das Grundpersonal passt nicht in das Gebäude.");
+            require(!data.path("capacity").has("levels") || data.path("baseSlots").asInt() > 0,
+                    "Ausbaustufen gibt es nur bei Gebäuden mit Stellplätzen.");
+            // Nur Erweiterungen, die weiter oben stehen: So kann keine auf sich selbst warten.
+            Set<String> earlier = new HashSet<>();
+            for (JsonNode extension : data.path("extensions")) {
+                extension.path("requires").forEach(r -> require(earlier.contains(r.asText()), "Die Erweiterung "
+                        + extension.path("key").asText() + " setzt " + r.asText()
+                        + " voraus, das muss weiter oben in der Liste stehen."));
+                earlier.add(extension.path("key").asText());
+            }
         }
     }
 }

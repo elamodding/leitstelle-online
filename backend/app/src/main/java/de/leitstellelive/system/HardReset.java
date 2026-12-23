@@ -1,0 +1,155 @@
+package de.leitstellelive.system;
+
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Löscht ausgewählte Teile des Spielstands endgültig. Läuft nur als Kommandozeilenwerkzeug bei angehaltenem Spiel:
+ * {@code --hard-reset --parts=missions,buildings}. Das Backup davor erstellt {@code leitstelle-live reset}.
+ *
+ * <p>Straßendaten, Adressen und die Rechte der Rollen gehören nicht zum Spielstand und bleiben.
+ */
+@Component
+public class HardReset implements ApplicationRunner {
+
+    /** Reihenfolge = Reihenfolge beim Löschen. Jeder Teil nimmt mit, was ohne ihn nicht bestehen kann. */
+    public enum Part {
+        MISSIONS("Einsätze, Funk und Statistik"),
+        BUILDINGS("Gebäude, Fahrzeuge und Personal", MISSIONS),
+        ALLIANCES("Verbände mit Kassen, Gebäuden und Chat", MISSIONS),
+        CREDITS("Kontostände, zurück auf das Startkapital"),
+        CHATS("Chats und Postfächer"),
+        SUPPORT("Tickets, Meldungen, Verwarnungen, Neuigkeiten und Ankündigungen"),
+        PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
+        TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
+        CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
+        SETTINGS("Einstellungen, Events und gesperrte Adressen"),
+        LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
+
+        private final String label;
+        private final List<Part> includes;
+
+        Part(String label, Part... includes) {
+            this.label = label;
+            this.includes = List.of(includes);
+        }
+
+        public String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record Choice(String key, String label, List<String> includes) {
+    }
+
+    private final JdbcClient db;
+    private final GameSettings settings;
+
+    HardReset(JdbcClient db, GameSettings settings) {
+        this.db = db;
+        this.settings = settings;
+    }
+
+    public static List<Choice> choices() {
+        return List.of(Part.values()).stream().map(p -> new Choice(p.key(), p.label,
+                p.includes.stream().map(Part::key).toList())).toList();
+    }
+
+    /** Prüft die Auswahl und ergänzt, was mit ihr verschwinden muss. */
+    public static Set<Part> parse(Collection<String> keys) {
+        Set<Part> parts = EnumSet.noneOf(Part.class);
+        for (String key : keys) {
+            Part part = List.of(Part.values()).stream().filter(p -> p.key().equals(key)).findFirst()
+                    .orElseThrow(() -> ApiException.badRequest("Diesen Teil des Spielstands gibt es nicht."));
+            parts.add(part);
+            parts.addAll(part.includes);
+        }
+        if (parts.isEmpty()) {
+            throw ApiException.badRequest("Wähle aus, was gelöscht werden soll.");
+        }
+        return parts;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        if (!args.containsOption("hard-reset")) {
+            return;
+        }
+        Set<Part> parts = parse(args.containsOption("parts")
+                ? List.of(args.getOptionValues("parts").get(0).split(",")) : List.of());
+        reset(parts);
+        parts.forEach(p -> System.out.println("Gelöscht: " + p.label));
+    }
+
+    /** Alles oder nichts, in einer Transaktion. */
+    @Transactional
+    public void reset(Set<Part> parts) {
+        long startCredits = settings.getLong("economy.startCredits");
+        for (Part part : parts) {
+            switch (part) {
+                case MISSIONS -> missions();
+                case BUILDINGS -> buildings(startCredits);
+                case ALLIANCES -> clear("chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliances");
+                case CREDITS -> credits(startCredits);
+                case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
+                case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
+                case PLAYERS -> clear("users WHERE role = 'PLAYER'");
+                case TEAM -> clear("users WHERE role <> 'PLAYER'");
+                case CONTENT -> clear("aao_presets", "mission_templates", "vehicle_types", "building_types", "trainings",
+                        "vehicle_roles", "callsign_schemes", "icons", "content_versions");
+                // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
+                case SETTINGS -> clear("events", "ip_blocks", "game_settings");
+                case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "bulk_actions");
+            }
+        }
+        settings.forget();
+    }
+
+    private void missions() {
+        clear("deployments", "radio_messages", "missions", "event_progress",
+                "jobs WHERE type LIKE 'mission.%' AND type <> 'mission.generate' OR type LIKE 'person.%' "
+                        + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%'");
+        // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
+        db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 THEN 6 ELSE 2 END, current_mission_id = NULL, "
+                + "next_mission_id = NULL, route_json = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, "
+                + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
+        db.sql("UPDATE buildings SET muster_json = NULL WHERE muster_json IS NOT NULL").update();
+    }
+
+    /** Wer danach zu wenig für einen neuen Anfang hätte, bekommt wieder das Startkapital. */
+    private void buildings(long startCredits) {
+        clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'building.construction', 'campaign.step', "
+                + "'course.finish', 'staff.salary', 'station.duty')");
+        db.sql("""
+                WITH poor AS (UPDATE users u SET credits = :start FROM (SELECT id, credits FROM users) old
+                    WHERE old.id = u.id AND u.credits < :start RETURNING u.id, :start - old.credits AS amount)
+                INSERT INTO transactions (user_id, amount, balance_after, reason)
+                SELECT id, amount, :start, 'Neuanfang' FROM poor""").param("start", startCredits).update();
+        db.sql("UPDATE users SET settings_json = coalesce(settings_json, '{}') || '{\"tutorial\": true}'").update();
+    }
+
+    private void credits(long startCredits) {
+        clear("transactions", "alliance_transactions");
+        db.sql("UPDATE alliances SET treasury = 0").update();
+        db.sql("UPDATE users SET credits = :start").param("start", startCredits).update();
+        db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason) "
+                + "SELECT id, credits, credits, 'Startkapital' FROM users").update();
+    }
+
+    private void clear(String... tables) {
+        for (String table : tables) {
+            db.sql("DELETE FROM " + table).update();
+        }
+    }
+}

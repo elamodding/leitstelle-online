@@ -8,6 +8,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
+import de.leitstellelive.core.GameEvents.VehicleOrdered;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,13 +86,23 @@ public class VehicleService implements JobHandler {
         return add(userId, buildingId, type, true);
     }
 
-    /** Kauft beim Bau einer Wache das erste Fahrzeug. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
-    @Transactional
-    public Vehicle buyFirst(long userId, long buildingId, String typeKey) {
-        if (!type(typeKey).isStarter()) {
-            throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug einer Wache.");
+    /** Prüft das erste Fahrzeug einer neuen Wache. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
+    public VehicleType requireStarter(long userId, Catalog.BuildingType station, String typeKey) {
+        VehicleType type = type(typeKey);
+        if (!type.isStarter() || !type.active() || !type.allowedBuildings().contains(station.key())) {
+            throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug dieser Wache.");
         }
-        return buy(userId, buildingId, typeKey);
+        requireBasicVehicleFirst(userId, type);
+        return type;
+    }
+
+    @EventListener
+    void onOrdered(VehicleOrdered event) {
+        Vehicle vehicle = add(event.userId(), event.buildingId(), type(event.type()), false);
+        // Bezahlt ist es seit Baubeginn. Ab jetzt gehört die Buchung zum Fahrzeug.
+        db.sql("UPDATE transactions SET ref_type = 'vehicle', ref_id = :vehicle WHERE user_id = :user "
+                        + "AND ref_type = 'vehicle-order' AND ref_id = :building").param("vehicle", vehicle.id())
+                .param("user", event.userId()).param("building", event.buildingId()).update();
     }
 
     /** Stellt ein Fahrzeug ohne Bezahlung in die Wache (Admin-Bereich). */

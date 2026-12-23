@@ -12,7 +12,7 @@ const props = defineProps<{ building: Building; buildings: Building[]; editable:
 const emit = defineEmits<{ changed: []; deleted: [] }>()
 const admin = useAdmin()
 const name = ref('')
-const level = ref(1)
+const level = ref(0)
 const extensions = ref<string[]>([])
 const moving = ref(false)
 const point = ref<Position>()
@@ -63,7 +63,7 @@ async function remove() {
   <form v-if="editable" class="detail" @submit.prevent="save">
     <div class="fields">
       <label class="field">Name <input v-model="name" class="input" maxlength="60" required /></label>
-      <label class="field">Ausbaustufe <input v-model.number="level" class="input" type="number" min="1" max="10" required /></label>
+      <label class="field">Ausbaustufe <input v-model.number="level" class="input" type="number" min="0" max="20" required /></label>
     </div>
     <fieldset v-if="offers.length">
       <legend>Erweiterungen</legend>

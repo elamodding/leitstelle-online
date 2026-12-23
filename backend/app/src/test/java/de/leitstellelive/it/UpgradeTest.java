@@ -101,7 +101,7 @@ class UpgradeTest extends StaffFixtures {
         old.sql("INSERT INTO " + table + " (" + columns + ") SELECT " + columns + " FROM public." + table).update();
     }
 
-    /** Vorhandene Feuerwachen behalten mit V12 ihre Stellplätze, neue beginnen mit einem. */
+    /** Vorhandene Wachen behalten mit V12 und V13 ihre Stellplätze als Ausbaustufen, neue beginnen mit einem. */
     @Test
     void migrationToSmallStationsKeepsExistingSlots() {
         String schema = "upgrade_" + uniqueName();
@@ -115,23 +115,37 @@ class UpgradeTest extends StaffFixtures {
             copyFromPublic(old, schema, "vehicle_types");
             old.sql("UPDATE building_types SET base_slots = 4, base_cost = 80000, extensions_json = '[]', "
                     + "properties_json = properties_json - 'volunteerOption' WHERE key = 'feuerwache'").update();
+            old.sql("UPDATE building_types SET base_slots = 3, extensions_json = '[{\"key\": \"stellplaetze\", "
+                    + "\"name\": \"x\", \"cost\": 1, \"slots\": 9}, {\"key\": \"zellentrakt\", \"name\": \"x\", "
+                    + "\"cost\": 1, \"cells\": 8}]' WHERE key IN ('rettungswache', 'polizeirevier', 'thw-ortsverband')")
+                    .update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) "
+                    + "VALUES ('building-types', 'thw-ortsverband', '{}', 'x')").update();
             old.sql("UPDATE vehicle_types SET capabilities_json = capabilities_json - 'starter'").update();
             old.sql("INSERT INTO game_settings VALUES ('economy.hireCost', '300')").update();
             old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed, level) SELECT (SELECT id FROM users), "
                     + "id, key, ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true, 2 "
-                    + "FROM building_types WHERE key IN ('feuerwache', 'rettungswache')").update();
+                    + "FROM building_types WHERE key IN ('feuerwache', 'rettungswache', 'polizeirevier', 'thw-ortsverband', 'krankenhaus')")
+                    .update();
+            old.sql("UPDATE buildings SET extensions_json = '[\"stellplaetze\", \"zellentrakt\"]' "
+                    + "WHERE name = 'polizeirevier'").update();
 
             Flyway.configure().dataSource(source).schemas(schema).load().migrate();
 
-            assertThat(old.sql("SELECT bonus_slots FROM buildings WHERE name = 'feuerwache' AND NOT volunteer")
-                    .query(Integer.class).single()).isEqualTo(6);
-            assertThat(old.sql("SELECT bonus_slots FROM buildings WHERE name = 'rettungswache'")
-                    .query(Integer.class).single()).isZero();
+            Map<String, String> stages = new java.util.HashMap<>();
+            old.sql("SELECT name, level || '/' || bonus_slots || '/' || extensions_json::text AS stage FROM buildings")
+                    .query(rs -> {
+                        stages.put(rs.getString("name"), rs.getString("stage"));
+                    });
+            // 2 × 4, 2 × 3, 2 × 3 + 9 mit höchstens 9 Stufen, 2 × 3 ohne neuen Gebäudetyp.
+            assertThat(stages).containsEntry("feuerwache", "7/0/[]").containsEntry("rettungswache", "5/0/[]")
+                    .containsEntry("polizeirevier", "9/5/[\"zellentrakt\"]").containsEntry("thw-ortsverband", "1/2/[]")
+                    .containsEntry("krankenhaus", "1/0/[]");
             Map<String, Object> type = old.sql("SELECT base_slots, base_cost, jsonb_array_length(extensions_json) AS n, "
                     + "properties_json->>'volunteerOption' AS option FROM building_types WHERE key = 'feuerwache'")
                     .query().singleRow();
             assertThat(type).containsEntry("base_slots", 1).containsEntry("base_cost", 50_000L)
-                    .containsEntry("n", 5).containsEntry("option", "true");
+                    .containsEntry("n", 0).containsEntry("option", "true");
             assertThat(old.sql("SELECT key FROM vehicle_types WHERE jsonb_exists(capabilities_json, 'starter')")
                     .query(String.class).list()).containsExactlyInAnyOrder("tsf-w", "lf-20", "hlf-20");
             assertThat(old.sql("SELECT count(*) FROM game_settings WHERE key = 'economy.hireCost'").query(Long.class)

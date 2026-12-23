@@ -208,7 +208,7 @@ sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen
 | Sperre und Notizen | Sperre befristet oder dauerhaft mit Grund, Stummschaltung bis Zeitpunkt, Premium bis, interne Notizen |
 | Anmeldung | Name und E-Mail-Adresse ändern, neues Passwort erzeugen (nur einmal sichtbar, selbst weitergeben) |
 | Nachricht | Betreff und Text ins Postfach |
-| Gebäude | anlegen, Name, Ausbaustufe (1 bis 10) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
+| Gebäude | anlegen, Name, Ausbaustufe (0 bis 20) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
 | Fahrzeuge | hinzufügen, umbenennen, versetzen (nur Status 2), zurückrufen, zurücksetzen, löschen |
 | Personal | Personal ohne Werbung einstellen, Ausbildungen ohne Lehrgang vergeben, laufende Lehrgänge sofort beenden |
 | Konto löschen | endgültig, Bestätigung durch Eingabe des Namens |
@@ -332,6 +332,9 @@ Ausrückzeiten der Freiwilligen Feuerwehren unter „System“. Öffentlichkeits
 [INSTALL.md](../INSTALL.md#ki-für-die-öffentlichkeitsarbeit). „Bewertungen durch die KI in 24 Stunden“ begrenzt die
 Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
+Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), der Preis fürs Überspringen je Minute, die Frist für
+den kostenlosen Abriss und dessen Gebühr danach. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.
+
 Vor dem Ändern lohnt der Blick darunter:
 
 - „Einnahmen nach Spielerstufe“ (7 Tage): Einsteiger bis 2 Gebäude, Fortgeschrittene 3 bis 9, Erfahrene ab 10,
@@ -451,6 +454,16 @@ Nur der Owner. Alles seit dem Backup geht verloren.
 3. Der Server sichert zuerst den aktuellen Stand, spielt das Backup ein und startet das Spiel neu. Alle müssen
    sich neu anmelden
 4. Nach der Anmeldung den Stand prüfen. Ein zuvor eingeschalteter Wartungsmodus richtet sich nach dem Backup
+
+### Hard-Reset
+
+Nur der Owner. Löscht die angehakten Teile des Spielstands endgültig, „Wirklich alles“ hakt alle an. Was
+zwangsläufig mit verschwindet, ist fest angehakt, zum Beispiel Einsätze beim Löschen der Gebäude.
+
+1. Teile auswählen, „Auswahl löschen …“, zur Bestätigung LÖSCHEN eintippen
+2. Der Server legt ein Backup an, löscht und startet das Spiel neu. Alle melden sich neu an
+3. Wurden die Teamkonten gelöscht, ist auch das eigene weg. Ein neues Konto entsteht auf dem Server mit
+   `leitstelle-live create-admin`
 
 ### Spieleinstellungen
 

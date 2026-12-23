@@ -97,7 +97,7 @@ public class CampaignService implements JobHandler {
         // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
         events.publishEvent(new BuildingChanged(userId, buildingId));
         economy.book(userId, -settings.getLong("campaigns.costPerDay") * strength * days,
-                "Personalwerbung: " + building.name() + ", Tage: " + days, "building", buildingId);
+                "Personalwerbung: " + building.name() + ", Tage: " + days, "campaign", buildingId);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();
     }

@@ -15,12 +15,15 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <label class="field">Schlüssel <input v-model="extension.key" class="input" /></label>
     <label class="field">Name <input v-model="extension.name" class="input" /></label>
     <NumberField v-model="extension.cost" label="Kosten" :min="0" />
+    <NumberField v-model="extension.minutes" label="Bauzeit in Minuten" :min="0" />
     <NumberField v-model="extension.slots" label="Stellplätze" :min="0" />
     <NumberField v-model="extension.personnel" label="Personalplätze" :min="0" />
     <NumberField v-model="extension.beds" label="Betten" :min="0" />
     <NumberField v-model="extension.cells" label="Zellen" :min="0" />
     <NumberField v-model="extension.classrooms" label="Lehrsäle" :min="0" />
     <ListField v-model="extension.departments" label="Fachabteilungen" />
+    <NumberField v-model="extension.minBeds" label="Ab so vielen Betten" :min="0" />
+    <ListField v-model="extension.requires" label="Vorher nötige Erweiterungen (Schlüssel, stehen weiter oben)" />
     <div class="actions full"><button type="button" class="btn btn-small" @click="extensions.splice(i, 1)">Erweiterung entfernen</button></div>
   </fieldset>
   <div class="actions"><button type="button" class="btn btn-small" @click="add">Erweiterung hinzufügen</button></div>

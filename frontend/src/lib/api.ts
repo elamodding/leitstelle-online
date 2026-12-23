@@ -1,4 +1,4 @@
-import type { AaoPreset, Alliance, AllianceSummary, Article, Building, CallQuestion, CampaignOutcome, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, Protocol, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
+import type { AaoPreset, Alliance, AllianceSummary, Article, Building, Demolition, CallQuestion, CampaignOutcome, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, Protocol, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -59,6 +59,9 @@ async function send<T>(method: string, path: string, body: string | File | undef
   return data as T
 }
 
+/** Verbundsgebäude haben eigene Adressen, dort zahlt die Kasse. */
+const site = (building: Building) => `/api/v1/${building.allianceId ? 'alliance/' : ''}buildings/${building.id}`
+
 export const api = {
   config: () => request<PublicConfig>('GET', '/api/v1/config'),
   register: (name: string, email: string, password: string) =>
@@ -95,6 +98,11 @@ export const api = {
     request<CampaignOutcome>('POST', `/api/v1/buildings/${id}/public-relations`, { description, days }),
   extendBuilding: (id: number, key: string) =>
     request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key }),
+  raiseBuilding: (building: Building) => request<Building>('POST', `${site(building)}/level`),
+  skipConstruction: (building: Building, id: number) => request<Building>('POST', `${site(building)}/constructions/${id}/skip`),
+  demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),
+  /** `fee`: Kosten, die der Spieler gesehen und bestätigt hat. */
+  demolish: (building: Building, fee: number) => request<void>('DELETE', `${site(building)}?fee=${fee}`),
   /** Mögliche Ziele für ein Fahrzeug mit Sprechwunsch. */
   transportOptions: (vehicleId: number) =>
     request<TransportOptions>('GET', `/api/v1/vehicles/${vehicleId}/transport`),

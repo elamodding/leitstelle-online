@@ -1,8 +1,5 @@
 package de.leitstellelive.recruiting;
 
-import com.anthropic.client.AnthropicClient;
-import com.anthropic.errors.AnthropicException;
-import com.anthropic.errors.AnthropicServiceException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -13,8 +10,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code --ai-models}: prüft einen API-Schlüssel und listet die damit nutzbaren Modelle, je Zeile Kennung, Tabulator
- * und Name. Der Schlüssel kommt über die Standardeingabe, damit er nicht in der Prozessliste steht.
+ * {@code --ai-models}: prüft einen API-Schlüssel und listet die Kennungen der damit nutzbaren Modelle, je Zeile
+ * eine. Der Schlüssel kommt über die Standardeingabe, damit er nicht in der Prozessliste steht.
  */
 @Component
 class AiModelsCommand implements ApplicationRunner {
@@ -35,17 +32,15 @@ class AiModelsCommand implements ApplicationRunner {
             fail("Der API-Schlüssel fehlt.");
             return;
         }
-        AnthropicClient client = AiRater.client(key.strip(), url);
         try {
-            client.models().list().autoPager()
-                    .forEach(m -> System.out.println(m.id() + "\t" + m.displayName().replaceAll("\\p{Cntrl}", " ")));
-        } catch (AnthropicServiceException e) {
-            fail(e.statusCode() == 401 ? "Der API-Schlüssel ist ungültig."
-                    : "Die KI-Schnittstelle antwortet mit Fehler " + e.statusCode() + ".");
-        } catch (AnthropicException e) {
-            fail("Die KI-Schnittstelle ist nicht erreichbar. Darf der Server api.anthropic.com aufrufen?");
-        } finally {
-            client.close();
+            new AiClient(key.strip(), url).models().forEach(System.out::println);
+        } catch (AiClient.StatusException e) {
+            fail(e.status == 401 ? "Der API-Schlüssel ist ungültig."
+                    : "Die KI-Schnittstelle antwortet mit Fehler " + e.status + ".");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | IllegalArgumentException e) {
+            fail("Die KI-Schnittstelle " + url + " ist nicht erreichbar.");
         }
     }
 

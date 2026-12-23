@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.11.0
+
+Bauzeiten, Ausbaustufen, Abriss, kostenlose KI und Hard-Reset. Stand 2026-12-23.
+
+### Für Spieler
+
+- Neue Gebäude, Ausbaustufen und Erweiterungen haben Bauzeit. Überspringen kostet Credits je Minute Restzeit. Dein erstes
+  Gebäude darfst du kostenlos sofort fertigstellen, die Einführung zeigt, wie
+- Wachen starten auf Stufe 0 mit einem Stellplatz. Jede Stufe bringt einen weiteren und wird teurer und langsamer. Bei
+  bestehenden Wachen werden zusätzliche Stellplätze in Stufen umgerechnet
+- Höchstens zwei Bauarbeiten je Gebäude laufen gleichzeitig. Unfallchirurgie, Neurologie und Pädiatrie brauchen
+  andere Abteilungen oder genug Betten. Neu ist die Intensivstation
+- Gebäude lassen sich abreißen: 24 Stunden lang kostenlos mit voller Erstattung, danach gegen Gebühr je nach Ausbau
+- Die Details eines Gebäudes öffnen sich in einem großen Fenster mit Übersicht, Fahrzeugen, Personal, Lehrgängen und Ausbau
+
+### Für Betreiber
+
+- **Die KI für die Öffentlichkeitsarbeit läuft jetzt über Groq**, dort gibt es einen kostenlosen Tarif. Ein Schlüssel von
+  Anthropic wird nicht mehr benutzt: Richte die KI mit `leitstelle-live ai` neu ein, bis dahin gelten feste Regeln
+- Hard-Reset: ausgewählte Teile des Spielstands oder wirklich alles löschen, im Admin-Bereich unter „System“ oder mit
+  `leitstelle-live reset`. Vorher entsteht ein Backup
+- Bauzeiten, Preis fürs Überspringen und Abriss sind unter „Wirtschaft“ einstellbar, Stufen und Anforderungen unter „Inhalte“
+
 ## 0.10.0
 
 Freiwillige Feuerwehr, Personalwerbung und richtige Notrufabfrage. Stand 2026-12-23.

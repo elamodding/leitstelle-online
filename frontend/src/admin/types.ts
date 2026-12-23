@@ -534,7 +534,15 @@ export interface IpBlock {
   createdAt: string
 }
 
+/** Auswählbarer Teil des Spielstands. `includes` verschwindet zwangsläufig mit. */
+export interface ResetPart {
+  key: string
+  label: string
+  includes: string[]
+}
+
 export interface SystemOverview {
+  resetParts: ResetPart[]
   settings: Setting[]
   maintenance: { enabled: boolean; at?: string }
   routing: { available: boolean; dataDate?: string }

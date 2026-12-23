@@ -30,7 +30,7 @@ class RaterTest {
     @BeforeEach
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v1/messages", exchange -> {
+        server.createContext("/v1/chat/completions", exchange -> {
             request.set(mapper.readTree(exchange.getRequestBody()));
             sentKey.set(exchange.getRequestHeaders().getFirst("Authorization"));
             byte[] body = answer.getBytes(StandardCharsets.UTF_8);
@@ -48,26 +48,25 @@ class RaterTest {
     }
 
     private AiRater ai() {
-        return new AiRater("test-schluessel", "test-modell", "http://127.0.0.1:" + server.getAddress().getPort());
+        return new AiRater("test-schluessel", "test-modell", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/");
     }
 
     private void answer(String text, String stopReason) throws IOException {
-        answer = mapper.writeValueAsString(Map.of("id", "msg_1", "type", "message", "role", "assistant",
-                "model", "test-modell", "content", List.of(Map.of("type", "text", "text", text)),
-                "stop_reason", stopReason, "usage", Map.of("input_tokens", 1, "output_tokens", 1)));
+        answer = mapper.writeValueAsString(Map.of("choices", List.of(Map.of("finish_reason", stopReason,
+                "message", Map.of("role", "assistant", "content", text)))));
     }
 
     @Test
     void aiVerdictIsUsedAndLimited() throws IOException {
-        answer("{\"strength\": 4, \"reason\": \"Gut geplant.\"}", "end_turn");
+        answer("{\"strength\": 4, \"reason\": \"Gut geplant.\"}", "stop");
         assertThat(ai().rate("Tag der offenen Tür")).contains(new Rating(4, "Gut geplant.", Source.AI));
         assertThat(sentKey.get()).isEqualTo("Bearer test-schluessel");
         assertThat(request.get().get("model").asText()).isEqualTo("test-modell");
-        assertThat(request.get().at("/output_config/format/type").asText()).isEqualTo("json_schema");
-        assertThat(request.get().at("/messages")).hasSize(1);
-        assertThat(request.get().at("/messages/0").toString()).contains("Tag der offenen Tür");
+        assertThat(request.get().at("/response_format/type").asText()).isEqualTo("json_object");
+        assertThat(request.get().at("/messages")).hasSize(2);
+        assertThat(request.get().at("/messages/1").toString()).contains("Tag der offenen Tür");
 
-        answer("{\"strength\": 99, \"reason\": \"" + "x".repeat(900) + "\"}", "end_turn");
+        answer("{\"strength\": 99, \"reason\": \"" + "x".repeat(900) + "\"}", "stop");
         Rating rating = ai().rate("Test").orElseThrow();
         assertThat(rating.strength()).isEqualTo(5);
         assertThat(rating.reason()).hasSize(300);
@@ -75,17 +74,19 @@ class RaterTest {
 
     @Test
     void unusableAnswersFallBackToTheRules() throws IOException {
-        answer("{\"strength\": 4, \"reason\": \"Gut\"}", "refusal");
+        answer("{\"strength\": 4, \"reason\": \"Gut\"}", "content_filter");
         assertThat(ai().rate("Test")).isEmpty();
-        answer("{\"strength\": 4, \"rea", "max_tokens");
+        answer("{\"strength\": 4, \"rea", "length");
         assertThat(ai().rate("Test")).isEmpty();
-        answer("kein JSON", "end_turn");
+        answer("kein JSON", "stop");
         assertThat(ai().rate("Test")).isEmpty();
-        status = 401;
-        answer = "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"x\"}}";
+        answer("{\"strength\": \"viel\", \"reason\": \"Gut\"}", "stop");
         assertThat(ai().rate("Test")).isEmpty();
-        assertThat(new AiRater("", "modell", "").active()).isFalse();
-        assertThat(new AiRater("schluessel", "", "").rate("Test")).isEmpty();
+        status = 429;
+        answer = "{\"error\":{\"message\":\"Kontingent erschöpft\"}}";
+        assertThat(ai().rate("Test")).isEmpty();
+        assertThat(new AiRater("", "modell", "http://127.0.0.1").active()).isFalse();
+        assertThat(new AiRater("schluessel", "", "http://127.0.0.1").rate("Test")).isEmpty();
     }
 
     private static int rules(String text) throws IOException {

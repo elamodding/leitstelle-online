@@ -10,7 +10,7 @@ import type { SystemOverview } from '../../types'
 const props = defineProps<{ tasks: SystemOverview['tasks']; routing: SystemOverview['routing'] }>()
 const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
-const TASKS: Record<string, string> = { backup: 'Backup', restore: 'Wiederherstellung', routing: 'Neuimport der Straßendaten' }
+const TASKS: Record<string, string> = { backup: 'Backup', restore: 'Wiederherstellung', reset: 'Hard-Reset', routing: 'Neuimport der Straßendaten' }
 const status = computed(() => props.tasks.status)
 const report = computed(() => {
   const s = status.value

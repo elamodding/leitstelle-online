@@ -92,8 +92,8 @@ class StationTest extends StaffFixtures {
         assertThat(credits(player)).isEqualTo(150_000 - 50_000 - 8_500);
         assertThat(player.buy(station, "tsf").status()).isEqualTo(409);
 
-        Response extended = player.post("/api/v1/buildings/" + station + "/extensions", Map.of("key", "stellplatz-2"));
-        assertThat(extended.body().get("slots").asInt()).isEqualTo(2);
+        Response raised = player.post("/api/v1/buildings/" + station + "/level", null);
+        assertThat(raised.body().get("slots").asInt()).isEqualTo(2);
         assertThat(player.buy(station, "tsf").status()).isEqualTo(200);
     }
 

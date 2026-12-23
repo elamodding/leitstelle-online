@@ -77,11 +77,11 @@ class ExtensionAndFleetTest extends PersonFixtures {
             assertThat(value("SELECT count(*) FROM buildings WHERE user_id = :id", player.id, Long.class)).isZero();
         }
         Client player = player();
-        db.sql("UPDATE users SET credits = 120000 WHERE id = :id").param("id", player.id).update();
+        db.sql("UPDATE users SET credits = 97000 WHERE id = :id").param("id", player.id).update();
         assertThat(post(player, "feuerwache", "Wache").status()).isEqualTo(200);
         // Danach bliebe zu wenig für das erste Fahrzeug.
         assertThat(post(player, "rettungswache", "Zweite").status()).isEqualTo(409);
-        assertThat(credits(player)).isEqualTo(70_000);
+        assertThat(credits(player)).isEqualTo(47_000);
     }
 
     @Test

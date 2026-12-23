@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 7 abgeschlossen (Version 0.9.3)
+## Stand: Version 0.11.0
 
 ### Was geht
 
@@ -17,6 +17,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Katastrophenschutz (THW-Ortsverband, SEG-Standort), Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
   Polizeihubschrauberstaffel, jeweils ab drei bzw. fünf eigenen Gebäuden; Wasser-, Berg- und Seenotrettung nur nahe
   an Gewässern, Bergen oder der Küste. Dazu vier weitere Schulen
+- Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Abriss mit Erstattung in den ersten 24 Stunden
 - Erweiterungen: Fachabteilungen und Bettenhaus (Krankenhaus), Zellentrakt (Polizeirevier), Lehrsäle
   (Schulen)
 - 42 Fahrzeugtypen (darunter TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
@@ -53,7 +54,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Anfahrt und Rückfahrt über Straßen, Hubschrauber in gerader Linie, mit Animation, FMS-Status 1 bis 8
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
-- Einführung in drei Schritten für neue Spieler, Anleitung mit häufigen Fragen unter „Hilfe“
+- Einführung in vier Schritten für neue Spieler, Anleitung mit häufigen Fragen unter „Hilfe“
 - Bedienbar am Handy, Tablet und großen Bildschirm
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
 - Admin-Bereich unter `/admin` mit Rollenrechten und zweitem Faktor: Dashboard, Live-Leitstand,
@@ -70,8 +71,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   `leitstelle-live reset-password`), zweiter Faktor für Spielerkonten
 - Schiffe auf dem Wasser: Boote fahren auf Anhängern über Straßen ans Ufer
 - Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
-- Laufende Kosten für Personal (in der Spezifikation optional)
-- Bauzeiten, Ausbau von Gebäuden durch Spieler, Verkauf von Fahrzeugen und Gebäuden
+- Verkauf von Fahrzeugen
 - Impressum, Datenschutzerklärung, Konto-Löschung durch Spieler und Datenexport
 
 Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION.md).

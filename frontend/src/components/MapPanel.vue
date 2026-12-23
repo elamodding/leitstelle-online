@@ -3,6 +3,7 @@ import L from 'leaflet'
 import 'leaflet.markercluster'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
+import { isUnfinished } from '@/lib/construction'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
@@ -35,7 +36,8 @@ const layers = {
   alliance: missionCluster(),
   vehicles: L.layerGroup(),
 }
-const buildingMarkers = new Map<number, L.Marker>()
+type SiteMarker = L.Marker & { site?: boolean }
+const buildingMarkers = new Map<number, SiteMarker>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 const vehicleMarkers = new Map<number, L.Marker>()
 const responderLayer = L.layerGroup()
@@ -142,16 +144,21 @@ function syncBuildings() {
     buildingMarkers.delete(id)
   }
   for (const building of game.buildings.values()) {
-    if (buildingMarkers.has(building.id)) continue
+    const site = isUnfinished(building)
+    const old = buildingMarkers.get(building.id)
+    if (old?.site === site) continue
+    // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
     const type = game.buildingType.get(building.typeId)
     const org = type?.org ?? 'fire'
-    const layer = building.beds ? layers.hospitals : layers.buildings
-    const marker = L.marker([building.lat, building.lon], {
-      icon: icon(`<div class="marker-pin marker-building org-${org}">${buildingIcon(type?.icon, org)}</div>`, '', 30),
+    const layer = type?.capacity.beds ? layers.hospitals : layers.buildings
+    if (old) for (const l of [layers.hospitals, layers.buildings]) l.removeLayer(old)
+    const marker: SiteMarker = L.marker([building.lat, building.lon], {
+      icon: icon(`<div class="marker-pin marker-building org-${org}${site ? ' marker-site' : ''}">${buildingIcon(type?.icon, org)}</div>`, '', 30),
       title: building.name,
     })
-      .bindTooltip(label(building.name), { direction: 'top', offset: [0, -14] })
+      .bindTooltip(label(site ? `${building.name}, im Bau` : building.name), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
+    marker.site = site
     buildingMarkers.set(building.id, marker)
     layer.addLayer(marker)
   }

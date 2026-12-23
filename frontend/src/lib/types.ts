@@ -59,10 +59,22 @@ export interface BuildingType {
     terrain?: Terrain
     /** Der Spieler wählt zwischen Freiwilliger und Berufsfeuerwehr. */
     volunteerOption: boolean
+    /** Bauzeit eines neuen Gebäudes. */
+    buildMinutes: number
+    levels?: BuildingLevels
   }
   extensions: BuildingExtension[]
   /** Nicht mehr aktive Typen bleiben bestehen, sind aber nicht mehr zu bauen. */
   active: boolean
+}
+
+/** Ausbaustufen einer Wache, jede bringt einen Stellplatz. Stufe n kostet und dauert n-mal so viel wie die erste. */
+export interface BuildingLevels {
+  max: number
+  cost: number
+  minutes: number
+  /** Zusätzliche Personalplätze je Stufe. */
+  personnel: number
 }
 
 /** Einmalig kaufbare Erweiterung. */
@@ -76,6 +88,11 @@ export interface BuildingExtension {
   departments: string[]
   personnel: number
   classrooms: number
+  minutes: number
+  /** Schlüssel der Erweiterungen, die vorher fertig sein müssen. */
+  requires: string[]
+  /** So viele Betten müssen vorher da sein. */
+  minBeds: number
 }
 
 /** Lehrgang. `school` ist der Schlüssel des Gebäudetyps, `cost` gilt je Teilnehmer. */
@@ -148,6 +165,26 @@ export interface Building {
   duty: boolean
   /** Laufende Anfahrt der Freiwilligen zur Wache. */
   muster?: Muster
+  /** Laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung. */
+  constructions: Construction[]
+}
+
+export interface Construction {
+  id: number
+  kind: 'BUILDING' | 'LEVEL' | 'EXTENSION'
+  /** Schlüssel der Erweiterung. */
+  key?: string
+  /** Schlüssel des mitbestellten ersten Fahrzeugs. */
+  vehicle?: string
+  startedAt: string
+  endsAt: string
+}
+
+/** Folgen eines Abrisses. Bis `freeUntil` ist er kostenlos, und alle Ausgaben kommen zurück. */
+export interface Demolition {
+  refund: number
+  fee: number
+  freeUntil: string
 }
 
 export interface Muster {
@@ -526,6 +563,14 @@ export interface Limits {
   turnoutMax: number
   /** Stunden zwischen zwei Wechseln von Freiwilliger und Berufsfeuerwehr. */
   switchHours: number
+  /** 0 = Bauten sind sofort fertig. */
+  buildTimeFactor: number
+  /** Credits je angefangener Minute Restzeit. */
+  skipPerMinute: number
+  /** So lange nach dem Bau erstattet ein Abriss alles. */
+  refundHours: number
+  /** Danach kostet er diesen Anteil des Baupreises je Ausbau. */
+  demolitionPercent: number
   courseFactor: number
   foundingCost: number
   maxMembers: number
@@ -663,6 +708,7 @@ export interface PublicConfig {
 }
 
 export type LiveEvent =
+  | { type: 'construction.finished'; at: string; data: { buildingId: number; building: string; work?: string } }
   | { type: 'campaign.finished'; at: string; data: { buildingId: number; building: string; joined: number; noSpace: boolean } }
   | { type: 'mission.created' | 'mission.updated' | 'mission.shared'; at: string; data: Mission }
   | { type: 'mission.finished'; at: string; data: { id: number; success: boolean; credits: number } }

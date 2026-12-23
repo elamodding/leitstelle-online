@@ -80,6 +80,21 @@
             "classrooms": {
               "type": "integer",
               "minimum": 0
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minBeds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requires": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
             }
           },
           "required": [
@@ -164,6 +179,37 @@
           },
           "volunteerOption": {
             "type": "boolean"
+          },
+          "buildMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "levels": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "max": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "cost": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "personnel": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "max",
+              "cost",
+              "minutes"
+            ]
           }
         }
       }

@@ -7,8 +7,8 @@ import { ORG_NAMES } from '@/lib/orgs'
 import { tutorialStep } from '@/lib/tutorial'
 import type { Building, Mission, Org, Vehicle } from '@/lib/types'
 
-const station = { id: 1, slots: 4 } as Building
-const hospital = { id: 2, slots: 0 } as Building
+const station = { id: 1, slots: 4, constructions: [] as Building['constructions'] } as Building
+const hospital = { id: 2, slots: 0, constructions: [] as Building['constructions'] } as Building
 const vehicle = (missionId?: number) => ({ id: 5, missionId }) as Vehicle
 const mission = (vehicleIds: number[] = []) => ({ id: 9, vehicleIds }) as Mission
 
@@ -20,6 +20,7 @@ describe('tutorial', () => {
   it('follows the state of the game', () => {
     expect(tutorialStep([], [], [])).toBe('station')
     expect(tutorialStep([hospital], [], [])).toBe('station')
+    expect(tutorialStep([{ ...hospital, constructions: [{ kind: 'BUILDING' }] } as Building], [], [])).toBe('build')
     expect(tutorialStep([station], [], [])).toBe('vehicle')
     expect(tutorialStep([station], [vehicle()], [])).toBe('wait')
     expect(tutorialStep([station], [vehicle()], [mission()])).toBe('alarm')

@@ -1,6 +1,7 @@
 package de.leitstellelive.alliances;
 
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.ConstructionService.Demolition;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
@@ -238,6 +239,26 @@ class AllianceController {
     Building extend(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                     @Valid @RequestBody ExtendRequest body) {
         return buildings.extend(user.id(), id, body.key);
+    }
+
+    @PostMapping("/alliance/buildings/{id}/level")
+    Building raise(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return buildings.raise(user.id(), id);
+    }
+
+    @PostMapping("/alliance/buildings/{id}/constructions/{construction}/skip")
+    Building skip(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable long construction) {
+        return buildings.skip(user.id(), id, construction);
+    }
+
+    @GetMapping("/alliance/buildings/{id}/demolition")
+    Demolition demolition(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return buildings.demolition(user.id(), id);
+    }
+
+    @DeleteMapping("/alliance/buildings/{id}")
+    void demolish(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam long fee) {
+        buildings.demolish(user.id(), id, fee);
     }
 
     private void limitRequests(SessionUser user) {

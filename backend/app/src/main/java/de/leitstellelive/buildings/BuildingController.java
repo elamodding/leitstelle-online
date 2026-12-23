@@ -14,11 +14,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 class BuildingController {
 
     /**
-     * @param vehicle   erstes Fahrzeug, wird gleich mitgekauft, fehlt für eine leere Wache
+     * @param vehicle   erstes Fahrzeug, wird gleich bezahlt und kommt mit der fertigen Wache, fehlt für eine leere Wache
      * @param volunteer Freiwillige Feuerwehr statt Berufsfeuerwehr
      */
     record BuildRequest(@NotBlank(message = "Gebäudetyp fehlt.") String type,
@@ -50,14 +53,14 @@ class BuildingController {
     record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key) {
     }
 
-    private final BuildingService buildings;
+    private final ConstructionService constructions;
     private final VehicleService vehicles;
     private final SalaryService salaries;
     private final TextFilter filter;
 
-    BuildingController(BuildingService buildings, VehicleService vehicles, SalaryService salaries,
+    BuildingController(ConstructionService constructions, VehicleService vehicles, SalaryService salaries,
                        TextFilter filter) {
-        this.buildings = buildings;
+        this.constructions = constructions;
         this.vehicles = vehicles;
         this.salaries = salaries;
         this.filter = filter;
@@ -66,8 +69,8 @@ class BuildingController {
     @PostMapping
     BuildingService.Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
         filter.requireClean(body.name);
-        return buildings.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
-                body.vehicle == null ? null : id -> vehicles.buyFirst(user.id(), id, body.vehicle));
+        return constructions.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
+                body.vehicle == null ? null : type -> vehicles.requireStarter(user.id(), type, body.vehicle));
     }
 
     @PutMapping("/{id}/staffing")
@@ -79,7 +82,29 @@ class BuildingController {
     @PostMapping("/{id}/extensions")
     BuildingService.Building extend(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                     @Valid @RequestBody ExtendRequest body) {
-        return buildings.extend(user.id(), id, body.key);
+        return constructions.extend(user.id(), id, body.key);
+    }
+
+    @PostMapping("/{id}/level")
+    BuildingService.Building raise(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return constructions.raise(user.id(), id);
+    }
+
+    @PostMapping("/{id}/constructions/{construction}/skip")
+    BuildingService.Building skip(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                  @PathVariable long construction) {
+        return constructions.skip(user.id(), id, construction);
+    }
+
+    @GetMapping("/{id}/demolition")
+    ConstructionService.Demolition demolition(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return constructions.demolition(user.id(), id);
+    }
+
+    /** @param fee Kosten, die dem Spieler angezeigt wurden */
+    @DeleteMapping("/{id}")
+    void demolish(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam long fee) {
+        constructions.demolish(user.id(), id, fee);
     }
 
     @PostMapping("/{id}/vehicles")

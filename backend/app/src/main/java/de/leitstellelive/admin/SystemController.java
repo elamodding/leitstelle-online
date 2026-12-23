@@ -8,15 +8,18 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.system.HardReset;
 import de.leitstellelive.system.MaintenanceService;
 import de.leitstellelive.system.ServerTasks;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +46,8 @@ public class SystemController {
     }
 
     record Overview(List<SettingsService.Setting> settings, Maintenance maintenance, Routing routing,
-                    List<JobService.Summary> jobs, List<JobService.Stuck> stuck, ServerTasks.Overview tasks) {
+                    List<JobService.Summary> jobs, List<JobService.Stuck> stuck, ServerTasks.Overview tasks,
+                    List<HardReset.Choice> resetParts) {
     }
 
     /** @param at geplanter Beginn, nur mit {@code enabled} */
@@ -54,6 +58,11 @@ public class SystemController {
     record RestoreRequest(@NotBlank(message = "Das Backup fehlt.") String name, String confirm) {
     }
 
+    /** @param confirm das Wort {@link #RESET_WORD}, als bewusste Bestätigung */
+    record ResetRequest(@NotNull(message = "Die Auswahl fehlt.") List<String> parts, String confirm) {
+    }
+
+    private static final String RESET_WORD = "LÖSCHEN";
     private static final Duration MAX_PLAN = Duration.ofDays(30);
 
     private final SettingsService settings;
@@ -83,7 +92,7 @@ public class SystemController {
         var health = routing.health();
         return new Overview(settings.of(Page.SYSTEM), maintenance(), new Routing(health.isPresent(),
                 health.map(h -> h.path("dataDate").asText(null)).orElse(null)), jobs.summary(), jobs.stuck(Sql.now().minusSeconds(60)),
-                tasks.overview());
+                tasks.overview(), HardReset.choices());
     }
 
     private Maintenance maintenance() {
@@ -139,6 +148,18 @@ public class SystemController {
             throw ApiException.badRequest("Gib zur Bestätigung den Namen des Backups ein.");
         }
         order(admin, "Wiederherstellung angefordert", "restore", body.name, () -> tasks.restore(body.name));
+    }
+
+    /** Löscht ausgewählte Teile des Spielstands. Das darf nur der Owner. */
+    @PostMapping("/reset")
+    @Requires
+    void reset(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody ResetRequest body) {
+        if (!RESET_WORD.equals(body.confirm)) {
+            throw ApiException.badRequest("Gib zur Bestätigung " + RESET_WORD + " ein.");
+        }
+        var parts = HardReset.parse(body.parts);
+        String names = parts.stream().map(HardReset.Part::key).collect(Collectors.joining(", "));
+        order(admin, "Hard-Reset angefordert", "reset", names, () -> tasks.reset(parts));
     }
 
     /** Lädt die Straßendaten neu und berechnet das Straßennetz. Das darf nur der Owner. */

@@ -39,6 +39,14 @@ async function start() {
         <p>Bei Status 5 fragt ein Fahrzeug nach einem Ziel, zum Beispiel ein Rettungswagen nach dem Krankenhaus. Öffne die Meldung im Funk und wähle ein Ziel. Wenn du es in den Einstellungen so gewählt hast, melden sich Fahrzeuge auch zur Lage. Dann antwortest du mit „Kommen“ und bekommst ihre Schilderung.</p>
       </details>
       <details>
+        <summary>Wie baue ich eine Wache aus?</summary>
+        <p>In den Details der Wache unter „Ausbau“. Jede Stufe bringt einen Stellplatz, wird aber teurer und dauert länger. Zwei Bauarbeiten laufen je Gebäude gleichzeitig. Die Wartezeit kannst du mit Credits überspringen.</p>
+      </details>
+      <details>
+        <summary>Kann ich ein Gebäude wieder abreißen?</summary>
+        <p>Ja, in den Details unter „Übersicht“. In den ersten {{ game.limits.refundHours }} Stunden ist das kostenlos und du bekommst alles zurück. Danach kostet es, je nach Ausbau.</p>
+      </details>
+      <details>
         <summary>Wie bekomme ich neues Personal?</summary>
         <p>Mit einer Aktion von bis zu drei Tagen in den Details der Wache. Berufsfeuerwehren und alle anderen Wachen bezahlen Werbung. Eine Freiwillige Feuerwehr plant Öffentlichkeitsarbeit: Du beschreibst deine Idee, und je sinnvoller sie ist, desto mehr Leute kommen.</p>
       </details>

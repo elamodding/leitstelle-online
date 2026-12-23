@@ -44,7 +44,12 @@ abstract class PersonFixtures extends IntegrationTest {
         }
         Response response = post(client, type, name);
         assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
-        return response.body().get("id").asLong();
+        long id = response.body().get("id").asLong();
+        if (response.body().get("slots").asInt() > 0) {
+            // Mehrere Stellplätze ohne den Umweg über Ausbaustufen.
+            db.sql("UPDATE buildings SET bonus_slots = 3 WHERE id = :id").param("id", id).update();
+        }
+        return id;
     }
 
     Response post(Client client, String type, String name) {

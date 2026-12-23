@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatSpan } from '@/lib/format'
 import { TERRAIN_HINTS } from '@/lib/orgs'
 import type { BuildingType } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
@@ -37,6 +37,7 @@ const equipment = computed(() => {
 const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
 const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
+const first = computed(() => !props.alliance && ![...game.buildings.values()].some((b) => !b.allianceId))
 // Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst das größte bezahlbare.
 const affordable = starters.value.filter((t) => price.value + game.vehiclePrice(t) <= funds.value)
 vehicle.value = (affordable.find((t) => t.key === 'lf-20') ?? affordable.at(-1))?.key ?? ''
@@ -64,6 +65,7 @@ async function build() {
       <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
       <p>
         Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
+        Bauzeit: <strong>{{ formatSpan(game.buildSeconds(type.capacity.buildMinutes)) }}</strong>{{ first ? ', dein erstes Gebäude darfst du kostenlos sofort fertigstellen' : '' }}.
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
       <template v-if="choosable">

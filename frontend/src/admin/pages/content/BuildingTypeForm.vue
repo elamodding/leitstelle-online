@@ -22,6 +22,11 @@ function setVolunteerOption(on: boolean) {
   else delete data.value.capacity.volunteerOption
 }
 
+function setLevels(on: boolean) {
+  if (on) data.value.capacity.levels = { max: 5, cost: 10000, minutes: 15 }
+  else delete data.value.capacity.levels
+}
+
 function removeStaff(index: number) {
   data.value.capacity.staff?.splice(index, 1)
   if (!data.value.capacity.staff?.length) delete data.value.capacity.staff
@@ -33,7 +38,8 @@ function removeStaff(index: number) {
     <label class="field">Name <input v-model="data.name" class="input" /></label>
     <OrgSelect v-model="data.org" :locked="locked" />
     <NumberField v-model="data.cost" label="Baukosten in Credits" :min="0" />
-    <NumberField v-model="data.baseSlots" label="Stellplätze" :min="0" />
+    <NumberField v-model="data.baseSlots" label="Stellplätze auf Stufe 0" :min="0" />
+    <NumberField v-model="data.capacity.buildMinutes" label="Bauzeit in Minuten" :min="0" />
     <IconPicker v-model="data.icon" />
   </div>
   <h3>Kapazitäten</h3>
@@ -63,6 +69,17 @@ function removeStaff(index: number) {
     <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Freiwillige oder Berufsfeuerwehr wählbar</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
   </div>
+  <h3>Ausbaustufen</h3>
+  <label class="check"><input type="checkbox" :checked="!!data.capacity.levels" @change="setLevels(($event.target as HTMLInputElement).checked)" /> Ausbaubar, jede Stufe bringt einen Stellplatz</label>
+  <template v-if="data.capacity.levels">
+    <p class="muted">Kosten und Bauzeit gelten für Stufe 1. Stufe 2 kostet und dauert doppelt so viel, Stufe 3 dreimal so viel und so weiter.</p>
+    <div class="fields">
+      <NumberField v-model="data.capacity.levels.max" label="Höchste Stufe" :min="1" />
+      <NumberField v-model="data.capacity.levels.cost" label="Kosten in Credits" :min="0" />
+      <NumberField v-model="data.capacity.levels.minutes" label="Bauzeit in Minuten" :min="0" />
+      <NumberField v-model="data.capacity.levels.personnel" label="Personalplätze je Stufe" :min="0" />
+    </div>
+  </template>
   <h3>Grundpersonal</h3>
   <div v-for="(group, i) in data.capacity.staff" :key="i" class="actions">
     <NumberField v-model="group.count" label="Personen" :min="1" />
