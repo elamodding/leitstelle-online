@@ -11,7 +11,7 @@ const root = useTemplateRef<HTMLDivElement>('root')
 
 const groups = computed(() => [
   { title: '', alliance: false, types: game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'ALLIANCE') },
-  { title: 'Für den Verbund', alliance: true, types: game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)) },
+  { title: 'Für den Verbund', alliance: true, types: game.has('allianceBuildings') ? game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)) : [] },
 ].filter((g) => g.types.length))
 
 function choose(type: BuildingType, alliance: boolean) {
@@ -35,7 +35,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
           <button :class="`org-${type.org}`" @click="choose(type, group.alliance)">
             <OrgIcon :org="type.org" :size="16" />
             <span>{{ type.name }}</span>
-            <span class="muted">{{ formatNumber(type.cost) }}</span>
+            <span class="muted">{{ formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
           </button>
         </li>
       </template>

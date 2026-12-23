@@ -97,10 +97,10 @@ async function fill(vehicle: Vehicle) {
           <td><strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span><small v-if="type.requiredTrainings.length" class="reason">Ausbildung nötig: {{ requiredText(type, game.trainings) }}</small></td>
           <td class="num">{{ type.minCrew }}–{{ type.maxCrew }}</td>
           <td class="num">{{ type.capabilities.water ? `${formatNumber(Number(type.capabilities.water))} l` : '–' }}</td>
-          <td class="num">{{ formatNumber(type.cost) }}</td>
+          <td class="num">{{ formatNumber(game.vehiclePrice(type)) }}</td>
           <td class="num">
             <button
-              class="btn btn-small btn-primary" :disabled="busy || full || (game.me?.credits ?? 0) < type.cost"
+              class="btn btn-small btn-primary" :disabled="busy || full || (game.me?.credits ?? 0) < game.vehiclePrice(type)"
               :aria-label="`${type.shortName} kaufen`" @click="buy(type)"
             >
               Kaufen
@@ -120,11 +120,11 @@ async function fill(vehicle: Vehicle) {
           <tr v-for="extension in extensions" :key="extension.key">
             <td>{{ extension.name }}</td>
             <td>{{ benefit(extension) }}</td>
-            <td class="num">{{ formatNumber(extension.cost) }}</td>
+            <td class="num">{{ formatNumber(game.extensionPrice(extension)) }}</td>
             <td class="num">
               <span v-if="built(extension)" class="muted">✓ gebaut</span>
               <button
-                v-else-if="mayExtend" class="btn btn-small btn-primary" :disabled="busy || funds < extension.cost"
+                v-else-if="mayExtend" class="btn btn-small btn-primary" :disabled="busy || funds < game.extensionPrice(extension)"
                 :aria-label="`${extension.name} bauen`" @click="extend(extension)"
               >
                 Bauen

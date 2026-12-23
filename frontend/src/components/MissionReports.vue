@@ -5,16 +5,6 @@ import { api } from '@/lib/api'
 import { formatClock } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 
-const TEMPLATES = [
-  'Erkundung läuft, weitere Rückmeldung folgt.',
-  'Lage unter Kontrolle, eingesetzte Kräfte reichen aus.',
-  'Menschen und Tiere sind nicht in Gefahr.',
-  'Feuer unter Kontrolle, Nachlöscharbeiten laufen.',
-  'Feuer aus.',
-  'Straße gesperrt, Umleitung nötig.',
-  'Einsatzstelle wird aufgeräumt, Kräfte rücken in Kürze ein.',
-]
-
 const props = defineProps<{ mission: Mission }>()
 const game = useGame()
 const text = ref('')
@@ -45,7 +35,7 @@ async function send() {
     <form @submit.prevent="send">
       <select class="input bricks" aria-label="Textbaustein einfügen" title="Textbaustein einfügen" @change="insert">
         <option value="">💬</option>
-        <option v-for="line in TEMPLATES" :key="line">{{ line }}</option>
+        <option v-for="line in game.world.snippets" :key="line">{{ line }}</option>
       </select>
       <input v-model="text" class="input" maxlength="500" placeholder="Rückmeldung" aria-label="Rückmeldung" />
       <button class="btn" :disabled="!text.trim() || sending">Absenden</button>

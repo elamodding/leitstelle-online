@@ -6,7 +6,8 @@ import { adminApi } from './api'
 import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type PageKey =
-  | 'dashboard' | 'live' | 'spieler' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'audit' | 'team'
+  | 'dashboard' | 'live' | 'spieler' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
+  | 'events' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'audit' | 'team'
 
 /** `permission` fehlt bei Seiten, die nur der Owner sieht. */
 export const PAGES: { key: PageKey; label: string; permission?: Permission }[] = [
@@ -16,6 +17,14 @@ export const PAGES: { key: PageKey; label: string; permission?: Permission }[] =
   { key: 'verbuende', label: 'Verbünde', permission: 'ALLIANCES' },
   { key: 'massenaktionen', label: 'Massenaktionen', permission: 'BULK' },
   { key: 'inhalte', label: 'Inhalte', permission: 'CONTENT' },
+  { key: 'texte', label: 'Texte und Symbole', permission: 'CONTENT' },
+  { key: 'wirtschaft', label: 'Wirtschaft', permission: 'ECONOMY' },
+  { key: 'events', label: 'Events', permission: 'EVENTS' },
+  { key: 'moderation', label: 'Moderation', permission: 'MODERATION' },
+  { key: 'kommunikation', label: 'Kommunikation', permission: 'COMMUNICATION' },
+  { key: 'tickets', label: 'Tickets', permission: 'TICKETS' },
+  { key: 'sicherheit', label: 'Sicherheit', permission: 'SECURITY' },
+  { key: 'system', label: 'System', permission: 'SYSTEM' },
   { key: 'audit', label: 'Audit-Log', permission: 'AUDIT' },
   { key: 'team', label: 'Team und Rechte' },
 ]
@@ -127,6 +136,8 @@ export const useAdmin = defineStore('admin', () => {
     return done ?? false
   }
 
+  const notify = (text: string, kind: 'success' | 'error' = 'success') => game.toast(text, kind)
+
   async function leave() {
     await attempt(adminApi.leave)
     location.href = '/'
@@ -138,7 +149,7 @@ export const useAdmin = defineStore('admin', () => {
     [...t.capacity.departments, ...t.extensions.flatMap((e) => e.departments)]))].sort())
 
   return {
-    phase, session, choices, page, id, unsaved, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, leave,
+    phase, session, choices, page, id, unsaved, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, notify, leave,
     buildingType, vehicleType, departments,
   }
 })

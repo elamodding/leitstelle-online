@@ -8,7 +8,7 @@ import OrgIcon from './OrgIcon.vue'
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const buildings = computed(() => [...game.buildings.values()].filter((b) => b.allianceId))
-const buildable = computed(() => game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)))
+const buildable = computed(() => game.buildingTypes.filter((t) => game.has('allianceBuildings') && t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)))
 
 function build(type: BuildingType) {
   game.placing = { kind: 'building', name: type.name, type, alliance: true }
@@ -47,7 +47,7 @@ function build(type: BuildingType) {
       <div v-for="type in buildable" :key="type.id" class="card row">
         <OrgIcon :org="type.org" :size="16" />
         <span>{{ type.name }}</span>
-        <span class="muted push">{{ formatNumber(type.cost) }} Credits</span>
+        <span class="muted push">{{ formatNumber(game.buildingPrice(type, true)) }} Credits</span>
         <button class="btn btn-small btn-primary" :aria-label="`${type.name} bauen`" @click="build(type)">Bauen</button>
       </div>
     </template>

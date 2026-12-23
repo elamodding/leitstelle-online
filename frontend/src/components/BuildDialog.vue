@@ -23,6 +23,7 @@ const equipment = computed(() => {
 })
 /** Verbundsgebäude zahlt die Kasse. */
 const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
 
 async function build() {
@@ -46,13 +47,13 @@ async function build() {
     <form id="build" class="form" @submit.prevent="build">
       <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
       <p>
-        Kosten: <strong>{{ formatNumber(type.cost) }} Credits</strong>, {{ equipment }}.
+        Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
     </form>
     <template #footer>
-      <button class="btn btn-primary" form="build" :disabled="busy || funds < type.cost">
-        Für {{ formatNumber(type.cost) }} Credits bauen
+      <button class="btn btn-primary" form="build" :disabled="busy || funds < price">
+        {{ price ? `Für ${formatNumber(price)} Credits bauen` : 'Kostenlos bauen' }}
       </button>
     </template>
   </BaseDialog>

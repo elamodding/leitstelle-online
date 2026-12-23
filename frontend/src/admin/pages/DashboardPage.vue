@@ -40,7 +40,8 @@ const tiles = computed(() => {
     { label: 'Offene Einsätze', value: t.openMissions },
     { label: 'Alarmierungen je Minute', value: t.alarmsPerMinute },
     { label: 'Verbünde', value: t.alliances },
-    { label: 'Offene Chat-Meldungen', value: t.openReports },
+    { label: 'Offene Meldungen', value: t.openReports },
+    { label: 'Offene Tickets', value: t.openTickets },
     { label: 'Credits im Umlauf', value: t.creditsTotal },
   ] : []
 })

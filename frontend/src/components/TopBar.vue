@@ -2,13 +2,20 @@
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
+import { canClaim } from '@/lib/events'
 import { formatNumber } from '@/lib/format'
 import AllianceMenu from './AllianceMenu.vue'
 import PlaceSearch from './PlaceSearch.vue'
 
 const game = useGame()
 const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.role !== 'PLAYER')
-/** Angezeigter Stand, zählt bei Änderungen kurz hoch oder runter. */
+/** Ein laufendes Event gibt der Leiste ein dezentes Muster. */
+const theme = computed(() => {
+  const active = game.runningEvents.find((e) => e.event.theme !== 'NONE')
+  return active && `theme-${active.event.theme.toLowerCase().replace('_', '-')}`
+})
+/** Belohnungen, die bereitliegen. */
+const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 const shown = ref(game.me?.credits ?? 0)
 let frame = 0
 
@@ -26,21 +33,34 @@ watch(() => game.me?.credits ?? 0, (target) => {
 </script>
 
 <template>
-  <header class="topbar">
+  <header class="topbar" :class="theme">
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
     <PlaceSearch class="search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <div class="right">
+      <button
+        v-if="game.world.events.length" class="btn" :class="{ event: game.runningEvents.length }"
+        :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
+      >
+        Events<span v-if="rewards" class="badge">{{ rewards }}</span>
+      </button>
       <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
       <AllianceMenu />
       <button class="btn" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }">
         Post<span v-if="game.inboxUnread" class="badge">{{ game.inboxUnread }}</span>
       </button>
+      <button
+        class="btn" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
+        @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
+      >
+        Hilfe<span v-if="game.world.unreadTickets || game.newsUnread" class="badge">{{ game.world.unreadTickets || 'neu' }}</span>
+      </button>
       <a v-if="staff" class="btn admin" href="/admin">Admin</a>
       <button class="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
-      <span class="name">{{ game.me?.name }}</span>
+      <span v-if="game.has('premium') && game.me?.premiumCurrency" class="premium" title="Premiumwährung">{{ formatNumber(game.me.premiumCurrency) }} <span class="unit">Premium</span></span>
+      <button class="link name" title="Einstellungen" :aria-label="`Einstellungen von ${game.me?.name}`" @click="game.dialog = { kind: 'settings' }">{{ game.me?.name }}</button>
       <button class="btn" @click="game.logout">Abmelden</button>
     </div>
   </header>
@@ -56,6 +76,17 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .credits:hover:not(:disabled) { background: var(--surface-3); }
 .credits strong { font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
 .badge { margin-left: 6px; padding: 0 5px; border-radius: 8px; background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
+.event, .event:hover { background: #2b7a3a; border-color: #40c057; color: #fff; font-weight: 600; }
+/* Saisonale Muster, eigene Zeichnungen aus Verläufen. Sie bleiben dunkel, damit die Schrift lesbar ist. */
+.theme-winter { background: radial-gradient(circle at 20% 30%, #ffffff40 1.5px, transparent 2px) 0 0 / 46px 23px, radial-gradient(circle at 70% 75%, #ffffff28 1px, transparent 1.5px) 0 0 / 31px 23px, #0a1a2b; }
+.theme-new-year { background: radial-gradient(circle at 30% 40%, #ffd43b55 1.5px, transparent 2px) 0 0 / 53px 23px, radial-gradient(circle at 75% 60%, #e64980aa 1px, transparent 1.5px) 0 0 / 37px 23px, #14102a; }
+.theme-carnival { background: radial-gradient(circle at 20% 30%, #ffd43b66 2px, transparent 2.5px) 0 0 / 43px 23px, radial-gradient(circle at 60% 70%, #22b8cf66 2px, transparent 2.5px) 0 0 / 37px 23px, #24102a; }
+.theme-easter { background: radial-gradient(ellipse 4px 6px at 50% 50%, #94d82d38 95%, transparent) 0 0 / 52px 23px, #101f10; }
+.theme-summer { background: linear-gradient(90deg, #00000000, #f59f0038), #1f1604; }
+.theme-autumn { background: linear-gradient(45deg, transparent 46%, #e8590c3d 47% 53%, transparent 54%) 0 0 / 29px 23px, #1f1108; }
+.theme-halloween { background: radial-gradient(circle at 50% 50%, #fd7e1440 4px, transparent 4.5px) 0 0 / 58px 23px, #180b1f; }
+.theme-storm { background: repeating-linear-gradient(105deg, #a5d8ff1f 0 1px, transparent 1px 9px), #0d1620; }
+.premium { color: #ffd43b; font-variant-numeric: tabular-nums; }
 .admin { color: inherit; text-decoration: none; }
 .offline { color: var(--fms-3); }
 @media (max-width: 700px) { .name, .unit { display: none; } .topbar { gap: 8px; } .right { gap: 6px; } .right .btn { padding: 5px 7px; } .wordmark { font-size: 16px; } }

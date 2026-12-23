@@ -7,6 +7,8 @@ ETC=/etc/leitstelle-live
 OPT=/opt/leitstelle-live
 BACKUPS=/var/backups/leitstelle-live
 DB=leitstelle_live
+REQUESTS=/var/lib/leitstelle-live/requests
+TASKS=/var/lib/leitstelle-live-tasks
 KEEP_DAYS=14
 KEEP_MIN=5
 REPO=elamodding/leitstelle-online
@@ -80,6 +82,7 @@ cmd_backup() {
   mv "$target.part" "$target"
   (umask 077; tar -C /etc -czf "$BACKUPS/config-$stamp.tar.gz" leitstelle-live)
   [[ ${1:-} != --prune ]] || prune_backups
+  write_task_status
   echo "Backup erstellt: $target"
 }
 
@@ -139,6 +142,83 @@ clear_sessions() {
   local -x REDISCLI_AUTH
   REDISCLI_AUTH=$(env_value REDIS_PASSWORD)
   redis-cli -h 127.0.0.1 --scan --pattern 'leitstelle:session:*' | xargs -r redis-cli -h 127.0.0.1 unlink > /dev/null
+}
+
+# Stand der Aufträge und Liste der Backups für den Admin-Bereich. Ohne Angaben wird nur die Liste erneuert.
+write_task_status() { # [AUFGABE RUNNING|DONE|FAILED MELDUNG]
+  [[ -d $TASKS ]] || return 0
+  python3 - "$TASKS/status.json" "$BACKUPS" "$@" <<'PY'
+import datetime, json, os, re, shutil, sys
+
+path, backups, *task = sys.argv[1:]
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+try:
+    status = json.load(open(path, encoding="utf-8"))
+except (OSError, ValueError):
+    status = {}
+if task:
+    name, state, message = task
+    if state == "RUNNING":
+        status = {"startedAt": now}
+    else:
+        status["finishedAt"] = now
+    status.update(task=name, state=state, message=message[:300])
+status["backups"] = []
+for entry in sorted(os.scandir(backups), key=lambda e: e.name, reverse=True) if os.path.isdir(backups) else []:
+    if entry.is_file(follow_symlinks=False) and re.fullmatch(r"db-\d{4}-\d\d-\d\d_\d{6}\.dump", entry.name):
+        info = entry.stat()
+        created = datetime.datetime.fromtimestamp(info.st_mtime, datetime.timezone.utc)
+        status["backups"].append({"name": entry.name, "size": info.st_size,
+                                  "createdAt": created.strftime("%Y-%m-%dT%H:%M:%SZ")})
+with open(path + ".neu", "w", encoding="utf-8") as out:
+    json.dump(status, out, ensure_ascii=False)
+os.chmod(path + ".neu", 0o640)
+shutil.chown(path + ".neu", "root", "leitstelle")
+os.replace(path + ".neu", path)
+PY
+}
+
+# Führt einen Auftrag aus dem Admin-Bereich aus (leitstelle-live-task.service). Der Auftrag stammt vom Backend und gilt
+# deshalb als nicht vertrauenswürdig: Gelesen wird er ohne root-Rechte, ausgeführt nur, was genau zu einem Muster passt.
+cmd_task() {
+  need_root
+  exec 8> /run/leitstelle-live-task.lock
+  flock 8
+  local request='' name
+  local -a run
+  if [[ -e $REQUESTS/request ]]; then
+    request=$(as_leitstelle timeout 5 head -c 200 "$REQUESTS/request" | tr -d '\0' || true)
+    as_leitstelle rm -rf "$REQUESTS/request"
+  fi
+  case $request in
+    '') write_task_status; return ;;
+    backup) run=(bash "$0" backup) ;;
+    routing) run=(bash "$OPT/current/installer/install.sh" --rebuild-routing) ;;
+    'restore '*)
+      name=${request#restore }
+      [[ $name =~ ^db-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}\.dump$ && -f $BACKUPS/$name ]] ||
+        die "Unbekanntes Backup im Auftrag."
+      # Nicht während eines Updates, das selbst ein Backup einspielen könnte.
+      run=(flock -n /run/leitstelle-live-installer.lock bash "$0" restore "$BACKUPS/$name" --yes) ;;
+    *) die "Unbekannter Auftrag." ;;
+  esac
+  run_task "${request%% *}" "${run[@]}"
+}
+
+as_leitstelle() { (cd / && runuser -u leitstelle -- "$@"); }
+
+run_task() { # NAME BEFEHL...
+  local task=$1 log message state=DONE
+  shift
+  log=$(mktemp)
+  write_task_status "$task" RUNNING ''
+  # Sperre 8 nicht vererben, sonst hielte sie ein vom Befehl gestarteter Dienst.
+  "$@" < /dev/null > "$log" 2>&1 8>&- || state=FAILED
+  cat "$log"
+  message=$(sed -e 's/\x1b\[[0-9;]*m//g' "$log" | grep -E "$([[ $state == DONE ]] && echo . || echo 'FEHLER|error|Error')" | tail -1 || true)
+  rm -f "$log"
+  write_task_status "$task" "$state" "$message"
+  [[ $state == DONE ]]
 }
 
 cmd_create_admin() {
@@ -244,6 +324,7 @@ case ${1:-} in
   reset-2fa) cmd_reset_2fa ;;
   maintenance) cmd_maintenance "${2:-}" ;;
   update) cmd_update "${2:-}" ;;
+  task) cmd_task ;; # intern, von leitstelle-live-task.service genutzt
   run-app) need_root; shift; run_app "$@" ;; # intern, vom Installer genutzt
   help | --help | -h | '') usage ;;
   *) usage >&2; die "Unbekannter Befehl: $1" ;;

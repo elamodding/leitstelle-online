@@ -7,12 +7,16 @@ umask 022
 PACKAGE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TEMPLATES="$PACKAGE/installer/templates"
 TOOL="$PACKAGE/installer/bin/leitstelle-live"
-VERSION=$(cat "$PACKAGE/release/VERSION")
+RELEASE="$PACKAGE/release"
+# In einer Installation liegt der Installer neben dem Programm, so rufen ihn Aufträge aus dem Admin-Bereich auf.
+[[ -d $RELEASE ]] || RELEASE=$PACKAGE
+VERSION=$(cat "$RELEASE/VERSION")
 
 OPT=/opt/leitstelle-live
 ETC=/etc/leitstelle-live
 DATA=/var/lib/leitstelle-live
 LOGS=/var/log/leitstelle-live
+TASKS=/var/lib/leitstelle-live-tasks
 ROUTING="$DATA/routing"
 ENV_FILE="$ETC/.env"
 CONF_FILE="$ETC/installer.conf"
@@ -301,7 +305,7 @@ install_release() {
   local target="$OPT/releases/$VERSION"
   if [[ $(readlink -f "$OPT/current" || true) == "$target" ]]; then target="$target-$(date +%s)"; fi
   rm -rf "$target"
-  cp -r "$PACKAGE/release" "$target"
+  cp -r "$RELEASE" "$target"
   chown -R root:root "$target"
   chmod -R u=rwX,go=rX "$target"
   activate_release "$target"
@@ -317,6 +321,19 @@ activate_release() {
 setup_units() {
   step "systemd-Dienste einrichten"
   install -m 644 "$TEMPLATES"/leitstelle-live{,-routing}.service /etc/systemd/system/
+  # Nach einem Rollback auf eine Version ohne Aufträge verschwinden auch deren Dienste.
+  if [[ -f $TEMPLATES/leitstelle-live-task.path ]]; then
+    install -m 644 "$TEMPLATES"/leitstelle-live-task.{path,service} /etc/systemd/system/
+    # Das Datenverzeichnis gehört dem Backend, deshalb legt es den Ordner auch selbst an.
+    (cd / && runuser -u leitstelle -- mkdir -p -m 750 "$DATA/requests")
+    install -d -m 750 -o root -g leitstelle "$TASKS"
+    bash "$TOOL" task
+    systemctl daemon-reload
+    systemctl enable -q --now leitstelle-live-task.path
+  else
+    systemctl disable -q --now leitstelle-live-task.path 2>/dev/null || true
+    rm -rf /etc/systemd/system/leitstelle-live-task.{path,service} "$DATA/requests" "$TASKS"
+  fi
   systemctl daemon-reload
   systemctl enable -q "${SERVICES[@]}"
   ok "Dienste angelegt und aktiviert"
@@ -452,7 +469,7 @@ restore_routing() {
 setup_routing() {
   local force=${1:-} heap pbf="$DATA/osm.pbf" fresh="$ROUTING/neu"
   step "Routing-Daten"
-  if [[ -z $force ]] && cmp -s "$ROUTING/format" "$PACKAGE/release/ROUTING_FORMAT" && [[ -d $ROUTING/graph ]]; then
+  if [[ -z $force ]] && cmp -s "$ROUTING/format" "$RELEASE/ROUTING_FORMAT" && [[ -d $ROUTING/graph ]]; then
     ok "Routing-Graph ist vorhanden"
     return
   fi
@@ -480,7 +497,7 @@ setup_routing() {
     mv "$ROUTING/graph" "$ROUTING/format" "$ROUTING/alt/"
   fi
   mv "$fresh/graph" "$ROUTING/graph"
-  cp "$PACKAGE/release/ROUTING_FORMAT" "$ROUTING/format"
+  cp "$RELEASE/ROUTING_FORMAT" "$ROUTING/format"
   clear_route_cache
   rm -rf "$fresh" "$pbf" "$pbf.url"
   ok "Routing-Graph und Ortsdaten importiert"
@@ -551,7 +568,7 @@ summary() {
   echo
   echo "${GREEN}${BOLD}Leitstelle-Live $(cat "$OPT/current/VERSION") läuft.${OFF}"
   echo "  Spiel:          $(base_url)"
-  echo "  Admin-Bereich:  $(base_url)/admin (folgt in Phase 6)"
+  echo "  Admin-Bereich:  $(base_url)/admin"
   [[ -z $ADMIN_USER ]] || echo "  Admin-Konto:    $ADMIN_USER"
   echo "  Konfiguration:  $ENV_FILE"
   echo "  Protokoll:      $LOGS/install.log"
@@ -756,11 +773,11 @@ run_uninstall() {
     read -rp "Zum Bestätigen „$word“ eingeben: " answer
     [[ $answer == "$word" ]] || die "Abgebrochen."
   fi
-  systemctl disable -q --now leitstelle-live leitstelle-live-routing 2>/dev/null || true
-  rm -f /etc/systemd/system/leitstelle-live{,-routing}.service /etc/cron.d/leitstelle-live \
+  systemctl disable -q --now leitstelle-live leitstelle-live-routing leitstelle-live-task.path 2>/dev/null || true
+  rm -f /etc/systemd/system/leitstelle-live{,-routing,-task}.service /etc/systemd/system/leitstelle-live-task.path /etc/cron.d/leitstelle-live \
     /etc/logrotate.d/leitstelle-live /etc/nginx/sites-enabled/leitstelle-live "$SITE" \
     /etc/nginx/conf.d/leitstelle-live.conf /usr/local/bin/leitstelle-live "$DONE_MARK"
-  rm -rf /etc/nginx/leitstelle-live /var/cache/nginx/leitstelle-tiles "$OPT"
+  rm -rf "$TASKS" /etc/nginx/leitstelle-live /var/cache/nginx/leitstelle-tiles "$OPT"
   systemctl daemon-reload
   systemctl reload nginx 2>/dev/null || true
   if $PURGE; then

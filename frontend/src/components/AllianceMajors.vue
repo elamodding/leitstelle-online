@@ -17,6 +17,7 @@ const wait = computed(() => {
 /** Warum gerade keine Großlage beginnen kann. */
 const blocked = computed(() => {
   const { majorMinMembers, maxMajors } = game.limits
+  if (!game.has('majorMissions')) return 'Großlagen sind derzeit abgeschaltet.'
   if (!game.can('MAJOR')) return 'Dein Rang darf keine Großlagen starten.'
   if ((game.alliance?.members.length ?? 0) < majorMinMembers) return `Dafür braucht der Verbund mindestens ${majorMinMembers} Mitglieder.`
   if (running.value.length >= maxMajors) return 'Es läuft schon eine Großlage.'

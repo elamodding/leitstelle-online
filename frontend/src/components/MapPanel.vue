@@ -4,7 +4,7 @@ import 'leaflet.markercluster'
 import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
 import { useGame } from '@/game'
-import { buildingIcon, orgIcon, VEHICLE_SVG } from '@/lib/icons'
+import { buildingIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
 import type { Mission, Vehicle } from '@/lib/types'
@@ -172,9 +172,9 @@ function syncVehicles() {
   removeMissing(vehicleMarkers, outside, layers.vehicles)
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
-    const org = game.vehicleType.get(vehicle.typeId)?.org ?? 'fire'
+    const type = game.vehicleType.get(vehicle.typeId)
     const marker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: icon(`<div class="org-${org}">${VEHICLE_SVG}</div>`, 'marker-vehicle', 26),
+      icon: icon(vehicleIcon(type?.icon, type?.org ?? 'fire'), 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
@@ -218,7 +218,7 @@ function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
   const pose = poseAt(vehicle.route, now - new Date(vehicle.departAt).getTime())
   marker.setLatLng([pose.lat, pose.lon])
   const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
-  if (body) body.style.transform = `rotate(${pose.bearing}deg)`
+  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${pose.bearing}deg)`
 }
 
 function toggleFullscreen() {

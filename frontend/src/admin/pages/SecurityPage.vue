@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref, watch } from 'vue'
+import { formatNumber } from '@/lib/format'
+import { adminApi } from '../api'
+import ConfirmButton from '../components/ConfirmButton.vue'
+import { formatStamp, fromLocalInput, isActive } from '../dates'
+import { LOGIN_LABEL, SUSPICION_LABEL } from '../labels'
+import { useAdmin } from '../store'
+import type { Address, IpBlock, Login, LoginKind, Suspicion } from '../types'
+
+const TABS = [
+  { key: 'suspicions', label: 'Auffälligkeiten' }, { key: 'addresses', label: 'Adressen' },
+  { key: 'logins', label: 'Anmeldungen' }, { key: 'blocks', label: 'Sperrliste' },
+] as const
+const PAGE = 100
+const admin = useAdmin()
+const tab = ref<(typeof TABS)[number]['key']>('suspicions')
+const suspicions = ref<Suspicion[]>()
+const addresses = ref<Address[]>()
+const logins = ref<Login[]>()
+const more = ref(false)
+const blocks = ref<IpBlock[]>()
+const filter = reactive({ q: '', kind: '' as LoginKind | '' })
+let active: { q: string; kind?: LoginKind } = { q: '' }
+const form = reactive({ network: '', reason: '', until: '' })
+
+async function loadLogins(append = false) {
+  if (!append) active = { q: filter.q, kind: filter.kind || undefined }
+  const page = await admin.attempt(() => adminApi.logins({ ...active, before: append ? logins.value?.at(-1)?.id : undefined }))
+  if (!page) return
+  logins.value = append ? [...(logins.value ?? []), ...page] : page
+  more.value = page.length === PAGE
+}
+async function load() {
+  if (tab.value === 'suspicions') suspicions.value = await admin.attempt(adminApi.suspicions) ?? suspicions.value
+  else if (tab.value === 'addresses') addresses.value = await admin.attempt(adminApi.addresses) ?? addresses.value
+  else if (tab.value === 'logins') await loadLogins()
+  else blocks.value = await admin.attempt(adminApi.blocks) ?? blocks.value
+}
+onMounted(load)
+watch(tab, load)
+
+async function block() {
+  const result = await admin.attempt(() => adminApi.block(form.network.trim(), form.reason.trim(), fromLocalInput(form.until)))
+  if (!result) return
+  blocks.value = result
+  Object.assign(form, { network: '', reason: '', until: '' })
+  admin.notify('Adresse gesperrt')
+}
+async function unblock(id: number) {
+  blocks.value = await admin.attempt(() => adminApi.unblock(id)) ?? blocks.value
+}
+function prepareBlock(ip: string) {
+  form.network = ip
+  tab.value = 'blocks'
+}
+</script>
+
+<template>
+  <section class="page">
+    <div class="page-head"><h1>Sicherheit</h1></div>
+    <nav class="tabbar" aria-label="Bereiche">
+      <button v-for="item in TABS" :key="item.key" type="button" :aria-pressed="tab === item.key" @click="tab = item.key">{{ item.label }}</button>
+    </nav>
+
+    <template v-if="tab === 'suspicions'">
+      <p class="muted">Ein Treffer ist nur ein Anlass zum Nachsehen, kein Beweis. Das Spiel bestraft niemanden von selbst.</p>
+      <div v-if="suspicions?.length" class="scroll">
+        <table class="table">
+          <thead><tr><th>Spieler</th><th>Hinweis</th><th>Einzelheiten</th></tr></thead>
+          <tbody>
+            <tr v-for="(s, i) in suspicions" :key="i">
+              <td><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', s.userId)">{{ s.name }}</button><template v-else>{{ s.name }}</template></td>
+              <td>{{ SUSPICION_LABEL[s.kind] }}</td><td>{{ s.detail }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else-if="suspicions" class="empty">Zurzeit fällt nichts auf.</p>
+    </template>
+
+    <template v-else-if="tab === 'addresses'">
+      <p class="muted">Adressen mit mehreren Konten oder vielen Fehlversuchen in den letzten 30 Tagen stehen oben. Familien, Wohnheime und Mobilfunk teilen sich oft eine Adresse.</p>
+      <div class="scroll">
+        <table class="table">
+          <thead><tr><th>Adresse</th><th>Konten</th><th class="num">Fehlversuche</th><th>Geräte</th><th>Zuletzt</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="a in addresses" :key="a.ip">
+              <td>{{ a.ip }}</td>
+              <td><span v-for="account in a.accounts" :key="account.id" class="account"><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', account.id)">{{ account.name }}</button><template v-else>{{ account.name }}</template><span v-if="isActive(account.bannedUntil)" class="tag tag-bad">gesperrt</span></span></td>
+              <td class="num">{{ formatNumber(a.failed) }}</td><td class="devices">{{ a.devices.join(' · ') }}</td><td>{{ formatStamp(a.lastSeen) }}</td>
+              <td><button class="btn btn-small" :aria-label="`${a.ip} sperren`" @click="prepareBlock(a.ip)">Sperren …</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <template v-else-if="tab === 'logins'">
+      <form class="page-head" @submit.prevent="loadLogins()">
+        <select v-model="filter.kind" class="input" aria-label="Art"><option value="">Alle Arten</option><option v-for="(label, key) in LOGIN_LABEL" :key="key" :value="key">{{ label }}</option></select>
+        <input v-model="filter.q" class="input" type="search" placeholder="Spieler oder Adresse" aria-label="Anmeldungen durchsuchen" />
+        <button class="btn">Suchen</button>
+      </form>
+      <div class="scroll">
+        <table class="table">
+          <thead><tr><th>Zeit</th><th>Art</th><th>Spieler</th><th>Adresse</th><th>Gerät</th></tr></thead>
+          <tbody>
+            <tr v-for="login in logins" :key="login.id">
+              <td>{{ formatStamp(login.createdAt) }}</td><td>{{ LOGIN_LABEL[login.kind] }}</td><td>{{ login.player ?? 'unbekannter Name' }}</td>
+              <td>{{ login.ip }}</td><td class="devices">{{ login.userAgent }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="logins && !logins.length" class="empty">Keine Einträge gefunden.</p>
+      <p v-if="more" class="empty"><button class="btn" @click="loadLogins(true)">Ältere laden</button></p>
+    </template>
+
+    <template v-else>
+      <form class="box" @submit.prevent="block">
+        <p class="muted">Eine Adresse oder ein Netz wie 203.0.113.0/24. Teammitglieder kommen trotz Sperre hinein. Bei Mobilfunk trifft eine Sperre auch Unbeteiligte.</p>
+        <div class="fields">
+          <label class="field">Adresse oder Netz <input v-model="form.network" class="input" maxlength="50" required /></label>
+          <label class="field">Bis, leer = dauerhaft <input v-model="form.until" class="input" type="datetime-local" /></label>
+          <label class="field full">Grund <input v-model="form.reason" class="input" maxlength="200" required /></label>
+        </div>
+        <div class="actions"><button class="btn btn-primary">Sperren</button></div>
+      </form>
+      <div v-if="blocks?.length" class="scroll">
+        <table class="table">
+          <thead><tr><th>Adresse</th><th>Grund</th><th>Bis</th><th>Von</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="b in blocks" :key="b.id">
+              <td>{{ b.network }}</td><td>{{ b.reason }}</td><td>{{ b.untilAt ? formatStamp(b.untilAt) : 'dauerhaft' }}</td><td>{{ b.createdBy }}, {{ formatStamp(b.createdAt) }}</td>
+              <td class="num"><ConfirmButton small title="Aufheben" :text="`Sperre für ${b.network} aufheben?`" @confirm="unblock(b.id)">Aufheben</ConfirmButton></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else-if="blocks" class="empty">Keine Sperren.</p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.account { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+.devices { max-width: 340px; font-size: 12px; overflow-wrap: anywhere; }
+</style>

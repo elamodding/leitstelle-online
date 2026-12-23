@@ -9,9 +9,10 @@ import type {
   AaoPreset,
   Alliance,
   Building,
+  BuildingExtension,
   BuildingType,
   ChatMessage,
-  Limits,
+  Feature,
   LiveEvent,
   MajorTemplate,
   Mission,
@@ -25,6 +26,7 @@ import type {
   Vehicle,
   VehicleRole,
   VehicleType,
+  World,
 } from './lib/types'
 
 export interface Toast {
@@ -34,6 +36,8 @@ export interface Toast {
 }
 
 export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'rules'
+
+export type HelpTab = 'news' | 'tickets'
 
 /** Was gerade auf der Karte platziert wird. */
 export type Placing =
@@ -48,6 +52,10 @@ type Dialog =
   | { kind: 'aao' }
   | { kind: 'account' }
   | { kind: 'inbox' }
+  | { kind: 'help'; tab?: HelpTab }
+  | { kind: 'events' }
+  | { kind: 'settings' }
+  | { kind: 'report'; id: number; name: string }
   | { kind: 'alliance'; tab?: AllianceTab }
   | { kind: 'transport'; id: number; missionId?: number }
   | null
@@ -69,17 +77,32 @@ export const useGame = defineStore('game', () => {
   const vehicleRoles = ref<VehicleRole[]>([])
   const trainings = ref<Training[]>([])
   const aao = ref<AaoPreset[]>([])
-  const limits = ref<Limits>({
-    maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-    majorMinMembers: 0, maxMajors: 0,
+  const world = shallowRef<World>({
+    limits: {
+      maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+      majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2,
+    },
+    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true },
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
+  const limits = computed(() => world.value.limits)
+  const has = (feature: Feature) => world.value.features[feature]
   const alliance = ref<Alliance>()
   /** Eigene Bewerbungen und erhaltene Einladungen. */
   const allianceRequests = ref<OwnRequest[]>([])
-  const majorTemplates = ref<MajorTemplate[]>([])
+  const majorTemplates = computed(() => world.value.majorTemplates)
   /** Älteste zuerst. */
   const chat = ref<ChatMessage[]>([])
   const inboxUnread = ref(0)
+  /** Veröffentlichung der zuletzt gelesenen Neuigkeit. */
+  const newsSeen = ref(localStorage.getItem('newsSeen') ?? '')
+  const newsUnread = computed(() => (world.value.newsAt ?? '') > newsSeen.value)
+  /** Zuletzt geändertes Ticket, damit ein offenes Gespräch sich erneuert. */
+  const ticketChange = ref<{ id: number; key: number }>()
+  /** Geschlossene Ankündigungen, nur für diese Sitzung. */
+  const hiddenBanners = ref(new Set<number>())
+  const banners = computed(() => world.value.banners.filter((b) => !hiddenBanners.value.has(b.id)))
+  const runningEvents = computed(() => world.value.events.filter((e) => e.running))
   /** Hinweis des Teams, bleibt bis zum Schließen stehen. */
   const notice = ref('')
   const comrades = shallowRef(new Map<number, Vehicle>())
@@ -123,6 +146,15 @@ export const useGame = defineStore('game', () => {
   })
   const vehicleType = computed(() => new Map(vehicleTypes.value.map((t) => [t.id, t])))
   const buildingType = computed(() => new Map(buildingTypes.value.map((t) => [t.id, t])))
+
+  /** Preis eines Gebäudes. Die ersten Wachen kann das Team kostenlos stellen, nicht aber für Verbünde. */
+  function buildingPrice(type: BuildingType, forAlliance: boolean): number {
+    const own = [...buildings.value.values()].filter((b) => !b.allianceId && buildingType.value.get(b.typeId)?.baseSlots).length
+    if (!forAlliance && type.baseSlots > 0 && own < limits.value.freeStations) return 0
+    return Math.round(type.cost * limits.value.buildingFactor)
+  }
+  const extensionPrice = (extension: BuildingExtension) => Math.round(extension.cost * limits.value.buildingFactor)
+  const vehiclePrice = (type: VehicleType) => Math.round(type.cost * limits.value.vehicleFactor)
 
   /** Fahrzeuge anderer Mitglieder, aber nur solange sie einem sichtbaren Einsatz zugeordnet sind. */
   const comradeVehicles = computed(() => {
@@ -256,7 +288,7 @@ export const useGame = defineStore('game', () => {
     vehicleRoles.value = s.vehicleRoles
     trainings.value = s.trainings
     aao.value = s.aao
-    limits.value = s.limits
+    world.value = s.world
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
@@ -265,12 +297,32 @@ export const useGame = defineStore('game', () => {
     alliance.value = s.alliance
     treasuryVersion = s.alliance?.version ?? 0
     allianceRequests.value = s.allianceRequests
-    majorTemplates.value = s.majorTemplates
     chat.value = s.chat
     inboxUnread.value = s.inboxUnread
     comrades.value = new Map(s.allianceVehicles.map((v) => [v.id, v]))
     if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.alliance)) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
+  }
+
+  let worldId = 0
+  /** Grenzwerte, Events und Ankündigungen haben sich geändert. */
+  async function loadWorld() {
+    const id = ++worldId
+    try {
+      const result = await api.world()
+      if (id === worldId) world.value = result
+    } catch (e) {
+      handleSessionError(e)
+    }
+  }
+
+  function markNewsRead() {
+    newsSeen.value = world.value.newsAt ?? ''
+    localStorage.setItem('newsSeen', newsSeen.value)
+  }
+
+  function hideBanner(id: number) {
+    hiddenBanners.value = new Set(hiddenBanners.value).add(id)
   }
 
   function receive(event: LiveEvent) {
@@ -322,6 +374,17 @@ export const useGame = defineStore('game', () => {
       case 'inbox.updated':
         if (event.data.unread > inboxUnread.value) toast('Neue Nachricht im Postfach')
         inboxUnread.value = event.data.unread
+        break
+      case 'world.changed':
+        void loadWorld()
+        break
+      case 'events.updated':
+        world.value = { ...world.value, events: event.data }
+        break
+      case 'ticket.updated':
+        if (event.data.unread > world.value.unreadTickets) toast('Das Team hat auf dein Ticket geantwortet')
+        world.value = { ...world.value, unreadTickets: event.data.unread }
+        ticketChange.value = { id: event.data.id, key: Date.now() }
         break
       case 'state.reset':
       case 'catalog.changed':
@@ -449,7 +512,8 @@ export const useGame = defineStore('game', () => {
 
   async function cycleSpeed() {
     if (!me.value) return
-    const next = { 1: 2, 2: 0, 0: 1 }[me.value.gameSpeed] ?? 1
+    const order = [1, 2, 0].filter((s) => s <= limits.value.maxSpeed)
+    const next = order[(order.indexOf(me.value.gameSpeed) + 1) % order.length] ?? 1
     const profile = await attempt(() => api.setSpeed(next))
     if (profile) me.value = profile
   }
@@ -514,6 +578,7 @@ export const useGame = defineStore('game', () => {
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
-    chatSound, toggleChatSound, toggleAllianceRadio,
+    chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, vehiclePrice, newsUnread,
+    markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }
 })

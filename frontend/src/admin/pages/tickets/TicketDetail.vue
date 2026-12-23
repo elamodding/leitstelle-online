@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { CATEGORY_LABEL, TICKET_STATE_LABEL } from '@/lib/tickets'
+import type { TicketState, TicketThread } from '@/lib/types'
+import { adminApi } from '../../api'
+import { formatStamp } from '../../dates'
+import { useAdmin } from '../../store'
+import type { TicketOptions } from '../../types'
+
+const props = defineProps<{ id: number }>()
+const REFRESH_MS = 20_000
+const admin = useAdmin()
+const thread = ref<TicketThread>()
+const options = ref<TicketOptions>({ staff: [], answers: [] })
+const text = ref('')
+const note = ref(false)
+const busy = ref(false)
+let timer: ReturnType<typeof setInterval> | undefined
+
+async function load() {
+  const result = await admin.attempt(() => adminApi.ticket(props.id))
+  // Während eigene Änderungen laufen, zählt deren Antwort.
+  if (result && !busy.value) thread.value = result
+}
+onMounted(async () => {
+  timer = setInterval(() => document.hidden || void load(), REFRESH_MS)
+  await load()
+  options.value = await admin.attempt(adminApi.ticketOptions) ?? options.value
+})
+onBeforeUnmount(() => clearInterval(timer))
+
+async function change(action: () => Promise<TicketThread>): Promise<boolean> {
+  busy.value = true
+  const result = await admin.attempt(action)
+  busy.value = false
+  if (result) thread.value = result
+  return !!result
+}
+const update = (state: TicketState, assigneeId?: number) => change(() => adminApi.updateTicket(props.id, state, assigneeId))
+async function send() {
+  if (!text.value.trim()) return
+  if (await change(() => adminApi.answerTicket(props.id, text.value.trim(), note.value))) text.value = ''
+}
+function insert(event: Event) {
+  const select = event.target as HTMLSelectElement
+  text.value = [text.value.trim(), select.value].filter(Boolean).join('\n\n')
+  select.value = ''
+}
+const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz' }
+</script>
+
+<template>
+  <section class="page">
+    <div class="page-head">
+      <button type="button" class="btn" @click="admin.go('tickets')">Zurück zur Liste</button>
+      <h1>{{ thread ? thread.ticket.subject : `Ticket Nr. ${id}` }}</h1>
+    </div>
+    <template v-if="thread">
+      <div class="box">
+        <p class="muted">Nr. {{ id }} · {{ CATEGORY_LABEL[thread.ticket.category] }} · von {{ thread.ticket.player }} am {{ formatStamp(thread.ticket.createdAt) }}
+          <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', thread.ticket.userId)">Profil</button></p>
+        <div class="fields">
+          <label class="field">Status
+            <select class="input" :value="thread.ticket.state" :disabled="busy" @change="update(($event.target as HTMLSelectElement).value as TicketState, thread.ticket.assigneeId)">
+              <option v-for="(label, key) in TICKET_STATE_LABEL" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </label>
+          <label class="field">Zuständig
+            <select class="input" :value="thread.ticket.assigneeId ?? ''" :disabled="busy" @change="update(thread.ticket.state, Number(($event.target as HTMLSelectElement).value) || undefined)">
+              <option value="">Niemand</option>
+              <option v-for="person in options.staff" :key="person.id" :value="person.id">{{ person.name }}</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <article v-for="message in thread.messages" :key="message.id" class="box" :class="message.kind.toLowerCase()">
+        <p class="muted"><strong>{{ message.author }}</strong> · {{ AUTHOR[message.kind] }} · {{ formatStamp(message.createdAt) }}</p>
+        <p class="text">{{ message.text }}</p>
+      </article>
+      <form class="box" @submit.prevent="send">
+        <label v-if="options.answers.length" class="field">Antwortvorlage einfügen
+          <select class="input" @change="insert"><option value="">Bitte wählen</option><option v-for="answer in options.answers" :key="answer" :value="answer">{{ answer.length > 90 ? `${answer.slice(0, 90)} …` : answer }}</option></select>
+        </label>
+        <label class="field">{{ note ? 'Interne Notiz' : 'Antwort an den Spieler' }} <textarea v-model="text" class="input" rows="5" maxlength="4000" required /></label>
+        <div class="actions">
+          <button class="btn btn-primary" :disabled="busy || !text.trim()">{{ note ? 'Notiz speichern' : 'Antworten' }}</button>
+          <label class="check"><input v-model="note" type="checkbox" /> Interne Notiz, für den Spieler unsichtbar</label>
+        </div>
+      </form>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.staff { border-left: 3px solid #1c7ed6; }
+.note { background: #3d3212; border-left: 3px solid var(--fms-3); }
+</style>

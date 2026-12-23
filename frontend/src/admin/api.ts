@@ -1,9 +1,12 @@
-import { request } from '@/lib/api'
-import type { Building, PersonKind, Rank, Transaction, Vehicle } from '@/lib/types'
+import { request, upload } from '@/lib/api'
+import type { Article, Building, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, AdminSession, AllianceDetail, AllianceRow, AuditEntry, BulkOverview, BulkRequest, Choices, ContentData,
-  ContentItem, ContentKind, ContentVersion, DashboardData, DeployRequest, Deployment, MissionContent, MissionDetail,
-  Named, Permission, PlayerDetail, PlayerRow, Position, Requirement, Restrictions, Role, Situation, Team,
+  Account, Address, AdminSession, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
+  CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
+  DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, Icon, IpBlock, Login, LoginKind,
+  MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerLevel, PlayerRow,
+  Position, ProfileCase, Requirement, Restrictions, Role, Setting, SettingValues, Situation, Suspicion, SystemOverview,
+  Team, TextList, TicketOptions,
 } from './types'
 
 const ROOT = '/api/v1/admin'
@@ -13,7 +16,7 @@ const put = <T = void>(path: string, body: unknown) => request<T>('PUT', ROOT + 
 const remove = <T = void>(path: string) => request<T>('DELETE', ROOT + path)
 
 /** Suchtext und Seitenzahl als Adressteil, leere Werte entfallen. */
-export function query(values: Record<string, string | number | undefined>): string {
+export function query(values: Record<string, string | number | boolean | undefined>): string {
   const text = new URLSearchParams(Object.entries(values)
     .filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
   return text ? `?${text}` : ''
@@ -111,6 +114,70 @@ export const adminApi = {
   testMission: (data: MissionContent, position?: Position) =>
     post('/content/mission-templates/test', { data, position }),
   deleteContent: (kind: ContentKind, key: string) => remove(`/content/${kind}/${key}`),
+
+  economy: () => get<Economy>('/economy'),
+  saveEconomy: (values: SettingValues) => put<Setting[]>('/economy', values),
+
+  events: () => get<{ events: EventRow[]; templates: EventTemplate[] }>('/events'),
+  /** Mit Nummer 0 entsteht ein neues Event. Das gilt ebenso für Ankündigungen und Neuigkeiten. */
+  saveEvent: (id: number, event: EventDraft) => put<GameEvent>(`/events/${id}`, event),
+  deleteEvent: (id: number) => remove(`/events/${id}`),
+
+  reports: () => get<{ messages: MessageCase[]; profiles: ProfileCase[] }>('/moderation/reports'),
+  resolveMessage: (id: number, body: MeasureRequest) => post(`/moderation/messages/${id}/resolve`, body),
+  resolveProfile: (userId: number, body: MeasureRequest) => post(`/moderation/profiles/${userId}/resolve`, body),
+  measure: (userId: number, body: MeasureRequest) => post(`/moderation/players/${userId}`, body),
+  deleteWarning: (userId: number, id: number) => remove(`/moderation/players/${userId}/warnings/${id}`),
+  words: () => get<string[]>('/moderation/words'),
+  saveWords: (words: string[]) => put<string[]>('/moderation/words', { words }),
+
+  communication: () => get<Communication>('/communication'),
+  allianceNames: (q: string) =>
+    get<(Named & { tag: string })[]>(`/communication/alliances${query({ q })}`),
+  saveAnnouncement: (id: number, body: Omit<Announcement, 'id' | 'alliance'>) =>
+    put<Announcement>(`/communication/announcements/${id}`, body),
+  deleteAnnouncement: (id: number) => remove(`/communication/announcements/${id}`),
+  saveNews: (id: number, body: { title: string; text: string; published: boolean }) =>
+    put<Article>(`/communication/news/${id}`, body),
+  deleteNews: (id: number) => remove(`/communication/news/${id}`),
+  sendMessage: (body: { allianceId?: number; level?: PlayerLevel; names?: string[]; title: string; text: string }) =>
+    post<{ count: number }>('/communication/messages', body),
+
+  tickets: (filter: { q: string; state?: TicketState; mine: boolean; page: number }) =>
+    get<Ticket[]>(`/tickets${query(filter)}`),
+  ticketOptions: () => get<TicketOptions>('/tickets/options'),
+  ticket: (id: number) => get<TicketThread>(`/tickets/${id}`),
+  updateTicket: (id: number, state: TicketState, assigneeId?: number) =>
+    put<TicketThread>(`/tickets/${id}`, { state, assigneeId }),
+  answerTicket: (id: number, text: string, note: boolean) =>
+    post<TicketThread>(`/tickets/${id}/messages`, { text, note }),
+
+  texts: () => get<TextList[]>('/texts'),
+  saveTexts: (key: string, values: string[]) => put<TextList[]>(`/texts/${key}`, { values }),
+  callsigns: () => get<CallsignScheme[]>('/callsigns'),
+  saveCallsigns: (key: string, patterns: CallsignScheme['patterns']) =>
+    put<CallsignScheme[]>(`/callsigns/${key}`, { patterns }),
+  icons: () => get<Icon[]>('/icons'),
+  uploadIcon: (name: string, file: File) => upload<Icon[]>(`${ROOT}/icons${query({ name })}`, file),
+  deleteIcon: (id: number) => remove<Icon[]>(`/icons/${id}`),
+
+  suspicions: () => get<Suspicion[]>('/security/suspicions'),
+  addresses: () => get<Address[]>('/security/addresses'),
+  logins: (filter: { q?: string; kind?: LoginKind; before?: number }) =>
+    get<Login[]>(`/security/logins${query(filter)}`),
+  blocks: () => get<IpBlock[]>('/security/blocks'),
+  block: (network: string, reason: string, untilAt?: string) =>
+    post<IpBlock[]>('/security/blocks', { network, reason, untilAt }),
+  unblock: (id: number) => remove<IpBlock[]>(`/security/blocks/${id}`),
+
+  system: () => get<SystemOverview>('/system'),
+  saveSystem: (values: SettingValues) => put<Setting[]>('/system/settings', values),
+  setMaintenance: (enabled: boolean, at?: string) =>
+    post<SystemOverview['maintenance']>('/system/maintenance', { enabled, at }),
+  restartJobs: () => post<{ count: number }>('/system/jobs/restart'),
+  backup: () => post('/system/backup'),
+  restore: (name: string) => post('/system/restore', { name, confirm: name }),
+  rebuildRouting: () => post('/system/routing'),
 
   team: () => get<Team>('/team'),
   savePermissions: (role: Role, permissions: Permission[]) => put(`/team/roles/${role}`, { permissions }),

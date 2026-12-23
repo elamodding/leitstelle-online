@@ -1,0 +1,8 @@
+[Unit]
+Description=Leitstelle-Live: Aufträge aus dem Admin-Bereich
+
+[Path]
+PathExists=/var/lib/leitstelle-live/requests/request
+
+[Install]
+WantedBy=multi-user.target

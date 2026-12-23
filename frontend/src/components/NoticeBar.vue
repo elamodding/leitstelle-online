@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useGame } from '@/game'
+import { formatDateTime, formatDuration } from '@/lib/format'
+
+/** Ankündigungen des Teams und der Countdown bis zur Wartung. */
+const HOUR = 3600
+const game = useGame()
+const remaining = computed(() => {
+  const at = game.world.maintenanceAt
+  return at ? (new Date(at).getTime() - game.now) / 1000 : undefined
+})
+</script>
+
+<template>
+  <!-- Der Countdown ändert sich jede Sekunde, Vorleseprogramme nennen deshalb nur den Beginn. -->
+  <p v-if="remaining !== undefined && game.world.maintenanceAt" class="bar warning" role="status">
+    <strong>Wartung ab {{ formatDateTime(game.world.maintenanceAt) }} Uhr</strong>
+    <span v-if="remaining < HOUR" class="countdown" aria-hidden="true">{{ remaining > 0 ? `noch ${formatDuration(remaining)}` : 'beginnt jetzt' }}</span>
+    <span>Dein Spielstand bleibt erhalten.</span>
+  </p>
+  <p v-for="banner in game.banners" :key="banner.id" class="bar" :class="{ warning: banner.level === 'WARNING' }" role="status">
+    <span class="text">{{ banner.text }}</span>
+    <button class="btn btn-small" aria-label="Ankündigung schließen" @click="game.hideBanner(banner.id)">✕</button>
+  </p>
+</template>
+
+<style scoped>
+.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; padding: 5px 12px; background: #123a63; border-bottom: 1px solid #1c7ed6; color: #fff; }
+.warning { background: #5c3a00; border-color: #f59f00; }
+.text { min-width: 0; overflow-wrap: anywhere; }
+.countdown { font-variant-numeric: tabular-nums; }
+</style>
