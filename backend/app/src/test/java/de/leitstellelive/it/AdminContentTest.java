@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.SeedLoader;
 import de.leitstellelive.users.Role;
 import java.io.IOException;
@@ -146,6 +147,22 @@ class AdminContentTest extends AdminFixtures {
         } finally {
             ok(save(editor, "vehicle-types", data, true));
         }
+    }
+
+    @Test
+    void transportsFromTestMissionsPayNothing() {
+        Client editor = settled();
+        long hospital = building(editor, "krankenhaus", "Klinik");
+        long rtw = vehicle(editor, building(editor, "rettungswache", "Rettung"), "rtw");
+        long mission = mission(editor, "[]", 1, 0, patient("Chirurgie", 0, 1, 1), PersonGroup.NONE);
+        db.sql("UPDATE missions SET special = 'TEST' WHERE id = :id").param("id", mission).update();
+        travelMillis = 100;
+        ok(editor.alarm(mission, rtw));
+        awaitStatus(rtw, 5);
+        long before = credits(editor);
+        ok(depart(editor, rtw, hospital));
+        eventually().until(() -> state(mission).equals("ADMITTED"));
+        assertThat(credits(editor)).isEqualTo(before);
     }
 
     @Test

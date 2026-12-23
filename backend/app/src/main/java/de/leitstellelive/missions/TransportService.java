@@ -12,6 +12,7 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.PersonRepository.Kind;
 import de.leitstellelive.missions.PersonRepository.Person;
 import de.leitstellelive.missions.PersonRepository.State;
@@ -231,7 +232,8 @@ public class TransportService {
     @Transactional
     public void handOver(long personId) {
         Person known = persons.find(personId).orElse(null);
-        if (known == null || missions.lock(known.missionId()).isEmpty()) {
+        Mission mission = known == null ? null : missions.lock(known.missionId()).orElse(null);
+        if (mission == null) {
             return;
         }
         Person person = persons.find(personId).orElseThrow();
@@ -245,7 +247,8 @@ public class TransportService {
         jobs.schedule(LEAVE_JOB, personId, now.plus(Duration.ofMinutes(settings.getLong(
                 person.kind() == Kind.PATIENT ? "transport.bedMinutes" : "transport.cellMinutes"))));
         vehicleService.release(vehicle, now);
-        treasury.income(Map.of(vehicle.userId(), reward(person.kind(), isSuitable(target, person))),
+        treasury.income(Map.of(vehicle.userId(),
+                        "TEST".equals(mission.special()) ? 0 : reward(person.kind(), isSuitable(target, person))),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         radio.send(vehicle.userId(), vehicle.id(), null, 1, "Übergabe beendet, wieder frei");
