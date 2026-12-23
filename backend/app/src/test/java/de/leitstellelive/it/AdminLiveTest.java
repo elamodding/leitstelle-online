@@ -256,6 +256,8 @@ class AdminLiveTest extends AdminFixtures {
         awaitDone(admin, deploy(admin, request), 1);
         JsonNode mission = state(player).get("missions").get(0);
         assertThat(mission.at("/call/state").asText()).isEqualTo("RINGING");
+        ok(player.post("/api/v1/missions/" + mission.get("id").asLong() + "/call/answer", null));
+        mission = state(player).get("missions").get(0);
         assertThat(mission.at("/call/options")).as("nur Feuerwehr").isNotEmpty()
                 .allMatch(o -> o.get("org").asText().equals("fire"));
     }
