@@ -1,6 +1,6 @@
 # Admin-Handbuch
 
-Verwaltung von Leitstelle-Live, Stand Version 0.9.1. Technische Angaben: [API](api.md),
+Verwaltung von Leitstelle-Live, Stand Version 0.9.2. Technische Angaben: [API](api.md),
 [Architektur](architektur.md). Betrieb des Servers: [INSTALL.md](../INSTALL.md).
 
 ## Zugang

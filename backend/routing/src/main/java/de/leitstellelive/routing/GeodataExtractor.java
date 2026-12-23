@@ -1,5 +1,7 @@
 package de.leitstellelive.routing;
 
+import java.util.function.Consumer;
+import de.leitstellelive.routing.ImportProgress.Phase;
 import com.graphhopper.reader.ReaderElement;
 import com.graphhopper.reader.ReaderNode;
 import com.graphhopper.reader.osm.OSMInputFile;
@@ -32,8 +34,9 @@ final class GeodataExtractor {
     private GeodataExtractor() {
     }
 
-    static void extract(Path osmFile, Path target) throws Exception {
-        TerrainScan terrain = TerrainScan.of(osmFile);
+    static void extract(Path osmFile, Path target, Consumer<Phase> progress) throws Exception {
+        TerrainScan terrain = TerrainScan.of(osmFile, progress);
+        progress.accept(Phase.PLACES);
         long places = 0;
         long addresses = 0;
         Map<Long, Integer> perCell = new HashMap<>();

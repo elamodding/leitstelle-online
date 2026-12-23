@@ -1,6 +1,6 @@
 # REST-API
 
-Stand: Version 0.9.1.
+Stand: Version 0.9.2.
 
 Alle Spiel-Endpunkte liegen unter `/api/v1` und verwenden JSON. Änderungen an Daten erfolgen nur über REST,
 Benachrichtigungen kommen über den [WebSocket](websocket.md). Felder ohne Wert (`null`) fehlen in den
@@ -74,7 +74,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.9.1", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.9.2", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -84,7 +84,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.1", "registrationOpen": true, "maintenance": false }
+{ "version": "0.9.2", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -1011,7 +1011,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.9.1", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.9.2", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.

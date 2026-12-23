@@ -22,7 +22,9 @@ public class RoutingApplication {
                 System.err.println("Aufruf: --geodata <osm-datei> <geodaten.tsv.gz>");
                 System.exit(2);
             }
-            GeodataExtractor.extract(Path.of(args[1]), Path.of(args[2]));
+            try (ImportProgress progress = new ImportProgress(Path.of(args[1]), true).start()) {
+                GeodataExtractor.extract(Path.of(args[1]), Path.of(args[2]), progress::enter);
+            }
             return;
         }
         if (args.length > 0 && args[0].equals("--import")) {
@@ -30,8 +32,10 @@ public class RoutingApplication {
                 System.err.println("Aufruf: --import <osm-datei> <graph-verzeichnis> <geodaten.tsv.gz>");
                 System.exit(2);
             }
-            GeodataExtractor.extract(Path.of(args[1]), Path.of(args[3]));
-            GraphFactory.importGraph(Path.of(args[1]), Path.of(args[2]));
+            try (ImportProgress progress = new ImportProgress(Path.of(args[1]), false).start()) {
+                GeodataExtractor.extract(Path.of(args[1]), Path.of(args[3]), progress::enter);
+                GraphFactory.importGraph(Path.of(args[1]), Path.of(args[2]));
+            }
             System.out.println("Import abgeschlossen.");
             return;
         }
