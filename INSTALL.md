@@ -5,7 +5,9 @@
 - Debian 12 (bookworm), Root-Zugang per SSH
 - Für ganz Deutschland: mindestens 16 GB RAM und 40 GB freier Speicher unter `/var/lib`.
   Kleinere Server verwenden mit `--osm-url` ein einzelnes Bundesland.
-- Ports 80 und 443 frei (oder von Nginx belegt)
+- Ports 80 und 443 frei (oder von Nginx belegt). Läuft dort schon ein anderer Webserver oder Proxy, etwa in
+  Docker: siehe [Betrieb hinter einem vorhandenen Proxy](#betrieb-hinter-einem-vorhandenen-proxy)
+- Ports 8080, 8990, 5432 und 6379 frei (nur intern genutzt)
 - Ausgehende Verbindungen ins Internet (Paketquellen, download.geofabrik.de, tile.openstreetmap.org,
   Let's Encrypt)
 - Für TLS: eine Domain, deren DNS-Eintrag auf den Server zeigt, Port 80 von außen erreichbar
@@ -21,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.9.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.9.1.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.9.0.run
+sudo bash /root/leitstelle-live-installer-0.9.1.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.9.1.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -80,11 +82,53 @@ Daten und der Routing-Graph bleiben erhalten.
 | `--email ADRESSE` | E-Mail-Adresse für Let's Encrypt |
 | `--admin-user NAME` | Name des ersten Admin-Kontos (3 bis 24 Zeichen) |
 | `--admin-email ADRESSE` | E-Mail-Adresse des Admin-Kontos (Standard: Wert von `--email`) |
+| `--port PORT` | eigener Port (1024 bis 65535), wenn 80 und 443 belegt sind; `80` stellt den Normalbetrieb wieder her |
 | `--osm-url URL` | anderer Geofabrik-Ausschnitt, z. B. ein Bundesland |
 | `--non-interactive` | keine Abfragen |
 | `--help` | Hilfe |
 
 Die Domain später ändern: `--repair --domain neu.example.de --email admin@example.de`.
+
+## Betrieb hinter einem vorhandenen Proxy
+
+Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel Nginx Proxy Manager, Traefik
+oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
+
+```bash
+sudo bash leitstelle-live-installer-0.9.1.run --port 8090 --domain spiel.example.de --email admin@example.de
+```
+
+Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
+
+| Einstellung | Wert |
+|---|---|
+| Domain | `spiel.example.de` |
+| Ziel | `http://172.17.0.1:8090` (Adresse des Servers aus Sicht eines Docker-Containers; Proxy ohne Docker: `http://127.0.0.1:8090`) |
+| WebSockets | einschalten |
+| TLS-Zertifikat | im Proxy holen, HTTP auf HTTPS umleiten |
+
+Beispiel für Caddy:
+
+```
+spiel.example.de {
+    reverse_proxy 172.17.0.1:8090
+}
+```
+
+Das ist dabei anders als sonst:
+
+- Der Proxy kümmert sich um TLS, der Installer holt kein Zertifikat. Anmelden geht nur über `https://` und die Domain.
+- Der Port nimmt nur Anfragen von diesem Server, aus Docker-Netzen und anderen privaten Netzen an. Direkt aus dem
+  Internet antwortet er mit 403. Ein Proxy auf einem anderen Server wird nur über ein privates Netz unterstützt.
+- Der Proxy muss die Adresse des Spielers im Header `X-Forwarded-For` mitschicken (bei den genannten Proxys
+  üblich). Sonst sieht das Spiel alle Spieler unter einer Adresse, und die Grenzen für Anmeldungen und
+  Registrierungen gelten für alle gemeinsam.
+- Der Installer schaltet die Firewall nicht ein, weil auf dem Server schon andere Dienste laufen. Ist ufw bereits
+  aktiv, gibt er den Port für den Proxy frei.
+
+Ohne `--domain` ist das Spiel mit `--port 8090` direkt unter `http://SERVER-IP:8090` erreichbar, unverschlüsselt
+und nur zum Testen gedacht. Der Port wird gespeichert und gilt auch bei Updates. Ändern oder zurückstellen:
+`--repair --port 8091` oder `--repair --port 80`.
 
 ## Update und Rollback
 
@@ -99,9 +143,9 @@ Ablauf: Datenbank sichern, neue Version nach `releases/` kopieren, Symlink `curr
 systemd-Units und Nginx-Einbindung erneuern, bei geändertem Routing-Format den Graphen neu berechnen
 (das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung.
 
-Beim ersten Update auf 0.9.0 lädt der Installer danach noch einmal die OSM-Daten und liest daraus Ufer, Berge und
+Beim ersten Update auf 0.9.0 oder neuer lädt der Installer danach noch einmal die OSM-Daten und liest daraus Ufer, Berge und
 Küste für die Wasser-, Berg- und Seenotrettung. Das Spiel läuft schon wieder, plane für Deutschland trotzdem
-etwas Zeit und rund 5 GB freien Speicher ein. Misslingt dieser Schritt, meldet der Installer es am Ende. Das Update bleibt
+etwas Zeit und rund 10 GB freien Speicher ein (Download und Reserve). Misslingt dieser Schritt, meldet der Installer es am Ende. Das Update bleibt
 gültig; ein erneuter Aufruf derselben Installer-Datei holt den Schritt nach.
 
 Schlägt vor diesem Schritt etwas fehl, wird die vorige Version wieder aktiviert. Die Datenbank wird nur dann aus dem
@@ -247,10 +291,18 @@ Zuerst: `leitstelle-live status`, `leitstelle-live logs`, `/var/log/leitstelle-l
 
 ```bash
 ss -ltnp '( sport = :80 or sport = :443 )'
-systemctl disable --now <dienst>      # z. B. apache2
 ```
 
-Danach den Installer erneut starten.
+Steht dort `docker-proxy`, belegt ein Docker-Container den Port. Welcher es ist, zeigt:
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
+```
+
+Wird der Dienst noch gebraucht, installiere das Spiel mit `--port`, siehe
+[Betrieb hinter einem vorhandenen Proxy](#betrieb-hinter-einem-vorhandenen-proxy). Wird er nicht mehr gebraucht,
+beende ihn und starte den Installer erneut: einen Container mit `docker stop NAME`, einen Dienst wie Apache mit
+`systemctl disable --now apache2`.
 
 ### Zertifikat fehlgeschlagen
 
@@ -259,7 +311,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.0.run --repair
+sudo bash leitstelle-live-installer-0.9.1.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -267,7 +319,7 @@ sudo bash leitstelle-live-installer-0.9.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.0.run \
+sudo bash leitstelle-live-installer-0.9.1.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -331,8 +383,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.9.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.9.1.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.9.1.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.
