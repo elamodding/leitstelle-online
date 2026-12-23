@@ -24,7 +24,7 @@ async function send() {
   <BaseDialog :title="`${name} melden`" @close="emit('close')">
     <form id="report" class="form" @submit.prevent="send">
       <p>Das Team prüft Namen und Verhalten. {{ name }} erfährt nicht, wer gemeldet hat.</p>
-      <label>Was ist passiert? <textarea v-model="reason" class="input" rows="4" maxlength="300" required /></label>
+      <label>Was ist passiert? <textarea v-model="reason" class="input" rows="4" maxlength="500" required /></label>
     </form>
     <template #footer><button class="btn btn-primary" form="report" :disabled="busy || !reason.trim()">Meldung senden</button></template>
   </BaseDialog>

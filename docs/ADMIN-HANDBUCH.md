@@ -1,6 +1,6 @@
 # Admin-Handbuch
 
-Verwaltung von Leitstelle-Live, Stand Version 0.6.0. Technische Angaben: [API](api.md),
+Verwaltung von Leitstelle-Live, Stand Version 0.7.0. Technische Angaben: [API](api.md),
 [Architektur](architektur.md). Betrieb des Servers: [INSTALL.md](../INSTALL.md).
 
 ## Zugang
@@ -55,10 +55,18 @@ Vorgabe nach der Installation bzw. dem Update:
 | Konten löschen | ja | | | |
 | Massenaktionen | ja | | | |
 | Verbünde verwalten | ja | | | |
-| Inhalte bearbeiten | ja | | ja | |
+| Inhalte, Texte, Funkrufnamen und Symbole bearbeiten | ja | | ja | |
+| Wirtschaft einstellen und auswerten | ja | | | |
+| Events planen | ja | | | |
+| Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren | ja | ja | | |
+| Ankündigungen, Neuigkeiten und Rundnachrichten | ja | | | |
+| Tickets bearbeiten | ja | | | ja |
+| Auffälligkeiten, Anmeldungen und IP-Sperren | ja | | | |
+| Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
 | Audit-Log ansehen | ja | | | |
 
-Nur der Owner: Rollen vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“.
+Nur der Owner: Rollen vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
+wiederherstellen, Straßendaten neu importieren. Die Seite „System“ hat nach der Installation nur der Owner.
 
 Rangschutz: Wer nicht Owner ist, kann Konten gleichen oder höheren Ranges nicht ändern (Ausnahme: das eigene
 Konto). Reihenfolge: Support, Content-Editor, Moderator, Admin, Owner. Nicht erfasst: Postfachnachrichten,
@@ -74,6 +82,14 @@ Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Die eigene Rolle l�
 | Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
 | Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele |
 | Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
+| Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole |
+| Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
+| Events | Events | zeitlich begrenzte Aktionen |
+| Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
+| Kommunikation | Ankündigungen | Banner, Neuigkeiten, Nachrichten an viele |
+| Tickets | Tickets | Anfragen der Spieler |
+| Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
+| System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Rollen, Rechte, zweiter Faktor |
 
@@ -81,14 +97,14 @@ Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 
 ## Dashboard
 
-- Kacheln: Spieler online, Registrierungen (heute, 7 Tage), offene Einsätze, Alarmierungen je Minute
-  (Mittel der letzten 5 Minuten), Verbünde, offene Chat-Meldungen, Credits im Umlauf
+- Kacheln: Spieler online, Registrierungen (heute, 7 Tage), offene Einsätze, Alarmierungen je Minute (Mittel
+  der letzten 5 Minuten), Verbünde, offene Meldungen (Chatnachrichten und Profile), offene Tickets, Credits im
+  Umlauf
 - Diagramme (24 Stunden oder 7 Tage): Spieler online, neue Einsätze je Stunde, Credits im Umlauf
 - Messwerte alle 5 Minuten, Aufbewahrung 90 Tage. Direkt nach dem Update sind die Verläufe noch leer
 - Systemzustand: Version, Laufzeit, Prozessor, Arbeitsspeicher, Datenbank- und Live-Verbindungen,
   überfällige Aufgaben, Antwortzeit Routing, Fehlerrate der letzten 15 Minuten
 - Karte: Schwerpunkte der offenen Einsätze
-- Chat-Meldungen werden nur gezählt. Die Bearbeitung folgt in 0.7.0
 
 ## Live-Leitstand
 
@@ -164,6 +180,11 @@ für hängende Fahrzeuge, ein laufender Transport endet).
 - Postfach in der Kopfzeile („Post“) mit Zähler für Ungelesenes. Nachrichten lassen sich lesen und löschen,
   nicht beantworten
 - Buchungen im Kontoauszug als „Admin-Buchung: <Begründung>“. Die Begründung ist also für den Spieler lesbar
+- Ankündigungen und ein Wartungshinweis (in der letzten Stunde mit Countdown) als Leiste über der Spielfläche
+- „Events“ in der Kopfzeile, solange eines läuft oder eine Belohnung offen ist
+- „Hilfe“ mit den Reitern „Neuigkeiten“ und „Fragen an das Team“ (Tickets)
+- Klick auf den eigenen Namen: Einstellungen, darunter das Funkrufnamen-Schema
+- Bei Verwarnung oder Stummschaltung durch die Moderation: Nachricht im Postfach
 - Bei Sperre: Abmeldung, bei der Anmeldung Ende und Sperrgrund
 - Bei Stummschaltung: keine Chatnachrichten, Hinweis mit Ende
 - Geänderte Inhalte, Gebäude oder Fahrzeuge erscheinen ohne Neuladen
@@ -173,7 +194,8 @@ für hängende Fahrzeuge, ein laufender Transport endet).
 Suche nach Teil von Name oder E-Mail-Adresse, genauer Nummer oder genauer IP-Adresse, 50 Treffer je Seite.
 
 Spielerakte, Reiter: Übersicht, Gebäude und Fahrzeuge, Personal, Einsätze, Kontoauszug, Anmeldungen,
-Verlauf (Audit-Einträge zum Konto, mit Recht „Audit-Log ansehen“).
+Verwarnungen, Verlauf (Audit-Einträge zum Konto, mit Recht „Audit-Log ansehen“). Unter „Verwarnungen“ lassen
+sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen (Recht „Meldungen bearbeiten“).
 
 | Bereich | Aufgaben |
 |---|---|
@@ -191,7 +213,8 @@ Einschränkungen:
 - Sich selbst sperren oder löschen ist nicht möglich
 - Gebäude lassen sich nur löschen, wenn alle zugehörigen Fahrzeuge auf der Wache sind und kein Transport
   dorthin läuft. Fahrzeuge lassen sich nur auf der Wache löschen, die Besatzung bleibt
-- Premiumwährung und „Premium bis“ haben im Spiel noch keine Wirkung
+- Premiumwährung und „Premium bis“ haben im Spiel noch keine Wirkung. Der Stand der Premiumwährung erscheint
+  nur in der Kopfzeile, abschaltbar unter „System“
 
 ### Leseansicht
 
@@ -260,6 +283,151 @@ Organisation und Zustand, Spalte „Verwendet“.
 Maßgeblich ist die Datenbank. Updates ergänzen nur neue Einträge, geänderte Werte bleiben. Was im Editor
 geleert wurde, bleibt leer.
 
+## Texte und Symbole
+
+- **Textbausteine:** Rückmeldungen (Auswahl im Einsatzfenster), Antwortvorlagen für Tickets, Funkmeldungen und
+  die Namen für Patienten, Gefangene und Personal. Ein Eintrag je Zeile, Antwortvorlagen werden durch eine
+  Zeile `---` getrennt. Die Funkmeldungen zur Eskalation und Nachforderung brauchen `{lage}` bzw. `{kräfte}`
+  in jedem Eintrag
+- **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei und THW. Platzhalter
+  `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}` (Pflicht), `{nr:2}` füllt auf zwei Stellen auf. Gilt nur
+  für neu gekaufte Fahrzeuge
+- **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter
+  „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
+
+## Wirtschaft
+
+Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung und Einsatzaufkommen. Faktoren
+stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
+
+Vor dem Ändern lohnt der Blick darunter:
+
+- „Einnahmen nach Spielerstufe“ (7 Tage): Einsteiger bis 2 Gebäude, Fortgeschrittene 3 bis 9, Erfahrene ab 10,
+  mit Credits je aktiver Stunde
+- „Einsatzvorlagen der letzten 30 Tage“: erzeugt, erledigt, verfallen, bearbeitet. Viele verfallene Einsätze
+  deuten auf zu hohe Anforderungen oder zu niedrige Vergütung. Geändert wird das unter „Inhalte“
+
+## Events
+
+Ein Event beginnt und endet von selbst. Möglich sind Zuschlag auf die Vergütung, Rabatt auf Gebäude und
+Fahrzeuge, mehr Einsätze, bevorzugte Vorlagen, ein Gebiet, ein Muster in der Kopfzeile und eine Belohnung.
+Laufen mehrere, zählen Zuschläge und Einsatzraten zusammen, beim Rabatt gilt der höchste.
+
+### Beispiel: Winter-Event anlegen
+
+1. „Events“, „Neues Event“
+2. Name „Winterwochen“, Beginn und Ende, Muster „Winter“, Beschreibung für die Spieler
+3. Bonus: zum Beispiel 25 % mehr Vergütung, 20 % mehr Einsätze
+4. „Bevorzugte Einsätze“: Gruppe „Saison: Winter“, „Alle wählen“. „So viel häufiger als sonst“ bleibt auf 5
+5. Belohnung: zum Beispiel 30 erfolgreiche Einsätze, 20.000 Credits
+6. Gebiet weglassen (gilt überall), „Event speichern“
+
+Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die Belohnung über „Events“ ab, bis
+7 Tage nach dem Ende. Löschen beendet ein laufendes Event sofort, offene Belohnungen verfallen.
+
+## Moderation
+
+Reiter „Meldungen“ (älteste zuerst) und „Wortfilter“.
+
+### Meldung bearbeiten
+
+1. Fall ansehen: gemeldete Nachricht mit je fünf Nachrichten davor und danach bzw. gemeldetes Profil mit
+   Begründung, dazu bisherige Verwarnungen und laufende Stummschaltung oder Sperre
+2. Bei Bedarf „Nachricht löschen“ ankreuzen
+3. Maßnahme wählen: keine, Verwarnen, Stummschalten oder Sperren
+4. Außer bei „Keine Maßnahme“ eine Begründung eingeben, der Spieler sieht sie. Bei Stummschalten und Sperren
+   ein Ende wählen, höchstens 30 Tage
+5. „Meldung erledigen“ bzw. „Maßnahme verhängen“
+
+Längere oder dauerhafte Sperren setzt man in der Spielerakte (Recht „Sperren“). Eine bestehende längere Frist
+wird nicht verkürzt. Der Rangschutz gilt.
+
+### Wortfilter
+
+Ein Eintrag je Wort, `*` am Anfang oder Ende trifft auch Wortteile (`idiot*`). In Chat und Rückmeldungen werden
+Treffer zu Sternen, Namen und Beschreibungen mit Treffer werden abgewiesen. Vorhandene Texte bleiben. Die
+Liste ist nach der Installation leer.
+
+## Kommunikation
+
+| Reiter | Wirkung |
+|---|---|
+| Ankündigungen | Leiste im Spiel von Beginn bis Ende, „Info“ oder „Warnung“, für alle, einen Verbund oder eine Spielerstufe |
+| Neuigkeiten | Artikel unter „Hilfe“, als Entwurf speichern oder veröffentlichen |
+| Nachrichten | ins Postfach: alle, ein Verbund, eine Spielerstufe oder einzelne Namen (einer je Zeile) |
+
+Nachrichten lassen sich nicht zurückholen.
+
+## Tickets
+
+Liste mit Filter nach Status, „Nur meine“ und Suche. Im Ticket: antworten, „Antwortvorlage einfügen“, Status
+(offen, in Arbeit, erledigt) und Zuständige setzen. „Interne Notiz“ sieht nur das Team. Spieler sehen als
+Absender „Team“. Eine Antwort ändert den Status nicht, eine Rückfrage des Spielers öffnet ein erledigtes
+Ticket wieder.
+
+## Sicherheit
+
+| Reiter | Inhalt |
+|---|---|
+| Auffälligkeiten | sehr schnelle oder gleichförmige Alarmierung, Serien, Dauerbetrieb, gleiche Adresse im Verbund, Spendenflüsse |
+| Adressen | IP-Adressen mit mehreren Konten oder vielen Fehlversuchen, „Sperren …“ übernimmt die Adresse |
+| Anmeldungen | Protokoll mit Suche nach Name oder IP-Adresse, „Ältere laden“ |
+| Sperrliste | gesperrte Adressen und Netze anlegen und aufheben |
+
+- Auffälligkeiten sind Hinweise. Es passiert nichts von selbst; vor einer Maßnahme die Spielerakte ansehen
+- Eine IP-Sperre trifft oft mehrere Menschen (Haushalt, Schule, Mobilfunk). Besser befristen
+- Gesperrte Adressen können weder spielen noch sich registrieren, Teammitglieder sind ausgenommen. Die eigene
+  Adresse lässt sich nicht sperren
+- Abgelaufene Sperren bleiben in der Liste. Erneutes Sperren derselben Adresse ersetzt sie
+
+## System
+
+### Wartung ankündigen
+
+1. „System“, Kasten „Wartungsmodus“, bei „Beginn planen“ Datum und Uhrzeit wählen (höchstens 30 Tage voraus),
+   „Planen“
+2. Spieler sehen „Wartung ab … Uhr“, in der letzten Stunde mit Countdown
+3. Zum Zeitpunkt schaltet sich der Wartungsmodus ein. Teammitglieder können weiterspielen und prüfen
+4. Danach „Wartung beenden“
+
+„Sofort einschalten“ geht ohne Ankündigung, „Planung aufheben“ nimmt den Termin zurück.
+
+### Warteschlange
+
+Offene, überfällige und fehlerhafte Aufgaben je Art. „Hängende Aufgaben neu starten“ setzt sie sofort wieder
+an.
+
+### Backups und Straßendaten
+
+„Backup jetzt erstellen“ legt zusätzlich zum täglichen Backup eines an. „Straßendaten neu importieren“ (Owner,
+Bestätigung `STRASSENDATEN`) lädt die OSM-Daten neu. Während der Berechnung sind Spiel und Admin-Bereich nicht
+erreichbar, für ganz Deutschland etwa 30 bis 90 Minuten. Der Stand der Aufgabe steht auf der Seite.
+Einrichtung und Fehlersuche:
+[INSTALL.md](../INSTALL.md#aufträge-aus-dem-admin-bereich).
+
+### Backup wiederherstellen
+
+Nur der Owner. Alles seit dem Backup geht verloren.
+
+1. Spieler vorwarnen (Ankündigung oder Wartung)
+2. Beim gewünschten Backup „Wiederherstellen“, zur Bestätigung den Dateinamen eintippen
+3. Der Server sichert zuerst den aktuellen Stand, spielt das Backup ein und startet das Spiel neu. Alle müssen
+   sich neu anmelden
+4. Nach der Anmeldung den Stand prüfen. Ein zuvor eingeschalteter Wartungsmodus richtet sich nach dem Backup
+
+### Spieleinstellungen
+
+Registrierung, Startguthaben, kostenlose erste Wachen, höchste Spielgeschwindigkeit, Einsatzradius und
+-dauer, Grenzen für Verbünde und Großlagen, Kartengrenzen (Bauen und Einsätze) und Schalter für Chat,
+Verbundsgebäude, Großlagen, Tickets und Premium-Anzeige.
+
+## Bekannte Grenzen
+
+- Neue Meldungen und Tickets werden nicht live gemeldet; die Seiten fragen alle 15 bzw. 20 Sekunden nach
+- Bestehende Live-Verbindungen einer gesperrten IP-Adresse bleiben bis zum nächsten Verbindungsaufbau
+- Nach einer Wiederherstellung fehlt der Audit-Eintrag dazu, weil auch das Audit-Log zurückspringt
+- Anmeldungen zeigen IP-Adresse und Browser, keinen Ort
+
 ## Audit-Log
 
 Jede Änderung im Admin-Bereich: Zeit, Teammitglied, Aktion, Ziel, Begründung, vorher und nachher, IP-Adresse.
@@ -271,11 +439,12 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 
 ### Anmeldeprotokoll
 
-- Erfasst: Registrierung, Anmeldung, fehlgeschlagene Anmeldung bei vorhandenem Konto, Bestätigung des zweiten
-  Faktors, jeweils mit IP-Adresse, Browserkennung und Zeit
+- Erfasst: Registrierung, Anmeldung, fehlgeschlagene Anmeldung (bei unbekanntem Namen ohne Konto),
+  Bestätigung des zweiten Faktors, jeweils mit IP-Adresse, Browserkennung und Zeit
 - Löschung nach 90 Tagen
 - Sichtbar mit Recht „Spieler ansehen“ (letzte 30 Einträge), dazu Konten mit gleicher IP-Adresse als Hinweis
-  auf Mehrfachkonten. Gleiche IP allein ist kein Beweis (Haushalt, Mobilfunk)
+  auf Mehrfachkonten; mit dem Recht „Auffälligkeiten“ außerdem unter „Sicherheit“. Gleiche IP allein ist kein
+  Beweis (Haushalt, Mobilfunk)
 
 ### Konto löschen
 

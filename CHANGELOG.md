@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.7.0
+
+Phase 6, Teil 2: Verwaltung. Stand 2026-12-23.
+
+### Für Spieler
+
+- Events mit Zuschlag, Rabatt, mehr Einsätzen, eigenem Muster in der Kopfzeile und abholbarer Belohnung; dazu
+  20 saisonale Einsatzvorlagen, die nur während eines passenden Events vorkommen
+- „Hilfe“ mit Neuigkeiten und Tickets an das Team
+- Ankündigungen des Teams und Wartungshinweis mit Countdown
+- Funkrufnamen neuer Fahrzeuge nach dem Schema des Bundeslands, in den Einstellungen wählbar (Klick auf den
+  eigenen Namen). Vorhandene Fahrzeuge behalten ihren Namen
+- Spieler lassen sich aus der Mitgliederliste des Verbunds melden
+- Wortfilter in Chat, Rückmeldungen und Namen (nach der Installation leer)
+
+### Für das Team
+
+- Neue Seiten: Texte und Symbole, Wirtschaft, Events, Moderation, Kommunikation, Tickets, Sicherheit, System
+- Gemeldete Nachrichten und Profile bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren
+- Preise, Vergütung und Spieleinstellungen ohne Neustart ändern, Funktionen abschalten, Kartengrenzen setzen
+- Eigene Symbole für Gebäude und Fahrzeuge, pflegbare Textbausteine und Funkrufnamen
+- Auffälligkeiten (schnelle oder gleichförmige Alarmierung, Dauerbetrieb, Mehrfachkonten, Spendenflüsse) und
+  IP-Sperren
+- Wartung planen, hängende Aufgaben neu starten, Backups anstoßen und wiederherstellen
+- Neue Rechte je Rolle: Moderatoren bearbeiten Meldungen, Support bearbeitet Tickets; die Seite „System“ hat
+  zunächst nur der Owner
+
+### Für Betreiber
+
+- Die Datenbankmigration V8 läuft automatisch
+- Neuer Dienst `leitstelle-live-task` für Backup, Wiederherstellung und Neuimport aus dem Admin-Bereich; das
+  Spiel selbst bekommt keine Systemrechte. Details in [INSTALL.md](INSTALL.md#aufträge-aus-dem-admin-bereich)
+- Die Schnittstelle ändert sich: `limits` und `majorTemplates` im Snapshot liegen jetzt unter
+  `world`
+- Die Grenzen der Bundesländer werden mitgeliefert, die Einsatzvorlagen und Funkrufnamen beim Start ergänzt
+
+### Noch offen
+
+- Meldebilder als pflegbare Textbausteine (folgen mit der Notrufabfrage)
+- Keine Ortsbestimmung zu Admin-Anmeldungen. Auffälligkeiten sind Hinweise, es gibt keine automatischen Strafen
+- Meldungen und Tickets erscheinen im Admin-Bereich erst beim nächsten Nachfragen (15 bzw. 20 s)
+- Eine IP-Sperre trennt bestehende Live-Verbindungen nicht sofort
+- Nach einer Wiederherstellung aus dem Admin-Bereich fehlt der zugehörige Audit-Eintrag
+
 ## 0.6.0
 
 Phase 6, Teil 1: Admin-Bereich. Stand 2026-12-23.

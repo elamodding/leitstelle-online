@@ -138,6 +138,8 @@ class SystemTest extends AdminFixtures {
         ok(admin.post(path, Map.of("network", "203.0.113.0/24", "reason", "Angriffe")));
         ok(admin.post(path, Map.of("network", "2001:DB8::/48", "reason", "Angriffe")));
         assertThat(admin.post(path, Map.of("network", "203.0.113.0/24", "reason", "doppelt")).status()).isEqualTo(409);
+        db.sql("UPDATE ip_blocks SET until_at = now() - interval '1 day' WHERE network = '203.0.113.0/24'").update();
+        ok(admin.post(path, Map.of("network", "203.0.113.0/24", "reason", "erneut")));
         ok(player.get("/api/v1/me"));
 
         // Die eigene Adresse lässt sich nur an der Oberfläche vorbei sperren.
@@ -146,9 +148,10 @@ class SystemTest extends AdminFixtures {
         long own = blocks.stream().filter(b -> b.get("network").asText().equals("127.0.0.1")).findFirst().orElseThrow()
                 .get("id").asLong();
         // Der Zwischenspeicher gilt höchstens fünf Sekunden.
-        eventually().until(() -> player.get("/api/v1/me").status() == 403);
+        eventually().until(() -> player.get("/api/v1/me").status() == 401);
         assertThat(login(player).status()).isEqualTo(403);
         assertThat(new Client().register().status()).isEqualTo(403);
+        assertThat(new Client().get("/api/v1/state").body().get("message").asText()).isEqualTo("Bitte melde dich an.");
         ok(login(admin));
 
         db.sql("DELETE FROM ip_blocks WHERE id = :id").param("id", own).update();

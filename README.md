@@ -4,13 +4,13 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 6, Teil 1 (Version 0.6.0)
+## Stand: Phase 6 abgeschlossen (Version 0.7.0)
 
 ### Was geht
 
 - Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), Abmeldung
-- Karte auf Deutschland begrenzt, Ortssuche, Ebenen für Wachen, Krankenhäuser, Einsätze und Fahrzeuge,
-  Vollbild
+- Karte auf Deutschland begrenzt (Grenzen zum Bauen und für Einsätze einstellbar), Ortssuche, Ebenen für
+  Wachen, Krankenhäuser, Einsätze und Fahrzeuge, Vollbild
 - Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei, Krankenhaus,
   Feuerwehrschule, Rettungsdienstschule und Polizeischule bauen (nur in Deutschland, nahe einer befahrbaren
   Straße)
@@ -18,7 +18,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   (Schulen)
 - 19 Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
   GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen) kaufen,
-  Funkrufnamen ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
+  Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
 - Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst
   nehmen (Status 6 bei „außer Dienst“, zu kleiner Besatzung oder fehlender Pflichtausbildung)
 - Zwölf Lehrgänge in drei Schulen, Dauer in Echtzeit
@@ -29,7 +29,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
 - Einsätze aus 60 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
-  Eskalationen und Nachforderungen
+  Eskalationen und Nachforderungen; 20 saisonale Vorlagen während passender Events
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
   die Zelle, Übergabe
 - Einsatzliste mit Status- und Personenfiltern, Sortierung und Suche
@@ -42,18 +42,19 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
 - Admin-Bereich unter `/admin` mit Rollenrechten und zweitem Faktor: Dashboard, Live-Leitstand,
-  Spieler- und Verbundsverwaltung, Massenaktionen, Inhalts-Editor, Audit-Log
+  Spieler- und Verbundsverwaltung, Massenaktionen, Inhalts-Editor, Texte und Symbole, Wirtschaft, Events,
+  Moderation mit Wortfilter, Kommunikation, Tickets, Sicherheit, System, Audit-Log
   ([Handbuch](docs/ADMIN-HANDBUCH.md))
-- Admin-Einsätze und Events, Hinweise des Teams, Postfach
-- Wartungsmodus, Backups, Installer mit Update und Rollback für Debian 12
+- Admin-Einsätze, Events mit Belohnung, Ankündigungen, Neuigkeiten, Tickets, Postfach, Spieler melden
+- Wartungsmodus mit Ankündigung, Backups und Wiederherstellung (auch aus dem Admin-Bereich), Installer mit
+  Update und Rollback für Debian 12
 
 ### Was bewusst noch fehlt
 
 - E-Mail-Bestätigung, Passwort-Reset durch Spieler (ein neues Passwort setzt das Team oder
   `leitstelle-live reset-password`), zweiter Faktor für Spielerkonten
-- Admin-Seiten Wirtschaft, Events, Moderation (auch gemeldete Chatnachrichten), Kommunikation, Tickets und
-  System (folgen in 0.7.0; Spieleinstellungen bis dahin nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
-- Symbol-Upload, regionale Funkrufnamen-Schemata, Textbausteine, Verwarnungen, Anti-Cheat
+- Notrufabfrage samt Meldebildern als Textbausteinen
+- Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
 - Laufende Kosten für Personal (in der Spezifikation optional)
 - Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
   wirkt aber noch nicht)
@@ -71,7 +72,7 @@ Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION
 | `backend/routing` | Routing-Dienst (GraphHopper) und OSM-Import |
 | `frontend` | Vue 3, TypeScript, Vite, Leaflet |
 | `installer` | `install.sh`, Vorlagen (Nginx, systemd, Cron), Befehl `leitstelle-live` |
-| `seed` | Startdaten als JSON mit Schemata, Landesgrenze, Spieleinstellungen |
+| `seed` | Startdaten als JSON mit Schemata, Landes- und Bundesländergrenzen, Spieleinstellungen |
 | `assets/branding` | Logo und Favicon |
 | `docs` | Spezifikation, [Architektur](docs/architektur.md), [API](docs/api.md), [WebSocket](docs/websocket.md), [Admin-Handbuch](docs/ADMIN-HANDBUCH.md) |
 | `.github/workflows` | CI und Release |
@@ -167,5 +168,6 @@ Die Version steht in der Datei `VERSION`. Ergebnis: `dist/leitstelle-live-instal
 - Karten-, Straßen- und Adressdaten: © OpenStreetMap-Mitwirkende, ODbL
   (https://www.openstreetmap.org/copyright)
 - Landesgrenze (`seed/geo/germany.geojson`): aus geo-maps, Datenquelle OpenStreetMap, ODbL
+- Grenzen der Bundesländer (`seed/geo/states.geojson`, vereinfacht): Natural Earth, gemeinfrei
 - Schriften Exo 2 und Inter: SIL Open Font License (OFL), lokal ausgeliefert
 - GraphHopper: Apache License 2.0

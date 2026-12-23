@@ -21,7 +21,7 @@ export const LOGIN_LABEL: Record<LoginKind, string> = {
 /** Zeitgesteuerte Aufgaben des Servers. */
 export const JOB_LABEL: Record<string, string> = {
   'mission.generate': 'Neue Einsätze erzeugen', 'mission.expire': 'Einsätze verfallen lassen', 'mission.finish': 'Einsätze abschließen',
-  'mission.escalate': 'Einsätze eskalieren', 'mission.reinforce': 'Großlagen verstärken', 'vehicle.arrive': 'Fahrzeuge treffen ein',
+  'mission.escalate': 'Einsätze eskalieren', 'mission.reinforce': 'Kräfte nachfordern', 'vehicle.arrive': 'Fahrzeuge treffen ein',
   'vehicle.return': 'Fahrzeuge kehren zurück', 'person.treated': 'Behandlung abschließen', 'person.handover': 'Übergabe am Zielort',
   'person.leave': 'Belegte Plätze freigeben', 'course.finish': 'Lehrgänge abschließen', 'deployment.start': 'Admin-Einsätze starten',
   'deployment.item': 'Admin-Einsätze verteilen', 'admin.bulk': 'Massenaktionen und Nachrichten', 'world.refresh': 'Events und Ankündigungen umschalten',

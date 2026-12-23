@@ -40,7 +40,7 @@ async function save() {
     </label>
     <p class="muted">Platzhalter: <code>{ort}</code> Ort der Wache, <code>{wache}</code> Nummer der Wache, <code>{kennung}</code> Funkkennung des Typs, <code>{typ}</code> Kurzname, <code>{nr}</code> laufende Nummer. <code>{nr:2}</code> füllt auf zwei Stellen auf. Änderungen gelten für neue Fahrzeuge.</p>
     <label v-for="(label, org) in ORG_LABEL" :key="org" class="field">{{ label }}
-      <input class="input" :value="patterns[org]" maxlength="100" required @input="draft = { ...draft, [org]: ($event.target as HTMLInputElement).value }" />
+      <input class="input" :value="patterns[org]" maxlength="80" required @input="draft = { ...draft, [org]: ($event.target as HTMLInputElement).value }" />
       <small>Beispiel: {{ example(patterns[org] ?? '') }}</small>
     </label>
     <div class="actions">

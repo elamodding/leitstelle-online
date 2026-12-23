@@ -128,8 +128,7 @@ public class SystemController {
 
     @PostMapping("/backup")
     void backup(@AuthenticationPrincipal SessionUser admin) {
-        tasks.backup();
-        log(admin, "Backup angefordert", "backup", null);
+        order(admin, "Backup angefordert", "backup", null, tasks::backup);
     }
 
     /** Ersetzt den Spielstand. Das darf nur der Owner. */
@@ -139,19 +138,21 @@ public class SystemController {
         if (!body.name.equals(body.confirm)) {
             throw ApiException.badRequest("Gib zur Bestätigung den Namen des Backups ein.");
         }
-        tasks.restore(body.name);
-        log(admin, "Wiederherstellung angefordert", "restore", body.name);
+        order(admin, "Wiederherstellung angefordert", "restore", body.name, () -> tasks.restore(body.name));
     }
 
     /** Lädt die Straßendaten neu und berechnet das Straßennetz. Das darf nur der Owner. */
     @PostMapping("/routing")
     @Requires
     void routing(@AuthenticationPrincipal SessionUser admin) {
-        tasks.routing();
-        log(admin, "Neuimport der Straßendaten angefordert", "routing", null);
+        order(admin, "Neuimport der Straßendaten angefordert", "routing", null, tasks::routing);
     }
 
-    private void log(SessionUser admin, String action, String id, String name) {
-        tx.executeWithoutResult(status -> audit.log(admin, action, new Target("system", id, name), null));
+    /** Ohne Eintrag im Audit-Log kein Auftrag, und ohne Auftrag kein Eintrag. */
+    private void order(SessionUser admin, String action, String id, String name, Runnable task) {
+        tx.executeWithoutResult(status -> {
+            audit.log(admin, action, new Target("system", id, name), null);
+            task.run();
+        });
     }
 }

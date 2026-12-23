@@ -1,6 +1,6 @@
 # WebSocket-Ereignisse
 
-Stand: Version 0.6.0.
+Stand: Version 0.7.0.
 
 ## Verbindung
 
@@ -12,14 +12,17 @@ Stand: Version 0.6.0.
   über die [REST-API](api.md).
 - Der Server prüft offene Verbindungen alle 10 Sekunden und trennt sie mit Code 1008 (Policy Violation),
   wenn das Konto gesperrt ist oder nicht mehr existiert oder Passwort bzw. Rolle seit der Anmeldung geändert
-  wurden.
+  wurden. Eine Sperre durch die Moderation zählt dazu.
+- Von einer [gesperrten IP-Adresse](api.md#sicherheit) wird der Aufbau von `/ws` mit 401 abgewiesen
+  (Teammitglieder ausgenommen). Bestehende Verbindungen bleiben bis zum nächsten Verbindungsaufbau offen; die
+  REST-Aufrufe dieses Anschlusses antworten nach wenigen Sekunden mit 401.
 
 ## Kanäle
 
 | Ziel | Inhalt |
 |---|---|
 | `/user/queue/state` | eigene Änderungen und die des Verbunds |
-| `/topic/global` | Meldungen an alle (`maintenance`, `catalog.changed`) |
+| `/topic/global` | Meldungen an alle (`maintenance`, `catalog.changed`, `world.changed`) |
 | `/topic/admin` | [Lage für den Live-Leitstand](#topicadmin), nur Team |
 
 ## Umschlag
@@ -59,8 +62,15 @@ dann aktuellen Datensatz.
 | `state.reset` | persönlich | `{}`; Snapshot neu laden (Gebäude verlegt oder gelöscht, Fahrzeug gelöscht) |
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
 | `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
+| `events.updated` | persönlich | eigene [Events](api.md#events) (wie `world.events`), nach einem gezählten Einsatz und nach dem Abholen der Belohnung |
+| `ticket.updated` | persönlich | `{ "id": 8, "unread": 1 }`; Ticket `id` neu, beantwortet, geändert oder gelesen, `unread` = Tickets mit ungelesener Antwort |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
+| `world.changed` | `/topic/global` | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |
+
+`world.changed` folgt auf geänderte Spieleinstellungen, Textlisten, Ankündigungen, Neuigkeiten, Events und
+Wartungspläne, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom
+Spieler ab (Zielgruppen), deshalb ist `data` leer. Interne Notizen an Tickets lösen kein `ticket.updated` aus.
 
 `mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und
 Rückmeldung, außerdem auf Versorgung, Transport und Übergabe von Patienten und Gefangenen (`persons` im

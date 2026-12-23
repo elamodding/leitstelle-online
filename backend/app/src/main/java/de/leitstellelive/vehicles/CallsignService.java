@@ -83,9 +83,10 @@ public class CallsignService {
     String suggest(long userId, LatLon station, VehicleType type, String place, long stationNumber, long number) {
         String chosen = db.sql("SELECT coalesce(settings_json ->> 'callsignScheme', '') FROM users WHERE id = :id")
                 .param("id", userId).query(String.class).single();
-        String key = chosen.isEmpty() ? states.at(station).orElse("") : chosen;
-        String pattern = db.sql("SELECT patterns_json ->> :org FROM callsign_schemes WHERE key = :key")
-                .param("org", type.org()).param("key", key).query(String.class).optional().orElse(DEFAULT);
+        // Ein unbekanntes Schema gilt wie keines: Dann entscheidet die Lage der Wache.
+        String pattern = db.sql("SELECT patterns_json ->> :org FROM callsign_schemes WHERE key IN (:chosen, :state) "
+                        + "ORDER BY key = :chosen DESC LIMIT 1")
+                .param("org", type.org()).param("chosen", chosen).param("state", states.at(station).orElse("")).query(String.class).optional().orElse(DEFAULT);
         String result = fill(pattern, Map.of("ort", place, "typ", type.shortName(), "kennung", type.radioCode(),
                 "wache", Long.toString(stationNumber), "nr", Long.toString(number)));
         // Nur der Ortsname kann sehr lang sein, die Nummern am Ende müssen bleiben.

@@ -76,6 +76,8 @@ public class IpBlocks extends OncePerRequestFilter {
         if (parse(network).matches(own)) {
             throw ApiException.conflict("Darin liegt deine eigene Adresse.");
         }
+        // Eine abgelaufene Sperre steht noch in der Liste und macht der neuen Platz.
+        db.sql("DELETE FROM ip_blocks WHERE network = :network AND until_at <= now()").param("network", network).update();
         try {
             return db.sql("INSERT INTO ip_blocks (network, reason, until_at, created_by) "
                             + "VALUES (:network, :reason, :until, :by) RETURNING id")
@@ -125,11 +127,13 @@ public class IpBlocks extends OncePerRequestFilter {
             throws ServletException, IOException {
         String path = request.getRequestURI();
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean staff = auth != null && auth.getPrincipal() instanceof SessionUser user && user.role().isStaff();
-        boolean open = path.startsWith("/internal/") || path.equals("/api/health") || path.equals("/api/v1/config")
-                || path.equals("/api/v1/auth/login") || path.equals("/api/v1/auth/logout");
-        if (!staff && !open && isBlocked(request.getRemoteAddr())) {
-            SecurityConfig.message(response, 403, MESSAGE);
+        // Ohne Sitzung bleibt der Weg zur Anmeldung offen, sonst käme auch das Team nicht hinein. Spieler weist sie ab.
+        boolean player = auth != null && auth.getPrincipal() instanceof SessionUser user && !user.role().isStaff()
+                && !path.equals("/api/v1/auth/login") && !path.equals("/api/v1/auth/logout");
+        boolean register = path.equals("/api/v1/auth/register");
+        if ((player || register) && isBlocked(request.getRemoteAddr())) {
+            // 401 führt eine laufende Sitzung zur Anmeldung, dort steht der Grund.
+            SecurityConfig.message(response, register ? 403 : 401, MESSAGE);
             return;
         }
         chain.doFilter(request, response);
