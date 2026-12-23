@@ -427,11 +427,16 @@ public class BuildingService {
                 .query(this::map).list();
     }
 
-    /** Gebäude des Spielers und seines Verbunds. */
-    public List<Building> usableBy(long userId) {
+    /** Gebäude des Spielers und seines Verbunds, auch im Bau. */
+    public List<Building> visibleTo(long userId) {
         return db.sql(SELECT + "WHERE b.user_id = :user OR b.alliance_id = (SELECT m.alliance_id "
                         + "FROM alliance_members m WHERE m.user_id = :user) ORDER BY b.id").param("user", userId)
                 .query(this::map).list();
+    }
+
+    /** Davon die fertigen: Nur sie zählen für Einsätze, Transporte und Lehrgänge. */
+    public List<Building> usableBy(long userId) {
+        return visibleTo(userId).stream().filter(b -> !b.unfinished()).toList();
     }
 
     public List<Building> ofAlliance(long allianceId) {

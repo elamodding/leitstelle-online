@@ -15,6 +15,15 @@ CREATE UNIQUE INDEX constructions_ux ON constructions (building_id, kind, coales
 
 -- Wofür der Verbund gezahlt hat, damit ein früher Abriss alles erstatten kann.
 ALTER TABLE alliance_transactions ADD COLUMN building_id bigint;
+UPDATE alliance_transactions t SET building_id = b.id FROM buildings b
+WHERE b.alliance_id = t.alliance_id AND t.reason = 'Bau: ' || b.name
+    AND abs(extract(epoch FROM t.created_at - b.created_at)) < 5;
+-- Erstattet werden nur Fahrzeuge, die in diesem Gebäude gekauft wurden. Ältere gelten als dort gekauft, wo sie stehen.
+ALTER TABLE vehicles ADD COLUMN bought_in bigint;
+UPDATE vehicles SET bought_in = building_id;
+-- Gebäude, mit dem jemand als Grundpersonal kam. Sonst ließe sich Personal mit Bau und Abriss kostenlos gewinnen.
+ALTER TABLE personnel ADD COLUMN starter_of bigint;
+CREATE INDEX personnel_starter_ix ON personnel (starter_of) WHERE starter_of IS NOT NULL;
 CREATE INDEX transactions_building_ix ON transactions (ref_id) WHERE ref_type IN ('building', 'vehicle-order', 'vehicle');
 CREATE INDEX alliance_transactions_building_ix ON alliance_transactions (building_id) WHERE building_id IS NOT NULL;
 

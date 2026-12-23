@@ -310,15 +310,15 @@ public class ConstructionService implements JobHandler {
         return new Demolition(0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
     }
 
-    /** Fahrzeuge zählen nur, wenn sie noch hier stehen und erst nach Baubeginn gekauft wurden. */
+    /** Fahrzeuge zählen nur, wenn sie hier gekauft wurden und noch hier stehen. */
     private long paid(Building building, Instant built) {
         return db.sql(building.allianceId() != null
                         ? "SELECT coalesce(-sum(amount), 0)::bigint FROM alliance_transactions WHERE building_id = :id"
                         : """
                         SELECT coalesce(-sum(t.amount), 0)::bigint FROM transactions t WHERE t.user_id = :user
                             AND (t.ref_type IN ('building', 'vehicle-order') AND t.ref_id = :id
-                                OR t.ref_type = 'vehicle' AND t.created_at >= :built
-                                    AND t.ref_id IN (SELECT v.id FROM vehicles v WHERE v.building_id = :id))""")
+                                OR t.ref_type = 'vehicle' AND t.created_at >= :built AND t.ref_id IN (
+                                    SELECT v.id FROM vehicles v WHERE v.building_id = :id AND v.bought_in = :id))""")
                 .param("id", building.id()).param("user", building.userId()).param("built", Sql.ts(built))
                 .query(Long.class).single();
     }
@@ -327,7 +327,16 @@ public class ConstructionService implements JobHandler {
     @Transactional(propagation = Propagation.MANDATORY)
     public void demolish(Building building, long acceptedFee, Account account) {
         buildings.requireIdle(building.id());
+        if (!building.courses().isEmpty()) {
+            throw ApiException.conflict("Hier läuft noch ein Lehrgang. Warte, bis er vorbei ist.");
+        }
         Demolition result = demolition(building);
+        if (result.freeUntil().isAfter(Sql.now()) && db.sql("SELECT EXISTS (SELECT 1 FROM personnel "
+                + "WHERE starter_of = :id AND building_id <> :id)").param("id", building.id())
+                .query(Boolean.class).single()) {
+            throw ApiException.conflict("Grundpersonal dieser Wache arbeitet inzwischen woanders. Hole es zurück, "
+                    + "sonst gibt es keine volle Erstattung.");
+        }
         if (result.fee() > acceptedFee) {
             throw ApiException.conflict("Der Abriss kostet jetzt " + result.fee() + " Credits. Bitte bestätige ihn neu.");
         }

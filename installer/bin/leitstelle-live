@@ -167,12 +167,14 @@ cmd_reset() { # [TEIL,TEIL... --yes]
   fi
   valid_reset_parts "$parts" || die "Unbekannte Auswahl: $parts"
   cmd_backup
+  # Auch bei Fehlern und Strg+C läuft das Spiel danach wieder.
+  trap 'systemctl start leitstelle-live' EXIT
   systemctl stop leitstelle-live
-  if ! run_app --hard-reset "--parts=$parts"; then
-    systemctl start leitstelle-live
+  # Die Abmeldung kommt zuerst: Scheitert sie, ist noch nichts gelöscht.
+  if ! clear_sessions || ! run_app --hard-reset "--parts=$parts"; then
     die "Der Hard-Reset ist fehlgeschlagen. Der bisherige Spielstand ist unverändert."
   fi
-  clear_sessions
+  trap - EXIT
   systemctl start leitstelle-live
   echo "Hard-Reset abgeschlossen. Der alte Stand liegt als Backup in $BACKUPS."
   [[ ,$parts, != *,team,* ]] || echo "Lege jetzt ein neues Admin-Konto an: leitstelle-live create-admin"

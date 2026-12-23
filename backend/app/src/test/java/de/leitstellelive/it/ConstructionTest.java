@@ -78,6 +78,7 @@ class ConstructionTest extends AllianceFixtures {
         assertThat(built.body().get("personnelCapacity").asInt()).isZero();
         assertThat(built.body().at("/constructions/0/vehicle").asText()).isEqualTo("mlf");
         assertThat(value("SELECT count(*) FROM vehicles WHERE user_id = :id", player.id, Long.class)).isZero();
+        assertThat(state(player, station).at("/constructions/0/kind").asText()).as("nach dem Neuladen").isEqualTo("BUILDING");
         assertThat(credits(player)).isEqualTo(150_000 - 50_000 - 8_500);
         assertThat(player.buy(station, "tsf").status()).isEqualTo(409);
         assertThat(raise(player, station).status()).isEqualTo(409);
@@ -168,6 +169,39 @@ class ConstructionTest extends AllianceFixtures {
         assertThat(state(player, station).isMissingNode()).isTrue();
         assertThat(value("SELECT count(*) FROM vehicles WHERE building_id = :id", station, Long.class)).isZero();
         assertThat(demolish(player, station, 0).status()).isEqualTo(404);
+    }
+
+    @Test
+    void refundIsNoWayToFreeStaffOrBorrowedVehicles() {
+        Client player = rich();
+        long home = finished(player, "feuerwache");
+        ok(raise(player, home));
+        due(home);
+        long second = finished(player, "feuerwache");
+        JsonNode engine = player.buy(second, "lf-20").body();
+        ok(player.send("PUT", "/api/v1/vehicles/" + engine.get("id").asLong() + "/station",
+                Map.of("buildingId", home), true));
+        db.sql("UPDATE vehicles SET status = 2").update();
+        assertThat(demolish(player, second, 0).status()).as("Grundpersonal ist weg").isEqualTo(409);
+        older(second, 25);
+        ok(demolish(player, second, 100_000));
+
+        long third = finished(player, "feuerwache");
+        long price = player.get("/api/v1/buildings/" + third + "/demolition").body().get("refund").asLong();
+        db.sql("UPDATE vehicles SET building_id = :id").param("id", third).update();
+        assertThat(player.get("/api/v1/buildings/" + third + "/demolition").body().get("refund").asLong())
+                .as("woanders gekauft").isEqualTo(price);
+    }
+
+    @Test
+    void runningCourseBlocksDemolition() {
+        Client player = rich();
+        finished(player, "feuerwache");
+        long school = finished(player, "feuerwehrschule");
+        db.sql("INSERT INTO courses (user_id, building_id, training_id, ends_at) SELECT user_id, id, "
+                + "(SELECT min(id) FROM trainings), now() + interval '1 hour' FROM buildings WHERE id = :id")
+                .param("id", school).update();
+        assertThat(demolish(player, school, 0).status()).isEqualTo(409);
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -113,6 +114,10 @@ public class HardReset implements ApplicationRunner {
                 case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "bulk_actions");
             }
         }
+        // Erst am Ende, damit der Eintrag auch bleibt, wenn die Protokolle selbst gelöscht wurden.
+        db.sql("INSERT INTO admin_audit_log (admin_name, action, target_type, reason) VALUES ('System', 'Hard-Reset ausgeführt', "
+                + "'system', :parts)").param("parts", "Gelöscht: " + parts.stream().map(p -> p.label)
+                .collect(Collectors.joining("; "))).update();
         settings.forget();
     }
 

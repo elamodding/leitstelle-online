@@ -21,6 +21,8 @@ Bauzeiten, Ausbaustufen, Abriss, kostenlose KI und Hard-Reset. Stand 2026-12-23.
   Anthropic wird nicht mehr benutzt: Richte die KI mit `leitstelle-live ai` neu ein, bis dahin gelten feste Regeln
 - Hard-Reset: ausgewählte Teile des Spielstands oder wirklich alles löschen, im Admin-Bereich unter „System“ oder mit
   `leitstelle-live reset`. Vorher entsteht ein Backup
+- Wachen, deren Stufe im Admin-Bereich erhöht wurde, behalten ihre Stellplätze, aber nicht die zusätzlichen Zellen.
+  Im Admin-Bereich bearbeitete Gebäudetypen bekommen Bauzeit und Stufen erst, wenn du sie dort einträgst
 - Bauzeiten, Preis fürs Überspringen und Abriss sind unter „Wirtschaft“ einstellbar, Stufen und Anforderungen unter „Inhalte“
 
 ## 0.10.0

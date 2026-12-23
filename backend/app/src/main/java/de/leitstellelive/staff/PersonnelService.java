@@ -108,6 +108,7 @@ public class PersonnelService implements ApplicationRunner {
                 }
             }
         }
+        db.sql("UPDATE personnel SET starter_of = building_id WHERE building_id = :id").param("id", buildingId).update();
         events.publishEvent(new BuildingChanged(building.userId(), buildingId));
     }
 
