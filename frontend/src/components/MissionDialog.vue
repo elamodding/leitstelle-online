@@ -63,6 +63,7 @@ const onSite = computed(() => involved.value.filter((v) => v.status === 4 || v.s
 const enroute = computed(() => involved.value.filter((v) => v.status === 3))
 /** Eigene Fahrzeuge, die nach ihrem jetzigen Einsatz hierher fahren, auch noch auf Transportfahrt. */
 const queued = computed(() => vehicles.value.filter((v) => v.nextMissionId === props.id))
+const queuedOthers = computed(() => mission.value?.queued.filter((v) => !game.isMine(v)) ?? [])
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
 const candidates = computed(() => vehicles.value.filter((v) => availability(v, props.id)))
 const missing = computed(() => missingLines(mission.value?.requirements ?? []))
@@ -185,7 +186,7 @@ async function abortMajor() {
   busy.value = false
 }
 
-async function recall(chosen: Vehicle[]) {
+async function recall(chosen: { id: number }[]) {
   busy.value = true
   await game.attempt(() => api.recall(props.id, chosen.map((v) => v.id)))
   busy.value = false
@@ -288,9 +289,13 @@ function onClick(event: MouseEvent) {
         <MissionVehicles v-if="enroute.length" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Kein Fahrzeug auf Anfahrt.</p>
 
-        <template v-if="queued.length">
+        <template v-if="queued.length || queuedOthers.length">
           <h3>Weiteralarmiert</h3>
-          <MissionVehicles :vehicles="queued" queued :busy="busy" @recall="recall" />
+          <MissionVehicles v-if="queued.length" :vehicles="queued" queued :busy="busy" @recall="recall" />
+          <p v-for="vehicle in queuedOthers" :key="vehicle.id" class="other">
+            {{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }}) · {{ game.memberName(vehicle.userId) }}</span>
+            <button v-if="mission.ownerId === game.me?.id && !mission.major" class="btn btn-small" :disabled="busy" @click="recall([vehicle])">Entlassen</button>
+          </p>
         </template>
 
         <template v-if="game.me">
@@ -329,6 +334,7 @@ function onClick(event: MouseEvent) {
 </template>
 
 <style scoped>
+.other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; }
 .owner { flex: none; margin-top: 6px; }
 .head { min-width: 0; }
 .head h2 { font-size: 20px; text-transform: uppercase; overflow-wrap: anywhere; }

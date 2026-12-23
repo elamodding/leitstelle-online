@@ -237,6 +237,12 @@ public class MissionService {
             Set<Long> left = new TreeSet<>();
             Instant depart = Sql.now();
             for (Trip trip : trips) {
+                // Während der Routenberechnung kann der Folgeeinsatz abbestellt worden sein.
+                if (Objects.equals(trip.vehicle.nextMissionId(), missionId) && !Objects.equals(
+                        vehicles.lock(trip.vehicle.id()).orElseThrow().nextMissionId(), missionId)) {
+                    rejected.add(trip.vehicle.id());
+                    continue;
+                }
                 Instant arrive = depart.plusMillis(trip.route.timeMs());
                 if (!vehicles.tryUpdate(trip.vehicle, 3, missionId, trip.start, trip.route, depart, arrive)) {
                     rejected.add(trip.vehicle.id());
@@ -321,11 +327,15 @@ public class MissionService {
 
     private boolean dropFollowers(long missionId, Predicate<Vehicle> filter) {
         List<Vehicle> followers = vehicles.followersOf(missionId).stream().filter(filter).toList();
+        boolean dropped = false;
         for (Vehicle vehicle : followers) {
-            vehicles.setNextMission(vehicle.id(), null);
-            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+            // Gleichzeitig kann es zu einem anderen Einsatz weiteralarmiert worden sein, das bleibt dann bestehen.
+            if (vehicles.clearNextMission(vehicle.id(), missionId)) {
+                events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+                dropped = true;
+            }
         }
-        return !followers.isEmpty();
+        return dropped;
     }
 
     /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort, aber nicht mit wartendem Patienten (Status 5). */
@@ -575,6 +585,7 @@ public class MissionService {
     private MissionView toCallView(Mission m) {
         EmergencyCalls.Option chosen = m.call().chosen();
         List<Vehicle> assigned = vehicles.ofMission(m.id());
+        List<Vehicle> followers = vehicles.followersOf(m.id());
         LatLon position = EmergencyCalls.knownPosition(m);
         JsonNode requirements = chosen == null ? JsonNodeFactory.instance.arrayNode() : chosen.requirements();
         int duration = chosen == null ? 0 : chosen.durationSeconds();
@@ -583,14 +594,15 @@ public class MissionService {
                 m.call().opening(), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, m.createdAt(), assigned.size(), 0, Map.of(),
                 status(requirements, Map.of(), List.of(), List.of()),
-                status(requirements, Map.of(), withFollowers(m.id(), assigned), List.of()),
+                status(requirements, Map.of(), join(assigned, followers), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
-                assigned.stream().map(Vehicle::id).toList(), EmergencyCalls.view(m));
+                assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m));
     }
 
     private MissionView toFullView(Mission m) {
         List<Vehicle> assigned = vehicles.ofMission(m.id());
+        List<Vehicle> followers = vehicles.followersOf(m.id());
         List<Vehicle> onSite = assigned.stream().filter(Vehicle::atScene).toList();
         List<PersonRepository.Person> people = persons.ofMission(m.id());
         // Ohne Personen kann auch niemand abtransportiert worden sein.
@@ -606,10 +618,10 @@ public class MissionService {
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
                 personnel, status(requirements, needs, onSite, transported),
-                status(requirements, needs, withFollowers(m.id(), assigned), transported),
+                status(requirements, needs, join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
-                m.isUnclear() ? EmergencyCalls.view(m) : null);
+                queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null);
     }
 
     private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,
@@ -620,14 +632,15 @@ public class MissionService {
     }
 
     /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */
-    private List<Vehicle> withFollowers(long missionId, List<Vehicle> assigned) {
-        List<Vehicle> followers = vehicles.followersOf(missionId);
-        if (followers.isEmpty()) {
-            return assigned;
-        }
+    private static List<Vehicle> join(List<Vehicle> assigned, List<Vehicle> followers) {
         List<Vehicle> all = new ArrayList<>(assigned);
         all.addAll(followers);
         return all;
+    }
+
+    private static List<MissionView.Queued> queued(List<Vehicle> followers) {
+        return followers.stream().map(v -> new MissionView.Queued(v.id(), v.userId(), v.typeId(), v.callsign()))
+                .toList();
     }
 
     /** Wer nach einem Transport zum selben Einsatz zurückkehrt, zählt nur einmal. */

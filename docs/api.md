@@ -305,11 +305,13 @@ Einsatz:
                  "state": "TREATING", "treatmentMs": 90000, "remainingMs": 90000,
                  "treatedUntil": "2026-01-10T12:03:00Z", "vehicleId": 14 } ],
   "reports": [ { "id": 4, "author": "Florian_1", "text": "Feuer aus.", "createdAt": "2026-01-10T12:01:00Z" } ],
-  "ownerId": 7, "ownerName": "Florian_1", "allianceId": 2, "major": false, "vehicleIds": [14] }
+  "ownerId": 7, "ownerName": "Florian_1", "allianceId": 2, "major": false, "vehicleIds": [14],
+  "queued": [ { "id": 13, "userId": 7, "typeId": 2, "callsign": "Florian Bremen 1/44-2" } ] }
 ```
 
 `requirements` zählt Fahrzeuge vor Ort (Status 4 und 5) und solche, die von diesem Einsatz aus jemanden
-abtransportiert haben; `withEnroute` zusätzlich die anfahrenden. Brauchen die Personen vor Ort Fahrzeuge, die
+abtransportiert haben; `withEnroute` zusätzlich die anfahrenden und
+die weiteralarmierten aus `queued`. Brauchen die Personen vor Ort Fahrzeuge, die
 die Vorlage nicht nennt (z. B. RTW oder NEF), stehen diese mit in der Liste. Anforderungen an Ausbildungen
 haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser Ausbildung in den Besatzungen. `vehiclesOnSite` zählt Status 4
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die

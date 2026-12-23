@@ -314,6 +314,8 @@ export interface Mission {
   call?: EmergencyCall
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
+  /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
+  queued: { id: number; userId: number; typeId: number; callsign: string }[]
 }
 
 export interface RadioMessage {

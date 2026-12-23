@@ -53,6 +53,34 @@ class SharedMissionTest extends AllianceFixtures {
     }
 
     @Test
+    void ownerSeesAndDismissesFollowUpsOfOthers() {
+        List<Client> a = alliance(2);
+        Client owner = a.get(0);
+        Client helper = a.get(1);
+        long helping = lf(helper);
+        long busy = mission(helper, 600, 100);
+        long mission = shared(owner, THREE_LF, 600, 1000);
+        travelMillis = 100;
+        helper.alarm(busy, helping);
+        awaitStatus(helping, 4);
+
+        assertThat(helper.followUp(mission, helping).body().get("queued")).hasSize(1);
+        JsonNode queued = missionView(owner, mission).get("queued");
+        assertThat(queued.get(0).get("id").asLong()).isEqualTo(helping);
+        assertThat(queued.get(0).get("userId").asLong()).isEqualTo(helper.id);
+
+        ok(owner.post("/api/v1/missions/" + mission + "/recall", Map.of("vehicleIds", List.of(helping))));
+        assertThat(missionView(owner, mission).get("queued")).isEmpty();
+        assertThat(status(helping)).isEqualTo(4);
+
+        // Wer den Verbund verlässt, nimmt auch seine weiteralarmierten Fahrzeuge mit.
+        helper.followUp(mission, helping);
+        ok(leave(helper));
+        assertThat(missionView(owner, mission).get("queued")).isEmpty();
+        assertThat(status(helping)).isEqualTo(4);
+    }
+
+    @Test
     void membersSeeAndAlarmOutsidersGetNotFound() {
         List<Client> a = alliance(2);
         Client owner = a.get(0);

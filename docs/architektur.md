@@ -213,7 +213,8 @@ den vorhandenen) aus. Personen entstehen nur, wenn der Spieler sie versorgen kan
 **Folgeeinsatz:** Weiteralarmierte Fahrzeuge behalten ihren Einsatz, das Ziel danach steht in
 `vehicles.next_mission_id`. Wird das Fahrzeug frei, plant `VehicleService.release` statt der Rückfahrt den Job
 `vehicle.next`, der es über die normale Alarmierung losschickt. Annahme: Die Spezifikation regelt nur die Umleitung
-während der Fahrt, sie bleibt als „Sofort abziehen“ erhalten.
+während der Fahrt, sie bleibt als „Sofort abziehen“ erhalten. Bekannte Grenze: Brauchen zwei Einsätze gegenseitig ihre weiteralarmierten
+Fahrzeuge, warten beide, bis der Spieler eines abzieht oder zurückruft.
 
 **Zusammenspiel:** `MissionService.evaluate` ruft bei Änderungen an den Fahrzeugen vor Ort
 `PersonCare.update` auf. Dieses ordnet jeder wartenden Person ein freies Fahrzeug passender Funktion zu (ein

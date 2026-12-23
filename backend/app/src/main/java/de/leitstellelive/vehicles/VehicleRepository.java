@@ -180,6 +180,12 @@ public class VehicleRepository {
                 .param("mission", missionId).param("id", id).update();
     }
 
+    /** Streicht genau diesen Folgeeinsatz. @return false, wenn das Fahrzeug inzwischen einen anderen oder keinen hat */
+    public boolean clearNextMission(long id, long missionId) {
+        return db.sql("UPDATE vehicles SET next_mission_id = NULL WHERE id = :id AND next_mission_id = :mission")
+                .param("id", id).param("mission", missionId).update() == 1;
+    }
+
     /** Fahrzeuge, die nach ihrem jetzigen Einsatz zu diesem fahren. */
     public List<Vehicle> followersOf(long missionId) {
         return db.sql(SELECT + "WHERE next_mission_id = :mission ORDER BY id").param("mission", missionId)

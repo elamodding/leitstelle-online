@@ -8,7 +8,7 @@ import java.util.Map;
  * Einsatz, wie ihn der Client sieht.
  *
  * @param requirements    Stand mit den Fahrzeugen vor Ort
- * @param withEnroute     Stand, sobald auch alle anfahrenden Fahrzeuge da sind (gleiche Reihenfolge)
+ * @param withEnroute     Stand, sobald auch alle anfahrenden und weiteralarmierten Fahrzeuge da sind (gleiche Reihenfolge)
  * @param helpfulTypes    je Anforderung die Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge)
  * @param persons         Patienten und Gefangene, auch bereits abtransportierte
  * @param reports         Verlauf, neueste zuerst
@@ -17,6 +17,7 @@ import java.util.Map;
  * @param major           Großlage des Verbunds
  * @param special         vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
  * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
+ * @param queued          weiteralarmierte Fahrzeuge aller Beteiligten. Sie kommen nach ihrem jetzigen Einsatz
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
  * @param call            Notruf, solange die Lage nicht vor Ort geprüft ist. Alle anderen Werte folgen dann der
  *                        Einstufung des Spielers, vor ihr ist {@code org} „call“ und die Adresse leer
@@ -28,7 +29,10 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
                           List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
-                          boolean major, String special, List<Long> vehicleIds, CallView call) {
+                          boolean major, String special, List<Long> vehicleIds, List<Queued> queued, CallView call) {
+
+    public record Queued(long id, long userId, long typeId, String callsign) {
+    }
 
     /** @param options Stichworte zur Auswahl, nach der Einstufung leer */
     public record CallView(EmergencyCalls.CallState state, String opening, List<Answer> answers,
