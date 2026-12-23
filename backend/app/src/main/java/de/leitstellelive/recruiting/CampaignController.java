@@ -1,0 +1,62 @@
+package de.leitstellelive.recruiting;
+
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.moderation.TextFilter;
+import de.leitstellelive.users.RateLimiter;
+import de.leitstellelive.users.SessionUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.Duration;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/buildings/{id}")
+class CampaignController {
+
+    private static final int RATINGS_PER_HOUR = 10;
+
+    record AdvertisingRequest(@Min(value = 1, message = "Die Stärke geht von 1 bis 5.")
+                              @Max(value = Rating.MAX_STRENGTH, message = "Die Stärke geht von 1 bis 5.") int strength,
+                              @Min(value = 1, message = "Eine Aktion dauert 1 bis 3 Tage.")
+                              @Max(value = 3, message = "Eine Aktion dauert 1 bis 3 Tage.") int days) {
+    }
+
+    record PublicRequest(@NotBlank(message = "Bitte beschreibe die Aktion.")
+                         @Size(min = 20, max = 800, message = "Bitte beschreibe die Aktion mit 20 bis 800 Zeichen.")
+                         String description,
+                         @Min(value = 1, message = "Eine Aktion dauert 1 bis 3 Tage.")
+                         @Max(value = 3, message = "Eine Aktion dauert 1 bis 3 Tage.") int days) {
+    }
+
+    private final CampaignService campaigns;
+    private final TextFilter filter;
+    private final RateLimiter limiter;
+
+    CampaignController(CampaignService campaigns, TextFilter filter, RateLimiter limiter) {
+        this.campaigns = campaigns;
+        this.filter = filter;
+        this.limiter = limiter;
+    }
+
+    @PostMapping("/advertising")
+    Building advertise(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                       @Valid @RequestBody AdvertisingRequest body) {
+        return campaigns.advertise(user.id(), id, body.strength, body.days);
+    }
+
+    @PostMapping("/public-relations")
+    CampaignService.Outcome publicRelations(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                            @Valid @RequestBody PublicRequest body) {
+        filter.requireClean(body.description);
+        limiter.check("campaign:" + user.id(), RATINGS_PER_HOUR, Duration.ofHours(1));
+        return campaigns.publicRelations(user.id(), id, body.description.strip(), body.days);
+    }
+}

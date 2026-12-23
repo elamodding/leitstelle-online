@@ -6,10 +6,12 @@ import germanyUrl from '@seed/geo/germany.geojson?url'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
+import { formatDuration } from '@/lib/format'
 import { buildingIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
-import type { Coverage, Mission, Org, Vehicle } from '@/lib/types'
+import type { Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
+import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
 
 const emit = defineEmits<{ place: [position: { lat: number; lon: number }] }>()
@@ -36,6 +38,8 @@ const layers = {
 const buildingMarkers = new Map<number, L.Marker>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 const vehicleMarkers = new Map<number, L.Marker>()
+const responderLayer = L.layerGroup()
+const responders = new Map<L.Marker, Muster['responders'][number]>()
 const coverageLayer = L.layerGroup()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
 let coverageRequest = 0
@@ -88,6 +92,8 @@ onMounted(async () => {
   syncBuildings()
   syncMissions()
   syncVehicles()
+  responderLayer.addTo(layers.vehicles)
+  syncResponders()
   if (game.buildings.size) {
     map.fitBounds(L.latLngBounds([...game.buildings.values()].map((b) => [b.lat, b.lon])).pad(0.3), { maxZoom: 13 })
   }
@@ -185,9 +191,11 @@ function syncMissions() {
   }
 }
 
-/** Fahrzeuge auf der Wache stehen nicht einzeln auf der Karte. */
+/** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. */
+const isMoving = (v: Vehicle) => [1, 3, 7, 8].includes(v.status) && !!v.route
+
 function syncVehicles() {
-  const outside = new Map([...game.vehicles, ...game.comradeVehicles].filter(([, v]) => v.status !== 2))
+  const outside = new Map([...game.vehicles, ...game.comradeVehicles].filter(([, v]) => isMoving(v)))
   removeMissing(vehicleMarkers, outside, layers.vehicles)
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
@@ -224,8 +232,43 @@ function animate() {
       const vehicle = game.findVehicle(id)
       if (vehicle) moveMarker(marker, vehicle, now)
     }
+    moveResponders(now)
   }
   frame = requestAnimationFrame(animate)
+}
+
+function show(marker: L.Marker, visible: boolean) {
+  const element = marker.getElement()
+  if (element) element.style.display = visible ? '' : 'none'
+}
+
+/** Einsatzkräfte einer Freiwilligen Feuerwehr auf dem Weg zur Wache. */
+function syncResponders() {
+  responders.clear()
+  responderLayer.clearLayers()
+  for (const building of game.buildings.values()) {
+    if (!musterOf(building, game.serverNow())) continue
+    for (const responder of building.muster!.responders) {
+      const [lon, lat] = responder.route.points[0]!
+      const marker = L.marker([lat, lon], { icon: icon('', 'marker-responder', 12), zIndexOffset: 400, keyboard: false })
+        .bindTooltip(() => label(`Einsatzkraft auf dem Weg zu ${building.name}, noch ${formatDuration((new Date(responder.arriveAt).getTime() - game.serverNow()) / 1000)}`),
+          { direction: 'top', offset: [0, -6] })
+      responders.set(marker, responder)
+      responderLayer.addLayer(marker)
+    }
+  }
+}
+
+function moveResponders(now: number) {
+  for (const [marker, responder] of responders) {
+    if (now >= new Date(responder.arriveAt).getTime()) {
+      responderLayer.removeLayer(marker)
+      responders.delete(marker)
+      continue
+    }
+    const pose = poseAt(responder.route, now - new Date(responder.departAt).getTime())
+    marker.setLatLng([pose.lat, pose.lon])
+  }
 }
 
 function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
@@ -234,7 +277,10 @@ function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
     if (position.lat !== vehicle.lat || position.lng !== vehicle.lon) marker.setLatLng([vehicle.lat, vehicle.lon])
     return
   }
-  const pose = poseAt(vehicle.route, now - new Date(vehicle.departAt).getTime())
+  const elapsed = now - new Date(vehicle.departAt).getTime()
+  // Solange die Freiwilligen noch zur Wache fahren, ist das Fahrzeug nicht ausgerückt.
+  show(marker, elapsed >= 0)
+  const pose = poseAt(vehicle.route, elapsed)
   marker.setLatLng([pose.lat, pose.lon])
   const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
   if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${pose.bearing}deg)`
@@ -294,7 +340,10 @@ function toggleFullscreen() {
   else void wrapper.value?.requestFullscreen()
 }
 
-watch(() => [...game.buildings.values()], syncBuildings)
+watch(() => [...game.buildings.values()], () => {
+  syncBuildings()
+  syncResponders()
+})
 watch(() => [...game.missions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comradeVehicles.values()], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)

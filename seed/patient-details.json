@@ -1,0 +1,758 @@
+{
+  "profiles": {
+    "awake": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Ja, wach und ansprechbar.",
+        "Ja, ich bekomme klare Antworten.",
+        "Wach schon, aber ziemlich mitgenommen."
+      ],
+      "breathing": [
+        "Ja, ganz normal.",
+        "Ja, etwas schnell vor Aufregung, aber gleichmäßig.",
+        "Ja, die Atmung klingt normal."
+      ]
+    },
+    "smoke": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Ja, wach, aber etwas benommen.",
+        "Ja, ansprechbar, nur sehr aufgeregt."
+      ],
+      "breathing": [
+        "Ja, aber mit ständigem Husten.",
+        "Schon, es kratzt und pfeift aber beim Luftholen."
+      ]
+    },
+    "dazed": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Nur halb, die Antworten kommen ganz langsam.",
+        "Die Augen sind offen, aber richtig ansprechbar ist anders."
+      ],
+      "breathing": [
+        "Ja, gleichmäßig, soweit ich sehe.",
+        "Ja, ein bisschen flach vielleicht."
+      ]
+    },
+    "unconscious": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Nein, keine Reaktion, auch nicht auf Rütteln.",
+        "Nein. Ich habe laut gerufen und gekniffen, da kommt nichts."
+      ],
+      "breathing": [
+        "Ja, der Brustkorb hebt und senkt sich.",
+        "Ja, ich höre die Atmung, ganz ruhig."
+      ]
+    },
+    "arrest": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Nein, überhaupt keine Reaktion.",
+        "Nein, die Augen sind halb offen, aber da ist nichts."
+      ],
+      "breathing": [
+        "Nein, nur alle paar Sekunden so ein Schnappen.",
+        "Nein, nicht richtig. Wir drücken weiter auf den Brustkorb."
+      ]
+    },
+    "dyspnea": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Ja, wach, aber völlig verängstigt.",
+        "Ja, nur zum Sprechen reicht die Luft kaum."
+      ],
+      "breathing": [
+        "Nur sehr mühsam, mit einem Pfeifen beim Ausatmen.",
+        "Ganz schnell und angestrengt, es reicht hinten und vorne nicht."
+      ]
+    },
+    "shallow": {
+      "age": [
+        "{alter} Jahre.",
+        "Ungefähr {alter}, würde ich sagen.",
+        "So um die {alter} Jahre.",
+        "{alter}, glaube ich."
+      ],
+      "consciousness": [
+        "Kaum. Ab und zu ein Stöhnen, mehr nicht.",
+        "Nur ganz schwach, die Augen fallen immer wieder zu."
+      ],
+      "breathing": [
+        "Ja, aber sehr flach.",
+        "Schwach und unregelmäßig, das macht mir Angst."
+      ]
+    },
+    "child": {
+      "age": [
+        "{alter} Jahre.",
+        "Gerade {alter} geworden.",
+        "{alter}, noch ganz klein."
+      ],
+      "consciousness": [
+        "Ja, jetzt wieder, aber sehr müde.",
+        "Ja, die Augen sind wieder offen und schauen mich an."
+      ],
+      "breathing": [
+        "Ja, jetzt wieder ganz normal.",
+        "Ja, etwas schnell, aber gleichmäßig."
+      ]
+    },
+    "unseen": {
+      "age": [
+        "Das weiß ich nicht genau, vielleicht um die {alter}.",
+        "Schwer zu schätzen, so etwa {alter}.",
+        "Ungefähr {alter} Jahre."
+      ],
+      "consciousness": [
+        "Das kann ich von hier aus nicht erkennen.",
+        "Dafür bin ich zu weit weg, ich sehe es nicht.",
+        "Keine Ahnung, ich komme nicht heran."
+      ],
+      "breathing": [
+        "Das kann ich von hier aus nicht erkennen.",
+        "Dafür bin ich zu weit weg, ich sehe es nicht.",
+        "Keine Ahnung, ich komme nicht heran."
+      ]
+    }
+  },
+  "severalAges": [
+    "Ganz gemischt. Am schlechtesten geht es jemandem um die {alter}.",
+    "Verschieden, die am schwersten betroffene Person ist etwa {alter}."
+  ],
+  "illnesses": [
+    {
+      "minAge": 0,
+      "maxAge": 69,
+      "history": "Nein, sonst kerngesund.",
+      "medication": "Nein, keine."
+    },
+    {
+      "minAge": 0,
+      "maxAge": 120,
+      "history": "Davon ist mir nichts bekannt.",
+      "medication": "Nicht, dass ich wüsste."
+    },
+    {
+      "minAge": 6,
+      "maxAge": 45,
+      "history": "Asthma, schon seit der Kindheit.",
+      "medication": "Ein Spray für den Notfall."
+    },
+    {
+      "minAge": 6,
+      "maxAge": 60,
+      "history": "Nur Heuschnupfen.",
+      "medication": "Im Frühjahr Allergietabletten."
+    },
+    {
+      "minAge": 10,
+      "maxAge": 60,
+      "history": "Eine Allergie gegen Penicillin.",
+      "medication": "Zurzeit keine."
+    },
+    {
+      "minAge": 18,
+      "maxAge": 70,
+      "history": "Epilepsie, der letzte Anfall ist lange her.",
+      "medication": "Ja, jeden Tag Tabletten dagegen, der Name fällt mir nicht ein."
+    },
+    {
+      "minAge": 30,
+      "maxAge": 75,
+      "history": "Eine Schilddrüsenunterfunktion.",
+      "medication": "Morgens eine Schilddrüsentablette."
+    },
+    {
+      "minAge": 45,
+      "maxAge": 120,
+      "history": "Bluthochdruck.",
+      "medication": "Ja, täglich etwas gegen den Blutdruck."
+    },
+    {
+      "minAge": 50,
+      "maxAge": 120,
+      "history": "Diabetes.",
+      "medication": "Tabletten für den Zucker."
+    },
+    {
+      "minAge": 55,
+      "maxAge": 120,
+      "history": "Herzrhythmusstörungen.",
+      "medication": "Ja, Blutverdünner."
+    },
+    {
+      "minAge": 60,
+      "maxAge": 120,
+      "history": "Vor ein paar Jahren gab es einen Herzinfarkt.",
+      "medication": "Mehrere, es gibt einen Medikamentenplan. Ich suche ihn heraus."
+    },
+    {
+      "minAge": 65,
+      "maxAge": 120,
+      "history": "Osteoporose und schlechte Augen.",
+      "medication": "Kalzium und Augentropfen, glaube ich."
+    }
+  ],
+  "standard": {
+    "profile": "awake",
+    "minAge": 18,
+    "maxAge": 75
+  },
+  "templates": {
+    "b3-keller": {
+      "profile": "smoke",
+      "minAge": 25,
+      "maxAge": 80
+    },
+    "b1-kochstelle": {
+      "profile": "smoke",
+      "minAge": 30,
+      "maxAge": 85
+    },
+    "b2-zimmer": {
+      "profile": "smoke",
+      "minAge": 20,
+      "maxAge": 75
+    },
+    "b3-wohnhaus": {
+      "profile": "smoke",
+      "minAge": 18,
+      "maxAge": 82
+    },
+    "b4-lagerhalle": {
+      "profile": "smoke",
+      "minAge": 20,
+      "maxAge": 62,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 62,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "h1-tuer": {
+      "profile": "awake",
+      "minAge": 68,
+      "maxAge": 92
+    },
+    "rd-brustschmerz": {
+      "profile": "awake",
+      "minAge": 48,
+      "maxAge": 82
+    },
+    "rd-schlaganfall": {
+      "profile": "dazed",
+      "minAge": 58,
+      "maxAge": 90
+    },
+    "rd-sturz-haushalt": {
+      "profile": "awake",
+      "minAge": 70,
+      "maxAge": 93
+    },
+    "rd-fieberkrampf": {
+      "profile": "child",
+      "minAge": 1,
+      "maxAge": 4,
+      "illness": {
+        "minAge": 1,
+        "maxAge": 4,
+        "history": "Nein, bisher war nie etwas.",
+        "medication": "Vorhin ein Fieberzäpfchen."
+      }
+    },
+    "rd-atemnot": {
+      "profile": "dyspnea",
+      "minAge": 55,
+      "maxAge": 85,
+      "illness": {
+        "minAge": 55,
+        "maxAge": 85,
+        "history": "COPD, eine chronische Lungenkrankheit.",
+        "medication": "Ein Spray und Kortison, das Spray hilft gerade nicht."
+      }
+    },
+    "rd-unterzuckerung": {
+      "profile": "dazed",
+      "minAge": 25,
+      "maxAge": 78,
+      "illness": {
+        "minAge": 25,
+        "maxAge": 78,
+        "history": "Diabetes, schon lange.",
+        "medication": "Insulin. Heute schon gespritzt, aber noch nichts gegessen."
+      }
+    },
+    "rd-fahrradsturz": {
+      "profile": "awake",
+      "minAge": 16,
+      "maxAge": 68
+    },
+    "rd-schnittverletzung": {
+      "profile": "awake",
+      "minAge": 22,
+      "maxAge": 70
+    },
+    "rd-bewusstlos": {
+      "profile": "unconscious",
+      "minAge": 28,
+      "maxAge": 72,
+      "illness": {
+        "minAge": 28,
+        "maxAge": 72,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "rd-bauchschmerz": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 50
+    },
+    "rd-reizgas": {
+      "profile": "smoke",
+      "minAge": 11,
+      "maxAge": 16
+    },
+    "rd-kreislaufstillstand": {
+      "profile": "arrest",
+      "minAge": 42,
+      "maxAge": 70,
+      "illness": {
+        "minAge": 42,
+        "maxAge": 70,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "rd-manv": {
+      "profile": "awake",
+      "minAge": 16,
+      "maxAge": 70,
+      "illness": {
+        "minAge": 16,
+        "maxAge": 70,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "rd-sturz-baugeruest": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 60
+    },
+    "pol-hilflose-person": {
+      "profile": "dazed",
+      "minAge": 74,
+      "maxAge": 92,
+      "illness": {
+        "minAge": 74,
+        "maxAge": 92,
+        "history": "Demenz, so wie es wirkt. Genaueres weiß ich nicht.",
+        "medication": "Das weiß ich nicht."
+      }
+    },
+    "pol-streit-gaststaette": {
+      "profile": "awake",
+      "minAge": 21,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 21,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "pol-ausschreitung": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 55,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 55,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "pol-haeuslicher-streit": {
+      "profile": "unseen",
+      "minAge": 25,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 25,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "pol-vermisstensuche": {
+      "profile": "unseen",
+      "minAge": 76,
+      "maxAge": 93,
+      "illness": {
+        "minAge": 76,
+        "maxAge": 93,
+        "history": "Demenz und ein schwaches Herz.",
+        "medication": "Morgens und abends Herztabletten."
+      }
+    },
+    "gg-fass-transporter": {
+      "profile": "smoke",
+      "minAge": 25,
+      "maxAge": 60
+    },
+    "gg-austritt-betrieb": {
+      "profile": "smoke",
+      "minAge": 20,
+      "maxAge": 62
+    },
+    "th-hoehe-kran": {
+      "profile": "dazed",
+      "minAge": 30,
+      "maxAge": 62
+    },
+    "th-hoehe-schacht": {
+      "profile": "awake",
+      "minAge": 25,
+      "maxAge": 58
+    },
+    "wr-person-wasser": {
+      "profile": "unseen",
+      "minAge": 16,
+      "maxAge": 70,
+      "illness": {
+        "minAge": 16,
+        "maxAge": 70,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "wr-pkw-gewaesser": {
+      "profile": "unseen",
+      "minAge": 20,
+      "maxAge": 75,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 75,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "th-vu-lkw": {
+      "profile": "dazed",
+      "minAge": 26,
+      "maxAge": 62,
+      "illness": {
+        "minAge": 26,
+        "maxAge": 62,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "sai-winter-eisflaeche": {
+      "profile": "unseen",
+      "minAge": 14,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 14,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "sai-winter-glatteis": {
+      "profile": "awake",
+      "minAge": 55,
+      "maxAge": 86
+    },
+    "sai-winter-adventskranz": {
+      "profile": "smoke",
+      "minAge": 25,
+      "maxAge": 75
+    },
+    "sai-neujahr-boeller": {
+      "profile": "awake",
+      "minAge": 17,
+      "maxAge": 38
+    },
+    "sai-karneval-kreislauf": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 65
+    },
+    "sai-sommer-hitze": {
+      "profile": "awake",
+      "minAge": 15,
+      "maxAge": 55
+    },
+    "sai-sommer-see": {
+      "profile": "shallow",
+      "minAge": 18,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "thw-gebaeudeeinsturz": {
+      "profile": "unseen",
+      "minAge": 20,
+      "maxAge": 80,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 80,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "seg-betreuung-evakuierung": {
+      "profile": "awake",
+      "minAge": 60,
+      "maxAge": 90
+    },
+    "seg-betten-verlegen": {
+      "profile": "awake",
+      "minAge": 75,
+      "maxAge": 96,
+      "illness": {
+        "minAge": 75,
+        "maxAge": 96,
+        "history": "Einiges, fast alle hier sind pflegebedürftig.",
+        "medication": "Ja, für jeden liegt ein Medikamentenplan bereit."
+      }
+    },
+    "seg-grossbetreuung": {
+      "profile": "awake",
+      "minAge": 50,
+      "maxAge": 88
+    },
+    "seg-behandlungsplatz": {
+      "profile": "awake",
+      "minAge": 16,
+      "maxAge": 70,
+      "illness": {
+        "minAge": 16,
+        "maxAge": 70,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "was-badender-erschoepft": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 50
+    },
+    "was-boot-gekentert": {
+      "profile": "unseen",
+      "minAge": 20,
+      "maxAge": 65,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 65,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "was-suche-unter-wasser": {
+      "profile": "unseen",
+      "minAge": 18,
+      "maxAge": 27,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 27,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "was-stroemung-wehr": {
+      "profile": "unseen",
+      "minAge": 20,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "was-fahrzeug-versunken": {
+      "profile": "unseen",
+      "minAge": 20,
+      "maxAge": 75,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 75,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "was-ausflugsschiff": {
+      "profile": "awake",
+      "minAge": 15,
+      "maxAge": 80,
+      "illness": {
+        "minAge": 15,
+        "maxAge": 80,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "berg-kletterer-wand": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 50
+    },
+    "berg-gleitschirm-baum": {
+      "profile": "awake",
+      "minAge": 22,
+      "maxAge": 60
+    },
+    "berg-verstiegen": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 60
+    },
+    "berg-vermisstensuche": {
+      "profile": "unseen",
+      "minAge": 55,
+      "maxAge": 78,
+      "illness": {
+        "minAge": 55,
+        "maxAge": 78,
+        "history": "Ein schwaches Herz.",
+        "medication": "Ja, Herztabletten, die liegen aber noch hier."
+      }
+    },
+    "berg-lawine": {
+      "profile": "unseen",
+      "minAge": 18,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "berg-seilbahn": {
+      "profile": "awake",
+      "minAge": 30,
+      "maxAge": 78
+    },
+    "see-schwimmer-abgetrieben": {
+      "profile": "unseen",
+      "minAge": 30,
+      "maxAge": 60
+    },
+    "see-surfer-abgetrieben": {
+      "profile": "unseen",
+      "minAge": 18,
+      "maxAge": 50,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 50,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "see-kutter-sturm": {
+      "profile": "awake",
+      "minAge": 25,
+      "maxAge": 62
+    },
+    "see-personensuche": {
+      "profile": "unseen",
+      "minAge": 58,
+      "maxAge": 80,
+      "illness": {
+        "minAge": 58,
+        "maxAge": 80,
+        "history": "Es gibt etwas am Herzen.",
+        "medication": "Ja, Herztabletten."
+      }
+    },
+    "see-ausflugsschiff-grundberuehrung": {
+      "profile": "awake",
+      "minAge": 15,
+      "maxAge": 80,
+      "illness": {
+        "minAge": 15,
+        "maxAge": 80,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "rth-abseits-verletzt": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 70
+    },
+    "rth-strasse-schwerverletzt": {
+      "profile": "shallow",
+      "minAge": 18,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 60,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "rth-mehrere-schwerverletzte": {
+      "profile": "shallow",
+      "minAge": 18,
+      "maxAge": 65,
+      "illness": {
+        "minAge": 18,
+        "maxAge": 65,
+        "history": "Dazu weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "phub-personensuche": {
+      "profile": "unseen",
+      "minAge": 5,
+      "maxAge": 10,
+      "illness": {
+        "minAge": 5,
+        "maxAge": 10,
+        "history": "Nein, kerngesund.",
+        "medication": "Nein, keine."
+      }
+    }
+  }
+}

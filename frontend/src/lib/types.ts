@@ -22,10 +22,14 @@ export interface PlayerSettings {
   allianceRadio: boolean
   /** Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache. */
   callsignScheme: string
-  /** Ein Teil der Einsätze kommt als Notruf herein, den der Spieler selbst einstuft. */
-  emergencyCalls: boolean
+  /** Welche Einsätze als Notruf hereinkommen, den der Spieler selbst abfragt: keine, ein Teil oder alle. */
+  calls: 'NONE' | 'SOME' | 'ALL'
+  /** Jeder Einsatz meldet sich mit Sprechwunsch zur Lage, nicht nur Transporte. */
+  situationReports: boolean
   /** Die Einführung für neue Spieler läuft. */
   tutorial: boolean
+  /** Die Fragen zur Spielweise stehen noch aus. */
+  setup: boolean
 }
 
 /** Gelände, das ein Gebäude in der Nähe braucht. */
@@ -53,6 +57,8 @@ export interface BuildingType {
     /** So viele eigene Gebäude braucht ein Spieler vorher. */
     minBuildings: number
     terrain?: Terrain
+    /** Der Spieler wählt zwischen Freiwilliger und Berufsfeuerwehr. */
+    volunteerOption: boolean
   }
   extensions: BuildingExtension[]
   /** Nicht mehr aktive Typen bleiben bestehen, sind aber nicht mehr zu bauen. */
@@ -133,6 +139,45 @@ export interface Building {
   /** Höchstzahl der Teilnehmer je Lehrgang. */
   seats: number
   courses: Course[]
+  /** Freiwillige Feuerwehr: kein Gehalt, dafür fahren die Leute erst zur Wache. */
+  volunteer: boolean
+  /** Bis dahin ist kein Wechsel zwischen Freiwilliger und Berufsfeuerwehr möglich. */
+  staffingLockedUntil?: string
+  campaign?: Campaign
+  /** Gerade ist Dienst, es sind also schon Leute auf der Wache. */
+  duty: boolean
+  /** Laufende Anfahrt der Freiwilligen zur Wache. */
+  muster?: Muster
+}
+
+export interface Muster {
+  alarmedAt: string
+  /** Dann rücken die Fahrzeuge aus. */
+  readyAt: string
+  responders: { route: Route; departAt: string; arriveAt: string }[]
+}
+
+/** Laufende Personalwerbung. */
+export interface Campaign {
+  id: number
+  kind: 'PAID' | 'PUBLIC'
+  strength: number
+  days: number
+  /** Nur bei Öffentlichkeitsarbeit. */
+  reason?: string
+  ratedBy?: 'AI' | 'RULES'
+  joined: number
+  startedAt: string
+  endsAt: string
+}
+
+/** Bewertung einer beschriebenen Aktion. Ohne `started` war sie nicht sinnvoll genug. */
+export interface CampaignOutcome {
+  started: boolean
+  strength: number
+  reason: string
+  ratedBy: 'AI' | 'RULES'
+  building: Building
 }
 
 export interface Course {
@@ -263,11 +308,18 @@ export interface TransportOptions {
   destinations: TransportDestination[]
 }
 
-export type CallQuestion = 'LOCATION' | 'WHAT' | 'COUNT' | 'INJURIES' | 'CALLER'
+export type CallQuestion =
+  | 'LOCATION' | 'WHAT' | 'COUNT' | 'INJURIES' | 'AGE' | 'CONSCIOUSNESS' | 'BREATHING' | 'HISTORY' | 'MEDICATION' | 'CALLER' | 'CALLBACK'
+
+/** Felder des Einsatzprotokolls. */
+export type ProtocolField = 'ADDRESS' | 'CALLBACK' | 'WHAT' | 'COUNT' | 'AGE' | 'CONDITION' | 'HISTORY' | 'MEDICATION' | 'NOTES'
+export type Protocol = Partial<Record<ProtocolField, string>>
 
 export interface EmergencyCall {
   /** RINGING: wird noch abgefragt. CLASSIFIED: eingestuft, aber vor Ort noch nicht bestätigt. */
   state: 'RINGING' | 'CLASSIFIED' | 'CONFIRMED'
+  /** Vorher klingelt es nur, `opening` und `options` sind dann leer. */
+  answered: boolean
   opening: string
   /** Bisher gestellte Fragen. */
   answers: { question: CallQuestion; text: string }[]
@@ -312,6 +364,8 @@ export interface Mission {
   special?: 'ADMIN' | 'EVENT' | 'TEST'
   /** Notruf, solange die Lage nicht vor Ort bestätigt ist. */
   call?: EmergencyCall
+  /** Einsatzprotokoll aus der Notrufabfrage, sonst leer. */
+  protocol: Protocol
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
   /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
@@ -329,6 +383,8 @@ export interface RadioMessage {
   handled: boolean
   userId: number
   callsign: string
+  /** Hinter dem Sprechwunsch steckt eine Lagemeldung, kein Transport. */
+  request?: 'SITUATION' | 'PROGRESS'
 }
 
 export type Rank = 'LEADER' | 'CO_LEADER' | 'TRAINING' | 'FINANCE' | 'MODERATION' | 'MEMBER'
@@ -459,7 +515,17 @@ export interface InboxMessage {
 export interface Limits {
   maxBase: number
   maxPerBuilding: number
-  hireCost: number
+  /** Gehalt je Person und Stunde bei Berufsfeuerwehren. */
+  salaryPerHour: number
+  /** Preis der Werbung je Tag und Stärke. */
+  campaignCost: number
+  /** Neue Leute je Tag und Stärke im Mittel. */
+  campaignMembers: number
+  /** Ausrückzeit einer Freiwilligen Feuerwehr in Sekunden. */
+  turnoutMin: number
+  turnoutMax: number
+  /** Stunden zwischen zwei Wechseln von Freiwilliger und Berufsfeuerwehr. */
+  switchHours: number
   courseFactor: number
   foundingCost: number
   maxMembers: number
@@ -482,7 +548,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'premium' | 'emergencyCalls'
+export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'premium' | 'emergencyCalls' | 'aiRating'
 
 export type EventTheme = 'NONE' | 'WINTER' | 'NEW_YEAR' | 'CARNIVAL' | 'EASTER' | 'SUMMER' | 'AUTUMN' | 'HALLOWEEN' | 'STORM'
 
@@ -597,6 +663,7 @@ export interface PublicConfig {
 }
 
 export type LiveEvent =
+  | { type: 'campaign.finished'; at: string; data: { buildingId: number; building: string; joined: number; noSpace: boolean } }
   | { type: 'mission.created' | 'mission.updated' | 'mission.shared'; at: string; data: Mission }
   | { type: 'mission.finished'; at: string; data: { id: number; success: boolean; credits: number } }
   | { type: 'mission.withdrawn'; at: string; data: { id: number } }

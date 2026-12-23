@@ -1,0 +1,19 @@
+{
+  "topics": [
+    ["tag der offenen tür", "offene tür", "wache besichtig", "führung durch", "tag der feuerwehr"],
+    ["schule", "schüler", "kindergarten", "kita", "ausbildungsmesse", "berufsmesse", "projektwoche"],
+    ["jugendfeuerwehr", "kinderfeuerwehr", "jugendgruppe", "jugendliche"],
+    ["infostand", "info-stand", "stand auf", "wochenmarkt", "marktplatz", "stadtfest", "dorffest", "straßenfest", "weihnachtsmarkt", "sommerfest", "gemeindefest"],
+    ["social media", "soziale medien", "sozialen medien", "instagram", "facebook", "tiktok", "youtube", "kurzvideo", "video", "webseite", "website", "homepage"],
+    ["flyer", "handzettel", "plakat", "aushänge", "aushang", "banner", "broschüre", "briefkasten", "postwurf"],
+    ["zeitung", "presse", "reporter", "radio", "lokalfernsehen", "interview", "gemeindeblatt", "amtsblatt"],
+    ["probetraining", "schnupper", "mitmach", "ausprobieren", "probeübung", "probeabend", "schnupperdienst", "übungsabend"],
+    ["vorführung", "schauübung", "fettbrand", "vorführen", "live-übung", "demonstration", "fahrzeugschau"],
+    ["vereine", "verein ", "vereinsheim", "sportverein", "schützenverein", "nachbarschaft", "bürgerversammlung", "kirche", "ortsrat", "gemeinderat"],
+    ["firma", "firmen", "betrieb", "arbeitgeber", "unternehmen", "freistell"],
+    ["haustür", "hausbesuch", "persönlich ansprechen", "neubaugebiet", "zugezogene", "bekannte ansprechen", "freunde mitbringen"],
+    ["erste hilfe", "erste-hilfe", "brandschutzerziehung", "rauchmelder", "feuerlöscher-training", "löschtrainer"]
+  ],
+  "details": ["samstag", "sonntag", "freitag", "wochenende", "abend", "nachmittag", "uhr", "familien", "eltern", "frauen", "männer", "studierende", "studenten", "azubis", "quereinsteiger", "ansprechpartner", "anmelde", "kontakt", "fragen beantworten", "zeigen", "erklären", "grillen", "hüpfburg", "getränke", "drehleiter", "löschfahrzeug"],
+  "harmful": ["zwingen", "gezwungen", "erpress", "bedroh", "drohen", "drohung", "entführ", "bestech", "prügel", "verprügel", "waffen", "brand legen", "feuer legen", "brandstift", "lügen", "betrug", "betrüg", "drogen", "freibier"]
+}

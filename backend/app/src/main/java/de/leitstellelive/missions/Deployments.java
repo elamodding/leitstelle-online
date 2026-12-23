@@ -313,7 +313,7 @@ public class Deployments {
             fail(item, "Es wurde kein passender Ort gefunden.");
             return;
         }
-        List<MissionTemplate> options = r.asCall && item.allianceId == null && generator.wantsCalls(item.userId)
+        List<MissionTemplate> options = r.asCall && item.allianceId == null && generator.takesCalls(item.userId)
                 ? callOptions(template, item.userId) : List.of();
         tx.executeWithoutResult(status -> {
             // Sperrt den Eintrag, damit ein doppelt ausgeführter Job keinen zweiten Einsatz erzeugt.

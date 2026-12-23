@@ -2,6 +2,7 @@ package de.leitstellelive.buildings;
 
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.staff.SalaryService;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleService;
@@ -9,11 +10,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +25,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/buildings")
 class BuildingController {
 
+    /**
+     * @param vehicle   erstes Fahrzeug, wird gleich mitgekauft, fehlt für eine leere Wache
+     * @param volunteer Freiwillige Feuerwehr statt Berufsfeuerwehr
+     */
     record BuildRequest(@NotBlank(message = "Gebäudetyp fehlt.") String type,
                         @NotBlank(message = "Bitte gib dem Gebäude einen Namen.")
                         @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
@@ -30,7 +37,11 @@ class BuildingController {
                         @DecimalMin(value = "-90", message = "Ungültige Position.")
                         @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
                         @DecimalMin(value = "-180", message = "Ungültige Position.")
-                        @DecimalMax(value = "180", message = "Ungültige Position.") double lon) {
+                        @DecimalMax(value = "180", message = "Ungültige Position.") double lon,
+                        String vehicle, boolean volunteer) {
+    }
+
+    record StaffingRequest(@NotNull(message = "Die Angabe fehlt.") Boolean volunteer) {
     }
 
     record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type) {
@@ -41,18 +52,28 @@ class BuildingController {
 
     private final BuildingService buildings;
     private final VehicleService vehicles;
+    private final SalaryService salaries;
     private final TextFilter filter;
 
-    BuildingController(BuildingService buildings, VehicleService vehicles, TextFilter filter) {
+    BuildingController(BuildingService buildings, VehicleService vehicles, SalaryService salaries,
+                       TextFilter filter) {
         this.buildings = buildings;
         this.vehicles = vehicles;
+        this.salaries = salaries;
         this.filter = filter;
     }
 
     @PostMapping
     BuildingService.Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
         filter.requireClean(body.name);
-        return buildings.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon));
+        return buildings.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
+                body.vehicle == null ? null : id -> vehicles.buyFirst(user.id(), id, body.vehicle));
+    }
+
+    @PutMapping("/{id}/staffing")
+    BuildingService.Building staffing(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                      @Valid @RequestBody StaffingRequest body) {
+        return salaries.setVolunteer(user.id(), id, body.volunteer);
     }
 
     @PostMapping("/{id}/extensions")

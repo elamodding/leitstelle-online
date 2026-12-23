@@ -1,20 +1,19 @@
 package de.leitstellelive.staff;
 
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.Staff;
 import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
-import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.staff.PersonnelRepository.Member;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -32,11 +31,12 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Einstellen, Entlassen und Einteilen von Personal. Gesperrt wird erst das Gebäude, dann das Fahrzeug. Die Besatzung
+ * Aufnehmen, Entlassen und Einteilen von Personal. Gesperrt wird erst das Gebäude, dann das Fahrzeug. Die Besatzung
  * eines Fahrzeugs ändert sich nur auf der Wache. Unterwegs gilt, womit es ausgerückt ist.
  */
 @Service
@@ -48,20 +48,18 @@ public class PersonnelService implements ApplicationRunner {
     private final BuildingService buildings;
     private final VehicleRepository vehicles;
     private final Catalog catalog;
-    private final EconomyService economy;
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     PersonnelService(JdbcClient db, PersonnelRepository personnel, BuildingService buildings,
-                     VehicleRepository vehicles, Catalog catalog, EconomyService economy, GameSettings settings,
+                     VehicleRepository vehicles, Catalog catalog, GameSettings settings,
                      ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.personnel = personnel;
         this.buildings = buildings;
         this.vehicles = vehicles;
         this.catalog = catalog;
-        this.economy = economy;
         this.settings = settings;
         this.events = events;
         this.tx = tx;
@@ -120,21 +118,24 @@ public class PersonnelService implements ApplicationRunner {
         return personnel.ofUser(userId);
     }
 
-    @Transactional
-    public void hire(long userId, long buildingId, int count) {
-        Building building = lockOwn(userId, buildingId);
-        if (building.personnel() + count > building.personnelCapacity()) {
-            throw ApiException.conflict("Hier ist nur Platz für " + building.personnelCapacity() + " Personen.");
-        }
-        for (int i = 0; i < count; i++) {
+    /**
+     * Nimmt neue Leute auf, soweit Platz ist, und besetzt mit ihnen Fahrzeuge ohne ausreichende Besatzung. Das
+     * Gebäude muss gesperrt sein.
+     *
+     * @return so viele fanden Platz
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int join(Building building, int count) {
+        int joined = Math.max(0, Math.min(count, building.personnelCapacity() - building.personnel()));
+        for (int i = 0; i < joined; i++) {
             hireOne(building, null, List.of());
         }
-        // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
-        events.publishEvent(new BuildingChanged(userId, buildingId));
-        economy.book(userId, -count * settings.getLong("economy.hireCost"),
-                "Einstellung: " + count + (count == 1 ? " Person, " : " Personen, ") + building.name(),
-                "building", buildingId);
-        buildings.requireFirstVehicleAffordable(userId);
+        if (joined > 0) {
+            vehicles.ofBuilding(building.id()).stream().filter(v -> v.status() == 6 && !v.outOfService())
+                    .forEach(v -> crewNew(v.id()));
+            buildings.changed(building);
+        }
+        return joined;
     }
 
     /** Stellt Personal ohne Bezahlung ein (Admin-Bereich). */
@@ -253,9 +254,12 @@ public class PersonnelService implements ApplicationRunner {
         return after;
     }
 
-    /** Besetzt ein gerade gekauftes Fahrzeug, soweit möglich. Das Gebäude ist bereits gesperrt. */
+    /** Besetzt ein Fahrzeug auf der Wache, soweit möglich. Das Gebäude ist bereits gesperrt. */
     public void crewNew(long vehicleId) {
-        fill(vehicles.lock(vehicleId).orElseThrow());
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        if (vehicle.atStation()) {
+            fill(vehicle);
+        }
         refresh(vehicleId);
     }
 

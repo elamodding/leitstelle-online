@@ -32,12 +32,12 @@ function openMission() {
     <span class="count">Schritt {{ number }} von 3</span>
     <p role="status">
       <template v-if="step === 'station' && game.placing">Suche oben deinen Ort oder zoome in die Karte und tippe dann auf die Stelle, an der die Wache stehen soll.</template>
-      <template v-else-if="step === 'station'">Willkommen in deiner Leitstelle! Baue zuerst eine Feuerwache. Du hast {{ formatNumber(game.me?.credits ?? 0) }} Credits.</template>
+      <template v-else-if="step === 'station'">Willkommen in deiner Leitstelle! Baue zuerst eine Feuerwache und wähle gleich ihr erstes Fahrzeug. Du hast {{ formatNumber(game.me?.credits ?? 0) }} Credits.</template>
       <template v-else-if="step === 'vehicle'">Deine Wache braucht ein Fahrzeug. Öffne sie und kaufe {{ firstVehicle }}.</template>
       <template v-else-if="paused">Das Spiel ist pausiert. Schalte in der Einsatzliste die Geschwindigkeit wieder ein, dann kommen Einsätze.</template>
       <template v-else-if="step === 'wait'">Gleich geht der erste Einsatz ein. Er erscheint auf der Karte und in der Einsatzliste.</template>
       <template v-else-if="step === 'alarm'">Ein Einsatz wartet! Öffne ihn, hake dein Fahrzeug an und alarmiere es.</template>
-      <template v-else>Dein Fahrzeug ist alarmiert. Verfolge es auf der Karte. Nach der Arbeit vor Ort bekommst du Credits.</template>
+      <template v-else>Dein Fahrzeug ist alarmiert. Bei einer Freiwilligen Feuerwehr fahren die Leute erst zur Wache, dann kannst du es auf der Karte verfolgen. Nach der Arbeit vor Ort bekommst du Credits.</template>
     </p>
     <button v-if="step === 'station' && !game.placing && fireStation" class="btn btn-primary" @click="place">Feuerwache bauen</button>
     <button v-else-if="step === 'vehicle' && station" class="btn btn-primary" @click="game.dialog = { kind: 'building', id: station.id }">Wache öffnen</button>

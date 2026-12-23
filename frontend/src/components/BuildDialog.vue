@@ -11,10 +11,21 @@ const props = defineProps<{ type: BuildingType; alliance: boolean; position: { l
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
+/** Freiwillige oder Berufsfeuerwehr samt erstem Fahrzeug, nur bei Wachen mit dieser Auswahl. */
+const choosable = computed(() => props.type.capacity.volunteerOption && !props.alliance)
+const volunteer = ref(true)
+const starters = computed(() => (choosable.value ? game.vehicleTypes : [])
+  .filter((t) => t.active && t.capabilities.starter && t.allowedBuildings.includes(props.type.key))
+  .sort((a, b) => a.cost - b.cost))
+const vehicle = ref('')
+const total = computed(() => {
+  const chosen = starters.value.find((t) => t.key === vehicle.value)
+  return price.value + (chosen ? game.vehiclePrice(chosen) : 0)
+})
 const equipment = computed(() => {
   const { beds, cells, departments, staff, classrooms, seats } = props.type.capacity
   return [
-    props.type.baseSlots && `${props.type.baseSlots} Stellplätze`,
+    props.type.baseSlots && `${props.type.baseSlots} ${props.type.baseSlots === 1 ? 'Stellplatz' : 'Stellplätze'}`,
     staff.length && `${staff.reduce((sum, s) => sum + s.count, 0)} Personen Grundpersonal`,
     classrooms && `${classrooms} Lehrsäle mit je ${seats} Plätzen`,
     beds && `${beds} Betten`,
@@ -26,11 +37,15 @@ const equipment = computed(() => {
 const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
 const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
+// Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst das größte bezahlbare.
+const affordable = starters.value.filter((t) => price.value + game.vehiclePrice(t) <= funds.value)
+vehicle.value = (affordable.find((t) => t.key === 'lf-20') ?? affordable.at(-1))?.key ?? ''
 
 async function build() {
   busy.value = true
   const building = await game.attempt(() =>
-    (props.alliance ? api.buildForAlliance : api.build)(props.type.key, name.value, props.position.lat, props.position.lon),
+    props.alliance ? api.buildForAlliance(props.type.key, name.value, props.position.lat, props.position.lon)
+      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && volunteer.value, vehicle.value || undefined),
   )
   busy.value = false
   if (building) {
@@ -51,11 +66,26 @@ async function build() {
         Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
+      <template v-if="choosable">
+        <fieldset>
+          <legend>Wer besetzt die Wache?</legend>
+          <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="true" />
+            <span>Freiwillige Feuerwehr<small class="muted">Kein Gehalt. Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
+          <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="false" />
+            <span>Berufsfeuerwehr<small class="muted">Rückt sofort aus, kostet aber {{ game.limits.salaryPerHour }} Credits Gehalt je Person und Stunde, in der du spielst. Neues Personal bringt bezahlte Werbung.</small></span></label>
+        </fieldset>
+        <label>Erstes Fahrzeug
+          <select v-model="vehicle" class="input">
+            <option value="">Später kaufen</option>
+            <option v-for="t in starters" :key="t.key" :value="t.key">{{ t.shortName }}, {{ t.minCrew }} bis {{ t.maxCrew }} Kräfte, {{ formatNumber(game.vehiclePrice(t)) }} Credits</option>
+          </select>
+        </label>
+      </template>
       <p v-if="type.capacity.terrain">Standort: {{ TERRAIN_HINTS[type.capacity.terrain] }}.</p>
     </form>
     <template #footer>
-      <button class="btn btn-primary" form="build" :disabled="busy || funds < price">
-        {{ price ? `Für ${formatNumber(price)} Credits bauen` : 'Kostenlos bauen' }}
+      <button class="btn btn-primary" form="build" :disabled="busy || funds < total">
+        {{ total ? `Für ${formatNumber(total)} Credits bauen` : 'Kostenlos bauen' }}
       </button>
     </template>
   </BaseDialog>
@@ -64,5 +94,11 @@ async function build() {
 <style scoped>
 .form { display: grid; gap: 14px; padding: 16px; }
 label { display: grid; gap: 5px; font-weight: 600; }
+fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.option:has(:checked) { border-color: var(--brand-red); }
+.option input { margin-top: 3px; }
+small { display: block; font-weight: 400; }
 .input { font-weight: 400; }
 </style>

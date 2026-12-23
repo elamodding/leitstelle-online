@@ -81,7 +81,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 <template>
   <BaseDialog v-if="vehicle && type" :title="vehicle.callsign" @close="emit('close')">
     <p class="text lead">
-      <FmsBadge :status="vehicle.status" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
+      <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
       <span v-if="reason" class="note">{{ reason }}</span>
     </p>

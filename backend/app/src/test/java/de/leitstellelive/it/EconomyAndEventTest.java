@@ -71,12 +71,12 @@ class EconomyAndEventTest extends AdminFixtures {
     void settingsOutsideTheirRangeOrPageAreRejected() {
         Client admin = admin(Role.ADMIN);
 
-        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("economy.hireCost", -1),
-                Map.of("economy.hireCost", 1.5), Map.of("economy.hireCost", "viel"), Map.of("system.maintenance", true),
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("staff.salaryPerHour", -1),
+                Map.of("staff.salaryPerHour", 1.5), Map.of("staff.salaryPerHour", "viel"), Map.of("system.maintenance", true),
                 Map.of("economy.startCredits", 5), Map.of("economy.missionCreditsFactor", 11))) {
             assertThat(put(admin, ADMIN + "/economy", bad).status()).as(bad.toString()).isEqualTo(400);
         }
-        assertThat(settings.getLong("economy.hireCost")).isEqualTo(300);
+        assertThat(settings.getLong("staff.salaryPerHour")).isEqualTo(10);
         assertThat(put(admin, ADMIN + "/system/settings", Map.of("economy.startCredits", 5)).status()).isEqualTo(403);
     }
 

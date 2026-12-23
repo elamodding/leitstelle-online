@@ -1,10 +1,10 @@
 package de.leitstellelive.staff;
 
 import de.leitstellelive.alliances.Memberships;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.Training;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameSettings;
@@ -108,7 +108,7 @@ public class CourseService implements JobHandler {
         personnel.enrol(memberIds, id);
         affected.forEach(v -> staff.refresh(v.id()));
         jobs.schedule(FINISH_JOB, id, endsAt);
-        // Vor der Buchung, siehe PersonnelService.hire.
+        // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
         stations.add(schoolId);
         stations.forEach(this::buildingChanged);
         economy.book(userId, -training.cost() * members.size(),

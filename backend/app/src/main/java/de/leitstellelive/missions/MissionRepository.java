@@ -10,6 +10,7 @@ import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.missions.EmergencyCalls.Call;
 import de.leitstellelive.missions.EmergencyCalls.CallState;
+import de.leitstellelive.missions.EmergencyCalls.Field;
 import de.leitstellelive.routing.LatLon;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -17,6 +18,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -190,6 +192,11 @@ class MissionRepository {
     }
 
     /** @param correct Ergebnis der Einstufung, vorher {@code null} */
+    void setProtocol(long id, Map<Field, String> protocol) {
+        db.sql("UPDATE missions SET call_json = jsonb_set(call_json, '{protocol}', :protocol::jsonb) WHERE id = :id")
+                .param("protocol", json.write(protocol)).param("id", id).update();
+    }
+
     void setCall(long id, CallState state, Call call, Boolean correct) {
         db.sql("UPDATE missions SET call_state = :state, call_json = :call::jsonb, call_correct = :correct "
                         + "WHERE id = :id")

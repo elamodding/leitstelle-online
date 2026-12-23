@@ -80,10 +80,10 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: {
-      maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
       majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
-    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true },
+    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true, aiRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
   const limits = computed(() => world.value.limits)
@@ -346,7 +346,8 @@ export const useGame = defineStore('game', () => {
         if (!finished.has(event.data.id) && putNewer(missions, event.data)) {
           if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
           else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
-          if (sound.value) playAlert()
+          // Ein Notruf klingelt, bis jemand abhebt, siehe ringing.ts.
+          if (sound.value && !event.data.call) playAlert()
         }
         break
       case 'mission.shared':
@@ -487,6 +488,11 @@ export const useGame = defineStore('game', () => {
       case 'course.finished':
         toast(`Lehrgang ${event.data.training} beendet, Teilnehmer: ${event.data.participants}`, 'success')
         break
+      case 'campaign.finished': {
+        const { building, joined, noSpace } = event.data
+        toast(`Personalwerbung für ${building} beendet, neu dabei: ${joined}${noSpace ? '. Für weitere war kein Platz' : ''}`, 'success')
+        break
+      }
       case 'aao.updated':
         aao.value = event.data
         break
@@ -564,6 +570,12 @@ export const useGame = defineStore('game', () => {
     if (profile) me.value = profile
   }
 
+  /** Angekündigte Lagemeldung eines eigenen Fahrzeugs. */
+  const reportOf = (vehicleId: number) =>
+    radio.value.find((r) => r.vehicleId === vehicleId && r.request && !r.handled && isMine(r))
+  /** Angezeigter Status: Wer eine Lagemeldung ankündigt, drückt die 5, arbeitet aber weiter. */
+  const statusOf = (vehicle: Vehicle) => (vehicle.status === 4 && reportOf(vehicle.id) ? 5 : vehicle.status)
+
   /** Öffnet den Sprechwunsch. Aus dem Einsatzfenster heraus geht es danach dorthin zurück. */
   function openTransport(vehicleId: number) {
     dialog.value = {
@@ -606,6 +618,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, vehiclePrice, newsUnread,
-    markNewsRead, ticketChange, banners, hideBanner, runningEvents,
+    reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }
 })

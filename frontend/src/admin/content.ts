@@ -56,6 +56,7 @@ export interface BuildingData extends ContentData {
     classrooms?: number
     seats?: number
     departments?: string[]
+    volunteerOption?: boolean
     staff?: { count?: number; trainings: string[] }[]
   }
   extensions: ExtensionData[]

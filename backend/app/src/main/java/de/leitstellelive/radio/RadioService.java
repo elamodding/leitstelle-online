@@ -3,6 +3,7 @@ package de.leitstellelive.radio;
 import static de.leitstellelive.core.Sql.ts;
 
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
+import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -19,13 +21,20 @@ import org.springframework.stereotype.Service;
 @Service
 public class RadioService {
 
-    /** Funkrufname und Besitzer braucht der Verbundsfunk, denn fremde Fahrzeuge kennt der Client nicht. */
+    /**
+     * Funkrufname und Besitzer braucht der Verbundsfunk, denn fremde Fahrzeuge kennt der Client nicht.
+     *
+     * @param request was ein Sprechwunsch ankündigt, {@code null} beim Wunsch nach einem Transportziel
+     */
     public record RadioMessage(long id, long vehicleId, Long missionId, int status, String text, Instant createdAt,
-                               boolean handled, long userId, String callsign) {
+                               boolean handled, long userId, String callsign, Request request) {
     }
 
+    /** Lagemeldungen: die erste nach der Ankunft und eine spätere zum Stand der Arbeiten. */
+    public enum Request { SITUATION, PROGRESS }
+
     private static final String SELECT =
-            "SELECT r.id, r.vehicle_id, r.mission_id, r.status, r.text, r.created_at, r.handled, r.user_id, v.callsign "
+            "SELECT r.id, r.vehicle_id, r.mission_id, r.status, r.text, r.created_at, r.handled, r.user_id, v.callsign, r.request "
                     + "FROM radio_messages r JOIN vehicles v ON v.id = r.vehicle_id ";
 
     private final JdbcClient db;
@@ -37,10 +46,20 @@ public class RadioService {
     }
 
     public void send(long userId, long vehicleId, Long missionId, int status, String text) {
-        long id = db.sql("INSERT INTO radio_messages (user_id, vehicle_id, mission_id, status, text, created_at) "
-                        + "VALUES (:user, :vehicle, :mission, :status, :text, :now) RETURNING id")
+        send(userId, vehicleId, missionId, status, text, null);
+    }
+
+    /** Sprechwunsch, hinter dem eine Lagemeldung steckt. */
+    public void announce(long userId, long vehicleId, long missionId, String text, Request request) {
+        send(userId, vehicleId, missionId, 5, text, request);
+    }
+
+    private void send(long userId, long vehicleId, Long missionId, int status, String text, Request request) {
+        long id = db.sql("INSERT INTO radio_messages (user_id, vehicle_id, mission_id, status, text, created_at, request) "
+                        + "VALUES (:user, :vehicle, :mission, :status, :text, :now, :request) RETURNING id")
                 .param("user", userId).param("vehicle", vehicleId).param("mission", missionId)
                 .param("status", status).param("text", text).param("now", ts(Sql.now()))
+                .param("request", request == null ? null : request.name())
                 .query(Long.class).single();
         events.publishEvent(new RadioMessageCreated(userId, id));
     }
@@ -91,6 +110,35 @@ public class RadioService {
                 .forEach(events::publishEvent);
     }
 
+    /** Nimmt eine angekündigte Lagemeldung entgegen. @return leer, wenn sie schon erledigt ist oder es sie nicht gibt */
+    public Optional<RadioMessage> takeRequest(long userId, long messageId) {
+        boolean open = db.sql("UPDATE radio_messages SET handled = true WHERE id = :id AND user_id = :user "
+                        + "AND request IS NOT NULL AND NOT handled").param("id", messageId).param("user", userId)
+                .update() == 1;
+        if (open) {
+            events.publishEvent(new RadioMessageCreated(userId, messageId));
+        }
+        return open ? find(messageId) : Optional.empty();
+    }
+
+    /** Zeitpunkte der bisherigen Lagemeldungen dieses Spielers aus dem Einsatz, die neueste zuerst. */
+    public List<RadioMessage> requests(long userId, long missionId) {
+        return db.sql(SELECT + "WHERE r.mission_id = :mission AND r.user_id = :user AND r.request IS NOT NULL "
+                        + "ORDER BY r.id DESC").param("mission", missionId).param("user", userId)
+                .query(RadioService::map).list();
+    }
+
+    /** Verlässt das Fahrzeug die Einsatzstelle oder wird sein Patient transportbereit, verfällt die Lagemeldung. */
+    @EventListener
+    void dropOutdatedRequests(VehicleChanged event) {
+        db.sql("UPDATE radio_messages r SET handled = true FROM vehicles v WHERE r.vehicle_id = :vehicle "
+                        + "AND r.status = 5 AND NOT r.handled AND r.request IS NOT NULL AND v.id = r.vehicle_id "
+                        + "AND (v.status <> 4 OR v.current_mission_id IS DISTINCT FROM r.mission_id) "
+                        + "RETURNING r.user_id, r.id").param("vehicle", event.vehicleId())
+                .query((rs, i) -> new RadioMessageCreated(rs.getLong(1), rs.getLong(2))).list()
+                .forEach(events::publishEvent);
+    }
+
     @Scheduled(fixedDelay = 3_600_000, initialDelay = 60_000)
     void deleteOld() {
         db.sql("DELETE FROM radio_messages WHERE created_at < :limit AND (status <> 5 OR handled)")
@@ -100,6 +148,7 @@ public class RadioService {
     private static RadioMessage map(ResultSet rs, int row) throws SQLException {
         return new RadioMessage(rs.getLong(1), rs.getLong(2), Sql.nullableLong(rs, "mission_id"), rs.getInt(4),
                 rs.getString(5), Sql.instant(rs, "created_at"), rs.getBoolean("handled"),
-                rs.getLong("user_id"), rs.getString("callsign"));
+                rs.getLong("user_id"), rs.getString("callsign"),
+                rs.getString("request") == null ? null : Request.valueOf(rs.getString("request")));
     }
 }

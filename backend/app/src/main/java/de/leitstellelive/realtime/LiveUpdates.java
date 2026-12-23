@@ -11,6 +11,7 @@ import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.CampaignFinished;
 import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
 import de.leitstellelive.core.GameEvents.CourseFinished;
@@ -196,6 +197,12 @@ class LiveUpdates {
     void on(CourseFinished e) {
         send(e.userId(), "course.finished", Map.of("id", e.courseId(), "training", e.training(),
                 "participants", e.participants()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(CampaignFinished e) {
+        send(e.userId(), "campaign.finished", Map.of("buildingId", e.buildingId(), "building", e.building(),
+                "joined", e.joined(), "noSpace", e.noSpace()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

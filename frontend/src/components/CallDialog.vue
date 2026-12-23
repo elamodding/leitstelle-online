@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { FIELD_LENGTH, fieldOf, noteDown, PATIENT_QUESTIONS, PROTOCOL_FIELDS, QUESTIONS } from '@/lib/call'
+import { formatDuration } from '@/lib/format'
+import type { CallQuestion, Mission, Protocol } from '@/lib/types'
+import BaseDialog from './BaseDialog.vue'
+import CallTranscript from './CallTranscript.vue'
+import OrgIcon from './OrgIcon.vue'
+
+/** Notrufabfrage: abheben, fragen, mitschreiben und ein Stichwort vergeben. Danach folgt das Einsatzfenster. */
+const props = defineProps<{ mission: Mission }>()
+const emit = defineEmits<{ close: [] }>()
+const SAVE_MS = 800
+
+const game = useGame()
+const busy = ref(false)
+const questions = useTemplateRef<HTMLElement>('questions')
+const choices = useTemplateRef<HTMLElement>('choices')
+const call = computed(() => props.mission.call!)
+const asked = computed(() => new Set(call.value.answers.map((a) => a.question)))
+const located = computed(() => asked.value.has('LOCATION'))
+const ringingFor = computed(() => Math.max(0, (game.now - new Date(props.mission.createdAt).getTime()) / 1000))
+
+const hint = computed(() => {
+  const bonus = Math.round(game.limits.callBonus * 100)
+  return `${bonus ? `Das richtige Stichwort bringt ${bonus} % mehr Credits. ` : ''}Was wirklich los ist, zeigt sich erst vor Ort.`
+})
+
+/** Eigene Mitschrift. Sie geht kurz nach dem Tippen an den Server. */
+const protocol = ref<Protocol>({ ...props.mission.protocol })
+let timer: ReturnType<typeof setTimeout> | undefined
+let unsaved = false
+async function save() {
+  clearTimeout(timer)
+  if (!unsaved) return
+  unsaved = false
+  await game.attempt(() => api.saveProtocol(props.mission.id, protocol.value))
+}
+watch(protocol, () => {
+  unsaved = true
+  clearTimeout(timer)
+  timer = setTimeout(save, SAVE_MS)
+}, { deep: true })
+onUnmounted(() => void save())
+
+const adopt = (question: CallQuestion, text: string) => (protocol.value = noteDown(protocol.value, fieldOf(question), text))
+
+async function run(action: () => Promise<unknown>) {
+  if (busy.value) return
+  busy.value = true
+  await game.attempt(action)
+  busy.value = false
+  // Der gedrückte Knopf ist jetzt gesperrt und hat den Fokus verloren. Weiter geht es bei der nächsten Frage, aber
+  // nie bei einem Stichwort: Gehaltenes Enter würde sonst den Notruf einstufen.
+  await nextTick()
+  if (document.activeElement !== document.body) return
+  const next = questions.value?.querySelector<HTMLElement>('button:enabled') ?? choices.value
+  next?.focus()
+}
+const answer = () => run(() => api.answerCall(props.mission.id))
+const ask = (question: CallQuestion) => run(() => api.askCaller(props.mission.id, question))
+const classify = (key: string) => run(async () => {
+  await save()
+  await api.classifyCall(props.mission.id, key)
+})
+</script>
+
+<template>
+  <BaseDialog wide title="Notrufabfrage" @close="emit('close')">
+    <div v-if="!call.answered" class="ringing">
+      <span class="phone" aria-hidden="true">📞</span>
+      <h3>Notruf 112</h3>
+      <p class="muted" role="status">Es klingelt seit {{ formatDuration(ringingFor) }}</p>
+      <button class="btn btn-primary accept" :disabled="busy" autofocus @click="answer">Gespräch annehmen</button>
+    </div>
+    <div v-else class="call">
+      <section>
+        <h3>Gespräch</h3>
+        <CallTranscript :call="call" @adopt="adopt" />
+        <div ref="questions">
+          <h3>Fragen</h3>
+          <div class="buttons">
+            <button v-for="q in QUESTIONS" :key="q.key" class="btn" :class="{ 'btn-primary': q.key === 'LOCATION' && !located }" :disabled="busy || asked.has(q.key)" @click="ask(q.key)">{{ q.label }}</button>
+          </div>
+          <h3>Zum Patienten</h3>
+          <div class="buttons">
+            <button v-for="q in PATIENT_QUESTIONS" :key="q.key" class="btn" :disabled="busy || asked.has(q.key)" @click="ask(q.key)">{{ q.label }}</button>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h3>Einsatzprotokoll</h3>
+        <p class="muted">Schreib mit oder übernimm Antworten mit „+“. Das Protokoll begleitet den Einsatz.</p>
+        <div class="protocol">
+          <label v-for="field in PROTOCOL_FIELDS" :key="field.key">{{ field.label }}
+            <textarea v-model="protocol[field.key]" class="input" rows="1" :maxlength="FIELD_LENGTH" />
+          </label>
+        </div>
+      </section>
+      <section>
+        <h3>Einsatzstichwort vergeben</h3>
+        <p class="muted">{{ located ? hint : 'Frage zuerst nach dem Notfallort, ohne ihn kann niemand ausrücken.' }}</p>
+        <div ref="choices" class="choices" tabindex="-1" role="group" aria-label="Einsatzstichwort">
+          <button v-for="option in call.options" :key="option.key" class="btn choice" :disabled="busy || !located" @click="classify(option.key)">
+            <OrgIcon :org="option.org" /> {{ option.keyword }}
+          </button>
+        </div>
+      </section>
+    </div>
+  </BaseDialog>
+</template>
+
+<style scoped>
+.ringing { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 60vh; padding: 20px; text-align: center; }
+.ringing h3 { font-size: 26px; }
+.phone { font-size: 72px; animation: shake 1s infinite; }
+@keyframes shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
+.accept { padding: 12px 28px; font-size: 17px; }
+.call { display: grid; grid-template-columns: 1.3fr 1fr 0.8fr; gap: 20px; padding: 12px; }
+section { min-width: 0; }
+section h3 { margin: 16px 0 8px; font-size: 15px; }
+section > h3:first-child { margin-top: 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.protocol { display: grid; gap: 8px; margin-top: 10px; }
+label { display: grid; gap: 3px; font-size: 12px; }
+textarea { field-sizing: content; min-height: 32px; max-height: 120px; resize: vertical; }
+.choices { outline: none; display: grid; gap: 6px; margin-top: 10px; }
+.choice { display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left; white-space: normal; }
+@media (max-width: 1100px) { .call { grid-template-columns: 1fr 1fr; } .call > section:first-child { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .call { grid-template-columns: minmax(0, 1fr); } }
+</style>

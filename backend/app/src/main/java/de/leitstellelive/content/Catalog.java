@@ -31,9 +31,11 @@ public class Catalog {
      * @param owner      wer es bauen darf: PLAYER (Vorgabe), ALLIANCE oder BOTH
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
+     * @param volunteerOption der Spieler wählt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
-                           int classrooms, int seats, String owner, int minBuildings, String terrain) {
+                           int classrooms, int seats, String owner, int minBuildings, String terrain,
+                           boolean volunteerOption) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
@@ -120,6 +122,11 @@ public class Catalog {
         /** Muster für den Funkrufnamen, in der Regel das der Organisation. */
         public String callsignGroup() {
             return capabilities.path("callsign").asText(org);
+        }
+
+        /** Steht beim Bau einer Wache als erstes Fahrzeug zur Auswahl. */
+        public boolean isStarter() {
+            return capabilities.path("starter").asBoolean();
         }
 
         public boolean hasRole(String role) {

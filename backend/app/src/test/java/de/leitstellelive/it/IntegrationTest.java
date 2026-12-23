@@ -157,9 +157,15 @@ abstract class IntegrationTest {
             return response;
         }
 
+        /** Berufsfeuerwehr mit vier Stellplätzen, damit Tests ohne Umweg mehrere Fahrzeuge kaufen können. */
         Response build(LatLon at) {
-            return post("/api/v1/buildings",
+            Response response = post("/api/v1/buildings",
                     Map.of("type", "feuerwache", "name", "Wache", "lat", at.lat(), "lon", at.lon()));
+            if (response.status() == 200) {
+                db.sql("UPDATE buildings SET bonus_slots = 3 WHERE id = :id")
+                        .param("id", response.body().get("id").asLong()).update();
+            }
+            return response;
         }
 
         Response buy(long buildingId, String type) {

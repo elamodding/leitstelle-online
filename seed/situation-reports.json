@@ -1,0 +1,501 @@
+{
+  "openings": [
+    "Lagemeldung aus {ort}:",
+    "Hier die Einsatzstelle {ort}.",
+    "Kurze Rückmeldung von uns, {ort}:",
+    "Leitstelle, mit Lagemeldung für {ort}:",
+    "So sieht es bei uns in {ort} aus:"
+  ],
+  "onePerson": [
+    "Eine Person ist bei uns und wird betreut oder wartet auf Versorgung.",
+    "Um eine Person kümmern wir uns hier vor Ort."
+  ],
+  "severalPersons": [
+    "{anzahl} Personen sind an der Einsatzstelle zu versorgen.",
+    "Wir haben hier {anzahl} Personen, um die wir uns kümmern müssen."
+  ],
+  "missing": [
+    "Wir brauchen noch: {kräfte}.",
+    "Allein schaffen wir das nicht, es fehlen: {kräfte}.",
+    "Bitte nachalarmieren: {kräfte}."
+  ],
+  "enough": [
+    "Die Kräfte vor Ort reichen aus.",
+    "Keine weiteren Kräfte erforderlich.",
+    "Wir kommen mit dem aus, was wir haben."
+  ],
+  "topics": [
+    {
+      "key": "rubbish",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "müll",
+        "altpapier",
+        "böschung"
+      ],
+      "first": [
+        "Die Flammen züngeln noch lustig, reichen aber nirgends hin. Erstes Rohr ist vor.",
+        "Es qualmt mehr, als es brennt. Der Trupp geht mit Atemschutz und Schnellangriff ran.",
+        "Kleiner Brand, große Rauchfahne. Wir ziehen das Brandgut auseinander."
+      ],
+      "progress": [
+        "Offene Flammen sind weg, wir stochern gerade die letzten Glutnester heraus.",
+        "Es dampft nur noch. Die Wärmebildkamera sucht nach versteckter Glut.",
+        "Schaumteppich liegt, sieht aus wie frisch geschneit."
+      ]
+    },
+    {
+      "key": "smoke",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "rauchmelder"
+      ],
+      "first": [
+        "Den Melder hört man schon auf der Straße. Wir verschaffen uns gerade Zugang.",
+        "Im Treppenhaus riecht es kräftig nach vergessener Mahlzeit, Trupp steht vor der Tür.",
+        "Leichter Rauch hinter der Tür, keine Flammen sichtbar. Wir gehen vor."
+      ],
+      "progress": [
+        "Der Übeltäter war ein Topf auf der Herdplatte. Der Topf ist nicht mehr zu retten, die Wohnung schon.",
+        "Herd ist aus, Fenster sind offen, der Lüfter läuft. Der Melder hat endlich Ruhe gegeben.",
+        "Wir lüften noch durch und messen nach, dann übergeben wir die Wohnung."
+      ]
+    },
+    {
+      "key": "vegetation",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "vegetation",
+        "stoppelfeld",
+        "osterfeuer"
+      ],
+      "first": [
+        "Der Wind treibt die Flammen vor sich her. Wir setzen von der Seite an.",
+        "Breite Front, trockener Boden. Zwei Trupps gehen mit Feuerpatschen und Rohr vor.",
+        "Es knistert auf ganzer Linie. Wir legen eine Riegelstellung, damit es nicht weiterläuft."
+      ],
+      "progress": [
+        "Die Front steht. Jetzt wässern wir die Ränder und jagen Funken.",
+        "Der Wind meint es wieder gut mit uns, die Flammen sind unten. Nachlöschen läuft.",
+        "Schwarze Fläche, aber keine offenen Flammen mehr. Wir laufen die Kanten ab."
+      ]
+    },
+    {
+      "key": "smallfire",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "adventskranz",
+        "dekoration",
+        "rakete",
+        "auf balkon"
+      ],
+      "first": [
+        "Kleines Feuer mit großem Auftritt. Der Trupp ist mit dem Kleinlöschgerät dran.",
+        "Es brennt überschaubar, wir halten es vom Rest des Gebäudes fern.",
+        "Flammen in Sicht, aber gut erreichbar. Löschangriff läuft."
+      ],
+      "progress": [
+        "Feuer ist aus. Übrig ist ein trauriger Haufen, den wir gerade nach draußen tragen.",
+        "Wir kontrollieren mit der Wärmebildkamera, ob sich etwas in die Wand gefressen hat.",
+        "Nichts glimmt mehr, wir lüften noch durch."
+      ]
+    },
+    {
+      "key": "traffic",
+      "orgs": [
+        "fire",
+        "police"
+      ],
+      "words": [
+        "unfall",
+        "karambolage"
+      ],
+      "first": [
+        "Trümmerteile liegen über die Fahrbahn verstreut. Wir sichern ab und verschaffen uns einen Überblick.",
+        "Viel Blech, viel Aufregung. Die Unfallstelle ist abgesperrt, der Verkehr staut sich schon.",
+        "Wir gehen gerade alle Fahrzeuge einzeln ab. Batterien klemmen wir vorsorglich ab."
+      ],
+      "progress": [
+        "Die Fahrbahn wird geräumt. Die Schaulustigen haben wir freundlich, aber bestimmt weitergeschickt.",
+        "Ausgelaufene Betriebsstoffe sind abgestreut, eine Spur können wir bald freigeben.",
+        "Die Lage ist sortiert. Abschleppwagen werden gebraucht, das regeln wir hier."
+      ]
+    },
+    {
+      "key": "oil",
+      "orgs": [
+        "fire",
+        "thw"
+      ],
+      "words": [
+        "ölspur",
+        "ölfilm",
+        "fass"
+      ],
+      "first": [
+        "Schillert wunderschön, ist aber spiegelglatt. Wir grenzen die Ausbreitung ein.",
+        "Man riecht es, bevor man es sieht. Wir dichten ab und legen Bindemittel aus.",
+        "Der Stoff läuft Richtung Ablauf, den verschließen wir zuerst."
+      ],
+      "progress": [
+        "Es läuft nichts mehr nach. Jetzt heißt es Besen schwingen.",
+        "Bindemittel hat gezogen, wir nehmen es gerade auf.",
+        "Der Ablauf ist sauber geblieben, die Fläche ist fast frei."
+      ]
+    },
+    {
+      "key": "hazmat",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "gefahr"
+      ],
+      "first": [
+        "Wir halten Abstand und Windrichtung im Blick. Der erste Trupp rüstet sich mit Schutzanzügen aus.",
+        "Absperrung steht. Der Stoff wird gerade anhand der Papiere bestimmt.",
+        "Stechender Geruch bis zur Absperrung. Messtrupp ist unterwegs."
+      ],
+      "progress": [
+        "Das Leck ist abgedichtet, die Messwerte fallen.",
+        "Trupps wechseln sich im Schutzanzug ab, die Dekontamination läuft.",
+        "Der Austritt ist gestoppt, wir messen in der Umgebung weiter."
+      ]
+    },
+    {
+      "key": "flood",
+      "orgs": [
+        "fire",
+        "thw"
+      ],
+      "words": [
+        "keller unter",
+        "wasser im",
+        "tiefgarage",
+        "hochwasser",
+        "gullys",
+        "deich"
+      ],
+      "first": [
+        "Hier könnte man Schwimmkurse geben. Wir bringen die Pumpen in Stellung.",
+        "Das Wasser steht und kommt noch nach. Strom ist abgestellt, wir gehen rein.",
+        "Gummistiefel reichen nur knapp. Wir suchen zuerst, wo es herkommt."
+      ],
+      "progress": [
+        "Der Pegel fällt, die Pumpen schnurren.",
+        "Man sieht wieder Boden. Es riecht streng, aber es läuft ab.",
+        "Der Zulauf ist gestoppt, jetzt geht es nur noch ums Auspumpen."
+      ]
+    },
+    {
+      "key": "animal",
+      "orgs": [
+        "fire",
+        "water"
+      ],
+      "words": [
+        "katze",
+        "tier"
+      ],
+      "first": [
+        "Unser Schützling beobachtet uns sehr misstrauisch. Wir nähern uns langsam.",
+        "Das Tier ist wohlauf, nur schlecht gelaunt. Dicke Handschuhe liegen bereit.",
+        "Erster Kontaktversuch endete mit Fauchen oder Schnauben. Wir probieren es mit Geduld."
+      ],
+      "progress": [
+        "Das Vertrauen wächst, wir sind fast dran.",
+        "Das Tier ist gesichert. Ein Kratzer beim Trupp, sonst alles gut.",
+        "Rettung läuft, das Publikum applaudiert schon."
+      ]
+    },
+    {
+      "key": "door",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "verschlossener"
+      ],
+      "first": [
+        "Wir haben Sprechkontakt durch die Tür und suchen den schonendsten Weg hinein.",
+        "Tür ist verschlossen, ein Fenster könnte gehen. Wir prüfen beides.",
+        "Der Trupp mit dem Türöffnungswerkzeug ist dran."
+      ],
+      "progress": [
+        "Die Tür ist auf, das Schloss hat es fast überlebt.",
+        "Wir sind drin und kümmern uns. Das neue Schloss setzen wir gleich ein.",
+        "Zugang ist geschaffen, die Wohnung wird danach wieder verschlossen."
+      ]
+    },
+    {
+      "key": "tree",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "baum",
+        "schneelast",
+        "dachziegel"
+      ],
+      "first": [
+        "Von unten sieht es wackeliger aus als gemeldet. Gefahrenbereich ist abgesperrt.",
+        "Wir haben alles im Blick, was noch herunterkommen könnte, und halten Abstand.",
+        "Die Motorsäge läuft warm, wir legen die Reihenfolge fest."
+      ],
+      "progress": [
+        "Stück für Stück geht es voran. Brennholz gäbe es hier genug für den Winter.",
+        "Das Gefährlichste ist unten, wir räumen auf.",
+        "Der Gefahrenbereich schrumpft, wir können bald Teile freigeben."
+      ]
+    },
+    {
+      "key": "height",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "kran",
+        "schacht"
+      ],
+      "first": [
+        "Der Zugang ist eng und unbequem. Die Seilsicherung wird aufgebaut.",
+        "Wir haben Kontakt und erklären jeden Schritt, das beruhigt.",
+        "Sicherungspunkte stehen, der erste Retter macht sich auf den Weg."
+      ],
+      "progress": [
+        "Der Trupp ist angekommen, jetzt bereiten wir den Rückweg vor.",
+        "Es geht zentimeterweise voran, aber es geht voran.",
+        "Alle Seile halten, die Rettung läuft nach Plan."
+      ]
+    },
+    {
+      "key": "waterrescue",
+      "orgs": [
+        "fire",
+        "water"
+      ],
+      "words": [
+        "wasser",
+        "gewässer",
+        "eis",
+        "schwimmer",
+        "strömung",
+        "versunken"
+      ],
+      "first": [
+        "Wir sind am Ufer und haben die letzte bekannte Stelle markiert.",
+        "Die Sicht ist schlecht, das Wasser kalt. Die Rettungsmittel gehen gerade hinein.",
+        "Leinen sind gesichert, der erste Trupp geht vor."
+      ],
+      "progress": [
+        "Der Trupp arbeitet sich heran, die Leinenverbindung steht.",
+        "Wir wechseln die Leute im Wasser aus, die Kälte zehrt.",
+        "Der Einsatz im Wasser läuft geordnet, das Ufer ist ausgeleuchtet."
+      ]
+    },
+    {
+      "key": "fire",
+      "orgs": [
+        "fire"
+      ],
+      "words": [
+        "brand",
+        "brennt",
+        "feuer",
+        "flammen"
+      ],
+      "first": [
+        "Dichter Rauch, Flammen sichtbar. Der Angriffstrupp geht unter Atemschutz vor.",
+        "Es knackt und prasselt ordentlich. Wir bauen die Wasserversorgung auf und halten die Umgebung nass.",
+        "Rauch zieht über die ganze Straße. Bitte Anwohner Fenster und Türen schließen lassen, erstes Rohr ist im Einsatz."
+      ],
+      "progress": [
+        "Feuer unter Kontrolle. Die Trupps kommen verrußt, aber zufrieden heraus.",
+        "Wir haben die Flammen eingefangen, jetzt suchen wir Glutnester mit der Wärmebildkamera.",
+        "Weißer Dampf statt schwarzem Rauch, es geht in die richtige Richtung. Nachlöscharbeiten laufen."
+      ]
+    },
+    {
+      "key": "medical",
+      "orgs": [
+        "ems"
+      ],
+      "words": [],
+      "first": [
+        "Wir sind angekommen und verschaffen uns ein Bild. Die Angehörigen und Umstehenden sind informiert.",
+        "Erster Eindruck steht, das Material kommt gerade aus dem Fahrzeug nach.",
+        "Wir haben uns einen ruhigen Platz geschaffen und beginnen mit der Untersuchung."
+      ],
+      "progress": [
+        "Die Versorgung läuft, die Werte bekommen wir gerade in den Griff.",
+        "Ruhige Hände, klare Köpfe. Wir kommen gut voran.",
+        "Wir sind mitten in der Versorgung und melden uns zum weiteren Vorgehen."
+      ]
+    },
+    {
+      "key": "policecrowd",
+      "orgs": [
+        "police"
+      ],
+      "words": [
+        "demonstration",
+        "fußball",
+        "ausschreitung",
+        "gedränge",
+        "umzug"
+      ],
+      "first": [
+        "Viele Menschen, viele Meinungen. Wir halten die Wege frei.",
+        "Die Stimmung ist angespannt, wir zeigen Präsenz und reden.",
+        "Der Platz ist gut gefüllt, unsere Leute stehen an den Engstellen."
+      ],
+      "progress": [
+        "Es beruhigt sich. Die Lautsprecherdurchsagen zeigen Wirkung.",
+        "Die Menge verteilt sich langsam, wir begleiten den Abgang.",
+        "Zugänge sind wieder frei, wir behalten den Rand im Auge."
+      ]
+    },
+    {
+      "key": "policesearch",
+      "orgs": [
+        "police"
+      ],
+      "words": [
+        "suche",
+        "vermisst",
+        "flüchtig"
+      ],
+      "first": [
+        "Wir haben eine Beschreibung und suchen vom letzten bekannten Ort aus sternförmig.",
+        "Erste Hinweise von Anwohnern, wir gehen ihnen nach.",
+        "Das Gebiet ist in Abschnitte eingeteilt, wir fangen beim wahrscheinlichsten an."
+      ],
+      "progress": [
+        "Ein Abschnitt ist abgehakt, wir nehmen uns den nächsten vor.",
+        "Neue Spur, sie sieht vielversprechend aus.",
+        "Der Kreis wird kleiner, wir bleiben dran."
+      ]
+    },
+    {
+      "key": "police",
+      "orgs": [
+        "police"
+      ],
+      "words": [],
+      "first": [
+        "Wir sind vor Ort und reden mit allen Beteiligten. Es gibt mindestens drei Versionen der Geschichte.",
+        "Lage ist überschaubar, wir nehmen gerade die Personalien auf.",
+        "Wir sichern ab und lassen uns zeigen, was passiert ist."
+      ],
+      "progress": [
+        "Die Aussagen passen langsam zusammen, der Bericht füllt sich.",
+        "Alle haben sich beruhigt, wir klären noch letzte Einzelheiten.",
+        "Spuren und Personalien sind aufgenommen, es fehlt nur noch Papierkram."
+      ]
+    },
+    {
+      "key": "thwcollapse",
+      "orgs": [
+        "thw"
+      ],
+      "words": [
+        "mauer",
+        "trümmer",
+        "eingestürzt"
+      ],
+      "first": [
+        "Das hält nur noch aus Gewohnheit. Wir sperren ab und prüfen die Statik.",
+        "Die Lage ist instabil, niemand geht ohne Sicherung hinein.",
+        "Wir haben die kritischen Stellen markiert und holen das Abstützmaterial."
+      ],
+      "progress": [
+        "Die Abstützung sitzt, jetzt räumen wir von oben nach unten.",
+        "Balken für Balken wird es sicherer.",
+        "Der gefährlichste Teil ist gesichert, die Räumung läuft."
+      ]
+    },
+    {
+      "key": "thw",
+      "orgs": [
+        "thw"
+      ],
+      "words": [],
+      "first": [
+        "Wir richten uns ein und haben die Aufgaben verteilt.",
+        "Material ist abgeladen, der Aufbau beginnt.",
+        "Erkundung ist durch, wir wissen, wo wir anpacken müssen."
+      ],
+      "progress": [
+        "Es läuft wie am Schnürchen, die Handgriffe sitzen.",
+        "Mehr als die Hälfte ist geschafft, die Truppe ist gut gelaunt.",
+        "Alles steht, wir halten es am Laufen."
+      ]
+    },
+    {
+      "key": "mountain",
+      "orgs": [
+        "mountain"
+      ],
+      "words": [],
+      "first": [
+        "Das Gelände ist steil und rutschig. Wir gehen gesichert vor.",
+        "Der Fußmarsch war sportlich, wir sind jetzt in Sichtweite.",
+        "Das Seilmaterial ist aufgebaut, wir haben Rufkontakt oder suchen ihn gerade."
+      ],
+      "progress": [
+        "Wir sind dran und bereiten den Abtransport über das Gelände vor.",
+        "Schritt für Schritt geht es Richtung Weg. Die Oberschenkel brennen.",
+        "Die Sicherung hält, der schwierigste Teil liegt hinter uns."
+      ]
+    },
+    {
+      "key": "water",
+      "orgs": [
+        "water",
+        "sea"
+      ],
+      "words": [],
+      "first": [
+        "Wir sind auf dem Wasser und suchen den Bereich ab.",
+        "Der Wellengang schaukelt uns ordentlich durch, wir halten Kurs auf die Stelle.",
+        "Rettungsmittel sind bereit, wir nähern uns vorsichtig."
+      ],
+      "progress": [
+        "Die Leinenverbindung steht, wir haben die Lage im Griff.",
+        "Alle an Bord sind nass, aber guter Dinge. Es geht voran.",
+        "Wir begleiten alles in ruhigeres Wasser."
+      ]
+    },
+    {
+      "key": "general",
+      "orgs": [
+        "fire",
+        "thw",
+        "ems",
+        "police",
+        "water",
+        "mountain",
+        "sea"
+      ],
+      "words": [],
+      "first": [
+        "Wir sind da und haben uns einen Überblick verschafft. Die Aufgaben sind verteilt.",
+        "Lage wie gemeldet, wir fangen an.",
+        "Die Einsatzstelle ist gesichert, wir legen los."
+      ],
+      "progress": [
+        "Wir kommen gut voran.",
+        "Die Arbeiten laufen, alle Handgriffe sitzen.",
+        "Das Gröbste ist geschafft."
+      ]
+    }
+  ]
+}

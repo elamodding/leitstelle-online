@@ -268,7 +268,7 @@ class AdminLiveTest extends AdminFixtures {
         Map<String, Object> request = request("PLAYER", player.id);
         request.put("template", "b1-muellbehaelter");
         request.put("asCall", true);
-        db.sql("UPDATE users SET settings_json = settings_json || '{\"emergencyCalls\": false}' WHERE id = :id")
+        db.sql("UPDATE users SET settings_json = settings_json || '{\"calls\": \"NONE\"}' WHERE id = :id")
                 .param("id", player.id).update();
         awaitDone(admin, deploy(admin, request), 1);
         assertThat(state(player).get("missions").get(0).has("call")).as("gewöhnlicher Einsatz").isFalse();

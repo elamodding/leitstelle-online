@@ -18,11 +18,11 @@ class BuildingTest extends IntegrationTest {
         long before = credits(player);
         long station = station(player);
 
-        assertThat(credits(player)).isEqualTo(before - 80_000);
+        assertThat(credits(player)).isEqualTo(before - 50_000);
         var booking = db.sql("SELECT amount, balance_after FROM transactions "
                         + "WHERE user_id = :user AND ref_type = 'building' AND ref_id = :ref")
                 .param("user", player.id).param("ref", station).query().singleRow();
-        assertThat(booking).containsEntry("amount", -80_000L).containsEntry("balance_after", before - 80_000);
+        assertThat(booking).containsEntry("amount", -50_000L).containsEntry("balance_after", before - 50_000);
     }
 
     @Test
@@ -36,6 +36,7 @@ class BuildingTest extends IntegrationTest {
     void insufficientCreditsLeaveNothingBehind() {
         Client player = player();
         station(player);
+        db.sql("UPDATE users SET credits = 40000 WHERE id = :id").param("id", player.id).update();
         long balance = credits(player);
         long bookings = count("transactions", player);
 
@@ -49,6 +50,7 @@ class BuildingTest extends IntegrationTest {
     @Test
     void parallelBuildsCannotOverdraw() {
         Client player = player();
+        db.sql("UPDATE users SET credits = 90000 WHERE id = :id").param("id", player.id).update();
         List<Integer> statuses = parallel(3, () -> player.build(BERLIN).status());
         assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409);
         assertThat(count("buildings", player)).isEqualTo(1);
@@ -75,7 +77,7 @@ class BuildingTest extends IntegrationTest {
         assertThat(statuses).filteredOn(s -> s == 200).hasSize(4);
         assertThat(statuses).filteredOn(s -> s == 409).hasSize(4);
         assertThat(count("vehicles", player)).isEqualTo(4);
-        assertThat(credits(player)).isEqualTo(150_000 - 80_000 - 4 * 6_500);
+        assertThat(credits(player)).isEqualTo(150_000 - 50_000 - 4 * 6_500);
     }
 
     private long count(String table, Client client) {

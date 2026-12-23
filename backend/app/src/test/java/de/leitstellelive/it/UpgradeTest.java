@@ -2,21 +2,18 @@ package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.leitstellelive.staff.PersonnelService;
+import java.util.List;
+import java.util.Map;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /** Wachen aus Versionen ohne Personal erhalten beim Start Personal und Besatzungen. */
 class UpgradeTest extends StaffFixtures {
 
-    @Autowired
-    PersonnelService personnel;
     @Value("${spring.datasource.url}")
     String url;
     @Value("${spring.datasource.username}")
@@ -102,6 +99,46 @@ class UpgradeTest extends StaffFixtures {
                         + "WHERE table_schema = :schema AND table_name = :table").param("schema", schema)
                 .param("table", table).query(String.class).single();
         old.sql("INSERT INTO " + table + " (" + columns + ") SELECT " + columns + " FROM public." + table).update();
+    }
+
+    /** Vorhandene Feuerwachen behalten mit V12 ihre Stellplätze, neue beginnen mit einem. */
+    @Test
+    void migrationToSmallStationsKeepsExistingSlots() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("11").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)")
+                    .update();
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("UPDATE building_types SET base_slots = 4, base_cost = 80000, extensions_json = '[]', "
+                    + "properties_json = properties_json - 'volunteerOption' WHERE key = 'feuerwache'").update();
+            old.sql("UPDATE vehicle_types SET capabilities_json = capabilities_json - 'starter'").update();
+            old.sql("INSERT INTO game_settings VALUES ('economy.hireCost', '300')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed, level) SELECT (SELECT id FROM users), "
+                    + "id, key, ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true, 2 "
+                    + "FROM building_types WHERE key IN ('feuerwache', 'rettungswache')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT bonus_slots FROM buildings WHERE name = 'feuerwache' AND NOT volunteer")
+                    .query(Integer.class).single()).isEqualTo(6);
+            assertThat(old.sql("SELECT bonus_slots FROM buildings WHERE name = 'rettungswache'")
+                    .query(Integer.class).single()).isZero();
+            Map<String, Object> type = old.sql("SELECT base_slots, base_cost, jsonb_array_length(extensions_json) AS n, "
+                    + "properties_json->>'volunteerOption' AS option FROM building_types WHERE key = 'feuerwache'")
+                    .query().singleRow();
+            assertThat(type).containsEntry("base_slots", 1).containsEntry("base_cost", 50_000L)
+                    .containsEntry("n", 5).containsEntry("option", "true");
+            assertThat(old.sql("SELECT key FROM vehicle_types WHERE jsonb_exists(capabilities_json, 'starter')")
+                    .query(String.class).list()).containsExactlyInAnyOrder("tsf-w", "lf-20", "hlf-20");
+            assertThat(old.sql("SELECT count(*) FROM game_settings WHERE key = 'economy.hireCost'").query(Long.class)
+                    .single()).isZero();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
     }
 
     /** V6 läuft auf einer Datenbank mit Spielstand. Dafür entsteht ein eigenes Schema im Stand V5. */

@@ -80,7 +80,7 @@ class RouteEngineTest {
 
     @Test
     void coverageGrowsAlongTheRoadsUntilTheTimeIsUp() {
-        var start = new CoverageMap.Source(50.0, 11.0, 1);
+        var start = new CoverageMap.Source(50.0, 11.0, 1, 0);
         long whole = engine.route(new GHPoint(50.0, 11.0), new GHPoint(50.0, 11.02)).orElseThrow().timeMs() / 1000;
         var half = engine.coverage(List.of(start), (int) whole / 2);
         var all = engine.coverage(List.of(start), (int) whole + 5);
@@ -97,16 +97,28 @@ class RouteEngineTest {
 
     @Test
     void fasterVehiclesAndMoreStationsCoverMore() {
-        var slow = new CoverageMap.Source(50.0, 11.0, 1);
-        var fast = new CoverageMap.Source(50.0, 11.0, 2);
-        var other = new CoverageMap.Source(50.0, 11.02, 1);
+        var slow = new CoverageMap.Source(50.0, 11.0, 1, 0);
+        var fast = new CoverageMap.Source(50.0, 11.0, 2, 0);
+        var other = new CoverageMap.Source(50.0, 11.02, 1, 0);
         int size = engine.coverage(List.of(slow), 60).cells().length;
         assertThat(engine.coverage(List.of(fast), 60).cells().length).isGreaterThan(size);
         assertThat(engine.coverage(List.of(slow, other), 60).cells().length).isGreaterThan(size);
         // Zwei Tempi am selben Ort: Es zählt immer die kürzere Zeit.
         assertThat(cells(engine.coverage(List.of(slow, fast), 60)))
                 .isEqualTo(cells(engine.coverage(List.of(fast), 60)));
-        assertThat(engine.coverage(List.of(new CoverageMap.Source(48.0, 9.0, 1)), 60).cells()).isEmpty();
+        assertThat(engine.coverage(List.of(new CoverageMap.Source(48.0, 9.0, 1, 0)), 60).cells()).isEmpty();
+    }
+
+    /** Bei einer Freiwilligen Feuerwehr vergeht vor der Abfahrt Zeit, die überall dazukommt. */
+    @Test
+    void turnoutDelayShortensTheReach() {
+        var now = new CoverageMap.Source(50.0, 11.0, 2, 0);
+        var later = new CoverageMap.Source(50.0, 11.0, 2, 20);
+        var full = engine.coverage(List.of(now), 60);
+        var delayed = engine.coverage(List.of(later), 60);
+        assertThat(delayed.cells().length).isLessThan(full.cells().length);
+        assertThat(seconds(delayed)).allMatch(s -> s >= 20 && s <= 60).contains(20);
+        assertThat(engine.coverage(List.of(later), 20).cells()).isEmpty();
     }
 
     private static List<Integer> seconds(CoverageMap.Result result) {

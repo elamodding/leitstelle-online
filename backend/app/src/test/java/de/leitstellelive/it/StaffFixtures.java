@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.staff.PersonnelService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +13,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Wachen mit Personal: Abfragen und Aufrufe, die Personal- und Lehrgangstests gemeinsam brauchen. */
 abstract class StaffFixtures extends PersonFixtures {
+
+    @Autowired
+    PersonnelService personnel;
 
     /** Wache an einem beliebigen Ort, samt Grundpersonal. */
     long station(Client client, LatLon at) {
@@ -30,8 +35,9 @@ abstract class StaffFixtures extends PersonFixtures {
         return response.body().get("id").asLong();
     }
 
-    Response hire(Client client, long building, int count) {
-        return client.post("/api/v1/buildings/" + building + "/personnel", Map.of("count", count));
+    /** Weitere Kräfte ohne Ausbildung, ohne eine Werbeaktion abzuwarten. */
+    void staff(long building, int count) {
+        personnel.grant(building, count, List.of());
     }
 
     Response dismiss(Client client, long building, List<Long> ids) {

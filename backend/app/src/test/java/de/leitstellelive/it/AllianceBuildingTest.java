@@ -103,7 +103,8 @@ class AllianceBuildingTest extends AllianceFixtures {
         assertThat(leader.post("/api/v1/buildings/" + hospital + "/extensions", Map.of("key", "kardiologie")).status())
                 .isEqualTo(404);
         assertThat(leader.buy(school, "lf-20").status()).isEqualTo(404);
-        assertThat(hire(leader, school, 1).status()).isEqualTo(404);
+        assertThat(leader.post("/api/v1/buildings/" + school + "/advertising", Map.of("strength", 1, "days", 1))
+                .status()).isEqualTo(404);
         long vehicle = bought(leader, home(leader), "lf-20");
         assertThat(relocate(leader, vehicle, school).status()).isEqualTo(404);
         assertThat(credits(leader)).isLessThanOrEqualTo(credits);

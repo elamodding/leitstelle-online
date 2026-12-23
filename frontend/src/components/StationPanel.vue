@@ -6,6 +6,7 @@ import type { Building, Org } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
 import FmsBadge from './FmsBadge.vue'
+import MusterLine from './MusterLine.vue'
 import OrgIcon from './OrgIcon.vue'
 
 const game = useGame()
@@ -64,6 +65,7 @@ function toggleFilter(key: Filter) {
           <OrgIcon :org="orgOf(building)" :size="14" />
           {{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
+            <template v-if="building.volunteer">FF · </template>
             <template v-if="building.slots">{{ vehicles.length }}/{{ building.slots }}</template>
             <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>
             <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
@@ -73,9 +75,10 @@ function toggleFilter(key: Filter) {
         </button>
         <button class="btn btn-small" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
       </div>
+      <MusterLine :building="building" />
       <ul v-if="building.slots && !collapsed.has(building.id)">
         <li v-for="vehicle in vehicles" :key="vehicle.id">
-          <FmsBadge :status="vehicle.status" />
+          <FmsBadge :status="game.statusOf(vehicle)" />
           <button class="link" title="Auf der Karte zeigen" @click="game.locate(vehicle)">{{ vehicle.callsign }}</button>
           <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
           <button class="btn btn-small more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>

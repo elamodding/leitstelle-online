@@ -1,33 +1,37 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue'
+import { type Component, inject, onMounted, useTemplateRef } from 'vue'
 
-/** `mayClose` hält den Dialog offen, wenn es nach einer Rückfrage nein sagt. */
-const props = defineProps<{ title: string; wide?: boolean; full?: boolean; mayClose?: () => boolean }>()
+/** `fixed`: ohne Schließen. `mayClose` hält den Dialog offen, wenn es nach einer Rückfrage nein sagt. */
+const props = defineProps<{ title: string; wide?: boolean; full?: boolean; fixed?: boolean; mayClose?: () => boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const element = useTemplateRef<HTMLDialogElement>('element')
 const frame = useTemplateRef<HTMLDivElement>('frame')
 defineExpose({ focus: () => frame.value?.focus() })
 
+/** Was über jedem Fenster sichtbar bleibt. Außerhalb eines nativen Dialogs wäre es gesperrt. */
+const overlay = inject<Component | undefined>('dialogOverlay', undefined)
+
 // Das native Dialog-Element übernimmt Esc, Fokusfalle und Hintergrundsperre.
 onMounted(() => element.value?.showModal())
 
 function closed() {
-  if (props.mayClose && !props.mayClose()) element.value?.showModal()
+  if (props.fixed || (props.mayClose && !props.mayClose())) element.value?.showModal()
   else emit('close')
 }
 </script>
 
 <template>
-  <dialog ref="element" :class="{ wide, full }" :aria-label="title" @close="closed" @click.self="element?.close()">
+  <dialog ref="element" :class="{ wide, full }" :aria-label="title" @close="closed" @cancel="fixed && $event.preventDefault()" @click.self="!fixed && element?.close()">
     <!-- Der Rahmen erhält den ersten Fokus, damit Tastenkürzel nicht versehentlich „Schließen“ auslösen. -->
     <div ref="frame" class="frame" tabindex="-1" autofocus>
       <header>
         <slot name="title"><h2>{{ title }}</h2></slot>
-        <button class="btn btn-small close" aria-label="Schließen" @click="element?.close()">✕</button>
+        <button v-if="!fixed" class="btn btn-small close" aria-label="Schließen" @click="element?.close()">✕</button>
       </header>
       <div class="content"><slot /></div>
       <footer v-if="$slots.footer"><slot name="footer" /></footer>
     </div>
+    <component :is="overlay" v-if="overlay" />
   </dialog>
 </template>
 

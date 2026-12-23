@@ -82,6 +82,15 @@ public class VehicleService implements JobHandler {
         return add(userId, buildingId, type, true);
     }
 
+    /** Kauft beim Bau einer Wache das erste Fahrzeug. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
+    @Transactional
+    public Vehicle buyFirst(long userId, long buildingId, String typeKey) {
+        if (!type(typeKey).isStarter()) {
+            throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug einer Wache.");
+        }
+        return buy(userId, buildingId, typeKey);
+    }
+
     /** Stellt ein Fahrzeug ohne Bezahlung in die Wache (Admin-Bereich). */
     @Transactional
     public Vehicle grant(long userId, long buildingId, String typeKey) {

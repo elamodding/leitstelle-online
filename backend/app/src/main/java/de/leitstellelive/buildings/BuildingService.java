@@ -7,6 +7,7 @@ import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -14,14 +15,17 @@ import de.leitstellelive.economy.Prices;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.LongConsumer;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,11 +42,17 @@ public class BuildingService {
      * @param slots    Stellplätze für Fahrzeuge, Erweiterungen eingerechnet (wie auch beds, cells, departments)
      * @param occupied belegte Betten oder Zellen, bereits angemeldete Transporte eingerechnet
      * @param courses  laufende Lehrgänge einer Schule
+     * @param volunteer Freiwillige Feuerwehr: kein Gehalt, dafür rücken die Fahrzeuge später aus
+     * @param staffingLockedUntil bis dahin bleibt es bei Freiwilliger oder Berufsfeuerwehr, sonst {@code null}
+     * @param campaign laufende Personalwerbung, sonst {@code null}
+     * @param duty     gerade ist Dienst, bei einer Freiwilligen Feuerwehr sind also schon Leute auf der Wache
+     * @param muster   laufende Anfahrt der Einsatzkräfte zur Wache, sonst {@code null}
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
                            int level, int slots, List<String> extensions, int beds, int cells,
                            List<String> departments, int occupied, int personnel, int personnelCapacity, int classrooms,
-                           int seats, List<Course> courses, Long allianceId) {
+                           int seats, List<Course> courses, Long allianceId, boolean volunteer,
+                           Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -51,11 +61,40 @@ public class BuildingService {
     public record Course(long id, String training, int participants, Instant endsAt) {
     }
 
+    /**
+     * Personalwerbung.
+     *
+     * @param kind    PAID (Werbung gegen Credits) oder PUBLIC (Öffentlichkeitsarbeit einer Freiwilligen Feuerwehr)
+     * @param reason  Begründung der Bewertung, nur bei PUBLIC
+     * @param ratedBy AI oder RULES, nur bei PUBLIC
+     * @param joined  so viele Personen sind bisher dazugekommen
+     */
+    public record Campaign(long id, String kind, int strength, int days, String reason, String ratedBy, int joined,
+                           Instant startedAt, Instant endsAt) {
+    }
+
+    /**
+     * Anfahrt der Freiwilligen nach einem Alarm.
+     *
+     * @param readyAt    dann rücken die Fahrzeuge aus
+     * @param responders Einsatzkräfte mit ihrem Weg zur Wache
+     */
+    public record Muster(Instant alarmedAt, Instant readyAt, List<Responder> responders) {
+    }
+
+    public record Responder(Route route, Instant departAt, Instant arriveAt) {
+    }
+
     /** Weiter darf eine Wache nicht von der nächsten Straße entfernt sein. */
     private static final double MAX_ROAD_DISTANCE = 300;
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
-                   ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json,
+                   ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.bonus_slots, b.volunteer,
+                   b.volunteer_changed_at, b.duty_seed, b.muster_json,
+                   (SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'strength', c.strength, 'days', c.days,
+                        'reason', c.reason, 'ratedBy', c.rated_by, 'joined', c.joined, 'startedAt', c.started_at,
+                        'endsAt', c.ends_at)
+                    FROM campaigns c WHERE c.building_id = b.id AND c.state = 'RUNNING') AS campaign,
                    (SELECT count(*) FROM mission_persons p WHERE p.building_id = b.id
                     AND p.state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED')) AS occupied,
                    (SELECT count(*) FROM personnel p WHERE p.building_id = b.id) AS personnel,
@@ -69,6 +108,9 @@ public class BuildingService {
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
     };
 
+    private static final TypeReference<List<Route>> ROUTES = new TypeReference<>() {
+    };
+
     private static final TypeReference<List<Course>> COURSES = new TypeReference<>() {
     };
 
@@ -80,12 +122,13 @@ public class BuildingService {
     private final RoutingClient routing;
     private final EconomyService economy;
     private final Prices prices;
+    private final GameSettings settings;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public BuildingService(JdbcClient db, Catalog catalog, Json json, PlayArea area, PlaceService places,
-                           RoutingClient routing, EconomyService economy, Prices prices, ApplicationEventPublisher events,
-                           TransactionTemplate tx) {
+                           RoutingClient routing, EconomyService economy, Prices prices, GameSettings settings,
+                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.catalog = catalog;
         this.json = json;
@@ -94,6 +137,7 @@ public class BuildingService {
         this.routing = routing;
         this.economy = economy;
         this.prices = prices;
+        this.settings = settings;
         this.events = events;
         this.tx = tx;
     }
@@ -156,20 +200,65 @@ public class BuildingService {
                 .param("lat", plan.position.lat()).param("lon", plan.position.lon()).query(Long.class).single();
     }
 
-    public Building build(long userId, String typeKey, String name, LatLon position) {
+    /**
+     * @param volunteer    Freiwillige Feuerwehr statt Berufsfeuerwehr, nur bei Gebäudetypen mit dieser Auswahl
+     * @param firstVehicle kauft in derselben Transaktion das erste Fahrzeug, {@code null} für eine leere Wache
+     */
+    public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer,
+                          LongConsumer firstVehicle) {
         Plan plan = plan(typeKey, position, false);
+        if (volunteer) {
+            requireVolunteerOption(plan.type);
+        }
         return tx.execute(status -> {
             // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
             db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
             requireExperience(userId, plan.type);
             long cost = prices.building(plan.type, stationsOf(userId));
             long id = insert(plan, name, userId, null);
+            db.sql("UPDATE buildings SET volunteer = :volunteer WHERE id = :id").param("volunteer", volunteer)
+                    .param("id", id).update();
             events.publishEvent(new BuildingBuilt(userId, id));
             events.publishEvent(new BuildingChanged(userId, id));
+            if (firstVehicle != null) {
+                firstVehicle.accept(id);
+            }
             economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
             requireFirstVehicleAffordable(userId);
             return find(id).orElseThrow();
         });
+    }
+
+    private static void requireVolunteerOption(Catalog.BuildingType type) {
+        if (!type.capacity().volunteerOption()) {
+            throw ApiException.badRequest(type.name() + ": Hier gibt es keine Freiwillige Feuerwehr.");
+        }
+    }
+
+    /** Wechselt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr. Alle Fahrzeuge müssen auf der Wache stehen. */
+    @Transactional
+    public Building setVolunteer(long userId, long buildingId, boolean volunteer) {
+        Building building = lock(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+        requireVolunteerOption(catalog.buildingType(building.typeId()));
+        if (building.volunteer() == volunteer) {
+            return building;
+        }
+        if (building.staffingLockedUntil() != null) {
+            throw ApiException.conflict("Du hast hier erst vor Kurzem gewechselt. Das geht nur alle "
+                    + settings.getLong("volunteer.switchHours") + " Stunden.");
+        }
+        if (building.campaign() != null) {
+            throw ApiException.conflict("Warte mit dem Wechsel, bis die laufende Personalwerbung beendet ist.");
+        }
+        if (db.sql("SELECT status FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE").param("id", buildingId)
+                .query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6)) {
+            throw ApiException.conflict("Dafür müssen alle Fahrzeuge auf der Wache stehen.");
+        }
+        db.sql("UPDATE buildings SET volunteer = :volunteer, volunteer_changed_at = :now WHERE id = :id")
+                .param("volunteer", volunteer).param("now", Sql.ts(Sql.now())).param("id", buildingId).update();
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+        return find(buildingId).orElseThrow();
     }
 
     private void requireExperience(long userId, Catalog.BuildingType type) {
@@ -257,8 +346,8 @@ public class BuildingService {
     @Transactional
     public Building move(long id, Plan plan) {
         require(id);
-        db.sql("UPDATE buildings SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, place = :place "
-                        + "WHERE id = :id")
+        db.sql("UPDATE buildings SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, place = :place, "
+                        + "homes_json = NULL, muster_json = NULL WHERE id = :id")
                 .param("lat", plan.position.lat()).param("lon", plan.position.lon()).param("place", plan.place)
                 .param("id", id).update();
         db.sql("UPDATE vehicles v SET geom = b.geom, version = v.version + 1 FROM buildings b "
@@ -372,7 +461,8 @@ public class BuildingService {
         return new Building(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("type_id"), rs.getString("name"),
                 rs.getString("place"),
                 rs.getDouble("lat"), rs.getDouble("lon"), level,
-                type.baseSlots() * level + built.stream().mapToInt(Catalog.Extension::slots).sum(), keys,
+                type.baseSlots() * level + built.stream().mapToInt(Catalog.Extension::slots).sum()
+                        + rs.getInt("bonus_slots"), keys,
                 type.capacity().beds() * level + built.stream().mapToInt(Catalog.Extension::beds).sum(),
                 type.capacity().cells() * level + built.stream().mapToInt(Catalog.Extension::cells).sum(),
                 Stream.concat(type.capacity().departments().stream(),
@@ -381,6 +471,41 @@ public class BuildingService {
                 type.capacity().personnel() * level + built.stream().mapToInt(Catalog.Extension::personnel).sum(),
                 type.capacity().classrooms() * level + built.stream().mapToInt(Catalog.Extension::classrooms).sum(),
                 type.capacity().seats(), json.read(rs.getString("courses"), COURSES),
-                Sql.nullableLong(rs, "alliance_id"));
+                Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("volunteer"), staffingLock(rs),
+                rs.getString("campaign") == null ? null : json.read(rs.getString("campaign"), Campaign.class),
+                rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs));
+    }
+
+    private Muster muster(ResultSet rs) throws SQLException {
+        String stored = rs.getString("muster_json");
+        Muster muster = stored == null ? null : json.read(stored, Muster.class);
+        return muster == null || !muster.readyAt.isAfter(Sql.now()) ? null : muster;
+    }
+
+    /** Anfahrtswege der Freiwilligen, {@code null} wenn sie noch nicht berechnet sind. */
+    public List<Route> homes(long id) {
+        return db.sql("SELECT homes_json::text FROM buildings WHERE id = :id").param("id", id)
+                .query((rs, i) -> Optional.ofNullable(rs.getString(1))).optional().flatMap(h -> h)
+                .map(h -> json.read(h, ROUTES)).orElse(null);
+    }
+
+    public void setHomes(long id, List<Route> homes) {
+        db.sql("UPDATE buildings SET homes_json = :homes::jsonb WHERE id = :id AND homes_json IS NULL")
+                .param("homes", json.write(homes)).param("id", id).update();
+    }
+
+    /** Das Gebäude muss gesperrt sein. */
+    public void setMuster(Building building, Muster muster) {
+        db.sql("UPDATE buildings SET muster_json = :muster::jsonb WHERE id = :id")
+                .param("muster", muster == null ? null : json.write(muster), Types.VARCHAR)
+                .param("id", building.id()).update();
+        changed(building);
+    }
+
+    private Instant staffingLock(ResultSet rs) throws SQLException {
+        Instant changed = Sql.instant(rs, "volunteer_changed_at");
+        Instant until = changed == null ? null
+                : changed.plus(Duration.ofHours(settings.getLong("volunteer.switchHours")));
+        return until == null || until.isBefore(Sql.now()) ? null : until;
     }
 }

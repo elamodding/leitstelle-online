@@ -6,6 +6,7 @@ import de.leitstellelive.events.EventService.PlayerEvent;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.SharedMissions;
 import de.leitstellelive.news.NewsService;
+import de.leitstellelive.recruiting.AiRater;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.vehicles.CallsignService;
 import java.time.Instant;
@@ -26,7 +27,7 @@ public class WorldService {
 
     /**
      * @param limits        Grenzwerte und Faktoren, nur zur Anzeige. Geprüft wird immer auf dem Server
-     * @param features      abschaltbare Funktionen
+     * @param features      abschaltbare Funktionen, {@code aiRating}: eine KI bewertet Öffentlichkeitsarbeit
      * @param snippets      Textbausteine für Rückmeldungen
      * @param maintenanceAt geplanter Beginn einer Wartung
      * @param newsAt        letzte Veröffentlichung einer Neuigkeit
@@ -44,9 +45,10 @@ public class WorldService {
     private final EventService events;
     private final NewsService news;
     private final TicketService tickets;
+    private final AiRater ai;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
-                 EventService events, NewsService news, TicketService tickets) {
+                 EventService events, NewsService news, TicketService tickets, AiRater ai) {
         this.settings = settings;
         this.prices = prices;
         this.callsigns = callsigns;
@@ -54,6 +56,7 @@ public class WorldService {
         this.events = events;
         this.news = news;
         this.tickets = tickets;
+        this.ai = ai;
     }
 
     public World of(long userId) {
@@ -65,8 +68,13 @@ public class WorldService {
                 "ownerShare", settings.getDouble("alliance.ownerShare"),
                 "maxBase", settings.getLong("missions.maxBase"),
                 "maxPerBuilding", settings.getLong("missions.maxPerBuilding"),
-                "hireCost", settings.getLong("economy.hireCost"),
                 "courseFactor", settings.getDouble("trainings.durationFactor")));
+        limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
+        limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
+        limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));
+        limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
+        limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));
+        limits.put("switchHours", settings.getLong("volunteer.switchHours"));
         limits.put("buildingFactor", prices.buildingFactor());
         limits.put("vehicleFactor", prices.vehicleFactor());
         limits.put("freeStations", settings.getLong("game.freeStations"));
@@ -78,6 +86,7 @@ public class WorldService {
                 "emergencyCalls")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
+        features.put("aiRating", ai.active());
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),

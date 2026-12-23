@@ -36,6 +36,8 @@ Aufruf: leitstelle-live <befehl>
   reset-password         neues Passwort für ein Konto, die Rolle bleibt
   reset-2fa              zweiten Faktor eines Teammitglieds zurücksetzen (Telefon verloren)
   maintenance on|off     Wartungsmodus
+  ai                     KI für die Bewertung der Öffentlichkeitsarbeit einrichten
+  ai off                 KI abschalten, dann bewerten feste Regeln
   update <installer.run> Update aus einer Installer-Datei
   update --latest        neueste Version vom GitHub-Release laden und installieren
 HILFE
@@ -283,6 +285,49 @@ cmd_maintenance() {
   esac
 }
 
+# Schlüssel und Modell landen nur in der .env. Ohne beides bewertet das Spiel nach festen Regeln.
+cmd_ai() {
+  need_root
+  local key models choice model
+  case ${1:-} in
+    off)
+      write_env ANTHROPIC_API_KEY ''
+      write_env AI_MODEL ''
+      systemctl restart leitstelle-live
+      echo "Die KI ist abgeschaltet. Ab jetzt bewerten feste Regeln."
+      return ;;
+    '') ;;
+    *) die "Aufruf: leitstelle-live ai oder ai off" ;;
+  esac
+  cat <<'HILFE'
+Eine KI von Anthropic kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist.
+Dafür brauchst du einen API-Schlüssel aus der Claude Console (platform.claude.com). Jede Bewertung kostet dort Geld.
+Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt.
+HILFE
+  read -rsp "API-Schlüssel (Eingabe bleibt unsichtbar): " key; echo
+  [[ $key =~ ^[A-Za-z0-9_-]{20,300}$ ]] || die "Das sieht nicht nach einem API-Schlüssel aus."
+  echo "Prüfe den Schlüssel ..."
+  models=$(run_app --ai-models <<< "$key" | grep $'\t' || true)
+  [[ -n $models ]] || die "Mit diesem Schlüssel lässt sich kein Modell abrufen. Die Ursache steht oben."
+  echo "Verfügbare Modelle:"
+  awk -F'\t' '{ printf "%3d  %s (%s)\n", NR, $2, $1 }' <<< "$models"
+  read -rp "Nummer des Modells: " choice
+  [[ $choice =~ ^[0-9]{1,3}$ ]] || die "Bitte gib eine Nummer aus der Liste ein."
+  model=$(sed -n "$((10#$choice))p" <<< "$models" | cut -f1)
+  [[ $model =~ ^[A-Za-z0-9._:-]+$ ]] || die "Diese Nummer steht nicht in der Liste."
+  write_env ANTHROPIC_API_KEY "$key"
+  write_env AI_MODEL "$model"
+  systemctl restart leitstelle-live
+  echo "Eingerichtet mit $model. Das Spiel startet gerade neu."
+}
+
+# Schreibt über stdin statt über Argumente, damit Geheimnisse nicht in der Prozessliste stehen.
+write_env() { # NAME WERT
+  local rest
+  rest=$(grep -v "^$1=" "$ETC/.env" || true)
+  printf '%s\n%s=%s\n' "$rest" "$1" "$2" > "$ETC/.env"
+}
+
 cmd_update() {
   need_root
   local file=${1:-} work
@@ -329,6 +374,7 @@ case ${1:-} in
   create-admin) cmd_create_admin ;;
   reset-password) cmd_reset_password ;;
   reset-2fa) cmd_reset_2fa ;;
+  ai) cmd_ai "${2:-}" ;;
   maintenance) cmd_maintenance "${2:-}" ;;
   update) cmd_update "${2:-}" ;;
   task) cmd_task ;; # intern, von leitstelle-live-task.service genutzt

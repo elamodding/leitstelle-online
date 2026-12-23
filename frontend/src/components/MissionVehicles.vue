@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { api } from '@/lib/api'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
 import type { Vehicle } from '@/lib/types'
+import { isWaiting } from '@/lib/volunteers'
 import FmsBadge from './FmsBadge.vue'
 import SortHeader from './SortHeader.vue'
 
@@ -16,6 +18,14 @@ const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? '–'
 const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.memberName(v.userId))
 const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer Einsatz'
 const arrival = (v: Vehicle) => new Date(v.arriveAt ?? 0).getTime()
+const answering = ref(false)
+async function answer(vehicle: Vehicle) {
+  const report = game.reportOf(vehicle.id)
+  if (!report) return
+  answering.value = true
+  await game.attempt(() => api.answerRadio(report.id))
+  answering.value = false
+}
 const { sorted, sortBy, ariaSort } = useSorting(
   computed(() => props.vehicles),
   { status: (v) => v.status, name: (v) => v.callsign, station, crew: (v) => v.crew, owner, arrival },
@@ -39,15 +49,17 @@ const { sorted, sortBy, ariaSort } = useSorting(
       </thead>
       <tbody>
         <tr v-for="vehicle in sorted" :key="vehicle.id">
-          <td><FmsBadge :status="vehicle.status" /></td>
+          <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
           <td>{{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }})</span>
             <small v-if="queued" class="muted">kommt nach: {{ keyword(vehicle.missionId) }}</small>
             <small v-else-if="vehicle.nextMissionId" class="muted">danach: {{ keyword(vehicle.nextMissionId) }}</small></td>
-          <td v-if="enroute" class="num" data-label="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</td>
+          <td v-if="enroute" class="num" data-label="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}
+            <small v-if="isWaiting(vehicle, game.now)" class="muted">rückt aus in {{ formatDuration((new Date(vehicle.departAt!).getTime() - game.now) / 1000) }}</small></td>
           <td>{{ station(vehicle) }}</td>
           <td class="num" data-label="Kräfte">{{ vehicle.crew }}</td>
           <td>{{ owner(vehicle) }}</td>
-          <td><button v-if="game.isMine(vehicle)" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
+          <td><button v-if="game.reportOf(vehicle.id)" class="btn btn-small btn-primary" title="Lagemeldung anhören" :disabled="busy || answering" @click="answer(vehicle)">Kommen</button>
+            <button v-if="game.isMine(vehicle)" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
             <button v-else-if="dismissable" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button></td>
         </tr>
       </tbody>
