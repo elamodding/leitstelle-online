@@ -45,4 +45,13 @@ h2 { font-size: 17px; }
 .close { margin-left: auto; font-size: 15px; }
 .content { flex: 1; min-height: 0; overflow: auto; }
 footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: var(--surface-3); }
+@media (max-width: 900px) { header { flex-wrap: wrap; } }
+/* Am Handy füllt jedes Fenster den Bildschirm, die Knöpfe unten bleiben erreichbar. */
+@media (max-width: 600px) {
+  dialog, dialog.wide { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .frame { height: 100%; max-height: none; }
+  .close { min-width: 40px; min-height: 40px; }
+  h2 { flex: 1; align-self: center; }
+  footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
 </style>

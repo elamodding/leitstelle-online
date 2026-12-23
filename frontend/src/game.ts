@@ -414,13 +414,13 @@ export const useGame = defineStore('game', () => {
           missions.value.delete(id)
           triggerRef(missions)
           if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success')
-          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
-            void setTutorial(false)
-            notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Baue mit den Credits deine Leitstelle aus. Alles Weitere steht unter „Hilfe“.'
-          }
           // Fremde Einsätze ohne eigene Beteiligung verschwinden still.
           else if (mission.major || mission.ownerId === me.value?.id) {
             toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
+          }
+          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
+            void setTutorial(false)
+            notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Baue mit den Credits deine Leitstelle aus. Alles Weitere steht unter „Hilfe“.'
           }
         }
         if (dialog.value?.kind === 'mission' && dialog.value.id === id) dialog.value = null

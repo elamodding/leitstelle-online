@@ -23,16 +23,16 @@ onMounted(load)
 
 <template>
   <BaseDialog title="Kontoauszug" @close="emit('close')">
-    <table class="table">
+    <table class="table cards">
       <thead><tr><th>Datum</th><th>Buchung</th><th class="num">Betrag</th><th class="num">Kontostand</th></tr></thead>
       <tbody>
         <tr v-for="entry in entries" :key="entry.id">
           <td>{{ formatDateTime(entry.createdAt) }}</td>
-          <td>{{ entry.reason }}</td>
+          <td class="main">{{ entry.reason }}</td>
           <td class="num" :class="entry.amount < 0 ? 'out' : 'in'">
             {{ entry.amount > 0 ? '+' : '' }}{{ formatNumber(entry.amount) }}
           </td>
-          <td class="num">{{ formatNumber(entry.balanceAfter) }}</td>
+          <td class="num" data-label="Kontostand">{{ formatNumber(entry.balanceAfter) }}</td>
         </tr>
       </tbody>
     </table>

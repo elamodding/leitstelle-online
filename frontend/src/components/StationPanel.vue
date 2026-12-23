@@ -91,7 +91,7 @@ function toggleFilter(key: Filter) {
 </template>
 
 <style scoped>
-.find { width: 130px; padding: 2px 8px; }
+.find { flex: 0 1 130px; min-width: 0; padding: 2px 8px; }
 .filter { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .on, .on:hover { background: #2b7a3a; border-color: #2b7a3a; color: #fff; }
 .all { margin-left: auto; }
@@ -102,4 +102,5 @@ ul { margin: 0; padding: 4px 8px 8px 20px; list-style: none; }
 .more { margin-left: auto; }
 .reason { flex-basis: 100%; padding-left: 28px; color: var(--fms-3); }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
+@media (max-width: 700px) { .filter { flex-wrap: nowrap; overflow-x: auto; } .filter .btn { flex: none; } }
 </style>

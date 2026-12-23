@@ -88,13 +88,13 @@ function move(index: number, by: number) {
     <p class="text muted">
       Eine Vorlage wählt im Einsatzfenster die nächsten freien Fahrzeuge nach Fahrzeit aus. Mit den Tasten 1 bis 9 geht das ohne Maus.
     </p>
-    <table v-if="game.aao.length" class="table">
+    <table v-if="game.aao.length" class="table cards">
       <thead><tr><th>Taste</th><th>Vorlage</th><th>Fahrzeuge</th><th /></tr></thead>
       <tbody>
         <tr v-for="(preset, index) in game.aao" :key="preset.id">
-          <td>{{ preset.hotkey ?? '–' }}</td>
+          <td data-label="Taste">{{ preset.hotkey ?? '–' }}</td>
           <td><span class="chip" :style="{ background: preset.color, color: textOn(preset.color) }">{{ preset.name }}</span></td>
-          <td>{{ describe(preset.items) }}</td>
+          <td class="main">{{ describe(preset.items) }}</td>
           <td class="num">
             <button class="btn btn-small" :disabled="busy || index === 0" :aria-label="`${preset.name} nach oben`" @click="move(index, -1)">↑</button>
             <button class="btn btn-small" :disabled="busy || index === game.aao.length - 1" :aria-label="`${preset.name} nach unten`" @click="move(index, 1)">↓</button>

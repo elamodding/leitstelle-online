@@ -56,4 +56,7 @@ ul { position: absolute; max-height: 60vh; overflow: auto; z-index: 20; top: 100
 li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: 3px; text-align: left; }
 li button:hover { background: var(--surface-1); }
 .muted { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Am großen Bildschirm liegt die Wachenliste unten, dort klappt das Menü nach oben auf. */
+@media (min-width: 1200px) { ul { top: auto; bottom: 100%; margin: 0 0 4px; } }
+@media (max-width: 700px) { .build { position: static; } ul { left: 8px; right: 8px; width: auto; max-height: 55vh; top: 44px; } li button { min-height: 42px; } }
 </style>

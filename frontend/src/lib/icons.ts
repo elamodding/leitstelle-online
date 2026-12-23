@@ -46,7 +46,7 @@ export const VEHICLE_SVG =
 
 /** Hubschrauber von oben, ebenfalls mit der Front nach Norden. */
 export const HELICOPTER_SVG =
-  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5c2 0 3 1.8 3 4.5 0 2.4-1 4-2.2 4.5l-.3 6h2v2h-5v-2h2l-.3-6C10 13.5 9 11.9 9 9.5 9 6.8 10 5 12 5z" fill="var(--org)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><path d="M4 2l16 16M20 2 4 18" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg>'
+  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="10" r="9.5" fill="#fff" fill-opacity=".55" stroke="#111" stroke-width=".6"/><path d="M12 3.5c2.6 0 4 2.4 4 5.5 0 3-1.2 5-2.7 5.6L13 21h2.2v2H8.8v-2H11l-.3-6.4C9.2 14 8 12 8 9c0-3.1 1.4-5.5 4-5.5z" fill="var(--org)" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M5.5 3.5l13 13M18.5 3.5l-13 13" stroke="#111" stroke-width="1.3" stroke-linecap="round"/></svg>'
 
 /** Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite. */
 export function vehicleIcon(icon: string | undefined, org: Org): string {

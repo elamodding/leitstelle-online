@@ -21,16 +21,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.8.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.9.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.8.0.run
+sudo bash /root/leitstelle-live-installer-0.9.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.8.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.9.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -99,7 +99,12 @@ Ablauf: Datenbank sichern, neue Version nach `releases/` kopieren, Symlink `curr
 systemd-Units und Nginx-Einbindung erneuern, bei geändertem Routing-Format den Graphen neu berechnen
 (das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung.
 
-Schlägt etwas davon fehl, wird die vorige Version wieder aktiviert. Die Datenbank wird nur dann aus dem
+Beim ersten Update auf 0.9.0 lädt der Installer danach noch einmal die OSM-Daten und liest daraus Ufer, Berge und
+Küste für die Wasser-, Berg- und Seenotrettung. Das Spiel läuft schon wieder, plane für Deutschland trotzdem
+etwas Zeit und rund 5 GB freien Speicher ein. Misslingt dieser Schritt, meldet der Installer es am Ende. Das Update bleibt
+gültig; ein erneuter Aufruf derselben Installer-Datei holt den Schritt nach.
+
+Schlägt vor diesem Schritt etwas fehl, wird die vorige Version wieder aktiviert. Die Datenbank wird nur dann aus dem
 Backup zurückgespielt, wenn die neue Version das Schema geändert hat. Auch Units, Nginx-Einbindung,
 Routing-Graph und der Befehl `leitstelle-live` kommen auf den vorigen Stand. Die drei neuesten Versionen bleiben liegen.
 
@@ -254,7 +259,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.8.0.run --repair
+sudo bash leitstelle-live-installer-0.9.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -262,7 +267,7 @@ sudo bash leitstelle-live-installer-0.8.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.8.0.run \
+sudo bash leitstelle-live-installer-0.9.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -326,8 +331,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.8.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.8.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.9.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.9.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

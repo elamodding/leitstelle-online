@@ -1,6 +1,6 @@
 # REST-API
 
-Stand: Version 0.8.0.
+Stand: Version 0.9.0.
 
 Alle Spiel-Endpunkte liegen unter `/api/v1` und verwenden JSON. Änderungen an Daten erfolgen nur über REST,
 Benachrichtigungen kommen über den [WebSocket](websocket.md). Felder ohne Wert (`null`) fehlen in den
@@ -74,7 +74,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.8.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.9.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -84,7 +84,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.8.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.9.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -116,7 +116,7 @@ Profil:
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
   "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "",
-                "emergencyCalls": true } }
+                "emergencyCalls": true, "tutorial": false } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -141,7 +141,8 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "emergencyCalls": true }
+{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "emergencyCalls": true,
+  "tutorial": false }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -151,6 +152,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 | `emergencyCalls` | ein Teil der neuen Einsätze kommt als [Notruf](#notruf) herein | `true`, `false` | `true` |
+| `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
@@ -216,7 +218,7 @@ Gebäudetyp (`buildingTypes`):
 { "id": 6, "key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0,
   "icon": "hospital",
   "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
-                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH" },
+                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0 },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0 } ] }
 ```
@@ -224,7 +226,11 @@ Gebäudetyp (`buildingTypes`):
 `capacity` ist die Grundausstattung, `extensions` sind die kaufbaren Erweiterungen. `personnel` ist die
 Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "trainings": ["notarzt"] }]`),
 `classrooms` die Zahl gleichzeitiger Lehrgänge, `seats` die Teilnehmerzahl je Lehrgang. `owner` sagt, wer das
-Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`.
+Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`. `minBuildings` ist die Zahl eigener Gebäude, die ein Spieler
+vorher braucht (sonst 409). `terrain` (`WATER`, `MOUNTAIN`, `COAST`) steht nur bei Gebäuden, die solches Gelände im
+Umkreis von 10 km brauchen (sonst 400; 409, wenn der Server keine Geländedaten hat).
+
+Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz mit THW und SEG), `water`, `mountain`, `sea`.
 
 Fahrzeugtyp (`vehicleTypes`):
 
@@ -234,6 +240,9 @@ Fahrzeugtyp (`vehicleTypes`):
   "allowedBuildings": ["rettungswache", "notarztstandort"], "icon": "car",
   "requiredTrainings": [ { "key": "notarzt", "count": 1 } ] }
 ```
+
+Luftfahrzeuge tragen in `capabilities` zusätzlich `"air": true` und `speedKmh` (Vorgabe 220). Ihre Route hat nur Start
+und Ziel. `callsign` (`seg`, `air`, `police-air`) wählt ein eigenes Muster für den Funkrufnamen.
 
 Fahrzeugfunktion (`vehicleRoles`):
 
@@ -1002,7 +1011,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.8.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.9.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.
@@ -1387,7 +1396,7 @@ Recht `CONTENT`.
 | `GET /texts` | `[{ "key", "label", "placeholder", "maxLength", "optional", "values" }]` |
 | `PUT /texts/{key}` | `{ "values": [ ] }`, höchstens 2000; Antwort: alle Listen |
 | `GET /callsigns` | `[{ "key", "name", "patterns" }]` |
-| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw" } }`; Antwort: alle Schemata |
+| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw", "water", "mountain", "sea", "seg", "air", "police-air" } }`, alle Pflicht; Antwort: alle Schemata |
 | `GET /icons` | `[{ "id", "ref", "name", "used", "createdAt" }]` |
 | `POST /icons?name=` | Bild als Anfragekörper, `Content-Type` `image/png` oder `image/jpeg`; Antwort: Liste |
 | `DELETE /icons/{id}` | nur unbenutzte Symbole (409); Antwort: Liste |

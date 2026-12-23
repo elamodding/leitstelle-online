@@ -24,7 +24,7 @@ const { sorted, sortBy, ariaSort } = useSorting(
 
 <template>
   <div class="scroll">
-    <table class="table">
+    <table class="table cards">
       <thead>
         <tr>
           <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
@@ -40,9 +40,9 @@ const { sorted, sortBy, ariaSort } = useSorting(
         <tr v-for="vehicle in sorted" :key="vehicle.id">
           <td><FmsBadge :status="vehicle.status" /></td>
           <td>{{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }})</span></td>
-          <td v-if="enroute" class="num">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</td>
+          <td v-if="enroute" class="num" data-label="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</td>
           <td>{{ station(vehicle) }}</td>
-          <td class="num">{{ vehicle.crew }}</td>
+          <td class="num" data-label="Kräfte">{{ vehicle.crew }}</td>
           <td>{{ owner(vehicle) }}</td>
           <td><button v-if="game.isMine(vehicle)" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">Rückalarmieren</button>
             <button v-else-if="dismissable" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button></td>

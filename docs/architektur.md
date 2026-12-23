@@ -34,7 +34,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `admin` | REST unter `/api/v1/admin`, Rechte, zweiter Faktor, Audit-Log, Spielerverwaltung, Massenaktionen, Dashboard |
 | `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`), Symbole (`IconService`) |
 | `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen |
-| `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
+| `vehicles` | Fahrwege und Fahrzeiten (`Journeys`), Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
 | `aao` | AAO-Vorlagen |
 | `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Notrufabfrage (`EmergencyCalls`), Freigabe und Großlagen (`SharedMissions`) |
@@ -415,7 +415,8 @@ Filter wirkt beim Speichern, Vorhandenes bleibt. Verwarnung, Stummschaltung und 
 `vehicles/CallsignService` vergibt beim Fahrzeugkauf den Namen aus dem Muster der Organisation. Das Land kommt
 aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates`, vereinfachte Grenzen aus
 `seed/geo/states.geojson`). Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
-`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende.
+`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. SEG und Hubschrauber haben eigene Muster, die
+`capabilities.callsign` des Fahrzeugtyps wählt.
 
 ## Symbole
 
@@ -475,6 +476,23 @@ Alarmierung auf der Rückfahrt startet an der aktuellen Position.
 Einzelrouten werden eine Stunde in Redis gespeichert. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
 Dienst nicht erreichbar, gibt es keine Luftlinien-Ersatzroute, die Aktion schlägt mit 503 fehl.
 
+`vehicles/Journeys` ist der einzige Ort, der Wege und Fahrzeiten bestimmt. Luftfahrzeuge (`capabilities.air`) fliegen
+mit `Route.straight` und fester Geschwindigkeit; Sonderrechte und Nachtfaktor gelten nur auf der Straße. Alles andere
+fragt den Routing-Dienst.
+
+## Gelände
+
+`TerrainScan` im Routing-Dienst liest aus den OSM-Daten Punkte an Ufern (Seen, benannte Flüsse und Kanäle), Berge
+(Gipfel ab 400 m, Felsen) und die Meeresküste, höchstens zwei je Art und Quadratkilometer. Der Import schreibt sie in die
+Tabelle `terrain`. `BuildingService` prüft damit den Standort, `LocationFinder` legt die Einsätze dorthin: Umkreis der
+Wache mal 2,5, höchstens 1 km von einer erreichbaren Straße. Ohne passenden Punkt entsteht kein solcher Einsatz.
+`--geodata <osm.pbf> <ziel>` erzeugt nur Orte und Gelände, ohne den Graphen neu zu berechnen.
+
+## Einführung
+
+`settings.tutorial` steht bei neuen Konten auf `true`. Der Schritt wird nicht gespeichert, sondern aus Wachen,
+Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie.
+
 ## Snapshot und Deltas
 
 `GET /api/v1/state` liefert den vollständigen Zustand in einer Transaktion (`REPEATABLE_READ`), danach
@@ -513,7 +531,7 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities`, Pflichtausbildungen in `requiredTrainings` |
 | `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`, auch Personal und Lehrsäle) und Erweiterungen (`extensions`) |
 | `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
-| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |
+| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`, `WATER`, `MOUNTAIN`, `COAST`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |
 | `settings.json` | Spieleinstellungen |
 | `callsigns.json` | Funkrufnamen-Schema je Bundesland |
 | `geo/germany.geojson`, `geo/states.geojson` | Landesgrenze und Grenzen der Bundesländer |
@@ -562,6 +580,8 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 
 | Abweichung | Begründung |
 |---|---|
+| Boote fahren als Gespann über Straßen ans Ufer | Bodenfahrzeuge müssen auf Straßen fahren, gerade Linien sind nur Luftfahrzeugen erlaubt. Ein Netz aus Wasserstraßen gibt es nicht. |
+| Neue Organisationen erst ab drei, Hubschrauber ab fünf eigenen Gebäuden | Anfänger sollen zuerst Feuerwehr, Rettungsdienst oder Polizei aufbauen. |
 | Verbundsereignisse gehen einzeln an jedes Mitglied über `/user/queue/state` statt über ein gemeinsames Topic | Entfernte Mitglieder bekommen sofort nichts mehr, und die Reihenfolge zu den eigenen Ereignissen bleibt erhalten. |
 | Jobs liegen in PostgreSQL statt in Redis | Zustandsänderung und Folge-Job werden in einer Transaktion gespeichert. |
 | Routing läuft als eigener Dienst | Ein Neustart des Spiels lädt den Graphen nicht neu. |

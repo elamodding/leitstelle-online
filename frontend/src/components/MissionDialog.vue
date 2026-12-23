@@ -340,6 +340,13 @@ h3 { margin: 14px 0 6px; font-size: 15px; }
 .free-head h3 { margin: 0 auto 0 0; }
 .keys { margin-left: auto; align-self: center; }
 @media (max-width: 1100px) { .keys { display: none; } }
-@media (max-width: 900px) { .columns { grid-template-columns: 1fr; } .status { display: none; } }
+@media (max-width: 900px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  /* Lage und freie Fahrzeuge zuerst, sonst liegt das Alarmieren weit unten. */
+  .columns > div:last-child { order: -1; }
+  .head { flex: 1; }
+  .status { order: 1; flex: 1 0 100%; max-width: none; text-align: left; }
+  .status p { justify-content: flex-start; }
+}
 @media (max-width: 480px) { .share { display: none; } }
 </style>

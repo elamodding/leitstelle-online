@@ -142,6 +142,7 @@ async function toggleFilter() {
 
 <style scoped>
 .tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+@media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; } .tabs .btn { flex: none; } }
 .on, .on:hover:not(:disabled) { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
 .zero { opacity: 0.55; }
 .hint { padding: 4px 0; color: var(--text-muted); }
@@ -154,4 +155,6 @@ tbody tr:hover { background: var(--surface-2); }
 .tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 3px; color: var(--mission-enroute); font-size: 11px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; }
+/* Die Wache steckt meist schon im Funkrufnamen. */
+@media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(5) { display: none; } }
 </style>

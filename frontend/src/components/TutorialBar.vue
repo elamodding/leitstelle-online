@@ -37,13 +37,13 @@ function openMission() {
     <button v-if="step === 'station' && !game.placing && fireStation" class="btn btn-primary" @click="place">Feuerwache bauen</button>
     <button v-else-if="step === 'vehicle' && station" class="btn btn-primary" @click="game.dialog = { kind: 'building', id: station.id }">Wache öffnen</button>
     <button v-else-if="step === 'alarm' || step === 'work'" class="btn btn-primary" @click="openMission">Einsatz öffnen</button>
-    <button class="btn btn-small" @click="game.setTutorial(false)">Einführung beenden</button>
+    <button class="btn btn-small" aria-label="Einführung beenden" @click="game.setTutorial(false)">Beenden</button>
   </section>
 </template>
 
 <style scoped>
 .tutorial { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; padding: 7px 12px; background: #17324d; color: #fff; }
 .count { font-weight: 600; white-space: nowrap; }
-p { max-width: 75ch; }
-@media (max-width: 700px) { .tutorial { justify-content: flex-start; } p { flex: 1 0 100%; } }
+p { max-width: 100ch; }
+@media (max-width: 700px) { .tutorial { justify-content: flex-start; } p { order: 1; flex: 1 0 100%; } .count { margin-right: auto; } }
 </style>

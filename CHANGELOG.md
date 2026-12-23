@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.9.0
+
+Phase 7, Teil 2: Feinschliff. Stand 2026-12-23.
+
+### Für Spieler
+
+- Neue Organisationen mit eigenen Wachen, Fahrzeugen, Lehrgängen und 46 Einsätzen: Katastrophenschutz (THW und SEG),
+  Wasserrettung, Bergrettung und Seenotrettung. Sie lassen sich ab drei eigenen Gebäuden bauen. Die drei
+  Rettungsdienste für Wasser, Berg und See brauchen passendes Gelände im Umkreis von 10 km, ihre Einsätze liegen am
+  Ufer, am Berg oder an der Küste
+- Rettungs- und Polizeihubschrauber ab fünf eigenen Gebäuden. Sie fliegen in gerader Linie, alle anderen Fahrzeuge
+  fahren weiter auf Straßen
+- Einführung für neue Spieler in drei Schritten: Wache bauen, Fahrzeug kaufen, ersten Einsatz abarbeiten. Unter
+  „Hilfe“, „Anleitung“ lässt sie sich jederzeit starten, dort stehen auch häufige Fragen und Regeln
+- Am Handy: Kopfzeile mit Menü, Fenster in voller Größe, Tabellen als Karten, größere Knöpfe. Im Einsatzfenster
+  stehen Lage und freie Fahrzeuge zuerst
+- Das Baumenü ist nach Organisationen geordnet und zeigt, was noch fehlt
+
+### Für das Team
+
+- Im Formular für Gebäudetypen: Mindestzahl eigener Gebäude und nötiges Gelände. Für Fahrzeugtypen: Luftfahrzeug mit
+  Fluggeschwindigkeit und eigenes Muster für den Funkrufnamen. Für Einsätze: Ufer, Berg und Küste als Ort
+- Funkrufnamen-Muster für die neuen Organisationen, die SEG und die Hubschrauber
+
+### Für Betreiber
+
+- Die Datenbankmigration V10 läuft automatisch
+- Das erste Update auf 0.9.0 lädt die OSM-Daten noch einmal (rund 4,5 GB) und liest Ufer, Berge und Küste aus. Das
+  Spiel läuft dabei weiter, der Routing-Graph bleibt unverändert. Schlägt der Schritt fehl, bleibt das Update gültig;
+  nur Wasser-, Berg- und Seenotrettung lassen sich bis zum nächsten Versuch nicht bauen
+
+### Noch offen
+
+- Boote fahren auf Anhängern über Straßen ans Ufer, Schiffe auf dem Wasser gibt es nicht
+- Bergrettung gibt es nur nahe Gipfeln ab 400 m Höhe oder Felsen
+
+
 ## 0.8.0
 
 Phase 7, Teil 1: Realismus. Stand 2026-12-23.

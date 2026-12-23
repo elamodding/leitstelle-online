@@ -60,7 +60,7 @@ async function send(destination: TransportDestination) {
       <p v-else-if="!options" class="empty">Ziele und Fahrzeiten werden geladen …</p>
       <template v-else-if="options.destinations.length">
         <div class="scroll">
-          <table class="table">
+          <table class="table cards">
             <thead>
               <tr>
                 <th scope="col">Ziel</th><th scope="col">Besitzer</th><th scope="col">Fahrzeit</th>
@@ -70,12 +70,12 @@ async function send(destination: TransportDestination) {
             </thead>
             <tbody>
               <tr v-for="d in options.destinations" :key="d.buildingId" :class="{ off: !usable(d) }">
-                <td>{{ d.name }}</td>
+                <td class="main"><strong>{{ d.name }}</strong></td>
                 <td>{{ OWNER[d.owner] }}</td>
-                <td>{{ d.seconds === undefined ? 'keine Straßenverbindung' : formatDuration(d.seconds) }}</td>
-                <td v-if="patient" :class="d.suitable ? 'yes' : 'no'">{{ d.suitable ? '✓ ja' : '✗ nein' }}</td>
-                <td>{{ d.free }} von {{ d.capacity }}</td>
-                <td>{{ formatNumber(d.suitable ? options.credits : options.creditsUnsuitable) }}</td>
+                <td data-label="Fahrzeit">{{ d.seconds === undefined ? 'keine Straßenverbindung' : formatDuration(d.seconds) }}</td>
+                <td v-if="patient" data-label="Fachabteilung" :class="d.suitable ? 'yes' : 'no'">{{ d.suitable ? '✓ ja' : '✗ nein' }}</td>
+                <td data-label="Frei">{{ d.free }} von {{ d.capacity }}</td>
+                <td data-label="Credits">{{ formatNumber(d.suitable ? options.credits : options.creditsUnsuitable) }}</td>
                 <td class="num">
                   <button class="btn btn-small btn-primary" :disabled="busy || !usable(d)" :aria-label="`${d.name} anfahren`" @click="send(d)">Anfahren</button>
                 </td>
