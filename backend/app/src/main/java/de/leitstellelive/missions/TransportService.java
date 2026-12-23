@@ -6,6 +6,7 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
@@ -74,6 +75,7 @@ public class TransportService {
     private final TreasuryService treasury;
     private final RadioService radio;
     private final GameSettings settings;
+    private final DayNight dayNight;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -81,7 +83,7 @@ public class TransportService {
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
                      Catalog catalog, RoutingClient routing, TreasuryService treasury, RadioService radio,
-                     GameSettings settings, JobService jobs, ApplicationEventPublisher events,
+                     GameSettings settings, DayNight dayNight, JobService jobs, ApplicationEventPublisher events,
                      TransactionTemplate tx) {
         this.persons = persons;
         this.missions = missions;
@@ -95,6 +97,7 @@ public class TransportService {
         this.treasury = treasury;
         this.radio = radio;
         this.settings = settings;
+        this.dayNight = dayNight;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -285,7 +288,7 @@ public class TransportService {
 
     /** Patienten werden mit Sonderrechten gefahren, Gefangene nicht. */
     private double speed(Person person, Vehicle vehicle) {
-        double own = catalog.vehicleType(vehicle.typeId()).speedFactor();
+        double own = dayNight.speedFactor() * catalog.vehicleType(vehicle.typeId()).speedFactor();
         return person.kind() == Kind.PATIENT ? own * settings.getDouble("routing.emergencyFactor") : own;
     }
 

@@ -1,8 +1,6 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.PersonGroup;
@@ -481,10 +479,10 @@ class TransportTest extends PersonFixtures {
     /** Beide Anfragen haben geprüft, bevor eine speichert. */
     private void meetAtRouting() {
         var barrier = new CyclicBarrier(2);
-        doAnswer(i -> {
+        routing.routes = (from, to) -> {
             barrier.await(5, TimeUnit.SECONDS);
-            return Optional.of(route(i.getArgument(0), i.getArgument(1)));
-        }).when(routing).route(any(), any());
+            return Optional.of(route(from, to));
+        };
     }
 
     private static List<Integer> both(Supplier<Integer> a, Supplier<Integer> b) {

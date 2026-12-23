@@ -1,8 +1,6 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -97,10 +95,10 @@ class MissionFlowTest extends IntegrationTest {
         travelMillis = 30_000;
         // Beide Anfragen lesen das freie Fahrzeug, erst danach darf eine speichern.
         var barrier = new CyclicBarrier(2);
-        doAnswer(i -> {
+        routing.routes = (from, to) -> {
             barrier.await(5, TimeUnit.SECONDS);
-            return Optional.of(route(i.getArgument(0), i.getArgument(1)));
-        }).when(routing).route(any(), any());
+            return Optional.of(route(from, to));
+        };
 
         List<Response> responses;
         var pool = Executors.newFixedThreadPool(2);

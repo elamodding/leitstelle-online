@@ -1,12 +1,14 @@
 package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.MissionCreated;
 import de.leitstellelive.core.GameEvents.MissionFinished;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
@@ -68,6 +70,7 @@ public class MissionService {
     private final VehicleService vehicleService;
     private final RequirementRules rules;
     private final PersonCare care;
+    private final EmergencyCalls calls;
     private final PersonRepository persons;
     private final Catalog catalog;
     private final RoutingClient routing;
@@ -75,21 +78,23 @@ public class MissionService {
     private final Memberships memberships;
     private final RadioService radio;
     private final GameSettings settings;
+    private final DayNight dayNight;
     private final JobService jobs;
     private final EventService gameEvents;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
-                          RequirementRules rules, PersonCare care, PersonRepository persons, Catalog catalog,
+                          RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, Catalog catalog,
                    RoutingClient routing, TreasuryService treasury, Memberships memberships,
-                          RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
+                          RadioService radio, GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.rules = rules;
         this.care = care;
+        this.calls = calls;
         this.persons = persons;
         this.catalog = catalog;
         this.routing = routing;
@@ -97,6 +102,7 @@ public class MissionService {
         this.memberships = memberships;
         this.radio = radio;
         this.settings = settings;
+        this.dayNight = dayNight;
         this.jobs = jobs;
         this.gameEvents = gameEvents;
         this.events = events;
@@ -105,17 +111,24 @@ public class MissionService {
 
     @Transactional
     public long create(long userId, MissionTemplate template, LatLon position, String address) {
-        return create(userId, null, template, position, address, "missions.expireHours");
+        return create(userId, template, position, address, List.of());
+    }
+
+    /** @param callOptions Stichworte zur Auswahl, dann geht der Einsatz als Notruf ein, leer für einen gewöhnlichen */
+    @Transactional
+    public long create(long userId, MissionTemplate template, LatLon position, String address,
+                       List<MissionTemplate> callOptions) {
+        return create(userId, null, template, position, address, "missions.expireHours", callOptions);
     }
 
     /** Großlage für den ganzen Verbund. Rechte und Wartezeit prüft {@link SharedMissions}. */
     @Transactional
     public long createMajor(long userId, long allianceId, MissionTemplate template, LatLon position, String address) {
-        return create(userId, allianceId, template, position, address, "alliance.majorExpireHours");
+        return create(userId, allianceId, template, position, address, "alliance.majorExpireHours", List.of());
     }
 
     private long create(long userId, Long majorAlliance, MissionTemplate template, LatLon position, String address,
-                        String expireHours) {
+                        String expireHours, List<MissionTemplate> callOptions) {
         if (majorAlliance == null) {
             // Wer gerade austritt, wartet: Die Verbundsgebäude entscheiden mit, ob Patienten transportiert werden.
             memberships.hold(userId);
@@ -125,7 +138,11 @@ public class MissionService {
         long id = missions.insert(userId, template, reward(template.credits()), position, address, now, escalation,
                 MissionDevelopment.rollReinforcement(template), majorAlliance);
         care.create(userId, majorAlliance, id, template);
-        scheduleEscalation(id, escalation, now);
+        if (callOptions.isEmpty()) {
+            MissionDevelopment.scheduleEscalation(jobs, id, escalation, now);
+        } else {
+            calls.open(id, template, callOptions, address, escalation, this::reward);
+        }
         jobs.schedule(EXPIRE_JOB, id, now.plus(Duration.ofHours(settings.getLong(expireHours))));
         events.publishEvent(new MissionCreated(userId, id));
         return id;
@@ -133,13 +150,6 @@ public class MissionService {
 
     long reward(long credits) {
         return Math.round(credits * settings.getDouble("economy.missionCreditsFactor") * gameEvents.creditsFactor());
-    }
-
-    void scheduleEscalation(long missionId, Escalation escalation, Instant now) {
-        if (escalation != null) {
-            jobs.schedule(MissionDevelopment.ESCALATE_JOB, missionId, now.plusMillis(Math.round(
-                    1000 * escalation.afterSeconds() * ThreadLocalRandom.current().nextDouble(0.7, 1.3))));
-        }
     }
 
     /** Rückmeldung des Spielers für den Einsatzverlauf. */
@@ -167,7 +177,7 @@ public class MissionService {
             throw ApiException.notFound("Mindestens ein Fahrzeug wurde nicht gefunden.");
         }
 
-        double emergencyFactor = settings.getDouble("routing.emergencyFactor");
+        double emergencyFactor = emergencySpeed();
         Instant now = Sql.now();
         List<Long> rejected = new ArrayList<>();
         List<Trip> trips = new ArrayList<>();
@@ -229,6 +239,11 @@ public class MissionService {
         return new AlarmResult(alarmed, rejected);
     }
 
+    /** Tempo mit Sonderrechten, bezogen auf die Fahrzeiten des Routing-Dienstes. */
+    public double emergencySpeed() {
+        return settings.getDouble("routing.emergencyFactor") * dayNight.speedFactor();
+    }
+
     /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort, aber nicht mit wartendem Patienten (Status 5). */
     private static boolean isElsewhere(Vehicle vehicle, long missionId) {
         return (vehicle.status() == 3 || vehicle.status() == 4) && vehicle.missionId() != null
@@ -277,6 +292,8 @@ public class MissionService {
         radio.send(vehicle.userId(), vehicleId, missionId, 4, settings.text("texts.radio.arrived"));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         events.publishEvent(new VehicleArrived(vehicle.userId(), vehicleId, missionId));
+        missions.markArrival(missionId, vehicle.arriveAt());
+        calls.reveal(missions.find(missionId).orElseThrow(), now);
         evaluate(missionId, now);
     }
 
@@ -440,7 +457,7 @@ public class MissionService {
                 .filter(v -> v.isAvailable() || isElsewhere(v, missionId)).toList();
         List<LatLon> starts = free.stream().map(v -> v.positionAt(now)).distinct().toList();
         List<RoutingClient.TravelTime> matrix = routing.matrix(starts, mission.position());
-        double emergencyFactor = settings.getDouble("routing.emergencyFactor");
+        double emergencyFactor = emergencySpeed();
         List<TravelTime> result = new ArrayList<>();
         for (Vehicle vehicle : free) {
             RoutingClient.TravelTime time = matrix.get(starts.indexOf(vehicle.positionAt(now)));
@@ -458,12 +475,39 @@ public class MissionService {
         return missions.find(missionId).filter(m -> m.state() == State.OPEN).map(this::toView);
     }
 
+    /** Für das Team: die tatsächliche Lage, auch wenn der Spieler sie noch nicht kennt. */
+    Optional<MissionView> fullView(long missionId) {
+        return missions.find(missionId).filter(m -> m.state() == State.OPEN).map(this::toFullView);
+    }
+
     /** Eigene Einsätze und die des Verbunds. */
     public List<MissionView> openVisibleTo(long userId) {
         return missions.openVisibleTo(userId).stream().map(this::toView).toList();
     }
 
     private MissionView toView(Mission m) {
+        return m.isUnclear() ? toCallView(m) : toFullView(m);
+    }
+
+    /** Alles richtet sich nach der Einstufung. So bleibt eine falsche bis zur ersten Ankunft unbemerkt. */
+    private MissionView toCallView(Mission m) {
+        EmergencyCalls.Option chosen = m.call().chosen();
+        List<Vehicle> assigned = vehicles.ofMission(m.id());
+        LatLon position = EmergencyCalls.knownPosition(m);
+        JsonNode requirements = chosen == null ? JsonNodeFactory.instance.arrayNode() : chosen.requirements();
+        int duration = chosen == null ? 0 : chosen.durationSeconds();
+        long credits = chosen == null || "TEST".equals(m.special()) ? 0 : chosen.credits();
+        return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
+                m.call().opening(), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
+                credits, duration, duration * 1000L, null, m.createdAt(), assigned.size(), 0, Map.of(),
+                status(requirements, Map.of(), List.of(), List.of()),
+                status(requirements, Map.of(), assigned, List.of()),
+                rules.helpfulTypes(requirements, catalog.vehicleTypes()), List.of(), missions.reports(m.id()),
+                m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
+                assigned.stream().map(Vehicle::id).toList(), EmergencyCalls.view(m));
+    }
+
+    private MissionView toFullView(Mission m) {
         List<Vehicle> assigned = vehicles.ofMission(m.id());
         List<Vehicle> onSite = assigned.stream().filter(Vehicle::atScene).toList();
         List<PersonRepository.Person> people = persons.ofMission(m.id());
@@ -482,7 +526,8 @@ public class MissionService {
                 personnel, status(requirements, needs, onSite, transported),
                 status(requirements, needs, assigned, transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
-                m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList());
+                m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
+                m.isUnclear() ? EmergencyCalls.view(m) : null);
     }
 
     private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,
@@ -509,6 +554,7 @@ public class MissionService {
         if (m.state() != State.OPEN) {
             throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");
         }
+        EmergencyCalls.requireClassified(m);
         return m;
     }
 }

@@ -5,6 +5,7 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
@@ -50,13 +51,14 @@ public class VehicleService implements JobHandler {
     private final Prices prices;
     private final CallsignService callsigns;
     private final RoutingClient routing;
+    private final DayNight dayNight;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                           EconomyService economy, PersonnelService personnel, Prices prices,
-                          CallsignService callsigns, RoutingClient routing, JobService jobs,
+                          CallsignService callsigns, RoutingClient routing, DayNight dayNight, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -67,6 +69,7 @@ public class VehicleService implements JobHandler {
         this.prices = prices;
         this.callsigns = callsigns;
         this.routing = routing;
+        this.dayNight = dayNight;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -149,7 +152,8 @@ public class VehicleService implements JobHandler {
     /** Die letzten Einsätze eines Fahrzeugs, neueste zuerst. */
     public List<MissionEntry> history(long userId, long vehicleId) {
         return db.sql("""
-                        SELECT m.id, m.keyword, m.address, mv.alarmed_at, m.state
+                        SELECT m.id, CASE WHEN m.state = 'OPEN' AND m.call_state = 'CLASSIFIED'
+                                THEN m.call_json #>> '{chosen,keyword}' ELSE m.keyword END, m.address, mv.alarmed_at, m.state
                         FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id
                             JOIN vehicles v ON v.id = mv.vehicle_id
                         WHERE mv.vehicle_id = :id AND v.user_id = :user ORDER BY mv.alarmed_at DESC LIMIT 20""")
@@ -242,7 +246,8 @@ public class VehicleService implements JobHandler {
                 personnel.refresh(vehicleId);
             } else {
                 // Rückfahrt ohne Sonderrechte.
-                Route scaled = route.get().faster(catalog.vehicleType(vehicle.typeId()).speedFactor());
+                Route scaled = route.get().faster(dayNight.speedFactor()
+                        * catalog.vehicleType(vehicle.typeId()).speedFactor());
                 Instant depart = Sql.now();
                 Instant arrive = depart.plusMillis(scaled.timeMs());
                 vehicles.update(vehicle, 1, null, new LatLon(vehicle.lat(), vehicle.lon()), scaled, depart, arrive);

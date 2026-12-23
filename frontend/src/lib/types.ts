@@ -1,5 +1,7 @@
 /** Datentypen der API. Gegenstück: die Java-Records im Backend. */
 export type Org = 'fire' | 'ems' | 'police' | 'thw'
+/** Ein noch nicht eingestufter Notruf gehört zu keiner Organisation. */
+export type MissionOrg = Org | 'call'
 
 export interface Profile {
   id: number
@@ -20,6 +22,8 @@ export interface PlayerSettings {
   allianceRadio: boolean
   /** Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache. */
   callsignScheme: string
+  /** Ein Teil der Einsätze kommt als Notruf herein, den der Spieler selbst einstuft. */
+  emergencyCalls: boolean
 }
 
 export interface BuildingType {
@@ -249,10 +253,22 @@ export interface TransportOptions {
   destinations: TransportDestination[]
 }
 
+export type CallQuestion = 'LOCATION' | 'WHAT' | 'COUNT' | 'INJURIES' | 'CALLER'
+
+export interface EmergencyCall {
+  /** RINGING: wird noch abgefragt. CLASSIFIED: eingestuft, aber vor Ort noch nicht bestätigt. */
+  state: 'RINGING' | 'CLASSIFIED' | 'CONFIRMED'
+  opening: string
+  /** Bisher gestellte Fragen. */
+  answers: { question: CallQuestion; text: string }[]
+  /** Stichworte zur Auswahl, nach der Einstufung leer. */
+  options: { key: string; keyword: string; org: Org }[]
+}
+
 export interface Mission {
   id: number
   version: number
-  org: Org
+  org: MissionOrg
   keyword: string
   previousKeyword?: string
   description: string
@@ -284,6 +300,8 @@ export interface Mission {
   major: boolean
   /** Vom Team erzeugt. */
   special?: 'ADMIN' | 'EVENT' | 'TEST'
+  /** Notruf, solange die Lage nicht vor Ort bestätigt ist. */
+  call?: EmergencyCall
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
 }
@@ -445,10 +463,14 @@ export interface Limits {
   /** So viele erste Wachen sind kostenlos. */
   freeStations: number
   maxSpeed: number
+  /** Hilfsfrist. */
+  responseMinutes: number
+  /** Zuschlag für einen richtig eingestuften Notruf, 0,1 = 10 %. */
+  callBonus: number
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'premium'
+export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'premium' | 'emergencyCalls'
 
 export type EventTheme = 'NONE' | 'WINTER' | 'NEW_YEAR' | 'CARNIVAL' | 'EASTER' | 'SUMMER' | 'AUTUMN' | 'HALLOWEEN' | 'STORM'
 
@@ -587,3 +609,38 @@ export type LiveEvent =
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
   | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }
+
+export interface Coverage {
+  zoom: number
+  /** Je Zelle drei Zahlen: Spalte, Zeile (Web-Mercator in dieser Zoomstufe) und Fahrzeit in Sekunden. */
+  cells: number[]
+}
+
+export interface StatisticsDay {
+  day: string
+  inTime: number
+  /** Zu spät oder gar nicht erreicht. */
+  late: number
+}
+
+export interface RankedPlayer {
+  rank: number
+  userId: number
+  name: string
+  missions: number
+}
+
+export interface Statistics {
+  days: number
+  finished: number
+  expired: number
+  credits: number
+  /** Zeiten in Sekunden. */
+  response: { limitMinutes: number; inTime: number; late: number; missed: number; median?: number; p95?: number }
+  perDay: StatisticsDay[]
+  calls: { classified: number; correct: number }
+  utilization: { org: Org; vehicles: number; share: number }[]
+  ranking: RankedPlayer[]
+  /** Fehlt ohne abgeschlossenen Einsatz. */
+  own?: RankedPlayer
+}

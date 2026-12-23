@@ -65,6 +65,7 @@ public class ContentService {
                 Field.json("escalations", "escalations_json", "[]"),
                 Field.json("reinforcements", "reinforcements_json", "[]"),
                 Field.json("patients", "patients_json", "{}"), Field.json("prisoners", "prisoners_json", "{}"),
+                Field.json("call", "call_json", "null"),
                 new Field("major", "major", "boolean", "false")),
         VEHICLE_TYPES("vehicle-types", "vehicle_types", "vehicles", "type_id",
                 Field.of("name", "name", "text"), Field.of("shortName", "short_name", "text"),
@@ -430,6 +431,12 @@ public class ContentService {
             data.path("escalations").forEach(e -> known(Kind.MISSION_TEMPLATES, e.path("template").asText(),
                     "Die Vorlage"));
             require(!reaches(key, key, new HashSet<>()), "Die Eskalationen führen im Kreis.");
+            for (JsonNode similar : data.path("call").path("similar")) {
+                known(Kind.MISSION_TEMPLATES, similar.asText(), "Die ähnliche Vorlage");
+                require(!similar.asText().equals(key), "Die Vorlage kann nicht zu sich selbst ähnlich sein.");
+            }
+            require(!data.has("call") || !data.has("patients") || data.path("call").has("injuries"),
+                    "Das Meldebild braucht einen Text zu den Verletzungen.");
             data.path("unlock").path("buildings").fieldNames()
                     .forEachRemaining(b -> known(Kind.BUILDING_TYPES, b, "Das Gebäude"));
             Set<String> departments = all.get(Kind.BUILDING_TYPES).values().stream().map(Doc::data)

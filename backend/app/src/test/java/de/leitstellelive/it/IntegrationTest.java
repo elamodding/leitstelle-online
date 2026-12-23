@@ -2,17 +2,15 @@ package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.leitstellelive.content.Catalog;
-import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.Catalog.Reinforcement;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.routing.LatLon;
@@ -38,14 +36,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** Gemeinsame Basis: ein Server für alle Klassen, Routing ersetzt, PostgreSQL und Redis sind echt. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@Import(FakeRouting.class)
 abstract class IntegrationTest {
 
     static final LatLon BERLIN = new LatLon(52.520, 13.405);
@@ -69,8 +68,8 @@ abstract class IntegrationTest {
     Catalog catalog;
     @Autowired
     MissionService missions;
-    @MockitoBean
-    RoutingClient routing;
+    @Autowired
+    FakeRouting routing;
 
     /** Fahrzeit der Testroute vor Anwendung der Geschwindigkeitsfaktoren. */
     volatile long travelMillis = 600;
@@ -82,19 +81,15 @@ abstract class IntegrationTest {
             redis.delete(keys);
         }
         settings.set("system.maintenance", false);
-        // Rufen Hintergrundaufträge den Mock gleichzeitig auf, kann Mockito eine Vorgabe verlieren.
-        do {
-            prepareRouting();
-        } while (routing.snap(BERLIN).isEmpty() || routing.route(BERLIN, BERLIN).isEmpty());
-    }
-
-    private void prepareRouting() {
+        // Unabhängig von der Uhrzeit, und Einsätze entstehen nur dann als Notruf, wenn ein Test das will.
+        settings.set("night.from", 0);
+        settings.set("night.to", 0);
+        settings.set("calls.share", 0);
         // Ohne Straßenname und ohne Ortsdaten erzeugt der Generator keine zufälligen Einsätze.
-        when(routing.snap(any())).thenAnswer(i -> {
-            LatLon p = i.getArgument(0);
-            return Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
-        });
-        when(routing.route(any(), any())).thenAnswer(i -> Optional.of(route(i.getArgument(0), i.getArgument(1))));
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
+        routing.routes = (from, to) -> Optional.of(route(from, to));
+        routing.matrices = (from, to) -> List.of();
+        routing.coverages = (sources, seconds) -> new RoutingClient.Coverage(0, new int[0]);
     }
 
     Route route(LatLon from, LatLon to) {
@@ -215,7 +210,7 @@ abstract class IntegrationTest {
         long templateId = catalog.missionTemplates().get(0).id();
         var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "fire", requirements,
                 durationSeconds, credits, mapper.createObjectNode(), List.of("ADDRESS"), 1, escalations,
-                reinforcements, PersonGroup.NONE, PersonGroup.NONE);
+                reinforcements, PersonGroup.NONE, PersonGroup.NONE, null);
         return missions.create(client.id, template, SCENE, "Teststraße 1");
     }
 

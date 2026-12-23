@@ -8,7 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -74,6 +76,58 @@ class RouteEngineTest {
         long exact = engine.route(new GHPoint(50.0, 11.0), to).orElseThrow().timeMs();
         assertThat(result.get(0).timeMs()).isCloseTo(exact, org.assertj.core.data.Offset.offset(1000L));
         assertThat(result.get(1)).isNull();
+    }
+
+    @Test
+    void coverageGrowsAlongTheRoadsUntilTheTimeIsUp() {
+        var start = new CoverageMap.Source(50.0, 11.0, 1);
+        long whole = engine.route(new GHPoint(50.0, 11.0), new GHPoint(50.0, 11.02)).orElseThrow().timeMs() / 1000;
+        var half = engine.coverage(List.of(start), (int) whole / 2);
+        var all = engine.coverage(List.of(start), (int) whole + 5);
+        assertThat(half.zoom()).isEqualTo(17);
+        assertThat(seconds(half)).allMatch(s -> s <= whole / 2).contains(0);
+        assertThat(all.cells().length).isGreaterThan(half.cells().length);
+        // Bis zum Ende der Straße stimmt die Zeit mit der Routenberechnung überein.
+        assertThat(seconds(all).stream().mapToInt(s -> s).max().orElseThrow())
+                .isCloseTo((int) whole, org.assertj.core.data.Offset.offset(3));
+        // Der Feldweg zwischen Start und Ziel ist keine Straße: In der Mitte südlich der Kuppe bleibt eine Lücke.
+        int y = y(50.0);
+        assertThat(cells(all)).doesNotContainKey(x(11.01) + "/" + y).containsKey(x(11.0) + "/" + y);
+    }
+
+    @Test
+    void fasterVehiclesAndMoreStationsCoverMore() {
+        var slow = new CoverageMap.Source(50.0, 11.0, 1);
+        var fast = new CoverageMap.Source(50.0, 11.0, 2);
+        var other = new CoverageMap.Source(50.0, 11.02, 1);
+        int size = engine.coverage(List.of(slow), 60).cells().length;
+        assertThat(engine.coverage(List.of(fast), 60).cells().length).isGreaterThan(size);
+        assertThat(engine.coverage(List.of(slow, other), 60).cells().length).isGreaterThan(size);
+        // Zwei Tempi am selben Ort: Es zählt immer die kürzere Zeit.
+        assertThat(cells(engine.coverage(List.of(slow, fast), 60)))
+                .isEqualTo(cells(engine.coverage(List.of(fast), 60)));
+        assertThat(engine.coverage(List.of(new CoverageMap.Source(48.0, 9.0, 1)), 60).cells()).isEmpty();
+    }
+
+    private static List<Integer> seconds(CoverageMap.Result result) {
+        return List.copyOf(cells(result).values());
+    }
+
+    private static Map<String, Integer> cells(CoverageMap.Result result) {
+        Map<String, Integer> map = new HashMap<>();
+        for (int i = 0; i < result.cells().length; i += 3) {
+            map.put(result.cells()[i] + "/" + result.cells()[i + 1], result.cells()[i + 2]);
+        }
+        return map;
+    }
+
+    private static int x(double lon) {
+        return (int) ((lon + 180) / 360 * (1 << 17));
+    }
+
+    private static int y(double lat) {
+        double rad = Math.toRadians(lat);
+        return (int) ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * (1 << 17));
     }
 
     @Test

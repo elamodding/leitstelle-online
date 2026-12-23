@@ -54,11 +54,12 @@ public class Deployments {
      * @param bonus      Sonderbelohnung in Credits je Einsatz
      * @param special    Kennzeichnung ADMIN oder EVENT, TEST für Testeinsätze ohne Vergütung
      * @param notice     Text des Banners mit Ton, leer für keinen
+     * @param asCall     als Notruf, den der Empfänger erst abfragen muss. Nur mit einer Vorlage, die ein Meldebild hat
      * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
      */
     public record Request(Audience audience, Long audienceId, List<LatLon> region, Place place, LatLon point,
                           List<LatLon> area, String template, JsonNode custom, int count, long bonus, String special,
-                          String notice, boolean activeOnly, Instant at) {
+                          String notice, boolean asCall, boolean activeOnly, Instant at) {
     }
 
     /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
@@ -78,6 +79,7 @@ public class Deployments {
     private final Json json;
     private final Catalog catalog;
     private final MissionService service;
+    private final MissionGenerator generator;
     private final MissionRepository missions;
     private final Memberships memberships;
     private final BuildingService buildings;
@@ -87,13 +89,14 @@ public class Deployments {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    Deployments(JdbcClient db, Json json, Catalog catalog, MissionService service, MissionRepository missions,
-                Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
+    Deployments(JdbcClient db, Json json, Catalog catalog, MissionService service, MissionGenerator generator,
+                MissionRepository missions, Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
                 JobService jobs, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
         this.catalog = catalog;
         this.service = service;
+        this.generator = generator;
         this.missions = missions;
         this.memberships = memberships;
         this.buildings = buildings;
@@ -106,7 +109,16 @@ public class Deployments {
 
     /** Prüft die Angaben. Fragt den Routing-Dienst und gehört deshalb vor die Transaktion. */
     public void check(Request r) {
+        if (r.asCall && (r.template == null || template(r).call() == null)) {
+            throw ApiException.badRequest("Als Notruf gehen nur Vorlagen mit einem Meldebild.");
+        }
+        if (r.asCall && !settings.getBoolean("feature.emergencyCalls")) {
+            throw ApiException.conflict("Die Notrufabfrage ist abgeschaltet.");
+        }
         template(r);
+        if (r.asCall && r.audience == Audience.ALLIANCE) {
+            throw ApiException.badRequest("Ein Verbundseinsatz kann nicht als Notruf eingehen.");
+        }
         if (r.audience == Audience.ALLIANCE && r.place == Place.STATION) {
             throw ApiException.badRequest("Ein Verbundseinsatz braucht einen Ort oder ein Gebiet auf der Karte.");
         }
@@ -174,6 +186,12 @@ public class Deployments {
                         rs.getString("admin"), Sql.instant(rs, "run_at"), rs.getString("state"), rs.getString("problem"),
                         json.read(rs.getString("request_json"), JsonNode.class), rs.getLong("items"),
                         rs.getLong("done"), rs.getLong("failed"))).list();
+    }
+
+    /** Hat der Spieler selbst zu wenig Vorlagen freigeschaltet, dienen alle als Auswahl. */
+    private List<MissionTemplate> callOptions(MissionTemplate template, long userId) {
+        List<MissionTemplate> options = EmergencyCalls.options(template, generator.possible(userId));
+        return options.isEmpty() ? EmergencyCalls.options(template, catalog.missionTemplates()) : options;
     }
 
     private MissionTemplate template(Request r) {
@@ -295,6 +313,8 @@ public class Deployments {
             fail(item, "Es wurde kein passender Ort gefunden.");
             return;
         }
+        List<MissionTemplate> options = r.asCall && item.allianceId == null && generator.wantsCalls(item.userId)
+                ? callOptions(template, item.userId) : List.of();
         tx.executeWithoutResult(status -> {
             // Sperrt den Eintrag, damit ein doppelt ausgeführter Job keinen zweiten Einsatz erzeugt.
             if (db.sql("UPDATE deployment_items SET state = 'DONE' WHERE id = :id AND state = 'PENDING'")
@@ -303,7 +323,8 @@ public class Deployments {
             }
             long missionId;
             if (item.allianceId == null) {
-                missionId = service.create(item.userId, template, location.position(), location.address());
+                missionId = service.create(item.userId, template, location.position(), location.address(),
+                        options);
             } else {
                 memberships.lockAlliance(item.allianceId);
                 Long leader = db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id AND rank = 'LEADER'")

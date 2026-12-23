@@ -86,6 +86,7 @@ public class SharedMissions {
         if (mission.state() != State.OPEN) {
             throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");
         }
+        EmergencyCalls.requireClassified(mission);
         if (mission.allianceId() == null) {
             missions.setAlliance(missionId, member.allianceId());
             events.publishEvent(new MissionShared(userId, missionId));
@@ -97,7 +98,7 @@ public class SharedMissions {
     public void report(long userId, long missionId, String text, boolean toChat) {
         service.report(userId, missionId, filter.mask(text));
         if (toChat) {
-            chat.sendReport(userId, missionId, missions.find(missionId).orElseThrow().keyword(), text);
+            chat.sendReport(userId, missionId, missions.find(missionId).orElseThrow().knownKeyword(), text);
         }
     }
 

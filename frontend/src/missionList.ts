@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
+import { isRinging } from './lib/call'
 import { arrangeMissions, MISSION_SORTS, phaseOf, scopesOf, type MissionPhase, type MissionScope, type MissionSort } from './lib/mission'
 import { personsAtScene } from './lib/persons'
 import type { PersonKind } from './lib/types'
@@ -69,12 +70,12 @@ export const useMissionList = defineStore('missionList', () => {
     return ids[next] === id ? undefined : ids[next]
   }
 
-  /** Nächster Einsatz, dem auch mit den anfahrenden Fahrzeugen noch etwas fehlt. */
+  /** Nächster Einsatz, der noch ein ungeklärter Notruf ist oder dem auch mit den anfahrenden Fahrzeugen noch etwas fehlt. */
   function nextOpen(id: number): number | undefined {
     const list = visible.value
     const start = list.findIndex((m) => m.id === id) + 1
     return [...list.slice(start), ...list.slice(0, start)].find(
-      (m) => m.id !== id && m.withEnroute.some((r) => r.present < r.required),
+      (m) => m.id !== id && (isRinging(m) || m.withEnroute.some((r) => r.present < r.required)),
     )?.id
   }
 

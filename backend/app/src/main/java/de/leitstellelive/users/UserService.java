@@ -38,9 +38,10 @@ public class UserService {
      * @param maxAirDistanceKm dasselbe für Luftfahrzeuge, 0 = unbegrenzt
      * @param allianceRadio    Verbundsfunk: Meldungen der anderen Mitglieder mithören
      * @param callsignScheme   Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache
+     * @param emergencyCalls   ein Teil der Einsätze geht als Notruf ein, der erst abgefragt werden muss
      */
     public record Settings(Integer maxDistanceKm, Integer maxAirDistanceKm, Boolean allianceRadio,
-                           String callsignScheme) {
+                           String callsignScheme, Boolean emergencyCalls) {
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, 300, 400);
         private static final Set<Integer> AIR_DISTANCES = Set.of(0, 50, 100, 200, 500, 1000);
 
@@ -50,6 +51,7 @@ public class UserService {
             maxAirDistanceKm = maxAirDistanceKm != null && AIR_DISTANCES.contains(maxAirDistanceKm)
                     ? maxAirDistanceKm : 0;
             allianceRadio = allianceRadio == null || allianceRadio;
+            emergencyCalls = emergencyCalls == null || emergencyCalls;
             callsignScheme = callsignScheme != null && callsignScheme.matches("[A-Z]{2}") ? callsignScheme : "";
         }
     }

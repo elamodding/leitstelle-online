@@ -1,7 +1,8 @@
-import type { Org } from './types'
+import type { MissionOrg, Org } from './types'
 
 /** Eigene Outline-Icons, 24×24, Strichfarbe = aktuelle Textfarbe. */
-const ORG_PATHS: Record<Org, string> = {
+const ORG_PATHS: Record<MissionOrg, string> = {
+  call: '<path d="M6 3.5h3.5l1.5 4.5-2.2 1.6a12 12 0 0 0 5.6 5.6l1.6-2.2 4.5 1.5V18a2.5 2.5 0 0 1-2.7 2.5A16 16 0 0 1 3.5 6.2 2.5 2.5 0 0 1 6 3.5z"/>',
   fire: '<path d="M12 3c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 1-3.4 2-4.5.3 1.6 1 2.4 1.9 2.8C10 8.6 10.3 5.5 12 3z"/>',
   ems: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
   police: '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M12 8.5v6M9 11.5h6"/>',
@@ -28,7 +29,7 @@ export const buildingIcon = (icon: string | undefined, org: Org) => {
   const url = uploadedIcon(icon)
   return url ? image(url) : svg(BUILDING_PATHS[icon ?? ''] ?? ORG_PATHS[org], 18)
 }
-export const orgIcon = (org: Org, size = 18) => svg(ORG_PATHS[org], size)
+export const orgIcon = (org: MissionOrg, size = 18) => svg(ORG_PATHS[org], size)
 
 function svg(paths: string, size: number): string {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${paths}</svg>`

@@ -6,21 +6,21 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.Catalog.VehicleRole;
 import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.missions.PersonRepository.Kind;
 import de.leitstellelive.missions.PersonRepository.Person;
 import de.leitstellelive.missions.PersonRepository.State;
 import de.leitstellelive.missions.RequirementRule.Status;
 import de.leitstellelive.missions.RequirementRule.Unit;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -72,7 +72,7 @@ class PersonCareTest {
         var template = new MissionTemplate(1, "t", "T", "T", "police",
                 "[{\"type\":\"vehicle\",\"role\":\"FUSTW\",\"count\":2},"
                         + "{\"type\":\"personnel\",\"org\":\"police\",\"count\":99}]",
-                1, 1, null, List.of(), 1, List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE);
+                1, 1, null, List.of(), 1, List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);
         fleet("RTW");
         assertThat(care.canHandle(care.ability(1), template)).isFalse();
         fleet("FUSTW");
@@ -83,7 +83,7 @@ class PersonCareTest {
     void trainingRequirementNeedsEnoughTrainedCrewAcrossStaffedVehicles() {
         var template = new MissionTemplate(1, "t", "T", "T", "fire",
                 "[{\"type\":\"training\",\"key\":\"gefahrgut\",\"count\":3}]", 1, 1, null, List.of(), 1,
-                List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE);
+                List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);
         fleet();
         assertThat(care.canHandle(care.ability(1), template)).isFalse();
         trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(2, Map.of("taucher", 3)));
@@ -182,7 +182,7 @@ class PersonCareTest {
 
     private static MissionTemplate template(PersonGroup patients, PersonGroup prisoners) {
         return new MissionTemplate(1, "t", "T", "T", "ems", "[]", 1, 1, null, List.of(), 1, List.of(), List.of(),
-                patients, prisoners);
+                patients, prisoners, null);
     }
 
     private static Person person(String role, boolean doctor) {

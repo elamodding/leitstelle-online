@@ -18,6 +18,8 @@ import java.util.Map;
  * @param special         vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
  * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
+ * @param call            Notruf, solange die Lage nicht vor Ort geprüft ist. Alle anderen Werte folgen dann der
+ *                        Einstufung des Spielers, vor ihr ist {@code org} „call“ und die Adresse leer
  */
 public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
                           String description, String address, double lat, double lon, long credits,
@@ -26,5 +28,16 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
                           List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
-                          boolean major, String special, List<Long> vehicleIds) {
+                          boolean major, String special, List<Long> vehicleIds, CallView call) {
+
+    /** @param options Stichworte zur Auswahl, nach der Einstufung leer */
+    public record CallView(EmergencyCalls.CallState state, String opening, List<Answer> answers,
+                           List<Choice> options) {
+    }
+
+    public record Answer(EmergencyCalls.Question question, String text) {
+    }
+
+    public record Choice(String key, String keyword, String org) {
+    }
 }

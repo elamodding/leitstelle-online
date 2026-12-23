@@ -1,14 +1,11 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
-import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +21,7 @@ abstract class PersonFixtures extends IntegrationTest {
     @BeforeEach
     void fastHandoverAndMatrix() {
         settings.set("transport.handoverSeconds", 1);
-        when(routing.matrix(any(), any())).thenAnswer(i -> {
-            List<LatLon> from = i.getArgument(0);
-            return from.stream().map(p -> new RoutingClient.TravelTime(1000, 130_000)).toList();
-        });
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(1000, 130_000)).toList();
     }
 
     @AfterEach
@@ -77,7 +71,7 @@ abstract class PersonFixtures extends IntegrationTest {
         long templateId = catalog.missionTemplates().get(0).id();
         var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "ems", requirements, duration,
                 credits, mapper.createObjectNode(), List.of("ADDRESS"), 1, escalations, List.of(), patients,
-                prisoners);
+                prisoners, null);
         return missions.create(client.id, template, SCENE, "Teststraße 1");
     }
 

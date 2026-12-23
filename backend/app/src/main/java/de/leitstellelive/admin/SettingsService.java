@@ -43,6 +43,10 @@ class SettingsService {
                     "Gleichzeitige Einsätze: Grundwert", Kind.INTEGER, 1, 50),
             new Definition(Page.ECONOMY, "Einsätze", "missions.maxPerBuilding",
                     "Gleichzeitige Einsätze: zusätzlich je Gebäude", Kind.INTEGER, 0, 20),
+            new Definition(Page.ECONOMY, "Notrufabfrage", "calls.share",
+                    "Anteil der Einsätze, die als Notruf eingehen", Kind.FACTOR, 0, 1),
+            new Definition(Page.ECONOMY, "Notrufabfrage", "calls.bonus",
+                    "Zuschlag für die richtige Einstufung", Kind.FACTOR, 0, 2),
 
             system("Start", "system.registrationOpen", "Registrierung offen", Kind.BOOLEAN, 0, 1),
             system("Start", "economy.startCredits", "Startkapital neuer Spieler", Kind.INTEGER, 0, 1_000_000_000),
@@ -53,6 +57,12 @@ class SettingsService {
             system("Spielablauf", "missions.expireHours", "Einsätze verfallen nach Stunden", Kind.INTEGER, 1, 168),
             system("Spielablauf", "missions.activeMinutes", "Neue Einsätze bis so viele Minuten nach dem Abmelden",
                     Kind.INTEGER, 1, 1440),
+            system("Spielablauf", "stats.responseMinutes", "Hilfsfrist in Minuten", Kind.INTEGER, 1, 60),
+            system("Nacht", "night.from", "Beginn (Stunde)", Kind.INTEGER, 0, 23),
+            system("Nacht", "night.to", "Ende (Stunde)", Kind.INTEGER, 0, 23),
+            system("Nacht", "night.speedFactor", "Fahrtempo nachts im Vergleich zum Tag", Kind.FACTOR, 0.5, 2),
+            system("Nacht", "night.missionsFactor", "Häufigkeit neuer Einsätze nachts im Vergleich zum Tag",
+                    Kind.FACTOR, 0.1, 3),
             system("Verbünde", "alliance.maxMembers", "Höchstzahl der Mitglieder", Kind.INTEGER, 2, 500),
             system("Verbünde", "alliance.ownerShare", "Fester Anteil des Besitzers bei Verbundseinsätzen",
                     Kind.FACTOR, 0, 1),
@@ -67,6 +77,7 @@ class SettingsService {
             system("Funktionen", "feature.chat", "Verbundschat", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceBuildings", "Verbundsgebäude bauen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.majorMissions", "Großlagen starten", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.premium", "Premiumwährung anzeigen", Kind.BOOLEAN, 0, 1));
 

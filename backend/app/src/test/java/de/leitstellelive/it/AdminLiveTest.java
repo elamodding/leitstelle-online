@@ -1,8 +1,6 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.missions.Deployments;
@@ -121,10 +119,7 @@ class AdminLiveTest extends AdminFixtures {
         request.put("region", List.of(new LatLon(own.lat() - d, own.lon() - d), new LatLon(own.lat() - d, own.lon() + d),
                 new LatLon(own.lat() + d, own.lon())));
         // Mit Straßennamen findet sich nahe der Wache ein Einsatzort.
-        doAnswer(i -> {
-            LatLon p = i.getArgument(0);
-            return Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Testweg", 5));
-        }).when(routing).snap(any());
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Testweg", 5));
         awaitDone(admin, deploy(admin, request), 1);
         assertThat(state(inside).get("missions")).hasSize(1);
         assertThat(state(outside).get("missions")).isEmpty();
@@ -247,5 +242,51 @@ class AdminLiveTest extends AdminFixtures {
         assertThat(dashboard.get("heat")).isNotEmpty();
         assertThat(dashboard.at("/system/dbMax").asInt()).isPositive();
         assertThat(dashboard.at("/system/requests").asLong()).isPositive();
+    }
+
+    @Test
+    void deployedCallOffersOnlyWhatThePlayerCouldGet() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        vehicle(player, station(player));
+        Map<String, Object> request = request("PLAYER", player.id);
+        request.put("template", "b1-muellbehaelter");
+        request.put("asCall", true);
+        awaitDone(admin, deploy(admin, request), 1);
+        JsonNode mission = state(player).get("missions").get(0);
+        assertThat(mission.at("/call/state").asText()).isEqualTo("RINGING");
+        assertThat(mission.at("/call/options")).as("nur Feuerwehr").isNotEmpty()
+                .allMatch(o -> o.get("org").asText().equals("fire"));
+    }
+
+    @Test
+    void callsRespectTheSwitchesOfServerAndPlayer() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        vehicle(player, station(player));
+        Map<String, Object> request = request("PLAYER", player.id);
+        request.put("template", "b1-muellbehaelter");
+        request.put("asCall", true);
+        db.sql("UPDATE users SET settings_json = settings_json || '{\"emergencyCalls\": false}' WHERE id = :id")
+                .param("id", player.id).update();
+        awaitDone(admin, deploy(admin, request), 1);
+        assertThat(state(player).get("missions").get(0).has("call")).as("gewöhnlicher Einsatz").isFalse();
+
+        request.remove("template");
+        request.put("custom", Map.of("keyword", "Sturmschaden", "description", "Baum auf Straße", "org", "fire",
+                "durationSeconds", 60, "credits", 300,
+                "requirements", List.of(Map.of("type", "vehicle", "role", "LF", "count", 1)),
+                "call", Map.of("opening", "Hallo?", "what", "Ein Baum.", "count", "Einer.", "caller", "Ich.",
+                        "similar", List.of())));
+        assertThat(admin.post(ADMIN + "/deployments", request).status()).as("ohne Vorlage").isEqualTo(400);
+
+        request.remove("custom");
+        request.put("template", "b1-muellbehaelter");
+        settings.set("feature.emergencyCalls", false);
+        try {
+            assertThat(admin.post(ADMIN + "/deployments", request).status()).as("abgeschaltet").isEqualTo(409);
+        } finally {
+            settings.set("feature.emergencyCalls", true);
+        }
     }
 }

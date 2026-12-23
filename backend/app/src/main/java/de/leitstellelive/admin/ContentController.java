@@ -3,13 +3,13 @@ package de.leitstellelive.admin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.admin.AuditService.Target;
-import de.leitstellelive.content.ContentService;
 import de.leitstellelive.content.ContentService.Change;
 import de.leitstellelive.content.ContentService.Kind;
+import de.leitstellelive.content.ContentService;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.missions.Deployments;
 import de.leitstellelive.missions.Deployments.Audience;
 import de.leitstellelive.missions.Deployments.Place;
+import de.leitstellelive.missions.Deployments;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
@@ -156,7 +156,7 @@ class ContentController {
         content.checkMission(body.data);
         var request = new Deployments.Request(Audience.PLAYER, admin.id(), null,
                 body.position == null ? Place.STATION : Place.POINT, body.position, null, null,
-                LiveController.complete(body.data), 1, 0, "TEST", null, false, null);
+                LiveController.complete(body.data), 1, 0, "TEST", null, false, false, null);
         deployments.check(request);
         tx.executeWithoutResult(status -> {
             long id = deployments.create(admin.id(), request);

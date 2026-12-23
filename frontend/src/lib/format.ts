@@ -13,6 +13,12 @@ export const formatNumber = (value: number) => number.format(value)
 export const formatClock = (iso: string) => clock.format(new Date(iso))
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 
+/** 214 → „3:34“ */
+export function formatMinutes(seconds: number): string {
+  const total = Math.round(seconds)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
 /** 214 → „03 Min. 34 Sek.“ */
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds))

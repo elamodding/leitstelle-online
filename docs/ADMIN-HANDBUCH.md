@@ -1,6 +1,6 @@
 # Admin-Handbuch
 
-Verwaltung von Leitstelle-Live, Stand Version 0.7.0. Technische Angaben: [API](api.md),
+Verwaltung von Leitstelle-Live, Stand Version 0.8.0. Technische Angaben: [API](api.md),
 [Architektur](architektur.md). Betrieb des Servers: [INSTALL.md](../INSTALL.md).
 
 ## Zugang
@@ -127,14 +127,16 @@ Ziel: je Spieler im betroffenen Gebiet drei Einsätze „Wasser im Keller“.
 4. Ort „Verteilt in einem Gebiet“, „Gebiet zeichnen“: Fläche, in der die Einsätze entstehen (mindestens drei
    Punkte). Alternativ „Nahe einer Wache des Spielers“, dann liegt jeder Einsatz beim Empfänger
 5. Anzahl je Spieler: 3
-6. Vorlage „Wasser im Keller“ wählen. Alternativ „Frei definiert“: Stichwort, Organisation, Meldebild, Dauer,
+6. Vorlage „Wasser im Keller“ wählen. Alternativ „Frei definiert“: Stichwort, Organisation, Lagebeschreibung, Dauer,
    Credits und Anforderungen selbst festlegen
 7. Sonderbelohnung: Zuschlag in Credits je Einsatz (0 = keiner)
 8. Kennzeichnung „Admin-Einsatz“ oder „Event“
 9. Hinweis, zum Beispiel „Unwetter über der Region, mit Wassereinsätzen ist zu rechnen“. Erscheint beim Start
    als Banner mit Ton
-10. Optional „Später starten“ mit Startzeit (höchstens 90 Tage im Voraus)
-11. „Einsatz senden“ bzw. „Einplanen“
+10. Optional „Als Notruf“ (nur bei Vorlagen mit Meldebild): Der Spieler muss erst abfragen und einstufen. Wer Notrufe
+    für sich abgeschaltet hat, bekommt einen gewöhnlichen Einsatz
+11. Optional „Später starten“ mit Startzeit (höchstens 90 Tage im Voraus)
+12. „Einsatz senden“ bzw. „Einplanen“
 
 Regeln:
 
@@ -169,6 +171,9 @@ Einsatz in der Liste oder auf der Karte öffnen:
 | Mit Belohnung beenden | volle Vergütung, Personen werden entlassen |
 | Ohne Belohnung beenden | Abbruch |
 | Löschen | Einsatz verschwindet ohne Hinweis, Fahrzeuge rücken ein. Nicht bei laufenden Transporten |
+
+Bei einem Notruf zeigt der Leitstand immer die wahre Lage und den Stand der Abfrage. Ändern der Anforderungen,
+Eskalieren und Hinzufügen von Personen decken die Lage für den Spieler auf.
 
 Fahrzeuge: „Zur Wache zurückholen“ (Fahrt über die Straße) oder „Auf Status 2 setzen“ (sofort auf der Wache,
 für hängende Fahrzeuge, ein laufender Transport endet).
@@ -270,6 +275,17 @@ Organisation und Zustand, Spalte „Verwendet“.
   2000 Einträge. Neue Einträge werden Entwürfe, vorhandene behalten ihren Zustand
 - Sammeländerung: aktivieren, deaktivieren, bei Einsätzen Credits um -90 bis +500 %
 
+### Meldebild für den Notruf
+
+Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann der Einsatz als Anruf hereinkommen.
+
+- „Erster Satz“ sieht der Spieler sofort. Er sollte die Lage nur andeuten und das Stichwort nicht nennen
+- Die übrigen Antworten erscheinen auf Nachfrage. „Welche Verletzungen“ ist Pflicht, wenn Patienten vorkommen;
+  Adresse und Zahl der Verletzten ergänzt das Spiel
+- „Leicht zu verwechseln mit“: Vorlagen, die als falsche Stichworte zur Wahl stehen. Fehlen welche, füllt das Spiel
+  aus derselben Organisation auf
+- Ohne Meldebild kommt der Einsatz immer direkt herein
+
 ### Inaktiv statt löschen
 
 - Inaktive Einsatzvorlagen entstehen nicht mehr
@@ -287,8 +303,9 @@ geleert wurde, bleibt leer.
 
 - **Textbausteine:** Rückmeldungen (Auswahl im Einsatzfenster), Antwortvorlagen für Tickets, Funkmeldungen und
   die Namen für Patienten, Gefangene und Personal. Ein Eintrag je Zeile, Antwortvorlagen werden durch eine
-  Zeile `---` getrennt. Die Funkmeldungen zur Eskalation und Nachforderung brauchen `{lage}` bzw. `{kräfte}`
-  in jedem Eintrag
+  Zeile `---` getrennt. Manche Listen brauchen in jedem Eintrag
+  einen Platzhalter, zum Beispiel `{lage}` bei der Eskalation; die Seite nennt ihn. Dazu gehören auch die
+  Antworten des Anrufers zu Ort und Verletzten
 - **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei und THW. Platzhalter
   `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}` (Pflicht), `{nr:2}` füllt auf zwei Stellen auf. Gilt nur
   für neu gekaufte Fahrzeuge
@@ -297,7 +314,7 @@ geleert wurde, bleibt leer.
 
 ## Wirtschaft
 
-Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung und Einsatzaufkommen. Faktoren
+Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
 Vor dem Ändern lohnt der Blick darunter:
@@ -423,8 +440,8 @@ Nur der Owner. Alles seit dem Backup geht verloren.
 ### Spieleinstellungen
 
 Registrierung, Startguthaben, kostenlose erste Wachen, höchste Spielgeschwindigkeit, Einsatzradius und
--dauer, Grenzen für Verbünde und Großlagen, Kartengrenzen (Bauen und Einsätze) und Schalter für Chat,
-Verbundsgebäude, Großlagen, Tickets und Premium-Anzeige.
+-dauer, Hilfsfrist, Grenzen für Verbünde und Großlagen, Kartengrenzen (Bauen und Einsätze) und Schalter für Chat,
+Verbundsgebäude, Großlagen, Tickets, Premium-Anzeige und Notrufabfrage.
 
 ## Bekannte Grenzen
 

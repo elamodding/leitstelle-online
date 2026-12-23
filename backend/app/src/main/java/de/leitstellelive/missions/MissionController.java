@@ -40,12 +40,21 @@ class MissionController {
                          String text, boolean toChat) {
     }
 
+    record QuestionRequest(@NotNull(message = "Bitte wähle eine Frage.") EmergencyCalls.Question question) {
+    }
+
+    /** @param template Schlüssel aus der angebotenen Auswahl */
+    record ClassificationRequest(@NotBlank(message = "Bitte wähle ein Stichwort.") String template) {
+    }
+
     private final MissionService missions;
+    private final EmergencyCalls calls;
     private final SharedMissions shared;
     private final RateLimiter limiter;
 
-    MissionController(MissionService missions, SharedMissions shared, RateLimiter limiter) {
+    MissionController(MissionService missions, EmergencyCalls calls, SharedMissions shared, RateLimiter limiter) {
         this.missions = missions;
+        this.calls = calls;
         this.shared = shared;
         this.limiter = limiter;
     }
@@ -54,6 +63,20 @@ class MissionController {
     MissionService.AlarmResult alarm(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                      @Valid @RequestBody AlarmRequest body) {
         return missions.alarm(user.id(), id, body.vehicleIds, body.redirect);
+    }
+
+    @PostMapping("/call/questions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void ask(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+             @Valid @RequestBody QuestionRequest body) {
+        calls.ask(user.id(), id, body.question);
+    }
+
+    @PostMapping("/call/classification")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void classify(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                  @Valid @RequestBody ClassificationRequest body) {
+        calls.classify(user.id(), id, body.template);
     }
 
     @PostMapping("/recall")

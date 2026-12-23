@@ -135,7 +135,7 @@ class ModerationTest extends AdminFixtures {
         for (Client moderator : List.of(one, other)) {
             JsonNode cases = moderator.get(MODERATION + "/reports").body();
             assertThat(subjects(moderator)).doesNotContain(one.id);
-            assertThat(moderator.get("/api/v1/admin/dashboard").body().at("/tiles/reports").asInt())
+            assertThat(moderator.get("/api/v1/admin/dashboard").body().at("/tiles/openReports").asInt())
                     .isEqualTo(cases.get("messages").size() + cases.get("profiles").size());
             assertThat(moderator.post(MODERATION + "/profiles/" + one.id + "/resolve", measure("NONE", null, "", false))
                     .status()).isIn(403, 409);

@@ -4,6 +4,7 @@ import type { Org } from '@/lib/types'
 import { ORG_LABEL } from '../content-labels'
 import { useAdmin } from '../store'
 import type { MissionContent } from '../types'
+import CallForm from './CallForm.vue'
 import PercentInput from './PercentInput.vue'
 import PersonGroupForm from './PersonGroupForm.vue'
 import RequirementsEditor from './RequirementsEditor.vue'
@@ -48,11 +49,13 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
       <label class="field">Organisation <select v-model="model.org" class="input"><option v-for="[key, label] in orgs" :key="key" :value="key">{{ label }}</option></select></label>
       <label class="field">Credits <input v-model.number="model.credits" class="input" type="number" min="0" required /></label>
       <label class="field">Dauer in Sekunden <input v-model.number="model.durationSeconds" class="input" type="number" min="1" required /></label>
-      <label class="field full">Meldebild <textarea v-model.trim="model.description" class="input" required /></label>
+      <label class="field full">Lagebeschreibung <textarea v-model.trim="model.description" class="input" required /></label>
     </div>
     <RequirementsEditor v-model="model.requirements" />
     <PersonGroupForm v-model="model.patients" kind="patients" />
     <PersonGroupForm v-model="model.prisoners" kind="prisoners" />
+
+    <CallForm v-if="!single && !model.major" v-model="model.call" :mission="model" />
 
     <fieldset>
       <legend>Eskalationen</legend>

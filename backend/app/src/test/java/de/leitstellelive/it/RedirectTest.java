@@ -1,13 +1,9 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.routing.RoutingClient;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -99,10 +95,10 @@ class RedirectTest extends IntegrationTest {
         player.alarm(b, second);
         // Beide Anfragen lesen den alten Stand, erst danach dürfen sie sperren und speichern.
         var barrier = new CyclicBarrier(2);
-        doAnswer(i -> {
+        routing.routes = (from, to) -> {
             barrier.await(5, TimeUnit.SECONDS);
-            return Optional.of(route(i.getArgument(0), i.getArgument(1)));
-        }).when(routing).route(any(), any());
+            return Optional.of(route(from, to));
+        };
 
         var pool = Executors.newFixedThreadPool(2);
         try {
@@ -146,12 +142,7 @@ class RedirectTest extends IntegrationTest {
         travelMillis = 60_000;
         player.alarm(other, enroute);
         player.alarm(mission, here);
-        when(routing.matrix(any(), any())).thenAnswer(i -> {
-            List<?> starts = i.getArgument(0);
-            var result = new ArrayList<RoutingClient.TravelTime>();
-            starts.forEach(s -> result.add(new RoutingClient.TravelTime(1000, 60_000)));
-            return result;
-        });
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(1000, 60_000)).toList();
 
         Response response = player.get("/api/v1/missions/" + mission + "/travel-times");
 

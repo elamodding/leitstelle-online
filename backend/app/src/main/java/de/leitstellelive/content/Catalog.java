@@ -123,7 +123,20 @@ public class Catalog {
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
                                   List<String> locationTypes, int weight, List<Escalation> escalations,
                                   List<Reinforcement> reinforcements, PersonGroup patients,
-                                  PersonGroup prisoners) {
+                                  PersonGroup prisoners, CallScript call) {
+    }
+
+    /**
+     * Meldebild: So schildert ein Anrufer die Lage. Den Ort und die Zahl der Verletzten ergänzt das Spiel.
+     *
+     * @param injuries {@code null}, wenn es in der Vorlage keine Patienten gibt
+     * @param similar  Schlüssel leicht zu verwechselnder Vorlagen
+     */
+    public record CallScript(String opening, String caller, String what, String count, String injuries,
+                             List<String> similar) {
+        public CallScript {
+            similar = similar == null ? List.of() : similar;
+        }
     }
 
     /** Mit {@code probability} wird der Einsatz nach rund {@code afterSeconds} zur Vorlage {@code template}. */
@@ -195,7 +208,7 @@ public class Catalog {
                         json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"),
                         list(rs.getString("escalations_json"), ESCALATIONS),
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
-                        persons(rs.getString("prisoners_json")))).list();
+                        persons(rs.getString("prisoners_json")), call(rs.getString("call_json")))).list();
     }
 
     /** Frei definierter Einsatz im Format der Vorlagen. Er hat keine Nummer (0). */
@@ -206,7 +219,12 @@ public class Catalog {
                 list(n.has("escalations") ? n.get("escalations").toString() : null, ESCALATIONS),
                 list(n.has("reinforcements") ? n.get("reinforcements").toString() : null, REINFORCEMENTS),
                 persons(n.has("patients") ? n.get("patients").toString() : null),
-                persons(n.has("prisoners") ? n.get("prisoners").toString() : null));
+                persons(n.has("prisoners") ? n.get("prisoners").toString() : null),
+                call(n.has("call") ? n.get("call").toString() : null));
+    }
+
+    private CallScript call(String text) {
+        return text == null ? null : json.read(text, CallScript.class);
     }
 
     private PersonGroup persons(String text) {

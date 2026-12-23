@@ -53,6 +53,7 @@ public class MissionDevelopment {
     private final BuildingService buildings;
     private final RequirementRules rules;
     private final PersonCare care;
+    private final EmergencyCalls calls;
     private final Catalog catalog;
     private final GameSettings settings;
     private final RadioService radio;
@@ -60,7 +61,7 @@ public class MissionDevelopment {
     private final JobService jobs;
 
     MissionDevelopment(MissionService service, Memberships memberships, MissionRepository missions, VehicleRepository vehicles,
-                       BuildingService buildings, RequirementRules rules, PersonCare care, Catalog catalog,
+                       BuildingService buildings, RequirementRules rules, PersonCare care, EmergencyCalls calls, Catalog catalog,
                        GameSettings settings, RadioService radio, Json json, JobService jobs) {
         this.service = service;
         this.memberships = memberships;
@@ -69,6 +70,7 @@ public class MissionDevelopment {
         this.buildings = buildings;
         this.rules = rules;
         this.care = care;
+        this.calls = calls;
         this.catalog = catalog;
         this.settings = settings;
         this.radio = radio;
@@ -78,6 +80,13 @@ public class MissionDevelopment {
 
     static Escalation rollEscalation(MissionTemplate template) {
         return roll(template.escalations(), Escalation::probability, ThreadLocalRandom.current().nextDouble());
+    }
+
+    static void scheduleEscalation(JobService jobs, long missionId, Escalation escalation, Instant now) {
+        if (escalation != null) {
+            jobs.schedule(ESCALATE_JOB, missionId, now.plusMillis(Math.round(
+                    1000 * escalation.afterSeconds() * ThreadLocalRandom.current().nextDouble(0.7, 1.3))));
+        }
     }
 
     static Reinforcement rollReinforcement(MissionTemplate template) {
@@ -131,7 +140,9 @@ public class MissionDevelopment {
         develop(mission, target, null, now);
     }
 
-    private void develop(Mission mission, MissionTemplate target, Escalation next, Instant now) {
+    private void develop(Mission before, MissionTemplate target, Escalation next, Instant now) {
+        // Weitere Anrufer klären auch eine falsche Einstufung auf.
+        Mission mission = calls.reveal(before, now);
         long missionId = mission.id();
         // Bereits geleistete Arbeit zählt anteilig weiter. Ein Mindestrest bleibt, sonst gäbe es die höhere
         // Belohnung für wenige Sekunden Arbeit.
@@ -143,7 +154,7 @@ public class MissionDevelopment {
         care.create(mission.userId(), mission.major() ? mission.allianceId() : null, missionId, target);
         // Der Zeitpunkt einer alten Nachforderung gilt nicht für die neue Lage.
         jobs.cancelUnique(REINFORCE_JOB, missionId);
-        service.scheduleEscalation(missionId, next, now);
+        scheduleEscalation(jobs, missionId, next, now);
         missions.addReport(missionId, null,
                 "Lage verschärft: aus „" + mission.keyword() + "“ wird „" + target.keyword() + "“.", now);
         onSite(missionId).stream().findFirst().ifPresent(v ->

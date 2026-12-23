@@ -19,6 +19,7 @@ import NoticeBar from './NoticeBar.vue'
 import RadioPanel from './RadioPanel.vue'
 import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
+import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
 import TransportDialog from './TransportDialog.vue'
@@ -91,6 +92,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
+    <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" @close="game.dialog = null" />
     <ReportDialog v-else-if="game.dialog?.kind === 'report'" :id="game.dialog.id" :name="game.dialog.name" @close="game.dialog = null" />
     <InboxDialog v-else-if="game.dialog?.kind === 'inbox'" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />

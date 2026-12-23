@@ -5,6 +5,7 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameSettings;
@@ -34,7 +35,12 @@ public class MissionGenerator implements JobHandler {
     static final String JOB = "mission.generate";
     private static final long FIRST_MISSION_SECONDS = 15;
 
+    /** @param calls möchte Notrufe selbst abfragen */
     private record Player(int speed, Instant lastSeen) {
+    }
+
+    /** @param possible alle Vorlagen, die gerade in Frage kamen */
+    private record Pick(MissionTemplate template, List<MissionTemplate> possible) {
     }
 
     private final JdbcClient db;
@@ -46,12 +52,13 @@ public class MissionGenerator implements JobHandler {
     private final LocationFinder locations;
     private final Catalog catalog;
     private final GameSettings settings;
+    private final DayNight dayNight;
     private final JobService jobs;
     private final EventService gameEvents;
 
     MissionGenerator(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, MissionRepository missions,
                      MissionService missionService, PersonCare care, LocationFinder locations, Catalog catalog,
-                     GameSettings settings, JobService jobs, EventService gameEvents) {
+                     GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents) {
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -61,6 +68,7 @@ public class MissionGenerator implements JobHandler {
         this.locations = locations;
         this.catalog = catalog;
         this.settings = settings;
+        this.dayNight = dayNight;
         this.jobs = jobs;
         this.gameEvents = gameEvents;
     }
@@ -96,7 +104,7 @@ public class MissionGenerator implements JobHandler {
 
     /** Mittlerer Abstand neuer Einsätze in Sekunden bei einfacher Geschwindigkeit. */
     private double interval(long userId) {
-        return settings.getDouble("missions.intervalSeconds")
+        return settings.getDouble("missions.intervalSeconds") / dayNight.missionsFactor()
                 / gameEvents.rateFactor(() -> positions(
                         buildings.ofUser(userId).stream().filter(b -> b.slots() > 0).toList()));
     }
@@ -143,16 +151,17 @@ public class MissionGenerator implements JobHandler {
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
      */
     private void generate(long userId, List<Building> all, List<Building> own) {
-        Map<String, Integer> counts = new HashMap<>();
-        all.forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
+        Map<String, Integer> counts = counts(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
                 .map(e -> own.stream().filter(b -> e.covers(b.position())).toList()).orElse(own);
-        MissionTemplate template = pick(userId, counts, around, around.size() < own.size());
-        if (template == null) {
+        Pick pick = pick(userId, counts, around, around.size() < own.size());
+        if (pick == null) {
             return;
         }
+        MissionTemplate template = pick.template;
         ThreadLocalRandom random = ThreadLocalRandom.current();
+        boolean asCall = random.nextDouble() < settings.getDouble("calls.share") && wantsCalls(userId);
         // Der Einsatz liegt bei einer Wache, die zu ihm passt.
         List<Building> fitting = fitting(template, around);
         // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
@@ -161,7 +170,43 @@ public class MissionGenerator implements JobHandler {
         Building station = stations.get(random.nextInt(stations.size()));
         String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
         locations.find(station.position(), settings.getDouble("missions.radiusMeters"), locationType)
-                .ifPresent(l -> missionService.create(userId, template, l.position(), l.address()));
+                .ifPresent(l -> missionService.create(userId, template, l.position(), l.address(),
+                        asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
+    }
+
+    /** Notrufe müssen auf dem Server eingeschaltet und vom Spieler gewünscht sein. */
+    boolean wantsCalls(long userId) {
+        return settings.getBoolean("feature.emergencyCalls") && db.sql("SELECT coalesce(settings_json "
+                + "->> 'emergencyCalls', 'true') <> 'false' FROM users WHERE id = :id").param("id", userId)
+                .query(Boolean.class).optional().orElse(false);
+    }
+
+    /** Vorlagen, die der Spieler ohne Events bekommen kann. */
+    List<MissionTemplate> possible(long userId) {
+        Map<String, Integer> counts = counts(buildings.usableBy(userId));
+        Map<String, Integer> fleet = fleet(userId);
+        PersonCare.Ability ability = care.ability(userId);
+        return catalog.missionTemplates().stream().filter(t -> isPossible(t, counts, fleet, ability)).toList();
+    }
+
+    private boolean isPossible(MissionTemplate template, Map<String, Integer> counts, Map<String, Integer> fleet,
+                               PersonCare.Ability ability) {
+        return isUnlocked(template.unlock(), counts, fleet.getOrDefault(template.org(), 0))
+                && care.canHandle(ability, template);
+    }
+
+    /** Zahl der Gebäude je Typ. */
+    private Map<String, Integer> counts(List<Building> list) {
+        Map<String, Integer> counts = new HashMap<>();
+        list.forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
+        return counts;
+    }
+
+    /** Zahl der eigenen Fahrzeuge je Organisation. */
+    private Map<String, Integer> fleet(long userId) {
+        Map<String, Integer> fleet = new HashMap<>();
+        vehicles.ofUser(userId).forEach(v -> fleet.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
+        return fleet;
     }
 
     private static List<LatLon> positions(List<Building> list) {
@@ -184,10 +229,9 @@ public class MissionGenerator implements JobHandler {
      * @param stations Wachen, bei denen der Einsatz entstehen darf
      * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
      */
-    private MissionTemplate pick(long userId, Map<String, Integer> buildingCounts, List<Building> stations,
-                                 boolean strict) {
-        Map<String, Integer> fleet = new HashMap<>();
-        vehicles.ofUser(userId).forEach(v -> fleet.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
+    private Pick pick(long userId, Map<String, Integer> buildingCounts, List<Building> stations,
+                      boolean strict) {
+        Map<String, Integer> fleet = fleet(userId);
         PersonCare.Ability ability = care.ability(userId);
         Map<String, Integer> boost = new HashMap<>();
         Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream()).forEach(t -> {
@@ -199,8 +243,7 @@ public class MissionGenerator implements JobHandler {
         // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
         List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
                         catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> isUnlocked(t.unlock(), buildingCounts, fleet.getOrDefault(t.org(), 0))
-                        && care.canHandle(ability, t) && (!strict || fits(t, stations))).toList();
+                .filter(t -> isPossible(t, buildingCounts, fleet, ability) && (!strict || fits(t, stations))).toList();
         int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
         if (total <= 0) {
             return null;
@@ -209,7 +252,7 @@ public class MissionGenerator implements JobHandler {
         for (MissionTemplate template : unlocked) {
             ticket -= template.weight() * boost.getOrDefault(template.key(), 1);
             if (ticket < 0) {
-                return template;
+                return new Pick(template, unlocked);
             }
         }
         return null;

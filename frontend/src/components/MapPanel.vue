@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import L from 'leaflet'
 import 'leaflet.markercluster'
-import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
 import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { buildingIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
-import type { Mission, Vehicle } from '@/lib/types'
+import type { Coverage, Mission, Org, Vehicle } from '@/lib/types'
+import CoverageControl from './CoverageControl.vue'
 
 const emit = defineEmits<{ place: [position: { lat: number; lon: number }] }>()
 
@@ -16,6 +19,7 @@ const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
 const layerMenu = ref(false)
 const visible = reactive({ buildings: true, hospitals: true, missions: true, alliance: true, vehicles: true })
+const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -30,8 +34,11 @@ const layers = {
   vehicles: L.layerGroup(),
 }
 const buildingMarkers = new Map<number, L.Marker>()
-const missionMarkers = new Map<number, L.Marker & { phase?: string }>()
+const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 const vehicleMarkers = new Map<number, L.Marker>()
+const coverageLayer = L.layerGroup()
+let coverageTimer: ReturnType<typeof setTimeout> | undefined
+let coverageRequest = 0
 let routeLine: L.Polyline | undefined
 
 function missionCluster() {
@@ -90,6 +97,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  clearTimeout(coverageTimer)
+  coverageRequest++
   observer?.disconnect()
   map.remove()
 })
@@ -151,18 +160,28 @@ function syncMissions() {
   for (const mission of game.missions.values()) {
     const phase = phaseOf(mission)
     let marker = missionMarkers.get(mission.id)
-    if (marker?.phase === phase) continue
-    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
+    // Beim Abfragen und Klären eines Notrufs ändern sich auch Organisation, Stichwort und Ort.
+    const look = [phase, mission.org, mission.keyword, mission.address, mission.lat, mission.lon].join('|')
+    if (marker?.look === look) continue
+    const text = mission.address ? `${mission.keyword}, ${mission.address}` : mission.keyword
+    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}${mission.call?.state === 'RINGING' ? ' marker-call org-call' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
     if (marker) {
-      marker.setIcon(pin)
+      marker.options.title = mission.keyword
+      marker.setIcon(pin).setTooltipContent(label(text))
+      if (!marker.getLatLng().equals([mission.lat, mission.lon])) {
+        // Die Gruppierung merkt sich den Ort, deshalb neu einordnen.
+        const layer = layerOf(mission)
+        layer.removeLayer(marker)
+        layer.addLayer(marker.setLatLng([mission.lat, mission.lon]))
+      }
     } else {
       marker = L.marker([mission.lat, mission.lon], { icon: pin, title: mission.keyword })
-        .bindTooltip(label(`${mission.keyword}, ${mission.address}`), { direction: 'top', offset: [0, -14] })
+        .bindTooltip(label(text), { direction: 'top', offset: [0, -14] })
         .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
       missionMarkers.set(mission.id, marker)
       layerOf(mission).addLayer(marker)
     }
-    marker.phase = phase
+    marker.look = look
   }
 }
 
@@ -221,6 +240,53 @@ function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
   if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${pose.bearing}deg)`
 }
 
+/** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
+const ready = computed(() => [...game.vehicles.values()].filter((v) => v.status === 2)
+  .map((v) => `${v.buildingId}:${v.typeId}`).sort().join())
+
+async function loadCoverage() {
+  const current = ++coverageRequest
+  coverage.loading = true
+  const result = await api.coverage(coverage.minutes, coverage.org).catch(() => undefined)
+  if (current !== coverageRequest) return
+  coverage.loading = false
+  coverage.failed = !result
+  coverage.empty = !!result && !result.cells.length
+  drawCoverage(result ?? { zoom: 0, cells: [] })
+}
+
+function drawCoverage(data: Coverage) {
+  coverageLayer.clearLayers()
+  for (const tile of tilesOf(data)) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = TILE
+    const context = canvas.getContext('2d')!
+    for (const [x, y, seconds] of tile.cells) {
+      context.fillStyle = COVERAGE_COLORS[bandOf(seconds, coverage.minutes)]!
+      context.fillRect(x, y, 1, 1)
+    }
+    L.imageOverlay(canvas.toDataURL(), [cornerOf(tile.x, tile.y, data.zoom), cornerOf(tile.x + TILE, tile.y + TILE, data.zoom)],
+      { opacity: 0.6, className: 'coverage-tile' }).addTo(coverageLayer)
+  }
+}
+
+/** Ausgewähltes gleich zeigen, Fahrzeugbewegungen gesammelt nachziehen. */
+watch(() => [coverage.shown, coverage.minutes, coverage.org] as const, ([shown]) => {
+  clearTimeout(coverageTimer)
+  if (shown) {
+    coverageLayer.addTo(map)
+    void loadCoverage()
+  } else {
+    coverageRequest++
+    coverageLayer.remove()
+  }
+})
+watch(ready, () => {
+  if (!coverage.shown) return
+  clearTimeout(coverageTimer)
+  coverageTimer = setTimeout(loadCoverage, 1500)
+})
+
 function toggleFullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen()
   else void wrapper.value?.requestFullscreen()
@@ -251,8 +317,10 @@ watch(visible, () => {
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
+        <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
       </div>
     </div>
+    <CoverageControl v-if="coverage.shown" v-model:minutes="coverage.minutes" v-model:org="coverage.org" :loading="coverage.loading" :empty="coverage.empty" :failed="coverage.failed" />
     <div v-if="game.placing" class="hint" role="status">
       Klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
