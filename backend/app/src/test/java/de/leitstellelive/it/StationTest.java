@@ -276,15 +276,24 @@ class StationTest extends StaffFixtures {
         credits = credits(player);
         salaries.run(player.id);
         assertThat(credits(player)).isEqualTo(credits - 12 * 10);
+        salaries.run(player.id);
+        assertThat(credits(player)).as("dieselbe Stunde nur einmal").isEqualTo(credits - 12 * 10);
 
+        hourPassed(player);
         db.sql("UPDATE users SET credits = 50 WHERE id = :id").param("id", player.id).update();
         salaries.run(player.id);
         assertThat(credits(player)).isZero();
 
+        hourPassed(player);
         db.sql("UPDATE users SET credits = 1000, last_seen = now() - interval '2 hours' WHERE id = :id")
                 .param("id", player.id).update();
         salaries.run(player.id);
         assertThat(credits(player)).isEqualTo(1000);
+    }
+
+    private void hourPassed(Client player) {
+        db.sql("UPDATE transactions SET created_at = created_at - interval '1 hour' WHERE user_id = :id")
+                .param("id", player.id).update();
     }
 
     @Test
