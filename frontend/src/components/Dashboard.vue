@@ -8,12 +8,17 @@ import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
 import ChatPanel from './ChatPanel.vue'
+import EventDialog from './EventDialog.vue'
+import HelpDialog from './HelpDialog.vue'
 import InboxDialog from './InboxDialog.vue'
 import MajorDialog from './MajorDialog.vue'
 import MapPanel from './MapPanel.vue'
 import MissionDialog from './MissionDialog.vue'
 import MissionList from './MissionList.vue'
+import NoticeBar from './NoticeBar.vue'
 import RadioPanel from './RadioPanel.vue'
+import ReportDialog from './ReportDialog.vue'
+import SettingsDialog from './SettingsDialog.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
 import TransportDialog from './TransportDialog.vue'
@@ -59,6 +64,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
       {{ game.notice }}
       <button class="btn btn-small" @click="game.notice = ''">Schließen</button>
     </p>
+    <NoticeBar />
     <TopBar />
     <nav class="tabs" aria-label="Bereiche">
       <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
@@ -82,6 +88,10 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
+    <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
+    <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
+    <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
+    <ReportDialog v-else-if="game.dialog?.kind === 'report'" :id="game.dialog.id" :name="game.dialog.name" @close="game.dialog = null" />
     <InboxDialog v-else-if="game.dialog?.kind === 'inbox'" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
   </div>

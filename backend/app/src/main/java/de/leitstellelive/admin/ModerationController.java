@@ -1,0 +1,165 @@
+package de.leitstellelive.admin;
+
+import de.leitstellelive.admin.AuditService.Target;
+import de.leitstellelive.admin.ModerationService.Measure;
+import de.leitstellelive.admin.PlayerService.Account;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.users.Role;
+import de.leitstellelive.users.SessionUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Meldungen bearbeiten, Maßnahmen gegen Spieler und Wortfilter. */
+@RestController
+@ConditionalOnWebApplication
+@RequestMapping("/api/v1/admin/moderation")
+@Requires(Permission.MODERATION)
+public class ModerationController {
+
+    /**
+     * @param delete gemeldete Nachricht löschen, sonst ohne Bedeutung
+     * @param until  Ende von Stummschaltung oder Sperre
+     */
+    record MeasureRequest(boolean delete, @NotNull(message = "Die Maßnahme fehlt.") Measure measure, Instant until,
+                          @Size(max = 300, message = "Die Begründung darf höchstens 300 Zeichen haben.")
+                          String reason) {
+        String text() {
+            return reason == null ? "" : reason.trim();
+        }
+    }
+
+    record WordsRequest(@NotNull(message = "Die Liste fehlt.")
+                        @Size(max = 1000, message = "Höchstens 1000 Wörter sind möglich.")
+                        List<@NotNull(message = "Ungültiger Eintrag.")
+                        @Size(max = 40, message = "Ein Eintrag darf höchstens 40 Zeichen haben.") String> words) {
+    }
+
+    private final ModerationService moderation;
+    private final PlayerService players;
+    private final GameSettings settings;
+    private final AuditService audit;
+
+    ModerationController(ModerationService moderation, PlayerService players, GameSettings settings,
+                         AuditService audit) {
+        this.moderation = moderation;
+        this.players = players;
+        this.settings = settings;
+        this.audit = audit;
+    }
+
+    @GetMapping("/reports")
+    ModerationService.Cases reports(@AuthenticationPrincipal SessionUser admin) {
+        return moderation.open(admin.role());
+    }
+
+    @PostMapping("/messages/{id}/resolve")
+    @Transactional
+    public void resolveMessage(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                               @Valid @RequestBody MeasureRequest body) {
+        long author = moderation.resolveMessage(admin.id(), id, body.delete, body.measure.name());
+        apply(admin, author, body, "Gemeldete Nachricht bearbeitet", id);
+    }
+
+    @PostMapping("/profiles/{userId}/resolve")
+    @Transactional
+    public void resolveProfile(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
+                               @Valid @RequestBody MeasureRequest body) {
+        moderation.resolveProfile(userId, body.measure.name());
+        apply(admin, userId, body, "Gemeldetes Profil bearbeitet", null);
+    }
+
+    /** Maßnahme ohne Meldung, zum Beispiel aus dem Spielerprofil. */
+    @PostMapping("/players/{userId}")
+    @Transactional
+    public void measure(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
+                        @Valid @RequestBody MeasureRequest body) {
+        if (body.measure == Measure.NONE) {
+            throw ApiException.badRequest("Wähle eine Maßnahme.");
+        }
+        apply(admin, userId, body, "Maßnahme verhängt", null);
+    }
+
+    private void apply(SessionUser admin, long userId, MeasureRequest body, String action, Long messageId) {
+        players.lock(userId);
+        Account account = players.account(userId);
+        requireOther(admin, userId);
+        AdminAccess.requireRankOver(admin, userId, account.role());
+        if (body.measure != Measure.NONE) {
+            if (userId == admin.id()) {
+                throw ApiException.conflict("Gegen dich selbst geht das nicht.");
+            }
+            if (body.text().isEmpty()) {
+                throw ApiException.badRequest("Bitte gib eine Begründung an, der Spieler bekommt sie zu sehen.");
+            }
+        }
+        if (body.measure == Measure.MUTE || body.measure == Measure.BAN) {
+            Instant now = Instant.now();
+            if (body.until == null || !body.until.isAfter(now)
+                    || body.until.isAfter(now.plus(ModerationService.MAX_BAN).plusSeconds(60))) {
+                throw ApiException.badRequest("Wähle ein Ende innerhalb der nächsten 30 Tage.");
+            }
+        }
+        moderation.apply(admin, userId, body.measure, body.until, body.text());
+        Map<String, Object> after = new HashMap<>();
+        after.put("measure", body.measure);
+        after.put("until", body.measure == Measure.MUTE || body.measure == Measure.BAN ? body.until : null);
+        after.put("messageId", messageId);
+        after.put("deleted", body.delete && messageId != null);
+        audit.log(admin, action, PlayerController.target(account), body.text().isEmpty() ? null : body.text(), null,
+                after);
+    }
+
+    /** Niemand entscheidet über sich selbst. Nur beim Owner steht niemand darüber. */
+    private static void requireOther(SessionUser admin, long userId) {
+        if (userId == admin.id() && admin.role() != Role.OWNER) {
+            throw ApiException.conflict("Über dich selbst entscheidet jemand anderes.");
+        }
+    }
+
+    @DeleteMapping("/players/{userId}/warnings/{id}")
+    @Transactional
+    public void deleteWarning(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
+                              @PathVariable long id) {
+        Account account = players.account(userId);
+        AdminAccess.requireRankOver(admin, userId, account.role());
+        requireOther(admin, userId);
+        String reason = moderation.deleteWarning(userId, id);
+        audit.log(admin, "Verwarnung zurückgenommen", PlayerController.target(account), null, reason, null);
+    }
+
+    @GetMapping("/words")
+    List<String> words() {
+        return settings.getStrings("moderation.words");
+    }
+
+    @PutMapping("/words")
+    @Transactional
+    public List<String> saveWords(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody WordsRequest body) {
+        List<String> words = body.words.stream().map(String::trim).filter(w -> !w.isEmpty()).distinct().sorted()
+                .toList();
+        if (words.stream().anyMatch(w -> w.replace("*", "").length() < 2)) {
+            throw ApiException.badRequest("Ein Eintrag braucht mindestens zwei Zeichen, Sterne nicht mitgezählt.");
+        }
+        List<String> before = words();
+        settings.set("moderation.words", words);
+        audit.log(admin, "Wortfilter geändert", new Target("settings", "moderation.words", null), null, before, words);
+        return words;
+    }
+}

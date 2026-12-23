@@ -1,6 +1,6 @@
 # REST-API
 
-Stand: Version 0.6.0.
+Stand: Version 0.7.0.
 
 Alle Spiel-Endpunkte liegen unter `/api/v1` und verwenden JSON. Änderungen an Daten erfolgen nur über REST,
 Benachrichtigungen kommen über den [WebSocket](websocket.md). Felder ohne Wert (`null`) fehlen in den
@@ -13,10 +13,15 @@ Antworten. Zeitangaben sind ISO-8601 in UTC.
 - Die Sitzung liegt in Redis, das Cookie `LLSESSION` ist `HttpOnly`, `SameSite=Lax`, gilt 14 Tage und ist
   bei TLS `Secure`.
 - Ohne Anmeldung erreichbar: `GET /api/health`, `GET /api/v1/config`, `POST /api/v1/auth/login`,
-  `POST /api/v1/auth/register`. Alles andere unter `/api/v1` verlangt eine Sitzung.
+  `POST /api/v1/auth/register`, `GET /api/v1/icons/{id}.png`. Alles andere unter `/api/v1` verlangt eine
+  Sitzung.
 - CSRF: Der Server setzt das Cookie `XSRF-TOKEN`. Jede Anfrage außer `GET` schickt dessen Wert im Header
   `X-XSRF-TOKEN`, auch Login, Registrierung und Abmeldung. Fehlt das Cookie, holt es ein
   `GET /api/v1/config`. `/internal` ist von CSRF ausgenommen.
+- [Gesperrte Adressen](#sicherheit) erhalten 403 mit „Von diesem Anschluss ist Leitstelle-Live zurzeit nicht
+  erreichbar.“, auch beim WebSocket-Aufbau. Erreichbar bleiben `/api/health`, `/api/v1/config`, `login`,
+  `logout` und `/internal`; `login` weist Spieler erst nach richtigem Passwort ab. Angemeldete
+  Teammitglieder sind ausgenommen. Sitzungen werden nicht beendet.
 
 ## Fehlerformat
 
@@ -30,11 +35,11 @@ Im Wartungsmodus zusätzlich `"maintenance": true`.
 |---|---|
 | 400 | ungültige Eingabe |
 | 401 | nicht angemeldet oder falsche Zugangsdaten |
-| 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen, Recht im Verbund oder im Admin-Bereich fehlt, im Chat stummgeschaltet, Passwort oder Code beim zweiten Faktor falsch |
+| 403 | Zugriff verweigert, CSRF-Token fehlt, Konto oder Adresse gesperrt, Registrierung geschlossen, Funktion abgeschaltet, Recht im Verbund oder im Admin-Bereich fehlt, im Chat stummgeschaltet, Passwort oder Code beim zweiten Faktor falsch |
 | 404 | nicht gefunden (auch: gehört einem anderen Spieler; `/api/v1/admin` ohne Teamrolle) |
 | 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten, Zellen oder Lehrsäle belegt, Einsatz beendet, Sprechwunsch erledigt, Fahrzeug nicht auf der Wache, kein bzw. schon ein Verbund, Verbundskasse reicht nicht) |
 | 428 | [Admin-Bereich](#admin-bereich): zweiter Faktor fehlt oder ist abgelaufen |
-| 429 | Rate-Limit |
+| 429 | Rate-Limit, wiederholte Chatnachricht |
 | 500 | interner Fehler |
 | 503 | Wartung, Routing nicht erreichbar oder vorübergehender Datenbankfehler |
 
@@ -54,6 +59,9 @@ Statustext als `message`.
 | Bewerbungen und Einladungen zusammen | 20 je Minute und Spieler |
 | Chatnachrichten | 20 je Minute und Spieler |
 | Chatmeldungen | 20 je Minute und Spieler |
+| dieselbe Chatnachricht | 2 je 60 Sekunden und Spieler, die dritte wird abgewiesen |
+| [Tickets](#tickets): anlegen und antworten zusammen | 10 je 10 Minuten und Spieler |
+| [Profil melden](#spieler-melden) | 10 je Stunde und Spieler |
 | zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
 Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
@@ -65,7 +73,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.6.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.7.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -75,7 +83,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.6.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.7.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -91,8 +99,8 @@ Legt ein Konto an, bucht das Startkapital und meldet an. Antwort: Profil.
 { "name": "Florian_1", "email": "spieler@example.de", "password": "mindestens10" }
 ```
 
-Name: 3 bis 24 Zeichen (Buchstaben, Ziffern, `_ . -`). Passwort: mindestens 10 Zeichen, höchstens 72 Bytes.
-Im Wartungsmodus gesperrt.
+Name: 3 bis 24 Zeichen (Buchstaben, Ziffern, `_ . -`), ohne Wörter aus dem [Wortfilter](#moderation) (400).
+Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 
 ### POST /api/v1/auth/login
 
@@ -106,7 +114,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
-  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true } }
+  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "" } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -119,7 +127,8 @@ Eigenes Profil.
 
 ### PUT /api/v1/me/speed
 
-Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: Profil.
+Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: Profil. Über
+`limits.maxSpeed` (Einstellung `game.maxSpeed`): 409.
 
 ```json
 { "speed": 2 }
@@ -130,7 +139,7 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true }
+{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY" }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -138,6 +147,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `maxDistanceKm` | größte Fahrstrecke angezeigter Fahrzeuge im Einsatzfenster | 1, 5, 10, 20, 40, 50, 100, 200, 300, 400 | 50 |
 | `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
 | `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
+| `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
@@ -165,11 +175,9 @@ Vollständiger Zustand für Start und Wiederverbindung.
   "me": { },
   "buildingTypes": [ ], "vehicleTypes": [ ], "vehicleRoles": [ ], "trainings": [ ], "aao": [ ],
   "buildings": [ ], "vehicles": [ ], "missions": [ ], "radio": [ ],
-  "limits": { "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0,
-              "foundingCost": 25000, "maxMembers": 50, "ownerShare": 0.5,
-              "majorMinMembers": 2, "maxMajors": 1 },
+  "world": { },
   "alliance": { }, "allianceRequests": [ ], "allianceVehicles": [ ], "allianceRadio": [ ],
-  "chat": [ ], "majorTemplates": [ ], "inboxUnread": 0
+  "chat": [ ], "inboxUnread": 0
 }
 ```
 
@@ -190,7 +198,9 @@ freigegebenen Einsätze und Großlagen des Verbunds. `vehicles` bleiben die eige
 | `allianceVehicles` | Fahrzeuge anderer Mitglieder, die Einsätzen des Verbunds zugeordnet sind |
 | `allianceRadio` | die neuesten 50 unerledigten Funkmeldungen der anderen Mitglieder; leer bei abgeschaltetem Verbundsfunk |
 | `chat` | die neuesten 100 sichtbaren [Chatnachrichten](#chat), älteste zuerst, ohne gelöschte |
-| `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
+
+`world` enthält alles, was das Team für die Spielwelt einstellt, siehe [GET /api/v1/world](#get-apiv1world).
+Die früheren Felder `limits` und `majorTemplates` des Snapshots liegen seit 0.7.0 darin.
 
 Objekte:
 
@@ -321,6 +331,36 @@ Funkmeldung:
 Eine Meldung mit `status: 5` und `handled: false` ist ein offener Sprechwunsch (siehe
 [Transport](#transport-sprechwunsch)). Meldungen ab der Abfahrt zum Transportziel haben keine `missionId`.
 
+### GET /api/v1/world
+
+Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](websocket.md).
+
+```json
+{ "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
+              "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0,
+              "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2 },
+  "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
+                "premium": true },
+  "snippets": [ "Feuer aus." ],
+  "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
+  "majorTemplates": [ ], "events": [ ],
+  "banners": [ { "id": 4, "text": "...", "level": "INFO" } ],
+  "maintenanceAt": "2026-12-24T03:00:00Z", "newsAt": "2026-12-23T10:00:00Z", "unreadTickets": 0 }
+```
+
+| Feld | Inhalt |
+|---|---|
+| `limits` | Grenzwerte und Faktoren zur Anzeige, geprüft wird auf dem Server. `buildingFactor` und `vehicleFactor` enthalten den Rabatt laufender Events |
+| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403; `premium` betrifft nur die Anzeige |
+| `snippets` | Textbausteine für Rückmeldungen |
+| `callsignSchemes` | Bundesländer mit Funkrufnamen-Schema |
+| `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
+| `events` | laufende [Events](#events) und beendete mit noch abholbarer Belohnung |
+| `banners` | laufende Ankündigungen für diesen Spieler, Warnungen zuerst; `level` `INFO` oder `WARNING` |
+| `maintenanceAt` | geplanter Beginn einer Wartung, sonst fehlt das Feld |
+| `newsAt` | letzte Veröffentlichung einer [Neuigkeit](#neuigkeiten) |
+| `unreadTickets` | [Tickets](#tickets) mit ungelesener Antwort |
+
 ## Orte
 
 ### GET /api/v1/places?q={text}
@@ -336,8 +376,13 @@ Orte, deren Name mit der Eingabe beginnt (mindestens 2 Zeichen, höchstens 8 Tre
 ### POST /api/v1/buildings
 
 Baut ein Gebäude (`feuerwache`, `rettungswache`, `notarztstandort`, `polizeirevier`,
-`bereitschaftspolizei`, `krankenhaus`, `feuerwehrschule`, `rettungsschule`, `polizeischule`). Es muss in Deutschland liegen und höchstens 300 m von einer
-befahrbaren Straße entfernt sein. `name` höchstens 60 Zeichen, ohne Steuerzeichen. Antwort: Gebäude.
+`bereitschaftspolizei`, `krankenhaus`, `feuerwehrschule`, `rettungsschule`, `polizeischule`). Es muss in
+Deutschland und innerhalb der Kartengrenzen (`map.*`) liegen und höchstens 300 m von einer befahrbaren Straße
+entfernt sein. `name` höchstens 60 Zeichen, ohne Steuerzeichen und ohne gefilterte Wörter. Antwort: Gebäude.
+
+Preise: `cost` des Katalogs mal `limits.buildingFactor` (Gebäude und Erweiterungen) bzw.
+`limits.vehicleFactor` (Fahrzeuge), gerundet. Eigene Wachen mit Stellplätzen sind kostenlos, solange man
+weniger als `limits.freeStations` davon hat.
 Gebäude mit `owner: "ALLIANCE"` (`zentralgewahrsam`) lassen sich hier nicht bauen (400), siehe
 [Verbundsgebäude](#verbundsgebäude).
 
@@ -414,7 +459,10 @@ nach denen keine passende Wache da wäre oder das Geld für das Grundfahrzeug fe
 
 ### PATCH /api/v1/vehicles/{id}
 
-Ändert den Funkrufnamen (höchstens 60 Zeichen). Antwort: Fahrzeug.
+Ändert den Funkrufnamen (höchstens 60 Zeichen, ohne gefilterte Wörter). Antwort: Fahrzeug.
+
+Beim Kauf vergibt der Server den Namen nach dem Schema des Bundeslands der Wache oder nach
+`settings.callsignScheme`. Vorhandene Fahrzeuge behalten ihren Namen.
 
 ```json
 { "callsign": "Florian Bremen 1/44-1" }
@@ -605,7 +653,8 @@ Schreibt eine Rückmeldung in den Einsatzverlauf. Antwort 204.
 `toChat` ist optional. Mit `true` erscheint die Rückmeldung zusätzlich im Verbundschat, mit Stichwort und
 Verweis auf den Einsatz; ohne Verbund 409, und es wird nichts gespeichert.
 
-`text` darf nicht leer sein und höchstens 500 Zeichen haben (sonst 400). Grenze: 20 Rückmeldungen je Minute
+`text` darf nicht leer sein und höchstens 500 Zeichen haben (sonst 400). Gefilterte Wörter werden durch Sterne
+ersetzt. Grenze: 20 Rückmeldungen je Minute
 und Spieler (429). Fremde oder unbekannte Einsätze: 404, beendete: 409.
 
 ### GET /api/v1/missions/{id}/travel-times
@@ -684,10 +733,12 @@ Entfernen), `RANKS` (Ränge vergeben), `FINANCE` (Abgabe, Gebäude ohne Lehrsäl
 Eigene Anfragen: `{ allianceId, name, tag, kind, createdAt }`, `kind` ist `APPLICATION` oder `INVITATION`.
 
 `name` hat 3 bis 40 Zeichen, `tag` 2 bis 6 Buchstaben oder Ziffern, `description` höchstens 1000, `rules`
-höchstens 4000 Zeichen. Name und Kürzel sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig. Die
-Gründung kostet `alliance.foundingCost` (25.000) Credits; die Regel zum ersten Fahrzeug gilt auch hier. Ein
-Spieler hat höchstens 5 offene Bewerbungen, ein Verbund höchstens `alliance.maxMembers` (50) Mitglieder. Mit
-dem Beitritt verfallen alle anderen Bewerbungen und Einladungen. Verstöße: 409.
+höchstens 4000 Zeichen. Name, Kürzel, Beschreibung, Regeln, Mitteilung, Bewerbungstext und Gebäudenamen dürfen
+keine Wörter aus dem Wortfilter enthalten (400). Name und Kürzel sind ohne Rücksicht auf Groß- und
+Kleinschreibung eindeutig. Die Gründung kostet `alliance.foundingCost` (25.000) Credits; die Regel zum ersten
+Fahrzeug gilt auch hier. Ein Spieler hat höchstens 5 offene Bewerbungen, ein Verbund höchstens
+`alliance.maxMembers` (50) Mitglieder. Mit dem Beitritt verfallen alle anderen Bewerbungen und Einladungen.
+Verstöße: 409.
 
 ### GET /api/v1/alliance
 
@@ -749,7 +800,8 @@ und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. `member` fehlt, wenn e
 Baubar sind Typen mit `owner` `ALLIANCE` oder `BOTH`: `krankenhaus`, `feuerwehrschule`, `rettungsschule`,
 `polizeischule` und `zentralgewahrsam` (85.000 Credits, 12 Zellen, Erweiterungen `gewahrsamstrakt` und
 `gewahrsamstrakt-2` mit je 10 Zellen). Es zahlt die Verbundskasse. Schulen verlangen `SCHOOLS`, die übrigen
-`FINANCE`. Die Bauplatzregeln sind dieselben wie für eigene Gebäude. Nutzen können die Gebäude alle Mitglieder.
+`FINANCE`. Faktor und Event-Rabatt auf Gebäude gelten auch hier; bei abgeschalteter Funktion 403. Die
+Bauplatzregeln sind dieselben wie für eigene Gebäude. Nutzen können die Gebäude alle Mitglieder.
 
 ## Gemeinsame Einsätze
 
@@ -784,7 +836,7 @@ Straße. Unbekannte Vorlage oder ungeeignete Stelle: 400. Weniger als `alliance.
 schon `alliance.maxMajors` (1) offene Großlagen oder seit dem Start der letzten weniger als
 `alliance.majorCooldownMinutes` (240) Minuten: 409. Eine Großlage ohne Fahrzeuge und laufende Abarbeitung läuft
 nach `alliance.majorExpireHours` (24) Stunden ab. Die Vergütung wird ganz nach zählenden Fahrzeugen geteilt;
-Rundungsreste gehen an den Beteiligten mit der kleinsten ID.
+Rundungsreste gehen an den Beteiligten mit der kleinsten ID. Bei abgeschalteten Großlagen: 403.
 
 ## Chat
 
@@ -794,19 +846,89 @@ Der Verbundschat. Neue Nachrichten kommen über den [WebSocket](websocket.md).
 |---|---|
 | `POST /api/v1/chat` | `{ "text": "...", "recipientId": 9 }`; mit `recipientId` wird geflüstert (204) |
 | `DELETE /api/v1/chat/{id}` | Nachricht löschen (204) |
-| `POST /api/v1/chat/{id}/report` | Nachricht melden (204) |
+| `POST /api/v1/chat/{id}/report` | Nachricht melden (204); hat das Team sie nach der eigenen Meldung schon geprüft: 409 |
 
 ```json
 { "id": 77, "allianceId": 2, "userId": 7, "author": "Florian_1", "recipientId": 9, "recipient": "Anna",
   "missionId": 21, "text": "...", "createdAt": "2026-01-10T12:00:00Z", "deleted": false }
 ```
 
-`text` darf nicht leer sein, höchstens 500 Zeichen, ohne Steuerzeichen. Flüstern an sich selbst oder an Nicht-
-Mitglieder: 404. `missionId` verweist bei Rückmeldungen auf den Einsatz. Eigene Nachrichten darf jeder löschen,
-fremde öffentliche nur mit dem Recht `CHAT` (403); Geflüstertes anderer sieht und löscht die Moderation nicht.
-Nicht sichtbare oder gelöschte Nachrichten: 404. Nachrichten werden nach 30 Tagen entfernt, gemeldete bleiben
-erhalten, auch nach dem Auflösen des Verbunds. Meldungen werden gespeichert; bearbeitet werden sie erst mit der
-Admin-Oberfläche in Phase 6.
+`text` darf nicht leer sein, höchstens 500 Zeichen, ohne Steuerzeichen. Gefilterte Wörter werden durch Sterne
+ersetzt. Die dritte gleiche Nachricht innerhalb von 60 Sekunden: 429. Abgeschalteter Chat: 403. Flüstern an
+sich selbst oder an Nicht- Mitglieder: 404. `missionId` verweist bei Rückmeldungen auf den Einsatz. Eigene
+Nachrichten darf jeder löschen, fremde öffentliche nur mit dem Recht `CHAT` (403); Geflüstertes anderer sieht
+und löscht die Moderation nicht. Nicht sichtbare oder gelöschte Nachrichten: 404. Nachrichten werden nach 30
+Tagen entfernt. Gemeldete bleiben, bis das Team die Meldung [bearbeitet](#moderation) hat, und danach noch 30
+Tage, auch nach dem Auflösen des Verbunds.
+
+## Events
+
+Events stehen in `world.events`, Änderungen am eigenen Fortschritt kommen als
+[`events.updated`](websocket.md).
+
+```json
+{ "event": { "id": 3, "name": "Winterwochen", "description": "...", "theme": "WINTER",
+             "startAt": "2026-12-23T08:00:00Z", "endAt": "2027-01-06T22:00:00Z", "creditsPercent": 25,
+             "discountPercent": 10, "ratePercent": 20, "templates": ["sai-winter-glatteis"],
+             "templateFactor": 5, "goal": 30, "rewardCredits": 20000 },
+  "running": true, "missions": 4, "claimed": false }
+```
+
+`theme`: `NONE`, `WINTER`, `NEW_YEAR`, `CARNIVAL`, `EASTER`, `SUMMER`, `AUTUMN`, `HALLOWEEN`, `STORM`.
+`area` (Punkte `{ "lat", "lon" }`) fehlt ohne Gebiet. `goal: 0` = keine Belohnung. `missions` zählt die eigenen
+erfolgreich abgeschlossenen Einsätze mit Vergütung während des Events.
+
+- Zuschläge (`creditsPercent`) und Einsatzraten (`ratePercent`) gleichzeitiger Events zählen zusammen, beim
+  Rabatt gilt der höchste, je Vorlage der höchste `templateFactor`.
+- Der Zuschlag wird beim Entstehen des Einsatzes eingerechnet, bei Transporten beim Buchen.
+- Mit `area` gelten Einsatzrate und Vorlagen nur bei Wachen darin, Zuschlag, Rabatt und Belohnung überall.
+- Vorlagen mit Saison (`season`) entstehen nur, solange ein Event sie nennt.
+
+### POST /api/v1/events/{id}/claim
+
+Holt die Belohnung ab, ohne Anfragekörper. Antwort: alle eigenen Events wie in `world.events`. Möglich bis
+7 Tage nach dem Ende. Unbekannt oder vorbei: 404; Ziel nicht erreicht oder schon abgeholt: 409.
+
+## Neuigkeiten
+
+### GET /api/v1/news
+
+Die neuesten 30 veröffentlichten Artikel: `[{ "id", "title", "text", "author", "publishedAt", "updatedAt" }]`.
+
+## Tickets
+
+Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der Spieler nicht zu sehen.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/tickets` | die 50 zuletzt geänderten eigenen Tickets |
+| `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
+| `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
+| `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
+
+```json
+{ "ticket": { "id": 8, "userId": 7, "player": "Florian_1", "subject": "...", "category": "BUG",
+              "state": "OPEN", "unread": false, "createdAt": "...", "updatedAt": "..." },
+  "messages": [ { "id": 20, "kind": "PLAYER", "author": "Florian_1", "text": "...", "createdAt": "..." } ] }
+```
+
+`category`: `QUESTION`, `BUG`, `ACCOUNT`, `PLAYER`, `IDEA`. `state`: `OPEN`, `IN_PROGRESS`, `DONE`. `kind`:
+`PLAYER`, `STAFF` (Autor „Team“). `subject` höchstens 100, `text` höchstens 4000 Zeichen. Höchstens 5 nicht
+erledigte Tickets (409). Bei abgeschalteten Tickets sind nur neue gesperrt (403). Fremde Tickets: 404.
+
+## Spieler melden
+
+### POST /api/v1/players/{id}/report
+
+`{ "reason": "..." }`, höchstens 500 Zeichen, Antwort 204. Eine weitere Meldung zum selben Spieler wird
+verworfen, solange die erste offen ist. Sich selbst: 400, unbekannt: 404.
+
+## Symbole
+
+### GET /api/v1/icons/{id}.png
+
+Hochgeladenes Symbol, ohne Anmeldung, ein Jahr im Cache (`immutable`). Unbekannt: 404. Ein Gebäude- oder
+Fahrzeugtyp verweist mit `"icon": "img:{id}"` darauf.
 
 ## Interne Schnittstelle (/internal)
 
@@ -817,7 +939,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.6.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.7.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.
@@ -853,8 +975,9 @@ Prüfreihenfolge:
 4. Recht der Rolle fehlt: 403 (der Owner hat alle)
 
 Rechte: `DASHBOARD`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
-`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `AUDIT`. In den Tabellen
-heißt „A oder B“: eines genügt. Jede Änderung steht im Audit-Log.
+`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`,
+`MODERATION`, `COMMUNICATION`, `TICKETS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
+eines genügt. Änderungen stehen im Audit-Log.
 
 Wo ein Konto geändert wird, gilt zusätzlich: Wer nicht Owner ist, darf Konten gleichen oder höheren Ranges
 nicht ändern (403, eigenes Konto ausgenommen). Ausgenommen sind Nachrichten, Verbundsaktionen, Massenaktionen
@@ -877,7 +1000,7 @@ Kein Recht nötig, nur eine Teamrolle.
 |---|---|---|
 | `GET /choices` | `LIVE_VIEW`, `PLAYERS_VIEW`, `ALLIANCES`, `CONTENT` oder `BULK` | `buildingTypes`, `vehicleTypes`, `roles`, `trainings`, `templates` (`key`, `keyword`, `org`, `major`, `credits`) |
 | `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES` oder `BULK` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
-| `GET /dashboard` | `DASHBOARD` | `tiles`, `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
+| `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`) |
 | `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
@@ -929,7 +1052,7 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | Aufruf | Recht | Wirkung |
 |---|---|---|
 | `GET /players?q=&page=` | `PLAYERS_VIEW` | 50 je Seite; `q`: Teil von Name oder E-Mail, genaue Nummer oder IP |
-| `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP) |
+| `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
 | `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "currency": "CREDITS", "mode": "ADD", "amount": 1000, "reason": "..." }`; `currency` auch `PREMIUM`, `mode` auch `SUBTRACT`, `SET` |
@@ -1006,3 +1129,212 @@ Recht `CONTENT`. `{kind}`: `mission-templates`, `vehicle-types`, `building-types
 | `DELETE /content/{kind}/{key}` | nur selbst angelegte, inaktive, unbenutzte Einträge (409) |
 
 Prüffehler: 400 mit höchstens fünf Meldungen in `message`.
+
+### Wirtschaft
+
+Recht `ECONOMY`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /economy` | `settings`, `income`, `templates` |
+| `PUT /economy` | `{ "economy.hireCost": 400 }`: Schlüssel und neue Werte; Antwort: `settings` |
+
+- `settings`: `[{ "group", "key", "label", "kind", "min", "max", "value" }]`, `kind` `INTEGER`, `DECIMAL`,
+  `FACTOR` (1.0 = 100 %) oder `BOOLEAN`.
+- `income`: je Spielerstufe (`level` `BEGINNER` bis 2 Gebäude, `ADVANCED` 3 bis 9, `EXPERT` ab 10) `label`,
+  `players`, `credits`, `activeHours`, `creditsPerHour` aus den Einnahmen aus Einsätzen und Transporten der
+  letzten 7 Tage.
+- `templates`: je aktiver Vorlage `key`, `keyword`, `created`, `done`, `expired`, `handled` (mit mindestens
+  einem Fahrzeug) der letzten 30 Tage, ohne Admin-Einsätze.
+
+| Schlüssel | erlaubte Werte |
+|---|---|
+| `economy.missionCreditsFactor` | 0,1 bis 10 |
+| `economy.patientCredits`, `economy.prisonerCredits` | 0 bis 100.000 |
+| `economy.wrongDepartmentFactor` | 0 bis 1 |
+| `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
+| `economy.hireCost` | 0 bis 1.000.000 |
+| `alliance.foundingCost` | 0 bis 100.000.000 |
+| `trainings.durationFactor` | 0,01 bis 10 |
+| `missions.intervalSeconds` | 10 bis 3600 |
+| `missions.maxBase` / `missions.maxPerBuilding` | 1 bis 50 / 0 bis 20 |
+
+Unbekannter Schlüssel (auch einer der anderen Seite) oder Wert außerhalb des Bereichs: 400.
+
+### Events
+
+Recht `EVENTS`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /events` | `{ "events": [{ "event", "players", "claimed" }], "templates": [{ "key", "keyword", "org", "season" }] }`, höchstens 100 Events |
+| `PUT /events/{id}` | anlegen (`id` 0) oder ändern, Antwort: Event |
+| `DELETE /events/{id}` | löschen, samt Fortschritt und nicht abgeholten Belohnungen |
+
+Anfrage wie das Objekt `event` unter [Events](#events) ohne `id`. `name` höchstens 60, `description`
+höchstens 1000 Zeichen; Ende nach Beginn, höchstens 366 Tage später; `creditsPercent` 0 bis 500,
+`discountPercent` 0 bis 90, `ratePercent` 0 bis 400; höchstens 200 `templates` (keine Großlagen),
+`templateFactor` 1 bis 50; `area` optional mit 3 bis 200 Punkten; `goal` 0 bis 100.000, `rewardCredits` bis
+100.000.000 und bei `goal` > 0 nicht 0. Sonst 400, unbekanntes Event 404.
+
+### Moderation
+
+Recht `MODERATION`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /moderation/reports` | `{ "messages", "profiles" }`: offene Fälle, älteste zuerst, je höchstens 50; Fälle zu gleichem oder höherem Rang sieht nur der Owner |
+| `POST /moderation/messages/{id}/resolve` | Meldung zu einer Chatnachricht abschließen |
+| `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
+| `POST /moderation/players/{userId}` | Maßnahme ohne Meldung (nicht `NONE`) |
+| `DELETE /moderation/players/{userId}/warnings/{id}` | Verwarnung zurücknehmen |
+| `GET /moderation/words` | Wortfilter als Liste |
+| `PUT /moderation/words` | `{ "words": [ ] }`, höchstens 1000 Einträge zu 2 bis 40 Zeichen; Antwort: Liste |
+
+- Fall einer Nachricht: `messageId`, `subject` (`id`, `name`, `role`, `warnings`, `mutedUntil`,
+  `bannedUntil`), `alliance`, `reporters` (`id`, `name`, `reason` (bei Nachrichten leer), `at`), `context`
+  (bis 5 Nachrichten davor und danach: `id`, `author`, `recipient`, `text`, `createdAt`, `deleted`,
+  `reported`; bei Geflüstertem nur aus diesem Gespräch). Ein Profilfall hat `subject` und `reporters`.
+- Anfrage der drei `POST`: `{ "delete": true, "measure": "MUTE", "until": "...", "reason": "..." }`. `measure`:
+  `NONE`, `WARN`, `MUTE`, `BAN`. `delete` löscht nur bei Nachrichtenfällen. Außer bei `NONE` ist `reason`
+  Pflicht (höchstens 300 Zeichen, der Spieler sieht sie); `until` bei `MUTE` und `BAN` höchstens 30 Tage.
+  Fälle und Verwarnungen zum eigenen Konto: 409, zu gleichem oder höherem Rang: 403 (auch bei `NONE`).
+  Eine längere bestehende Frist bleibt.
+- Gleich- oder höherrangiges Konto: 403; sich selbst oder Meldung schon bearbeitet: 409.
+- Filtereinträge treffen ganze Wörter; `*` am Anfang oder Ende auch Wortteile.
+
+### Kommunikation
+
+Recht `COMMUNICATION`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /communication` | `announcements` (100), `news` (200), `messages` (Rundnachrichten unter den letzten 30 Massenaktionen) |
+| `GET /communication/alliances?q=` | höchstens 20 Verbünde `{ "id", "name", "tag" }` |
+| `PUT /communication/announcements/{id}` | anlegen (`id` 0) oder ändern |
+| `DELETE /communication/announcements/{id}` | löschen |
+| `PUT /communication/news/{id}` | `{ "title", "text", "published" }`, `id` 0 = neu |
+| `DELETE /communication/news/{id}` | löschen |
+| `POST /communication/messages` | Nachricht ins Postfach vieler Spieler, Antwort `{ "count" }` |
+
+- Ankündigung: `{ "text", "level", "audience", "allianceId", "playerLevel", "startAt", "endAt" }`, `text`
+  höchstens 300 Zeichen, `level` `INFO` oder `WARNING`, `audience` `ALL`, `ALLIANCE` oder `LEVEL`.
+- Neuigkeit: `title` höchstens 120, `text` höchstens 20.000 Zeichen. `published: false` speichert einen Entwurf
+  bzw. zieht zurück; das Datum der ersten Veröffentlichung bleibt bei Korrekturen.
+- Nachricht: `{ "title", "text", "allianceId", "level", "names" }`, `title` höchstens 100, `text` höchstens
+  4000 Zeichen, `names` höchstens 200 Spielernamen. Ohne Einschränkung an alle Konten. Unbekannte Namen: 400,
+  niemand betroffen: 409.
+
+### Tickets
+
+Recht `TICKETS`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /tickets?q=&state=&mine=&page=` | 50 je Seite, zuletzt geänderte zuerst; ohne `state` alle nicht erledigten, `q` sucht in Nummer, Betreff und Spielername |
+| `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "answers": [ ] }` (Antwortvorlagen) |
+| `GET /tickets/{id}` | `{ "ticket", "messages" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
+| `POST /tickets/{id}/messages` | `{ "text", "note": false }`, höchstens 4000 Zeichen |
+| `PUT /tickets/{id}` | `{ "state", "assigneeId" }`, was fehlt, bleibt unverändert; `assigneeId` 0 = niemand, sonst nur Teammitglieder (400) |
+
+Die drei letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ändert den Status nicht.
+
+### Sicherheit
+
+Recht `SECURITY`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /security/suspicions` | `[{ "kind", "userId", "name", "detail" }]` |
+| `GET /security/addresses` | höchstens 100 Adressen der letzten 30 Tage mit mehreren Konten oder mindestens 10 Fehlversuchen, bei IPv6 je /64 zusammengefasst: `ip`, `accounts` (`id`, `name`, `bannedUntil`), `failed`, `devices`, `lastSeen` |
+| `GET /security/logins?q=&kind=&before=` | 100 Einträge, neueste zuerst: `id`, `kind`, `userId`, `player`, `ip`, `userAgent`, `createdAt`; `q`: Teil des Namens oder genaue IP |
+| `GET /security/blocks` | Sperrliste: `id`, `network`, `reason`, `untilAt`, `createdBy`, `createdAt` |
+| `POST /security/blocks` | `{ "network": "203.0.113.0/24", "reason": "...", "untilAt": null }`, Antwort: Liste |
+| `DELETE /security/blocks/{id}` | Sperre aufheben, Antwort: Liste |
+
+`kind` bei Anmeldungen: `REGISTER`, `LOGIN`, `FAILED`, `ADMIN`. `userId` und `player` fehlen bei Fehlversuchen
+mit unbekanntem Namen. `network` ist eine Adresse oder ein Netz in CIDR-Schreibweise, höchstens `/16` (IPv4)
+bzw. `/32` (IPv6); `reason` höchstens 200 Zeichen; ohne `untilAt` dauerhaft. Ungültig, zu groß oder Ende in
+der Vergangenheit: 400. Eigene Adresse darin oder schon auf der Liste: 409; eine
+abgelaufene Sperre wird ersetzt. Eine Sperre wirkt innerhalb weniger Sekunden: Angemeldete Spieler bekommen 401,
+Anmeldung und Registrierung 403. Teammitglieder melden sich weiter an.
+
+Auffälligkeiten sind Hinweise, sie haben keine Folgen. Die ersten vier betrachten die eigenen Einsätze der
+letzten 48 Stunden ohne Großlagen und Admin-Einsätze:
+
+| `kind` | Auslöser |
+|---|---|
+| `FAST` | ab 30 Einsätzen: Median bis zur Alarmierung unter 1,5 s |
+| `REGULAR` | ab 30 Einsätzen: Streuung unter 10 % des Mittels |
+| `SERIES` | 30 oder mehr Einsätze in einer Minute alarmiert |
+| `NONSTOP` | in mindestens 44 der 48 Stunden alarmiert |
+| `SHARED_IP` | Mitglied eines Verbunds mit gemeinsamer Adresse zu einem anderen Mitglied |
+| `DONATIONS` | in 7 Tagen ab 100.000 Credits gespendet und mindestens 80 % der Einnahmen |
+
+### System
+
+Recht `SYSTEM`; `restore` und `routing` nur der Owner.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /system` | `settings`, `maintenance`, `routing`, `jobs`, `stuck`, `tasks` |
+| `PUT /system/settings` | wie `PUT /economy` |
+| `POST /system/maintenance` | `{ "enabled": true, "at": "..." }`, Antwort `{ "enabled", "at" }` |
+| `POST /system/jobs/restart` | überfällige und gescheiterte Jobs neu starten, Antwort `{ "count" }` |
+| `POST /system/backup` | Auftrag: Backup |
+| `POST /system/restore` | `{ "name": "db-2026-12-23_041700.dump", "confirm": "db-2026-12-23_041700.dump" }` |
+| `POST /system/routing` | Auftrag: Straßendaten neu importieren |
+
+- `maintenance`: ohne `at` sofort an bzw. aus; `enabled: true` mit `at` plant den Beginn (höchstens 30 Tage,
+  sonst 400; schon an: 409). `enabled: false` hebt auch eine Planung auf.
+- `routing`: `{ "available", "dataDate" }`. `jobs`: je Art `type`, `count`, `overdue`, `failed`, `next`.
+  `stuck`: höchstens 50 mit `id`, `type`, `refId`, `runAt`, `attempts`, `error`.
+- `tasks`: `{ "available", "busy", "waiting", "status": { "task", "state", "message", "startedAt", "finishedAt",
+  "backups": [{ "name", "size", "createdAt" }] } }`, `state` `RUNNING`, `DONE` oder `FAILED`.
+  `busy`: zurzeit geht kein neuer Auftrag.
+- `backup`, `restore`, `routing` legen nur einen [Auftrag](architektur.md#aufträge-an-den-server) ab (200 ohne
+  Inhalt), den Stand liefert `GET /system`. Nicht eingerichtet oder es läuft schon eine Aufgabe: 409.
+  Unbekanntes Backup: 404, `confirm` ungleich `name`: 400.
+
+| Schlüssel für `system/settings` | erlaubte Werte |
+|---|---|
+| `system.registrationOpen` | `true`, `false` |
+| `economy.startCredits` | 0 bis 1.000.000.000 |
+| `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 2 |
+| `missions.radiusMeters` | 1000 bis 50.000 |
+| `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |
+| `alliance.maxMembers` | 2 bis 500 |
+| `alliance.ownerShare` | 0 bis 1 |
+| `alliance.maxMajors` / `alliance.majorMinMembers` | 1 bis 10 / 1 bis 50 |
+| `alliance.majorCooldownMinutes` | 0 bis 10.080 |
+| `map.south`, `map.north` / `map.west`, `map.east` | 47 bis 56 / 5 bis 16; Süden unter Norden, Westen unter Osten |
+| `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.premium` | `true`, `false` |
+
+### Texte, Funkrufnamen und Symbole
+
+Recht `CONTENT`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /texts` | `[{ "key", "label", "placeholder", "maxLength", "optional", "values" }]` |
+| `PUT /texts/{key}` | `{ "values": [ ] }`, höchstens 2000; Antwort: alle Listen |
+| `GET /callsigns` | `[{ "key", "name", "patterns" }]` |
+| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw" } }`; Antwort: alle Schemata |
+| `GET /icons` | `[{ "id", "ref", "name", "used", "createdAt" }]` |
+| `POST /icons?name=` | Bild als Anfragekörper, `Content-Type` `image/png` oder `image/jpeg`; Antwort: Liste |
+| `DELETE /icons/{id}` | nur unbenutzte Symbole (409); Antwort: Liste |
+
+| `key` | Zeichen je Eintrag | Platzhalter | darf leer sein |
+|---|---|---|---|
+| `texts.reports` | 300 | | ja |
+| `texts.ticketAnswers` | 2000 | | ja |
+| `texts.radio.accepted`, `.arrived`, `.aborted`, `.finished`, `.handedOver` | 150 | | nein |
+| `texts.radio.escalated` | 150 | `{lage}` | nein |
+| `texts.radio.reinforcement` | 150 | `{kräfte}` | nein |
+| `texts.firstNames`, `texts.lastNames` | 30 | | nein |
+
+- Funkrufnamen: je Organisation genau ein Muster mit höchstens 80 Zeichen und dem Platzhalter `{nr}`; weitere:
+  `{ort}`, `{wache}`, `{kennung}`, `{typ}`. `{wache:2}` und `{nr:2}` füllen mit Nullen auf (1 bis 4).
+- Symbole: `name` 1 bis 60 Zeichen, höchstens 1 MB und 2048 × 2048 Pixel. Der Server berechnet das Bild neu
+  als quadratisches PNG mit höchstens 96 Pixeln Kantenlänge. SVG ist nicht erlaubt. `ref` (`img:{id}`) gehört
+  ins Feld `icon` eines Fahrzeug- oder Gebäudetyps.

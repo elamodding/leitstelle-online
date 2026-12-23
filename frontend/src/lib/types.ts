@@ -18,6 +18,8 @@ export interface PlayerSettings {
   maxAirDistanceKm: number
   /** Verbundsfunk: Meldungen der anderen Mitglieder mithören. */
   allianceRadio: boolean
+  /** Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache. */
+  callsignScheme: string
 }
 
 export interface BuildingType {
@@ -83,6 +85,7 @@ export interface VehicleType {
   name: string
   shortName: string
   org: Org
+  icon: string
   minCrew: number
   maxCrew: number
   capabilities: { roles?: string[]; [key: string]: unknown }
@@ -403,7 +406,7 @@ export interface Snapshot {
   vehicles: Vehicle[]
   missions: Mission[]
   radio: RadioMessage[]
-  limits: Limits
+  world: World
   alliance?: Alliance
   allianceRequests: OwnRequest[]
   /** Fahrzeuge anderer Mitglieder in Einsätzen des Verbunds. */
@@ -411,7 +414,6 @@ export interface Snapshot {
   allianceRadio: RadioMessage[]
   /** Älteste zuerst. */
   chat: ChatMessage[]
-  majorTemplates: MajorTemplate[]
   /** Ungelesene Nachrichten im Postfach. */
   inboxUnread: number
 }
@@ -437,6 +439,99 @@ export interface Limits {
   maxMajors: number
   /** Fester Anteil des Besitzers an einem freigegebenen Einsatz, 0 bis 1. */
   ownerShare: number
+  /** Preisfaktoren, laufende Rabatte eingerechnet. */
+  buildingFactor: number
+  vehicleFactor: number
+  /** So viele erste Wachen sind kostenlos. */
+  freeStations: number
+  maxSpeed: number
+}
+
+/** Abschaltbare Funktionen. */
+export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'premium'
+
+export type EventTheme = 'NONE' | 'WINTER' | 'NEW_YEAR' | 'CARNIVAL' | 'EASTER' | 'SUMMER' | 'AUTUMN' | 'HALLOWEEN' | 'STORM'
+
+export interface GameEvent {
+  id: number
+  name: string
+  description: string
+  theme: EventTheme
+  startAt: string
+  endAt: string
+  creditsPercent: number
+  discountPercent: number
+  ratePercent: number
+  templates: string[]
+  templateFactor: number
+  /** Fehlt, wenn das Event überall gilt. */
+  area?: { lat: number; lon: number }[]
+  /** Abgeschlossene Einsätze bis zur Belohnung, 0 = ohne Belohnung. */
+  goal: number
+  rewardCredits: number
+}
+
+export interface PlayerEvent {
+  event: GameEvent
+  running: boolean
+  /** Eigene abgeschlossene Einsätze seit Beginn. */
+  missions: number
+  claimed: boolean
+}
+
+export interface Banner {
+  id: number
+  text: string
+  level: 'INFO' | 'WARNING'
+}
+
+/** Alles, was das Team für die ganze Spielwelt einstellt. */
+export interface World {
+  limits: Limits
+  features: Record<Feature, boolean>
+  /** Textbausteine für Rückmeldungen. */
+  snippets: string[]
+  callsignSchemes: { key: string; name: string }[]
+  majorTemplates: MajorTemplate[]
+  events: PlayerEvent[]
+  banners: Banner[]
+  /** Geplanter Beginn einer Wartung. */
+  maintenanceAt?: string
+  /** Letzte Veröffentlichung einer Neuigkeit. */
+  newsAt?: string
+  unreadTickets: number
+}
+
+export interface Article {
+  id: number
+  title: string
+  text: string
+  author: string
+  publishedAt?: string
+  updatedAt: string
+}
+
+export type TicketCategory = 'QUESTION' | 'BUG' | 'ACCOUNT' | 'PLAYER' | 'IDEA'
+export type TicketState = 'OPEN' | 'IN_PROGRESS' | 'DONE'
+
+export interface Ticket {
+  id: number
+  userId: number
+  player: string
+  subject: string
+  category: TicketCategory
+  state: TicketState
+  assigneeId?: number
+  assignee?: string
+  /** Ungelesene Antwort für den Spieler. */
+  unread: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TicketThread {
+  ticket: Ticket
+  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE'; author: string; text: string; createdAt: string }[]
 }
 
 export interface TravelTime {
@@ -489,4 +584,6 @@ export type LiveEvent =
   | { type: 'mission.deleted'; at: string; data: { id: number } }
   | { type: 'admin.notice'; at: string; data: { text: string } }
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
-  | { type: 'state.reset' | 'catalog.changed'; at: string; data: Record<string, never> }
+  | { type: 'events.updated'; at: string; data: PlayerEvent[] }
+  | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
+  | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }

@@ -1,22 +1,25 @@
 package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.events.EventService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -44,10 +47,11 @@ public class MissionGenerator implements JobHandler {
     private final Catalog catalog;
     private final GameSettings settings;
     private final JobService jobs;
+    private final EventService gameEvents;
 
     MissionGenerator(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, MissionRepository missions,
                      MissionService missionService, PersonCare care, LocationFinder locations, Catalog catalog,
-                     GameSettings settings, JobService jobs) {
+                     GameSettings settings, JobService jobs, EventService gameEvents) {
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -58,6 +62,7 @@ public class MissionGenerator implements JobHandler {
         this.catalog = catalog;
         this.settings = settings;
         this.jobs = jobs;
+        this.gameEvents = gameEvents;
     }
 
     /** Stellt sicher, dass für einen aktiven Spieler Einsätze entstehen. */
@@ -85,8 +90,20 @@ public class MissionGenerator implements JobHandler {
         return db.sql("SELECT game_speed, last_generated_at FROM users WHERE id = :id AND last_generated_at IS NOT NULL")
                 .param("id", userId)
                 .query((rs, i) -> Sql.instant(rs, "last_generated_at").plusMillis(Math.round(
-                        1000 * settings.getDouble("missions.intervalSeconds") / Math.max(1, rs.getInt(1)))))
+                        1000 * interval(userId) / Math.max(1, speed(rs.getInt(1))))))
                 .optional().filter(regular -> regular.isAfter(soon)).orElse(soon);
+    }
+
+    /** Mittlerer Abstand neuer Einsätze in Sekunden bei einfacher Geschwindigkeit. */
+    private double interval(long userId) {
+        return settings.getDouble("missions.intervalSeconds")
+                / gameEvents.rateFactor(() -> positions(
+                        buildings.ofUser(userId).stream().filter(b -> b.slots() > 0).toList()));
+    }
+
+    /** Gewählte Geschwindigkeit, begrenzt auf die erlaubte. */
+    private int speed(int chosen) {
+        return (int) Math.min(chosen, settings.getLong("game.maxSpeed"));
     }
 
     /** Höchstzahl gleichzeitiger eigener Einsätze. */
@@ -116,7 +133,7 @@ public class MissionGenerator implements JobHandler {
         }
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
-        double seconds = settings.getDouble("missions.intervalSeconds") / player.speed
+        double seconds = interval(userId) / speed(player.speed)
                 * ThreadLocalRandom.current().nextDouble(0.7, 1.3);
         return Sql.now().plusMillis(Math.max(1000, Math.round(seconds * 1000)));
     }
@@ -128,35 +145,69 @@ public class MissionGenerator implements JobHandler {
     private void generate(long userId, List<Building> all, List<Building> own) {
         Map<String, Integer> counts = new HashMap<>();
         all.forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
-        MissionTemplate template = pick(userId, counts);
+        // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
+        List<Building> around = gameEvents.drawArea(positions(own))
+                .map(e -> own.stream().filter(b -> e.covers(b.position())).toList()).orElse(own);
+        MissionTemplate template = pick(userId, counts, around, around.size() < own.size());
         if (template == null) {
             return;
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();
         // Der Einsatz liegt bei einer Wache, die zu ihm passt.
-        List<Building> near = own.stream().filter(b -> template.unlock().path("buildings")
-                .has(catalog.buildingType(b.typeId()).key())).toList();
-        List<Building> stations = near.isEmpty() ? own : near;
+        List<Building> fitting = fitting(template, around);
+        // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
+        List<Building> inArea = fitting.stream().filter(b -> gameEvents.isBoosted(template.key(), b.position())).toList();
+        List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
         String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
         locations.find(station.position(), settings.getDouble("missions.radiusMeters"), locationType)
                 .ifPresent(l -> missionService.create(userId, template, l.position(), l.address()));
     }
 
-    private MissionTemplate pick(long userId, Map<String, Integer> buildingCounts) {
+    private static List<LatLon> positions(List<Building> list) {
+        return list.stream().map(Building::position).toList();
+    }
+
+    /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle. */
+    private List<Building> fitting(MissionTemplate template, List<Building> stations) {
+        List<Building> near = stations.stream().filter(b -> template.unlock().path("buildings")
+                .has(catalog.buildingType(b.typeId()).key())).toList();
+        return near.isEmpty() ? stations : near;
+    }
+
+    private boolean fits(MissionTemplate template, List<Building> stations) {
+        return template.unlock().path("buildings").isEmpty() || stations.stream().anyMatch(b -> template.unlock()
+                .path("buildings").has(catalog.buildingType(b.typeId()).key()));
+    }
+
+    /**
+     * @param stations Wachen, bei denen der Einsatz entstehen darf
+     * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
+     */
+    private MissionTemplate pick(long userId, Map<String, Integer> buildingCounts, List<Building> stations,
+                                 boolean strict) {
         Map<String, Integer> fleet = new HashMap<>();
         vehicles.ofUser(userId).forEach(v -> fleet.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
         PersonCare.Ability ability = care.ability(userId);
-        List<MissionTemplate> unlocked = catalog.missionTemplates().stream()
+        Map<String, Integer> boost = new HashMap<>();
+        Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream()).forEach(t -> {
+            int factor = gameEvents.templateFactor(t.key(), positions(fitting(t, stations)));
+            if (factor > 0) {
+                boost.put(t.key(), factor);
+            }
+        });
+        // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
+        List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
+                        catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
                 .filter(t -> isUnlocked(t.unlock(), buildingCounts, fleet.getOrDefault(t.org(), 0))
-                        && care.canHandle(ability, t)).toList();
-        int total = unlocked.stream().mapToInt(MissionTemplate::weight).sum();
+                        && care.canHandle(ability, t) && (!strict || fits(t, stations))).toList();
+        int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
         if (total <= 0) {
             return null;
         }
         int ticket = ThreadLocalRandom.current().nextInt(total);
         for (MissionTemplate template : unlocked) {
-            ticket -= template.weight();
+            ticket -= template.weight() * boost.getOrDefault(template.key(), 1);
             if (ticket < 0) {
                 return template;
             }

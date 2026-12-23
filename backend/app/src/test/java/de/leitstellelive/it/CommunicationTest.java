@@ -1,0 +1,156 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.users.Role;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class CommunicationTest extends AdminFixtures {
+
+    private static final String PATH = ADMIN + "/communication";
+
+    @AfterEach
+    void reset() {
+        db.sql("DELETE FROM announcements").update();
+        db.sql("DELETE FROM news").update();
+        settings.set("feature.tickets", true);
+    }
+
+    private static Map<String, Object> announcement(Map<String, Object> changes) {
+        Map<String, Object> result = new HashMap<>(Map.of("text", "Wartung heute Abend", "level", "INFO",
+                "audience", "ALL", "startAt", Instant.now().minusSeconds(60).toString(),
+                "endAt", Instant.now().plusSeconds(600).toString()));
+        result.putAll(changes);
+        return result;
+    }
+
+    private JsonNode announce(Client admin, Map<String, Object> changes) {
+        Response response = admin.send("PUT", PATH + "/announcements/0", announcement(changes), true);
+        ok(response);
+        return response.body();
+    }
+
+    private static List<String> banners(Client client) {
+        return client.get("/api/v1/world").body().get("banners").findValuesAsText("text");
+    }
+
+    @Test
+    void announcementsReachOnlyTheirAudienceWhileTheyRun() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> a = alliance(2);
+        long alliance = value("SELECT alliance_id FROM alliance_members WHERE user_id = :id", a.get(0).id, Long.class);
+        announce(admin, Map.of("text", "Alle"));
+        announce(admin, Map.of("text", "Warnung", "level", "WARNING"));
+        announce(admin, Map.of("text", "Verbund", "audience", "ALLIANCE", "allianceId", alliance));
+        announce(admin, Map.of("text", "Einsteiger", "audience", "LEVEL", "playerLevel", "BEGINNER"));
+        announce(admin, Map.of("text", "Profis", "audience", "LEVEL", "playerLevel", "EXPERT"));
+        announce(admin, Map.of("text", "Später", "startAt", Instant.now().plusSeconds(60).toString()));
+
+        assertThat(banners(a.get(1))).containsExactly("Warnung", "Alle", "Verbund", "Einsteiger");
+        assertThat(banners(player())).containsExactly("Warnung", "Alle", "Einsteiger");
+
+        assertThat(admin.send("PUT", PATH + "/announcements/0", announcement(Map.of("audience", "ALLIANCE")), true)
+                .status()).isEqualTo(400);
+        assertThat(admin.send("PUT", PATH + "/announcements/0", announcement(Map.of("audience", "LEVEL")), true)
+                .status()).isEqualTo(400);
+    }
+
+    @Test
+    void newsStayDraftsUntilPublished() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        Response draft = admin.send("PUT", PATH + "/news/0", Map.of("title", "Neu", "text", "Text", "published", false),
+                true);
+        ok(draft);
+        long id = draft.body().get("id").asLong();
+        assertThat(player.get("/api/v1/news").body()).isEmpty();
+        assertThat(player.get("/api/v1/world").body().has("newsAt")).isFalse();
+
+        ok(admin.send("PUT", PATH + "/news/" + id, Map.of("title", "Neu", "text", "Text", "published", true), true));
+
+        assertThat(player.get("/api/v1/news").body().at("/0/title").asText()).isEqualTo("Neu");
+        assertThat(player.get("/api/v1/world").body().has("newsAt")).isTrue();
+        ok(admin.send("DELETE", PATH + "/news/" + id, null, true));
+        assertThat(player.get("/api/v1/news").body()).isEmpty();
+        assertThat(audit(admin, "news", id)).hasSize(3);
+    }
+
+    @Test
+    void messagesGoToSelectedPlayersOnly() {
+        Client admin = admin(Role.ADMIN);
+        Client one = player();
+        Client other = player();
+        Map<String, Object> body = Map.of("title", "Hallo", "text", "Nur für dich", "names",
+                List.of(one.name.toUpperCase(), one.name));
+
+        Response sent = admin.post(PATH + "/messages", body);
+
+        ok(sent);
+        assertThat(sent.body().get("count").asInt()).isEqualTo(1);
+        eventually().until(() -> one.get("/api/v1/inbox").body().size() == 1);
+        assertThat(other.get("/api/v1/inbox").body()).isEmpty();
+        assertThat(admin.post(PATH + "/messages", Map.of("title", "x", "text", "y", "names", List.of("niemand-da")))
+                .body().get("message").asText()).contains("niemand-da");
+        assertThat(admin(Role.MODERATOR).post(PATH + "/messages", body).status()).isEqualTo(403);
+    }
+
+    @Test
+    void ticketGoesBackAndForthWithoutShowingNotes() {
+        Client player = player();
+        Response created = player.post("/api/v1/tickets", Map.of("category", "BUG", "subject", "Karte leer",
+                "text", "Ich sehe nichts."));
+        ok(created);
+        long id = created.body().at("/ticket/id").asLong();
+        Client support = admin(Role.SUPPORT);
+        assertThat(support.get(ADMIN + "/tickets?q=" + player.name).body()).hasSize(1);
+
+        ok(support.send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "IN_PROGRESS", "assigneeId", support.id), true));
+        ok(support.post(ADMIN + "/tickets/" + id + "/messages", Map.of("text", "Verdacht: Cache", "note", true)));
+        assertThat(player.get("/api/v1/world").body().get("unreadTickets").asInt()).isZero();
+        ok(support.post(ADMIN + "/tickets/" + id + "/messages", Map.of("text", "Bitte neu laden.", "note", false)));
+
+        assertThat(player.get("/api/v1/world").body().get("unreadTickets").asInt()).isEqualTo(1);
+        JsonNode thread = player.get("/api/v1/tickets/" + id).body();
+        assertThat(thread.get("messages")).hasSize(2);
+        assertThat(thread.at("/messages/1/author").asText()).isEqualTo("Team");
+        assertThat(thread.toString()).doesNotContain(support.name).doesNotContain("Cache");
+        assertThat(player.get("/api/v1/tickets").body().toString()).doesNotContain(support.name);
+        assertThat(player.get("/api/v1/world").body().get("unreadTickets").asInt()).isZero();
+
+        // Nur der genannte Wert ändert sich.
+        JsonNode done = support.send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "DONE"), true).body();
+        assertThat(done.at("/ticket/assigneeId").asLong()).isEqualTo(support.id);
+        done = support.send("PUT", ADMIN + "/tickets/" + id, Map.of("assigneeId", 0), true).body();
+        assertThat(done.at("/ticket/assigneeId").isMissingNode() || done.at("/ticket/assigneeId").isNull()).isTrue();
+        assertThat(done.at("/ticket/state").asText()).isEqualTo("DONE");
+        ok(player.post("/api/v1/tickets/" + id + "/messages", Map.of("text", "Hilft nicht.")));
+        assertThat(support.get(ADMIN + "/tickets/" + id).body().at("/ticket/state").asText()).isEqualTo("OPEN");
+        assertThat(support.get(ADMIN + "/tickets/" + id).body().get("messages")).hasSize(4);
+    }
+
+    @Test
+    void ticketsArePrivateLimitedAndCanBeSwitchedOff() {
+        Client player = player();
+        Map<String, String> ticket = Map.of("category", "QUESTION", "subject", "Frage", "text", "Wie geht das?");
+        long id = 0;
+        for (int i = 0; i < 5; i++) {
+            Response created = player.post("/api/v1/tickets", ticket);
+            ok(created);
+            id = created.body().at("/ticket/id").asLong();
+        }
+        assertThat(player.post("/api/v1/tickets", ticket).status()).isEqualTo(409);
+        Client stranger = player();
+        assertThat(stranger.get("/api/v1/tickets/" + id).status()).isEqualTo(404);
+        assertThat(stranger.post("/api/v1/tickets/" + id + "/messages", Map.of("text", "Hallo")).status()).isEqualTo(404);
+        assertThat(admin(Role.SUPPORT).send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "OPEN", "assigneeId",
+                stranger.id), true).status()).isEqualTo(400);
+        settings.set("feature.tickets", false);
+        assertThat(stranger.post("/api/v1/tickets", ticket).status()).isEqualTo(403);
+    }
+}

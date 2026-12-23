@@ -136,7 +136,8 @@ public class Catalog {
 
     private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
                         Map<String, VehicleRole> roles, List<MissionTemplate> missions,
-                        List<MissionTemplate> majors, Map<Long, Training> trainings) {
+                        List<MissionTemplate> majors, List<MissionTemplate> seasonal,
+                        Map<Long, Training> trainings) {
     }
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
@@ -179,14 +180,15 @@ public class Catalog {
                 rs.getString("description"), rs.getBoolean("active"))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
-        var missions = templates(false);
+        var missions = templates("season IS NULL AND NOT major");
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
-                byKey(roles, VehicleRole::key), missions, templates(true), byKey(trainings, Training::id));
+                byKey(roles, VehicleRole::key), missions, templates("season IS NULL AND major"),
+                templates("season IS NOT NULL AND NOT major"), byKey(trainings, Training::id));
     }
 
-    private List<MissionTemplate> templates(boolean major) {
-        return db.sql("SELECT * FROM mission_templates WHERE active AND season IS NULL AND major = :major ORDER BY id")
-                .param("major", major).query((rs, i) -> new MissionTemplate(rs.getLong("id"), rs.getString("key"), rs.getString("keyword"),
+    private List<MissionTemplate> templates(String condition) {
+        return db.sql("SELECT * FROM mission_templates WHERE active AND " + condition + " ORDER BY id")
+                .query((rs, i) -> new MissionTemplate(rs.getLong("id"), rs.getString("key"), rs.getString("keyword"),
                         rs.getString("description"), rs.getString("org"), rs.getString("requirements_json"),
                         rs.getInt("duration_seconds"), rs.getLong("credits"),
                         json.read(rs.getString("unlock_json"), JsonNode.class),
@@ -255,6 +257,11 @@ public class Catalog {
     /** Vorlagen, aus denen der Generator wählt. Großlagen gehören nicht dazu. */
     public List<MissionTemplate> missionTemplates() {
         return data().missions;
+    }
+
+    /** Vorlagen einer Saison. Sie kommen nur während eines Events vor, das sie nennt. */
+    public List<MissionTemplate> seasonalTemplates() {
+        return data().seasonal;
     }
 
     /** Großlagen, die ein Verbund starten kann. */

@@ -1,11 +1,5 @@
 package de.leitstellelive.realtime;
 
-import de.leitstellelive.core.GameEvents.CatalogChanged;
-import de.leitstellelive.core.GameEvents.InboxChanged;
-import de.leitstellelive.core.GameEvents.MissionDeleted;
-import de.leitstellelive.core.GameEvents.NoticeSent;
-import de.leitstellelive.core.GameEvents.StateReset;
-import de.leitstellelive.users.InboxService;
 import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.alliances.Memberships;
@@ -17,24 +11,35 @@ import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
+import de.leitstellelive.core.GameEvents.EventProgressChanged;
+import de.leitstellelive.core.GameEvents.InboxChanged;
 import de.leitstellelive.core.GameEvents.MaintenanceChanged;
 import de.leitstellelive.core.GameEvents.MembershipChanged;
 import de.leitstellelive.core.GameEvents.MissionCreated;
+import de.leitstellelive.core.GameEvents.MissionDeleted;
 import de.leitstellelive.core.GameEvents.MissionFinished;
 import de.leitstellelive.core.GameEvents.MissionShared;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.MissionWithdrawn;
+import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
+import de.leitstellelive.core.GameEvents.StateReset;
+import de.leitstellelive.core.GameEvents.TicketChanged;
 import de.leitstellelive.core.GameEvents.TreasuryChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
+import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.radio.RadioService;
+import de.leitstellelive.support.TicketService;
+import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
@@ -72,11 +77,13 @@ class LiveUpdates {
     private final TreasuryService treasury;
     private final ChatService chat;
     private final InboxService inbox;
+    private final EventService gameEvents;
+    private final TicketService tickets;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
-                InboxService inbox) {
+                InboxService inbox, EventService gameEvents, TicketService tickets) {
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -89,6 +96,8 @@ class LiveUpdates {
         this.treasury = treasury;
         this.chat = chat;
         this.inbox = inbox;
+        this.gameEvents = gameEvents;
+        this.tickets = tickets;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -247,6 +256,22 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(InboxChanged e) {
         send(e.userId(), "inbox.updated", Map.of("unread", inbox.unread(e.userId())));
+    }
+
+    /** Der Inhalt hängt vom Spieler ab, jeder Client lädt ihn deshalb selbst. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(WorldChanged e) {
+        messaging.convertAndSend("/topic/global", new Envelope("world.changed", Sql.now(), Map.of()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(EventProgressChanged e) {
+        send(e.userId(), "events.updated", gameEvents.of(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(TicketChanged e) {
+        send(e.userId(), "ticket.updated", Map.of("id", e.ticketId(), "unread", tickets.unread(e.userId())));
     }
 
     private void sendAll(Collection<Long> userIds, String type, Object data) {

@@ -12,6 +12,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.system.SnapshotService;
 import de.leitstellelive.users.InboxService;
+import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import jakarta.validation.Valid;
@@ -27,6 +28,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -174,6 +176,9 @@ public class PlayerController {
         }
         if (body.bannedUntil != null && id == admin.id()) {
             throw ApiException.conflict("Dich selbst kannst du nicht sperren.");
+        }
+        if (id == admin.id() && admin.role() != Role.OWNER && !Objects.equals(body.mutedUntil, before.mutedUntil())) {
+            throw ApiException.conflict("Über dich selbst entscheidet jemand anderes.");
         }
         players.restrict(id, body.bannedUntil, body.bannedUntil == null || body.banReason == null
                 || body.banReason.isBlank() ? null : body.banReason.trim(), body.mutedUntil, body.premiumUntil,

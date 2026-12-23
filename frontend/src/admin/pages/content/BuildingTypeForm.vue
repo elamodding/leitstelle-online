@@ -5,6 +5,7 @@ import { useAdmin } from '../../store'
 import CheckList from './CheckList.vue'
 import ExtensionFields from './ExtensionFields.vue'
 import ListField from './ListField.vue'
+import IconPicker from './IconPicker.vue'
 import NumberField from './NumberField.vue'
 import OrgSelect from './OrgSelect.vue'
 
@@ -28,7 +29,7 @@ function removeStaff(index: number) {
     <OrgSelect v-model="data.org" :locked="locked" />
     <NumberField v-model="data.cost" label="Baukosten in Credits" :min="0" />
     <NumberField v-model="data.baseSlots" label="Stellplätze" :min="0" />
-    <label class="field">Icon <input v-model="data.icon" class="input" /></label>
+    <IconPicker v-model="data.icon" />
   </div>
   <h3>Kapazitäten</h3>
   <div class="fields">

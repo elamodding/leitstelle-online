@@ -1,19 +1,18 @@
 package de.leitstellelive.buildings;
 
-import de.leitstellelive.core.GameEvents.StateReset;
-import org.springframework.transaction.annotation.Transactional;
-import java.util.Set;
 import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
-import de.leitstellelive.geo.GermanyArea;
+import de.leitstellelive.economy.Prices;
 import de.leitstellelive.geo.PlaceService;
+import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import java.sql.ResultSet;
@@ -22,10 +21,12 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -74,23 +75,25 @@ public class BuildingService {
     private final JdbcClient db;
     private final Catalog catalog;
     private final Json json;
-    private final GermanyArea germany;
+    private final PlayArea area;
     private final PlaceService places;
     private final RoutingClient routing;
     private final EconomyService economy;
+    private final Prices prices;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    public BuildingService(JdbcClient db, Catalog catalog, Json json, GermanyArea germany, PlaceService places,
-                           RoutingClient routing, EconomyService economy, ApplicationEventPublisher events,
+    public BuildingService(JdbcClient db, Catalog catalog, Json json, PlayArea area, PlaceService places,
+                           RoutingClient routing, EconomyService economy, Prices prices, ApplicationEventPublisher events,
                            TransactionTemplate tx) {
         this.db = db;
         this.catalog = catalog;
         this.json = json;
-        this.germany = germany;
+        this.area = area;
         this.places = places;
         this.routing = routing;
         this.economy = economy;
+        this.prices = prices;
         this.events = events;
         this.tx = tx;
     }
@@ -113,8 +116,8 @@ public class BuildingService {
     }
 
     private Plan plan(Catalog.BuildingType type, LatLon position) {
-        if (!germany.contains(position)) {
-            throw ApiException.badRequest("Gebäude können nur innerhalb Deutschlands gebaut werden.");
+        if (!area.contains(position)) {
+            throw ApiException.badRequest("Hier liegt kein Baugebiet. Gebäude gehen nur innerhalb der Spielkarte.");
         }
         var road = routing.snap(position);
         if (road.isEmpty() || road.get().distance() > MAX_ROAD_DISTANCE) {
@@ -138,13 +141,21 @@ public class BuildingService {
     public Building build(long userId, String typeKey, String name, LatLon position) {
         Plan plan = plan(typeKey, position, false);
         return tx.execute(status -> {
+            // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
+            db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
+            long cost = prices.building(plan.type, stationsOf(userId));
             long id = insert(plan, name, userId, null);
             events.publishEvent(new BuildingBuilt(userId, id));
             events.publishEvent(new BuildingChanged(userId, id));
-            economy.book(userId, -plan.type.cost(), "Bau: " + name.trim(), "building", id);
+            economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
             requireFirstVehicleAffordable(userId);
             return find(id).orElseThrow();
         });
+    }
+
+    /** Zahl der eigenen Gebäude mit Stellplätzen in der Grundausstattung. */
+    private int stationsOf(long userId) {
+        return (int) ofUser(userId).stream().filter(b -> catalog.buildingType(b.typeId()).baseSlots() > 0).count();
     }
 
     /** Kauft eine Erweiterung, z. B. eine Fachabteilung oder zusätzliche Betten. */
@@ -154,7 +165,7 @@ public class BuildingService {
                     .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
             Catalog.Extension extension = addExtension(building, key);
             events.publishEvent(new BuildingChanged(userId, buildingId));
-            economy.book(userId, -extension.cost(), "Erweiterung: " + extension.name() + ", " + building.name(),
+            economy.book(userId, -prices.building(extension.cost()), "Erweiterung: " + extension.name() + ", " + building.name(),
                     "building", buildingId);
             requireFirstVehicleAffordable(userId);
             return find(buildingId).orElseThrow();
@@ -292,7 +303,7 @@ public class BuildingService {
                 .query(Long.class).single();
         List<String> stations = ofUser(userId).stream().filter(b -> b.slots() > 0)
                 .map(b -> catalog.buildingType(b.typeId()).key()).toList();
-        if (catalog.vehicleTypes().stream().noneMatch(v -> v.active() && v.isBasic() && v.cost() <= credits
+        if (catalog.vehicleTypes().stream().noneMatch(v -> v.active() && v.isBasic() && prices.vehicle(v.cost()) <= credits
                 && v.allowedBuildings().stream().anyMatch(stations::contains))) {
             throw ApiException.conflict("Dann könntest du dir kein erstes Fahrzeug mehr leisten. Baue zuerst eine "
                     + "Feuerwache, eine Rettungswache oder ein Polizeirevier und kaufe dort ein Fahrzeug.");

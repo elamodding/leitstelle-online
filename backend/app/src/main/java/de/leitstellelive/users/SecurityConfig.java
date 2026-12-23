@@ -25,6 +25,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, MaintenanceFilter maintenance,
+                                 IpBlocks blocks,
                                  UserService users) throws Exception {
         // Token steht im lesbaren Cookie XSRF-TOKEN, der Client schickt es im Header X-XSRF-TOKEN zurück.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
@@ -36,12 +37,14 @@ class SecurityConfig {
                         .ignoringRequestMatchers("/internal/**"))
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config", "/api/v1/icons/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
                         .requestMatchers("/internal/**", "/error").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(new SessionCheckFilter(users), AuthorizationFilter.class)
+                // Erst nach der Sitzungsprüfung ist sicher, ob jemand zum Team gehört.
+                .addFilterBefore(blocks, AuthorizationFilter.class)
                 .addFilterAfter(maintenance, AuthorizationFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> message(res, 401, "Bitte melde dich an."))
@@ -54,7 +57,7 @@ class SecurityConfig {
                 .build();
     }
 
-    private static void message(HttpServletResponse response, int status, String text) throws IOException {
+    static void message(HttpServletResponse response, int status, String text) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"message\":\"" + text + "\"}");
@@ -64,6 +67,13 @@ class SecurityConfig {
     @Bean
     FilterRegistrationBean<MaintenanceFilter> maintenanceRegistration(MaintenanceFilter filter) {
         FilterRegistrationBean<MaintenanceFilter> bean = new FilterRegistrationBean<>(filter);
+        bean.setEnabled(false);
+        return bean;
+    }
+
+    @Bean
+    FilterRegistrationBean<IpBlocks> ipBlocksRegistration(IpBlocks filter) {
+        FilterRegistrationBean<IpBlocks> bean = new FilterRegistrationBean<>(filter);
         bean.setEnabled(false);
         return bean;
     }

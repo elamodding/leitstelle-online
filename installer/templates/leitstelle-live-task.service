@@ -1,0 +1,17 @@
+# Führt Backups, Wiederherstellung und Neuimport der Straßendaten für das Backend aus, das selbst keine Systemrechte hat.
+[Unit]
+Description=Leitstelle-Live: Auftrag ausführen
+After=postgresql.service
+# Großzügiger als die Vorgabe (5 in 10 s), nach der alle weiteren Aufträge liegen blieben. Bremst nur eine Endlosschleife.
+StartLimitIntervalSec=10
+StartLimitBurst=40
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/leitstelle-live task
+# Der Neuimport ganz Deutschlands dauert bis zu zwei Stunden.
+TimeoutStartSec=infinity
+
+# Auch beim Start des Servers, damit ein unterbrochener Auftrag nicht als laufend stehen bleibt.
+[Install]
+WantedBy=multi-user.target

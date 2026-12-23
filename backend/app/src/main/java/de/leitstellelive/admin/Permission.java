@@ -13,7 +13,14 @@ public enum Permission {
     PLAYERS_DELETE("Konten löschen"),
     BULK("Massenaktionen"),
     ALLIANCES("Verbünde verwalten"),
-    CONTENT("Inhalte bearbeiten"),
+    CONTENT("Inhalte, Texte, Funkrufnamen und Symbole bearbeiten"),
+    ECONOMY("Wirtschaft einstellen und auswerten"),
+    EVENTS("Events planen"),
+    MODERATION("Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren"),
+    COMMUNICATION("Ankündigungen, Neuigkeiten und Rundnachrichten"),
+    TICKETS("Tickets bearbeiten"),
+    SECURITY("Auffälligkeiten, Anmeldungen und IP-Sperren"),
+    SYSTEM("Wartung, Spieleinstellungen, Warteschlange und Backups"),
     AUDIT("Audit-Log ansehen");
 
     private final String label;

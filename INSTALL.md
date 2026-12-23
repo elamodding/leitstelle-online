@@ -21,16 +21,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.6.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.7.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.6.0.run
+sudo bash /root/leitstelle-live-installer-0.7.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.6.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.7.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -50,7 +50,7 @@ Passwörter werden dann im Klartext übertragen.
 6. Datenbank `leitstelle_live` anlegen
 7. Redis nur lokal und mit Passwort einrichten
 8. Programm nach `/opt/leitstelle-live/releases/<version>` kopieren
-9. systemd-Dienste `leitstelle-live` und `leitstelle-live-routing` anlegen
+9. systemd-Dienste `leitstelle-live`, `leitstelle-live-routing` und `leitstelle-live-task` anlegen
 10. Nginx einrichten (Frontend, `/api`, `/ws`, Kachel-Cache `/tiles/`)
 11. TLS-Zertifikat holen (nur mit Domain)
 12. Firewall: alle erkannten SSH-Ports, 80 und 443 freigeben. War ufw noch nicht aktiv, werden weitere
@@ -146,13 +146,14 @@ Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist ge
 
 ### Admin-Bereich
 
-Unter `/admin`, Beschreibung im [Admin-Handbuch](docs/ADMIN-HANDBUCH.md). Nach dem Update auf 0.6.0 richtet
-jedes Teammitglied beim ersten Öffnen von `/admin` den zweiten Faktor ein (Authenticator-App). Die
-Server-Uhr muss stimmen, sonst werden die Codes abgelehnt.
+Unter `/admin`, Beschreibung im [Admin-Handbuch](docs/ADMIN-HANDBUCH.md). Jedes Teammitglied richtet beim
+ersten Öffnen von `/admin` den zweiten Faktor ein (Authenticator-App). Die Server-Uhr muss stimmen, sonst
+werden die Codes abgelehnt.
 
 ### Spieleinstellungen
 
-Bis zur Admin-Seite „System“ (folgt in 0.7.0) werden Einstellungen in der Datenbank geändert; sie gelten nach wenigen Sekunden.
+Im Admin-Bereich unter „System“ und „Wirtschaft“; Änderungen gelten nach wenigen Sekunden. Die Seite „System“
+hat nach der Installation nur der Owner. Ohne Admin-Bereich (Beispiel Registrierung):
 
 ```bash
 sudo -u postgres psql -d leitstelle_live -c "SELECT * FROM game_settings ORDER BY key"
@@ -161,6 +162,23 @@ sudo -u postgres psql -d leitstelle_live -c \
 ```
 
 Die Vorgaben stehen in `seed/settings.json`. Updates überschreiben geänderte Werte nicht.
+
+## Aufträge aus dem Admin-Bereich
+
+Unter „System“ lassen sich ein Backup anstoßen, ein Backup wiederherstellen und die Straßendaten neu
+importieren (die beiden letzten nur als Owner). Das Spiel läuft ohne Systemrechte: Es legt nur eine
+Auftragsdatei ab. `leitstelle-live-task.path` bemerkt sie und startet `leitstelle-live-task.service`, der als
+root nur diese drei Aufgaben ausführt und den Stand für den Admin-Bereich schreibt.
+
+| Auftrag | entspricht |
+|---|---|
+| Backup | `leitstelle-live backup` |
+| Wiederherstellung | `leitstelle-live restore <Datei>` ohne Rückfrage, nur Dateien `db-….dump` aus dem Backup-Ordner |
+| Neuimport | `bash leitstelle-live-installer-<version>.run --rebuild-routing` mit dem installierten Stand |
+
+Während der Wiederherstellung und der Berechnung des Graphen ist das Spiel nicht erreichbar. Die
+Wiederherstellung wird abgelehnt, solange der Installer läuft. Einrichtung und Aktualisierung übernimmt der
+Installer (auch beim Update), ein Rollback auf eine ältere Version ohne Aufträge entfernt die Dienste.
 
 ## Backup und Wiederherstellung
 
@@ -195,6 +213,8 @@ sudo tar -C /etc -xzf /var/backups/leitstelle-live/config-<zeit>.tar.gz
 | `/etc/leitstelle-live/.env` | Passwörter, Token, Heap-Größen (`APP_HEAP`, `ROUTING_HEAP`) |
 | `/etc/leitstelle-live/installer.conf` | Domain, E-Mail, OSM-URL |
 | `/var/lib/leitstelle-live/routing` | Routing-Graph |
+| `/var/lib/leitstelle-live/requests` | Aufträge aus dem Admin-Bereich |
+| `/var/lib/leitstelle-live-tasks/status.json` | Stand der Aufträge und Liste der Backups |
 | `/var/log/leitstelle-live` | `install.log`, `backup.log` |
 | `/var/backups/leitstelle-live` | Backups |
 | `/etc/nginx/sites-available/leitstelle-live` | Nginx-Site (inklusive TLS-Ergänzungen von Certbot) |
@@ -202,8 +222,8 @@ sudo tar -C /etc -xzf /var/backups/leitstelle-live/config-<zeit>.tar.gz
 | `/var/cache/nginx/leitstelle-tiles` | Kachel-Cache (höchstens 8 GB) |
 | `/usr/local/bin/leitstelle-live` | Verwaltungsbefehl |
 
-Die Logs der Dienste stehen im Journal: `journalctl -u leitstelle-live` und
-`journalctl -u leitstelle-live-routing`.
+Die Logs der Dienste stehen im Journal: `journalctl -u leitstelle-live`,
+`journalctl -u leitstelle-live-routing` und `journalctl -u leitstelle-live-task`.
 
 ## Kartenkacheln
 
@@ -234,7 +254,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.6.0.run --repair
+sudo bash leitstelle-live-installer-0.7.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -242,7 +262,7 @@ sudo bash leitstelle-live-installer-0.6.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.6.0.run \
+sudo bash leitstelle-live-installer-0.7.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -267,6 +287,19 @@ systemctl status postgresql redis-server
 `/api/health` zeigt, ob Datenbank, Redis oder Routing fehlen. Direkt nach dem Start lädt der Routing-Dienst
 erst den Graphen. Bei Speichermangel `APP_HEAP` oder `ROUTING_HEAP` in `/etc/leitstelle-live/.env` anpassen
 und `leitstelle-live restart` ausführen.
+
+### Auftrag aus dem Admin-Bereich läuft nicht
+
+```bash
+systemctl status leitstelle-live-task.path
+journalctl -u leitstelle-live-task -n 100 --no-pager
+ls -l /var/lib/leitstelle-live/requests /var/lib/leitstelle-live-tasks
+```
+
+Meldet die Seite, das sei auf diesem Server nicht eingerichtet, richtet `--repair` Dienste und Ordner neu ein.
+Ein liegen gebliebener Auftrag läuft nach `systemctl restart leitstelle-live-task.path`; nach vielen
+Fehlstarts vorher `systemctl reset-failed leitstelle-live-task.path leitstelle-live-task.service`. Einen durch
+Neustart oder Absturz unterbrochenen Auftrag meldet die Seite nach dem nächsten Serverstart als fehlgeschlagen.
 
 ### Karte ohne Kacheln
 
@@ -293,8 +326,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.6.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.6.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.7.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.7.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

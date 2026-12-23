@@ -1,0 +1,135 @@
+package de.leitstellelive.admin;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.WorldChanged;
+import de.leitstellelive.core.GameSettings;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Spieleinstellungen, die sich im Admin-Bereich ändern lassen, mit ihren erlaubten Werten. */
+@Service
+class SettingsService {
+
+    enum Page { ECONOMY, SYSTEM }
+
+    /** FACTOR zeigt die Oberfläche als Prozentwert. */
+    enum Kind { INTEGER, DECIMAL, FACTOR, BOOLEAN }
+
+    record Definition(Page page, String group, String key, String label, Kind kind, double min, double max) {
+    }
+
+    record Setting(String group, String key, String label, Kind kind, double min, double max, JsonNode value) {
+    }
+
+    static final List<Definition> DEFINITIONS = List.of(
+            factor("Einnahmen", "economy.missionCreditsFactor", "Vergütung für Einsätze und Transporte", 0.1, 10),
+            number("Einnahmen", "economy.patientCredits", "Credits je Patient", 100_000),
+            number("Einnahmen", "economy.prisonerCredits", "Credits je Gefangenem", 100_000),
+            factor("Einnahmen", "economy.wrongDepartmentFactor", "Anteil bei falscher Fachabteilung", 0, 1),
+            factor("Kosten", "economy.buildingCostFactor", "Preise für Gebäude und Erweiterungen", 0, 10),
+            factor("Kosten", "economy.vehicleCostFactor", "Preise für Fahrzeuge", 0, 10),
+            number("Kosten", "economy.hireCost", "Credits je Einstellung", 1_000_000),
+            number("Kosten", "alliance.foundingCost", "Credits für die Gründung eines Verbunds", 100_000_000),
+            factor("Ausbildung", "trainings.durationFactor", "Dauer von Lehrgängen", 0.01, 10),
+            new Definition(Page.ECONOMY, "Einsätze", "missions.intervalSeconds",
+                    "Mittlerer Abstand neuer Einsätze je Spieler in Sekunden", Kind.INTEGER, 10, 3600),
+            new Definition(Page.ECONOMY, "Einsätze", "missions.maxBase",
+                    "Gleichzeitige Einsätze: Grundwert", Kind.INTEGER, 1, 50),
+            new Definition(Page.ECONOMY, "Einsätze", "missions.maxPerBuilding",
+                    "Gleichzeitige Einsätze: zusätzlich je Gebäude", Kind.INTEGER, 0, 20),
+
+            system("Start", "system.registrationOpen", "Registrierung offen", Kind.BOOLEAN, 0, 1),
+            system("Start", "economy.startCredits", "Startkapital neuer Spieler", Kind.INTEGER, 0, 1_000_000_000),
+            system("Start", "game.freeStations", "Kostenlose erste Wachen", Kind.INTEGER, 0, 10),
+            system("Spielablauf", "game.maxSpeed", "Höchste wählbare Geschwindigkeit", Kind.INTEGER, 1, 2),
+            system("Spielablauf", "missions.radiusMeters", "Einsatzradius um eine Wache in Metern", Kind.INTEGER,
+                    1000, 50_000),
+            system("Spielablauf", "missions.expireHours", "Einsätze verfallen nach Stunden", Kind.INTEGER, 1, 168),
+            system("Spielablauf", "missions.activeMinutes", "Neue Einsätze bis so viele Minuten nach dem Abmelden",
+                    Kind.INTEGER, 1, 1440),
+            system("Verbünde", "alliance.maxMembers", "Höchstzahl der Mitglieder", Kind.INTEGER, 2, 500),
+            system("Verbünde", "alliance.ownerShare", "Fester Anteil des Besitzers bei Verbundseinsätzen",
+                    Kind.FACTOR, 0, 1),
+            system("Verbünde", "alliance.maxMajors", "Gleichzeitige Großlagen", Kind.INTEGER, 1, 10),
+            system("Verbünde", "alliance.majorMinMembers", "Mitglieder für eine Großlage", Kind.INTEGER, 1, 50),
+            system("Verbünde", "alliance.majorCooldownMinutes", "Minuten zwischen zwei Großlagen", Kind.INTEGER,
+                    0, 10_080),
+            system("Kartengrenzen", "map.south", "Süden (Breitengrad)", Kind.DECIMAL, 47, 56),
+            system("Kartengrenzen", "map.north", "Norden (Breitengrad)", Kind.DECIMAL, 47, 56),
+            system("Kartengrenzen", "map.west", "Westen (Längengrad)", Kind.DECIMAL, 5, 16),
+            system("Kartengrenzen", "map.east", "Osten (Längengrad)", Kind.DECIMAL, 5, 16),
+            system("Funktionen", "feature.chat", "Verbundschat", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.allianceBuildings", "Verbundsgebäude bauen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.majorMissions", "Großlagen starten", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.premium", "Premiumwährung anzeigen", Kind.BOOLEAN, 0, 1));
+
+    private final GameSettings settings;
+    private final ApplicationEventPublisher events;
+
+    SettingsService(GameSettings settings, ApplicationEventPublisher events) {
+        this.settings = settings;
+        this.events = events;
+    }
+
+    private static Definition factor(String group, String key, String label, double min, double max) {
+        return new Definition(Page.ECONOMY, group, key, label, Kind.FACTOR, min, max);
+    }
+
+    private static Definition number(String group, String key, String label, double max) {
+        return new Definition(Page.ECONOMY, group, key, label, Kind.INTEGER, 0, max);
+    }
+
+    private static Definition system(String group, String key, String label, Kind kind, double min, double max) {
+        return new Definition(Page.SYSTEM, group, key, label, kind, min, max);
+    }
+
+    List<Setting> of(Page page) {
+        return DEFINITIONS.stream().filter(d -> d.page == page).map(d -> new Setting(d.group, d.key, d.label, d.kind,
+                d.min, d.max, settings.get(d.key))).toList();
+    }
+
+    /** @return Werte vor der Änderung, nur die tatsächlich geänderten */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<String, JsonNode> save(Page page, Map<String, JsonNode> values) {
+        settings.forget();
+        Map<String, JsonNode> before = new TreeMap<>();
+        values.forEach((key, value) -> {
+            Definition d = DEFINITIONS.stream().filter(x -> x.page == page && x.key.equals(key)).findFirst()
+                    .orElseThrow(() -> ApiException.badRequest("Unbekannte Einstellung: " + key));
+            check(d, value);
+            JsonNode old = settings.get(key);
+            boolean same = d.kind == Kind.BOOLEAN ? old.asBoolean() == value.asBoolean()
+                    : old.asDouble() == value.asDouble();
+            if (!same) {
+                before.put(key, old);
+            }
+        });
+        before.keySet().forEach(key -> settings.set(key, values.get(key)));
+        if (settings.getDouble("map.south") >= settings.getDouble("map.north")
+                || settings.getDouble("map.west") >= settings.getDouble("map.east")) {
+            throw ApiException.badRequest("Die Kartengrenzen umschließen kein Gebiet.");
+        }
+        if (!before.isEmpty()) {
+            events.publishEvent(new WorldChanged());
+        }
+        return before;
+    }
+
+    private static void check(Definition d, JsonNode value) {
+        boolean valid = value != null && switch (d.kind) {
+            case BOOLEAN -> value.isBoolean();
+            case INTEGER -> value.isIntegralNumber() && value.canConvertToLong();
+            case DECIMAL, FACTOR -> value.isNumber();
+        };
+        if (!valid || d.kind != Kind.BOOLEAN && (value.asDouble() < d.min || value.asDouble() > d.max)) {
+            throw ApiException.badRequest("„" + d.label + "“ liegt außerhalb des erlaubten Bereichs.");
+        }
+    }
+}

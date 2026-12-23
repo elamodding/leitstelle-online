@@ -1,6 +1,6 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type {
-  Building, BuildingType, Member, Mission, Org, Rank, Route, Training, Transaction, Vehicle, VehicleRole, VehicleType,
+  Article, Building, BuildingType, GameEvent, Member, Mission, Org, Rank, Route, Training, Transaction, Vehicle, VehicleRole, VehicleType,
 } from '@/lib/types'
 
 export type Role = 'PLAYER' | 'SUPPORT' | 'CONTENT_EDITOR' | 'MODERATOR' | 'ADMIN' | 'OWNER'
@@ -8,6 +8,7 @@ export type Role = 'PLAYER' | 'SUPPORT' | 'CONTENT_EDITOR' | 'MODERATOR' | 'ADMI
 export type Permission =
   | 'DASHBOARD' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
   | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK' | 'ALLIANCES' | 'CONTENT' | 'AUDIT'
+  | 'ECONOMY' | 'EVENTS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
 
 export interface AdminSession {
   id: number
@@ -217,6 +218,7 @@ export interface PlayerDetail {
   transactions: Transaction[]
   logins: { kind: 'REGISTER' | 'LOGIN' | 'FAILED' | 'ADMIN'; ip: string; userAgent: string; createdAt: string }[]
   related: { id: number; name: string; bannedUntil?: string; ips: string[] }[]
+  warnings: Warning[]
 }
 
 export interface AllianceRow {
@@ -257,6 +259,7 @@ export interface DashboardData {
     alarmsPerMinute: number
     alliances: number
     openReports: number
+    openTickets: number
     creditsTotal: number
   }
   samples: { at: string; online: number; openMissions: number; creditsTotal: number }[]
@@ -308,6 +311,8 @@ export interface BulkRequest {
   training?: string
   title?: string
   text: string
+  level?: PlayerLevel
+  userIds?: number[]
 }
 
 export interface BulkOverview {
@@ -340,4 +345,199 @@ export interface ContentVersion {
   createdAt: string
   active: boolean
   data: ContentData
+}
+
+export type PlayerLevel = 'BEGINNER' | 'ADVANCED' | 'EXPERT'
+
+export interface Setting {
+  group: string
+  key: string
+  label: string
+  kind: 'INTEGER' | 'DECIMAL' | 'FACTOR' | 'BOOLEAN'
+  min: number
+  max: number
+  value: number | boolean
+}
+
+/** Geänderte Einstellungen, Schlüssel → neuer Wert. */
+export type SettingValues = Record<string, number | boolean>
+
+export interface Economy {
+  settings: Setting[]
+  income: { level: PlayerLevel; label: string; players: number; credits: number; activeHours: number; creditsPerHour: number }[]
+  templates: { key: string; keyword: string; created: number; done: number; expired: number; handled: number }[]
+}
+
+export interface EventRow {
+  event: GameEvent
+  players: number
+  claimed: number
+}
+
+export interface EventTemplate {
+  key: string
+  keyword: string
+  org: Org
+  season?: string
+}
+
+export type EventDraft = Omit<GameEvent, 'id'>
+
+export interface Warning {
+  id: number
+  adminName: string
+  reason: string
+  createdAt: string
+}
+
+export interface Subject {
+  id: number
+  name: string
+  role: Role
+  warnings: number
+  mutedUntil?: string
+  bannedUntil?: string
+}
+
+export interface Reporter {
+  id: number
+  name: string
+  reason?: string
+  at: string
+}
+
+export interface MessageCase {
+  messageId: number
+  subject: Subject
+  alliance?: string
+  reporters: Reporter[]
+  context: {
+    id: number
+    author: string
+    recipient?: string
+    text: string
+    createdAt: string
+    deleted: boolean
+    reported: boolean
+  }[]
+}
+
+export interface ProfileCase {
+  subject: Subject
+  reporters: Reporter[]
+}
+
+export interface MeasureRequest {
+  delete: boolean
+  measure: 'NONE' | 'WARN' | 'MUTE' | 'BAN'
+  until?: string
+  reason: string
+}
+
+export interface Announcement {
+  id: number
+  text: string
+  level: 'INFO' | 'WARNING'
+  audience: 'ALL' | 'ALLIANCE' | 'LEVEL'
+  allianceId?: number
+  alliance?: string
+  playerLevel?: PlayerLevel
+  startAt: string
+  endAt: string
+}
+
+export interface Communication {
+  announcements: Announcement[]
+  news: Article[]
+  messages: BulkOverview[]
+}
+
+export interface TicketOptions {
+  staff: Named[]
+  answers: string[]
+}
+
+export interface TextList {
+  key: string
+  label: string
+  placeholder?: string
+  maxLength: number
+  optional: boolean
+  values: string[]
+}
+
+export interface CallsignScheme {
+  key: string
+  name: string
+  patterns: Record<Org, string>
+}
+
+export interface Icon {
+  id: number
+  /** So steht das Symbol in Inhalten, `img:<Nummer>`. */
+  ref: string
+  name: string
+  used: number
+  createdAt: string
+}
+
+export interface Suspicion {
+  kind: 'FAST' | 'REGULAR' | 'SERIES' | 'NONSTOP' | 'SHARED_IP' | 'DONATIONS'
+  userId: number
+  name: string
+  detail: string
+}
+
+export interface Address {
+  ip: string
+  accounts: { id: number; name: string; bannedUntil?: string }[]
+  failed: number
+  devices: string[]
+  lastSeen: string
+}
+
+export type LoginKind = 'REGISTER' | 'LOGIN' | 'FAILED' | 'ADMIN'
+
+export interface Login {
+  id: number
+  kind: LoginKind
+  /** Fehlt bei Fehlversuchen mit unbekanntem Namen. */
+  userId?: number
+  player?: string
+  ip: string
+  userAgent: string
+  createdAt: string
+}
+
+export interface IpBlock {
+  id: number
+  network: string
+  reason: string
+  untilAt?: string
+  createdBy: string
+  createdAt: string
+}
+
+export interface SystemOverview {
+  settings: Setting[]
+  maintenance: { enabled: boolean; at?: string }
+  routing: { available: boolean; dataDate?: string }
+  jobs: { type: string; count: number; overdue: number; failed: number; next?: string }[]
+  stuck: { id: number; type: string; refId: number; runAt: string; attempts: number; error?: string }[]
+  tasks: {
+    /** Der Server kann Aufträge ausführen. */
+    available: boolean
+    /** Zurzeit geht kein neuer Auftrag. */
+    busy: boolean
+    /** Ein Auftrag wartet auf seinen Start. */
+    waiting: boolean
+    status?: {
+      task?: string
+      state?: 'RUNNING' | 'DONE' | 'FAILED'
+      message?: string
+      startedAt?: string
+      finishedAt?: string
+      backups?: { name: string; size: number; createdAt: string }[]
+    }
+  }
 }

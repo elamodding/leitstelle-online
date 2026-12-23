@@ -53,6 +53,12 @@ async function remove(member: AllianceMember) {
             <td>{{ game.isMine({ userId: member.id }) ? 'jetzt' : formatRelative(member.lastSeen, game.now) }}</td>
             <td class="num">
               <button
+                v-if="!game.isMine({ userId: member.id })" class="btn btn-small" :aria-label="`Profil von ${member.name} melden`"
+                @click="game.dialog = { kind: 'report', id: member.id, name: member.name }"
+              >
+                Melden
+              </button>
+              <button
                 v-if="game.alliance.rank === 'LEADER' && !game.isMine({ userId: member.id })" class="btn btn-small" :disabled="busy"
                 :aria-label="`Leitung an ${member.name} übergeben`" @click="handOver(member)"
               >

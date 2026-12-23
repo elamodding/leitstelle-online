@@ -2,13 +2,13 @@ package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.alliances.AllianceService;
-import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Memberships.Membership;
+import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Rank.Right;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.chat.ChatService;
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
@@ -20,6 +20,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.missions.LocationFinder.Location;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
+import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
 import java.time.Instant;
 import java.util.List;
@@ -52,11 +53,12 @@ public class SharedMissions {
     private final Json json;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final TextFilter filter;
 
     SharedMissions(MissionService service, MissionRepository missions, PersonCare care, Memberships memberships,
                    AllianceService alliances, ChatService chat, BuildingService buildings, RequirementRules rules,
                    LocationFinder locations, Catalog catalog, GameSettings settings, Json json, ApplicationEventPublisher events,
-                   TransactionTemplate tx) {
+                   TransactionTemplate tx, TextFilter filter) {
         this.service = service;
         this.missions = missions;
         this.care = care;
@@ -71,6 +73,7 @@ public class SharedMissions {
         this.json = json;
         this.events = events;
         this.tx = tx;
+        this.filter = filter;
     }
 
     /** Gibt einen eigenen Einsatz für den Verbund frei. Das lässt sich nicht zurücknehmen. */
@@ -92,7 +95,7 @@ public class SharedMissions {
     /** Rückmeldung für den Einsatzverlauf, auf Wunsch auch für den Verbundschat. */
     @Transactional
     public void report(long userId, long missionId, String text, boolean toChat) {
-        service.report(userId, missionId, text);
+        service.report(userId, missionId, filter.mask(text));
         if (toChat) {
             chat.sendReport(userId, missionId, missions.find(missionId).orElseThrow().keyword(), text);
         }
@@ -106,6 +109,9 @@ public class SharedMissions {
 
     /** Startet eine Großlage an der gewählten Stelle. */
     public long startMajor(long userId, String key, LatLon position) {
+        if (!settings.getBoolean("feature.majorMissions")) {
+            throw ApiException.forbidden("Großlagen sind zurzeit abgeschaltet.");
+        }
         MissionTemplate template = catalog.majorTemplates().stream().filter(t -> t.key().equals(key)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Diese Großlage gibt es nicht."));
         long allianceId = memberships.require(userId, Right.MAJOR).allianceId();

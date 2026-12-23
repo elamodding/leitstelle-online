@@ -112,7 +112,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <BasePanel title="Chat">
-    <template v-if="game.alliance" #actions>
+    <template v-if="game.alliance && game.has('chat')" #actions>
       <button class="btn btn-small" :class="{ on: manage }" :aria-pressed="manage" @click="manage = !manage">Nachrichten verwalten</button>
       <button
         class="btn btn-small" :aria-pressed="game.chatSound" aria-label="Ton bei neuen Nachrichten"
@@ -122,7 +122,8 @@ onBeforeUnmount(() => observer?.disconnect())
       </button>
     </template>
 
-    <div v-if="!game.alliance" class="empty">
+    <p v-if="!game.has('chat')" class="empty">Der Chat ist derzeit abgeschaltet.</p>
+    <div v-else-if="!game.alliance" class="empty">
       <p>Chatten kannst du mit den Mitgliedern deines Verbunds.</p>
       <button class="btn join" @click="game.dialog = { kind: 'alliance' }">Verbund suchen oder gründen</button>
     </div>

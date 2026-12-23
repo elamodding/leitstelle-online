@@ -1,8 +1,8 @@
 package de.leitstellelive.missions;
 
-import de.leitstellelive.geo.GermanyArea;
-import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlaceService.Address;
+import de.leitstellelive.geo.PlaceService;
+import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import java.util.List;
@@ -21,11 +21,11 @@ class LocationFinder {
     private static final double MIN_DISTANCE = 400;
     private static final double MAX_ROAD_DISTANCE = 300;
 
-    private final GermanyArea germany;
+    private final PlayArea germany;
     private final PlaceService places;
     private final RoutingClient routing;
 
-    LocationFinder(GermanyArea germany, PlaceService places, RoutingClient routing) {
+    LocationFinder(PlayArea germany, PlaceService places, RoutingClient routing) {
         this.germany = germany;
         this.places = places;
         this.routing = routing;

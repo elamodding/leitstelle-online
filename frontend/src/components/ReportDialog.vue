@@ -1,0 +1,37 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import BaseDialog from './BaseDialog.vue'
+
+const props = defineProps<{ id: number; name: string }>()
+const emit = defineEmits<{ close: [] }>()
+const game = useGame()
+const reason = ref('')
+const busy = ref(false)
+
+async function send() {
+  busy.value = true
+  const sent = await game.attempt(() => api.reportPlayer(props.id, reason.value.trim()).then(() => true))
+  busy.value = false
+  if (!sent) return
+  game.toast('Meldung an das Team gesendet', 'success')
+  emit('close')
+}
+</script>
+
+<template>
+  <BaseDialog :title="`${name} melden`" @close="emit('close')">
+    <form id="report" class="form" @submit.prevent="send">
+      <p>Das Team prüft Namen und Verhalten. {{ name }} erfährt nicht, wer gemeldet hat.</p>
+      <label>Was ist passiert? <textarea v-model="reason" class="input" rows="4" maxlength="500" required /></label>
+    </form>
+    <template #footer><button class="btn btn-primary" form="report" :disabled="busy || !reason.trim()">Meldung senden</button></template>
+  </BaseDialog>
+</template>
+
+<style scoped>
+.form { display: grid; gap: 14px; padding: 16px; }
+label { display: grid; gap: 5px; }
+textarea { font: inherit; resize: vertical; }
+</style>

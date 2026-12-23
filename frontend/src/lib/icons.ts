@@ -16,7 +16,18 @@ const BUILDING_PATHS: Record<string, string> = {
   'station-riot': '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M8.5 9.5h7M8.5 13h7"/>',
 }
 
-export const buildingIcon = (icon: string | undefined, org: Org) => svg(BUILDING_PATHS[icon ?? ''] ?? ORG_PATHS[org], 18)
+/** Vom Team hochgeladene Symbole heißen `img:<Nummer>`. */
+export function uploadedIcon(icon: string | undefined): string | undefined {
+  const id = /^img:(\d+)$/.exec(icon ?? '')?.[1]
+  return id && `/api/v1/icons/${id}.png`
+}
+
+const image = (url: string) => `<img src="${url}" alt="" width="26" height="26">`
+
+export const buildingIcon = (icon: string | undefined, org: Org) => {
+  const url = uploadedIcon(icon)
+  return url ? image(url) : svg(BUILDING_PATHS[icon ?? ''] ?? ORG_PATHS[org], 18)
+}
 export const orgIcon = (org: Org, size = 18) => svg(ORG_PATHS[org], size)
 
 function svg(paths: string, size: number): string {
@@ -26,3 +37,9 @@ function svg(paths: string, size: number): string {
 /** Fahrzeug von oben, Front zeigt nach Norden, damit es sich in Fahrtrichtung drehen lässt. */
 export const VEHICLE_SVG =
   '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5 12 1.5l4 4V21a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 21z" fill="var(--org)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.8 8.5h4.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>'
+
+/** Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite. */
+export function vehicleIcon(icon: string | undefined, org: Org): string {
+  const url = uploadedIcon(icon)
+  return url ? `<div class="org-${org} upright">${image(url)}</div>` : `<div class="org-${org}">${VEHICLE_SVG}</div>`
+}

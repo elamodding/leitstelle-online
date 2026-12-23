@@ -6,6 +6,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.users.SessionUser;
 import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,7 +29,8 @@ class DashboardController {
 
     /** @param alarmsPerMinute Durchschnitt der letzten fünf Minuten */
     record Tiles(int online, long players, long registeredToday, long registeredWeek, long openMissions,
-                 double alarmsPerMinute, long alliances, long openReports, long creditsTotal) {
+                 double alarmsPerMinute, long alliances, long openReports, long openTickets,
+                 long creditsTotal) {
     }
 
     record Sample(Instant at, int online, int openMissions, long creditsTotal) {
@@ -50,6 +53,7 @@ class DashboardController {
     private static final int KEEP_DAYS = 90;
 
     private final JdbcClient db;
+    private final ModerationService moderation;
     private final Presence presence;
     private final JobService jobs;
     private final RoutingClient routing;
@@ -58,7 +62,9 @@ class DashboardController {
     private final String version;
 
     DashboardController(JdbcClient db, Presence presence, JobService jobs, RoutingClient routing,
-                        RequestStats requests, HikariDataSource pool, @Value("${app.version}") String version) {
+                        RequestStats requests, HikariDataSource pool, @Value("${app.version}") String version,
+                        ModerationService moderation) {
+        this.moderation = moderation;
         this.db = db;
         this.presence = presence;
         this.jobs = jobs;
@@ -69,7 +75,7 @@ class DashboardController {
     }
 
     @GetMapping
-    Dashboard dashboard() {
+    Dashboard dashboard(@AuthenticationPrincipal SessionUser admin) {
         Tiles tiles = db.sql("""
                         SELECT (SELECT count(*) FROM users) AS players,
                                (SELECT count(*) FROM users WHERE created_at >=
@@ -79,11 +85,11 @@ class DashboardController {
                                (SELECT count(*) FROM mission_vehicles
                                 WHERE alarmed_at >= now() - interval '5 minutes') / 5.0 AS alarms,
                                (SELECT count(*) FROM alliances) AS alliances,
-                               (SELECT count(*) FROM chat_reports) AS reports,
+                               (SELECT count(*) FROM tickets WHERE state <> 'DONE') AS tickets,
                                (SELECT coalesce(sum(credits), 0) FROM users) AS credits""")
                 .query((rs, i) -> new Tiles(presence.onlineCount(), rs.getLong("players"), rs.getLong("today"),
                         rs.getLong("week"), rs.getLong("missions"), rs.getDouble("alarms"), rs.getLong("alliances"),
-                        rs.getLong("reports"), rs.getLong("credits"))).single();
+                        moderation.countOpen(admin.role()), rs.getLong("tickets"), rs.getLong("credits"))).single();
         List<Sample> samples = db.sql("SELECT * FROM stats_samples WHERE at >= now() - interval '7 days' ORDER BY at")
                 .query((rs, i) -> new Sample(Sql.instant(rs, "at"), rs.getInt("online"), rs.getInt("open_missions"),
                         rs.getLong("credits_total"))).list();

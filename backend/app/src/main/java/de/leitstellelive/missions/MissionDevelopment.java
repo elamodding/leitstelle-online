@@ -1,17 +1,15 @@
 package de.leitstellelive.missions;
 
-import java.util.stream.Stream;
-import java.time.Duration;
-import de.leitstellelive.core.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService;
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.Reinforcement;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
@@ -20,8 +18,9 @@ import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.radio.RadioService;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -147,7 +147,8 @@ public class MissionDevelopment {
         missions.addReport(missionId, null,
                 "Lage verschärft: aus „" + mission.keyword() + "“ wird „" + target.keyword() + "“.", now);
         onSite(missionId).stream().findFirst().ifPresent(v ->
-                radio.send(v.userId(), v.id(), missionId, 4, "Lage verschärft: " + target.keyword()));
+                radio.send(v.userId(), v.id(), missionId, 4,
+                        settings.text("texts.radio.escalated", "lage", target.keyword())));
         service.evaluate(missionId, now);
     }
 
@@ -177,7 +178,8 @@ public class MissionDevelopment {
                 .map(s -> s.required() + " " + s.label()).collect(Collectors.joining(", "));
         missions.addReport(missionId, null, extra.text() + " Nachgefordert: " + wanted + ".", now);
         onSite(missionId).stream().findFirst().ifPresent(v ->
-                radio.send(v.userId(), v.id(), missionId, 4, "Nachforderung: " + wanted));
+                radio.send(v.userId(), v.id(), missionId, 4,
+                        settings.text("texts.radio.reinforcement", "kräfte", wanted)));
         service.evaluate(missionId, now);
         return null;
     }

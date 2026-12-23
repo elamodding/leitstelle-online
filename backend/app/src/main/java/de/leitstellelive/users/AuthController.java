@@ -2,6 +2,7 @@ package de.leitstellelive.users;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.moderation.TextFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -61,17 +62,22 @@ class AuthController {
     private final RateLimiter limiter;
     private final GameSettings settings;
     private final LoginLog logins;
+    private final TextFilter filter;
+    private final IpBlocks blocks;
     /** Vergleichswert für unbekannte Namen, damit die Antwortzeit nichts verrät. */
     private final String dummyHash;
 
     AuthController(UserService users, PasswordEncoder passwords, SecurityContextRepository contexts,
-                   RateLimiter limiter, GameSettings settings, LoginLog logins) {
+                   RateLimiter limiter, GameSettings settings, LoginLog logins, TextFilter filter,
+                   IpBlocks blocks) {
         this.users = users;
         this.passwords = passwords;
         this.contexts = contexts;
         this.limiter = limiter;
         this.settings = settings;
         this.logins = logins;
+        this.filter = filter;
+        this.blocks = blocks;
         this.dummyHash = passwords.encode("unbekanntes-konto");
     }
 
@@ -82,6 +88,7 @@ class AuthController {
             throw new ApiException(HttpStatus.FORBIDDEN, "Die Registrierung ist zurzeit geschlossen.");
         }
         checkPasswordLength(body.password);
+        filter.requireClean(body.name);
         limiter.check("register:" + RateLimiter.network(request.getRemoteAddr()), 10, Duration.ofHours(1));
         SessionUser user = users.register(body.name, body.email, body.password, Role.PLAYER);
         logins.add(user.id(), LoginLog.Kind.REGISTER, request);
@@ -101,7 +108,7 @@ class AuthController {
         boolean matches = body.password.getBytes(StandardCharsets.UTF_8).length <= 72
                 && passwords.matches(body.password, hash);
         if (!matches || login.isEmpty()) {
-            login.ifPresent(l -> logins.add(l.id(), LoginLog.Kind.FAILED, request));
+            logins.add(login.map(UserService.Login::id).orElse(null), LoginLog.Kind.FAILED, request);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Name oder Passwort ist falsch.");
         }
         Instant bannedUntil = login.get().bannedUntil();
@@ -112,6 +119,9 @@ class AuthController {
                     + DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"))
                     .format(bannedUntil) + " Uhr." : "dauerhaft gesperrt.")
                     + (reason == null ? "" : " Grund: " + reason));
+        }
+        if (!login.get().role().isStaff() && blocks.isBlocked(request.getRemoteAddr())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, IpBlocks.MESSAGE);
         }
         logins.add(login.get().id(), LoginLog.Kind.LOGIN, request);
         startSession(new SessionUser(login.get().id(), login.get().role(), login.get().sessionVersion()), request, response);

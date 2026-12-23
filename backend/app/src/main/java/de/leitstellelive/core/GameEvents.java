@@ -124,6 +124,18 @@ public final class GameEvents {
     public record CatalogChanged() {
     }
 
+    /** Einstellungen, Events, Ankündigungen oder Neuigkeiten haben sich geändert, begonnen oder sind abgelaufen. */
+    public record WorldChanged() {
+    }
+
+    /** Fortschritt oder abgeholte Belohnung eines Spielers bei einem Event. */
+    public record EventProgressChanged(long userId) {
+    }
+
+    /** Neue Nachricht oder neuer Stand in einem Ticket des Spielers. */
+    public record TicketChanged(long userId, long ticketId) {
+    }
+
     /** Der Einsatz wurde vom Team gelöscht. */
     public record MissionDeleted(Set<Long> userIds, long missionId) {
     }

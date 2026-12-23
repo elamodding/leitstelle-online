@@ -11,6 +11,7 @@ import MissionsTab from './MissionsTab.vue'
 import OverviewTab from './OverviewTab.vue'
 import StaffTab from './StaffTab.vue'
 import TransactionsTab from './TransactionsTab.vue'
+import WarningsTab from './WarningsTab.vue'
 
 const props = defineProps<{ id: number }>()
 const admin = useAdmin()
@@ -24,6 +25,7 @@ const tabs = computed(() => [
   { key: 'missions', label: 'Einsätze' },
   { key: 'transactions', label: 'Kontobewegungen' },
   { key: 'logins', label: 'Anmeldungen' },
+  { key: 'warnings', label: `Verwarnungen (${detail.value?.warnings.length ?? 0})` },
   ...(admin.can('AUDIT') ? [{ key: 'history', label: 'Verlauf' }] : []),
 ])
 let latest = 0
@@ -60,6 +62,7 @@ onMounted(load)
       <MissionsTab v-else-if="tab === 'missions'" :missions="detail.missions" @changed="load" />
       <TransactionsTab v-else-if="tab === 'transactions'" :id="id" :initial="detail.transactions" />
       <LoginsTab v-else-if="tab === 'logins'" :logins="detail.logins" :related="detail.related" />
+      <WarningsTab v-else-if="tab === 'warnings'" :detail="detail" @changed="load" />
       <HistoryTab v-else-if="tab === 'history'" :id="id" />
     </template>
   </section>

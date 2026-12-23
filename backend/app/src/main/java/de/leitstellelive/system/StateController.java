@@ -12,11 +12,14 @@ import org.springframework.web.bind.annotation.RestController;
 class StateController {
 
     private final SnapshotService snapshots;
+    private final WorldService worlds;
     private final GameSettings settings;
     private final String version;
 
-    StateController(SnapshotService snapshots, GameSettings settings, @Value("${app.version}") String version) {
+    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings,
+                    @Value("${app.version}") String version) {
         this.snapshots = snapshots;
+        this.worlds = worlds;
         this.settings = settings;
         this.version = version;
     }
@@ -27,6 +30,12 @@ class StateController {
         return Map.of("version", version,
                 "registrationOpen", settings.getBoolean("system.registrationOpen"),
                 "maintenance", settings.getBoolean("system.maintenance"));
+    }
+
+    /** Nach {@code world.changed}: Einstellungen, Events und Ankündigungen ohne den Spielstand. */
+    @GetMapping("/api/v1/world")
+    WorldService.World world(@AuthenticationPrincipal SessionUser user) {
+        return worlds.of(user.id());
     }
 
     @GetMapping("/api/v1/state")

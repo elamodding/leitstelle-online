@@ -102,6 +102,10 @@ public class SeedLoader implements ApplicationRunner {
                         : n.get("reinforcements").toString())
                 .param("patients", object(n, "patients")).param("prisoners", object(n, "prisoners"))
                 .param("major", n.path("major").asBoolean()).update());
+        each("callsigns", n -> db.sql("INSERT INTO callsign_schemes VALUES (:key, :name, :patterns::jsonb) "
+                        + "ON CONFLICT DO NOTHING")
+                .param("key", text(n, "key")).param("name", text(n, "name"))
+                .param("patterns", n.get("patterns").toString()).update());
         catalog.reload();
     }
 

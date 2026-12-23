@@ -6,10 +6,8 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.chat.ChatService.ChatMessage;
 import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.content.Catalog;
-import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.missions.MissionService;
-import de.leitstellelive.missions.SharedMissions;
 import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.users.InboxService;
@@ -17,10 +15,9 @@ import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.stereotype.Service;
 
 /** Vollständiger Zustand eines Spielers für Start und Wiederverbindung, danach folgen Änderungen per WebSocket. */
 @Service
@@ -38,11 +35,11 @@ public class SnapshotService {
                     List<Catalog.VehicleType> vehicleTypes, List<Catalog.VehicleRole> vehicleRoles,
                     List<Catalog.Training> trainings, List<AaoService.Preset> aao, List<BuildingService.Building> buildings,
                     List<VehicleRepository.Vehicle> vehicles, List<MissionView> missions,
-                    List<RadioService.RadioMessage> radio, Map<String, Number> limits, AllianceService.View alliance,
+                    List<RadioService.RadioMessage> radio, WorldService.World world, AllianceService.View alliance,
                     List<AllianceService.OwnRequest> allianceRequests,
                     List<VehicleRepository.Vehicle> allianceVehicles,
                     List<RadioService.RadioMessage> allianceRadio, List<ChatService.ChatMessage> chat,
-                    List<SharedMissions.MajorTemplate> majorTemplates, long inboxUnread) {
+                    long inboxUnread) {
     }
 
     private final UserService users;
@@ -51,16 +48,15 @@ public class SnapshotService {
     private final VehicleRepository vehicles;
     private final MissionService missions;
     private final RadioService radio;
-    private final GameSettings settings;
     private final AaoService aao;
     private final AllianceService alliances;
     private final ChatService chat;
-    private final SharedMissions shared;
+    private final WorldService world;
     private final InboxService inbox;
 
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
-                    MissionService missions, RadioService radio, GameSettings settings, AaoService aao,
-                    AllianceService alliances, ChatService chat, SharedMissions shared,
+                    MissionService missions, RadioService radio, AaoService aao,
+                    AllianceService alliances, ChatService chat, WorldService world,
                     InboxService inbox) {
         this.users = users;
         this.catalog = catalog;
@@ -68,11 +64,10 @@ public class SnapshotService {
         this.vehicles = vehicles;
         this.missions = missions;
         this.radio = radio;
-        this.settings = settings;
         this.aao = aao;
         this.alliances = alliances;
         this.chat = chat;
-        this.shared = shared;
+        this.world = world;
         this.inbox = inbox;
     }
 
@@ -89,23 +84,13 @@ public class SnapshotService {
 
     private Snapshot build(long userId, List<ChatMessage> messages) {
         var profile = users.profile(userId);
-        // Grenzwerte zeigt der Client nur an, geprüft wird immer auf dem Server.
-        Map<String, Number> limits = Map.of("foundingCost", settings.getLong("alliance.foundingCost"),
-                "maxMembers", settings.getLong("alliance.maxMembers"),
-                "majorMinMembers", settings.getLong("alliance.majorMinMembers"),
-                "maxMajors", settings.getLong("alliance.maxMajors"),
-                "ownerShare", settings.getDouble("alliance.ownerShare"),
-                "maxBase", settings.getLong("missions.maxBase"),
-                "maxPerBuilding", settings.getLong("missions.maxPerBuilding"),
-                "hireCost", settings.getLong("economy.hireCost"),
-                "courseFactor", settings.getDouble("trainings.durationFactor"));
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
                 catalog.roles(), catalog.trainings(), aao.ofUser(userId),
                 buildings.usableBy(userId),
-                vehicles.ofUser(userId), missions.openVisibleTo(userId), radio.latest(userId), limits,
+                vehicles.ofUser(userId), missions.openVisibleTo(userId), radio.latest(userId), world.of(userId),
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 vehicles.ofComrades(userId),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
-                messages, shared.majorTemplates(), inbox.unread(userId));
+                messages, inbox.unread(userId));
     }
 }

@@ -3,9 +3,9 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionCreated;
 import de.leitstellelive.core.GameEvents.MissionFinished;
@@ -14,6 +14,7 @@ import de.leitstellelive.core.GameEvents.VehicleArrived;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.events.EventService;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
@@ -22,13 +23,13 @@ import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,13 +76,14 @@ public class MissionService {
     private final RadioService radio;
     private final GameSettings settings;
     private final JobService jobs;
+    private final EventService gameEvents;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, PersonRepository persons, Catalog catalog,
                    RoutingClient routing, TreasuryService treasury, Memberships memberships,
-                          RadioService radio, GameSettings settings, JobService jobs,
+                          RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
         this.vehicles = vehicles;
@@ -96,6 +98,7 @@ public class MissionService {
         this.radio = radio;
         this.settings = settings;
         this.jobs = jobs;
+        this.gameEvents = gameEvents;
         this.events = events;
         this.tx = tx;
     }
@@ -129,7 +132,7 @@ public class MissionService {
     }
 
     long reward(long credits) {
-        return Math.round(credits * settings.getDouble("economy.missionCreditsFactor"));
+        return Math.round(credits * settings.getDouble("economy.missionCreditsFactor") * gameEvents.creditsFactor());
     }
 
     void scheduleEscalation(long missionId, Escalation escalation, Instant now) {
@@ -213,7 +216,7 @@ public class MissionService {
                 }
                 missions.assign(missionId, trip.vehicle.id(), depart, arrive);
                 jobs.schedule(VehicleService.ARRIVE_JOB, trip.vehicle.id(), arrive);
-                radio.send(userId, trip.vehicle.id(), missionId, 3, "Einsatz übernommen");
+                radio.send(userId, trip.vehicle.id(), missionId, 3, settings.text("texts.radio.accepted"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
@@ -252,7 +255,7 @@ public class MissionService {
         for (Vehicle vehicle : list) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
-            radio.send(vehicle.userId(), vehicle.id(), missionId, 1, "Einsatz abgebrochen, rücke ein");
+            radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
         }
         return !list.isEmpty();
     }
@@ -271,7 +274,7 @@ public class MissionService {
         LatLon position = vehicle.positionAt(vehicle.arriveAt());
         vehicles.update(vehicle, 4, missionId, position, null, null, null);
         missions.setVehicleState(missionId, vehicleId, "ON_SITE");
-        radio.send(vehicle.userId(), vehicleId, missionId, 4, "Ankunft am Einsatzort");
+        radio.send(vehicle.userId(), vehicleId, missionId, 4, settings.text("texts.radio.arrived"));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         events.publishEvent(new VehicleArrived(vehicle.userId(), vehicleId, missionId));
         evaluate(missionId, now);
@@ -350,7 +353,7 @@ public class MissionService {
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
-            radio.send(vehicle.userId(), vehicle.id(), null, 1, "Einsatz beendet, rücke ein");
+            radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.finished"));
         }
         missions.close(missionId, State.DONE, now);
         treasury.income(shares, (mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",

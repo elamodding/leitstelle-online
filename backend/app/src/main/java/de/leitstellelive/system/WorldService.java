@@ -1,0 +1,83 @@
+package de.leitstellelive.system;
+
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.economy.Prices;
+import de.leitstellelive.events.EventService.PlayerEvent;
+import de.leitstellelive.events.EventService;
+import de.leitstellelive.missions.SharedMissions;
+import de.leitstellelive.news.NewsService;
+import de.leitstellelive.support.TicketService;
+import de.leitstellelive.vehicles.CallsignService;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.springframework.stereotype.Service;
+
+/**
+ * Alles, was das Team für die ganze Spielwelt einstellt: Grenzwerte, Funktionen, Events, Ankündigungen. Der Client lädt
+ * es nach der Nachricht {@code world.changed} neu.
+ */
+@Service
+public class WorldService {
+
+    public record SchemeName(String key, String name) {
+    }
+
+    /**
+     * @param limits        Grenzwerte und Faktoren, nur zur Anzeige. Geprüft wird immer auf dem Server
+     * @param features      abschaltbare Funktionen
+     * @param snippets      Textbausteine für Rückmeldungen
+     * @param maintenanceAt geplanter Beginn einer Wartung
+     * @param newsAt        letzte Veröffentlichung einer Neuigkeit
+     */
+    public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
+                        List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
+                        List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
+                        Instant newsAt, long unreadTickets) {
+    }
+
+    private final GameSettings settings;
+    private final Prices prices;
+    private final CallsignService callsigns;
+    private final SharedMissions shared;
+    private final EventService events;
+    private final NewsService news;
+    private final TicketService tickets;
+
+    WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
+                 EventService events, NewsService news, TicketService tickets) {
+        this.settings = settings;
+        this.prices = prices;
+        this.callsigns = callsigns;
+        this.shared = shared;
+        this.events = events;
+        this.news = news;
+        this.tickets = tickets;
+    }
+
+    public World of(long userId) {
+        Map<String, Number> limits = new TreeMap<>(Map.of(
+                "foundingCost", settings.getLong("alliance.foundingCost"),
+                "maxMembers", settings.getLong("alliance.maxMembers"),
+                "majorMinMembers", settings.getLong("alliance.majorMinMembers"),
+                "maxMajors", settings.getLong("alliance.maxMajors"),
+                "ownerShare", settings.getDouble("alliance.ownerShare"),
+                "maxBase", settings.getLong("missions.maxBase"),
+                "maxPerBuilding", settings.getLong("missions.maxPerBuilding"),
+                "hireCost", settings.getLong("economy.hireCost"),
+                "courseFactor", settings.getDouble("trainings.durationFactor")));
+        limits.put("buildingFactor", prices.buildingFactor());
+        limits.put("vehicleFactor", prices.vehicleFactor());
+        limits.put("freeStations", settings.getLong("game.freeStations"));
+        limits.put("maxSpeed", settings.getLong("game.maxSpeed"));
+        Map<String, Boolean> features = new TreeMap<>();
+        for (String key : List.of("chat", "allianceBuildings", "majorMissions", "tickets", "premium")) {
+            features.put(key, settings.getBoolean("feature." + key));
+        }
+        return new World(limits, features, settings.getStrings("texts.reports"),
+                callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
+                shared.majorTemplates(), events.of(userId), news.banners(userId),
+                settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId));
+    }
+}

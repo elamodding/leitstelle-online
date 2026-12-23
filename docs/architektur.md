@@ -29,24 +29,28 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 
 | Paket | Aufgabe |
 |---|---|
-| `core` | Event-Bus (`GameEvents`), Fehlerformat, Spieleinstellungen, JSON- und SQL-Hilfen |
-| `users` | Konten, Anmeldung, Rollen, Sicherheit, Rate-Limits, Anmeldeprotokoll, Postfach, `--create-admin`, `--reset-password`, `--reset-2fa` |
+| `core` | Event-Bus (`GameEvents`), Fehlerformat, Spieleinstellungen (`GameSettings`), JSON- und SQL-Hilfen |
+| `users` | Konten, Anmeldung, Rollen, Sicherheit, IP-Sperren, Rate-Limits, Anmeldeprotokoll, Postfach, `--create-admin`, `--reset-password`, `--reset-2fa` |
 | `admin` | REST unter `/api/v1/admin`, Rechte, zweiter Faktor, Audit-Log, Spielerverwaltung, Massenaktionen, Dashboard |
-| `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`) |
+| `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`), Symbole (`IconService`) |
 | `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen |
-| `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie |
+| `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
 | `aao` | AAO-Vorlagen |
 | `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Freigabe und Großlagen (`SharedMissions`) |
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
-| `economy` | einziger Weg, Credits zu ändern; Kontoauszug |
+| `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
+| `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
+| `news` | Ankündigungen und Neuigkeiten |
+| `support` | Tickets |
+| `economy` | einziger Weg, Credits zu ändern; Kontoauszug, Preise (`Prices`) |
 | `radio` | Funkmeldungen und Sprechwünsche |
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
-| `geo` | Deutschlandgrenze, Ortssuche, Adressen, Import |
+| `geo` | Deutschlandgrenze, Kartengrenzen (`PlayArea`), Bundesländer, Ortssuche, Adressen, Import |
 | `realtime` | WebSocket, Live-Updates, Anwesenheit, Trennen ungültiger Verbindungen (`LiveSessions`) |
-| `system` | Snapshot, Konfiguration, Gesundheit, `/internal`, Wartungsmodus |
+| `system` | Snapshot, Spielwelt (`WorldService`), Konfiguration, Gesundheit, `/internal`, Wartungsmodus, Aufträge an den Server |
 
 Der Routing-Dienst liegt getrennt in `backend/routing`.
 
@@ -57,7 +61,8 @@ Der Routing-Dienst liegt getrennt in `backend/routing`.
 `CourseFinished`, `AaoChanged`, `VehicleChanged`,
 `VehicleArrived`, `MissionCreated`, `MissionUpdated`, `MissionFinished`, `RadioMessageCreated`,
 `MaintenanceChanged`, `StateReset`, `NoticeSent`, `InboxChanged`, `CatalogChanged`, `MissionDeleted`, `AllianceBuildingChanged`, `AllianceChanged`, `TreasuryChanged`, `MembershipChanged`,
-`AllianceRequestsChanged`, `AllianceMembersRemoved`, `ChatMessageChanged`, `MissionShared`, `MissionWithdrawn`.
+`AllianceRequestsChanged`, `AllianceMembersRemoved`, `ChatMessageChanged`, `MissionShared`, `MissionWithdrawn`,
+`WorldChanged`, `EventProgressChanged`, `TicketChanged`.
 
 - `@EventListener` läuft sofort, in der Transaktion des Auslösers. Eine Ausnahme im Listener rollt die
   gesamte Aktion zurück.
@@ -114,6 +119,8 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `deployment.start` | Auftrag des Teams starten: Empfänger bestimmen |
 | `deployment.item` | einen Einsatz daraus erzeugen |
 | `admin.bulk` | Massenaktion, je Lauf 100 Spieler |
+| `world.refresh` | Beginn oder Ende eines Events oder einer Ankündigung an die Clients melden |
+| `system.maintenance` | geplante Wartung einschalten |
 
 `JobService` plant Jobs in der Transaktion des Aufrufers (`schedule`, `scheduleUnique`, `pullForward`).
 `JobWorker` fragt alle 150 ms fällige Jobs ab, reserviert sie mit `FOR UPDATE SKIP LOCKED` für 60 Sekunden
@@ -272,9 +279,11 @@ nur eigene Gebäude.
 [websocket.md](websocket.md).
 
 `chat/ChatService` hält Nachrichten 30 Tage, ein stündlicher Lauf entfernt ältere. Gemeldete Nachrichten
-bleiben, auch wenn der Verbund aufgelöst wird (`alliance_id` ist dann leer). Löschen setzt nur `deleted_by`, der Text
-wird danach nicht mehr ausgeliefert. Geflüstertes sehen nur die beiden Beteiligten, auch die Moderation nicht.
-Die Bearbeitung von Meldungen (`chat_reports`) folgt in 0.7.0; das Dashboard zählt sie nur.
+bleiben, bis die Meldung bearbeitet ist, und danach noch 30 Tage, auch wenn der Verbund aufgelöst wird
+(`alliance_id` ist dann leer). Löschen setzt nur `deleted_by`, der Text
+wird danach nicht mehr ausgeliefert. Geflüstertes sehen nur die beiden Beteiligten. Wird
+eine geflüsterte Nachricht gemeldet, sieht die Moderation sie samt den Nachrichten davor und danach aus diesem
+Gespräch.
 
 ## Admin-Bereich
 
@@ -322,6 +331,66 @@ hat. Sonst entstehen weder Abfragen noch Nachrichten.
 Schemas und die Verweise, sichert frühere Stände in `content_versions` und lädt danach den `Catalog` neu
 (`CatalogChanged`). Speichern läuft über eine Tabellensperre nacheinander. Zum Verhältnis zu den Seed-Dateien
 siehe [Neue Inhalte über seed/](#neue-inhalte-über-seed).
+
+## Spieleinstellungen
+
+Alles, was das Team ohne Neustart ändern kann, steht in `game_settings` (Schlüssel und JSON-Wert).
+`GameSettings` lädt die Tabelle und hält sie 5 Sekunden im Speicher; `set` verwirft den Zwischenspeicher beim
+Schreiben und noch einmal nach dem Commit. Deshalb gelten Änderungen ohne Umweg sofort, auch in laufenden
+Jobs. `admin/SettingsService` legt fest, welche Schlüssel die Seiten „Wirtschaft“ und „System“ ändern dürfen,
+und prüft Art und Bereich. Was Clients brauchen, fasst `system/WorldService` als `world` zusammen (Grenzwerte,
+Schalter, Textbausteine, Banner, Events); nach Änderungen meldet `world.changed` nur, dass neu zu laden ist.
+
+## Events
+
+`events/EventService` hält die Events ebenfalls 5 Sekunden im Speicher und liefert daraus Zuschlag, Rabatt,
+Einsatzrate und bevorzugte Vorlagen. Verwendet wird das beim Erzeugen der Einsätze (`MissionGenerator`), beim
+Festlegen der Vergütung und bei den Preisen (`economy/Prices`). Der Fortschritt wird in der Transaktion des
+Einsatzabschlusses gezählt (`MissionFinished`, Erfolg und eigener Anteil über 0). Beginn und Ende plant der Job
+`world.refresh`. Vorlagen mit `season` erzeugt der Generator nur, solange ein laufendes Event sie nennt und
+eine Wache des Spielers in dessen Gebiet liegt.
+
+## Aufträge an den Server
+
+Das Backend läuft als Benutzer `leitstelle` ohne Systemrechte (systemd-Sandbox). Backup, Wiederherstellung und
+Neuimport der Straßendaten erledigt deshalb ein zweiter Dienst mit root-Rechten:
+
+```mermaid
+flowchart LR
+  A[Backend<br/>Benutzer leitstelle] -- "requests/request" --> P[leitstelle-live-task.path]
+  P --> T[leitstelle-live task<br/>root]
+  T -- "status.json und Backup-Liste" --> A
+```
+
+Die Vertrauensgrenze liegt bei der Auftragsdatei (`/var/lib/leitstelle-live/requests/request`): Ihr Inhalt gilt
+als nicht vertrauenswürdig. `leitstelle-live task` liest sie als Benutzer `leitstelle` (höchstens 200 Zeichen)
+und führt nur `backup`, `routing` oder `restore <Name>` aus, wobei der Name dem Muster
+`db-JJJJ-MM-TT_HHMMSS.dump` entsprechen und im Backup-Ordner liegen muss. Befehle oder Pfade lassen sich nicht
+übergeben. Den Stand schreibt nur root nach `/var/lib/leitstelle-live-tasks/status.json`, das Backend liest ihn.
+Auch ein übernommenes Backend kann damit höchstens eine dieser drei Aufgaben auslösen.
+
+## Moderation und Wortfilter
+
+`moderation/TextFilter` liest die Liste `moderation.words` und baut daraus einen regulären Ausdruck für ganze
+Wörter (`*` am Anfang oder Ende auch für Wortteile). `mask` ersetzt in Chat und Rückmeldungen durch Sterne,
+`requireClean` weist Namen und Beschreibungen ab, die andere sehen (Konto, Verbund, Gebäude, Fahrzeug). Der
+Filter wirkt beim Speichern, Vorhandenes bleibt. Verwarnung, Stummschaltung und Sperre setzt
+`admin/ModerationService`; eine Sperre erhöht `session_version` und beendet so die Sitzungen. IP-Sperren prüft
+`users/IpBlocks` als Filter vor jeder Anfrage (Liste 5 Sekunden im Speicher), Teammitglieder ausgenommen.
+
+## Funkrufnamen
+
+`vehicles/CallsignService` vergibt beim Fahrzeugkauf den Namen aus dem Muster der Organisation. Das Land kommt
+aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates`, vereinfachte Grenzen aus
+`seed/geo/states.geojson`). Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
+`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende.
+
+## Symbole
+
+Gebäude- und Fahrzeugtypen verweisen im Feld `icon` auf ein mitgeliefertes Symbol oder mit `img:<Nummer>` auf
+ein hochgeladenes. `content/IconService` nimmt nur PNG und JPEG an (kein SVG, das Skripte enthalten kann),
+prüft die Bildgröße vor dem Entpacken und speichert das Bild neu berechnet als PNG in der Tabelle `icons`. So
+ist es Teil jedes Datenbank-Backups. Verwendete Symbole lassen sich nicht löschen.
 
 ## Sperren und Gleichzeitigkeit
 
@@ -414,6 +483,8 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
 | `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners` |
 | `settings.json` | Spieleinstellungen |
+| `callsigns.json` | Funkrufnamen-Schema je Bundesland |
+| `geo/germany.geojson`, `geo/states.geojson` | Landesgrenze und Grenzen der Bundesländer |
 
 Vorlagen mit `major: true` sind Großlagen (bis 20 Patienten bzw. Gefangene statt 10).
 
@@ -446,14 +517,14 @@ Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 Die Dateien werden ins JAR gebaut. Beim Start übernimmt `SeedLoader` nur **neue** Schlüssel. Für vorhandene
 Einträge ist die Datenbank führend, ob im Admin-Bereich bearbeitet oder nicht: Änderungen an den Dateien
 erreichen eine bestehende Installation nicht; dafür braucht es eine Flyway-Migration oder eine Bearbeitung im
-Admin-Bereich. Ausnahme: Sind `escalations_json` oder
-`reinforcements_json` (ebenso `patients_json` und `prisoners_json`) einer vorhandenen Vorlage noch `NULL`,
-werden die mitgelieferten Werte nachgetragen.
-Ebenso füllt er neue Felder vorhandener Einträge: fehlende Schlüssel in der Ausstattung (`capacity`) eines
-Gebäudetyps und noch nie befüllte Pflichtausbildungen eines Fahrzeugtyps. Vorhandene Werte haben Vorrang.
-Eine leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Im Editor bearbeitete Gebäudetypen (Eintrag in
-`content_versions`) ergänzt er nicht, dort geleerte Felder bleiben leer. Vorlagen mit `season` werden derzeit nicht
-erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migration`.
+Admin-Bereich. Ausnahme: Sind `escalations_json` oder `reinforcements_json` (ebenso `patients_json` und
+`prisoners_json`) einer vorhandenen Vorlage noch `NULL`, werden die mitgelieferten Werte nachgetragen. Ebenso
+füllt er neue Felder vorhandener Einträge: fehlende Schlüssel in der Ausstattung (`capacity`) eines
+Gebäudetyps und noch nie befüllte Pflichtausbildungen eines Fahrzeugtyps. Vorhandene Werte haben Vorrang. Eine
+leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Im Editor bearbeitete Gebäudetypen (Eintrag in
+`content_versions`) ergänzt er nicht, dort geleerte Felder bleiben leer. Vorlagen mit `season` entstehen nur
+während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten kommen als weitere Migration unter
+`db/migration`.
 
 ## Abweichungen von der Spezifikation mit Begründung
 
@@ -467,3 +538,6 @@ erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migrat
 | Ortssuche und Adressen aus dem OSM-Import statt externem Geocoder | Keine Abhängigkeit von einem fremden Dienst, keine Weitergabe von Anfragen. |
 | Einbahnstraßen gelten auch für Einsatzfahrzeuge; Höhen- und Gewichtsgrenzen werden noch nicht beachtet | In der Spezifikation optional. |
 | Tabellen späterer Phasen fehlen | Sie entstehen erst mit ihrer Migration. |
+| Bei Anmeldungen im Admin-Bereich keine Ortsbestimmung, nur IP-Adresse und Browser | Dafür bräuchte es eine fremde Datenbank oder einen fremden Dienst. |
+| Meldebilder sind noch keine pflegbaren Textbausteine | Sie folgen mit der Notrufabfrage (Phase 7). |
+| Auffälligkeiten sind nur Hinweise ohne automatische Strafe | Die Muster treffen auch ehrliche Spieler; entscheiden soll ein Mensch. |

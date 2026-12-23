@@ -1,0 +1,176 @@
+package de.leitstellelive.admin;
+
+import de.leitstellelive.admin.AuditService.Target;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.news.NewsService.Announcement;
+import de.leitstellelive.news.NewsService.Article;
+import de.leitstellelive.news.NewsService.Audience;
+import de.leitstellelive.news.NewsService;
+import de.leitstellelive.users.PlayerLevel;
+import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.users.UserService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Ankündigungen, Neuigkeiten und Nachrichten ins Postfach vieler Spieler. */
+@RestController
+@ConditionalOnWebApplication
+@RequestMapping("/api/v1/admin/communication")
+@Requires(Permission.COMMUNICATION)
+public class CommunicationController {
+
+    record Overview(List<Announcement> announcements, List<Article> news, List<BulkService.Overview> messages) {
+    }
+
+    record AllianceName(long id, String name, String tag) {
+    }
+
+    record AnnouncementRequest(@NotBlank(message = "Der Text fehlt.")
+                               @Size(max = 300, message = "Der Text darf höchstens 300 Zeichen haben.") String text,
+                               @NotNull(message = "Die Art fehlt.") NewsService.Level level,
+                               @NotNull(message = "Die Zielgruppe fehlt.") Audience audience, Long allianceId,
+                               PlayerLevel playerLevel,
+                               @NotNull(message = "Der Beginn fehlt.") Instant startAt,
+                               @NotNull(message = "Das Ende fehlt.") Instant endAt) {
+    }
+
+    record ArticleRequest(@NotBlank(message = "Die Überschrift fehlt.")
+                          @Size(max = 120, message = "Die Überschrift ist zu lang.") String title,
+                          @NotBlank(message = "Der Text fehlt.")
+                          @Size(max = 20_000, message = "Der Text ist zu lang.") String text, boolean published) {
+    }
+
+    /** @param names Empfänger bei ausgewählten Spielern, sonst leer */
+    record MessageRequest(Long allianceId, PlayerLevel level,
+                          @Size(max = 200, message = "Höchstens 200 Namen auf einmal.")
+                          List<@NotNull(message = "Ungültiger Name.") String> names,
+                          @NotBlank(message = "Der Betreff fehlt.")
+                          @Size(max = 100, message = "Der Betreff ist zu lang.") String title,
+                          @NotBlank(message = "Der Text fehlt.")
+                          @Size(max = 4000, message = "Der Text ist zu lang.") String text) {
+    }
+
+    private final NewsService news;
+    private final BulkService bulk;
+    private final UserService users;
+    private final JdbcClient db;
+    private final AuditService audit;
+
+    CommunicationController(NewsService news, BulkService bulk, UserService users, JdbcClient db,
+                            AuditService audit) {
+        this.news = news;
+        this.bulk = bulk;
+        this.users = users;
+        this.db = db;
+        this.audit = audit;
+    }
+
+    @GetMapping
+    Overview overview() {
+        return new Overview(news.announcements(), news.articles(), bulk.latest().stream()
+                .filter(o -> o.request().action() == BulkService.Action.MESSAGE).toList());
+    }
+
+    @GetMapping("/alliances")
+    List<AllianceName> alliances(@RequestParam(defaultValue = "") String q) {
+        return db.sql("SELECT id, name, tag FROM alliances WHERE strpos(lower(name || ' ' || tag), :q) > 0 "
+                        + "ORDER BY lower(name) LIMIT 20").param("q", q.trim().toLowerCase())
+                .query((rs, i) -> new AllianceName(rs.getLong(1), rs.getString(2), rs.getString(3))).list();
+    }
+
+    /** Mit Nummer 0 entsteht eine neue Ankündigung. */
+    @PutMapping("/announcements/{id}")
+    @Transactional
+    public Announcement announce(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                                 @Valid @RequestBody AnnouncementRequest body) {
+        if (!body.endAt.isAfter(body.startAt)) {
+            throw ApiException.badRequest("Das Ende muss nach dem Beginn liegen.");
+        }
+        if (body.audience == Audience.LEVEL && body.playerLevel == null) {
+            throw ApiException.badRequest("Wähle eine Spielerstufe.");
+        }
+        Announcement before = id == 0 ? null : news.announcement(id).orElse(null);
+        long saved = news.save(new Announcement(id, body.text.trim(), body.level, body.audience, body.allianceId, null,
+                body.playerLevel, body.startAt, body.endAt));
+        Announcement after = news.announcement(saved).orElseThrow();
+        audit.log(admin, before == null ? "Ankündigung angelegt" : "Ankündigung geändert",
+                new Target("announcement", saved, null), null, before, after);
+        return after;
+    }
+
+    @DeleteMapping("/announcements/{id}")
+    @Transactional
+    public void deleteAnnouncement(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        Announcement before = news.announcement(id)
+                .orElseThrow(() -> ApiException.notFound("Diese Ankündigung gibt es nicht mehr."));
+        news.deleteAnnouncement(id);
+        audit.log(admin, "Ankündigung gelöscht", new Target("announcement", id, null), null, before, null);
+    }
+
+    /** Mit Nummer 0 entsteht ein neuer Artikel. */
+    @PutMapping("/news/{id}")
+    @Transactional
+    public Article saveArticle(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                               @Valid @RequestBody ArticleRequest body) {
+        Article before = id == 0 ? null : news.article(id).orElse(null);
+        long saved = news.saveArticle(id, body.title.trim(), body.text.trim(), users.profile(admin.id()).name(),
+                body.published);
+        Article after = news.article(saved).orElseThrow();
+        audit.log(admin, before == null ? "Neuigkeit angelegt" : "Neuigkeit geändert",
+                new Target("news", saved, after.title()), null, before, after);
+        return after;
+    }
+
+    @DeleteMapping("/news/{id}")
+    @Transactional
+    public void deleteArticle(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        Article before = news.article(id)
+                .orElseThrow(() -> ApiException.notFound("Diesen Artikel gibt es nicht mehr."));
+        news.deleteArticle(id);
+        audit.log(admin, "Neuigkeit gelöscht", new Target("news", id, before.title()), null, before, null);
+    }
+
+    /** Nachricht ins Postfach, als Massenaktion. */
+    @PostMapping("/messages")
+    @Transactional
+    public Map<String, Integer> message(@AuthenticationPrincipal SessionUser admin,
+                                        @Valid @RequestBody MessageRequest body) {
+        List<Long> userIds = null;
+        if (body.names != null && !body.names.isEmpty()) {
+            List<String> names = body.names.stream().map(n -> n.trim().toLowerCase()).distinct().toList();
+            Map<String, Long> found = new java.util.HashMap<>();
+            db.sql("SELECT lower(name), id FROM users WHERE lower(name) IN (:names)").param("names", names)
+                    .query(rs -> {
+                        found.put(rs.getString(1), rs.getLong(2));
+                    });
+            List<String> missing = names.stream().filter(n -> !found.containsKey(n)).toList();
+            if (!missing.isEmpty()) {
+                throw ApiException.badRequest("Diese Spieler gibt es nicht: " + String.join(", ", missing));
+            }
+            userIds = found.values().stream().sorted().toList();
+        }
+        var request = new BulkService.Request(BulkService.Action.MESSAGE, body.allianceId, 0, null,
+                body.title.trim(), body.text.trim(), body.level, userIds);
+        long id = bulk.create(admin.id(), request);
+        audit.log(admin, "Rundnachricht gesendet", new Target("bulk", id, body.title.trim()), request);
+        return Map.of("count", bulk.count(request));
+    }
+}

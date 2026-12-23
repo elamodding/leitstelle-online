@@ -2,12 +2,14 @@ package de.leitstellelive.alliances;
 
 import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.alliances.Rank.Right;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Plan;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.Extension;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.economy.Prices;
 import de.leitstellelive.routing.LatLon;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -20,18 +22,25 @@ public class AllianceBuildingService {
     private final TreasuryService treasury;
     private final BuildingService buildings;
     private final Catalog catalog;
+    private final Prices prices;
+    private final GameSettings settings;
     private final TransactionTemplate tx;
 
     AllianceBuildingService(Memberships memberships, TreasuryService treasury, BuildingService buildings,
-                            Catalog catalog, TransactionTemplate tx) {
+                            Catalog catalog, Prices prices, GameSettings settings, TransactionTemplate tx) {
         this.memberships = memberships;
         this.treasury = treasury;
         this.buildings = buildings;
         this.catalog = catalog;
+        this.prices = prices;
+        this.settings = settings;
         this.tx = tx;
     }
 
     public Building build(long userId, String typeKey, String name, LatLon position) {
+        if (!settings.getBoolean("feature.allianceBuildings")) {
+            throw ApiException.forbidden("Verbundsgebäude sind zurzeit abgeschaltet.");
+        }
         memberships.require(userId);
         Plan plan = buildings.plan(typeKey, position, true);
         return tx.execute(status -> {
@@ -39,7 +48,7 @@ public class AllianceBuildingService {
             long id = buildings.insert(plan, name, null, member.allianceId());
             Building building = buildings.find(id).orElseThrow();
             buildings.changed(building);
-            treasury.book(member.allianceId(), userId, -plan.type().cost(), "Bau: " + building.name());
+            treasury.book(member.allianceId(), userId, -prices.building(plan.type().cost()), "Bau: " + building.name());
             return building;
         });
     }
@@ -53,7 +62,7 @@ public class AllianceBuildingService {
             Memberships.check(member, right(catalog.buildingType(building.typeId())));
             Extension extension = buildings.addExtension(building, key);
             buildings.changed(building);
-            treasury.book(member.allianceId(), userId, -extension.cost(),
+            treasury.book(member.allianceId(), userId, -prices.building(extension.cost()),
                     "Erweiterung: " + extension.name() + ", " + building.name());
             return buildings.find(buildingId).orElseThrow();
         });

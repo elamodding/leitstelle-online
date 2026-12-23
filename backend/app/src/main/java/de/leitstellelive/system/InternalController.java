@@ -1,7 +1,6 @@
 package de.leitstellelive.system;
 
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.core.GameEvents.MaintenanceChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobService;
@@ -11,7 +10,6 @@ import java.security.MessageDigest;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,16 +30,16 @@ class InternalController {
     private final Presence presence;
     private final JobService jobs;
     private final GameSettings settings;
-    private final ApplicationEventPublisher events;
+    private final MaintenanceService maintenance;
     private final String token;
     private final String version;
 
-    InternalController(Presence presence, JobService jobs, GameSettings settings, ApplicationEventPublisher events,
+    InternalController(Presence presence, JobService jobs, GameSettings settings, MaintenanceService maintenance,
                        @Value("${app.internal-token}") String token, @Value("${app.version}") String version) {
         this.presence = presence;
         this.jobs = jobs;
         this.settings = settings;
-        this.events = events;
+        this.maintenance = maintenance;
         this.token = token;
         this.version = version;
     }
@@ -58,8 +56,7 @@ class InternalController {
     Map<String, Object> maintenance(@RequestHeader(name = "X-Internal-Token", defaultValue = "") String given,
                                     @RequestParam boolean enabled) {
         authorize(given);
-        settings.set("system.maintenance", enabled);
-        events.publishEvent(new MaintenanceChanged(enabled));
+        maintenance.set(enabled);
         return Map.of("maintenance", enabled);
     }
 

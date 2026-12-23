@@ -1,8 +1,10 @@
 package de.leitstellelive.jobs;
 
+import static de.leitstellelive.core.Sql.instant;
 import static de.leitstellelive.core.Sql.ts;
 
 import java.time.Instant;
+import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -39,6 +41,37 @@ public class JobService {
     public void cancelUnique(String type, long refId) {
         db.sql("DELETE FROM jobs WHERE unique_key = :key AND claimed_until IS NULL")
                 .param("key", type + ":" + refId).update();
+    }
+
+    /** @param failed wartet nach einem Fehler auf den nächsten Versuch */
+    public record Summary(String type, long count, long overdue, long failed, Instant next) {
+    }
+
+    public record Stuck(long id, String type, long refId, Instant runAt, int attempts, String error) {
+    }
+
+    public List<Summary> summary() {
+        return db.sql("SELECT type, count(*) AS n, count(*) FILTER (WHERE run_at < now() - interval '1 minute') AS overdue, "
+                        + "count(*) FILTER (WHERE last_error IS NOT NULL) AS failed, min(run_at) AS next FROM jobs "
+                        + "GROUP BY type ORDER BY type")
+                .query((rs, i) -> new Summary(rs.getString("type"), rs.getLong("n"), rs.getLong("overdue"),
+                        rs.getLong("failed"), instant(rs, "next"))).list();
+    }
+
+    /** Überfällige und gescheiterte Jobs. */
+    public List<Stuck> stuck(Instant before) {
+        return db.sql("SELECT * FROM jobs WHERE run_at < :before OR last_error IS NOT NULL ORDER BY run_at LIMIT 50")
+                .param("before", ts(before)).query((rs, i) -> new Stuck(rs.getLong("id"), rs.getString("type"),
+                        rs.getLong("ref_id"), instant(rs, "run_at"), rs.getInt("attempts"), rs.getString("last_error")))
+                .list();
+    }
+
+    /** Lässt hängende Jobs sofort neu laufen. Wer gerade noch arbeitet, behält seine Reservierung. */
+    public int restart(Instant before) {
+        return db.sql("UPDATE jobs SET run_at = now(), claimed_until = NULL, attempts = 0, last_error = NULL "
+                        + "WHERE (run_at < :before OR last_error IS NOT NULL) "
+                        + "AND (claimed_until IS NULL OR claimed_until < now())")
+                .param("before", ts(before)).update();
     }
 
     public long overdue(Instant before) {

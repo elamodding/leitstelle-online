@@ -1,0 +1,52 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
+import { useGame, type HelpTab } from '@/game'
+import { api } from '@/lib/api'
+import { formatDate } from '@/lib/format'
+import type { Article } from '@/lib/types'
+import BaseDialog from './BaseDialog.vue'
+import TicketPanel from './TicketPanel.vue'
+
+const props = defineProps<{ initial?: HelpTab }>()
+const emit = defineEmits<{ close: [] }>()
+const game = useGame()
+const tab = ref<HelpTab>(props.initial ?? 'news')
+const articles = ref<Article[]>()
+
+async function loadNews() {
+  const list = await game.attempt(api.news)
+  if (!list) return
+  articles.value = list
+  if (tab.value === 'news') game.markNewsRead()
+}
+onMounted(loadNews)
+watch(() => game.world.newsAt, loadNews)
+watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
+</script>
+
+<template>
+  <BaseDialog title="Hilfe" @close="emit('close')">
+    <nav aria-label="Bereiche der Hilfe">
+      <button :aria-pressed="tab === 'news'" @click="tab = 'news'">Neuigkeiten</button>
+      <button :aria-pressed="tab === 'tickets'" @click="tab = 'tickets'">Fragen an das Team</button>
+    </nav>
+    <TicketPanel v-if="tab === 'tickets'" />
+    <template v-else>
+      <article v-for="article in articles" :key="article.id">
+        <h3>{{ article.title }}</h3>
+        <p class="muted">{{ article.publishedAt && formatDate(article.publishedAt) }} · {{ article.author }}</p>
+        <p class="text">{{ article.text }}</p>
+      </article>
+      <p v-if="articles && !articles.length" class="empty">Noch keine Neuigkeiten.</p>
+    </template>
+  </BaseDialog>
+</template>
+
+<style scoped>
+nav { display: flex; border-bottom: 1px solid var(--line); }
+nav button { padding: 10px 14px; background: none; border: 0; border-bottom: 3px solid transparent; }
+nav button[aria-pressed='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+article { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 16px; }
+.text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>

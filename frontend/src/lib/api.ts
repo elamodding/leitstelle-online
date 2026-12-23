@@ -1,4 +1,4 @@
-import type { AaoPreset, Alliance, AllianceSummary, Building, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission } from './types'
+import type { AaoPreset, Alliance, AllianceSummary, Article, Building, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -22,7 +22,13 @@ export const viewedPlayer = typeof location === 'undefined'
 const allowedWhileViewing = (method: string, path: string) =>
   method === 'GET' && ['/api/v1/admin/', '/api/v1/places', '/api/v1/config'].some((p) => path.startsWith(p))
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export const request = <T>(method: string, path: string, body?: unknown): Promise<T> =>
+  send(method, path, body === undefined ? undefined : JSON.stringify(body), 'application/json')
+
+/** Schickt eine Datei unverändert, die Art steht im Kopf der Anfrage. */
+export const upload = <T>(path: string, file: File): Promise<T> => send('POST', path, file, file.type)
+
+async function send<T>(method: string, path: string, body: string | File | undefined, type: string): Promise<T> {
   if (viewedPlayer && !allowedWhileViewing(method, path)) {
     throw new ApiError(403, 'In der Leseansicht ist das nicht möglich.')
   }
@@ -32,10 +38,10 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     if (!csrfToken()) await fetch('/api/v1/config')
     headers['X-XSRF-TOKEN'] = decodeURIComponent(csrfToken() ?? '')
   }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (body !== undefined) headers['Content-Type'] = type
   let response: Response
   try {
-    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    response = await fetch(path, { method, headers, body })
   } catch {
     throw new ApiError(0, 'Der Server ist nicht erreichbar.')
   }
@@ -60,6 +66,16 @@ export const api = {
   login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
   state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
+  world: () => request<World>('GET', '/api/v1/world'),
+  claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
+  news: () => request<Article[]>('GET', '/api/v1/news'),
+  tickets: () => request<Ticket[]>('GET', '/api/v1/tickets'),
+  ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),
+  createTicket: (category: TicketCategory, subject: string, text: string) =>
+    request<TicketThread>('POST', '/api/v1/tickets', { category, subject, text }),
+  answerTicket: (id: number, text: string) =>
+    request<TicketThread>('POST', `/api/v1/tickets/${id}/messages`, { text }),
+  reportPlayer: (id: number, reason: string) => request<void>('POST', `/api/v1/players/${id}/report`, { reason }),
   inbox: () => request<InboxMessage[]>('GET', '/api/v1/inbox'),
   readInbox: () => request<void>('POST', '/api/v1/inbox/read'),
   deleteInbox: (id: number) => request<void>('DELETE', `/api/v1/inbox/${id}`),
