@@ -1,15 +1,15 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.alliances.TreasuryService;
+import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
-import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.PersonRepository.Kind;
@@ -24,8 +24,10 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
@@ -47,10 +49,13 @@ public class TransportService {
     /**
      * @param suitable passende Fachabteilung vorhanden (bei Gefangenen immer)
      * @param seconds  Fahrzeit, fehlt ohne Straßenverbindung
+     * @param owner    eigenes Gebäude, Verbundsgebäude oder das des Einsatzbesitzers
      */
     public record Destination(long buildingId, String name, boolean suitable, int free, int capacity, Long seconds,
-                              Long meters) {
+                              Long meters, Owner owner) {
     }
+
+    public enum Owner { OWN, ALLIANCE, MISSION }
 
     /** @param credits Vergütung bei passender Fachabteilung */
     public record Options(Person person, long credits, long creditsUnsuitable, List<Destination> destinations) {
@@ -62,9 +67,10 @@ public class TransportService {
     private final VehicleRepository vehicles;
     private final VehicleService vehicleService;
     private final BuildingService buildings;
+    private final Memberships memberships;
     private final Catalog catalog;
     private final RoutingClient routing;
-    private final EconomyService economy;
+    private final TreasuryService treasury;
     private final RadioService radio;
     private final GameSettings settings;
     private final JobService jobs;
@@ -72,8 +78,8 @@ public class TransportService {
     private final TransactionTemplate tx;
 
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
-                     VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings,
-                     Catalog catalog, RoutingClient routing, EconomyService economy, RadioService radio,
+                     VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
+                     Catalog catalog, RoutingClient routing, TreasuryService treasury, RadioService radio,
                      GameSettings settings, JobService jobs, ApplicationEventPublisher events,
                      TransactionTemplate tx) {
         this.persons = persons;
@@ -82,9 +88,10 @@ public class TransportService {
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.buildings = buildings;
+        this.memberships = memberships;
         this.catalog = catalog;
         this.routing = routing;
-        this.economy = economy;
+        this.treasury = treasury;
         this.radio = radio;
         this.settings = settings;
         this.jobs = jobs;
@@ -109,12 +116,12 @@ public class TransportService {
         if (person.needsTransport()) {
             persons.ready(personId);
             vehicles.update(vehicle, 5, vehicle.missionId(), vehicle.positionAt(now), null, null, null);
-            radio.send(person.userId(), vehicle.id(), person.missionId(), 5, "Sprechwunsch: Ziel für "
+            radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 5, "Sprechwunsch: Ziel für "
                     + (person.kind() == Kind.PATIENT ? "Patiententransport" : "Gefangenentransport"));
-            events.publishEvent(new VehicleChanged(person.userId(), vehicle.id()));
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         } else {
             persons.leaveVehicle(personId, State.DONE);
-            radio.send(person.userId(), vehicle.id(), person.missionId(), 4,
+            radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 4,
                     person.name() + " vor Ort versorgt, kein Transport");
         }
         missionService.evaluate(person.missionId(), now);
@@ -126,7 +133,7 @@ public class TransportService {
         Person person = requireReady(vehicle);
         LatLon start = vehicle.positionAt(Sql.now());
         double factor = speed(person, vehicle);
-        List<Destination> destinations = buildings.ofUser(userId).stream()
+        List<Destination> destinations = places(userId, person).stream()
                 .filter(b -> capacity(b, person.kind()) > 0)
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
                         .thenComparing(b -> !isSuitable(b, person))
@@ -138,7 +145,9 @@ public class TransportService {
                     return new Destination(b.id(), b.name(), isSuitable(b, person),
                             Math.max(0, capacity - b.occupied()), capacity,
                             time == null ? null : Math.round(time.timeMs() / factor / 1000),
-                            time == null ? null : Math.round(time.distance()));
+                            time == null ? null : Math.round(time.distance()),
+                            b.allianceId() != null ? Owner.ALLIANCE : b.userId() == userId ? Owner.OWN
+                                    : Owner.MISSION);
                 })
                 .sorted(Comparator.comparing((Destination d) -> d.seconds() == null || d.free() == 0)
                         .thenComparing(d -> !d.suitable())
@@ -147,11 +156,19 @@ public class TransportService {
         return new Options(person, reward(person.kind(), true), reward(person.kind(), false), destinations);
     }
 
+    /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
+    private List<Building> places(long userId, Person person) {
+        List<Building> result = new ArrayList<>(buildings.usableBy(userId));
+        missions.find(person.missionId()).filter(m -> m.userId() != userId && !m.major())
+                .ifPresent(m -> result.addAll(buildings.ofUser(m.userId())));
+        return result;
+    }
+
     /** Beantwortet den Sprechwunsch: Das Fahrzeug fährt mit der Person zum gewählten Gebäude. */
     public void depart(long userId, long vehicleId, long buildingId) {
         Vehicle known = requireWaiting(userId, vehicleId);
         Person person = requireReady(known);
-        Building target = buildings.find(buildingId).filter(b -> b.userId() == userId)
+        Building target = places(userId, person).stream().filter(b -> b.id() == buildingId).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
         if (capacity(target, person.kind()) == 0) {
             throw ApiException.badRequest(person.kind() == Kind.PATIENT ? "Dort gibt es keine Betten."
@@ -162,13 +179,19 @@ public class TransportService {
                 .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."))
                 .faster(speed(person, known));
         tx.executeWithoutResult(status -> {
+            // Hält die Mitgliedschaft fest, denn mit ihr endet der Zugriff auf Verbundsgebäude.
+            memberships.hold(userId);
             missions.lock(person.missionId());
             Vehicle vehicle = requireWaiting(userId, vehicleId);
             if (requireReady(vehicle).id() != person.id()) {
                 throw ApiException.conflict("Dieser Sprechwunsch ist bereits erledigt.");
             }
             // Zeilensperre, damit das letzte Bett nicht doppelt vergeben wird.
-            Building building = buildings.lock(buildingId).orElseThrow();
+            Building building = buildings.lock(buildingId)
+                    .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
+            if (places(userId, person).stream().noneMatch(b -> b.id() == buildingId)) {
+                throw ApiException.notFound("Gebäude nicht gefunden.");
+            }
             if (isFull(building, person.kind())) {
                 throw ApiException.conflict(person.kind() == Kind.PATIENT ? "Dort ist kein Bett mehr frei."
                         : "Dort ist keine Zelle mehr frei.");
@@ -179,11 +202,11 @@ public class TransportService {
             vehicles.update(vehicle, 7, null, start, route, now, arrive);
             missions.markTransported(person.missionId(), vehicleId);
             jobs.schedule(VehicleService.ARRIVE_JOB, vehicleId, arrive);
-            radio.markHandled(userId, vehicleId);
+            radio.markHandled(vehicleId);
             radio.send(userId, vehicleId, null, 7, (person.kind() == Kind.PATIENT ? "Patient" : "Gefangener")
                     + " aufgenommen, Ziel: " + building.name());
             events.publishEvent(new VehicleChanged(userId, vehicleId));
-            events.publishEvent(new BuildingChanged(userId, buildingId));
+            buildings.changed(building);
             missionService.evaluate(person.missionId(), now);
         });
     }
@@ -221,11 +244,11 @@ public class TransportService {
         persons.leaveVehicle(personId, State.ADMITTED);
         jobs.schedule(LEAVE_JOB, personId, now.plus(Duration.ofMinutes(settings.getLong(
                 person.kind() == Kind.PATIENT ? "transport.bedMinutes" : "transport.cellMinutes"))));
-        economy.book(person.userId(), reward(person.kind(), isSuitable(target, person)),
+        vehicleService.release(vehicle, now);
+        treasury.income(Map.of(vehicle.userId(), reward(person.kind(), isSuitable(target, person))),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
-        vehicleService.release(vehicle, now);
-        radio.send(person.userId(), vehicle.id(), null, 1, "Übergabe beendet, wieder frei");
+        radio.send(vehicle.userId(), vehicle.id(), null, 1, "Übergabe beendet, wieder frei");
         missions.touch(person.missionId());
         events.publishEvent(new MissionUpdated(person.userId(), person.missionId()));
     }
@@ -236,7 +259,10 @@ public class TransportService {
         Person person = persons.find(personId).orElse(null);
         if (person != null && person.state() == State.ADMITTED) {
             persons.setState(personId, State.DONE);
-            events.publishEvent(new BuildingChanged(person.userId(), person.buildingId()));
+            // Mit einem aufgelösten Verbund verschwindet auch das Gebäude.
+            if (person.buildingId() != null) {
+                buildings.find(person.buildingId()).ifPresent(buildings::changed);
+            }
         }
     }
 

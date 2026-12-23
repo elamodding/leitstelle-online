@@ -1,6 +1,8 @@
 package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
@@ -12,7 +14,6 @@ import de.leitstellelive.core.GameEvents.VehicleArrived;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
-import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
@@ -26,6 +27,7 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,6 +38,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,7 +70,8 @@ public class MissionService {
     private final PersonRepository persons;
     private final Catalog catalog;
     private final RoutingClient routing;
-    private final EconomyService economy;
+    private final TreasuryService treasury;
+    private final Memberships memberships;
     private final RadioService radio;
     private final GameSettings settings;
     private final JobService jobs;
@@ -76,7 +80,7 @@ public class MissionService {
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, PersonRepository persons, Catalog catalog,
-                   RoutingClient routing, EconomyService economy,
+                   RoutingClient routing, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
@@ -87,7 +91,8 @@ public class MissionService {
         this.persons = persons;
         this.catalog = catalog;
         this.routing = routing;
-        this.economy = economy;
+        this.treasury = treasury;
+        this.memberships = memberships;
         this.radio = radio;
         this.settings = settings;
         this.jobs = jobs;
@@ -97,13 +102,28 @@ public class MissionService {
 
     @Transactional
     public long create(long userId, MissionTemplate template, LatLon position, String address) {
+        return create(userId, null, template, position, address, "missions.expireHours");
+    }
+
+    /** Großlage für den ganzen Verbund. Rechte und Wartezeit prüft {@link SharedMissions}. */
+    @Transactional
+    public long createMajor(long userId, long allianceId, MissionTemplate template, LatLon position, String address) {
+        return create(userId, allianceId, template, position, address, "alliance.majorExpireHours");
+    }
+
+    private long create(long userId, Long majorAlliance, MissionTemplate template, LatLon position, String address,
+                        String expireHours) {
+        if (majorAlliance == null) {
+            // Wer gerade austritt, wartet: Die Verbundsgebäude entscheiden mit, ob Patienten transportiert werden.
+            memberships.hold(userId);
+        }
         Instant now = Sql.now();
         Escalation escalation = MissionDevelopment.rollEscalation(template);
         long id = missions.insert(userId, template, reward(template.credits()), position, address, now, escalation,
-                MissionDevelopment.rollReinforcement(template));
-        care.create(userId, id, template);
+                MissionDevelopment.rollReinforcement(template), majorAlliance);
+        care.create(userId, majorAlliance, id, template);
         scheduleEscalation(id, escalation, now);
-        jobs.schedule(EXPIRE_JOB, id, now.plus(Duration.ofHours(settings.getLong("missions.expireHours"))));
+        jobs.schedule(EXPIRE_JOB, id, now.plus(Duration.ofHours(settings.getLong(expireHours))));
         events.publishEvent(new MissionCreated(userId, id));
         return id;
     }
@@ -129,7 +149,7 @@ public class MissionService {
     }
 
     /**
-     * Alarmiert eigene Fahrzeuge. Die Routen entstehen vor der Transaktion. Beim Speichern entscheidet die
+     * Alarmiert eigene Fahrzeuge zu einem eigenen Einsatz oder einem des Verbunds. Die Routen entstehen vor der Transaktion. Beim Speichern entscheidet die
      * Versionsnummer jedes Fahrzeugs, ob es noch verfügbar ist.
      *
      * @param redirect auch Fahrzeuge umleiten, die gerade in einem anderen eigenen Einsatz gebunden sind
@@ -167,6 +187,10 @@ public class MissionService {
 
         List<Long> alarmed = new ArrayList<>();
         tx.executeWithoutResult(status -> {
+            // Wer gerade aus dem Verbund ausscheidet, wartet auf diese Alarmierung und ruft die Fahrzeuge danach ab.
+            if (mission.allianceId() != null) {
+                memberships.hold(userId);
+            }
             // Immer in aufsteigender Reihenfolge sperren, sonst blockieren sich gegenläufige Umleitungen.
             Set<Long> sources = new TreeSet<>();
             trips.stream().map(t -> t.vehicle.missionId()).filter(Objects::nonNull).forEach(sources::add);
@@ -208,29 +232,35 @@ public class MissionService {
                 && vehicle.missionId() != missionId;
     }
 
-    /** Ruft Fahrzeuge zurück, egal ob noch auf Anfahrt oder schon vor Ort. */
+    /**
+     * Ruft Fahrzeuge zurück, egal ob noch auf Anfahrt oder schon vor Ort. Der Besitzer eines freigegebenen Einsatzes
+     * darf auch fremde entlassen, sonst könnte ein abwesender Helfer den Einsatz blockieren.
+     */
     @Transactional
     public void recall(long userId, long missionId, Set<Long> vehicleIds) {
-        requireOpen(missions.lock(missionId), userId);
+        Mission mission = requireOpen(missions.lock(missionId), userId);
+        boolean owner = mission.userId() == userId && !mission.major();
         Instant now = Sql.now();
-        boolean changed = false;
-        for (Vehicle vehicle : vehicles.ofMission(missionId)) {
-            if (vehicle.userId() == userId && vehicleIds.contains(vehicle.id())) {
-                missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
-                vehicleService.release(vehicle, now);
-                radio.send(userId, vehicle.id(), missionId, 1, "Einsatz abgebrochen, rücke ein");
-                changed = true;
-            }
-        }
-        if (changed) {
+        if (release(missionId, now, v -> (owner || v.userId() == userId) && vehicleIds.contains(v.id()))) {
             evaluate(missionId, now);
         }
+    }
+
+    /** Lässt Fahrzeuge vor Abschluss einrücken. Der Einsatz muss gesperrt sein. */
+    boolean release(long missionId, Instant now, Predicate<Vehicle> filter) {
+        List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
+        for (Vehicle vehicle : list) {
+            missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
+            vehicleService.release(vehicle, now);
+            radio.send(vehicle.userId(), vehicle.id(), missionId, 1, "Einsatz abgebrochen, rücke ein");
+        }
+        return !list.isEmpty();
     }
 
     /** Fahrzeug erreicht die Einsatzstelle. Aufgerufen vom Ankunfts-Job. */
     @Transactional
     public void arrive(long missionId, long vehicleId) {
-        Mission mission = missions.lock(missionId).orElseThrow();
+        missions.lock(missionId).orElseThrow();
         Vehicle vehicle = vehicles.find(vehicleId).orElseThrow();
         Instant now = Sql.now();
         // Erst jetzt unter der Sperre prüfen: Das Fahrzeug kann inzwischen zurückgerufen worden sein.
@@ -241,9 +271,9 @@ public class MissionService {
         LatLon position = vehicle.positionAt(vehicle.arriveAt());
         vehicles.update(vehicle, 4, missionId, position, null, null, null);
         missions.setVehicleState(missionId, vehicleId, "ON_SITE");
-        radio.send(mission.userId(), vehicleId, missionId, 4, "Ankunft am Einsatzort");
-        events.publishEvent(new VehicleChanged(mission.userId(), vehicleId));
-        events.publishEvent(new VehicleArrived(mission.userId(), vehicleId, missionId));
+        radio.send(vehicle.userId(), vehicleId, missionId, 4, "Ankunft am Einsatzort");
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+        events.publishEvent(new VehicleArrived(vehicle.userId(), vehicleId, missionId));
         evaluate(missionId, now);
     }
 
@@ -315,14 +345,62 @@ public class MissionService {
 
     private void complete(Mission mission, Instant now) {
         long missionId = mission.id();
+        Map<Long, Long> shares = shares(mission);
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
             radio.send(vehicle.userId(), vehicle.id(), null, 1, "Einsatz beendet, rücke ein");
         }
         missions.close(missionId, State.DONE, now);
-        economy.book(mission.userId(), mission.credits(), "Einsatz: " + mission.keyword(), "mission", missionId);
-        events.publishEvent(new MissionFinished(mission.userId(), missionId, true, mission.credits()));
+        treasury.income(shares, (mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
+                missionId);
+        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), missionId, true, shares));
+    }
+
+    /**
+     * Teilt die Vergütung auf. Der Besitzer eines freigegebenen Einsatzes behält einen festen Anteil, der Rest geht
+     * nach Zahl der Fahrzeuge an alle Beteiligten, ihn eingeschlossen. Bei Großlagen gibt es keinen festen Anteil.
+     * In der Reihenfolge ihrer Ankunft zählen nur Fahrzeuge, die noch etwas zu den Anforderungen oder zur Versorgung
+     * der Personen beitrugen. Sonst lohnte es sich, überzählige mitzuschicken.
+     */
+    private Map<Long, Long> shares(Mission mission) {
+        if (mission.allianceId() == null) {
+            return Map.of(mission.userId(), mission.credits());
+        }
+        List<Vehicle> present = new ArrayList<>(vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene)
+                .toList());
+        present.addAll(without(vehicles.transportedFrom(mission.id()), present));
+        List<Long> order = missions.arrivalOrder(mission.id());
+        present.sort(Comparator.comparingInt(v -> order.indexOf(v.id())));
+        JsonNode requirements = PersonCare.withAllNeeds(mission.requirements(), persons.ofMission(mission.id()));
+        Map<Long, Integer> counts = new TreeMap<>();
+        List<Unit> used = new ArrayList<>();
+        long before = 0;
+        for (Vehicle vehicle : present) {
+            used.addAll(units(List.of(vehicle)));
+            long after = rules.evaluate(requirements, used).stream()
+                    .mapToLong(s -> Math.min(s.present(), s.required())).sum();
+            if (after > before) {
+                counts.merge(vehicle.userId(), 1, Integer::sum);
+                before = after;
+            } else {
+                used.remove(used.size() - 1);
+            }
+        }
+        return split(mission.credits(), mission.major() ? 0 : settings.getDouble("alliance.ownerShare"),
+                mission.userId(), counts);
+    }
+
+    /** Rundungsreste gehen an den Besitzer, bei Großlagen ({@code fixed} 0) an den ersten Beteiligten. */
+    static Map<Long, Long> split(long credits, double fixed, long owner, Map<Long, Integer> counts) {
+        Map<Long, Long> result = new TreeMap<>();
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        long pool = Math.round(credits * (1 - fixed));
+        counts.forEach((userId, count) -> result.put(userId, pool * count / total));
+        long rest = credits - result.values().stream().mapToLong(Long::longValue).sum();
+        long receiver = fixed > 0 || counts.isEmpty() ? owner : counts.keySet().iterator().next();
+        result.merge(receiver, rest, Long::sum);
+        return result;
     }
 
     /** @return neuer Prüfzeitpunkt, falls noch Fahrzeuge zugeordnet sind */
@@ -338,8 +416,16 @@ public class MissionService {
             return now.plus(Duration.ofHours(1));
         }
         missions.close(missionId, State.EXPIRED, now);
-        events.publishEvent(new MissionFinished(mission.userId(), missionId, false, 0));
+        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), missionId, false, Map.of()));
         return null;
+    }
+
+    /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */
+    void abort(Mission mission, Instant now) {
+        care.dismissAll(mission.id());
+        release(mission.id(), now, v -> true);
+        missions.close(mission.id(), State.EXPIRED, now);
+        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.id(), false, Map.of()));
     }
 
     /** Fahrzeiten aller freien und in anderen Einsätzen gebundenen eigenen Fahrzeuge, schnellstes zuerst. */
@@ -368,8 +454,9 @@ public class MissionService {
         return missions.find(missionId).filter(m -> m.state() == State.OPEN).map(this::toView);
     }
 
-    public List<MissionView> openOfUser(long userId) {
-        return missions.openOfUser(userId).stream().map(this::toView).toList();
+    /** Eigene Einsätze und die des Verbunds. */
+    public List<MissionView> openVisibleTo(long userId) {
+        return missions.openVisibleTo(userId).stream().map(this::toView).toList();
     }
 
     private MissionView toView(Mission m) {
@@ -390,7 +477,8 @@ public class MissionService {
                 m.workRemainingMs(), m.workEndsAt(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
                 personnel, status(requirements, needs, onSite, transported),
                 status(requirements, needs, assigned, transported),
-                rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()));
+                rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
+                m.ownerName(), m.allianceId(), m.major(), assigned.stream().map(Vehicle::id).toList());
     }
 
     private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,
@@ -409,8 +497,10 @@ public class MissionService {
         return list.stream().map(v -> new Unit(catalog.vehicleType(v.typeId()), v.crew(), v.trainings())).toList();
     }
 
-    private static Mission requireOpen(Optional<Mission> mission, long userId) {
-        Mission m = mission.filter(x -> x.userId() == userId)
+    /** Zugriff haben der Besitzer und bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds. */
+    private Mission requireOpen(Optional<Mission> mission, long userId) {
+        Mission m = mission.filter(x -> x.userId() == userId && !x.major() || x.allianceId() != null
+                        && memberships.of(userId).filter(a -> a.allianceId() == x.allianceId()).isPresent())
                 .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
         if (m.state() != State.OPEN) {
             throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");

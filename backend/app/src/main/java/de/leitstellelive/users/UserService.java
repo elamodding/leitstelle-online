@@ -36,8 +36,9 @@ public class UserService {
      *
      * @param maxDistanceKm    größte Fahrstrecke freier Fahrzeuge im Einsatzfenster
      * @param maxAirDistanceKm dasselbe für Luftfahrzeuge, 0 = unbegrenzt
+     * @param allianceRadio    Verbundsfunk: Meldungen der anderen Mitglieder mithören
      */
-    public record Settings(Integer maxDistanceKm, Integer maxAirDistanceKm) {
+    public record Settings(Integer maxDistanceKm, Integer maxAirDistanceKm, Boolean allianceRadio) {
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, 300, 400);
         private static final Set<Integer> AIR_DISTANCES = Set.of(0, 50, 100, 200, 500, 1000);
 
@@ -46,6 +47,7 @@ public class UserService {
             maxDistanceKm = maxDistanceKm != null && DISTANCES.contains(maxDistanceKm) ? maxDistanceKm : 50;
             maxAirDistanceKm = maxAirDistanceKm != null && AIR_DISTANCES.contains(maxAirDistanceKm)
                     ? maxAirDistanceKm : 0;
+            allianceRadio = allianceRadio == null || allianceRadio;
         }
     }
 

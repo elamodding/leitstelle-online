@@ -38,6 +38,11 @@ public class VehicleRepository {
             return route == null || departAt == null ? new LatLon(lat, lon) : route.positionAt(departAt, now);
         }
 
+        /** Letzter fester Standort. */
+        public LatLon position() {
+            return new LatLon(lat, lon);
+        }
+
         /** An der Einsatzstelle, auch mit Sprechwunsch. */
         public boolean atScene() {
             return missionId != null && (status == 4 || status == 5);
@@ -94,6 +99,26 @@ public class VehicleRepository {
 
     public List<Vehicle> ofUser(long userId) {
         return db.sql(SELECT + "WHERE user_id = :user ORDER BY id").param("user", userId).query(this::map).list();
+    }
+
+    public List<Vehicle> ofAlliance(long allianceId) {
+        return db.sql(SELECT + "WHERE user_id IN (SELECT user_id FROM alliance_members WHERE alliance_id = :id) "
+                + "ORDER BY id").param("id", allianceId).query(this::map).list();
+    }
+
+    /** Fahrzeuge anderer Mitglieder, die gerade in Einsätzen des Verbunds sind. */
+    public List<Vehicle> ofComrades(long userId) {
+        return db.sql(SELECT + "WHERE user_id <> :user AND current_mission_id IN (SELECT m.id FROM missions m "
+                        + "JOIN alliance_members a ON a.alliance_id = m.alliance_id "
+                        + "WHERE a.user_id = :user AND m.state = 'OPEN') ORDER BY id")
+                .param("user", userId).query(this::map).list();
+    }
+
+    /** Mitglieder des Verbunds, für den dieser Einsatz freigegeben ist, ohne den Besitzer des Fahrzeugs. */
+    public List<Long> comradesAt(long missionId, long ownerId) {
+        return db.sql("SELECT a.user_id FROM missions m JOIN alliance_members a ON a.alliance_id = m.alliance_id "
+                        + "WHERE m.id = :mission AND a.user_id <> :owner")
+                .param("mission", missionId).param("owner", ownerId).query(Long.class).list();
     }
 
     public List<Vehicle> ofMission(long missionId) {

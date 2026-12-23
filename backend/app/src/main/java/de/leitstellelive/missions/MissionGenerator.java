@@ -106,8 +106,8 @@ public class MissionGenerator implements JobHandler {
                 .query((rs, i) -> new Player(rs.getInt(1), Sql.instant(rs, "last_seen"))).optional().orElse(null);
         Instant activeSince = Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes"));
         // Krankenhäuser ohne Stellplätze erhöhen weder die Zahl der Einsätze noch ziehen sie welche an.
-        List<Building> all = buildings.ofUser(userId);
-        List<Building> own = all.stream().filter(b -> b.slots() > 0).toList();
+        List<Building> all = buildings.usableBy(userId);
+        List<Building> own = all.stream().filter(b -> b.userId() == userId && b.slots() > 0).toList();
         if (player == null || player.speed == 0 || player.lastSeen.isBefore(activeSince) || own.isEmpty()) {
             return null;
         }
@@ -122,7 +122,7 @@ public class MissionGenerator implements JobHandler {
     }
 
     /**
-     * @param all alle Gebäude, sie schalten Vorlagen frei (Krankentransporte brauchen ein Krankenhaus)
+     * @param all alle nutzbaren Gebäude samt denen des Verbunds, sie schalten Vorlagen frei (Krankentransporte brauchen ein Krankenhaus)
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
      */
     private void generate(long userId, List<Building> all, List<Building> own) {

@@ -1,5 +1,8 @@
 package de.leitstellelive.core;
 
+import java.util.Map;
+import java.util.Set;
+
 /**
  * Ereignisse des internen Event-Busses (Spring {@code ApplicationEventPublisher}).
  *
@@ -28,6 +31,9 @@ public final class GameEvents {
     public record BuildingChanged(long userId, long buildingId) {
     }
 
+    public record AllianceBuildingChanged(long allianceId, long buildingId) {
+    }
+
     /** Neues Gebäude, noch in derselben Transaktion. */
     public record BuildingBuilt(long userId, long buildingId) {
     }
@@ -51,8 +57,49 @@ public final class GameEvents {
     public record MissionUpdated(long userId, long missionId) {
     }
 
-    /** Einsatz beendet. {@code success=false} bedeutet: ohne Bearbeitung abgelaufen. */
-    public record MissionFinished(long userId, long missionId, boolean success, long credits) {
+    /** {@code userId} hat den Einsatz für seinen Verbund freigegeben. */
+    public record MissionShared(long userId, long missionId) {
+    }
+
+    /** Der Einsatz ist für den Verbund nicht mehr sichtbar, weil sein Besitzer ausgetreten ist. */
+    public record MissionWithdrawn(long allianceId, long missionId) {
+    }
+
+    /**
+     * Einsatz beendet. {@code success=false} bedeutet: ohne Bearbeitung abgelaufen oder abgebrochen.
+     *
+     * @param allianceId Verbund bei freigegebenen Einsätzen und Großlagen, sonst {@code null}
+     * @param credits    Anteil je beteiligtem Spieler, vor Abzug der Verbundsabgabe
+     */
+    public record MissionFinished(long userId, Long allianceId, long missionId, boolean success,
+                                  Map<Long, Long> credits) {
+    }
+
+    /** Stammdaten, Mitglieder oder Bewerbungen eines Verbunds haben sich geändert. */
+    public record AllianceChanged(long allianceId) {
+    }
+
+    public record TreasuryChanged(long allianceId) {
+    }
+
+    /** Der Spieler ist einem Verbund beigetreten oder gehört keinem mehr an. */
+    public record MembershipChanged(long userId) {
+    }
+
+    /** Eigene Bewerbungen oder Einladungen des Spielers haben sich geändert. */
+    public record AllianceRequestsChanged(long userId) {
+    }
+
+    /**
+     * Mitglieder sind gerade ausgeschieden, noch in derselben Transaktion.
+     *
+     * @param dissolved der ganze Verbund wird aufgelöst
+     */
+    public record AllianceMembersRemoved(long allianceId, Set<Long> userIds, boolean dissolved) {
+    }
+
+    /** Neue oder gelöschte Chatnachricht. */
+    public record ChatMessageChanged(long messageId) {
     }
 
     public record RadioMessageCreated(long userId, long messageId) {

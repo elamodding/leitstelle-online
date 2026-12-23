@@ -1,11 +1,11 @@
 package de.leitstellelive.staff;
 
+import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Training;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
@@ -31,13 +31,15 @@ public class CourseService implements JobHandler {
 
     static final String FINISH_JOB = "course.finish";
 
-    private record Course(long id, long userId, long buildingId, long trainingId, Instant endsAt) {
+    /** @param buildingId fehlt, wenn die Schule mit ihrem Verbund aufgelöst wurde */
+    private record Course(long id, long userId, Long buildingId, long trainingId, Instant endsAt) {
     }
 
     private final JdbcClient db;
     private final PersonnelRepository personnel;
     private final PersonnelService staff;
     private final BuildingService buildings;
+    private final Memberships memberships;
     private final Catalog catalog;
     private final EconomyService economy;
     private final GameSettings settings;
@@ -45,13 +47,14 @@ public class CourseService implements JobHandler {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    CourseService(JdbcClient db, PersonnelRepository personnel, PersonnelService staff, BuildingService buildings,
+    CourseService(JdbcClient db, PersonnelRepository personnel, PersonnelService staff, BuildingService buildings, Memberships memberships,
                   Catalog catalog, EconomyService economy, GameSettings settings, JobService jobs,
                   ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.personnel = personnel;
         this.staff = staff;
         this.buildings = buildings;
+        this.memberships = memberships;
         this.catalog = catalog;
         this.economy = economy;
         this.settings = settings;
@@ -64,15 +67,16 @@ public class CourseService implements JobHandler {
     public Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds) {
         Training training = catalog.trainings().stream().filter(t -> t.key().equals(trainingKey)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
+        memberships.hold(userId);
         Set<Long> locks = new TreeSet<>();
         personnel.findAll(memberIds).stream().filter(m -> m.userId() == userId)
                 .forEach(m -> locks.add(m.buildingId()));
         Set<Long> stations = new TreeSet<>(locks);
-        locks.add(buildings.find(schoolId).filter(b -> b.userId() == userId)
+        locks.add(buildings.usableBy(userId).stream().filter(b -> b.id() == schoolId).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Schule nicht gefunden.")).id());
         locks.forEach(buildings::lock);
 
-        Building school = buildings.find(schoolId).orElseThrow();
+        Building school = buildings.find(schoolId).orElseThrow(() -> ApiException.notFound("Schule nicht gefunden."));
         if (!training.school().equals(catalog.buildingType(school.typeId()).key())) {
             throw ApiException.badRequest("Diesen Lehrgang gibt es hier nicht.");
         }
@@ -105,11 +109,15 @@ public class CourseService implements JobHandler {
         jobs.schedule(FINISH_JOB, id, endsAt);
         // Vor der Buchung, siehe PersonnelService.hire.
         stations.add(schoolId);
-        stations.forEach(b -> events.publishEvent(new BuildingChanged(userId, b)));
+        stations.forEach(this::buildingChanged);
         economy.book(userId, -training.cost() * members.size(),
                 "Lehrgang: " + training.name() + ", Teilnehmer: " + members.size(), "building", schoolId);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(schoolId).orElseThrow();
+    }
+
+    private void buildingChanged(long buildingId) {
+        buildings.find(buildingId).ifPresent(buildings::changed);
     }
 
     private String org(Member member) {
@@ -131,7 +139,7 @@ public class CourseService implements JobHandler {
         // Teilnehmer eines Lehrgangs wechseln die Wache nicht, die Liste gilt also auch nach dem Sperren.
         Set<Long> locks = new TreeSet<>();
         personnel.ofCourse(courseId).forEach(m -> locks.add(m.buildingId()));
-        find(courseId).ifPresent(c -> locks.add(c.buildingId()));
+        find(courseId).map(Course::buildingId).ifPresent(locks::add);
         locks.forEach(buildings::lock);
         Course course = find(courseId).orElse(null);
         if (course == null || course.endsAt().isAfter(Sql.now())) {
@@ -142,13 +150,13 @@ public class CourseService implements JobHandler {
         personnel.graduate(courseId, training.key());
         db.sql("DELETE FROM courses WHERE id = :id").param("id", courseId).update();
         members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(staff::refresh);
-        locks.forEach(b -> events.publishEvent(new BuildingChanged(course.userId(), b)));
+        locks.forEach(this::buildingChanged);
         events.publishEvent(new CourseFinished(course.userId(), courseId, training.name(), members.size()));
     }
 
     private Optional<Course> find(long id) {
         return db.sql("SELECT id, user_id, building_id, training_id, ends_at FROM courses WHERE id = :id")
-                .param("id", id).query((rs, i) -> new Course(rs.getLong(1), rs.getLong(2), rs.getLong(3),
-                        rs.getLong(4), Sql.instant(rs, "ends_at"))).optional();
+                .param("id", id).query((rs, i) -> new Course(rs.getLong(1), rs.getLong(2),
+                        Sql.nullableLong(rs, "building_id"), rs.getLong(4), Sql.instant(rs, "ends_at"))).optional();
     }
 }
