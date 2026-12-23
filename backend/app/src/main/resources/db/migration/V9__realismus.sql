@@ -17,13 +17,15 @@ ALTER TABLE vehicles ALTER COLUMN bought_at SET DEFAULT now();
 ALTER TABLE mission_vehicles ADD COLUMN released_at timestamptz;
 
 -- Die erste Ankunft wurde bisher nicht gespeichert. Näherung aus den geplanten Ankunftszeiten: Vor Beginn der
--- Arbeit war sicher schon jemand da. Zurückgerufene Fahrzeuge können die Zeit etwas zu günstig erscheinen lassen.
+-- Arbeit war sicher schon jemand da, ebenso, wenn jetzt ein Fahrzeug vor Ort ist. Zurückgerufene Fahrzeuge können die Zeit etwas zu günstig erscheinen lassen.
 UPDATE missions m SET first_arrival_at = a.at
 FROM (SELECT mv.mission_id, min(mv.arrive_at) AS at
       FROM mission_vehicles mv JOIN missions x ON x.id = mv.mission_id
-      WHERE x.started_at IS NOT NULL AND mv.arrive_at <= x.started_at
+      WHERE mv.arrive_at <= x.started_at OR mv.state = 'ON_SITE'
       GROUP BY mv.mission_id) a
 WHERE a.mission_id = m.id;
 
 CREATE INDEX missions_user_created_ix ON missions (user_id, created_at);
+CREATE INDEX missions_user_finished_ix ON missions (user_id, finished_at);
+CREATE INDEX transactions_user_created_ix ON transactions (user_id, created_at);
 CREATE INDEX missions_done_ix ON missions (finished_at, user_id) WHERE state = 'DONE';

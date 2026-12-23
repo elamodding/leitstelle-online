@@ -112,13 +112,13 @@ public class EmergencyCalls {
               Escalation escalation, LongUnaryOperator reward) {
         CallScript script = template.call();
         long injured = persons.ofMission(missionId).stream().filter(p -> p.kind() == Kind.PATIENT).count();
-        String nobody = settings.text("texts.call.nobody");
         Map<Question, String> answers = new EnumMap<>(Question.class);
         answers.put(Question.LOCATION, settings.text("texts.call.location", "ort", address));
         answers.put(Question.WHAT, script.what());
         answers.put(Question.COUNT, injured == 0 ? script.count() : script.count() + " "
                 + settings.text("texts.call.injured", "anzahl", injured == 1 ? "eine Person" : injured + " Personen"));
-        answers.put(Question.INJURIES, injured == 0 || script.injuries() == null ? nobody : script.injuries());
+        answers.put(Question.INJURIES, injured == 0 ? settings.text("texts.call.nobody")
+                : script.injuries() == null ? settings.text("texts.call.unknown") : script.injuries());
         answers.put(Question.CALLER, script.caller());
         missions.setCall(missionId, CallState.RINGING, new Call(template.key(), script.opening(), answers, List.of(),
                 options.stream().map(t -> new Option(t.key(), t.keyword(), t.org(),

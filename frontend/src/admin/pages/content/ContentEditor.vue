@@ -48,6 +48,11 @@ function replace(next: ContentData) {
   revision.value++
 }
 
+/** Stände von vor 0.8.0 kennen noch kein Meldebild, dann bleibt das jetzige. */
+function loadVersion(old: ContentData) {
+  replace(props.kind === 'mission-templates' && !('call' in old) && 'call' in data.value ? { ...old, call: data.value.call } as ContentData : old)
+}
+
 watch(() => props.item, (item) => {
   if (!item) return
   active.value = item.active
@@ -145,7 +150,7 @@ onBeforeUnmount(() => {
     <MissionPreview :mission="mission" />
     <MissionTest :mission="mission" />
   </div>
-  <VersionList v-if="item" :kind="kind" :entry="item.key" :revision="versionsRevision" :dirty="dirty" @load="replace" />
+  <VersionList v-if="item" :kind="kind" :entry="item.key" :revision="versionsRevision" :dirty="dirty" @load="loadVersion" />
 </template>
 
 <style scoped>

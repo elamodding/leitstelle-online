@@ -4,6 +4,9 @@ import type { Coverage } from './types'
 /** Von schnell (dunkel) nach langsam (hell), ein Farbton. */
 export const COVERAGE_COLORS = ['#08306b', '#1f62ad', '#3f93d6', '#86c2f0'] as const
 
+/** Längere Fahrzeiten berechnet der Server nicht. */
+export const MAX_COVERAGE_MINUTES = 20
+
 /** Farbstufe einer Fahrzeit: vier gleich lange Abschnitte bis zur gewählten Grenze. */
 export const bandOf = (seconds: number, minutes: number) =>
   Math.min(COVERAGE_COLORS.length - 1, Math.floor((seconds / (minutes * 60)) * COVERAGE_COLORS.length))

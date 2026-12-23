@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { bandLabels } from '@/lib/coverage'
+import { bandLabels, MAX_COVERAGE_MINUTES } from '@/lib/coverage'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { Org } from '@/lib/types'
 
@@ -12,7 +12,7 @@ const org = defineModel<Org | ''>('org', { required: true })
 <template>
   <section class="coverage" aria-label="Gebietsabdeckung">
     <div class="row">
-      <label>Erreichbar in <select v-model.number="minutes" class="input"><option v-for="m in 20" :key="m" :value="m">{{ m }} min</option></select></label>
+      <label>Erreichbar in <select v-model.number="minutes" class="input"><option v-for="m in MAX_COVERAGE_MINUTES" :key="m" :value="m">{{ m }} min</option></select></label>
       <label>mit <select v-model="org" class="input"><option value="">allen Fahrzeugen</option><option v-for="(name, key) in ORG_NAMES" :key="key" :value="key">{{ name }}</option></select></label>
     </div>
     <ul>

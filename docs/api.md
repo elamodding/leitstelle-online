@@ -1105,7 +1105,7 @@ Anfrage für `POST /deployments`:
 | `count`, `bonus` | 1 bis 200 Einsätze je Empfänger; Zuschlag in Credits, 0 bis 10.000.000 |
 | `special` | `ADMIN` oder `EVENT` |
 | `notice` | Banner, höchstens 200 Zeichen, optional |
-| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE` |
+| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
 | `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
 | `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
 
@@ -1401,7 +1401,7 @@ Recht `CONTENT`.
 | `texts.radio.reinforcement` | 150 | `{kräfte}` | nein |
 | `texts.call.location` | 200 | `{ort}` | nein |
 | `texts.call.injured` | 200 | `{anzahl}` | nein |
-| `texts.call.nobody` | 200 | | nein |
+| `texts.call.nobody`, `texts.call.unknown` | 200 | | nein |
 | `texts.firstNames`, `texts.lastNames` | 30 | | nein |
 
 - Funkrufnamen: je Organisation genau ein Muster mit höchstens 80 Zeichen und dem Platzhalter `{nr}`; weitere:

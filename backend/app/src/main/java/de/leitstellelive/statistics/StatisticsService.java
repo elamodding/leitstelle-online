@@ -10,8 +10,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Auswertungen für den Spieler. Die Hilfsfrist läuft in Echtzeit vom Eingang des Einsatzes bis zur Ankunft des ersten
@@ -44,7 +45,7 @@ public class StatisticsService {
 
     /**
      * @param days     Zeitraum bis jetzt
-     * @param finished erfolgreich beendete eigene Einsätze
+     * @param finished im Zeitraum erfolgreich beendete eigene Einsätze, wie in der Rangliste
      * @param credits  Einnahmen aus Einsätzen und Transporten
      * @param own      eigener Platz, {@code null} ohne beendeten Einsatz
      */
@@ -70,25 +71,35 @@ public class StatisticsService {
 
     private final JdbcClient db;
     private final GameSettings settings;
+    private final TransactionTemplate tx;
     private final Map<Integer, Ranking> rankings = new ConcurrentHashMap<>();
 
-    StatisticsService(JdbcClient db, GameSettings settings) {
+    StatisticsService(JdbcClient db, GameSettings settings, PlatformTransactionManager transactions) {
         this.db = db;
         this.settings = settings;
+        this.tx = new TransactionTemplate(transactions);
+        this.tx.setReadOnly(true);
+        this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Statistics of(long userId, int days) {
         Instant now = Sql.now();
+        // Vor der Transaktion, damit Wartende keine Datenbankverbindung belegen.
+        List<Rank> ranking = ranking(days, now);
+        return tx.execute(status -> own(userId, days, now, ranking));
+    }
+
+    private Statistics own(long userId, int days, Instant now, List<Rank> ranking) {
         Map<String, Object> params = Map.of("user", userId, "since", Sql.ts(now.minus(Duration.ofDays(days))),
                 "now", Sql.ts(now), "limit", (int) settings.getLong("stats.responseMinutes"));
         long[] counts = db.sql("SELECT count(*) FILTER (WHERE m.state = 'DONE'), "
-                        + "count(*) FILTER (WHERE m.state = 'EXPIRED') FROM missions m WHERE " + OWN)
+                        + "count(*) FILTER (WHERE m.state = 'EXPIRED') FROM missions m "
+                        + "WHERE m.user_id = :user AND m.finished_at >= :since AND NOT m.major "
+                        + "AND m.special IS DISTINCT FROM 'TEST'")
                 .params(params).query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
         long credits = db.sql("SELECT coalesce(sum(amount), 0) FROM transactions WHERE user_id = :user "
                         + "AND created_at >= :since AND amount > 0 AND ref_type IN ('mission', 'person')")
                 .params(params).query(Long.class).single();
-        List<Rank> ranking = ranking(days, now);
         return new Statistics(days, counts[0], counts[1], credits, response(params), perDay(params), calls(params),
                 utilization(params), ranking.stream().limit(TOP).toList(),
                 ranking.stream().filter(r -> r.userId == userId).findFirst().orElse(null));

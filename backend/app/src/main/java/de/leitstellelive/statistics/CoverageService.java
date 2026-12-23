@@ -52,6 +52,6 @@ class CoverageService {
                 .map(e -> new Source(own.get(e.getKey()).position().lat(), own.get(e.getKey()).position().lon(),
                         speed * e.getValue()))
                 .sorted(Comparator.comparingDouble(Source::lat).thenComparingDouble(Source::lon)).toList();
-        return routing.coverage(sources, 60 * minutes);
+        return routing.coverage(userId, sources, 60 * minutes);
     }
 }

@@ -3,14 +3,12 @@ package de.leitstellelive.routing;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.Json;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,7 +51,7 @@ public class RoutingClient {
     private static final Logger log = LoggerFactory.getLogger(RoutingClient.class);
     /** Kurz, weil Einsatzorte fast immer einmalig sind und jede Route mehrere Kilobyte belegt. */
     private static final Duration CACHE_TTL = Duration.ofHours(1);
-    private static final Duration COVERAGE_TTL = Duration.ofMinutes(10);
+    private static final Duration COVERAGE_TTL = Duration.ofMinutes(2);
 
     private final RestClient http;
     private final StringRedisTemplate redis;
@@ -93,21 +91,25 @@ public class RoutingClient {
                 .map(Arrays::asList).orElseThrow(RoutingClient::unavailable);
     }
 
-    /** Bereiche, die von mindestens einem Standort in der Zeit erreichbar sind. */
-    public Coverage coverage(List<Source> sources, int seconds) {
+    /**
+     * Bereiche, die von mindestens einem Standort in der Zeit erreichbar sind.
+     *
+     * @param userId nur sein letztes Ergebnis bleibt im Cache, denn es kann ein Megabyte groß sein
+     */
+    public Coverage coverage(long userId, List<Source> sources, int seconds) {
         if (sources.isEmpty()) {
             return new Coverage(0, new int[0]);
         }
         Map<String, Object> request = Map.of("sources", sources, "seconds", seconds);
-        String key = "leitstelle:coverage:" + UUID.nameUUIDFromBytes(json.write(sources)
-                .getBytes(StandardCharsets.UTF_8)) + ":" + seconds;
+        String key = "leitstelle:coverage:" + userId;
+        String input = seconds + json.write(sources) + "\n";
         String cached = cacheGet(key);
-        if (cached != null) {
-            return json.read(cached, Coverage.class);
+        if (cached != null && cached.startsWith(input)) {
+            return json.read(cached.substring(input.length()), Coverage.class);
         }
         Coverage coverage = call(() -> http.post().uri("/coverage").contentType(MediaType.APPLICATION_JSON)
                 .body(request).retrieve().body(Coverage.class)).orElseThrow(RoutingClient::unavailable);
-        cachePut(key, json.write(coverage), COVERAGE_TTL);
+        cachePut(key, input + json.write(coverage), COVERAGE_TTL);
         return coverage;
     }
 

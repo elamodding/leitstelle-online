@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, wa
 import germanyUrl from '@seed/geo/germany.geojson?url'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { bandOf, cornerOf, COVERAGE_COLORS, TILE, tilesOf } from '@/lib/coverage'
+import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { buildingIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
@@ -19,7 +19,7 @@ const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
 const layerMenu = ref(false)
 const visible = reactive({ buildings: true, hospitals: true, missions: true, alliance: true, vehicles: true })
-const coverage = reactive({ shown: false, minutes: game.limits.responseMinutes, org: '' as Org | '', loading: false, empty: false, failed: false })
+const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map

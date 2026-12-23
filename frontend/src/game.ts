@@ -344,7 +344,7 @@ export const useGame = defineStore('game', () => {
     switch (event.type) {
       case 'mission.created':
         if (!finished.has(event.data.id) && putNewer(missions, event.data)) {
-          if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${event.data.keyword}, ${event.data.address}`)
+          if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
           else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
           if (sound.value) playAlert()
         }

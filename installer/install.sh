@@ -455,7 +455,10 @@ download_osm() {
 clear_route_cache() {
   local -x REDISCLI_AUTH
   REDISCLI_AUTH=$(env_value REDIS_PASSWORD)
-  redis-cli -h 127.0.0.1 --scan --pattern 'leitstelle:route:*' | xargs -r redis-cli -h 127.0.0.1 unlink >/dev/null
+  local pattern
+  for pattern in 'leitstelle:route:*' 'leitstelle:coverage:*'; do
+    redis-cli -h 127.0.0.1 --scan --pattern "$pattern" | xargs -r redis-cli -h 127.0.0.1 unlink >/dev/null
+  done
 }
 
 restore_routing() {

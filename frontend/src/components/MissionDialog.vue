@@ -216,7 +216,7 @@ function onKey(event: KeyboardEvent) {
 }
 
 /** Ein gesperrter oder verschwundener Knopf verliert den Fokus, dann kämen Tastenkürzel nicht mehr an. */
-watch([busy, () => props.id], async () => {
+watch([busy, () => props.id, () => mission.value?.call?.state], async () => {
   await nextTick()
   if (document.activeElement === document.body) dialog.value?.focus()
 })

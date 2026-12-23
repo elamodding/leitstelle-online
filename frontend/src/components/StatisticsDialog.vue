@@ -15,13 +15,16 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const days = ref<1 | 7 | 30>(7)
 const data = ref<Statistics>()
+const failed = ref(false)
 const table = ref(false)
 let request = 0
 
 async function load() {
   const current = ++request
   const result = await game.attempt(() => api.statistics(days.value))
-  if (result && current === request) data.value = result
+  if (current !== request) return
+  data.value = result
+  failed.value = !result
 }
 watch(days, load, { immediate: true })
 
@@ -99,6 +102,7 @@ const ownBelow = computed(() => {
         <p v-else class="muted">Noch hat niemand einen Einsatz abgeschlossen.</p>
       </section>
     </div>
+    <p v-else-if="failed" class="empty">Die Statistik ist gerade nicht erreichbar. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>
     <p v-else class="empty">Wird geladen …</p>
   </BaseDialog>
 </template>

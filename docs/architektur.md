@@ -178,7 +178,7 @@ Fahrzeugs. Daraus berechnet `statistics/StatisticsService` alles bei der Abfrage
 Für die Abdeckung schickt `CoverageService` je Wache das schnellste Fahrzeug in Status 2 an `/coverage` des
 Routing-Dienstes. `CoverageMap` sucht von allen Wachen gleichzeitig über das Straßennetz (Dijkstra mit mehreren
 Startpunkten) und trägt die Fahrzeit in Rasterzellen der Zoomstufe 17 ein, bei mehr als 60.000 Zellen gröber. Das
-Ergebnis liegt zehn Minuten in Redis.
+letzte Ergebnis jedes Spielers liegt zwei Minuten in Redis.
 
 ## Tag und Nacht
 

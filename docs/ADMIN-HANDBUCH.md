@@ -133,7 +133,8 @@ Ziel: je Spieler im betroffenen Gebiet drei Einsätze „Wasser im Keller“.
 8. Kennzeichnung „Admin-Einsatz“ oder „Event“
 9. Hinweis, zum Beispiel „Unwetter über der Region, mit Wassereinsätzen ist zu rechnen“. Erscheint beim Start
    als Banner mit Ton
-10. Optional „Als Notruf“ (nur bei Vorlagen mit Meldebild): Der Spieler muss erst abfragen und einstufen
+10. Optional „Als Notruf“ (nur bei Vorlagen mit Meldebild): Der Spieler muss erst abfragen und einstufen. Wer Notrufe
+    für sich abgeschaltet hat, bekommt einen gewöhnlichen Einsatz
 11. Optional „Später starten“ mit Startzeit (höchstens 90 Tage im Voraus)
 12. „Einsatz senden“ bzw. „Einplanen“
 

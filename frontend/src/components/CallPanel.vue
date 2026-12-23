@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { QUESTIONS } from '@/lib/call'
@@ -11,6 +11,7 @@ import OrgIcon from './OrgIcon.vue'
 const props = defineProps<{ missionId: number; call: EmergencyCall }>()
 const game = useGame()
 const busy = ref(false)
+const panel = useTemplateRef<HTMLElement>('panel')
 const asked = computed(() => new Set(props.call.answers.map((a) => a.question)))
 const located = computed(() => asked.value.has('LOCATION'))
 
@@ -24,13 +25,16 @@ async function run(action: () => Promise<unknown>) {
   busy.value = true
   await game.attempt(action)
   busy.value = false
+  // Der gedrückte Knopf ist jetzt gesperrt und hat den Fokus verloren.
+  await nextTick()
+  if (document.activeElement === document.body) panel.value?.querySelector<HTMLElement>('button:enabled')?.focus()
 }
 const ask = (question: CallQuestion) => run(() => api.askCaller(props.missionId, question))
 const classify = (key: string) => run(() => api.classifyCall(props.missionId, key))
 </script>
 
 <template>
-  <div class="call">
+  <div ref="panel" class="call">
     <section>
       <h3>Gespräch</h3>
       <CallTranscript :call="call" />

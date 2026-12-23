@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -101,9 +102,9 @@ class StatisticsTest extends AllianceFixtures {
     void coverageUsesOnlyStationsWithReadyVehicles() {
         AtomicReference<List<Source>> asked = new AtomicReference<>();
         doAnswer(i -> {
-            asked.set(i.getArgument(0));
+            asked.set(i.getArgument(1));
             return new Coverage(17, new int[] {1, 2, 30});
-        }).when(routing).coverage(anyList(), anyInt());
+        }).when(routing).coverage(anyLong(), anyList(), anyInt());
         Client player = rich();
         long fire = station(player);
         long first = vehicle(player, fire);

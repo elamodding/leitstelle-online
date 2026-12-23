@@ -248,4 +248,50 @@ class AdminLiveTest extends AdminFixtures {
         assertThat(dashboard.at("/system/dbMax").asInt()).isPositive();
         assertThat(dashboard.at("/system/requests").asLong()).isPositive();
     }
+
+    @Test
+    void deployedCallOffersOnlyWhatThePlayerCouldGet() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        vehicle(player, station(player));
+        Map<String, Object> request = request("PLAYER", player.id);
+        request.put("template", "b1-muellbehaelter");
+        request.put("asCall", true);
+        awaitDone(admin, deploy(admin, request), 1);
+        JsonNode mission = state(player).get("missions").get(0);
+        assertThat(mission.at("/call/state").asText()).isEqualTo("RINGING");
+        assertThat(mission.at("/call/options")).as("nur Feuerwehr").isNotEmpty()
+                .allMatch(o -> o.get("org").asText().equals("fire"));
+    }
+
+    @Test
+    void callsRespectTheSwitchesOfServerAndPlayer() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        vehicle(player, station(player));
+        Map<String, Object> request = request("PLAYER", player.id);
+        request.put("template", "b1-muellbehaelter");
+        request.put("asCall", true);
+        db.sql("UPDATE users SET settings_json = settings_json || '{\"emergencyCalls\": false}' WHERE id = :id")
+                .param("id", player.id).update();
+        awaitDone(admin, deploy(admin, request), 1);
+        assertThat(state(player).get("missions").get(0).has("call")).as("gewöhnlicher Einsatz").isFalse();
+
+        request.remove("template");
+        request.put("custom", Map.of("keyword", "Sturmschaden", "description", "Baum auf Straße", "org", "fire",
+                "durationSeconds", 60, "credits", 300,
+                "requirements", List.of(Map.of("type", "vehicle", "role", "LF", "count", 1)),
+                "call", Map.of("opening", "Hallo?", "what", "Ein Baum.", "count", "Einer.", "caller", "Ich.",
+                        "similar", List.of())));
+        assertThat(admin.post(ADMIN + "/deployments", request).status()).as("ohne Vorlage").isEqualTo(400);
+
+        request.remove("custom");
+        request.put("template", "b1-muellbehaelter");
+        settings.set("feature.emergencyCalls", false);
+        try {
+            assertThat(admin.post(ADMIN + "/deployments", request).status()).as("abgeschaltet").isEqualTo(409);
+        } finally {
+            settings.set("feature.emergencyCalls", true);
+        }
+    }
 }

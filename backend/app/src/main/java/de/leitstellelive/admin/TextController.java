@@ -66,6 +66,7 @@ public class TextController {
             new Definition("texts.call.location", "Notruf: Antwort auf „Wo?“", "{ort}", 200, false),
             new Definition("texts.call.injured", "Notruf: Zahl der Verletzten", "{anzahl}", 200, false),
             new Definition("texts.call.nobody", "Notruf: keine Verletzten", null, 200, false),
+            new Definition("texts.call.unknown", "Notruf: Verletzungen unbekannt", null, 200, false),
             new Definition("texts.radio.handedOver", "Funk: Übergabe beendet", null, 150, false),
             new Definition("texts.firstNames", "Vornamen für Personal und Patienten", null, 30, false),
             new Definition("texts.lastNames", "Nachnamen für Personal und Patienten", null, 30, false));
