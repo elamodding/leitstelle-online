@@ -1,5 +1,11 @@
 package de.leitstellelive.realtime;
 
+import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
+import org.springframework.security.core.Authentication;
+import java.util.List;
+import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.admin.Permission;
+import de.leitstellelive.admin.AdminAccess;
 import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -32,14 +38,18 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 @EnableWebSocketMessageBroker
 class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
+    static final String ADMIN_TOPIC = "/topic/admin";
     private static final Set<String> TOPICS = Set.of("/user/queue/state", "/topic/global");
 
     private final TaskScheduler scheduler;
     private final LiveSessions sessions;
+    private final AdminAccess access;
 
-    WebSocketConfig(@Lazy TaskScheduler taskScheduler, @Lazy LiveSessions sessions) {
+    WebSocketConfig(@Lazy TaskScheduler taskScheduler, @Lazy LiveSessions sessions,
+                    AdminAccess access) {
         this.scheduler = taskScheduler;
         this.sessions = sessions;
+        this.access = access;
     }
 
     /** Gemeinsamer Zeitplaner für Heartbeats, Job-Abfrage und Wartungsaufgaben. */
@@ -53,7 +63,9 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws");
+        // Übernimmt die Bestätigung des zweiten Faktors aus der Anmeldesitzung.
+        registry.addEndpoint("/ws").addInterceptors(
+                new HttpSessionHandshakeInterceptor(List.of(AdminAccess.VERIFIED_AT)));
     }
 
     @Override
@@ -91,11 +103,19 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
                 StompCommand command = accessor.getCommand();
                 if (command == StompCommand.SEND
-                        || command == StompCommand.SUBSCRIBE && !TOPICS.contains(accessor.getDestination())) {
+                        || command == StompCommand.SUBSCRIBE && !TOPICS.contains(accessor.getDestination())
+                        && !(ADMIN_TOPIC.equals(accessor.getDestination()) && isAdmin(accessor))) {
                     throw new MessagingException(message, "Nicht erlaubt");
                 }
                 return message;
             }
         });
+    }
+
+    private boolean isAdmin(StompHeaderAccessor accessor) {
+        return accessor.getUser() instanceof Authentication auth && auth.getPrincipal() instanceof SessionUser user
+                && user.role().isStaff() && accessor.getSessionAttributes() != null
+                && AdminAccess.isVerified(accessor.getSessionAttributes().get(AdminAccess.VERIFIED_AT))
+                && access.may(user.role(), Permission.LIVE_VIEW);
     }
 }

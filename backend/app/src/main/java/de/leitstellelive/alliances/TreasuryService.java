@@ -99,6 +99,15 @@ public class TreasuryService {
                 .update();
     }
 
+    /** Buchung des Teams, sie erscheint mit Begründung im Kontoauszug des Verbunds. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void bookByTeam(long allianceId, long amount, String reason) {
+        change(allianceId, amount);
+        db.sql("INSERT INTO alliance_transactions (alliance_id, amount, reason) VALUES (:alliance, :amount, :reason)")
+                .param("alliance", allianceId).param("amount", amount).param("reason", "Admin-Buchung: " + reason)
+                .update();
+    }
+
     private void collect(long allianceId, long userId, long amount) {
         if (!add(allianceId, amount)) {
             // Der Verbund wurde gerade aufgelöst.
@@ -147,10 +156,14 @@ public class TreasuryService {
 
     /** Auszug für alle Mitglieder, neueste Zeile zuerst. */
     public List<Entry> statement(long userId, long beforeId) {
+        return statementOf(memberships.require(userId).allianceId(), beforeId);
+    }
+
+    List<Entry> statementOf(long allianceId, long beforeId) {
         return db.sql("SELECT t.id, u.name, t.amount, t.reason, t.created_at FROM alliance_transactions t "
                         + "LEFT JOIN users u ON u.id = t.user_id WHERE t.alliance_id = :alliance AND t.id < :before "
                         + "ORDER BY t.id DESC LIMIT 50")
-                .param("alliance", memberships.require(userId).allianceId()).param("before", beforeId)
+                .param("alliance", allianceId).param("before", beforeId)
                 .query((rs, i) -> new Entry(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
                         Sql.instant(rs, "created_at"))).list();
     }

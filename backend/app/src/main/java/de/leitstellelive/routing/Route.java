@@ -20,6 +20,21 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         return new Route(distance, scaled[scaled.length - 1], points, scaled);
     }
 
+    /** Höchstens {@code max} Stützpunkte, Anfang und Ende bleiben. */
+    public Route thinned(int max) {
+        if (points.length <= max) {
+            return this;
+        }
+        double[][] fewer = new double[max][];
+        long[] at = new long[max];
+        for (int i = 0; i < max; i++) {
+            int source = (int) Math.round((double) i * (points.length - 1) / (max - 1));
+            fewer[i] = points[source];
+            at[i] = times[source];
+        }
+        return new Route(distance, timeMs, fewer, at);
+    }
+
     /** Position zum Zeitpunkt {@code now}, zwischen den Stützpunkten interpoliert. */
     public LatLon positionAt(Instant departAt, Instant now) {
         long elapsed = Duration.between(departAt, now).toMillis();

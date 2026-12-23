@@ -96,7 +96,7 @@ class RequirementRulesTest {
     void helpfulTypesForTrainingAreThoseThatRequireIt() {
         var requirement = json("[{\"type\":\"training\",\"key\":\"gefahrgut\",\"count\":4}]");
         VehicleType special = new VehicleType(2, "x", "x", "x", "fire", 2, 3, "1", json("{}"), 1, 0, List.of(), "x",
-                List.of(new TrainingNeed("gefahrgut", 2)));
+                List.of(new TrainingNeed("gefahrgut", 2)), true);
 
         assertThat(rules.helpfulTypes(requirement, List.of(type(1, "fire", 9, "{}"), special)))
                 .containsExactly(List.of(2L));
@@ -107,7 +107,7 @@ class RequirementRulesTest {
     }
 
     private static VehicleType type(long id, String org, int maxCrew, String capabilities) {
-        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x", List.of());
+        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x", List.of(), true);
     }
 
     @Test
@@ -117,7 +117,7 @@ class RequirementRulesTest {
     }
 
     private static Unit unit(String org, int crew, String capabilities) {
-        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x", List.of()),
+        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x", List.of(), true),
                 crew, Map.of());
     }
 

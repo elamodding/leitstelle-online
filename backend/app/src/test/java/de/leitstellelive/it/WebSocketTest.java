@@ -1,5 +1,6 @@
 package de.leitstellelive.it;
 
+import de.leitstellelive.users.Role;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -24,7 +25,7 @@ import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
-class WebSocketTest extends IntegrationTest {
+class WebSocketTest extends AdminFixtures {
 
     @Autowired
     SimpUserRegistry registry;
@@ -150,5 +151,28 @@ class WebSocketTest extends IntegrationTest {
         assertThat(validSession.isConnected()).isTrue();
         valid.send("PUT", "/api/v1/me/settings", Map.of("maxDistanceKm", 10), true);
         eventually().until(() -> messages.stream().anyMatch(m -> m.contains("me.updated")));
+    }
+
+    @Test
+    void adminTopicNeedsRoleSecondFactorAndPermission() throws Exception {
+        for (Client client : List.of(player(), staff(Role.ADMIN), admin(Role.CONTENT_EDITOR))) {
+            Errors errors = new Errors();
+            StompSession session = connect(client, errors);
+            session.subscribe("/topic/admin", frames(m -> { }));
+            eventually().until(() -> !errors.seen.isEmpty() && !session.isConnected());
+        }
+
+        Client support = admin(Role.SUPPORT);
+        List<String> messages = new CopyOnWriteArrayList<>();
+        connect(support, new Errors()).subscribe("/topic/admin", frames(messages::add));
+        eventually().until(() -> !registry.findSubscriptions(s -> s.getDestination().equals("/topic/admin")).isEmpty());
+        Client player = settled();
+        long mission = mission(player, 30, 100);
+        eventually().untilAsserted(() -> assertThat(messages).anySatisfy(text -> {
+            var message = mapper.readTree(text);
+            assertThat(message.get("type").asText()).isEqualTo("mission");
+            assertThat(message.at("/data/id").asLong()).isEqualTo(mission);
+            assertThat(message.at("/data/owner").asText()).isEqualTo(player.name);
+        }));
     }
 }

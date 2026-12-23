@@ -1,0 +1,130 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.leitstellelive.admin.TotpCodes;
+import de.leitstellelive.users.Role;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** Zugang zum Admin-Bereich: Rolle, zweiter Faktor, Rechte, Audit-Log. */
+class AdminAccessTest extends AdminFixtures {
+
+    private static final List<String> SUPPORT = List.of("DASHBOARD", "LIVE_VIEW", "PLAYERS_VIEW");
+
+    @AfterEach
+    void restoreSupport() {
+        db.sql("DELETE FROM role_permissions WHERE role = 'SUPPORT'").update();
+        SUPPORT.forEach(p -> db.sql("INSERT INTO role_permissions VALUES ('SUPPORT', :p)").param("p", p).update());
+    }
+
+    @Test
+    void playersSeeNoAdminArea() {
+        Client player = player();
+        assertThat(player.get(ADMIN + "/session").status()).isEqualTo(404);
+        assertThat(player.get(ADMIN + "/players").status()).isEqualTo(404);
+        assertThat(player.get(ADMIN + "/gibt-es-nicht").status()).isEqualTo(404);
+    }
+
+    @Test
+    void everythingNeedsTheSecondFactor() {
+        Client owner = staff(Role.OWNER);
+        assertThat(owner.get(ADMIN + "/players").status()).isEqualTo(428);
+        assertThat(owner.post(ADMIN + "/session/setup", Map.of("password", "falsch")).status()).isEqualTo(403);
+        String secret = enrol(owner);
+        ok(owner.get(ADMIN + "/players"));
+
+        // Nach einer neuen Anmeldung ist wieder ein Code nötig, der alte gilt nicht noch einmal.
+        ok(login(owner));
+        assertThat(owner.get(ADMIN + "/players").status()).isEqualTo(428);
+        assertThat(owner.post(ADMIN + "/session/setup", Map.of("password", PASSWORD)).status()).isEqualTo(409);
+        assertThat(owner.post(ADMIN + "/session/verify", Map.of("code", "000000")).status()).isEqualTo(403);
+        ok(owner.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.next(secret))));
+        assertThat(owner.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.next(secret))).status())
+                .isEqualTo(403);
+    }
+
+    @Test
+    void rolesOnlyDoWhatTheirPermissionsAllow() {
+        Client support = admin(Role.SUPPORT);
+        Client player = player();
+        ok(support.get(ADMIN + "/players/" + player.id));
+        assertThat(support.post(ADMIN + "/players/" + player.id + "/money", Map.of("currency", "CREDITS", "mode",
+                "ADD", "amount", 5, "reason", "x")).status()).isEqualTo(403);
+        assertThat(support.get(ADMIN + "/team").status()).isEqualTo(403);
+        assertThat(support.get(ADMIN + "/content/mission-templates").status()).isEqualTo(403);
+    }
+
+    @Test
+    void ownerChangesPermissionsAndRoles() {
+        Client owner = admin(Role.OWNER);
+        Client support = admin(Role.SUPPORT);
+        ok(put(owner, ADMIN + "/team/roles/SUPPORT", Map.of("permissions", List.of("DASHBOARD", "AUDIT"))));
+        // Alle Sitzungen dieser Rolle sind beendet.
+        assertThat(support.get(ADMIN + "/players").status()).isEqualTo(401);
+        assertThat(put(owner, ADMIN + "/team/roles/OWNER", Map.of("permissions", List.of())).status()).isEqualTo(400);
+
+        ok(put(owner, ADMIN + "/players/" + support.id + "/role", Map.of("role", "PLAYER")));
+        ok(login(support));
+        assertThat(support.get(ADMIN + "/session").status()).isEqualTo(404);
+        assertThat(audit(owner, "player", support.id).get(0).get("action").asText()).isEqualTo("Rolle geändert");
+        assertThat(put(owner, ADMIN + "/players/" + owner.id + "/role", Map.of("role", "PLAYER")).status())
+                .isEqualTo(409);
+
+        Client admin = admin(Role.ADMIN);
+        assertThat(put(admin, ADMIN + "/players/" + support.id + "/role", Map.of("role", "ADMIN")).status())
+                .isEqualTo(403);
+        assertThat(admin.post(ADMIN + "/players/" + owner.id + "/password", null).status()).isEqualTo(403);
+    }
+
+    @Test
+    void resettingTheSecondFactorEndsTheSessionAndAllowsANewSetup() {
+        Client owner = admin(Role.OWNER);
+        Client moderator = admin(Role.MODERATOR);
+        ok(delete(owner, ADMIN + "/players/" + moderator.id + "/second-factor"));
+        assertThat(moderator.get("/api/v1/state").status()).isEqualTo(401);
+        ok(login(moderator));
+        enrolAgain(moderator);
+        assertThat(users.resetSecondFactor(moderator.name)).isTrue();
+        assertThat(users.resetSecondFactor("gibt-es-nicht")).isFalse();
+    }
+
+    private void enrolAgain(Client client) {
+        Response setup = client.post(ADMIN + "/session/setup", Map.of("password", PASSWORD));
+        ok(setup);
+        ok(client.post(ADMIN + "/session/verify",
+                Map.of("code", TotpCodes.next(setup.body().get("secret").asText()))));
+    }
+
+    @Test
+    void bansEndTheSessionAndNameTheReason() {
+        Client moderator = admin(Role.MODERATOR);
+        Client player = player();
+        ok(put(moderator, ADMIN + "/players/" + player.id + "/account", Map.of("bannedUntil",
+                Instant.now().plusSeconds(3600).toString(), "banReason", "Beleidigung", "notes", "Notiz")));
+        assertThat(player.get("/api/v1/state").status()).isEqualTo(401);
+        Response denied = login(player);
+        assertThat(denied.status()).isEqualTo(403);
+        assertThat(denied.body().get("message").asText()).contains("Beleidigung");
+        assertThat(detail(moderator, player).get("account").get("notes").asText()).isEqualTo("Notiz");
+
+        ok(put(moderator, ADMIN + "/players/" + player.id + "/account", Map.of("notes", "")));
+        ok(login(player));
+        assertThat(detail(moderator, player).get("logins").get(0).get("kind").asText()).isEqualTo("LOGIN");
+    }
+
+    @Test
+    void mutedPlayersCannotWriteInTheChat() {
+        Client admin = admin(Role.ADMIN);
+        Client leader = settled();
+        found(leader);
+        ok(put(admin, ADMIN + "/players/" + leader.id + "/account",
+                Map.of("mutedUntil", Instant.now().plusSeconds(600).toString(), "notes", "")));
+        Response denied = say(leader, "Hallo", null);
+        assertThat(denied.status()).isEqualTo(403);
+        assertThat(denied.body().get("message").asText()).contains("stummgeschaltet");
+    }
+}

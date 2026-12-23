@@ -1,0 +1,220 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.users.Role;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** Spieler verwalten: Geld, Konto, Gebäude, Fahrzeuge, Personal, Massenaktionen. */
+class AdminPlayerTest extends AdminFixtures {
+
+    private Response money(Client admin, Client player, String currency, String mode, long amount) {
+        return admin.post(ADMIN + "/players/" + player.id + "/money",
+                Map.of("currency", currency, "mode", mode, "amount", amount, "reason", "Ausgleich"));
+    }
+
+    @Test
+    void moneyNeedsAReasonAndShowsUpInTheStatement() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        long before = credits(player);
+        ok(money(admin, player, "CREDITS", "ADD", 1000));
+        ok(money(admin, player, "CREDITS", "SUBTRACT", 400));
+        assertThat(credits(player)).isEqualTo(before + 600);
+        ok(money(admin, player, "CREDITS", "SET", 77));
+        assertThat(credits(player)).isEqualTo(77);
+        assertThat(money(admin, player, "CREDITS", "SUBTRACT", 78).status()).isEqualTo(409);
+        ok(money(admin, player, "PREMIUM", "ADD", 5));
+        assertThat(money(admin, player, "PREMIUM", "SUBTRACT", 6).status()).isEqualTo(409);
+        assertThat(admin.post(ADMIN + "/players/" + player.id + "/money", Map.of("currency", "CREDITS", "mode", "ADD",
+                "amount", 1, "reason", " ")).status()).isEqualTo(400);
+
+        JsonNode detail = detail(admin, player);
+        assertThat(detail.at("/transactions/0/reason").asText()).isEqualTo("Admin-Buchung: Ausgleich");
+        assertThat(detail.at("/account/premiumCurrency").asLong()).isEqualTo(5);
+        JsonNode entry = audit(admin, "player", player.id).get(1);
+        assertThat(entry.get("before").asLong()).isEqualTo(before + 600);
+        assertThat(entry.get("after").asLong()).isEqualTo(77);
+        assertThat(entry.get("reason").asText()).isEqualTo("Ausgleich");
+    }
+
+    @Test
+    void searchFindsNameMailNumberAndAddress() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        for (String query : List.of(player.name.toUpperCase(), player.name + "@example", "" + player.id)) {
+            Response found = admin.get(ADMIN + "/players?q=" + query);
+            assertThat(found.body()).as(query).anyMatch(p -> p.get("id").asLong() == player.id);
+        }
+        assertThat(admin.get(ADMIN + "/players?q=127.0.0.1").body()).isNotEmpty();
+        assertThat(detail(admin, player).get("related")).isNotEmpty();
+    }
+
+    @Test
+    void newPasswordWorksOnceShown() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        String password = admin.post(ADMIN + "/players/" + player.id + "/password", null).body().get("password").asText();
+        assertThat(player.get("/api/v1/state").status()).isEqualTo(401);
+        ok(player.post("/api/v1/auth/login", Map.of("login", player.name, "password", password)));
+        assertThat(audit(admin, "player", player.id).toString()).doesNotContain(password);
+
+        ok(put(admin, ADMIN + "/players/" + player.id + "/login",
+                Map.of("name", player.name + "neu", "email", player.name + "neu@example.org")));
+        assertThat(put(admin, ADMIN + "/players/" + player.id + "/login",
+                Map.of("name", admin.name, "email", "a@example.org")).status()).isEqualTo(409);
+    }
+
+    @Test
+    void messagesReachTheInbox() {
+        Client admin = admin(Role.MODERATOR);
+        Client player = player();
+        ok(admin.post(ADMIN + "/players/" + player.id + "/messages", Map.of("title", "Hallo", "text", "Willkommen")));
+        assertThat(state(player).get("inboxUnread").asInt()).isEqualTo(1);
+        JsonNode message = player.get("/api/v1/inbox").body().get(0);
+        assertThat(message.get("text").asText()).isEqualTo("Willkommen");
+        ok(player.post("/api/v1/inbox/read", null));
+        assertThat(state(player).get("inboxUnread").asInt()).isZero();
+        ok(delete(player, "/api/v1/inbox/" + message.get("id").asLong()));
+        assertThat(player.get("/api/v1/inbox").body()).isEmpty();
+    }
+
+    @Test
+    void buildingsCanBeCreatedChangedMovedAndDeleted() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        long before = credits(player);
+        Response built = admin.post(ADMIN + "/buildings", Map.of("userId", player.id, "type", "krankenhaus",
+                "name", "Klinik", "lat", BERLIN.lat(), "lon", BERLIN.lon()));
+        ok(built);
+        long hospital = built.body().get("id").asLong();
+        assertThat(credits(player)).isEqualTo(before);
+
+        String extension = catalog.buildingTypes().stream().filter(t -> t.key().equals("krankenhaus")).findFirst()
+                .orElseThrow().extensions().get(0).key();
+        ok(put(admin, ADMIN + "/buildings/" + hospital,
+                Map.of("name", "Uniklinik", "level", 3, "extensions", List.of(extension))));
+        assertThat(put(admin, ADMIN + "/buildings/" + hospital,
+                Map.of("name", "Uniklinik", "level", 3, "extensions", List.of("gibt-es-nicht"))).status()).isEqualTo(400);
+        ok(put(admin, ADMIN + "/buildings/" + hospital + "/position", Map.of("lat", SCENE.lat(), "lon", SCENE.lon())));
+        JsonNode building = detail(admin, player).at("/buildings/0");
+        assertThat(building.get("name").asText()).isEqualTo("Uniklinik");
+        assertThat(building.get("extensions").get(0).asText()).isEqualTo(extension);
+        assertThat(building.get("lat").asDouble()).isCloseTo(SCENE.lat(), org.assertj.core.data.Offset.offset(1e-6));
+
+        ok(delete(admin, ADMIN + "/buildings/" + hospital));
+        assertThat(detail(admin, player).get("buildings")).isEmpty();
+        assertThat(audit(admin, "player", player.id)).hasSize(4);
+    }
+
+    @Test
+    void vehiclesCanBeAddedMovedAndRemoved() {
+        Client admin = admin(Role.ADMIN);
+        Client player = rich();
+        long first = station(player);
+        long second = station(player, SCENE);
+        Response added = admin.post(ADMIN + "/vehicles", Map.of("buildingId", first, "type", "lf-20"));
+        ok(added);
+        long vehicle = added.body().get("id").asLong();
+        ok(put(admin, ADMIN + "/vehicles/" + vehicle + "/callsign", Map.of("callsign", "Florian Test 1")));
+        ok(put(admin, ADMIN + "/vehicles/" + vehicle + "/station", Map.of("buildingId", second)));
+        JsonNode seen = detail(admin, player).at("/vehicles/0");
+        assertThat(seen.get("callsign").asText()).isEqualTo("Florian Test 1");
+        assertThat(seen.get("buildingId").asLong()).isEqualTo(second);
+        assertThat(delete(admin, ADMIN + "/vehicles/" + vehicle).status()).as("unterwegs").isEqualTo(409);
+        ok(admin.post(ADMIN + "/vehicles/" + vehicle + "/reset", null));
+        ok(delete(admin, ADMIN + "/vehicles/" + vehicle));
+        assertThat(detail(admin, player).get("vehicles")).isEmpty();
+    }
+
+    @Test
+    void personnelGetsHiredTrainedAndCoursesFinish() {
+        Client admin = admin(Role.ADMIN);
+        Client player = rich();
+        long station = station(player);
+        int before = detail(admin, player).get("personnel").size();
+        ok(admin.post(ADMIN + "/personnel", Map.of("buildingId", station, "count", 3, "trainings",
+                List.of("zugfuehrer"))));
+        assertThat(detail(admin, player).get("personnel")).hasSize(before + 3);
+        assertThat(admin.post(ADMIN + "/personnel", Map.of("buildingId", station, "count", 3, "trainings",
+                List.of("notarzt"))).status()).isEqualTo(400);
+
+        Response taught = admin.post(ADMIN + "/players/" + player.id + "/trainings", Map.of("training", "zugfuehrer"));
+        assertThat(taught.body().get("count").asInt()).isEqualTo(before);
+        assertThat(detail(admin, player).get("personnel"))
+                .allMatch(p -> p.get("trainings").toString().contains("zugfuehrer"));
+
+        long school = building(player, "feuerwehrschule", "Schule");
+        List<Long> two = db.sql("SELECT id FROM personnel WHERE building_id = :id ORDER BY id LIMIT 2")
+                .param("id", station).query(Long.class).list();
+        ok(course(player, school, "gefahrgut", two));
+        assertThat(admin.post(ADMIN + "/players/" + player.id + "/courses/finish", null).body().get("count").asInt())
+                .isEqualTo(1);
+        assertThat(db.sql("SELECT count(*) FROM personnel WHERE id IN (:ids) AND trainings_json @> '[\"gefahrgut\"]'")
+                .param("ids", two).query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void deletingAnAccountRemovesEverythingPersonal() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> group = alliance(2);
+        Client member = group.get(1);
+        long vehicle = vehicle(member, home(member));
+        long mission = mission(member, 300, 100);
+        travelMillis = 60_000;
+        ok(member.alarm(mission, vehicle));
+        ok(money(admin, member, "CREDITS", "ADD", 1));
+        assertThat(delete(admin, ADMIN + "/players/" + group.get(0).id).status()).as("Leitung mit Mitgliedern")
+                .isEqualTo(409);
+        ok(delete(admin, ADMIN + "/players/" + member.id));
+        assertThat(admin.get(ADMIN + "/players/" + member.id).status()).isEqualTo(404);
+        assertThat(member.get("/api/v1/state").status()).isEqualTo(401);
+        assertThat(audit(admin, "player", member.id).toString()).doesNotContain(member.name);
+
+        // Als einziges Mitglied geht der Verbund mit unter.
+        long alliance = allianceOf(group.get(0));
+        ok(delete(admin, ADMIN + "/players/" + group.get(0).id));
+        assertThat(db.sql("SELECT count(*) FROM alliances WHERE id = :id").param("id", alliance).query(Long.class)
+                .single()).isZero();
+        assertThat(delete(admin, ADMIN + "/players/" + admin.id).status()).isEqualTo(409);
+    }
+
+    @Test
+    void bulkActionsReachEveryMemberOnce() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> group = alliance(2);
+        long alliance = allianceOf(group.get(0));
+        List<Long> before = group.stream().map(this::credits).toList();
+        assertThat(admin.get(ADMIN + "/bulk/count?allianceId=" + alliance).body().get("count").asInt()).isEqualTo(2);
+        ok(admin.post(ADMIN + "/bulk", Map.of("action", "CREDITS", "allianceId", alliance, "amount", 10_000,
+                "text", "Weihnachtsgeschenk")));
+        ok(admin.post(ADMIN + "/bulk", Map.of("action", "TRAINING", "allianceId", alliance, "training", "zugfuehrer",
+                "text", "Geschenk")));
+        ok(admin.post(ADMIN + "/bulk", Map.of("action", "MESSAGE", "allianceId", alliance, "title", "Hallo",
+                "text", "Frohes Fest")));
+        eventually().untilAsserted(() -> {
+            JsonNode latest = admin.get(ADMIN + "/bulk").body();
+            for (int i = 0; i < 3; i++) {
+                assertThat(latest.get(i).get("done").asInt()).isEqualTo(2);
+                assertThat(latest.get(i).has("finishedAt")).isTrue();
+            }
+        });
+        assertThat(group.stream().map(this::credits).toList())
+                .isEqualTo(before.stream().map(c -> c + 10_000).toList());
+        assertThat(state(group.get(1)).get("inboxUnread").asInt()).isEqualTo(1);
+        assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "CREDITS", "amount", -5, "text", "x")).status())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void viewingAsPlayerShowsTheirState() {
+        Client support = admin(Role.SUPPORT);
+        Client player = settled();
+        JsonNode state = support.get(ADMIN + "/players/" + player.id + "/state").body();
+        assertThat(state.at("/me/name").asText()).isEqualTo(player.name);
+        assertThat(state.get("buildings")).hasSize(1);
+    }
+}

@@ -1,0 +1,410 @@
+package de.leitstellelive.missions;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.NoticeSent;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Json;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.missions.LocationFinder.Location;
+import de.leitstellelive.routing.LatLon;
+import java.sql.Types;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Vom Team erzeugte Einsätze: für einen Spieler, einen Verbund, eine Region oder alle, sofort oder geplant. Ein Job
+ * bestimmt zum Startzeitpunkt die Empfänger, je Einsatz folgt ein eigener Job. So übersteht auch eine große Lage
+ * einen Neustart.
+ */
+@Service
+public class Deployments {
+
+    public enum Audience { PLAYER, ALLIANCE, REGION, ALL }
+
+    /** Ort: ein Punkt, zufällig in einem Vieleck oder nahe einer Wache des Empfängers. */
+    public enum Place { POINT, AREA, STATION }
+
+    /**
+     * @param audienceId Spieler oder Verbund
+     * @param region     Vieleck, in dem Empfänger eine Wache haben (nur REGION)
+     * @param area       Vieleck, in dem die Einsätze liegen (nur AREA)
+     * @param template   Schlüssel einer Vorlage, sonst gilt {@code custom}
+     * @param custom     frei definierter Einsatz im Format der Vorlagen
+     * @param count      Einsätze je Empfänger
+     * @param bonus      Sonderbelohnung in Credits je Einsatz
+     * @param special    Kennzeichnung ADMIN oder EVENT
+     * @param notice     Text des Banners mit Ton, leer für keinen
+     * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
+     */
+    public record Request(Audience audience, Long audienceId, List<LatLon> region, Place place, LatLon point,
+                          List<LatLon> area, String template, JsonNode custom, int count, long bonus, String special,
+                          String notice, boolean activeOnly, Instant at) {
+    }
+
+    /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
+    public record Overview(long id, String title, String createdBy, Instant runAt, String state, String error,
+                           JsonNode request, long items, long done, long failed) {
+    }
+
+    private record Item(long id, long deploymentId, Long userId, Long allianceId) {
+    }
+
+    private static final String START_JOB = "deployment.start";
+    private static final String ITEM_JOB = "deployment.item";
+    private static final int MAX_ITEMS = 2000;
+    private static final int AREA_ATTEMPTS = 25;
+
+    private final JdbcClient db;
+    private final Json json;
+    private final Catalog catalog;
+    private final MissionService service;
+    private final MissionRepository missions;
+    private final Memberships memberships;
+    private final BuildingService buildings;
+    private final LocationFinder locations;
+    private final GameSettings settings;
+    private final JobService jobs;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
+
+    Deployments(JdbcClient db, Json json, Catalog catalog, MissionService service, MissionRepository missions,
+                Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
+                JobService jobs, ApplicationEventPublisher events, TransactionTemplate tx) {
+        this.db = db;
+        this.json = json;
+        this.catalog = catalog;
+        this.service = service;
+        this.missions = missions;
+        this.memberships = memberships;
+        this.buildings = buildings;
+        this.locations = locations;
+        this.settings = settings;
+        this.jobs = jobs;
+        this.events = events;
+        this.tx = tx;
+    }
+
+    /** Prüft die Angaben. Fragt den Routing-Dienst und gehört deshalb vor die Transaktion. */
+    public void check(Request r) {
+        template(r);
+        if (r.audience == Audience.ALLIANCE && r.place == Place.STATION) {
+            throw ApiException.badRequest("Ein Verbundseinsatz braucht einen Ort oder ein Gebiet auf der Karte.");
+        }
+        if (r.place == Place.POINT && (r.point == null || locations.at(r.point).isEmpty())) {
+            throw ApiException.badRequest("Hier gibt es keine befahrbare Straße in der Nähe. "
+                    + "Einsätze gehen nur innerhalb Deutschlands.");
+        }
+        if (r.place == Place.AREA && !isPolygon(r.area) || r.audience == Audience.REGION && !isPolygon(r.region)) {
+            throw ApiException.badRequest("Ein Gebiet braucht mindestens drei Punkte.");
+        }
+        int recipients = recipients(r).size();
+        if (recipients == 0) {
+            throw ApiException.conflict("Diese Auswahl trifft gerade niemanden.");
+        }
+        if (recipients * r.count > MAX_ITEMS) {
+            throw ApiException.badRequest("Das wären " + recipients * r.count + " Einsätze, höchstens " + MAX_ITEMS
+                    + " gehen auf einmal.");
+        }
+    }
+
+    private static boolean isPolygon(List<LatLon> points) {
+        return points != null && points.size() >= 3;
+    }
+
+    /** Zahl der Empfänger nach heutigem Stand. */
+    public int countRecipients(Request r) {
+        return recipients(r).size();
+    }
+
+    @Transactional
+    public long create(long adminId, Request r) {
+        Instant at = r.at == null ? Sql.now() : r.at;
+        long id = db.sql("INSERT INTO deployments (created_by, title, request_json, run_at) "
+                        + "VALUES (:admin, :title, :request::jsonb, :at) RETURNING id")
+                .param("admin", adminId).param("title", template(r).keyword()).param("request", json.write(r))
+                .param("at", Sql.ts(at)).query(Long.class).single();
+        jobs.schedule(START_JOB, id, at);
+        return id;
+    }
+
+    @Transactional
+    public void cancel(long id) {
+        if (db.sql("UPDATE deployments SET state = 'CANCELLED' WHERE id = :id AND state = 'PLANNED'")
+                .param("id", id).update() == 0) {
+            throw ApiException.conflict("Nur geplante Einsätze lassen sich absagen.");
+        }
+    }
+
+    public List<Overview> latest() {
+        return db.sql("""
+                        SELECT d.*, u.name AS admin, count(i.id) AS items,
+                               count(i.id) FILTER (WHERE i.state = 'DONE') AS done,
+                               count(i.id) FILTER (WHERE i.state = 'FAILED') AS failed,
+                               coalesce(d.error, min(i.error)) AS problem
+                        FROM deployments d LEFT JOIN users u ON u.id = d.created_by
+                            LEFT JOIN deployment_items i ON i.deployment_id = d.id
+                        GROUP BY d.id, u.name ORDER BY d.state <> 'PLANNED', d.id DESC LIMIT 50""")
+                .query((rs, i) -> new Overview(rs.getLong("id"), rs.getString("title"), rs.getString("admin"),
+                        Sql.instant(rs, "run_at"), rs.getString("state"), rs.getString("problem"),
+                        json.read(rs.getString("request_json"), JsonNode.class), rs.getLong("items"),
+                        rs.getLong("done"), rs.getLong("failed"))).list();
+    }
+
+    private MissionTemplate template(Request r) {
+        if (r.template == null) {
+            if (r.custom == null) {
+                throw ApiException.badRequest("Wähle eine Vorlage oder beschreibe den Einsatz.");
+            }
+            return catalog.parseTemplate(r.custom);
+        }
+        return Stream.concat(catalog.missionTemplates().stream(), catalog.majorTemplates().stream())
+                .filter(t -> t.key().equals(r.template)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht oder sie ist nicht aktiv."));
+    }
+
+    /** Spieler, bei einem Verbund genau dessen Nummer. */
+    private List<Long> recipients(Request r) {
+        return switch (r.audience) {
+            case PLAYER -> ids("SELECT id FROM users u WHERE id = :id" + stationFilter(r), Map.of("id", target(r)));
+            case ALLIANCE -> ids("SELECT id FROM alliances WHERE id = :id", Map.of("id", target(r)));
+            case REGION -> ids("SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM buildings b "
+                    + "WHERE b.user_id = u.id AND ST_Covers(ST_GeomFromGeoJSON(:region), b.geom::geometry))"
+                    + stationFilter(r) + activeFilter(r) + " ORDER BY u.id",
+                    Map.of("region", geoJson(r.region), "since", activeSince()));
+            case ALL -> ids("SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM vehicles v WHERE v.user_id = u.id)"
+                    + stationFilter(r) + activeFilter(r) + " ORDER BY u.id", Map.of("since", activeSince()));
+        };
+    }
+
+    private static long target(Request r) {
+        if (r.audienceId == null) {
+            throw ApiException.badRequest("Wähle einen Empfänger.");
+        }
+        return r.audienceId;
+    }
+
+    private static String stationFilter(Request r) {
+        return r.place == Place.STATION ? " AND EXISTS (SELECT 1 FROM buildings s WHERE s.user_id = u.id)" : "";
+    }
+
+    private static String activeFilter(Request r) {
+        return r.activeOnly ? " AND u.last_seen >= :since" : "";
+    }
+
+    private Object activeSince() {
+        return Sql.ts(Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes")));
+    }
+
+    private List<Long> ids(String sql, Map<String, Object> params) {
+        return db.sql(sql).params(params).query(Long.class).list();
+    }
+
+    /** Geschlossenes Vieleck im GeoJSON-Format. */
+    private String geoJson(List<LatLon> points) {
+        List<double[]> ring = Stream.concat(points.stream(), Stream.of(points.get(0)))
+                .map(p -> new double[] {p.lon(), p.lat()}).toList();
+        return json.write(Map.of("type", "Polygon", "coordinates", List.of(ring), "crs",
+                Map.of("type", "name", "properties", Map.of("name", "EPSG:4326"))));
+    }
+
+    private Optional<Request> request(long id, String state) {
+        return db.sql("SELECT request_json FROM deployments WHERE id = :id AND state = :state FOR UPDATE")
+                .param("id", id).param("state", state).query(String.class).optional()
+                .map(text -> json.read(text, Request.class));
+    }
+
+    /** Nicht privat, sonst liefe der Aufruf aus dem Job am Transaktions-Proxy vorbei ins Leere. */
+    void start(long id) {
+        tx.executeWithoutResult(status -> {
+            Request r = request(id, "PLANNED").orElse(null);
+            if (r == null) {
+                return;
+            }
+            List<Long> recipients = recipients(r);
+            String error = recipients.isEmpty() ? "Zum Startzeitpunkt gab es keine Empfänger."
+                    : recipients.size() * r.count > MAX_ITEMS ? "Zu viele Empfänger: " + recipients.size() : null;
+            db.sql("UPDATE deployments SET state = :state, error = :error WHERE id = :id")
+                    .param("state", error == null ? "STARTED" : "FAILED").param("error", error, Types.VARCHAR)
+                    .param("id", id).update();
+            if (error != null) {
+                return;
+            }
+            Instant now = Sql.now();
+            boolean alliance = r.audience == Audience.ALLIANCE;
+            for (long recipient : recipients) {
+                for (int i = 0; i < r.count; i++) {
+                    long item = db.sql("INSERT INTO deployment_items (deployment_id, user_id, alliance_id) "
+                                    + "VALUES (:deployment, :user, :alliance) RETURNING id")
+                            .param("deployment", id).param("user", alliance ? null : recipient, Types.BIGINT)
+                            .param("alliance", alliance ? recipient : null, Types.BIGINT).query(Long.class).single();
+                    jobs.schedule(ITEM_JOB, item, now);
+                }
+            }
+            if (r.notice != null && !r.notice.isBlank()) {
+                (alliance ? recipients.stream().flatMap(a -> memberships.memberIds(a).stream())
+                        : recipients.stream()).forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
+            }
+        });
+    }
+
+    void createMission(long itemId) {
+        Item item = db.sql("SELECT id, deployment_id, user_id, alliance_id FROM deployment_items "
+                        + "WHERE id = :id AND state = 'PENDING'").param("id", itemId)
+                .query((rs, i) -> new Item(rs.getLong(1), rs.getLong(2), Sql.nullableLong(rs, "user_id"),
+                        Sql.nullableLong(rs, "alliance_id"))).optional().orElse(null);
+        if (item == null) {
+            return;
+        }
+        Request r = json.read(db.sql("SELECT request_json FROM deployments WHERE id = :id")
+                .param("id", item.deploymentId).query(String.class).single(), Request.class);
+        MissionTemplate template;
+        try {
+            template = template(r);
+        } catch (ApiException e) {
+            fail(item, e.getMessage());
+            return;
+        }
+        Location location = locate(r, item, template).orElse(null);
+        if (location == null) {
+            fail(item, "Es wurde kein passender Ort gefunden.");
+            return;
+        }
+        tx.executeWithoutResult(status -> {
+            // Sperrt den Eintrag, damit ein doppelt ausgeführter Job keinen zweiten Einsatz erzeugt.
+            if (db.sql("UPDATE deployment_items SET state = 'DONE' WHERE id = :id AND state = 'PENDING'")
+                    .param("id", item.id).update() == 0) {
+                return;
+            }
+            long missionId;
+            if (item.allianceId == null) {
+                missionId = service.create(item.userId, template, location.position(), location.address());
+            } else {
+                memberships.lockAlliance(item.allianceId);
+                Long leader = db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id AND rank = 'LEADER'")
+                        .param("id", item.allianceId).query(Long.class).optional().orElse(null);
+                if (leader == null) {
+                    // Der Verbund wurde gerade aufgelöst.
+                    return;
+                }
+                missionId = service.createMajor(leader, item.allianceId, template, location.position(),
+                        location.address());
+            }
+            missions.markSpecial(missionId, r.special, r.bonus);
+            db.sql("UPDATE deployment_items SET mission_id = :mission WHERE id = :id").param("mission", missionId)
+                    .param("id", item.id).update();
+        });
+    }
+
+    private void fail(Item item, String error) {
+        db.sql("UPDATE deployment_items SET state = 'FAILED', error = :error WHERE id = :id").param("error", error)
+                .param("id", item.id).update();
+    }
+
+    private Optional<Location> locate(Request r, Item item, MissionTemplate template) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return switch (r.place) {
+            case POINT -> locations.at(r.point);
+            case AREA -> Stream.generate(() -> randomPoint(r.area)).limit(AREA_ATTEMPTS)
+                    .map(locations::at).flatMap(Optional::stream).findFirst();
+            case STATION -> {
+                Map<Boolean, List<Building>> own = buildings.ofUser(item.userId).stream()
+                        .collect(Collectors.partitioningBy(b -> b.slots() > 0));
+                List<Building> stations = own.get(true).isEmpty() ? own.get(false) : own.get(true);
+                yield stations.isEmpty() ? Optional.empty()
+                        : locations.find(stations.get(random.nextInt(stations.size())).position(),
+                        settings.getDouble("missions.radiusMeters"),
+                        template.locationTypes().get(random.nextInt(template.locationTypes().size())));
+            }
+        };
+    }
+
+    /** Zufälliger Punkt im Vieleck: im umschließenden Rechteck würfeln, bis einer drin liegt. */
+    static LatLon randomPoint(List<LatLon> polygon) {
+        var lat = polygon.stream().mapToDouble(LatLon::lat).summaryStatistics();
+        var lon = polygon.stream().mapToDouble(LatLon::lon).summaryStatistics();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        LatLon point = polygon.get(0);
+        for (int i = 0; i < 200; i++) {
+            point = new LatLon(lat.getMin() + random.nextDouble() * (lat.getMax() - lat.getMin()),
+                    lon.getMin() + random.nextDouble() * (lon.getMax() - lon.getMin()));
+            if (contains(polygon, point)) {
+                return point;
+            }
+        }
+        return point;
+    }
+
+    static boolean contains(List<LatLon> polygon, LatLon p) {
+        boolean inside = false;
+        for (int i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
+            LatLon a = polygon.get(i);
+            LatLon b = polygon.get(j);
+            if (a.lat() > p.lat() != b.lat() > p.lat()
+                    && p.lon() < (b.lon() - a.lon()) * (p.lat() - a.lat()) / (b.lat() - a.lat()) + a.lon()) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    @Component
+    static class StartHandler implements JobHandler {
+
+        private final Deployments deployments;
+
+        StartHandler(Deployments deployments) {
+            this.deployments = deployments;
+        }
+
+        @Override
+        public String type() {
+            return START_JOB;
+        }
+
+        @Override
+        public Instant run(long id) {
+            deployments.start(id);
+            return null;
+        }
+    }
+
+    @Component
+    static class ItemHandler implements JobHandler {
+
+        private final Deployments deployments;
+
+        ItemHandler(Deployments deployments) {
+            this.deployments = deployments;
+        }
+
+        @Override
+        public String type() {
+            return ITEM_JOB;
+        }
+
+        @Override
+        public Instant run(long id) {
+            deployments.createMission(id);
+            return null;
+        }
+    }
+}

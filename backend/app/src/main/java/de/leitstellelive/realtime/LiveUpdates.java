@@ -1,5 +1,11 @@
 package de.leitstellelive.realtime;
 
+import de.leitstellelive.core.GameEvents.CatalogChanged;
+import de.leitstellelive.core.GameEvents.InboxChanged;
+import de.leitstellelive.core.GameEvents.MissionDeleted;
+import de.leitstellelive.core.GameEvents.NoticeSent;
+import de.leitstellelive.core.GameEvents.StateReset;
+import de.leitstellelive.users.InboxService;
 import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.alliances.Memberships;
@@ -65,10 +71,12 @@ class LiveUpdates {
     private final AllianceService alliances;
     private final TreasuryService treasury;
     private final ChatService chat;
+    private final InboxService inbox;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, UserService users, AaoService aao,
-                Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat) {
+                Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
+                InboxService inbox) {
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -80,6 +88,7 @@ class LiveUpdates {
         this.alliances = alliances;
         this.treasury = treasury;
         this.chat = chat;
+        this.inbox = inbox;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -213,6 +222,31 @@ class LiveUpdates {
     void on(MaintenanceChanged e) {
         messaging.convertAndSend("/topic/global",
                 new Envelope("maintenance", Sql.now(), Map.of("enabled", e.enabled())));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(CatalogChanged e) {
+        messaging.convertAndSend("/topic/global", new Envelope("catalog.changed", Sql.now(), Map.of()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(StateReset e) {
+        send(e.userId(), "state.reset", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MissionDeleted e) {
+        sendAll(e.userIds(), "mission.deleted", Map.of("id", e.missionId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(NoticeSent e) {
+        send(e.userId(), "admin.notice", Map.of("text", e.text()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(InboxChanged e) {
+        send(e.userId(), "inbox.updated", Map.of("unread", inbox.unread(e.userId())));
     }
 
     private void sendAll(Collection<Long> userIds, String type, Object data) {

@@ -1,5 +1,8 @@
 package de.leitstellelive.buildings;
 
+import de.leitstellelive.core.GameEvents.StateReset;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Set;
 import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
@@ -99,8 +102,17 @@ public class BuildingService {
     /** Prüft Typ und Bauplatz. Fragt den Routing-Dienst und gehört deshalb vor die Transaktion. */
     public Plan plan(String typeKey, LatLon position, boolean alliance) {
         Catalog.BuildingType type = catalog.buildingTypes().stream()
-                .filter(t -> t.key().equals(typeKey) && t.capacity().buildableBy(alliance)).findFirst()
+                .filter(t -> t.key().equals(typeKey) && t.active() && t.capacity().buildableBy(alliance)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Dieses Gebäude kannst du hier nicht bauen."));
+        return plan(type, position);
+    }
+
+    /** Neuer Bauplatz für ein vorhandenes Gebäude, wie {@link #plan(String, LatLon, boolean)} vor der Transaktion. */
+    public Plan planMove(Building building, LatLon position) {
+        return plan(catalog.buildingType(building.typeId()), position);
+    }
+
+    private Plan plan(Catalog.BuildingType type, LatLon position) {
         if (!germany.contains(position)) {
             throw ApiException.badRequest("Gebäude können nur innerhalb Deutschlands gebaut werden.");
         }
@@ -162,6 +174,91 @@ public class BuildingService {
         return extension;
     }
 
+    /** Legt ein Gebäude ohne Bezahlung an (Admin-Bereich). */
+    @Transactional
+    public Building grant(Plan plan, String name, Long userId, Long allianceId) {
+        long id = insert(plan, name, userId, allianceId);
+        if (userId != null) {
+            events.publishEvent(new BuildingBuilt(userId, id));
+        }
+        Building building = find(id).orElseThrow();
+        changed(building);
+        return building;
+    }
+
+    /**
+     * Setzt Name, Ausbaustufe und Erweiterungen ohne Bezahlung (Admin-Bereich). Vorhandene Fahrzeuge und Personen
+     * müssen danach noch Platz haben.
+     */
+    @Transactional
+    public Building configure(long id, String name, int level, Set<String> extensions) {
+        Building before = require(id);
+        List<String> known = catalog.buildingType(before.typeId()).extensions().stream()
+                .map(Catalog.Extension::key).toList();
+        if (!known.containsAll(extensions)) {
+            throw ApiException.badRequest("Diese Erweiterung gibt es hier nicht.");
+        }
+        db.sql("UPDATE buildings SET name = :name, level = :level, extensions_json = :extensions::jsonb WHERE id = :id")
+                .param("name", name.trim()).param("level", level)
+                .param("extensions", json.write(known.stream().filter(extensions::contains).toList()))
+                .param("id", id).update();
+        Building after = find(id).orElseThrow();
+        long vehicles = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id").param("id", id)
+                .query(Long.class).single();
+        if (vehicles > after.slots() && after.slots() < before.slots()
+                || after.personnel() > after.personnelCapacity()
+                && after.personnelCapacity() < before.personnelCapacity()
+                || after.occupied() > after.beds() + after.cells()) {
+            throw ApiException.conflict("Dafür sind noch zu viele Fahrzeuge oder Personen in diesem Gebäude.");
+        }
+        changed(after);
+        return after;
+    }
+
+    /** Verlegt ein Gebäude. Fahrzeuge auf der Wache ziehen mit, die anderen kehren zum neuen Ort zurück. */
+    @Transactional
+    public Building move(long id, Plan plan) {
+        require(id);
+        db.sql("UPDATE buildings SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, place = :place "
+                        + "WHERE id = :id")
+                .param("lat", plan.position.lat()).param("lon", plan.position.lon()).param("place", plan.place)
+                .param("id", id).update();
+        db.sql("UPDATE vehicles v SET geom = b.geom, version = v.version + 1 FROM buildings b "
+                        + "WHERE b.id = :id AND v.building_id = b.id AND v.status IN (2, 6)").param("id", id).update();
+        Building after = find(id).orElseThrow();
+        reset(after);
+        return after;
+    }
+
+    /** Löscht ein Gebäude samt Fahrzeugen und Personal. Niemand darf von dort oder dorthin unterwegs sein. */
+    @Transactional
+    public void delete(long id) {
+        Building building = require(id);
+        boolean busy = db.sql("SELECT status FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE")
+                .param("id", id).query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6);
+        if (busy) {
+            throw ApiException.conflict("Fahrzeuge dieses Gebäudes sind noch unterwegs. Hole sie zuerst zurück.");
+        }
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM mission_persons WHERE building_id = :id "
+                + "AND state IN ('TRANSPORT', 'HANDOVER'))").param("id", id).query(Boolean.class).single()) {
+            throw ApiException.conflict("Es sind noch Transporte dorthin unterwegs.");
+        }
+        db.sql("DELETE FROM buildings WHERE id = :id").param("id", id).update();
+        reset(building);
+    }
+
+    /** Verschwundene und verlegte Gebäude kennt der Client nur nach dem Neuladen richtig. */
+    private void reset(Building building) {
+        (building.allianceId() == null ? List.of(building.userId())
+                : db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id")
+                .param("id", building.allianceId()).query(Long.class).list())
+                .forEach(id -> events.publishEvent(new StateReset(id)));
+    }
+
+    private Building require(long id) {
+        return lock(id).orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
+    }
+
     /** Meldet eine Änderung an den Besitzer, also an einen Spieler oder an den ganzen Verbund. */
     public void changed(Building building) {
         events.publishEvent(building.allianceId() == null ? new BuildingChanged(building.userId(), building.id())
@@ -195,7 +292,7 @@ public class BuildingService {
                 .query(Long.class).single();
         List<String> stations = ofUser(userId).stream().filter(b -> b.slots() > 0)
                 .map(b -> catalog.buildingType(b.typeId()).key()).toList();
-        if (catalog.vehicleTypes().stream().noneMatch(v -> v.isBasic() && v.cost() <= credits
+        if (catalog.vehicleTypes().stream().noneMatch(v -> v.active() && v.isBasic() && v.cost() <= credits
                 && v.allowedBuildings().stream().anyMatch(stations::contains))) {
             throw ApiException.conflict("Dann könntest du dir kein erstes Fahrzeug mehr leisten. Baue zuerst eine "
                     + "Feuerwache, eine Rettungswache oder ein Polizeirevier und kaufe dort ein Fahrzeug.");

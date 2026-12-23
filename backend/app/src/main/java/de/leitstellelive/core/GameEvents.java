@@ -107,4 +107,24 @@ public final class GameEvents {
 
     public record MaintenanceChanged(boolean enabled) {
     }
+
+    /** Das Team hat mehr geändert, als einzelne Nachrichten abbilden. Der Client lädt den ganzen Zustand neu. */
+    public record StateReset(long userId) {
+    }
+
+    /** Hinweis des Teams, der sofort als Banner erscheint. */
+    public record NoticeSent(long userId, String text) {
+    }
+
+    /** Neue, gelesene oder gelöschte Nachricht im Postfach. */
+    public record InboxChanged(long userId) {
+    }
+
+    /** Einsatz-, Fahrzeug-, Gebäude- oder Lehrgangstypen haben sich geändert. */
+    public record CatalogChanged() {
+    }
+
+    /** Der Einsatz wurde vom Team gelöscht. */
+    public record MissionDeleted(Set<Long> userIds, long missionId) {
+    }
 }

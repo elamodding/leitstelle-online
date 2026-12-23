@@ -30,6 +30,11 @@ public class Presence {
         return registry.getUserCount();
     }
 
+    /** Offene Verbindungen, mehrere Browserfenster eines Spielers zählen einzeln. */
+    public int connectionCount() {
+        return registry.getUsers().stream().mapToInt(u -> u.getSessions().size()).sum();
+    }
+
     @EventListener
     void onConnect(SessionConnectedEvent event) {
         if (event.getUser() != null) {

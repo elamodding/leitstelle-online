@@ -1,0 +1,112 @@
+package de.leitstellelive.admin;
+
+import de.leitstellelive.admin.AuditService.Entry;
+import de.leitstellelive.admin.AuditService.Target;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.users.Role;
+import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.users.UserService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Teammitglieder, Rollenrechte und Audit-Log. Rollen und Rechte ändert nur der Owner. */
+@RestController
+@ConditionalOnWebApplication
+@RequestMapping("/api/v1/admin")
+class TeamController {
+
+    record PermissionInfo(Permission key, String label) {
+    }
+
+    record StaffMember(long id, String name, Role role, boolean secondFactor, Instant lastSeen) {
+    }
+
+    record Team(List<PermissionInfo> permissions, Map<Role, Set<Permission>> roles, List<StaffMember> members) {
+    }
+
+    record PermissionsRequest(@NotNull(message = "Die Rechte fehlen.") Set<Permission> permissions) {
+    }
+
+    record RoleRequest(@NotNull(message = "Die Rolle fehlt.") Role role) {
+    }
+
+    private final JdbcClient db;
+    private final AdminAccess access;
+    private final AuditService audit;
+    private final UserService users;
+
+    TeamController(JdbcClient db, AdminAccess access, AuditService audit, UserService users) {
+        this.db = db;
+        this.access = access;
+        this.audit = audit;
+        this.users = users;
+    }
+
+    @GetMapping("/team")
+    @Requires
+    Team team() {
+        return new Team(Arrays.stream(Permission.values()).map(p -> new PermissionInfo(p, p.label())).toList(),
+                access.all(), db.sql("SELECT id, name, role, totp_secret IS NOT NULL, last_seen FROM users "
+                        + "WHERE role <> 'PLAYER' ORDER BY lower(name)")
+                .query((rs, i) -> new StaffMember(rs.getLong(1), rs.getString(2), Role.valueOf(rs.getString(3)),
+                        rs.getBoolean(4), Sql.instant(rs, "last_seen"))).list());
+    }
+
+    @PutMapping("/team/roles/{role}")
+    @Requires
+    @Transactional
+    public void permissions(@AuthenticationPrincipal SessionUser admin, @PathVariable Role role,
+                            @Valid @RequestBody PermissionsRequest body) {
+        Set<Permission> before = access.permissions(role);
+        access.setPermissions(role, body.permissions);
+        audit.log(admin, "Rechte geändert", new Target("role", role, role.name()), null, before, body.permissions);
+    }
+
+    @PutMapping("/players/{id}/role")
+    @Requires
+    @Transactional
+    public void role(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                     @Valid @RequestBody RoleRequest body) {
+        if (id == admin.id()) {
+            throw ApiException.conflict("Die eigene Rolle kannst du nicht ändern.");
+        }
+        var before = users.profile(id);
+        users.setRole(id, body.role);
+        audit.log(admin, "Rolle geändert", new Target("player", id, before.name()), null, before.role(), body.role);
+    }
+
+    /** Für ein verlorenes Gerät. Beim nächsten Besuch wird die App neu eingerichtet. */
+    @DeleteMapping("/players/{id}/second-factor")
+    @Requires
+    @Transactional
+    public void resetSecondFactor(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        users.resetSecondFactor(id);
+        audit.log(admin, "Zweiter Faktor zurückgesetzt", new Target("player", id, users.profile(id).name()), null);
+    }
+
+    @GetMapping("/audit")
+    @Requires(Permission.AUDIT)
+    List<Entry> audit(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String type,
+                      @RequestParam(defaultValue = "") String target,
+                      @RequestParam(defaultValue = "9223372036854775807") long before) {
+        return audit.search(q, type, target, before);
+    }
+}

@@ -1,0 +1,126 @@
+package de.leitstellelive.admin;
+
+import com.sun.management.OperatingSystemMXBean;
+import com.zaxxer.hikari.HikariDataSource;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.realtime.Presence;
+import de.leitstellelive.routing.RoutingClient;
+import java.lang.management.ManagementFactory;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Kennzahlen, Verlauf und Systemzustand für das Dashboard. */
+@RestController
+@ConditionalOnWebApplication
+@RequestMapping("/api/v1/admin/dashboard")
+@Requires(Permission.DASHBOARD)
+class DashboardController {
+
+    /** @param alarmsPerMinute Durchschnitt der letzten fünf Minuten */
+    record Tiles(int online, long players, long registeredToday, long registeredWeek, long openMissions,
+                 double alarmsPerMinute, long alliances, long openReports, long creditsTotal) {
+    }
+
+    record Sample(Instant at, int online, int openMissions, long creditsTotal) {
+    }
+
+    record Hour(Instant at, long missions) {
+    }
+
+    /** @param routingMs Antwortzeit des Routing-Dienstes, {@code null} wenn er nicht antwortet */
+    record SystemState(String version, Instant startedAt, double cpu, long memoryUsed, long memoryTotal,
+                       long heapUsed, long heapMax, int dbActive, int dbMax, int webSockets, long jobsOverdue,
+                       Long routingMs, long requests, long errors) {
+    }
+
+    /** @param heat Orte der offenen Einsätze als [lat, lon] */
+    record Dashboard(Tiles tiles, List<Sample> samples, List<Hour> missionsPerHour, List<double[]> heat,
+                     SystemState system) {
+    }
+
+    private static final int KEEP_DAYS = 90;
+
+    private final JdbcClient db;
+    private final Presence presence;
+    private final JobService jobs;
+    private final RoutingClient routing;
+    private final RequestStats requests;
+    private final HikariDataSource pool;
+    private final String version;
+
+    DashboardController(JdbcClient db, Presence presence, JobService jobs, RoutingClient routing,
+                        RequestStats requests, HikariDataSource pool, @Value("${app.version}") String version) {
+        this.db = db;
+        this.presence = presence;
+        this.jobs = jobs;
+        this.routing = routing;
+        this.requests = requests;
+        this.pool = pool;
+        this.version = version;
+    }
+
+    @GetMapping
+    Dashboard dashboard() {
+        Tiles tiles = db.sql("""
+                        SELECT (SELECT count(*) FROM users) AS players,
+                               (SELECT count(*) FROM users WHERE created_at >=
+                                    date_trunc('day', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin') AS today,
+                               (SELECT count(*) FROM users WHERE created_at >= now() - interval '7 days') AS week,
+                               (SELECT count(*) FROM missions WHERE state = 'OPEN') AS missions,
+                               (SELECT count(*) FROM mission_vehicles
+                                WHERE alarmed_at >= now() - interval '5 minutes') / 5.0 AS alarms,
+                               (SELECT count(*) FROM alliances) AS alliances,
+                               (SELECT count(*) FROM chat_reports) AS reports,
+                               (SELECT coalesce(sum(credits), 0) FROM users) AS credits""")
+                .query((rs, i) -> new Tiles(presence.onlineCount(), rs.getLong("players"), rs.getLong("today"),
+                        rs.getLong("week"), rs.getLong("missions"), rs.getDouble("alarms"), rs.getLong("alliances"),
+                        rs.getLong("reports"), rs.getLong("credits"))).single();
+        List<Sample> samples = db.sql("SELECT * FROM stats_samples WHERE at >= now() - interval '7 days' ORDER BY at")
+                .query((rs, i) -> new Sample(Sql.instant(rs, "at"), rs.getInt("online"), rs.getInt("open_missions"),
+                        rs.getLong("credits_total"))).list();
+        List<Hour> hours = db.sql("""
+                        SELECT h.at, count(m.id) AS n
+                        FROM generate_series(date_trunc('hour', now()) - interval '23 hours', date_trunc('hour', now()),
+                                 interval '1 hour') AS h(at)
+                            LEFT JOIN missions m ON m.created_at >= h.at AND m.created_at < h.at + interval '1 hour'
+                        GROUP BY h.at ORDER BY h.at""")
+                .query((rs, i) -> new Hour(Sql.instant(rs, "at"), rs.getLong("n"))).list();
+        List<double[]> heat = db.sql("SELECT ST_Y(geom::geometry), ST_X(geom::geometry) FROM missions "
+                + "WHERE state = 'OPEN'").query((rs, i) -> new double[] {rs.getDouble(1), rs.getDouble(2)}).list();
+        return new Dashboard(tiles, samples, hours, heat, system());
+    }
+
+    private SystemState system() {
+        var os = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+        long start = System.nanoTime();
+        Long routingMs = routing.health().isPresent() ? (System.nanoTime() - start) / 1_000_000 : null;
+        RequestStats.Numbers numbers = requests.last15Minutes();
+        return new SystemState(version, Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()),
+                Math.max(0, os.getCpuLoad()), os.getTotalMemorySize() - os.getFreeMemorySize(),
+                os.getTotalMemorySize(), heap.getUsed(), heap.getMax(), pool.getHikariPoolMXBean() == null ? 0
+                : pool.getHikariPoolMXBean().getActiveConnections(), pool.getMaximumPoolSize(),
+                presence.connectionCount(), jobs.overdue(Instant.now().minusSeconds(5)), routingMs,
+                numbers.requests(), numbers.errors());
+    }
+
+    /** Alle fünf Minuten, das Zeitfenster als Schlüssel verhindert doppelte Werte nach einem Neustart. */
+    @Scheduled(cron = "0 */5 * * * *")
+    void sample() {
+        long slot = Instant.now().getEpochSecond() / 300 * 300;
+        db.sql("INSERT INTO stats_samples SELECT :at, :online, (SELECT count(*) FROM missions WHERE state = 'OPEN'), "
+                        + "(SELECT coalesce(sum(credits), 0) FROM users) ON CONFLICT DO NOTHING")
+                .param("at", Sql.ts(Instant.ofEpochSecond(slot))).param("online", presence.onlineCount()).update();
+        db.sql("DELETE FROM stats_samples WHERE at < :limit")
+                .param("limit", Sql.ts(Instant.now().minus(Duration.ofDays(KEEP_DAYS)))).update();
+    }
+}

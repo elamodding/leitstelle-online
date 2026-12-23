@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 /**
  * CLI: {@code --create-admin --name=... --email=... [--role=OWNER]}. Das Passwort kommt über die
  * Standardeingabe, damit es nicht in der Prozessliste auftaucht. Existiert das Konto (gleicher Name und
- * gleiche E-Mail), werden Rolle und Passwort neu gesetzt. {@code --reset-password --name=...} setzt nur das Passwort.
+ * gleiche E-Mail), werden Rolle und Passwort neu gesetzt. {@code --reset-password --name=...} setzt nur das Passwort,
+ * {@code --reset-2fa --name=...} entfernt den zweiten Faktor, etwa nach dem Verlust des Telefons.
  */
 @Component
 @Order(20)
@@ -26,6 +27,14 @@ class CreateAdminCommand implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
+        if (args.containsOption("reset-2fa")) {
+            String name = args.getOptionValues("name").get(0);
+            if (!users.resetSecondFactor(name)) {
+                throw new IllegalArgumentException("Es gibt kein Konto mit dem Namen „" + name + "“.");
+            }
+            System.out.println("Zweiter Faktor für „" + name + "“ zurückgesetzt, alle Sitzungen sind beendet.");
+            return;
+        }
         boolean reset = args.containsOption("reset-password");
         if (!reset && !args.containsOption("create-admin")) {
             return;

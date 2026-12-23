@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.content.Catalog;
@@ -68,8 +69,25 @@ public class VehicleService implements JobHandler {
 
     @Transactional
     public Vehicle buy(long userId, long buildingId, String typeKey) {
-        VehicleType type = catalog.vehicleTypes().stream().filter(t -> t.key().equals(typeKey)).findFirst()
+        VehicleType type = type(typeKey);
+        if (!type.active()) {
+            throw ApiException.conflict("Dieses Fahrzeug wird nicht mehr angeboten.");
+        }
+        return add(userId, buildingId, type, true);
+    }
+
+    /** Stellt ein Fahrzeug ohne Bezahlung in die Wache (Admin-Bereich). */
+    @Transactional
+    public Vehicle grant(long userId, long buildingId, String typeKey) {
+        return add(userId, buildingId, type(typeKey), false);
+    }
+
+    private VehicleType type(String typeKey) {
+        return catalog.vehicleTypes().stream().filter(t -> t.key().equals(typeKey)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Fahrzeugtyp."));
+    }
+
+    private Vehicle add(long userId, long buildingId, VehicleType type, boolean pay) {
         // Zeilensperre, damit parallele Käufe die Stellplatzgrenze nicht überschreiten.
         db.sql("SELECT id FROM buildings WHERE id = :id AND user_id = :user FOR UPDATE")
                 .param("id", buildingId).param("user", userId).query(Long.class).optional()
@@ -83,12 +101,16 @@ public class VehicleService implements JobHandler {
         if (count >= building.slots()) {
             throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
         }
-        requireBasicVehicleFirst(userId, type);
+        if (pay) {
+            requireBasicVehicleFirst(userId, type);
+        }
         String callsign = suggestCallsign(userId, building, type);
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, building.position());
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
-        economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
+        if (pay) {
+            economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
+        }
         events.publishEvent(new VehicleChanged(userId, id));
         return vehicles.find(id).orElseThrow();
     }
@@ -160,6 +182,19 @@ public class VehicleService implements JobHandler {
         events.publishEvent(new BuildingChanged(userId, known.buildingId()));
         events.publishEvent(new BuildingChanged(userId, targetId));
         return vehicles.find(vehicleId).orElseThrow();
+    }
+
+    /** Löscht ein Fahrzeug auf seiner Wache, die Besatzung bleibt dort (Admin-Bereich). */
+    @Transactional
+    public void remove(long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        buildings.lock(known.buildingId());
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        if (!vehicle.atStation()) {
+            throw ApiException.conflict("Das Fahrzeug ist unterwegs. Setze es zuerst auf die Wache zurück.");
+        }
+        db.sql("DELETE FROM vehicles WHERE id = :id").param("id", vehicleId).update();
+        events.publishEvent(new StateReset(vehicle.userId()));
     }
 
     @Transactional

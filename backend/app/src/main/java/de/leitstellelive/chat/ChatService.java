@@ -1,5 +1,8 @@
 package de.leitstellelive.chat;
 
+import de.leitstellelive.users.UserService;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import static de.leitstellelive.core.Sql.ts;
 
 import de.leitstellelive.alliances.Memberships;
@@ -73,7 +76,18 @@ public class ChatService {
                 "„" + keyword + "“: " + text.trim());
     }
 
+    private void requireNotMuted(long userId) {
+        db.sql("SELECT muted_until FROM users WHERE id = :id AND muted_until > now()").param("id", userId)
+                .query((rs, i) -> Sql.instant(rs, "muted_until")).optional().ifPresent(until -> {
+                    throw ApiException.forbidden("Du bist im Chat stummgeschaltet"
+                            + (until.isBefore(UserService.FOREVER) ? " bis " + DateTimeFormatter
+                            .ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin")).format(until)
+                            + " Uhr." : "."));
+                });
+    }
+
     private void insert(long allianceId, long userId, Long recipientId, Long missionId, String text) {
+        requireNotMuted(userId);
         long id = db.sql("INSERT INTO chat_messages (alliance_id, user_id, recipient_id, mission_id, text, created_at) "
                         + "VALUES (:alliance, :user, :recipient, :mission, :text, :now) RETURNING id")
                 .param("alliance", allianceId).param("user", userId).param("recipient", recipientId, Types.BIGINT)

@@ -18,7 +18,7 @@ public class Catalog {
 
     /** {@code capacity} ist die Grundausstattung, dazu kommen gekaufte Erweiterungen. */
     public record BuildingType(long id, String key, String name, String org, long cost, int baseSlots, String icon,
-                               Capacity capacity, List<Extension> extensions) {
+                               Capacity capacity, List<Extension> extensions, boolean active) {
     }
 
     /**
@@ -51,7 +51,7 @@ public class Catalog {
 
     /** Lehrgang, der in Gebäuden des Typs {@code school} stattfindet. {@code cost} gilt je Teilnehmer. */
     public record Training(long id, String key, String name, String org, int durationMinutes, long cost,
-                           String school, String description) {
+                           String school, String description, boolean active) {
     }
 
     /** So viele Personen der Besatzung müssen diese Ausbildung haben. */
@@ -97,7 +97,8 @@ public class Catalog {
 
     public record VehicleType(long id, String key, String name, String shortName, String org, int minCrew,
                               int maxCrew, String radioCode, JsonNode capabilities, double speedFactor, long cost,
-                              List<String> allowedBuildings, String icon, List<TrainingNeed> requiredTrainings) {
+                              List<String> allowedBuildings, String icon, List<TrainingNeed> requiredTrainings,
+                              boolean active) {
         /** Reicht die Besatzung zum Ausrücken? {@code trainings}: wie viele Personen welche Ausbildung haben. */
         public boolean canRespond(int crew, Map<String, Integer> trainings) {
             return crew >= minCrew && requiredTrainings.stream()
@@ -164,17 +165,18 @@ public class Catalog {
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getLong("base_cost"), rs.getInt("base_slots"), rs.getString("icon"),
                 json.read(rs.getString("properties_json"), Capacity.class),
-                json.read(rs.getString("extensions_json"), EXTENSIONS))).list();
+                json.read(rs.getString("extensions_json"), EXTENSIONS), rs.getBoolean("active"))).list();
         var vehicles = db.sql("SELECT * FROM vehicle_types ORDER BY id").query((rs, i) -> new VehicleType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
                 rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
                 json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getDouble("speed_factor"),
                 rs.getLong("cost"), json.read(rs.getString("allowed_building_types_json"), STRINGS),
-                rs.getString("icon"), list(rs.getString("required_trainings_json"), NEEDS))).list();
+                rs.getString("icon"), list(rs.getString("required_trainings_json"), NEEDS),
+                rs.getBoolean("active"))).list();
         var trainings = db.sql("SELECT * FROM trainings ORDER BY id").query((rs, i) -> new Training(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"),
-                rs.getString("description"))).list();
+                rs.getString("description"), rs.getBoolean("active"))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
         var missions = templates(false);
@@ -192,6 +194,17 @@ public class Catalog {
                         list(rs.getString("escalations_json"), ESCALATIONS),
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
                         persons(rs.getString("prisoners_json")))).list();
+    }
+
+    /** Frei definierter Einsatz im Format der Vorlagen. Er hat keine Nummer (0). */
+    public MissionTemplate parseTemplate(JsonNode n) {
+        return new MissionTemplate(0, n.path("key").asText("frei"), n.path("keyword").asText(),
+                n.path("description").asText(), n.path("org").asText(), n.path("requirements").toString(),
+                n.path("durationSeconds").asInt(), n.path("credits").asLong(), n.path("unlock"), List.of("ROAD"), 0,
+                list(n.has("escalations") ? n.get("escalations").toString() : null, ESCALATIONS),
+                list(n.has("reinforcements") ? n.get("reinforcements").toString() : null, REINFORCEMENTS),
+                persons(n.has("patients") ? n.get("patients").toString() : null),
+                persons(n.has("prisoners") ? n.get("prisoners").toString() : null));
     }
 
     private PersonGroup persons(String text) {

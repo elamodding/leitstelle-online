@@ -65,7 +65,8 @@ public class CourseService implements JobHandler {
 
     @Transactional
     public Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds) {
-        Training training = catalog.trainings().stream().filter(t -> t.key().equals(trainingKey)).findFirst()
+        Training training = catalog.trainings().stream().filter(t -> t.active() && t.key().equals(trainingKey))
+                .findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
         memberships.hold(userId);
         Set<Long> locks = new TreeSet<>();
@@ -133,6 +134,20 @@ public class CourseService implements JobHandler {
     public Instant run(long courseId) {
         tx.executeWithoutResult(status -> finish(courseId));
         return null;
+    }
+
+    /** Schließt alle laufenden Lehrgänge eines Spielers sofort ab (Admin-Bereich). */
+    @Transactional
+    public int finishAll(long userId) {
+        List<Long> ids = db.sql("SELECT id FROM courses WHERE user_id = :user ORDER BY id").param("user", userId)
+                .query(Long.class).list();
+        for (long id : ids) {
+            // Der geplante Job findet den Lehrgang später nicht mehr.
+            db.sql("UPDATE courses SET ends_at = :now WHERE id = :id")
+                    .param("now", Sql.ts(Sql.now().minusSeconds(1))).param("id", id).update();
+            finish(id);
+        }
+        return ids.size();
     }
 
     private void finish(long courseId) {
