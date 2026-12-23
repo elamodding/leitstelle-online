@@ -1,0 +1,239 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.simp.stomp.StompFrameHandler;
+import org.springframework.messaging.simp.stomp.StompHeaders;
+import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.messaging.WebSocketStompClient;
+
+/** Wer bekommt welche Live-Ereignisse? */
+class AllianceLiveTest extends AllianceFixtures {
+
+    @Autowired
+    SimpUserRegistry registry;
+
+    private final WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient());
+    private int sentinels;
+
+    @AfterEach
+    void stop() {
+        stomp.stop();
+    }
+
+    private final class Inbox {
+        final Client client;
+        final List<JsonNode> events = new CopyOnWriteArrayList<>();
+
+        Inbox(Client client) throws Exception {
+            this.client = client;
+            var headers = new WebSocketHttpHeaders();
+            headers.add("Cookie", "LLSESSION=" + client.cookie("LLSESSION"));
+            var session = stomp.connectAsync("ws://127.0.0.1:" + port + "/ws", headers,
+                    new StompSessionHandlerAdapter() { }).get(5, TimeUnit.SECONDS);
+            session.subscribe("/user/queue/state", new StompFrameHandler() {
+                @Override
+                public Type getPayloadType(StompHeaders h) {
+                    return byte[].class;
+                }
+
+                @Override
+                public void handleFrame(StompHeaders h, Object payload) {
+                    try {
+                        events.add(mapper.readTree(new String((byte[]) payload, StandardCharsets.UTF_8)));
+                    } catch (IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                }
+            });
+            eventually().until(() -> {
+                var user = registry.getUser(Long.toString(client.id));
+                return user != null && user.getSessions().stream().anyMatch(s -> !s.getSubscriptions().isEmpty());
+            });
+        }
+
+        List<JsonNode> of(String type) {
+            return events.stream().filter(e -> e.get("type").asText().equals(type)).map(e -> e.get("data")).toList();
+        }
+
+        /** Wartet, bis alles angekommen ist, was bisher an diesen Spieler ging. */
+        void drain() {
+            int distance = List.of(1, 5, 10, 20, 40, 100).get(sentinels++ % 6);
+            int before = of("me.updated").size();
+            ok(put(client, "/api/v1/me/settings", Map.of("maxDistanceKm", distance,
+                    "allianceRadio", state(client).at("/me/settings/allianceRadio").asBoolean())));
+            eventually().until(() -> of("me.updated").size() > before);
+        }
+
+        void clear() {
+            drain();
+            events.clear();
+        }
+    }
+
+    private static final List<String> ALLIANCE_TYPES = List.of("mission.shared", "mission.created",
+            "mission.updated", "mission.withdrawn", "mission.finished", "alliance.vehicle", "alliance.radio",
+            "alliance.updated", "alliance.treasury", "chat.message", "building.updated");
+
+    private static void assertNothing(Inbox inbox) {
+        assertThat(inbox.events).extracting(e -> e.get("type").asText()).doesNotContainAnyElementsOf(ALLIANCE_TYPES);
+    }
+
+    @Test
+    void sharedMissionsReachMembersButNobodyElse() throws Exception {
+        List<Client> a = alliance(3);
+        Client owner = a.get(0);
+        Client member = a.get(1);
+        Client removed = a.get(2);
+        long own = vehicle(owner, home(owner));
+        Client outsider = settled();
+        long mission = mission(owner, THREE_LF, 600, 100, List.of(), List.of());
+        travelMillis = 100;
+        ok(owner.alarm(mission, own));
+        awaitStatus(own, 4);
+        ok(kick(owner, removed));
+        Inbox memberInbox = new Inbox(member);
+        Inbox removedInbox = new Inbox(removed);
+        Inbox outsiderInbox = new Inbox(outsider);
+
+        ok(share(owner, mission));
+
+        memberInbox.drain();
+        assertThat(memberInbox.of("mission.shared")).anyMatch(d -> d.get("id").asLong() == mission);
+        assertThat(memberInbox.of("alliance.vehicle")).anyMatch(d -> d.get("id").asLong() == own);
+        memberInbox.clear();
+
+        ok(owner.recall(mission, own));
+
+        memberInbox.drain();
+        assertThat(memberInbox.of("mission.updated")).anyMatch(d -> d.get("id").asLong() == mission
+                && d.get("vehicleIds").isEmpty());
+        removedInbox.drain();
+        outsiderInbox.drain();
+        assertNothing(removedInbox);
+        assertNothing(outsiderInbox);
+    }
+
+    @Test
+    void chatReachesMembersAndWhispersOnlyTheTwo() throws Exception {
+        List<Client> a = alliance(4);
+        Client leader = a.get(0);
+        Client to = a.get(1);
+        Client bystander = a.get(2);
+        Client removed = a.get(3);
+        ok(kick(leader, removed));
+        Inbox sender = new Inbox(leader);
+        Inbox recipient = new Inbox(to);
+        Inbox other = new Inbox(bystander);
+        Inbox gone = new Inbox(removed);
+
+        ok(say(leader, "an alle", null));
+        ok(say(leader, "nur du", to.id));
+        long whisper = lastMessage(leader);
+        ok(delete(leader, "/api/v1/chat/" + whisper));
+
+        for (Inbox inbox : List.of(sender, recipient, other, gone)) {
+            inbox.drain();
+        }
+        for (Inbox inbox : List.of(sender, recipient)) {
+            assertThat(inbox.of("chat.message")).extracting(d -> d.get("text").asText())
+                    .containsExactly("an alle", "nur du", "");
+            assertThat(inbox.of("chat.message").get(2).get("deleted").asBoolean()).isTrue();
+        }
+        assertThat(other.of("chat.message")).extracting(d -> d.get("text").asText()).containsExactly("an alle");
+        assertNothing(gone);
+    }
+
+    @Test
+    void radioFollowsTheSettingAndRespectsTheAlliance() throws Exception {
+        List<Client> a = alliance(3);
+        Client owner = a.get(0);
+        Client listening = a.get(1);
+        Client muted = a.get(2);
+        ok(put(muted, "/api/v1/me/settings", Map.of("allianceRadio", false)));
+        long vehicle = vehicle(owner, home(owner));
+        long mission = mission(owner, THREE_LF, 600, 100, List.of(), List.of());
+        Client outsider = settled();
+        Inbox on = new Inbox(listening);
+        Inbox off = new Inbox(muted);
+        Inbox foreign = new Inbox(outsider);
+        travelMillis = 60_000;
+
+        ok(owner.alarm(mission, vehicle));
+
+        on.drain();
+        off.drain();
+        foreign.drain();
+        assertThat(on.of("alliance.radio")).anyMatch(d -> d.get("vehicleId").asLong() == vehicle);
+        assertThat(off.of("alliance.radio")).isEmpty();
+        assertThat(foreign.of("alliance.radio")).isEmpty();
+        assertThat(state(listening).get("allianceRadio")).isNotEmpty();
+        assertThat(state(muted).get("allianceRadio")).isEmpty();
+        assertThat(state(outsider).get("allianceRadio")).isEmpty();
+    }
+
+    @Test
+    void changesToTheAllianceReachMembersWithTheirOwnView() throws Exception {
+        List<Client> a = alliance(2);
+        Client leader = a.get(0);
+        Client member = a.get(1);
+        Client applicant = settled();
+        Inbox leaderInbox = new Inbox(leader);
+        Inbox memberInbox = new Inbox(member);
+        Inbox applicantInbox = new Inbox(applicant);
+
+        ok(apply(applicant, allianceOf(leader)));
+        ok(donate(leader, 100_000));
+        ok(allianceBuild(leader, "krankenhaus"));
+
+        leaderInbox.drain();
+        memberInbox.drain();
+        applicantInbox.drain();
+        assertThat(leaderInbox.of("alliance.updated")).last().satisfies(d -> assertThat(d.get("requests")).hasSize(1));
+        assertThat(memberInbox.of("alliance.updated")).last().satisfies(d -> assertThat(d.get("requests")).isEmpty());
+        assertThat(memberInbox.of("alliance.treasury")).last()
+                .satisfies(d -> assertThat(d.get("treasury").asLong()).isEqualTo(10_000));
+        assertThat(memberInbox.of("building.updated")).hasSize(1);
+        assertThat(applicantInbox.of("alliance.requests")).hasSize(1);
+        assertNothing(applicantInbox);
+
+        ok(kick(leader, member));
+        memberInbox.drain();
+        assertThat(memberInbox.of("alliance.membership")).hasSize(1);
+        memberInbox.clear();
+        ok(put(leader, "/api/v1/alliance/notice", Map.of("text", "unter uns")));
+        ok(donate(leader, 5));
+        ok(say(leader, "unter uns", null));
+        memberInbox.drain();
+        assertNothing(memberInbox);
+    }
+
+    @Test
+    void aLeavingOwnerWithdrawsTheMission() throws Exception {
+        List<Client> a = alliance(2);
+        Client leader = a.get(0);
+        Client owner = a.get(1);
+        long mission = mission(owner, 30, 100);
+        ok(share(owner, mission));
+        Inbox inbox = new Inbox(leader);
+
+        ok(leave(owner));
+
+        inbox.drain();
+        assertThat(inbox.of("mission.withdrawn")).anyMatch(d -> d.get("id").asLong() == mission);
+    }
+}
