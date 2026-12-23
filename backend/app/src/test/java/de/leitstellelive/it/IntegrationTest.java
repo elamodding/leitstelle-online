@@ -82,6 +82,13 @@ abstract class IntegrationTest {
             redis.delete(keys);
         }
         settings.set("system.maintenance", false);
+        // Rufen Hintergrundaufträge den Mock gleichzeitig auf, kann Mockito eine Vorgabe verlieren.
+        do {
+            prepareRouting();
+        } while (routing.snap(BERLIN).isEmpty() || routing.route(BERLIN, BERLIN).isEmpty());
+    }
+
+    private void prepareRouting() {
         // Ohne Straßenname und ohne Ortsdaten erzeugt der Generator keine zufälligen Einsätze.
         when(routing.snap(any())).thenAnswer(i -> {
             LatLon p = i.getArgument(0);
@@ -190,7 +197,7 @@ abstract class IntegrationTest {
 
     long station(Client client) {
         Response response = client.build(BERLIN);
-        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
         return response.body().get("id").asLong();
     }
 
