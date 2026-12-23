@@ -98,6 +98,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
 }
 .marker-mission { border-radius: 50% 50% 50% 4px; background: var(--phase); color: var(--phase-text); }
+.marker-major { outline: 3px solid var(--brand-red); outline-offset: 2px; }
 .marker-building { border-radius: 5px; background: var(--org); }
 .marker-cluster-count {
   display: grid;

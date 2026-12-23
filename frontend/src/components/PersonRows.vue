@@ -11,7 +11,7 @@ const game = useGame()
 const persons = computed(() => props.mission.persons.filter((p) => props.all || isAtScene(p)))
 const hasRole = (vehicle: Vehicle, role: string) =>
   game.vehicleType.get(vehicle.typeId)?.capabilities.roles?.includes(role) ?? false
-const onSite = computed(() => [...game.vehicles.values()].filter((v) => v.missionId === props.mission.id && v.status === 4))
+const onSite = computed(() => game.vehiclesAt(props.mission).filter((v) => v.status === 4))
 const doctorOnSite = computed(() => onSite.value.some((v) => hasRole(v, DOCTOR)))
 
 /** Wartende, für die schon ein freies Fahrzeug vor Ort steht. Ihnen fehlt höchstens der Notarzt. */
@@ -42,7 +42,7 @@ const served = computed(() => {
         <span :style="{ width: `${treatmentProgress(person, game.now) * 100}%` }" />
       </span>
       <button
-        v-if="person.state === 'READY' && person.vehicleId" class="btn btn-small btn-primary"
+        v-if="person.state === 'READY' && person.vehicleId && game.vehicles.has(person.vehicleId)" class="btn btn-small btn-primary"
         @click="game.openTransport(person.vehicleId)"
       >
         Ziel wählen

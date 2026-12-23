@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useGame } from '@/game'
 import { missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
 import type { Mission } from '@/lib/types'
+import MissionOwner from './MissionOwner.vue'
 import OrgIcon from './OrgIcon.vue'
 import PersonRows from './PersonRows.vue'
 
@@ -23,12 +24,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
       <button class="alarm" :aria-label="`Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
         Alarm
       </button>
-      <span class="owner" role="img" aria-label="Eigener Einsatz" title="Eigener Einsatz">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4.5 21c0-4.5 3.4-7 7.5-7s7.5 2.5 7.5 7" />
-        </svg>
-      </span>
+      <MissionOwner :mission="mission" />
       <button class="link title" title="Auf der Karte zeigen" @click="game.focusOn(mission.lat, mission.lon)">
         <span class="sr-only">Status {{ PHASE_LABEL[phase] }}: </span>
         <s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s>
@@ -60,7 +56,6 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 header { display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: var(--phase); color: var(--phase-text); }
 .alarm { flex: none; background: var(--brand-black); color: #fff; border: 1px solid rgb(255 255 255 / 40%); border-radius: 3px; padding: 3px 9px; font-weight: 600; }
 .alarm:hover { background: #333; }
-.owner { display: inline-flex; flex: none; }
 .title, .title:hover { color: inherit; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 header :focus-visible { outline-color: var(--phase-text); }
 .body { display: flex; gap: 8px; padding: 8px; align-items: flex-start; }

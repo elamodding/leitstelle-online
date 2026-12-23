@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useGame } from '@/game'
+import { formatDuration, formatNumber } from '@/lib/format'
+import type { MajorTemplate } from '@/lib/types'
+import OrgIcon from './OrgIcon.vue'
+
+const emit = defineEmits<{ close: [] }>()
+const game = useGame()
+const running = computed(() => [...game.missions.values()].filter((m) => m.major))
+/** Sekunden bis zur nächsten erlaubten Großlage. */
+const wait = computed(() => {
+  const at = game.alliance?.majorAvailableAt
+  return at ? Math.max(0, (new Date(at).getTime() - game.now) / 1000) : 0
+})
+
+/** Warum gerade keine Großlage beginnen kann. */
+const blocked = computed(() => {
+  const { majorMinMembers, maxMajors } = game.limits
+  if (!game.can('MAJOR')) return 'Dein Rang darf keine Großlagen starten.'
+  if ((game.alliance?.members.length ?? 0) < majorMinMembers) return `Dafür braucht der Verbund mindestens ${majorMinMembers} Mitglieder.`
+  if (running.value.length >= maxMajors) return 'Es läuft schon eine Großlage.'
+  return wait.value > 0 ? `Nächste Großlage möglich in ${formatDuration(wait.value)}` : ''
+})
+
+function start(template: MajorTemplate) {
+  game.placing = { kind: 'major', name: template.keyword, template }
+  emit('close')
+}
+</script>
+
+<template>
+  <div class="pane">
+    <template v-if="running.length">
+      <h3>Laufende Großlagen</h3>
+      <button v-for="mission in running" :key="mission.id" class="card running" @click="game.dialog = { kind: 'mission', id: mission.id }">
+        <strong>{{ mission.keyword }}</strong>
+        <span class="muted">{{ mission.address }} · gestartet von {{ mission.ownerName }}</span>
+      </button>
+    </template>
+
+    <h3>Großlagen starten</h3>
+    <p v-if="blocked" class="wait">{{ blocked }}</p>
+    <div v-for="template in game.majorTemplates" :key="template.key" class="card">
+      <div class="row">
+        <OrgIcon :org="template.org" :size="18" />
+        <strong>{{ template.keyword }}</strong>
+        <button
+          v-if="game.can('MAJOR')" class="btn btn-small btn-primary push" :disabled="!!blocked"
+          :aria-label="`${template.keyword} starten`" @click="start(template)"
+        >
+          Starten
+        </button>
+      </div>
+      <p>{{ template.description }}</p>
+      <p class="muted">Anforderungen: {{ template.requirements.map((r) => `${formatNumber(r.required)} ${r.label}`).join(', ') }}</p>
+      <p class="muted">Reine Arbeitszeit {{ formatDuration(template.durationSeconds) }} · etwa {{ formatNumber(template.credits) }} Credits</p>
+    </div>
+    <p v-if="!game.majorTemplates.length" class="empty">Derzeit gibt es keine Großlagen.</p>
+  </div>
+</template>
+
+<style scoped>
+.push { margin-left: auto; }
+.running { width: 100%; text-align: left; border-left: 4px solid var(--brand-red); }
+.wait { color: var(--fms-3); font-variant-numeric: tabular-nums; }
+</style>

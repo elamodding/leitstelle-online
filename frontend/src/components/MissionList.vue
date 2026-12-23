@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useGame } from '@/game'
-import type { MissionPhase } from '@/lib/mission'
+import type { MissionPhase, MissionScope } from '@/lib/mission'
 import type { PersonKind } from '@/lib/types'
 import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
@@ -21,11 +21,10 @@ const ICON = {
   patients: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
   persons: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21l1-7-2-1 1.5-4h7l1.5 4-2 1 1 7"/>',
 }
-/** Gibt es im Spiel noch nicht. */
-const LATER = [
-  { icon: ICON.alliance, label: 'Verbundseinsätze (kommen mit den Verbünden)' },
-  { icon: ICON.major, label: 'Großlagen (kommen mit den Verbünden)' },
-  { icon: ICON.planned, label: 'Geplante Einsätze (kommen später)' },
+const SCOPES: { key: MissionScope; icon: string; label: string }[] = [
+  { key: 'own', icon: ICON.own, label: 'Eigene Einsätze, aktiv und maximal' },
+  { key: 'alliance', icon: ICON.alliance, label: 'Freigegebene Einsätze des Verbunds' },
+  { key: 'major', icon: ICON.major, label: 'Großlagen des Verbunds' },
 ]
 const PHASES: { key: MissionPhase; caption: string }[] = [
   { key: 'open', caption: 'nicht alarmiert' },
@@ -41,13 +40,10 @@ const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }
 const game = useGame()
 const list = useMissionList()
 
-function showAll() {
+function resetFilter() {
+  list.scopes.clear()
   list.phases.clear()
   list.persons.clear()
-}
-
-function resetFilter() {
-  showAll()
   list.search = ''
 }
 </script>
@@ -69,12 +65,15 @@ function resetFilter() {
             @click="game.cycleSpeed"
           />
           <CounterTile
-            :icon="ICON.own"
-            :value="`${list.all.length}/${game.maxMissions}`"
-            label="Eigene Einsätze, aktiv und maximal. Zeigt alle eigenen"
-            @click="showAll"
+            v-for="scope in SCOPES"
+            :key="scope.key"
+            :icon="scope.icon"
+            :value="scope.key === 'own' ? `${list.scopeCounts.own}/${game.maxMissions}` : list.scopeCounts[scope.key]"
+            :label="`Filter ${scope.label}`"
+            :aria-pressed="list.scopes.has(scope.key)"
+            @click="list.toggleScope(scope.key)"
           />
-          <CounterTile v-for="tile in LATER" :key="tile.label" :icon="tile.icon" value="0/0" :label="tile.label" disabled />
+          <CounterTile :icon="ICON.planned" value="0/0" label="Geplante Einsätze (kommen später)" disabled />
         </div>
         <div class="tiles" role="group" aria-label="Statusfilter">
           <CounterTile
@@ -105,7 +104,7 @@ function resetFilter() {
             <option value="newest">Neueste</option>
             <option value="distance">Entfernung</option>
             <option value="credits">Credits</option>
-            <option disabled>Freigegebene zuerst</option>
+            <option value="shared">Freigegebene zuerst</option>
           </select>
           <input v-model="list.search" class="input search" type="search" placeholder="Einsatz suchen" aria-label="Einsatz suchen" />
         </div>
@@ -115,7 +114,7 @@ function resetFilter() {
       <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
     </TransitionGroup>
     <p v-if="!list.all.length" class="empty">
-      <template v-if="!game.buildings.size">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
+      <template v-if="!game.maxMissions">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
       <template v-else-if="!game.vehicles.size">Kaufe dein erstes Fahrzeug unter „Details“, dann kommen passende Einsätze.</template>
       <template v-else-if="game.me?.gameSpeed === 0">Das Spiel ist pausiert. Es entstehen keine neuen Einsätze.</template>
       <template v-else>Alles ruhig. Der nächste Einsatz kommt bestimmt.</template>

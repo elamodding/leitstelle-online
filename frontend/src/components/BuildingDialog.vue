@@ -33,6 +33,9 @@ async function buy(type: VehicleType) {
   busy.value = false
 }
 
+/** Verbundsgebäude baut nur aus, wer das Recht dazu hat, und die Kasse zahlt. */
+const funds = computed(() => (building.value?.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const mayExtend = computed(() => !building.value?.allianceId || game.canBuild(game.buildingType.get(building.value.typeId)))
 const extensions = computed(() => game.buildingType.get(building.value?.typeId ?? 0)?.extensions ?? [])
 const benefit = (e: BuildingExtension) => [
   e.slots && `+${e.slots} Stellplätze`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
@@ -42,7 +45,7 @@ const built = (extension: BuildingExtension) => building.value?.extensions.inclu
 
 async function extend(extension: BuildingExtension) {
   busy.value = true
-  const result = await game.attempt(() => api.extendBuilding(props.id, extension.key))
+  const result = await game.attempt(() => (building.value?.allianceId ? api.extendAllianceBuilding : api.extendBuilding)(props.id, extension.key))
   if (result) game.apply({ type: 'building.updated', at: '', data: result })
   busy.value = false
 }
@@ -59,6 +62,7 @@ async function fill(vehicle: Vehicle) {
 
 <template>
   <BaseDialog v-if="building" :title="building.name" @close="emit('close')">
+    <p v-if="building.allianceId" class="alliance">Gebäude des Verbunds, alle Mitglieder können es nutzen.</p>
     <template v-if="building.beds || building.cells">
       <h3>{{ building.beds ? 'Betten' : 'Zellen' }} <span class="muted">{{ building.occupied }} von {{ building.beds || building.cells }} belegt</span></h3>
       <p v-if="building.departments.length" class="text">Fachabteilungen: {{ building.departments.join(', ') }}</p>
@@ -109,7 +113,7 @@ async function fill(vehicle: Vehicle) {
     <StaffSection v-if="building.personnelCapacity" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
 
     <template v-if="extensions.length">
-      <h3>Erweiterungen <span class="muted">Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits</span></h3>
+      <h3>Erweiterungen <span class="muted">{{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}: {{ formatNumber(funds) }} Credits</span></h3>
       <table class="table">
         <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Preis</th><th /></tr></thead>
         <tbody>
@@ -120,7 +124,7 @@ async function fill(vehicle: Vehicle) {
             <td class="num">
               <span v-if="built(extension)" class="muted">✓ gebaut</span>
               <button
-                v-else class="btn btn-small btn-primary" :disabled="busy || (game.me?.credits ?? 0) < extension.cost"
+                v-else-if="mayExtend" class="btn btn-small btn-primary" :disabled="busy || funds < extension.cost"
                 :aria-label="`${extension.name} bauen`" @click="extend(extension)"
               >
                 Bauen
@@ -136,6 +140,7 @@ async function fill(vehicle: Vehicle) {
 <style scoped>
 h3 { padding: 14px 10px 8px; font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
+.alliance { padding: 10px 10px 0; color: var(--text-muted); }
 .text { padding: 0 10px 8px; }
 .reason { display: block; color: var(--fms-3); }
 .note { padding: 0 10px 8px; color: var(--fms-3); }
