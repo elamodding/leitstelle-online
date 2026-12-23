@@ -6,6 +6,7 @@ import { adminApi } from '../../api'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { TicketOptions } from '../../types'
+import { useUnsaved } from '../../unsaved'
 
 const props = defineProps<{ id: number }>()
 const REFRESH_MS = 20_000
@@ -15,12 +16,15 @@ const options = ref<TicketOptions>({ staff: [], answers: [] })
 const text = ref('')
 const note = ref(false)
 const busy = ref(false)
+useUnsaved(() => !!text.value.trim())
+/** Zählt eigene Änderungen, damit eine ältere Antwort sie nicht überdeckt. */
+let changes = 0
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load() {
+  const before = changes
   const result = await admin.attempt(() => adminApi.ticket(props.id))
-  // Während eigene Änderungen laufen, zählt deren Antwort.
-  if (result && !busy.value) thread.value = result
+  if (result && before === changes && !busy.value) thread.value = result
 }
 onMounted(async () => {
   timer = setInterval(() => document.hidden || void load(), REFRESH_MS)
@@ -30,13 +34,14 @@ onMounted(async () => {
 onBeforeUnmount(() => clearInterval(timer))
 
 async function change(action: () => Promise<TicketThread>): Promise<boolean> {
+  changes++
   busy.value = true
   const result = await admin.attempt(action)
   busy.value = false
   if (result) thread.value = result
   return !!result
 }
-const update = (state: TicketState, assigneeId?: number) => change(() => adminApi.updateTicket(props.id, state, assigneeId))
+const update = (values: { state?: TicketState; assigneeId?: number }) => change(() => adminApi.updateTicket(props.id, values))
 async function send() {
   if (!text.value.trim()) return
   if (await change(() => adminApi.answerTicket(props.id, text.value.trim(), note.value))) text.value = ''
@@ -61,12 +66,12 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz' }
           <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', thread.ticket.userId)">Profil</button></p>
         <div class="fields">
           <label class="field">Status
-            <select class="input" :value="thread.ticket.state" :disabled="busy" @change="update(($event.target as HTMLSelectElement).value as TicketState, thread.ticket.assigneeId)">
+            <select class="input" :value="thread.ticket.state" :disabled="busy" @change="update({ state: ($event.target as HTMLSelectElement).value as TicketState })">
               <option v-for="(label, key) in TICKET_STATE_LABEL" :key="key" :value="key">{{ label }}</option>
             </select>
           </label>
           <label class="field">Zuständig
-            <select class="input" :value="thread.ticket.assigneeId ?? ''" :disabled="busy" @change="update(thread.ticket.state, Number(($event.target as HTMLSelectElement).value) || undefined)">
+            <select class="input" :value="thread.ticket.assigneeId ?? ''" :disabled="busy" @change="update({ assigneeId: Number(($event.target as HTMLSelectElement).value) })">
               <option value="">Niemand</option>
               <option v-for="person in options.staff" :key="person.id" :value="person.id">{{ person.name }}</option>
             </select>

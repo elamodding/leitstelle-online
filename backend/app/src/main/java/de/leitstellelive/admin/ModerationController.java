@@ -5,6 +5,7 @@ import de.leitstellelive.admin.ModerationService.Measure;
 import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -64,8 +65,8 @@ public class ModerationController {
     }
 
     @GetMapping("/reports")
-    ModerationService.Cases reports() {
-        return moderation.open();
+    ModerationService.Cases reports(@AuthenticationPrincipal SessionUser admin) {
+        return moderation.open(admin.role());
     }
 
     @PostMapping("/messages/{id}/resolve")
@@ -98,8 +99,9 @@ public class ModerationController {
     private void apply(SessionUser admin, long userId, MeasureRequest body, String action, Long messageId) {
         players.lock(userId);
         Account account = players.account(userId);
+        requireOther(admin, userId);
+        AdminAccess.requireRankOver(admin, userId, account.role());
         if (body.measure != Measure.NONE) {
-            AdminAccess.requireRankOver(admin, userId, account.role());
             if (userId == admin.id()) {
                 throw ApiException.conflict("Gegen dich selbst geht das nicht.");
             }
@@ -124,12 +126,20 @@ public class ModerationController {
                 after);
     }
 
+    /** Niemand entscheidet über sich selbst. Nur beim Owner steht niemand darüber. */
+    private static void requireOther(SessionUser admin, long userId) {
+        if (userId == admin.id() && admin.role() != Role.OWNER) {
+            throw ApiException.conflict("Über dich selbst entscheidet jemand anderes.");
+        }
+    }
+
     @DeleteMapping("/players/{userId}/warnings/{id}")
     @Transactional
     public void deleteWarning(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
                               @PathVariable long id) {
         Account account = players.account(userId);
         AdminAccess.requireRankOver(admin, userId, account.role());
+        requireOther(admin, userId);
         String reason = moderation.deleteWarning(userId, id);
         audit.log(admin, "Verwarnung zurückgenommen", PlayerController.target(account), null, reason, null);
     }

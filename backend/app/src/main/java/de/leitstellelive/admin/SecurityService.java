@@ -60,6 +60,7 @@ class SecurityService {
 
     @Transactional(readOnly = true)
     public List<Suspicion> suspicions() {
+        limitTime();
         List<Suspicion> result = new ArrayList<>();
         db.sql(REACTIONS + """
                         SELECT u.id, u.name, count(*) AS n, percentile_cont(0.5) WITHIN GROUP (ORDER BY r.seconds) AS median,
@@ -93,16 +94,18 @@ class SecurityService {
                             "In %d der letzten 48 Stunden alarmiert".formatted(rs.getInt("n"))));
                 });
         db.sql("""
+                        WITH used AS MATERIALIZED (
+                            SELECT DISTINCT network_of(l.ip) AS network, l.user_id, m.alliance_id
+                            FROM login_log l JOIN alliance_members m ON m.user_id = l.user_id
+                            WHERE l.kind <> 'FAILED' AND l.created_at > now() - interval '30 days')
                         SELECT u.id, u.name, a.name AS alliance, string_agg(DISTINCT o.name, ', ') AS others,
                                (SELECT coalesce(sum(t.amount), 0) FROM alliance_transactions t WHERE t.user_id = u.id
                                    AND t.alliance_id = a.id AND t.amount > 0
                                    AND t.created_at > now() - interval '30 days') AS paid
-                        FROM alliance_members m JOIN users u ON u.id = m.user_id JOIN alliances a ON a.id = m.alliance_id
-                            JOIN alliance_members n ON n.alliance_id = m.alliance_id AND n.user_id <> m.user_id
-                            JOIN users o ON o.id = n.user_id
-                        WHERE EXISTS (SELECT 1 FROM login_log x JOIN login_log y ON y.ip = x.ip
-                                      WHERE x.user_id = m.user_id AND y.user_id = n.user_id
-                                          AND x.kind <> 'FAILED' AND y.kind <> 'FAILED')
+                        FROM used m JOIN used n ON n.network = m.network AND n.alliance_id = m.alliance_id
+                                AND n.user_id <> m.user_id
+                            JOIN users u ON u.id = m.user_id JOIN users o ON o.id = n.user_id
+                            JOIN alliances a ON a.id = m.alliance_id
                         GROUP BY u.id, a.id ORDER BY paid DESC, u.id LIMIT 100""").query(rs -> {
             result.add(new Suspicion(Kind.SHARED_IP, rs.getLong("id"), rs.getString("name"),
                     "Gleicher Anschluss wie %s im Verbund „%s“, dort in 30 Tagen %,d Credits eingezahlt"
@@ -140,22 +143,28 @@ class SecurityService {
                         rs.getString("user_agent"), Sql.instant(rs, "created_at"))).list();
     }
 
+    /** Eine Auswertung darf das Spiel nicht ausbremsen, wenn die Daten stark wachsen. */
+    private void limitTime() {
+        db.sql("SET LOCAL statement_timeout = 20000").update();
+    }
+
     /** Anschlüsse mit mehreren Konten oder vielen Fehlversuchen in den letzten 30 Tagen. */
     @Transactional(readOnly = true)
     public List<Address> addresses() {
         record Raw(String ip, long failed, List<String> devices, Instant lastSeen) {
         }
+        limitTime();
         return db.sql("""
-                        SELECT ip, count(*) FILTER (WHERE kind = 'FAILED') AS failed, max(created_at) AS last_seen,
+                        SELECT network_of(ip) AS ip, count(*) FILTER (WHERE kind = 'FAILED') AS failed, max(created_at) AS last_seen,
                                (array_agg(DISTINCT user_agent))[1:5] AS devices
-                        FROM login_log WHERE created_at > now() - interval '30 days' GROUP BY ip
+                        FROM login_log WHERE created_at > now() - interval '30 days' GROUP BY 1
                         HAVING count(DISTINCT user_id) FILTER (WHERE kind <> 'FAILED') > 1
                             OR count(*) FILTER (WHERE kind = 'FAILED') >= 10
                         ORDER BY last_seen DESC LIMIT 100""")
                 .query((rs, i) -> new Raw(rs.getString("ip"), rs.getLong("failed"),
                         List.of((String[]) rs.getArray("devices").getArray()), Sql.instant(rs, "last_seen"))).list()
                 .stream().map(r -> new Address(r.ip, db.sql("SELECT u.id, u.name, u.banned_until FROM users u "
-                                + "WHERE u.id IN (SELECT user_id FROM login_log WHERE ip = :ip AND kind <> 'FAILED' "
+                                + "WHERE u.id IN (SELECT user_id FROM login_log WHERE network_of(ip) = :ip AND kind <> 'FAILED' "
                                 + "AND created_at > now() - interval '30 days') ORDER BY u.id LIMIT 20")
                         .param("ip", r.ip).query((rs, i) -> new Account(rs.getLong(1), rs.getString(2),
                                 Sql.instant(rs, "banned_until"))).list(), r.failed, r.devices, r.lastSeen)).toList();

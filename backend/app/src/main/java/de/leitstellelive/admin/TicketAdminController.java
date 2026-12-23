@@ -9,7 +9,6 @@ import de.leitstellelive.support.TicketService;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.HashMap;
 import java.util.List;
@@ -47,7 +46,8 @@ public class TicketAdminController {
                           boolean note) {
     }
 
-    record UpdateRequest(@NotNull(message = "Der Status fehlt.") State state, Long assigneeId) {
+    /** Was fehlt, bleibt unverändert. {@code assigneeId} 0 hebt die Zuweisung auf. */
+    record UpdateRequest(State state, Long assigneeId) {
     }
 
     private final TicketService tickets;

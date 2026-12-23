@@ -322,6 +322,8 @@ Laufen mehrere, zählen Zuschläge und Einsatzraten zusammen, beim Rabatt gilt d
 5. Belohnung: zum Beispiel 30 erfolgreiche Einsätze, 20.000 Credits
 6. Gebiet weglassen (gilt überall), „Event speichern“
 
+Mit Gebiet entstehen die zusätzlichen Einsätze nur bei Wachen darin. Wer dort keine Wache hat, bekommt keine.
+
 Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die Belohnung über „Events“ ab, bis
 7 Tage nach dem Ende. Löschen beendet ein laufendes Event sofort, offene Belohnungen verfallen.
 
@@ -340,7 +342,8 @@ Reiter „Meldungen“ (älteste zuerst) und „Wortfilter“.
 5. „Meldung erledigen“ bzw. „Maßnahme verhängen“
 
 Längere oder dauerhafte Sperren setzt man in der Spielerakte (Recht „Sperren“). Eine bestehende längere Frist
-wird nicht verkürzt. Der Rangschutz gilt.
+wird nicht verkürzt, ihr Grund bleibt. Der Rangschutz gilt: Meldungen gegen ein Teammitglied sehen und bearbeiten
+nur höhere Ränge, über sich selbst entscheidet niemand.
 
 ### Wortfilter
 
@@ -356,7 +359,7 @@ Liste ist nach der Installation leer.
 | Neuigkeiten | Artikel unter „Hilfe“, als Entwurf speichern oder veröffentlichen |
 | Nachrichten | ins Postfach: alle, ein Verbund, eine Spielerstufe oder einzelne Namen (einer je Zeile) |
 
-Nachrichten lassen sich nicht zurückholen.
+Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
 
 ## Tickets
 
@@ -371,11 +374,13 @@ Ticket wieder.
 |---|---|
 | Auffälligkeiten | sehr schnelle oder gleichförmige Alarmierung, Serien, Dauerbetrieb, gleiche Adresse im Verbund, Spendenflüsse |
 | Adressen | IP-Adressen mit mehreren Konten oder vielen Fehlversuchen, „Sperren …“ übernimmt die Adresse |
-| Anmeldungen | Protokoll mit Suche nach Name oder IP-Adresse, „Ältere laden“ |
+| Anmeldungen | Protokoll mit Suche nach Name oder IP-Adresse, „Sperren …“, „Ältere laden“ |
 | Sperrliste | gesperrte Adressen und Netze anlegen und aufheben |
 
 - Auffälligkeiten sind Hinweise. Es passiert nichts von selbst; vor einer Maßnahme die Spielerakte ansehen
 - Eine IP-Sperre trifft oft mehrere Menschen (Haushalt, Schule, Mobilfunk). Besser befristen
+- Bei IPv6 wechselt die einzelne Adresse ständig, gesperrt wird deshalb das Netz des Anschlusses (`/64`).
+  „Sperren …“ schlägt es vor
 - Gesperrte Adressen können weder spielen noch sich registrieren, Teammitglieder sind ausgenommen. Die eigene
   Adresse lässt sich nicht sperren
 - Abgelaufene Sperren bleiben in der Liste. Erneutes Sperren derselben Adresse ersetzt sie

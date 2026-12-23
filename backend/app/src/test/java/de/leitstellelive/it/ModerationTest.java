@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.users.Role;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,6 +123,34 @@ class ModerationTest extends AdminFixtures {
         assertThat(moderator.post(MODERATION + "/players/" + moderator.id, measure("WARN", null, "x", false)).status())
                 .isEqualTo(409);
         assertThat(admin(Role.SUPPORT).get(MODERATION + "/reports").status()).isEqualTo(403);
+    }
+
+    @Test
+    void nobodyDecidesCasesAboutThemselvesOrEqualRanks() {
+        Client one = admin(Role.MODERATOR);
+        Client other = admin(Role.MODERATOR);
+        Map<String, Object> reason = Map.of("reason", "Name");
+        assertThat(player().post("/api/v1/players/" + one.id + "/report", reason).status()).isEqualTo(204);
+
+        for (Client moderator : List.of(one, other)) {
+            assertThat(subjects(moderator)).doesNotContain(one.id);
+            assertThat(moderator.post(MODERATION + "/profiles/" + one.id + "/resolve", measure("NONE", null, "", false))
+                    .status()).isIn(403, 409);
+        }
+        Client boss = admin(Role.ADMIN);
+        assertThat(subjects(boss)).contains(one.id);
+        ok(boss.post(MODERATION + "/players/" + one.id, measure("WARN", null, "Bitte lassen", false)));
+        long warning = value("SELECT max(id) FROM warnings WHERE user_id = :id", one.id, Long.class);
+        assertThat(one.send("DELETE", MODERATION + "/players/" + one.id + "/warnings/" + warning, null, true).status())
+                .isEqualTo(409);
+        ok(boss.post(MODERATION + "/profiles/" + one.id + "/resolve", measure("NONE", null, "", false)));
+    }
+
+    private static List<Long> subjects(Client moderator) {
+        List<Long> result = new ArrayList<>();
+        moderator.get(MODERATION + "/reports").body().get("profiles")
+                .forEach(c -> result.add(c.at("/subject/id").asLong()));
+        return result;
     }
 
     @Test

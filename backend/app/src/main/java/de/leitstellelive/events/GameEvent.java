@@ -28,7 +28,7 @@ public record GameEvent(long id, String name, String description, Theme theme, I
     }
 
     /** Gelten Einsatzrate und Vorlagen für eine Wache an dieser Stelle? */
-    boolean covers(LatLon station) {
+    public boolean covers(LatLon station) {
         return area == null || Polygons.contains(area, station);
     }
 }

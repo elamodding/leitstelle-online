@@ -5,6 +5,7 @@ import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
+import { useUnsaved } from '../../unsaved'
 
 defineProps<{ items: Article[] }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -13,12 +14,15 @@ const admin = useAdmin()
 const editedId = ref<number>()
 const form = reactive({ title: '', text: '', published: false })
 const busy = ref(false)
+const original = ref('')
+useUnsaved(() => editedId.value !== undefined && form.title + form.text !== original.value)
 
 function open(item?: Article) {
-  editedId.value = item?.id ?? 0
   form.title = item?.title ?? ''
   form.text = item?.text ?? ''
   form.published = !!item?.publishedAt
+  original.value = form.title + form.text
+  editedId.value = item?.id ?? 0
 }
 async function save(published: boolean) {
   const id = editedId.value
@@ -42,7 +46,7 @@ async function remove(id: number) {
     <div class="actions">
       <button class="btn btn-primary" :disabled="busy">{{ form.published ? 'Änderung veröffentlichen' : 'Veröffentlichen' }}</button>
       <button type="button" class="btn" :disabled="busy || !form.title.trim() || !form.text.trim()" @click="save(false)">{{ form.published ? 'Zurückziehen und als Entwurf speichern' : 'Als Entwurf speichern' }}</button>
-      <button type="button" class="btn" @click="editedId = undefined">Abbrechen</button>
+      <button type="button" class="btn" @click="admin.mayLeave() && (editedId = undefined)">Abbrechen</button>
     </div>
   </form>
   <template v-else>

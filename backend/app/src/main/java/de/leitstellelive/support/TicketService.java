@@ -149,16 +149,22 @@ public class TicketService {
         }
     }
 
-    /** Bearbeiten dürfen Tickets nur Teammitglieder, {@code assigneeId} {@code null} hebt die Zuweisung auf. */
+    /**
+     * Zuständig sein können nur Teammitglieder.
+     *
+     * @param state      {@code null} = unverändert
+     * @param assigneeId {@code null} = unverändert, 0 = niemand
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void update(long id, State state, Long assigneeId) {
         Ticket ticket = require(id);
-        if (assigneeId != null && !db.sql("SELECT role <> 'PLAYER' FROM users WHERE id = :id").param("id", assigneeId)
+        if (assigneeId != null && assigneeId != 0 && !db.sql("SELECT role <> 'PLAYER' FROM users WHERE id = :id").param("id", assigneeId)
                 .query(Boolean.class).optional().orElse(false)) {
             throw ApiException.badRequest("Zuweisen geht nur an Teammitglieder.");
         }
-        db.sql("UPDATE tickets SET state = :state, assignee_id = :assignee, updated_at = now() WHERE id = :id")
-                .param("state", state.name()).param("assignee", assigneeId, Types.BIGINT).param("id", id).update();
+        db.sql("UPDATE tickets SET state = coalesce(:state, state), assignee_id = CASE WHEN CAST(:assignee AS bigint) "
+                        + "IS NULL THEN assignee_id ELSE nullif(:assignee, 0) END, updated_at = now() WHERE id = :id")
+                .param("state", state == null ? null : state.name(), Types.VARCHAR).param("assignee", assigneeId, Types.BIGINT).param("id", id).update();
         events.publishEvent(new TicketChanged(ticket.userId, id));
     }
 

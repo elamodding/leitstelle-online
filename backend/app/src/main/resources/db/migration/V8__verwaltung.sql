@@ -117,6 +117,11 @@ CREATE INDEX ticket_messages_ticket_ix ON ticket_messages (ticket_id, id);
 
 -- Sicherheit. Fehlversuche mit unbekanntem Namen haben kein Konto.
 ALTER TABLE login_log ALTER COLUMN user_id DROP NOT NULL;
+-- Anschluss zu einer Adresse. Bei IPv6 gehört einem Anschluss das ganze /64, die Adressen darin wechseln.
+CREATE FUNCTION network_of(ip text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+    SELECT CASE WHEN strpos(ip, ':') > 0 THEN network(set_masklen(split_part(ip, '%', 1)::inet, 64))::text ELSE ip END
+$$;
+CREATE INDEX login_log_network_ix ON login_log (network_of(ip));
 CREATE INDEX login_log_kind_ix ON login_log (kind, id DESC);
 CREATE TABLE ip_blocks (
     id         bigserial PRIMARY KEY,
@@ -141,3 +146,6 @@ CREATE TABLE callsign_schemes (
     name          text  NOT NULL,
     patterns_json jsonb NOT NULL
 );
+
+-- Für die Auswertung der Einnahmen.
+CREATE INDEX transactions_mission_ix ON transactions (created_at) WHERE ref_type = 'mission';

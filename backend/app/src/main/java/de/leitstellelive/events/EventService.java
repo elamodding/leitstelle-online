@@ -6,6 +6,7 @@ import de.leitstellelive.core.GameEvents.EventProgressChanged;
 import de.leitstellelive.core.GameEvents.MissionFinished;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.Json;
+import de.leitstellelive.core.ShortCache;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.jobs.JobService;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -27,8 +29,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Events und ihre Wirkung auf Credits, Preise und Einsätze, dazu Fortschritt und Belohnung der Spieler. */
 @Service
@@ -38,10 +38,6 @@ public class EventService {
     public record PlayerEvent(GameEvent event, boolean running, int missions, boolean claimed) {
     }
 
-    private record Cached(List<GameEvent> events, long loadedAt) {
-    }
-
-    private static final long CACHE_MILLIS = 5_000;
     /** So lange nach dem Ende lässt sich eine erreichte Belohnung noch abholen. */
     private static final Duration CLAIM_TIME = Duration.ofDays(7);
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
@@ -54,7 +50,7 @@ public class EventService {
     private final EconomyService economy;
     private final JobService jobs;
     private final ApplicationEventPublisher publisher;
-    private volatile Cached cache = new Cached(List.of(), 0);
+    private final ShortCache<List<GameEvent>> cache = new ShortCache<>(this::load);
 
     EventService(JdbcClient db, Json json, EconomyService economy, JobService jobs,
                  ApplicationEventPublisher publisher) {
@@ -66,18 +62,12 @@ public class EventService {
     }
 
     public List<GameEvent> running() {
-        Cached current = cache;
-        if (current.loadedAt == 0 || System.currentTimeMillis() - current.loadedAt > CACHE_MILLIS) {
-            current = new Cached(db.sql("SELECT * FROM events WHERE end_at > now() ORDER BY start_at, id")
-                    .query(this::map).list(), System.currentTimeMillis());
-            cache = current;
-        }
         Instant now = Sql.now();
-        return current.events.stream().filter(e -> e.isRunning(now)).toList();
+        return cache.get().stream().filter(e -> e.isRunning(now)).toList();
     }
 
     public void forget() {
-        cache = new Cached(List.of(), 0);
+        cache.forget();
     }
 
     /** Zuschläge gleichzeitiger Events zählen zusammen. */
@@ -101,12 +91,31 @@ public class EventService {
                 .mapToInt(GameEvent::ratePercent).sum() / 100.0;
     }
 
-    /** Vorlagen, die durch Events bei mindestens einer dieser Wachen häufiger vorkommen, mit ihrem Faktor. */
-    public Map<String, Integer> templateFactors(List<LatLon> stations) {
-        Map<String, Integer> result = new HashMap<>();
-        running().stream().filter(e -> stations.stream().anyMatch(e::covers))
-                .forEach(e -> e.templates().forEach(t -> result.merge(t, e.templateFactor(), Math::max)));
-        return result;
+    /**
+     * Entscheidet, ob der nächste Einsatz zu den zusätzlichen eines Events mit Gebiet gehört, passend zum Anteil an
+     * {@link #rateFactor}. Dann entsteht er nur bei Wachen in diesem Gebiet.
+     */
+    public Optional<GameEvent> drawArea(List<LatLon> stations) {
+        List<GameEvent> events = running().stream().filter(e -> e.ratePercent() > 0
+                && (e.area() == null || stations.stream().anyMatch(e::covers))).toList();
+        int ticket = ThreadLocalRandom.current().nextInt(100 + events.stream().mapToInt(GameEvent::ratePercent).sum());
+        for (GameEvent event : events) {
+            ticket -= event.ratePercent();
+            if (ticket < 0) {
+                return Optional.of(event).filter(e -> e.area() != null);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * So viel häufiger kommt die Vorlage durch Events vor, 0 wenn keines sie nennt.
+     *
+     * @param stations Wachen, bei denen der Einsatz entstehen könnte
+     */
+    public int templateFactor(String template, List<LatLon> stations) {
+        return running().stream().filter(e -> e.templates().contains(template) && stations.stream().anyMatch(e::covers))
+                .mapToInt(GameEvent::templateFactor).max().orElse(0);
     }
 
     /** Liegt die Wache im Gebiet eines Events, das diese Vorlage nennt? */
@@ -158,12 +167,7 @@ public class EventService {
     }
 
     private void changed() {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                forget();
-            }
-        });
+        forget();
         publisher.publishEvent(new WorldChanged());
     }
 
@@ -232,5 +236,9 @@ public class EventService {
                 rs.getInt("credits_percent"), rs.getInt("discount_percent"), rs.getInt("rate_percent"),
                 json.read(rs.getString("templates_json"), STRINGS), rs.getInt("template_factor"),
                 json.read(rs.getString("area_json"), POINTS), rs.getInt("goal"), rs.getLong("reward_credits"));
+    }
+
+    private List<GameEvent> load() {
+        return db.sql("SELECT * FROM events WHERE end_at > now() ORDER BY start_at, id").query(this::map).list();
     }
 }

@@ -298,7 +298,8 @@ ls -l /var/lib/leitstelle-live/requests /var/lib/leitstelle-live-tasks
 
 Meldet die Seite, das sei auf diesem Server nicht eingerichtet, richtet `--repair` Dienste und Ordner neu ein.
 Ein liegen gebliebener Auftrag läuft nach `systemctl restart leitstelle-live-task.path`; nach vielen
-Fehlstarts vorher `systemctl reset-failed leitstelle-live-task.path leitstelle-live-task.service`.
+Fehlstarts vorher `systemctl reset-failed leitstelle-live-task.path leitstelle-live-task.service`. Einen durch
+Neustart oder Absturz unterbrochenen Auftrag meldet die Seite nach dem nächsten Serverstart als fehlgeschlagen.
 
 ### Karte ohne Kacheln
 

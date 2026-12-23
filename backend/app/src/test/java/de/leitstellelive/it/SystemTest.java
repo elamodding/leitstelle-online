@@ -198,6 +198,22 @@ class SystemTest extends AdminFixtures {
     }
 
     @Test
+    void addressesOfOneIpv6ConnectionCountTogether() {
+        List<Client> a = alliance(2);
+        for (int i = 0; i < 2; i++) {
+            db.sql("DELETE FROM login_log WHERE user_id = :id").param("id", a.get(i).id).update();
+            db.sql("INSERT INTO login_log (user_id, ip, user_agent, kind) SELECT :id, :ip, 'Test', kind FROM login_log "
+                            + "WHERE kind <> 'FAILED' LIMIT 1")
+                    .param("id", a.get(i).id).param("ip", "2001:db8:7:7::" + (i + 1)).update();
+        }
+        Client admin = admin(Role.ADMIN);
+
+        assertThat(admin.get(ADMIN + "/security/addresses").body().findValuesAsText("ip")).contains("2001:db8:7:7::/64");
+        assertThat(admin.get(ADMIN + "/security/suspicions").body().findParents("kind")).anySatisfy(s ->
+                assertThat(s.get("userId").asLong()).isEqualTo(a.get(0).id));
+    }
+
+    @Test
     void sharedAddressInOneAllianceIsReportedWithItsDonations() {
         List<Client> a = alliance(2);
         ok(a.get(1).post("/api/v1/alliance/donations", Map.of("amount", 1000)));

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useAdmin } from '../store'
 import type { Setting, SettingValues } from '../types'
+import { useUnsaved } from '../unsaved'
 
 /** Formular für Spieleinstellungen, nach Gruppen. Gespeichert werden nur geänderte Werte. */
 const props = defineProps<{ settings: Setting[]; save: (values: SettingValues) => Promise<Setting[]> }>()
@@ -20,8 +21,7 @@ const valueOf = (setting: Setting) => draft.value[setting.key] ?? setting.value
 const scale = (setting: Setting) => (setting.kind === 'FACTOR' ? 100 : 1)
 const shown = (setting: Setting) => Math.round(Number(valueOf(setting)) * scale(setting) * 1000) / 1000
 const changed = computed(() => Object.keys(draft.value).length > 0)
-watch(changed, (value) => (admin.unsaved = value))
-onBeforeUnmount(() => (admin.unsaved = false))
+useUnsaved(() => changed.value)
 
 function change(setting: Setting, value: number | boolean) {
   if (typeof value === 'number' && Number.isNaN(value)) return

@@ -34,8 +34,12 @@ public class ServerTasks {
                          List<Backup> backups) {
     }
 
-    /** @param available die Einrichtung durch den Installer ist vorhanden */
-    public record Overview(boolean available, boolean waiting, Status status) {
+    /**
+     * @param available die Einrichtung durch den Installer ist vorhanden
+     * @param busy      zurzeit geht kein neuer Auftrag
+     * @param waiting   ein Auftrag wartet auf seinen Start
+     */
+    public record Overview(boolean available, boolean busy, boolean waiting, Status status) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(ServerTasks.class);
@@ -56,14 +60,17 @@ public class ServerTasks {
 
     public Overview overview() {
         if (!Files.isWritable(requests) || !Files.isReadable(status)) {
-            return new Overview(false, false, null);
+            return new Overview(false, false, false, null);
         }
         try {
-            return new Overview(true, Files.exists(requests.resolve("request")),
-                    mapper.readValue(status.toFile(), Status.class));
+            boolean waiting = Files.exists(requests.resolve("request"));
+            Status now = mapper.readValue(status.toFile(), Status.class);
+            boolean running = now.state == State.RUNNING && now.startedAt != null
+                    && now.startedAt.isAfter(Instant.now().minus(MAX_RUN));
+            return new Overview(true, waiting || running, waiting, now);
         } catch (IOException e) {
             log.warn("Stand der Serveraufgaben nicht lesbar: {}", e.getMessage());
-            return new Overview(false, false, null);
+            return new Overview(false, false, false, null);
         }
     }
 
@@ -88,8 +95,7 @@ public class ServerTasks {
         if (!now.available) {
             throw ApiException.conflict("Auf diesem Server ist das nicht eingerichtet. Nutze den Befehl leitstelle-live.");
         }
-        if (now.waiting || now.status.state == State.RUNNING && now.status.startedAt != null
-                && now.status.startedAt.isAfter(Instant.now().minus(MAX_RUN))) {
+        if (now.busy) {
             throw ApiException.conflict("Es läuft schon eine Aufgabe. Warte, bis sie fertig ist.");
         }
         try {

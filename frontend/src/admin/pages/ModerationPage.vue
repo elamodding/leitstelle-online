@@ -6,6 +6,7 @@ import MeasureForm from '../components/MeasureForm.vue'
 import { formatUntil, isActive } from '../dates'
 import { useAdmin } from '../store'
 import type { MessageCase, ProfileCase, Subject } from '../types'
+import { useUnsaved } from '../unsaved'
 
 const REFRESH_MS = 15_000
 const admin = useAdmin()
@@ -14,6 +15,7 @@ const profiles = ref<ProfileCase[]>([])
 const words = ref('')
 const savedWords = ref('')
 const tab = ref<'reports' | 'words'>('reports')
+useUnsaved(() => words.value !== savedWords.value)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load() {

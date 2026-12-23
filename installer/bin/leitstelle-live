@@ -190,14 +190,21 @@ cmd_task() {
     request=$(as_leitstelle timeout 5 head -c 200 "$REQUESTS/request" | tr -d '\0' || true)
     as_leitstelle rm -rf "$REQUESTS/request"
   fi
+  # Die Sperre ist frei, ein laufender Auftrag wurde also durch Neustart oder Absturz unterbrochen.
+  if grep -qs '"state": "RUNNING"' "$TASKS/status.json"; then
+    write_task_status "$(sed -n 's/.*"task": "\([a-z]*\)".*/\1/p' "$TASKS/status.json")" FAILED \
+      'Der Auftrag wurde unterbrochen. Bitte prüfe den Zustand und starte ihn erneut.'
+  fi
   case $request in
     '') write_task_status; return ;;
     backup) run=(bash "$0" backup) ;;
     routing) run=(bash "$OPT/current/installer/install.sh" --rebuild-routing) ;;
     'restore '*)
       name=${request#restore }
-      [[ $name =~ ^db-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}\.dump$ && -f $BACKUPS/$name ]] ||
+      [[ $name =~ ^db-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}\.dump$ && -f $BACKUPS/$name ]] || {
+        write_task_status restore FAILED 'Dieses Backup gibt es nicht mehr.'
         die "Unbekanntes Backup im Auftrag."
+      }
       # Nicht während eines Updates, das selbst ein Backup einspielen könnte.
       run=(flock -n /run/leitstelle-live-installer.lock bash "$0" restore "$BACKUPS/$name" --yes) ;;
     *) die "Unbekannter Auftrag." ;;

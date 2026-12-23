@@ -123,7 +123,12 @@ class CommunicationTest extends AdminFixtures {
         assertThat(player.get("/api/v1/tickets").body().toString()).doesNotContain(support.name);
         assertThat(player.get("/api/v1/world").body().get("unreadTickets").asInt()).isZero();
 
-        ok(support.send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "DONE"), true));
+        // Nur der genannte Wert ändert sich.
+        JsonNode done = support.send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "DONE"), true).body();
+        assertThat(done.at("/ticket/assigneeId").asLong()).isEqualTo(support.id);
+        done = support.send("PUT", ADMIN + "/tickets/" + id, Map.of("assigneeId", 0), true).body();
+        assertThat(done.at("/ticket/assigneeId").isMissingNode() || done.at("/ticket/assigneeId").isNull()).isTrue();
+        assertThat(done.at("/ticket/state").asText()).isEqualTo("DONE");
         ok(player.post("/api/v1/tickets/" + id + "/messages", Map.of("text", "Hilft nicht.")));
         assertThat(support.get(ADMIN + "/tickets/" + id).body().at("/ticket/state").asText()).isEqualTo("OPEN");
         assertThat(support.get(ADMIN + "/tickets/" + id).body().get("messages")).hasSize(4);

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
 import type { TextList } from '../../types'
+import { useUnsaved } from '../../unsaved'
 
 const admin = useAdmin()
 const lists = ref<TextList[]>([])
@@ -14,6 +15,7 @@ const list = computed(() => lists.value.find((l) => l.key === key.value))
 const separator = computed(() => ((list.value?.maxLength ?? 0) > 300 ? '\n---\n' : '\n'))
 const original = computed(() => list.value?.values.join(separator.value) ?? '')
 watch([key, original], () => (text.value = original.value))
+useUnsaved(() => text.value !== original.value)
 
 onMounted(async () => {
   lists.value = await admin.attempt(adminApi.texts) ?? []

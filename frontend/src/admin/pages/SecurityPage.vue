@@ -50,8 +50,9 @@ async function block() {
 async function unblock(id: number) {
   blocks.value = await admin.attempt(() => adminApi.unblock(id)) ?? blocks.value
 }
+/** Bei IPv6 gehört einem Anschluss ein ganzes /64, eine einzelne Adresse zu sperren wäre wirkungslos. */
 function prepareBlock(ip: string) {
-  form.network = ip
+  form.network = ip.includes(':') && !ip.includes('/') ? `${ip}/64` : ip
   tab.value = 'blocks'
 }
 </script>
@@ -108,7 +109,7 @@ function prepareBlock(ip: string) {
           <tbody>
             <tr v-for="login in logins" :key="login.id">
               <td>{{ formatStamp(login.createdAt) }}</td><td>{{ LOGIN_LABEL[login.kind] }}</td><td>{{ login.player ?? 'unbekannter Name' }}</td>
-              <td>{{ login.ip }}</td><td class="devices">{{ login.userAgent }}</td>
+              <td>{{ login.ip }} <button class="btn btn-small" :aria-label="`${login.ip} sperren`" @click="prepareBlock(login.ip)">Sperren …</button></td><td class="devices">{{ login.userAgent }}</td>
             </tr>
           </tbody>
         </table>
@@ -119,7 +120,7 @@ function prepareBlock(ip: string) {
 
     <template v-else>
       <form class="box" @submit.prevent="block">
-        <p class="muted">Eine Adresse oder ein Netz wie 203.0.113.0/24. Teammitglieder kommen trotz Sperre hinein. Bei Mobilfunk trifft eine Sperre auch Unbeteiligte.</p>
+        <p class="muted">Eine Adresse oder ein Netz wie 203.0.113.0/24, bei IPv6 am besten das /64 des Anschlusses. Teammitglieder kommen trotz Sperre hinein. Bei Mobilfunk trifft eine Sperre auch Unbeteiligte.</p>
         <div class="fields">
           <label class="field">Adresse oder Netz <input v-model="form.network" class="input" maxlength="50" required /></label>
           <label class="field">Bis, leer = dauerhaft <input v-model="form.until" class="input" type="datetime-local" /></label>

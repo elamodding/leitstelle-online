@@ -24,7 +24,7 @@ onMounted(load)
   <section class="page">
     <div class="page-head"><h1>Kommunikation</h1></div>
     <nav class="tabbar" aria-label="Bereiche">
-      <button v-for="item in TABS" :key="item.key" type="button" :aria-pressed="tab === item.key" @click="tab = item.key">{{ item.label }}</button>
+      <button v-for="item in TABS" :key="item.key" type="button" :aria-pressed="tab === item.key" @click="admin.mayLeave() && (tab = item.key)">{{ item.label }}</button>
     </nav>
     <template v-if="data">
       <AnnouncementList v-if="tab === 'announcements'" :items="data.announcements" @changed="load" />

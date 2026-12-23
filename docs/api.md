@@ -846,7 +846,7 @@ Der Verbundschat. Neue Nachrichten kommen über den [WebSocket](websocket.md).
 |---|---|
 | `POST /api/v1/chat` | `{ "text": "...", "recipientId": 9 }`; mit `recipientId` wird geflüstert (204) |
 | `DELETE /api/v1/chat/{id}` | Nachricht löschen (204) |
-| `POST /api/v1/chat/{id}/report` | Nachricht melden (204) |
+| `POST /api/v1/chat/{id}/report` | Nachricht melden (204); hat das Team sie nach der eigenen Meldung schon geprüft: 409 |
 
 ```json
 { "id": 77, "allianceId": 2, "userId": 7, "author": "Florian_1", "recipientId": 9, "recipient": "Anna",
@@ -1183,7 +1183,7 @@ Recht `MODERATION`.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /moderation/reports` | `{ "messages", "profiles" }`: offene Fälle, älteste zuerst, je höchstens 50 |
+| `GET /moderation/reports` | `{ "messages", "profiles" }`: offene Fälle, älteste zuerst, je höchstens 50; Fälle zu gleichem oder höherem Rang sieht nur der Owner |
 | `POST /moderation/messages/{id}/resolve` | Meldung zu einer Chatnachricht abschließen |
 | `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
 | `POST /moderation/players/{userId}` | Maßnahme ohne Meldung (nicht `NONE`) |
@@ -1198,6 +1198,7 @@ Recht `MODERATION`.
 - Anfrage der drei `POST`: `{ "delete": true, "measure": "MUTE", "until": "...", "reason": "..." }`. `measure`:
   `NONE`, `WARN`, `MUTE`, `BAN`. `delete` löscht nur bei Nachrichtenfällen. Außer bei `NONE` ist `reason`
   Pflicht (höchstens 300 Zeichen, der Spieler sieht sie); `until` bei `MUTE` und `BAN` höchstens 30 Tage.
+  Fälle und Verwarnungen zum eigenen Konto: 409, zu gleichem oder höherem Rang: 403 (auch bei `NONE`).
   Eine längere bestehende Frist bleibt.
 - Gleich- oder höherrangiges Konto: 403; sich selbst oder Meldung schon bearbeitet: 409.
 - Filtereinträge treffen ganze Wörter; `*` am Anfang oder Ende auch Wortteile.
@@ -1234,7 +1235,7 @@ Recht `TICKETS`.
 | `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "answers": [ ] }` (Antwortvorlagen) |
 | `GET /tickets/{id}` | `{ "ticket", "messages" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
 | `POST /tickets/{id}/messages` | `{ "text", "note": false }`, höchstens 4000 Zeichen |
-| `PUT /tickets/{id}` | `{ "state", "assigneeId" }`; ohne `assigneeId` niemand, nur Teammitglieder (400) |
+| `PUT /tickets/{id}` | `{ "state", "assigneeId" }`, was fehlt, bleibt unverändert; `assigneeId` 0 = niemand, sonst nur Teammitglieder (400) |
 
 Die drei letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ändert den Status nicht.
 
@@ -1245,7 +1246,7 @@ Recht `SECURITY`.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /security/suspicions` | `[{ "kind", "userId", "name", "detail" }]` |
-| `GET /security/addresses` | höchstens 100 Adressen der letzten 30 Tage mit mehreren Konten oder mindestens 10 Fehlversuchen: `ip`, `accounts` (`id`, `name`, `bannedUntil`), `failed`, `devices`, `lastSeen` |
+| `GET /security/addresses` | höchstens 100 Adressen der letzten 30 Tage mit mehreren Konten oder mindestens 10 Fehlversuchen, bei IPv6 je /64 zusammengefasst: `ip`, `accounts` (`id`, `name`, `bannedUntil`), `failed`, `devices`, `lastSeen` |
 | `GET /security/logins?q=&kind=&before=` | 100 Einträge, neueste zuerst: `id`, `kind`, `userId`, `player`, `ip`, `userAgent`, `createdAt`; `q`: Teil des Namens oder genaue IP |
 | `GET /security/blocks` | Sperrliste: `id`, `network`, `reason`, `untilAt`, `createdBy`, `createdAt` |
 | `POST /security/blocks` | `{ "network": "203.0.113.0/24", "reason": "...", "untilAt": null }`, Antwort: Liste |
@@ -1288,8 +1289,9 @@ Recht `SYSTEM`; `restore` und `routing` nur der Owner.
   sonst 400; schon an: 409). `enabled: false` hebt auch eine Planung auf.
 - `routing`: `{ "available", "dataDate" }`. `jobs`: je Art `type`, `count`, `overdue`, `failed`, `next`.
   `stuck`: höchstens 50 mit `id`, `type`, `refId`, `runAt`, `attempts`, `error`.
-- `tasks`: `{ "available", "waiting", "status": { "task", "state", "message", "startedAt", "finishedAt",
+- `tasks`: `{ "available", "busy", "waiting", "status": { "task", "state", "message", "startedAt", "finishedAt",
   "backups": [{ "name", "size", "createdAt" }] } }`, `state` `RUNNING`, `DONE` oder `FAILED`.
+  `busy`: zurzeit geht kein neuer Auftrag.
 - `backup`, `restore`, `routing` legen nur einen [Auftrag](architektur.md#aufträge-an-den-server) ab (200 ohne
   Inhalt), den Stand liefert `GET /system`. Nicht eingerichtet oder es läuft schon eine Aufgabe: 409.
   Unbekanntes Backup: 404, `confirm` ungleich `name`: 400.

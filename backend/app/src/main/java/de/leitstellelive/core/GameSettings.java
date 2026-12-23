@@ -9,21 +9,14 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.StreamSupport;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Spieleinstellungen aus der Datenbank, im Speicher für wenige Sekunden zwischengespeichert. */
 @Component
 public class GameSettings {
 
-    private static final long CACHE_MILLIS = 5_000;
-
-    private record Snapshot(Map<String, JsonNode> values, long loadedAt) {
-    }
-
     private final JdbcClient db;
     private final Json json;
-    private volatile Snapshot snapshot = new Snapshot(Map.of(), 0);
+    private final ShortCache<Map<String, JsonNode>> cache = new ShortCache<>(this::load);
 
     public GameSettings(JdbcClient db, Json json) {
         this.db = db;
@@ -47,20 +40,11 @@ public class GameSettings {
                         + "ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json")
                 .param("key", key).param("value", json.write(value)).update();
         forget();
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            // Zwischen Schreiben und Commit kann eine andere Anfrage wieder den alten Stand geladen haben.
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    forget();
-                }
-            });
-        }
     }
 
     /** Verwirft den Zwischenspeicher. */
     public void forget() {
-        snapshot = new Snapshot(Map.of(), 0);
+        cache.forget();
     }
 
     /** Einer der hinterlegten Texte, {@code {name}} darin wird durch {@code value} ersetzt. */
@@ -92,19 +76,18 @@ public class GameSettings {
     }
 
     public JsonNode get(String key) {
-        Snapshot current = snapshot;
-        if (current.loadedAt == 0 || System.currentTimeMillis() - current.loadedAt > CACHE_MILLIS) {
-            Map<String, JsonNode> values = new HashMap<>();
-            db.sql("SELECT key, value_json FROM game_settings").query(rs -> {
-                values.put(rs.getString(1), json.read(rs.getString(2), JsonNode.class));
-            });
-            current = new Snapshot(values, System.currentTimeMillis());
-            snapshot = current;
-        }
-        JsonNode node = current.values.get(key);
+        JsonNode node = cache.get().get(key);
         if (node == null) {
             throw new IllegalStateException("Spieleinstellung fehlt: " + key);
         }
         return node;
+    }
+
+    private Map<String, JsonNode> load() {
+        Map<String, JsonNode> values = new HashMap<>();
+        db.sql("SELECT key, value_json FROM game_settings").query(rs -> {
+            values.put(rs.getString(1), json.read(rs.getString(2), JsonNode.class));
+        });
+        return values;
     }
 }

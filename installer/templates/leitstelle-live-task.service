@@ -11,3 +11,7 @@ Type=oneshot
 ExecStart=/usr/local/bin/leitstelle-live task
 # Der Neuimport ganz Deutschlands dauert bis zu zwei Stunden.
 TimeoutStartSec=infinity
+
+# Auch beim Start des Servers, damit ein unterbrochener Auftrag nicht als laufend stehen bleibt.
+[Install]
+WantedBy=multi-user.target

@@ -329,9 +329,10 @@ setup_units() {
     install -d -m 750 -o root -g leitstelle "$TASKS"
     bash "$TOOL" task
     systemctl daemon-reload
+    systemctl enable -q leitstelle-live-task.service
     systemctl enable -q --now leitstelle-live-task.path
   else
-    systemctl disable -q --now leitstelle-live-task.path 2>/dev/null || true
+    systemctl disable -q --now leitstelle-live-task.{path,service} 2>/dev/null || true
     rm -rf /etc/systemd/system/leitstelle-live-task.{path,service} "$DATA/requests" "$TASKS"
   fi
   systemctl daemon-reload
@@ -773,7 +774,7 @@ run_uninstall() {
     read -rp "Zum Bestätigen „$word“ eingeben: " answer
     [[ $answer == "$word" ]] || die "Abgebrochen."
   fi
-  systemctl disable -q --now leitstelle-live leitstelle-live-routing leitstelle-live-task.path 2>/dev/null || true
+  systemctl disable -q --now leitstelle-live leitstelle-live-routing leitstelle-live-task.{path,service} 2>/dev/null || true
   rm -f /etc/systemd/system/leitstelle-live{,-routing,-task}.service /etc/systemd/system/leitstelle-live-task.path /etc/cron.d/leitstelle-live \
     /etc/logrotate.d/leitstelle-live /etc/nginx/sites-enabled/leitstelle-live "$SITE" \
     /etc/nginx/conf.d/leitstelle-live.conf /usr/local/bin/leitstelle-live "$DONE_MARK"

@@ -147,8 +147,9 @@ export const adminApi = {
     get<Ticket[]>(`/tickets${query(filter)}`),
   ticketOptions: () => get<TicketOptions>('/tickets/options'),
   ticket: (id: number) => get<TicketThread>(`/tickets/${id}`),
-  updateTicket: (id: number, state: TicketState, assigneeId?: number) =>
-    put<TicketThread>(`/tickets/${id}`, { state, assigneeId }),
+  /** Nur die genannten Werte ändern sich, `assigneeId` 0 hebt die Zuweisung auf. */
+  updateTicket: (id: number, values: { state?: TicketState; assigneeId?: number }) =>
+    put<TicketThread>(`/tickets/${id}`, values),
   answerTicket: (id: number, text: string, note: boolean) =>
     post<TicketThread>(`/tickets/${id}/messages`, { text, note }),
 

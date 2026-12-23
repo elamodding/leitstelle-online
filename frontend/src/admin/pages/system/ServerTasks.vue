@@ -12,12 +12,12 @@ const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
 const TASKS: Record<string, string> = { backup: 'Backup', restore: 'Wiederherstellung', routing: 'Neuimport der Straßendaten' }
 const status = computed(() => props.tasks.status)
-const busy = computed(() => props.tasks.waiting || status.value?.state === 'RUNNING')
 const report = computed(() => {
   const s = status.value
   if (props.tasks.waiting) return 'Ein Auftrag wartet auf seinen Start.'
   if (!s?.state || !s.task) return ''
   const name = TASKS[s.task] ?? s.task
+  if (s.state === 'RUNNING' && !props.tasks.busy) return `${name}: abgebrochen, der Server hat kein Ende gemeldet.`
   if (s.state === 'RUNNING') return `${name} läuft${s.startedAt ? ` seit ${formatStamp(s.startedAt)}` : ''} …`
   return `${name} ${s.state === 'DONE' ? 'abgeschlossen' : 'fehlgeschlagen'}${s.finishedAt ? ` am ${formatStamp(s.finishedAt)}` : ''}${s.message ? `: ${s.message}` : ''}`
 })
@@ -35,9 +35,9 @@ async function start(action: () => Promise<unknown>) {
     <template v-else>
       <p v-if="report" role="status" :class="{ failed: !tasks.waiting && status?.state === 'FAILED' }">{{ report }}</p>
       <div class="actions">
-        <button class="btn" :disabled="busy" @click="start(adminApi.backup)">Backup jetzt erstellen</button>
+        <button class="btn" :disabled="tasks.busy" @click="start(adminApi.backup)">Backup jetzt erstellen</button>
         <ConfirmButton
-          v-if="admin.isOwner" title="Neu importieren" word="STRASSENDATEN" :disabled="busy"
+          v-if="admin.isOwner" title="Neu importieren" word="STRASSENDATEN" :disabled="tasks.busy"
           text="Das Spiel lädt die Straßendaten neu und berechnet das Straßennetz. Für ganz Deutschland dauert das bis zu zwei Stunden, solange ist das Spiel nicht erreichbar."
           @confirm="start(adminApi.rebuildRouting)"
         >
@@ -53,7 +53,7 @@ async function start(action: () => Promise<unknown>) {
               <td>{{ backup.name }}</td><td>{{ formatStamp(backup.createdAt) }}</td><td class="num">{{ megabytes(backup.size) }}</td>
               <td class="num">
                 <ConfirmButton
-                  v-if="admin.isOwner" small title="Wiederherstellen" :word="backup.name" :disabled="busy"
+                  v-if="admin.isOwner" small title="Wiederherstellen" :word="backup.name" :disabled="tasks.busy"
                   :text="`Der ganze Spielstand springt auf ${formatStamp(backup.createdAt)} zurück. Alles, was seitdem geschah, geht verloren, auch das Audit-Log. Vorher entsteht ein Sicherheitsbackup. Danach melden sich alle neu an.`"
                   @confirm="start(() => adminApi.restore(backup.name))"
                 >

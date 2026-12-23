@@ -37,7 +37,7 @@ watch([search, () => model.value.kind], async ([text, kind]) => {
     <select v-model="model.level" class="input" required><option v-for="(label, key) in LEVEL_LABEL" :key="key" :value="key">{{ label }}</option></select>
   </label>
   <template v-if="model.kind === 'ALLIANCE'">
-    <label class="field">Verbund suchen <input v-model="search" class="input" type="search" placeholder="Name oder Kürzel" /></label>
+    <label class="field">Verbund suchen <input v-model="search" class="input" type="search" placeholder="Name oder Kürzel" @keydown.enter.prevent /></label>
     <label class="field">Verbund
       <select v-model="model.allianceId" class="input" required>
         <option v-if="model.allianceId && !found.some((a) => a.id === model.allianceId)" :value="model.allianceId">Nr. {{ model.allianceId }}</option>

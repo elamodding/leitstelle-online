@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -135,19 +136,23 @@ class EconomyAndEventTest extends AdminFixtures {
         String winter = "sai-winter-adventskranz";
         assertThat(catalog.missionTemplates()).noneMatch(t -> t.key().startsWith("sai-"));
         assertThat(catalog.seasonalTemplates()).anyMatch(t -> t.key().equals(winter));
-        assertThat(events.templateFactors(List.of(BERLIN))).isEmpty();
+        assertThat(events.templateFactor(winter, List.of(BERLIN))).isZero();
 
         save(admin, Map.of("templates", List.of(winter), "templateFactor", 7, "ratePercent", 100, "area", List.of(
                 Map.of("lat", 52, "lon", 13), Map.of("lat", 53, "lon", 13), Map.of("lat", 53, "lon", 14),
                 Map.of("lat", 52, "lon", 14))));
 
         LatLon munich = new LatLon(48.137, 11.575);
-        assertThat(events.templateFactors(List.of(munich, BERLIN))).containsEntry(winter, 7);
-        assertThat(events.templateFactors(List.of(munich))).isEmpty();
+        assertThat(events.templateFactor(winter, List.of(munich, BERLIN))).isEqualTo(7);
+        assertThat(events.templateFactor(winter, List.of(munich))).isZero();
         assertThat(events.isBoosted(winter, BERLIN)).isTrue();
         assertThat(events.isBoosted(winter, munich)).isFalse();
         assertThat(events.rateFactor(() -> List.of(BERLIN))).isEqualTo(2);
         assertThat(events.rateFactor(() -> List.of(munich))).isEqualTo(1);
+        // Bei +100 % gehört etwa jeder zweite Einsatz ins Gebiet, ohne Wache darin keiner.
+        assertThat(IntStream.range(0, 2000).filter(i -> events.drawArea(List.of(munich, BERLIN)).isPresent()).count())
+                .isBetween(850L, 1150L);
+        assertThat(IntStream.range(0, 100).noneMatch(i -> events.drawArea(List.of(munich)).isPresent())).isTrue();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package de.leitstellelive.users;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.ShortCache;
 import de.leitstellelive.core.Sql;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -36,31 +37,20 @@ public class IpBlocks extends OncePerRequestFilter {
     private record Active(IpAddressMatcher matcher, Instant until) {
     }
 
-    private record Cached(List<Active> blocks, long loadedAt) {
-    }
-
     public static final String MESSAGE = "Von diesem Anschluss ist Leitstelle-Live zurzeit nicht erreichbar.";
-    private static final long CACHE_MILLIS = 5_000;
     private static final String IP4 = "(25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}";
     private static final Pattern NETWORK = Pattern.compile("(" + IP4 + "|[0-9a-fA-F:]*:[0-9a-fA-F:.]*)(/\\d{1,3})?");
 
     private final JdbcClient db;
-    private volatile Cached cache = new Cached(List.of(), 0);
+    private final ShortCache<List<Active>> cache = new ShortCache<>(this::load);
 
     IpBlocks(JdbcClient db) {
         this.db = db;
     }
 
     public boolean isBlocked(String address) {
-        Cached current = cache;
-        if (current.loadedAt == 0 || System.currentTimeMillis() - current.loadedAt > CACHE_MILLIS) {
-            current = new Cached(db.sql("SELECT network, until_at FROM ip_blocks WHERE until_at IS NULL OR until_at > now()")
-                    .query((rs, i) -> new Active(new IpAddressMatcher(rs.getString(1)), Sql.instant(rs, "until_at")))
-                    .list(), System.currentTimeMillis());
-            cache = current;
-        }
         Instant now = Instant.now();
-        return current.blocks.stream().anyMatch(b -> (b.until == null || b.until.isAfter(now))
+        return cache.get().stream().anyMatch(b -> (b.until == null || b.until.isAfter(now))
                 && b.matcher.matches(address));
     }
 
@@ -87,19 +77,20 @@ public class IpBlocks extends OncePerRequestFilter {
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("Diese Adresse steht schon auf der Liste.");
         } finally {
-            forget();
+            cache.forget();
         }
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public String remove(long id) {
-        forget();
+        cache.forget();
         return db.sql("DELETE FROM ip_blocks WHERE id = :id RETURNING network").param("id", id).query(String.class)
                 .optional().orElseThrow(() -> ApiException.notFound("Dieser Eintrag ist schon weg."));
     }
 
-    private void forget() {
-        cache = new Cached(List.of(), 0);
+    private List<Active> load() {
+        return db.sql("SELECT network, until_at FROM ip_blocks WHERE until_at IS NULL OR until_at > now()")
+                .query((rs, i) -> new Active(new IpAddressMatcher(rs.getString(1)), Sql.instant(rs, "until_at"))).list();
     }
 
     /** Sehr große Netze träfen viele Unbeteiligte. */

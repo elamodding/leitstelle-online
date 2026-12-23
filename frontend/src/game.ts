@@ -289,6 +289,7 @@ export const useGame = defineStore('game', () => {
     trainings.value = s.trainings
     aao.value = s.aao
     world.value = s.world
+    renewWorld()
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
@@ -305,15 +306,23 @@ export const useGame = defineStore('game', () => {
   }
 
   let worldId = 0
+  let worldLoading = false
   /** Grenzwerte, Events und Ankündigungen haben sich geändert. */
   async function loadWorld() {
     const id = ++worldId
+    worldLoading = true
     try {
       const result = await api.world()
       if (id === worldId) world.value = result
     } catch (e) {
       handleSessionError(e)
+    } finally {
+      if (id === worldId) worldLoading = false
     }
+  }
+  /** Kam gerade etwas Neueres an, darf eine noch laufende Abfrage es nicht mit älterem Stand überschreiben. */
+  function renewWorld() {
+    if (worldLoading) void loadWorld()
   }
 
   function markNewsRead() {
@@ -380,10 +389,12 @@ export const useGame = defineStore('game', () => {
         break
       case 'events.updated':
         world.value = { ...world.value, events: event.data }
+        renewWorld()
         break
       case 'ticket.updated':
         if (event.data.unread > world.value.unreadTickets) toast('Das Team hat auf dein Ticket geantwortet')
         world.value = { ...world.value, unreadTickets: event.data.unread }
+        renewWorld()
         ticketChange.value = { id: event.data.id, key: Date.now() }
         break
       case 'state.reset':

@@ -5,6 +5,7 @@ import { adminApi } from '../../api'
 import { ORG_LABEL } from '../../content-labels'
 import { useAdmin } from '../../store'
 import type { CallsignScheme } from '../../types'
+import { useUnsaved } from '../../unsaved'
 
 const admin = useAdmin()
 const schemes = ref<CallsignScheme[]>([])
@@ -14,6 +15,7 @@ const busy = ref(false)
 const scheme = computed(() => schemes.value.find((s) => s.key === key.value))
 const patterns = computed(() => ({ ...scheme.value?.patterns, ...draft.value }) as CallsignScheme['patterns'])
 const changed = computed(() => Object.entries(draft.value).some(([org, p]) => p !== scheme.value?.patterns[org as Org]))
+useUnsaved(() => changed.value)
 
 const EXAMPLE: Record<string, string> = { ort: 'Musterstadt', wache: '3', kennung: '44', typ: 'LF 20', nr: '1' }
 const example = (pattern: string) => pattern.replace(/\{(\w+)(?::(\d))?\}/g, (_, name: string, width?: string) => (EXAMPLE[name] ?? '?').padStart(Number(width ?? 0), '0'))

@@ -139,6 +139,10 @@ public class ChatService {
         visible(memberships.require(userId), messageId);
         db.sql("INSERT INTO chat_reports (message_id, user_id) VALUES (:message, :user) ON CONFLICT DO NOTHING")
                 .param("message", messageId).param("user", userId).update();
+        if (db.sql("SELECT resolved_at IS NOT NULL FROM chat_reports WHERE message_id = :message AND user_id = :user")
+                .param("message", messageId).param("user", userId).query(Boolean.class).single()) {
+            throw ApiException.conflict("Das Team hat diese Nachricht schon geprüft.");
+        }
     }
 
     private ChatMessage visible(Membership member, long messageId) {

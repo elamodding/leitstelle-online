@@ -149,7 +149,7 @@ export const useAdmin = defineStore('admin', () => {
     [...t.capacity.departments, ...t.extensions.flatMap((e) => e.departments)]))].sort())
 
   return {
-    phase, session, choices, page, id, unsaved, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, notify, leave,
+    phase, session, choices, page, id, unsaved, mayLeave, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, notify, leave,
     buildingType, vehicleType, departments,
   }
 })

@@ -12,6 +12,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.HashMap;
@@ -96,7 +97,8 @@ public class MissionGenerator implements JobHandler {
     /** Mittlerer Abstand neuer Einsätze in Sekunden bei einfacher Geschwindigkeit. */
     private double interval(long userId) {
         return settings.getDouble("missions.intervalSeconds")
-                / gameEvents.rateFactor(() -> buildings.ofUser(userId).stream().map(Building::position).toList());
+                / gameEvents.rateFactor(() -> positions(
+                        buildings.ofUser(userId).stream().filter(b -> b.slots() > 0).toList()));
     }
 
     /** Gewählte Geschwindigkeit, begrenzt auf die erlaubte. */
@@ -143,16 +145,17 @@ public class MissionGenerator implements JobHandler {
     private void generate(long userId, List<Building> all, List<Building> own) {
         Map<String, Integer> counts = new HashMap<>();
         all.forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
-        MissionTemplate template = pick(userId, counts, own);
+        // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
+        List<Building> around = gameEvents.drawArea(positions(own))
+                .map(e -> own.stream().filter(b -> e.covers(b.position())).toList()).orElse(own);
+        MissionTemplate template = pick(userId, counts, around, around.size() < own.size());
         if (template == null) {
             return;
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();
         // Der Einsatz liegt bei einer Wache, die zu ihm passt.
-        List<Building> near = own.stream().filter(b -> template.unlock().path("buildings")
-                .has(catalog.buildingType(b.typeId()).key())).toList();
-        List<Building> fitting = near.isEmpty() ? own : near;
-        // Mehr Einsätze durch ein Event mit Gebiet entstehen auch nur dort.
+        List<Building> fitting = fitting(template, around);
+        // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
         List<Building> inArea = fitting.stream().filter(b -> gameEvents.isBoosted(template.key(), b.position())).toList();
         List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
@@ -161,16 +164,43 @@ public class MissionGenerator implements JobHandler {
                 .ifPresent(l -> missionService.create(userId, template, l.position(), l.address()));
     }
 
-    private MissionTemplate pick(long userId, Map<String, Integer> buildingCounts, List<Building> own) {
+    private static List<LatLon> positions(List<Building> list) {
+        return list.stream().map(Building::position).toList();
+    }
+
+    /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle. */
+    private List<Building> fitting(MissionTemplate template, List<Building> stations) {
+        List<Building> near = stations.stream().filter(b -> template.unlock().path("buildings")
+                .has(catalog.buildingType(b.typeId()).key())).toList();
+        return near.isEmpty() ? stations : near;
+    }
+
+    private boolean fits(MissionTemplate template, List<Building> stations) {
+        return template.unlock().path("buildings").isEmpty() || stations.stream().anyMatch(b -> template.unlock()
+                .path("buildings").has(catalog.buildingType(b.typeId()).key()));
+    }
+
+    /**
+     * @param stations Wachen, bei denen der Einsatz entstehen darf
+     * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
+     */
+    private MissionTemplate pick(long userId, Map<String, Integer> buildingCounts, List<Building> stations,
+                                 boolean strict) {
         Map<String, Integer> fleet = new HashMap<>();
         vehicles.ofUser(userId).forEach(v -> fleet.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
         PersonCare.Ability ability = care.ability(userId);
-        Map<String, Integer> boost = gameEvents.templateFactors(own.stream().map(Building::position).toList());
+        Map<String, Integer> boost = new HashMap<>();
+        Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream()).forEach(t -> {
+            int factor = gameEvents.templateFactor(t.key(), positions(fitting(t, stations)));
+            if (factor > 0) {
+                boost.put(t.key(), factor);
+            }
+        });
         // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
         List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
                         catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
                 .filter(t -> isUnlocked(t.unlock(), buildingCounts, fleet.getOrDefault(t.org(), 0))
-                        && care.canHandle(ability, t)).toList();
+                        && care.canHandle(ability, t) && (!strict || fits(t, stations))).toList();
         int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
         if (total <= 0) {
             return null;

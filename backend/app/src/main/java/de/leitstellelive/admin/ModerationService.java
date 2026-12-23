@@ -9,6 +9,7 @@ import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,15 +69,18 @@ public class ModerationService {
         this.events = events;
     }
 
-    /** Offene Fälle, die ältesten zuerst. */
+    /** Offene Fälle, die ältesten zuerst. Fälle zu gleichem oder höherem Rang sieht nur der Owner. */
     @Transactional(readOnly = true)
-    public Cases open() {
+    public Cases open(Role viewer) {
+        List<String> below = Arrays.stream(Role.values()).filter(r -> viewer == Role.OWNER || r.ordinal() < viewer.ordinal())
+                .map(Role::name).toList();
         List<MessageCase> messages = db.sql("""
                         SELECT c.id, c.user_id, c.alliance_id, c.recipient_id, a.name AS alliance
                         FROM chat_messages c LEFT JOIN alliances a ON a.id = c.alliance_id
                             JOIN (SELECT message_id, min(created_at) AS at FROM chat_reports
                                   WHERE resolved_at IS NULL GROUP BY message_id) r ON r.message_id = c.id
-                        ORDER BY r.at LIMIT 50""")
+                            JOIN users u ON u.id = c.user_id AND u.role IN (:below)
+                        ORDER BY r.at LIMIT 50""").param("below", below)
                 .query((rs, i) -> new Reported(rs.getLong("id"), rs.getLong("user_id"),
                         Sql.nullableLong(rs, "alliance_id"), Sql.nullableLong(rs, "recipient_id"),
                         rs.getString("alliance"))).list().stream()
@@ -85,8 +89,9 @@ public class ModerationService {
                                         + "JOIN users u ON u.id = r.user_id WHERE r.message_id = :id "
                                         + "AND r.resolved_at IS NULL ORDER BY r.created_at")
                         .param("id", r.messageId).query(ModerationService::reporter).list(), context(r))).toList();
-        List<ProfileCase> profiles = db.sql("SELECT user_id FROM profile_reports WHERE resolved_at IS NULL "
-                        + "GROUP BY user_id ORDER BY min(created_at) LIMIT 50").query(Long.class).list().stream()
+        List<ProfileCase> profiles = db.sql("SELECT r.user_id FROM profile_reports r JOIN users u ON u.id = r.user_id "
+                        + "WHERE r.resolved_at IS NULL AND u.role IN (:below) "
+                        + "GROUP BY r.user_id ORDER BY min(r.created_at) LIMIT 50").param("below", below).query(Long.class).list().stream()
                 .map(id -> new ProfileCase(subject(id), db.sql(
                                 "SELECT u.id, u.name, r.reason, r.created_at FROM profile_reports r "
                                         + "JOIN users u ON u.id = r.reporter_id WHERE r.user_id = :id "

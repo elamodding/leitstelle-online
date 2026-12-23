@@ -527,6 +527,8 @@ export interface SystemOverview {
   tasks: {
     /** Der Server kann Aufträge ausführen. */
     available: boolean
+    /** Zurzeit geht kein neuer Auftrag. */
+    busy: boolean
     /** Ein Auftrag wartet auf seinen Start. */
     waiting: boolean
     status?: {

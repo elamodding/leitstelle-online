@@ -90,7 +90,7 @@ async function save() {
       <h2>Bevorzugte Einsätze</h2>
       <p class="muted">Saisonale Vorlagen kommen nur vor, solange ein Event sie auswählt. {{ form.templates.length }} ausgewählt.</p>
       <div class="fields">
-        <label class="field">Vorlagen durchsuchen <input v-model="search" class="input" type="search" /></label>
+        <label class="field">Vorlagen durchsuchen <input v-model="search" class="input" type="search" @keydown.enter.prevent /></label>
         <label class="field">So viel häufiger als sonst <input v-model.number="form.templateFactor" class="input" type="number" min="1" max="50" required /></label>
       </div>
       <div class="templates">

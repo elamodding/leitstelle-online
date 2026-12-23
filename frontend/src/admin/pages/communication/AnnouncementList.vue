@@ -8,6 +8,7 @@ import { formatStamp, fromLocalInput, toLocalInput } from '../../dates'
 import { LEVEL_LABEL } from '../../labels'
 import { useAdmin } from '../../store'
 import type { Announcement } from '../../types'
+import { useUnsaved } from '../../unsaved'
 
 defineProps<{ items: Announcement[] }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -16,14 +17,18 @@ const edited = ref<Partial<Announcement>>()
 const audience = ref<Audience>({ kind: 'ALL', names: '' })
 const form = reactive({ text: '', level: 'INFO' as Announcement['level'], start: '', end: '' })
 const busy = ref(false)
+const snapshot = () => JSON.stringify([form, audience.value])
+const original = ref('')
+useUnsaved(() => !!edited.value && snapshot() !== original.value)
 
 function open(item?: Announcement) {
-  edited.value = item ?? {}
   audience.value = { kind: item?.audience ?? 'ALL', allianceId: item?.allianceId, level: item?.playerLevel, names: '' }
   form.text = item?.text ?? ''
   form.level = item?.level ?? 'INFO'
   form.start = toLocalInput(item?.startAt ?? new Date().toISOString())
   form.end = toLocalInput(item?.endAt ?? new Date(Date.now() + 86_400_000).toISOString())
+  original.value = snapshot()
+  edited.value = item ?? {}
 }
 
 async function save() {
@@ -74,7 +79,7 @@ function state(item: Announcement) {
   </div>
   <p v-else class="empty">Noch keine Ankündigungen.</p>
 
-  <BaseDialog v-if="edited" :title="edited.id ? 'Ankündigung bearbeiten' : 'Neue Ankündigung'" @close="edited = undefined">
+  <BaseDialog v-if="edited" :title="edited.id ? 'Ankündigung bearbeiten' : 'Neue Ankündigung'" @close="admin.mayLeave() && (edited = undefined)">
     <form class="form" @submit.prevent="save">
       <label class="field">Text <textarea v-model="form.text" class="input" rows="3" maxlength="300" required /></label>
       <div class="fields">

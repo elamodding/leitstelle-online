@@ -185,10 +185,11 @@ public class PlayerService {
                 .param("notes", notes).param("id", id).update();
     }
 
-    /** Befristete Sperre. Eine längere bleibt bestehen, laufende Sitzungen enden. */
+    /** Befristete Sperre. Eine längere bleibt samt Grund bestehen, laufende Sitzungen enden. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void ban(long id, Instant until, String reason) {
-        db.sql("UPDATE users SET banned_until = greatest(banned_until, :until), ban_reason = :reason, "
+        db.sql("UPDATE users SET banned_until = greatest(banned_until, :until), "
+                        + "ban_reason = CASE WHEN banned_until > :until THEN ban_reason ELSE :reason END, "
                         + "session_version = session_version + 1 WHERE id = :id")
                 .param("until", Sql.ts(until)).param("reason", reason).param("id", id).update();
     }
