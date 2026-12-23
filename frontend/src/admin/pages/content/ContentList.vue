@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { filterItems, KINDS, ORG_LABEL, ORGS, titleOf, type Filter } from '../../content'
+import type { ContentItem, ContentKind } from '../../types'
+import type { Org } from '@/lib/types'
+import BulkBar from './BulkBar.vue'
+import TransferBar from './TransferBar.vue'
+
+const props = defineProps<{ kind: ContentKind; items: ContentItem[] }>()
+const emit = defineEmits<{ open: [entry: string]; changed: [] }>()
+const filter = reactive<Filter>({ q: '', org: '', state: '' })
+const selected = ref<string[]>([])
+const shown = computed(() => filterItems(props.items, filter))
+const single = computed(() => KINDS.find((k) => k.key === props.kind)!.single)
+const allSelected = computed(() => shown.value.length > 0 && shown.value.every((i) => selected.value.includes(i.key)))
+
+// Ausgeblendete Einträge sollen nicht unbemerkt mitgeändert werden.
+watch(shown, (list) => (selected.value = selected.value.filter((key) => list.some((i) => i.key === key))))
+
+function toggleAll() {
+  selected.value = allSelected.value ? [] : shown.value.map((i) => i.key)
+}
+
+function done() {
+  selected.value = []
+  emit('changed')
+}
+</script>
+
+<template>
+  <div class="page-head">
+    <input v-model="filter.q" class="input" type="search" placeholder="Name oder Schlüssel" aria-label="Inhalte durchsuchen" />
+    <select v-model="filter.org" class="input" aria-label="Organisation filtern">
+      <option value="">Alle Organisationen</option>
+      <option v-for="org in ORGS" :key="org" :value="org">{{ ORG_LABEL[org] }}</option>
+    </select>
+    <select v-model="filter.state" class="input" aria-label="Zustand filtern">
+      <option value="">Aktiv und inaktiv</option>
+      <option value="active">Nur aktiv</option>
+      <option value="inactive">Nur inaktiv</option>
+    </select>
+    <button type="button" class="btn btn-primary" @click="emit('open', 'neu')">Neu: {{ single }}</button>
+  </div>
+  <TransferBar :kind="kind" :items="items" @changed="done" />
+  <BulkBar v-if="selected.length" :kind="kind" :keys="selected" @changed="done" />
+  <div class="scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th><input type="checkbox" :checked="allSelected" aria-label="Alle angezeigten wählen" @change="toggleAll" /></th>
+          <th>Name</th><th>Schlüssel</th><th>Organisation</th><th>Zustand</th><th class="num">Verwendet</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="item in shown" :key="item.key">
+          <td><input v-model="selected" type="checkbox" :value="item.key" :aria-label="`${titleOf(item.data)} wählen`" /></td>
+          <td><button type="button" class="link" @click="emit('open', item.key)">{{ titleOf(item.data) }}</button></td>
+          <td class="muted">{{ item.key }}</td>
+          <td>{{ ORG_LABEL[item.data.org as Org] }}</td>
+          <td><span class="tag" :class="{ 'tag-good': item.active }">{{ item.active ? 'Aktiv' : 'Inaktiv' }}</span></td>
+          <td class="num">{{ item.used }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p v-if="!shown.length" class="empty">Keine Einträge gefunden.</p>
+</template>

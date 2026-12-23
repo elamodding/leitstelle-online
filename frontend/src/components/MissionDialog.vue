@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatMoment } from '@/lib/format'
-import { missingLines, progressOf, waitsForTransport } from '@/lib/mission'
+import { SPECIAL_LABEL, missingLines, progressOf, waitsForTransport } from '@/lib/mission'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { AIR_DISTANCES, availability, DISTANCES, inRange, type Availability } from '@/lib/vehicles'
@@ -231,7 +231,7 @@ function onClick(event: MouseEvent) {
       <OrgIcon :org="mission.org" :size="26" />
       <MissionOwner class="owner" :mission="mission" :size="20" />
       <div class="head">
-        <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }}</h2>
+        <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }} <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span></h2>
         <p class="muted">{{ mission.address }} | {{ formatMoment(mission.createdAt, game.now) }}</p>
       </div>
       <div class="status">

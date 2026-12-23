@@ -96,6 +96,14 @@ class UpgradeTest extends StaffFixtures {
         assertThat(freeOf(station)).hasSize(6);
     }
 
+    /** Übernimmt die Spalten, die es im alten Stand schon gab. */
+    private static void copyFromPublic(JdbcClient old, String schema, String table) {
+        String columns = old.sql("SELECT string_agg(column_name, ', ') FROM information_schema.columns "
+                        + "WHERE table_schema = :schema AND table_name = :table").param("schema", schema)
+                .param("table", table).query(String.class).single();
+        old.sql("INSERT INTO " + table + " (" + columns + ") SELECT " + columns + " FROM public." + table).update();
+    }
+
     /** V6 läuft auf einer Datenbank mit Spielstand. Dafür entsteht ein eigenes Schema im Stand V5. */
     @Test
     void migrationToAlliancesKeepsExistingData() {
@@ -106,8 +114,8 @@ class UpgradeTest extends StaffFixtures {
             JdbcClient old = JdbcClient.create(source);
             old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)")
                     .update();
-            old.sql("INSERT INTO building_types SELECT * FROM public.building_types").update();
-            old.sql("INSERT INTO trainings SELECT * FROM public.trainings").update();
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "trainings");
             old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed) SELECT (SELECT id FROM users), "
                     + "id, 'Alte Schule', ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true "
                     + "FROM building_types WHERE key = 'feuerwehrschule'").update();

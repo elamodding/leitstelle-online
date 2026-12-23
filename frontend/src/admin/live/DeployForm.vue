@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { useGame } from '@/game'
+import { formatNumber } from '@/lib/format'
+import { adminApi } from '../api'
+import MissionForm from '../components/MissionForm.vue'
+import TargetSearch from '../components/TargetSearch.vue'
+import { useAdmin } from '../store'
+import type { DeployRequest, MissionContent, Named } from '../types'
+import type { Drawing, Shapes } from './shapes'
+
+const props = defineProps<{ shapes: Shapes }>()
+const drawing = defineModel<Drawing>('drawing')
+const emit = defineEmits<{ sent: []; reset: [shape: Drawing] }>()
+
+const admin = useAdmin()
+const game = useGame()
+const form = reactive({
+  audience: 'PLAYER' as DeployRequest['audience'],
+  target: undefined as Named | undefined,
+  place: 'POINT' as DeployRequest['place'],
+  source: 'template' as 'template' | 'custom',
+  template: '',
+  count: 1,
+  bonus: 0,
+  special: 'ADMIN' as DeployRequest['special'],
+  notice: '',
+  activeOnly: true,
+  planned: false,
+  at: '',
+})
+const custom = ref<MissionContent>({
+  keyword: '', org: 'fire', description: '', requirements: [], durationSeconds: 300, credits: 1000,
+})
+const busy = ref(false)
+
+const isAlliance = computed(() => form.audience === 'ALLIANCE')
+const isBroad = computed(() => form.audience === 'REGION' || form.audience === 'ALL')
+/** Ein Verbundseinsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
+const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isAlliance.value) ?? [])
+const chosen = computed(() => templates.value.find((t) => t.key === form.template))
+
+watch(templates, (list) => {
+  if (!list.some((t) => t.key === form.template)) form.template = list[0]?.key ?? ''
+}, { immediate: true })
+watch(() => form.audience, () => {
+  form.target = undefined
+  if (isAlliance.value && form.place === 'STATION') form.place = 'POINT'
+})
+// Das Zeichnen folgt der Auswahl: zuerst die Region der Empfänger, danach der Ort.
+watch([() => form.audience, () => form.place], () => {
+  drawing.value = form.audience === 'REGION' && props.shapes.region.length < 3 ? 'region' : placeShape()
+}, { immediate: true })
+
+function placeShape(): Drawing | undefined {
+  return form.place === 'POINT' ? 'point' : form.place === 'AREA' ? 'area' : undefined
+}
+
+const problem = computed(() => {
+  if ((form.audience === 'PLAYER' || isAlliance.value) && !form.target) return 'Empfänger fehlt'
+  if (form.audience === 'REGION' && props.shapes.region.length < 3) return 'Region braucht drei Punkte'
+  if (form.place === 'POINT' && !props.shapes.point) return 'Ort auf der Karte fehlt'
+  if (form.place === 'AREA' && props.shapes.area.length < 3) return 'Gebiet braucht drei Punkte'
+  if (form.source === 'template' && !form.template) return 'Vorlage fehlt'
+  if (form.planned && !form.at) return 'Startzeit fehlt'
+  return ''
+})
+
+async function send() {
+  if (problem.value) return
+  busy.value = true
+  const result = await admin.attempt(() => adminApi.deploy({
+    audience: form.audience,
+    audienceId: form.target?.id,
+    region: form.audience === 'REGION' ? props.shapes.region : undefined,
+    place: form.place,
+    point: form.place === 'POINT' ? props.shapes.point : undefined,
+    area: form.place === 'AREA' ? props.shapes.area : undefined,
+    template: form.source === 'template' ? form.template : undefined,
+    custom: form.source === 'custom' ? custom.value : undefined,
+    count: form.count,
+    bonus: form.bonus,
+    special: form.special,
+    notice: form.notice.trim() || undefined,
+    activeOnly: isBroad.value && form.activeOnly,
+    at: form.planned ? new Date(form.at).toISOString() : undefined,
+  }))
+  busy.value = false
+  if (!result) return
+  game.toast(form.planned ? 'Einsatz geplant' : `Einsatz gesendet, Empfänger: ${formatNumber(result.recipients)}`, 'success')
+  emit('sent')
+}
+</script>
+
+<template>
+  <form class="form" @submit.prevent="send">
+    <h2>Einsatz erstellen</h2>
+    <div class="fields">
+      <label class="field">Empfänger
+        <select v-model="form.audience" class="input">
+          <option value="PLAYER">Ein Spieler</option>
+          <option value="ALLIANCE">Ein Verbund (Großlage)</option>
+          <option value="REGION">Spieler in einer Region</option>
+          <option value="ALL">Alle Spieler</option>
+        </select>
+      </label>
+      <TargetSearch v-if="form.audience === 'PLAYER'" key="players" v-model="form.target" kind="players" label="Spieler" />
+      <TargetSearch v-else-if="isAlliance" key="alliances" v-model="form.target" kind="alliances" label="Verbund" />
+      <label v-if="isBroad" class="check"><input v-model="form.activeOnly" type="checkbox" /> Nur gerade aktive Spieler</label>
+    </div>
+    <div v-if="form.audience === 'REGION'" class="actions">
+      <button type="button" class="btn btn-small" :aria-pressed="drawing === 'region'" @click="drawing = 'region'">Region zeichnen ({{ shapes.region.length }} Punkte)</button>
+      <button type="button" class="btn btn-small" :disabled="!shapes.region.length" @click="emit('reset', 'region')">Region leeren</button>
+    </div>
+
+    <div class="fields">
+      <label class="field">Ort
+        <select v-model="form.place" class="input">
+          <option value="POINT">Punkt auf der Karte</option>
+          <option value="AREA">Verteilt in einem Gebiet</option>
+          <option value="STATION" :disabled="isAlliance">Nahe einer Wache des Spielers</option>
+        </select>
+      </label>
+      <label class="field">Anzahl{{ isBroad ? ' je Spieler' : '' }} <input v-model.number="form.count" class="input" type="number" min="1" max="200" required /></label>
+    </div>
+    <div v-if="form.place === 'POINT'" class="actions">
+      <button type="button" class="btn btn-small" :aria-pressed="drawing === 'point'" @click="drawing = 'point'">{{ shapes.point ? 'Punkt ändern' : 'Punkt setzen' }}</button>
+      <span class="muted">{{ shapes.point ? `${shapes.point.lat.toFixed(4)}, ${shapes.point.lon.toFixed(4)}` : 'Klicke auf die Karte' }}</span>
+    </div>
+    <div v-else-if="form.place === 'AREA'" class="actions">
+      <button type="button" class="btn btn-small" :aria-pressed="drawing === 'area'" @click="drawing = 'area'">Gebiet zeichnen ({{ shapes.area.length }} Punkte)</button>
+      <button type="button" class="btn btn-small" :disabled="!shapes.area.length" @click="emit('reset', 'area')">Gebiet leeren</button>
+    </div>
+
+    <div class="actions" role="group" aria-label="Art des Einsatzes">
+      <label class="check"><input v-model="form.source" type="radio" value="template" /> Vorlage</label>
+      <label class="check"><input v-model="form.source" type="radio" value="custom" /> Frei definiert</label>
+    </div>
+    <label v-if="form.source === 'template'" class="field">Vorlage
+      <select v-model="form.template" class="input"><option v-for="t in templates" :key="t.key" :value="t.key">{{ t.keyword }}</option></select>
+      <small v-if="chosen">{{ formatNumber(chosen.credits) }} Credits</small>
+    </label>
+    <MissionForm v-else v-model="custom" single :major="isAlliance" />
+
+    <div class="fields">
+      <label class="field">Sonderbelohnung <input v-model.number="form.bonus" class="input" type="number" min="0" max="10000000" required /></label>
+      <label class="field">Kennzeichnung <select v-model="form.special" class="input"><option value="ADMIN">Admin-Einsatz</option><option value="EVENT">Event</option></select></label>
+      <label class="field full">Hinweis als Banner mit Ton (optional) <input v-model="form.notice" class="input" maxlength="200" /></label>
+      <label class="check"><input v-model="form.planned" type="checkbox" /> Später starten</label>
+      <label v-if="form.planned" class="field">Startzeit <input v-model="form.at" class="input" type="datetime-local" required /></label>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" :disabled="busy || !!problem">{{ form.planned ? 'Einplanen' : 'Einsatz senden' }}</button>
+      <span class="muted" role="status">{{ problem }}</span>
+    </div>
+  </form>
+</template>

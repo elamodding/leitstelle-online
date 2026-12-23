@@ -152,7 +152,7 @@ function syncMissions() {
     const phase = phaseOf(mission)
     let marker = missionMarkers.get(mission.id)
     if (marker?.phase === phase) continue
-    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
+    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
     if (marker) {
       marker.setIcon(pin)
     } else {

@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.6.0
+
+Phase 6, Teil 1: Admin-Bereich. Stand 2026-12-23.
+
+### Für Spieler
+
+- Einsätze vom Team sind als „Admin-Einsatz“ oder „Event“ gekennzeichnet, teils mit Sonderbelohnung. Sie
+  zählen nicht zur Höchstzahl gleichzeitiger Einsätze
+- Hinweise des Teams erscheinen als Banner mit Ton
+- Neues Postfach für Nachrichten des Teams
+- Bei einer Sperre nennt die Anmeldung Ende und Grund; Stummschaltung im Chat ist möglich
+- Geänderte Fahrzeuge, Gebäude und Inhalte erscheinen ohne Neuladen
+- Anmeldungen werden mit IP-Adresse und Browserkennung 90 Tage protokolliert
+
+### Für das Team
+
+- Verwaltung unter `/admin` mit Rollenrechten und zweitem Faktor (Authenticator-App)
+- Dashboard mit Kennzahlen, Verläufen und Systemzustand
+- Live-Leitstand: Lage aller Spieler, Einsätze sofort oder geplant für Spieler, Verbund (Großlage), Region oder
+  alle, laufende Einsätze und Fahrzeuge steuern
+- Spielerverwaltung mit Leseansicht, Verbundsverwaltung, Massenaktionen
+- Inhalts-Editor für Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen mit Prüfung, Testlauf, Versionen
+  und Import/Export
+- Audit-Log
+- Handbuch: [docs/ADMIN-HANDBUCH.md](docs/ADMIN-HANDBUCH.md)
+
+### Für Betreiber
+
+- Die Datenbankmigration V7 läuft automatisch
+- Jedes Teammitglied richtet beim ersten Öffnen von `/admin` den zweiten Faktor ein
+- Neuer Befehl `leitstelle-live reset-2fa`
+- Das Geheimnis der Authenticator-Apps steht in der Datenbank: Sicherungen vertraulich behandeln
+- Anmeldung beginnt immer eine neue Sitzung
+
+### Folgt in 0.7.0
+
+- Wirtschaft, Events, Moderation (auch gemeldete Chatnachrichten), Kommunikation, Tickets, System
+  (Spieleinstellungen)
+
+### Noch offen
+
+- Symbol-Upload, regionale Funkrufnamen-Schemata, Textbausteine, Verwarnungen, Anti-Cheat
+
 ## 0.5.0
 
 Phase 5: Verbünde. Stand 2026-12-23.

@@ -4,6 +4,9 @@ import type { Mission, PersonKind, RequirementStatus } from './types'
 
 export type MissionPhase = 'open' | 'enroute' | 'working'
 
+/** Kennzeichnung der vom Team erzeugten Einsätze. */
+export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz' }
+
 /** Rot = nichts alarmiert, Gelb = Anfahrt, Grün = Fahrzeuge vor Ort. */
 export function phaseOf(mission: Mission): MissionPhase {
   // Läuft die Arbeit, kann das letzte Fahrzeug schon mit einem Patienten unterwegs sein.

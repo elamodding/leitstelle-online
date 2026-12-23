@@ -137,6 +137,61 @@ public class PersonnelService implements ApplicationRunner {
         buildings.requireFirstVehicleAffordable(userId);
     }
 
+    /** Stellt Personal ohne Bezahlung ein (Admin-Bereich). */
+    @Transactional
+    public void grant(long buildingId, int count, List<String> trainings) {
+        Building building = buildings.lock(buildingId).filter(b -> b.allianceId() == null)
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+        if (building.personnel() + count > building.personnelCapacity()) {
+            throw ApiException.conflict("Hier ist nur Platz für " + building.personnelCapacity() + " Personen.");
+        }
+        requireTrainings(building, trainings);
+        for (int i = 0; i < count; i++) {
+            hireOne(building, null, trainings);
+        }
+        buildings.changed(building);
+    }
+
+    /**
+     * Gibt Personal ohne Lehrgang eine Ausbildung (Admin-Bereich). Wer sie hat oder gerade erwirbt, bleibt unverändert.
+     *
+     * @param ids nur diese Personen, {@code null} für alle der passenden Organisation
+     * @return Zahl der neu Ausgebildeten
+     */
+    @Transactional
+    public int teach(long userId, String training, Set<Long> ids) {
+        Catalog.Training wanted = catalog.trainings().stream().filter(t -> t.key().equals(training)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
+        int count = 0;
+        for (Building listed : buildings.ofUser(userId)) {
+            if (!catalog.buildingType(listed.typeId()).org().equals(wanted.org())) {
+                continue;
+            }
+            buildings.lock(listed.id());
+            List<Member> members = personnel.ofBuilding(listed.id()).stream()
+                    .filter(m -> (ids == null || ids.contains(m.id())) && !m.trainings().contains(training)
+                            && !training.equals(m.course())).toList();
+            if (members.isEmpty()) {
+                continue;
+            }
+            personnel.addTraining(members.stream().map(Member::id).toList(), training);
+            // Unterwegs bleibt die Besatzung, wie sie ist, der Abgleich folgt dann bei der Rückkehr.
+            members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
+            events.publishEvent(new BuildingChanged(userId, listed.id()));
+            count += members.size();
+        }
+        return count;
+    }
+
+    private void requireTrainings(Building building, List<String> trainings) {
+        String org = catalog.buildingType(building.typeId()).org();
+        for (String key : trainings) {
+            if (catalog.trainings().stream().noneMatch(t -> t.key().equals(key) && t.org().equals(org))) {
+                throw ApiException.badRequest("Die Ausbildung passt nicht zu dieser Wache.");
+            }
+        }
+    }
+
     /** Das Grundpersonal samt Ausbildungen muss bleiben, sonst könnte ein Spieler ohne Credits festsitzen. */
     @Transactional
     public void dismiss(long userId, long buildingId, Set<Long> ids) {

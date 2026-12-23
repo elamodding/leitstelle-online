@@ -41,6 +41,8 @@ export interface BuildingType {
     owner: 'PLAYER' | 'ALLIANCE' | 'BOTH'
   }
   extensions: BuildingExtension[]
+  /** Nicht mehr aktive Typen bleiben bestehen, sind aber nicht mehr zu bauen. */
+  active: boolean
 }
 
 /** Einmalig kaufbare Erweiterung. */
@@ -66,6 +68,7 @@ export interface Training {
   cost: number
   school: string
   description: string
+  active: boolean
 }
 
 export interface VehicleRole {
@@ -86,6 +89,7 @@ export interface VehicleType {
   cost: number
   allowedBuildings: string[]
   requiredTrainings: { key: string; count: number }[]
+  active: boolean
 }
 
 export interface Building {
@@ -275,6 +279,8 @@ export interface Mission {
   allianceId?: number
   /** Großlage, sie gehört dem ganzen Verbund. */
   major: boolean
+  /** Vom Team erzeugt. */
+  special?: 'ADMIN' | 'EVENT' | 'TEST'
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
 }
@@ -406,6 +412,16 @@ export interface Snapshot {
   /** Älteste zuerst. */
   chat: ChatMessage[]
   majorTemplates: MajorTemplate[]
+  /** Ungelesene Nachrichten im Postfach. */
+  inboxUnread: number
+}
+
+export interface InboxMessage {
+  id: number
+  title: string
+  text: string
+  createdAt: string
+  read: boolean
 }
 
 export interface Limits {
@@ -470,3 +486,7 @@ export type LiveEvent =
   | { type: 'aao.updated'; at: string; data: AaoPreset[] }
   | { type: 'me.updated'; at: string; data: Profile }
   | { type: 'maintenance'; at: string; data: { enabled: boolean } }
+  | { type: 'mission.deleted'; at: string; data: { id: number } }
+  | { type: 'admin.notice'; at: string; data: { text: string } }
+  | { type: 'inbox.updated'; at: string; data: { unread: number } }
+  | { type: 'state.reset' | 'catalog.changed'; at: string; data: Record<string, never> }

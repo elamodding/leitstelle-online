@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { RANKS, rankLabel } from '@/lib/alliance'
+import { formatDate, formatDateTime } from '@/lib/format'
+import type { Rank } from '@/lib/types'
+import { adminApi } from '../../api'
+import ConfirmButton from '../../components/ConfirmButton.vue'
+import TargetSearch from '../../components/TargetSearch.vue'
+import { useAdmin } from '../../store'
+import type { AllianceDetail, Named } from '../../types'
+
+const props = defineProps<{ alliance: AllianceDetail }>()
+const emit = defineEmits<{ changed: [] }>()
+const admin = useAdmin()
+const added = ref<Named>()
+/** Die Leitung wird nur über den eigenen Knopf übertragen. */
+const assignable = RANKS.filter((r) => r !== 'LEADER')
+
+async function change(success: string, action: () => Promise<unknown>) {
+  const done = await admin.run(success, action)
+  if (done) emit('changed')
+  return done
+}
+
+async function setRank(event: Event, userId: number, previous: Rank) {
+  const select = event.target as HTMLSelectElement
+  if (!(await change('Rang geändert.', () => adminApi.setRank(userId, select.value as Rank)))) select.value = previous
+}
+
+async function add() {
+  const player = added.value
+  if (player && (await change('Mitglied aufgenommen.', () => adminApi.addMember(props.alliance.id, player.id)))) {
+    added.value = undefined
+  }
+}
+</script>
+
+<template>
+  <div class="box">
+    <h2>Mitglieder ({{ alliance.members.length }})</h2>
+    <form class="actions" @submit.prevent="add">
+      <TargetSearch v-model="added" kind="players" label="Spieler aufnehmen" />
+      <button class="btn" :disabled="!added">Hinzufügen</button>
+      <span class="muted">Wer schon in einem anderen Verbund ist, wechselt.</span>
+    </form>
+    <div class="scroll">
+      <table class="table">
+        <thead><tr><th>Name</th><th>Rang</th><th>Beigetreten</th><th>Zuletzt online</th><th><span class="sr-only">Aktionen</span></th></tr></thead>
+        <tbody>
+          <tr v-for="member in alliance.members" :key="member.id">
+            <td>
+              <button v-if="admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', member.id)">{{ member.name }}</button>
+              <template v-else>{{ member.name }}</template>
+            </td>
+            <td>
+              <select
+                v-if="member.rank !== 'LEADER'" class="input rank" :value="member.rank"
+                :aria-label="`Rang von ${member.name}`" @change="setRank($event, member.id, member.rank)"
+              >
+                <option v-for="rank in assignable" :key="rank" :value="rank">{{ rankLabel(rank) }}</option>
+              </select>
+              <template v-else>{{ rankLabel(member.rank) }}</template>
+            </td>
+            <td>{{ formatDate(member.joinedAt) }}</td>
+            <td>{{ member.lastSeen ? formatDateTime(member.lastSeen) : '–' }}</td>
+            <td>
+              <div v-if="member.rank !== 'LEADER'" class="actions">
+                <ConfirmButton
+                  small title="Leitung übertragen" :text="`${member.name} übernimmt die Leitung. Die bisherige Leitung wird Co-Leitung.`"
+                  @confirm="change('Leitung übertragen.', () => adminApi.setRank(member.id, 'LEADER'))"
+                >Leitung übertragen</ConfirmButton>
+                <ConfirmButton
+                  small title="Entfernen" :text="`${member.name} aus dem Verbund entfernen?`"
+                  @confirm="change('Mitglied entfernt.', () => adminApi.removeMember(member.id))"
+                >Entfernen</ConfirmButton>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.rank { width: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>

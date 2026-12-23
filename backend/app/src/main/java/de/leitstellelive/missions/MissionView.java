@@ -15,6 +15,7 @@ import java.util.Map;
  * @param ownerId         Besitzer, bei Großlagen wer sie gestartet hat
  * @param allianceId      Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
  * @param major           Großlage des Verbunds
+ * @param special         vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
  * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
  */
@@ -25,5 +26,5 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
                           List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
-                          boolean major, List<Long> vehicleIds) {
+                          boolean major, String special, List<Long> vehicleIds) {
 }

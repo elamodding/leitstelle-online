@@ -21,16 +21,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.5.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.6.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.5.0.run
+sudo bash /root/leitstelle-live-installer-0.6.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.5.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.6.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -130,21 +130,29 @@ leitstelle-live backup                 # sofortiges Backup
 leitstelle-live restore <datei>        # Datenbank wiederherstellen
 leitstelle-live create-admin           # Teamkonto anlegen
 leitstelle-live reset-password         # neues Passwort setzen, Rolle bleibt
+leitstelle-live reset-2fa              # zweiten Faktor eines Teammitglieds zurücksetzen
 leitstelle-live maintenance on|off     # Wartungsmodus
 leitstelle-live update <installer.run> # Update aus Datei
 leitstelle-live update --latest        # Update vom GitHub-Release
 ```
 
 Außer `help` brauchen alle Befehle Root-Rechte. `create-admin` setzt für ein vorhandenes Konto (gleicher
-Name und gleiche E-Mail-Adresse) Rolle und Passwort neu. `reset-password` ändert nur das Passwort. Beide
-beenden alle laufenden Sitzungen des Kontos.
+Name und gleiche E-Mail-Adresse) Rolle und Passwort neu. `reset-password` ändert nur das Passwort,
+`reset-2fa` entfernt den zweiten Faktor (Telefon verloren). Alle drei beenden alle laufenden Sitzungen des
+Kontos.
 
 Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist gesperrt, Teammitglieder
 (jede Rolle außer `PLAYER`) bleiben im Spiel.
 
+### Admin-Bereich
+
+Unter `/admin`, Beschreibung im [Admin-Handbuch](docs/ADMIN-HANDBUCH.md). Nach dem Update auf 0.6.0 richtet
+jedes Teammitglied beim ersten Öffnen von `/admin` den zweiten Faktor ein (Authenticator-App). Die
+Server-Uhr muss stimmen, sonst werden die Codes abgelehnt.
+
 ### Spieleinstellungen
 
-Bis zur Admin-Oberfläche werden Einstellungen in der Datenbank geändert; sie gelten nach wenigen Sekunden.
+Bis zur Admin-Seite „System“ (folgt in 0.7.0) werden Einstellungen in der Datenbank geändert; sie gelten nach wenigen Sekunden.
 
 ```bash
 sudo -u postgres psql -d leitstelle_live -c "SELECT * FROM game_settings ORDER BY key"
@@ -160,6 +168,9 @@ Täglich um 04:17 Uhr (Serverzeit) entstehen in `/var/backups/leitstelle-live/`:
 
 - `db-<zeit>.dump` (Datenbank, `pg_dump -Fc`)
 - `config-<zeit>.tar.gz` (`/etc/leitstelle-live`, enthält Passwörter)
+
+Sicherungen vertraulich behandeln: Die Datenbank enthält die Geheimnisse der Authenticator-Apps (unverschlüsselt),
+Passwort-Hashes, E-Mail- und IP-Adressen.
 
 Der tägliche Lauf löscht Backups, die älter als 14 Tage sind, behält aber immer die fünf neuesten. Sie liegen nur auf diesem Server; kopiere sie
 regelmäßig an einen zweiten Ort.
@@ -223,7 +234,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.5.0.run --repair
+sudo bash leitstelle-live-installer-0.6.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -231,7 +242,7 @@ sudo bash leitstelle-live-installer-0.5.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.5.0.run \
+sudo bash leitstelle-live-installer-0.6.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -282,8 +293,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.5.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.5.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.6.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.6.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

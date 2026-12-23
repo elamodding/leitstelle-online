@@ -1,0 +1,220 @@
+package de.leitstellelive.admin;
+
+import de.leitstellelive.admin.AuditService.Target;
+import de.leitstellelive.alliances.AllianceAdminService;
+import de.leitstellelive.alliances.AllianceAdminService.Detail;
+import de.leitstellelive.alliances.AllianceAdminService.Profile;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.Rank;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.users.SessionUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+import java.util.Map;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Verbünde verwalten. Ihre Gebäude ändert der {@link AssetController}, ihre Einsätze der {@link LiveController}. */
+@RestController("adminAllianceController")
+@ConditionalOnWebApplication
+@RequestMapping("/api/v1/admin")
+@Requires(Permission.ALLIANCES)
+public class AllianceController {
+
+    private static final String LINE = "\\P{Cntrl}*";
+    private static final String LINES = "[\\P{Cntrl}\\n\\r\\t]*";
+    private static final String CONTROL = "Steuerzeichen sind nicht erlaubt.";
+    private static final String NAME = "Der Name muss 3 bis 40 Zeichen haben.";
+    private static final String TAG = "Das Kürzel muss aus 2 bis 6 Buchstaben oder Ziffern bestehen.";
+
+    /** @param leaderId nur beim Anlegen */
+    record ProfileRequest(@NotBlank(message = NAME) @Size(min = 3, max = 40, message = NAME)
+                          @Pattern(regexp = LINE, message = CONTROL) String name,
+                          @NotNull(message = TAG) @Pattern(regexp = "[\\p{L}\\p{N}]{2,6}", message = TAG) String tag,
+                          @NotNull(message = "Die Beschreibung fehlt.")
+                          @Size(max = 1000, message = "Die Beschreibung darf höchstens 1000 Zeichen haben.")
+                          @Pattern(regexp = LINES, message = CONTROL) String description,
+                          @Size(max = 4000, message = "Die Regeln dürfen höchstens 4000 Zeichen haben.")
+                          @Pattern(regexp = LINES, message = CONTROL) String rules,
+                          @Size(max = 500, message = "Der Aushang darf höchstens 500 Zeichen haben.")
+                          @Pattern(regexp = LINES, message = CONTROL) String notice, Long leaderId) {
+        /** Die Längen gelten für den Namen, wie er gespeichert wird. */
+        ProfileRequest {
+            name = name == null ? null : name.strip();
+            rules = rules == null ? "" : rules;
+            notice = notice == null ? "" : notice;
+        }
+    }
+
+    record MemberRequest(@NotNull(message = "Der Spieler fehlt.") Long userId) {
+    }
+
+    record RankRequest(@NotNull(message = "Der Rang fehlt.") Rank rank) {
+    }
+
+    /** @param amount positiv zum Gutschreiben, negativ zum Abziehen, bei {@code set} der neue Kassenstand */
+    record TreasuryRequest(@Min(value = -1_000_000_000_000L, message = "Der Betrag ist zu hoch.")
+                           @Max(value = 1_000_000_000_000L, message = "Der Betrag ist zu hoch.") long amount,
+                           boolean set, @NotBlank(message = "Bitte gib eine Begründung an.")
+                           @Size(max = 200, message = "Die Begründung darf höchstens 200 Zeichen haben.") String reason) {
+    }
+
+    record TaxRequest(@NotNull(message = "Die Abgabe fehlt.")
+                      @Min(value = 0, message = "Die Abgabe muss zwischen 0 und 50 % liegen.")
+                      @Max(value = 50, message = "Die Abgabe muss zwischen 0 und 50 % liegen.") Integer percent) {
+    }
+
+    record MergeRequest(@NotNull(message = "Der zweite Verbund fehlt.") Long sourceId) {
+    }
+
+    private final AllianceAdminService alliances;
+    private final Memberships memberships;
+    private final PlayerService players;
+    private final AuditService audit;
+
+    AllianceController(AllianceAdminService alliances, Memberships memberships, PlayerService players,
+                       AuditService audit) {
+        this.alliances = alliances;
+        this.memberships = memberships;
+        this.players = players;
+        this.audit = audit;
+    }
+
+    @GetMapping("/alliances")
+    List<AllianceAdminService.Row> list(@RequestParam(defaultValue = "") String q,
+                                        @RequestParam(defaultValue = "0") int page) {
+        return alliances.list(q, Math.max(0, page));
+    }
+
+    @GetMapping("/alliances/{id}")
+    Detail detail(@PathVariable long id) {
+        return alliances.find(id).orElseThrow(() -> ApiException.notFound("Verbund nicht gefunden."));
+    }
+
+    @PostMapping("/alliances")
+    @Transactional
+    public Map<String, Long> create(@AuthenticationPrincipal SessionUser admin,
+                                    @Valid @RequestBody ProfileRequest body) {
+        if (body.leaderId == null) {
+            throw ApiException.badRequest("Wähle eine Leitung.");
+        }
+        players.account(body.leaderId);
+        long id = alliances.create(body.name, body.tag, body.description, body.leaderId);
+        audit.log(admin, "Verbund angelegt", new Target("alliance", id, body.name), body);
+        return Map.of("id", id);
+    }
+
+    @PutMapping("/alliances/{id}")
+    @Transactional
+    public void update(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                       @Valid @RequestBody ProfileRequest body) {
+        Detail before = detail(id);
+        Profile after = new Profile(body.name, body.tag, body.description, body.rules, body.notice);
+        alliances.update(id, after);
+        audit.log(admin, "Verbund geändert", target(before), null, new Profile(before.name(), before.tag(),
+                before.description(), before.rules(), before.notice()), after);
+    }
+
+    /** Wer schon in einem anderen Verbund ist, wechselt dabei. */
+    @PostMapping("/alliances/{id}/members")
+    @Requires({Permission.ALLIANCES, Permission.PLAYERS_EDIT})
+    @Transactional
+    public void addMember(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                          @Valid @RequestBody MemberRequest body) {
+        var player = players.account(body.userId);
+        alliances.addMember(id, body.userId);
+        audit.log(admin, "Mitglied aufgenommen", target(detail(id)), Map.of("userId", body.userId,
+                "name", player.name()));
+    }
+
+    @PutMapping("/players/{userId}/rank")
+    @Requires({Permission.ALLIANCES, Permission.PLAYERS_EDIT})
+    @Transactional
+    public void rank(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
+                     @Valid @RequestBody RankRequest body) {
+        var before = memberships.require(userId);
+        alliances.setRank(userId, body.rank);
+        audit.log(admin, "Rang geändert", target(detail(before.allianceId())), null,
+                Map.of("userId", userId, "rank", before.rank()),
+                Map.of("userId", userId, "name", players.account(userId).name(), "rank", body.rank));
+    }
+
+    @DeleteMapping("/players/{userId}/alliance")
+    @Requires({Permission.ALLIANCES, Permission.PLAYERS_EDIT})
+    @Transactional
+    public void removeMember(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId) {
+        Detail alliance = detail(memberships.require(userId).allianceId());
+        alliances.removeMember(userId);
+        audit.log(admin, "Mitglied entfernt", target(alliance), Map.of("userId", userId,
+                "name", players.account(userId).name()));
+    }
+
+    @PostMapping("/alliances/{id}/treasury")
+    @Transactional
+    public void treasury(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                         @Valid @RequestBody TreasuryRequest body) {
+        // Vor dem Lesen sperren, sonst passt der Unterschied beim Setzen nicht.
+        memberships.lockAlliance(id);
+        Detail before = detail(id);
+        long amount = body.set ? body.amount - before.treasury() : body.amount;
+        if (before.treasury() + amount < 0) {
+            throw ApiException.conflict("In der Kasse sind nur " + before.treasury() + " Credits.");
+        }
+        alliances.book(id, amount, body.reason.trim());
+        audit.log(admin, "Verbandskasse gebucht", target(before), body.reason, before.treasury(),
+                before.treasury() + amount);
+    }
+
+    @PutMapping("/alliances/{id}/tax")
+    @Transactional
+    public void tax(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                    @Valid @RequestBody TaxRequest body) {
+        Detail before = detail(id);
+        alliances.setTax(id, body.percent);
+        audit.log(admin, "Abgabe geändert", target(before), null, before.taxPercent(), body.percent);
+    }
+
+    @DeleteMapping("/alliances/{id}")
+    @Transactional
+    public void dissolve(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        Detail before = detail(id);
+        alliances.dissolve(id);
+        audit.log(admin, "Verbund aufgelöst", target(before), null, summary(before), null);
+    }
+
+    /** Überführt den Verbund {@code sourceId} in diesen. */
+    @PostMapping("/alliances/{id}/merge")
+    @Transactional
+    public void merge(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                      @Valid @RequestBody MergeRequest body) {
+        Detail target = detail(id);
+        Detail source = detail(body.sourceId);
+        alliances.merge(id, body.sourceId);
+        audit.log(admin, "Verbünde zusammengelegt", target(target), source.name(), summary(source), null);
+    }
+
+    private static Map<String, Object> summary(Detail alliance) {
+        return Map.of("id", alliance.id(), "name", alliance.name(), "treasury", alliance.treasury(),
+                "memberIds", alliance.members().stream().map(m -> m.id()).toList());
+    }
+
+    private static Target target(Detail alliance) {
+        return new Target("alliance", alliance.id(), alliance.name());
+    }
+}

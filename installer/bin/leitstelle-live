@@ -32,6 +32,7 @@ Aufruf: leitstelle-live <befehl>
   restore <datei>        Datenbank aus einem Backup wiederherstellen
   create-admin           Teamkonto anlegen, bei vorhandenem Konto Rolle und Passwort setzen
   reset-password         neues Passwort für ein Konto, die Rolle bleibt
+  reset-2fa              zweiten Faktor eines Teammitglieds zurücksetzen (Telefon verloren)
   maintenance on|off     Wartungsmodus
   update <installer.run> Update aus einer Installer-Datei
   update --latest        neueste Version vom GitHub-Release laden und installieren
@@ -158,6 +159,12 @@ cmd_reset_password() {
   read_password
   run_app --reset-password "--name=$name" <<< "$password"
 }
+cmd_reset_2fa() {
+  need_root
+  local name
+  read -rp "Benutzername: " name
+  run_app --reset-2fa "--name=$name"
+}
 
 read_password() { # setzt password des Aufrufers
   local repeat
@@ -234,6 +241,7 @@ case ${1:-} in
   restore) cmd_restore "${2:-}" "${3:-}" ;;
   create-admin) cmd_create_admin ;;
   reset-password) cmd_reset_password ;;
+  reset-2fa) cmd_reset_2fa ;;
   maintenance) cmd_maintenance "${2:-}" ;;
   update) cmd_update "${2:-}" ;;
   run-app) need_root; shift; run_app "$@" ;; # intern, vom Installer genutzt

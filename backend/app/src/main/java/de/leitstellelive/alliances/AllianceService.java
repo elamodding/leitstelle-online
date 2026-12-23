@@ -106,7 +106,8 @@ public class AllianceService {
 
     /** Leer, wenn sofort eine Großlage gestartet werden darf. */
     public Optional<Instant> majorAvailableAt(long allianceId) {
-        return db.sql("SELECT max(created_at) AS last FROM missions WHERE alliance_id = :id AND major")
+        return db.sql("SELECT max(created_at) AS last FROM missions WHERE alliance_id = :id AND major "
+                        + "AND special IS NULL")
                 .param("id", allianceId).query((rs, i) -> Optional.ofNullable(Sql.instant(rs, "last"))).single()
                 .map(last -> last.plus(Duration.ofMinutes(settings.getLong("alliance.majorCooldownMinutes"))))
                 .filter(next -> next.isAfter(Sql.now()));
@@ -224,7 +225,7 @@ public class AllianceService {
                         ? "Diese Bewerbung gibt es nicht mehr." : "Diese Einladung gibt es nicht mehr."));
     }
 
-    private void addMember(long allianceId, long userId, Rank rank) {
+    void addMember(long allianceId, long userId, Rank rank) {
         if (memberships.memberIds(allianceId).size() >= settings.getLong("alliance.maxMembers")) {
             throw ApiException.conflict("Der Verbund ist voll.");
         }
@@ -305,7 +306,7 @@ public class AllianceService {
         touch(allianceId);
     }
 
-    private void storeRank(long userId, Rank rank) {
+    void storeRank(long userId, Rank rank) {
         db.sql("UPDATE alliance_members SET rank = :rank WHERE user_id = :user").param("rank", rank.name())
                 .param("user", userId).update();
     }
@@ -335,6 +336,15 @@ public class AllianceService {
         if (requireStill(memberships.require(userId), allianceId).rank() != Rank.LEADER) {
             throw ApiException.forbidden("Nur die Leitung kann den Verbund auflösen.");
         }
+        dissolveLocked(allianceId);
+    }
+
+    /**
+     * Der Verbund muss mit {@link Memberships#lockAlliance} gesperrt sein.
+     *
+     * @return letzter Stand der Kasse, einschließlich gerade noch eingegangener Abgaben
+     */
+    long dissolveLocked(long allianceId) {
         List<Long> applicants = db.sql("SELECT user_id FROM alliance_requests WHERE alliance_id = :id")
                 .param("id", allianceId).query(Long.class).list();
         db.sql("DELETE FROM alliance_requests WHERE alliance_id = :id").param("id", allianceId).update();
@@ -342,11 +352,13 @@ public class AllianceService {
                 + "AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = c.id)")
                 .param("id", allianceId).update();
         removeMembers(allianceId, Set.copyOf(memberships.memberIds(allianceId)), true);
-        db.sql("DELETE FROM alliances WHERE id = :id").param("id", allianceId).update();
+        long treasury = db.sql("DELETE FROM alliances WHERE id = :id RETURNING treasury").param("id", allianceId)
+                .query(Long.class).single();
         applicants.forEach(id -> events.publishEvent(new AllianceRequestsChanged(id)));
+        return treasury;
     }
 
-    private void removeMembers(long allianceId, Set<Long> userIds, boolean dissolved) {
+    void removeMembers(long allianceId, Set<Long> userIds, boolean dissolved) {
         db.sql("DELETE FROM alliance_members WHERE alliance_id = :alliance AND user_id IN (:users)")
                 .param("alliance", allianceId).param("users", userIds).update();
         events.publishEvent(new AllianceMembersRemoved(allianceId, userIds, dissolved));
@@ -372,12 +384,12 @@ public class AllianceService {
         }
     }
 
-    private void touch(long allianceId) {
+    void touch(long allianceId) {
         db.sql("UPDATE alliances SET version = version + 1 WHERE id = :id").param("id", allianceId).update();
         events.publishEvent(new AllianceChanged(allianceId));
     }
 
-    private static ApiException taken() {
+    static ApiException taken() {
         return ApiException.conflict("Name oder Kürzel ist bereits vergeben.");
     }
 }

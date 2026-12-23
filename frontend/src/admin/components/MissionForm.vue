@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Org } from '@/lib/types'
+import { ORG_LABEL } from '../content-labels'
+import { useAdmin } from '../store'
+import type { MissionContent } from '../types'
+import PercentInput from './PercentInput.vue'
+import PersonGroupForm from './PersonGroupForm.vue'
+import RequirementsEditor from './RequirementsEditor.vue'
+
+/**
+ * Alle Felder einer Einsatzvorlage außer dem Schlüssel. Ändert das übergebene Objekt direkt.
+ * `single`: einmaliger Einsatz aus dem Leitstand, ohne Angaben zur zufälligen Entstehung. `major` gilt nur dafür.
+ */
+const props = defineProps<{ single?: boolean; major?: boolean }>()
+const model = defineModel<MissionContent>({ required: true })
+const admin = useAdmin()
+const orgs = Object.entries(ORG_LABEL) as [Org, string][]
+/** Eine Großlage eskaliert nur zu einer Großlage und umgekehrt. */
+const targets = computed(() => admin.choices?.templates.filter((t) =>
+  t.key !== model.value.key && t.major === (props.single ? props.major : !!model.value.major)) ?? [])
+
+function addEscalation() {
+  (model.value.escalations ??= []).push({ template: targets.value[0]?.key ?? '', probability: 0.2, afterSeconds: 300 })
+}
+function addReinforcement() {
+  (model.value.reinforcements ??= []).push({
+    probability: 0.2, text: '', credits: 0,
+    requirements: [{ type: 'vehicle', role: admin.choices?.roles[0]?.key ?? '', count: 1 }],
+  })
+}
+function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number }) {
+  model.value.unlock = { ...model.value.unlock, ...change }
+}
+function setBuilding(key: string, count: number) {
+  const buildings = { ...model.value.unlock?.buildings }
+  if (count > 0) buildings[key] = count
+  else delete buildings[key]
+  setUnlock({ buildings })
+}
+const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNumber || 0
+</script>
+
+<template>
+  <div class="mission">
+    <div class="fields">
+      <label class="field">Stichwort <input v-model.trim="model.keyword" class="input" maxlength="100" required /></label>
+      <label class="field">Organisation <select v-model="model.org" class="input"><option v-for="[key, label] in orgs" :key="key" :value="key">{{ label }}</option></select></label>
+      <label class="field">Credits <input v-model.number="model.credits" class="input" type="number" min="0" required /></label>
+      <label class="field">Dauer in Sekunden <input v-model.number="model.durationSeconds" class="input" type="number" min="1" required /></label>
+      <label class="field full">Meldebild <textarea v-model.trim="model.description" class="input" required /></label>
+    </div>
+    <RequirementsEditor v-model="model.requirements" />
+    <PersonGroupForm v-model="model.patients" kind="patients" />
+    <PersonGroupForm v-model="model.prisoners" kind="prisoners" />
+
+    <fieldset>
+      <legend>Eskalationen</legend>
+      <div v-for="(item, i) in model.escalations" :key="i" class="fields entry">
+        <label class="field">Wird zu <select v-model="item.template" class="input" required><option v-for="t in targets" :key="t.key" :value="t.key">{{ t.keyword }}</option></select></label>
+        <PercentInput v-model="item.probability" label="Wahrscheinlichkeit" :min="1" />
+        <label class="field">Nach Sekunden <input v-model.number="item.afterSeconds" class="input" type="number" min="60" required /></label>
+        <button type="button" class="btn btn-small remove" @click="model.escalations?.splice(i, 1)">Entfernen</button>
+      </div>
+      <button type="button" class="btn btn-small" :disabled="!targets.length" @click="addEscalation">Eskalation hinzufügen</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Nachforderungen</legend>
+      <div v-for="(item, i) in model.reinforcements" :key="i" class="entry stack">
+        <div class="fields">
+          <label class="field full">Rückmeldung <input v-model.trim="item.text" class="input" required /></label>
+          <PercentInput v-model="item.probability" label="Wahrscheinlichkeit" :min="1" />
+          <label class="field">Zusätzliche Credits <input v-model.number="item.credits" class="input" type="number" min="0" required /></label>
+        </div>
+        <RequirementsEditor v-model="item.requirements" title="Zusätzliche Anforderungen" />
+        <button type="button" class="btn btn-small remove" @click="model.reinforcements?.splice(i, 1)">Nachforderung entfernen</button>
+      </div>
+      <button type="button" class="btn btn-small" @click="addReinforcement">Nachforderung hinzufügen</button>
+    </fieldset>
+
+    <fieldset v-if="!single">
+      <legend>Entstehung</legend>
+      <div class="fields">
+        <label class="field">Häufigkeit (Gewicht) <input v-model.number="model.weight" class="input" type="number" min="1" required /></label>
+        <label class="field">Saison <input class="input" :value="model.season" placeholder="ganzjährig" @input="model.season = ($event.target as HTMLInputElement).value.trim() || undefined" /></label>
+        <div class="field">Ort
+          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="ADDRESS" /> Adresse</label>
+          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="ROAD" /> Straße</label>
+        </div>
+        <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
+        <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>
+        <label v-for="type in admin.choices?.buildingTypes.filter((t) => t.baseSlots > 0)" :key="type.key" class="field">Ab Anzahl {{ type.name }}
+          <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
+        </label>
+      </div>
+    </fieldset>
+  </div>
+</template>
+
+<style scoped>
+.mission { display: grid; gap: 12px; }
+fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+legend { padding: 0 5px; font-weight: 600; }
+.entry { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.stack { display: grid; gap: 8px; }
+.remove { align-self: end; justify-self: start; }
+</style>

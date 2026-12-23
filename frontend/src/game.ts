@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef } from 'vue'
-import { api, ApiError } from './lib/api'
+import { api, ApiError, viewedPlayer } from './lib/api'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
 import { poseAt } from './lib/route'
@@ -47,6 +47,7 @@ type Dialog =
   | { kind: 'vehicle'; id: number; from?: number }
   | { kind: 'aao' }
   | { kind: 'account' }
+  | { kind: 'inbox' }
   | { kind: 'alliance'; tab?: AllianceTab }
   | { kind: 'transport'; id: number; missionId?: number }
   | null
@@ -55,6 +56,7 @@ const RADIO_LIMIT = 50
 const CHAT_LIMIT = 200
 const RESYNC_MS = 120_000
 const OFFLINE_CHECK_MS = 10_000
+const VIEW_MS = 5_000
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
@@ -77,6 +79,9 @@ export const useGame = defineStore('game', () => {
   const majorTemplates = ref<MajorTemplate[]>([])
   /** Älteste zuerst. */
   const chat = ref<ChatMessage[]>([])
+  const inboxUnread = ref(0)
+  /** Hinweis des Teams, bleibt bis zum Schließen stehen. */
+  const notice = ref('')
   const comrades = shallowRef(new Map<number, Vehicle>())
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
@@ -169,6 +174,12 @@ export const useGame = defineStore('game', () => {
       phase.value = 'maintenance'
       return true
     }
+    if (e.status === 428 && viewedPlayer) {
+      // Der zweite Faktor ist abgelaufen, die Verwaltung fragt ihn neu ab.
+      stop()
+      location.assign(`/admin/spieler/${viewedPlayer}`)
+      return true
+    }
     if (e.status === 401 && phase.value !== 'login') {
       stop()
       phase.value = 'login'
@@ -191,7 +202,14 @@ export const useGame = defineStore('game', () => {
     applySnapshot(snapshot)
     phase.value = 'game'
     disconnect?.()
-    disconnect = connectLive({
+    if (viewedPlayer) {
+      // Leseansicht: kein Live-Kanal eines fremden Kontos, stattdessen regelmäßig abfragen.
+      connected.value = true
+      clearInterval(resyncTimer)
+      resyncTimer = setInterval(() => void loadSnapshot(), VIEW_MS)
+      return
+    }
+    disconnect = connectLive<LiveEvent>(['/user/queue/state', '/topic/global'], {
       connected: () => {
         connected.value = true
         pending ??= []
@@ -249,6 +267,7 @@ export const useGame = defineStore('game', () => {
     allianceRequests.value = s.allianceRequests
     majorTemplates.value = s.majorTemplates
     chat.value = s.chat
+    inboxUnread.value = s.inboxUnread
     comrades.value = new Map(s.allianceVehicles.map((v) => [v.id, v]))
     if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.alliance)) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
@@ -263,7 +282,8 @@ export const useGame = defineStore('game', () => {
     switch (event.type) {
       case 'mission.created':
         if (!finished.has(event.data.id) && putNewer(missions, event.data)) {
-          if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
+          if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${event.data.keyword}, ${event.data.address}`)
+          else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
           if (sound.value) playAlert()
         }
         break
@@ -289,6 +309,23 @@ export const useGame = defineStore('game', () => {
             if (sound.value) playAlert()
           }
         }
+        break
+      case 'mission.deleted':
+        finished.add(event.data.id)
+        if (missions.value.delete(event.data.id)) triggerRef(missions)
+        if (dialog.value?.kind === 'mission' && dialog.value.id === event.data.id) dialog.value = null
+        break
+      case 'admin.notice':
+        notice.value = event.data.text
+        if (sound.value) playAlert()
+        break
+      case 'inbox.updated':
+        if (event.data.unread > inboxUnread.value) toast('Neue Nachricht im Postfach')
+        inboxUnread.value = event.data.unread
+        break
+      case 'state.reset':
+      case 'catalog.changed':
+        void loadSnapshot()
         break
       case 'mission.finished': {
         const { id, success, credits } = event.data
@@ -399,6 +436,7 @@ export const useGame = defineStore('game', () => {
     disconnect = undefined
     connected.value = false
     dialog.value = null
+    notice.value = ''
     placing.value = null
     selectedVehicleId.value = undefined
   }
@@ -475,7 +513,7 @@ export const useGame = defineStore('game', () => {
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio,
   }
 })

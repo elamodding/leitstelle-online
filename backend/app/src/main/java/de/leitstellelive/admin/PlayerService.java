@@ -1,0 +1,240 @@
+package de.leitstellelive.admin;
+
+import de.leitstellelive.alliances.AllianceAdminService;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.Rank;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.MissionDeleted;
+import de.leitstellelive.core.GameEvents.MissionUpdated;
+import de.leitstellelive.core.GameEvents.ProfileChanged;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.missions.MissionService;
+import de.leitstellelive.missions.MissionView;
+import de.leitstellelive.staff.PersonnelRepository.Member;
+import de.leitstellelive.staff.PersonnelService;
+import de.leitstellelive.users.LoginLog;
+import de.leitstellelive.users.Role;
+import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Spielersuche, Detailansicht und Änderungen am Konto. */
+@Service
+public class PlayerService {
+
+    public record Row(long id, String name, String email, Role role, long credits, String alliance, int buildings,
+                      int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil) {
+    }
+
+    /** @param secondFactor eine Authenticator-App ist eingerichtet */
+    public record Account(long id, String name, String email, Role role, long credits, long premiumCurrency,
+                          Instant premiumUntil, Instant createdAt, Instant lastSeen, Instant bannedUntil,
+                          String banReason, Instant mutedUntil, String notes, boolean secondFactor) {
+    }
+
+    public record AllianceRef(long id, String name, String tag, Rank rank) {
+    }
+
+    /** Anderes Konto mit gleicher IP-Adresse, ein Hinweis auf Mehrfachkonten. */
+    public record Related(long id, String name, Instant bannedUntil, List<String> ips) {
+    }
+
+    public record Detail(Account account, AllianceRef alliance, List<Building> buildings, List<Vehicle> vehicles,
+                         List<Member> personnel, List<MissionView> missions,
+                         List<EconomyService.Entry> transactions, List<LoginLog.Entry> logins,
+                         List<Related> related) {
+    }
+
+    private static final int PAGE = 50;
+
+    private final JdbcClient db;
+    private final BuildingService buildings;
+    private final VehicleRepository vehicles;
+    private final PersonnelService personnel;
+    private final MissionService missions;
+    private final EconomyService economy;
+    private final LoginLog logins;
+    private final Memberships memberships;
+    private final AllianceAdminService alliances;
+    private final ApplicationEventPublisher events;
+
+    PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
+                  MissionService missions, EconomyService economy, LoginLog logins, Memberships memberships,
+                  AllianceAdminService alliances, ApplicationEventPublisher events) {
+        this.db = db;
+        this.buildings = buildings;
+        this.vehicles = vehicles;
+        this.personnel = personnel;
+        this.missions = missions;
+        this.economy = economy;
+        this.logins = logins;
+        this.memberships = memberships;
+        this.alliances = alliances;
+        this.events = events;
+    }
+
+    /** @param query Teil von Name oder E-Mail-Adresse, genaue Nummer oder IP-Adresse */
+    List<Row> search(String query, int page) {
+        return db.sql("""
+                        SELECT u.*, a.name AS alliance,
+                               (SELECT count(*) FROM buildings b WHERE b.user_id = u.id) AS buildings,
+                               (SELECT count(*) FROM vehicles v WHERE v.user_id = u.id) AS vehicles
+                        FROM users u LEFT JOIN alliance_members m ON m.user_id = u.id
+                            LEFT JOIN alliances a ON a.id = m.alliance_id
+                        WHERE strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
+                            OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query)
+                        ORDER BY u.last_seen DESC, u.id LIMIT :limit OFFSET :offset""")
+                .param("query", query.trim().toLowerCase()).param("limit", PAGE).param("offset", page * PAGE)
+                .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("email"),
+                        Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getString("alliance"),
+                        rs.getInt("buildings"), rs.getInt("vehicles"), Sql.instant(rs, "created_at"),
+                        Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"))).list();
+    }
+
+    Account account(long id) {
+        return db.sql("SELECT * FROM users WHERE id = :id").param("id", id).query((rs, i) -> new Account(id,
+                rs.getString("name"), rs.getString("email"), Role.valueOf(rs.getString("role")),
+                rs.getLong("credits"), rs.getLong("premium_currency"), Sql.instant(rs, "premium_until"),
+                Sql.instant(rs, "created_at"), Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"),
+                rs.getString("ban_reason"), Sql.instant(rs, "muted_until"), rs.getString("admin_notes"),
+                rs.getString("totp_secret") != null)).optional()
+                .orElseThrow(() -> ApiException.notFound("Spieler nicht gefunden."));
+    }
+
+    @Transactional(readOnly = true)
+    public Detail detail(long id) {
+        Account account = account(id);
+        AllianceRef alliance = db.sql("SELECT a.id, a.name, a.tag, m.rank FROM alliance_members m "
+                        + "JOIN alliances a ON a.id = m.alliance_id WHERE m.user_id = :id").param("id", id)
+                .query((rs, i) -> new AllianceRef(rs.getLong(1), rs.getString(2), rs.getString(3),
+                        Rank.valueOf(rs.getString(4)))).optional().orElse(null);
+        List<Related> related = db.sql("""
+                        SELECT u.id, u.name, u.banned_until, string_agg(DISTINCT o.ip, ' ') AS ips
+                        FROM (SELECT DISTINCT ip FROM login_log WHERE user_id = :id AND kind <> 'FAILED') mine
+                            JOIN login_log o ON o.ip = mine.ip AND o.user_id <> :id AND o.kind <> 'FAILED'
+                            JOIN users u ON u.id = o.user_id
+                        GROUP BY u.id ORDER BY u.id LIMIT 20""").param("id", id)
+                .query((rs, i) -> new Related(rs.getLong("id"), rs.getString("name"),
+                        Sql.instant(rs, "banned_until"), List.of(rs.getString("ips").split(" ")))).list();
+        return new Detail(account, alliance, buildings.ofUser(id), vehicles.ofUser(id), personnel.ofUser(id),
+                missions.openVisibleTo(id).stream().filter(m -> m.ownerId() == id && !m.major()).toList(),
+                economy.statement(id, Long.MAX_VALUE), logins.latest(id), related);
+    }
+
+    /** Bucht mit Begründung, sichtbar im Kontoauszug des Spielers. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void bookCredits(long id, long amount, String reason) {
+        long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", id)
+                .query(Long.class).optional().orElseThrow(() -> ApiException.notFound("Spieler nicht gefunden."));
+        if (credits + amount < 0) {
+            throw ApiException.conflict("So viele Credits hat der Spieler nicht (Kontostand " + credits + ").");
+        }
+        if (amount != 0) {
+            economy.book(id, amount, "Admin-Buchung: " + reason.trim(), "admin", null);
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addPremium(long id, long amount) {
+        if (db.sql("UPDATE users SET premium_currency = premium_currency + :amount "
+                        + "WHERE id = :id AND premium_currency + :amount >= 0")
+                .param("amount", amount).param("id", id).update() == 0) {
+            throw ApiException.conflict("So viel Premiumwährung hat der Spieler nicht.");
+        }
+        events.publishEvent(new ProfileChanged(id));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void rename(long id, String name, String email) {
+        try {
+            db.sql("UPDATE users SET name = :name, email = :email WHERE id = :id").param("name", name.trim())
+                    .param("email", email.trim()).param("id", id).update();
+        } catch (DuplicateKeyException e) {
+            throw ApiException.conflict("Name oder E-Mail-Adresse ist bereits vergeben.");
+        }
+        events.publishEvent(new ProfileChanged(id));
+    }
+
+    /** Sperren, Stummschaltung, Premium und Notizen. {@code null} hebt eine Frist auf. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restrict(long id, Instant bannedUntil, String banReason, Instant mutedUntil, Instant premiumUntil,
+                         String notes) {
+        db.sql("UPDATE users SET banned_until = :banned, ban_reason = :reason, muted_until = :muted, "
+                        + "premium_until = :premium, admin_notes = :notes, "
+                        // Eine Sperre beendet auch laufende Sitzungen.
+                        + "session_version = session_version + CASE WHEN CAST(:banned AS timestamptz) > now() "
+                        + "THEN 1 ELSE 0 END WHERE id = :id")
+                .param("banned", Sql.ts(bannedUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("reason", banReason, java.sql.Types.VARCHAR)
+                .param("muted", Sql.ts(mutedUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("premium", Sql.ts(premiumUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("notes", notes).param("id", id).update();
+    }
+
+    /**
+     * Löscht das Konto mit allem, was dazugehört (DSGVO). Zwischen ihm und anderen Spielern darf gerade kein Transport
+     * laufen, sonst hinge das fremde Fahrzeug oder die fremde Person fest. Großlagen gehören dem Verbund und gehen an
+     * dessen Leitung über.
+     */
+    @Transactional
+    public void delete(long id) {
+        memberships.of(id).ifPresent(m -> {
+            if (m.rank() == Rank.LEADER && memberships.memberIds(m.allianceId()).size() == 1) {
+                alliances.dissolve(m.allianceId());
+            } else {
+                alliances.removeMember(id);
+            }
+        });
+        handOverMajors(id);
+        // Erst sperren: Danach kann kein Transport zu diesen Gebäuden oder aus diesen Einsätzen mehr beginnen.
+        List<Long> open = db.sql("SELECT id FROM missions WHERE user_id = :id AND state = 'OPEN' ORDER BY id FOR UPDATE")
+                .param("id", id).query(Long.class).list();
+        db.sql("SELECT id FROM buildings WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id)
+                .query(Long.class).list();
+        if (db.sql("""
+                        SELECT EXISTS (SELECT 1 FROM mission_persons p JOIN vehicles v ON v.id = p.vehicle_id
+                            LEFT JOIN buildings b ON b.id = p.building_id
+                            WHERE p.state IN ('TRANSPORT', 'HANDOVER')
+                                AND (v.user_id <> :id AND (p.user_id = :id OR b.user_id = :id)
+                                    OR v.user_id = :id AND p.user_id <> :id))""")
+                .param("id", id).query(Boolean.class).single()) {
+            throw ApiException.conflict("Zwischen diesem Konto und anderen Spielern laufen noch Transporte. Versuche "
+                    + "es in ein paar Minuten noch einmal.");
+        }
+        db.sql("DELETE FROM users WHERE id = :id").param("id", id).update();
+        open.forEach(mission -> events.publishEvent(new MissionDeleted(Set.of(id), mission)));
+    }
+
+    /** Eine Großlage nennt als Besitzer nur, wer sie gestartet hat. Sie läuft für den Verbund weiter. */
+    private void handOverMajors(long id) {
+        List<Long> majors = db.sql("SELECT id FROM missions WHERE user_id = :id AND major AND alliance_id IS NOT NULL "
+                + "ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
+        for (long mission : majors) {
+            long leader = db.sql("SELECT a.user_id FROM alliance_members a JOIN missions m "
+                            + "ON m.alliance_id = a.alliance_id WHERE m.id = :mission AND a.rank = 'LEADER'")
+                    .param("mission", mission).query(Long.class).single();
+            db.sql("UPDATE missions SET user_id = :leader, version = version + 1 WHERE id = :mission")
+                    .param("leader", leader).param("mission", mission).update();
+            db.sql("UPDATE mission_persons SET user_id = :leader WHERE mission_id = :mission")
+                    .param("leader", leader).param("mission", mission).update();
+            events.publishEvent(new MissionUpdated(leader, mission));
+        }
+    }
+
+    /** Sperrt das Konto bis zum Ende der Transaktion, damit zwischen Lesen und Ändern nichts dazwischenkommt. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(long id) {
+        db.sql("SELECT id FROM users WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();
+    }
+}

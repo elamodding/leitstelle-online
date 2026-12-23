@@ -28,12 +28,13 @@ class MissionRepository {
      * @param userId     Besitzer, bei Großlagen wer sie gestartet hat
      * @param allianceId Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
      * @param major      Großlage, sie gehört dem ganzen Verbund
+     * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
                    State state, long workRemainingMs, Instant workEndsAt, Instant createdAt, long version,
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
-                   boolean major) {
+                   boolean major, String special) {
     }
 
     /** Eintrag im Einsatzverlauf. Ohne {@code author} stammt er vom Spiel. */
@@ -46,7 +47,7 @@ class MissionRepository {
             SELECT id, user_id, org, keyword, previous_keyword, description, requirements_json, credits,
                    duration_seconds, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, address, state,
                    work_remaining_ms, work_ends_at, created_at, version, escalates_to, reinforcement_json,
-                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major
+                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, special
             FROM missions
             """;
 
@@ -75,7 +76,8 @@ class MissionRepository {
     }
 
     long countOpenMajors(long allianceId) {
-        return db.sql("SELECT count(*) FROM missions WHERE alliance_id = :id AND major AND state = 'OPEN'")
+        return db.sql("SELECT count(*) FROM missions WHERE alliance_id = :id AND major AND special IS NULL "
+                        + "AND state = 'OPEN'")
                 .param("id", allianceId).query(Long.class).single();
     }
 
@@ -110,7 +112,8 @@ class MissionRepository {
     }
 
     long countOpen(long userId) {
-        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' AND NOT major")
+        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' AND NOT major "
+                        + "AND special IS NULL")
                 .param("user", userId).query(Long.class).single();
     }
 
@@ -127,7 +130,8 @@ class MissionRepository {
                 .param("alliance", majorAlliance, Types.BIGINT)
                 .param("escalates", escalation == null ? null : escalation.template())
                 .param("reinforcement", reinforcement == null ? null : json.write(reinforcement))
-                .param("user", userId).param("template", template.id()).param("org", template.org())
+                .param("user", userId).param("template", template.id() == 0 ? null : template.id(), Types.BIGINT)
+                .param("org", template.org())
                 .param("keyword", template.keyword()).param("description", template.description())
                 .param("requirements", template.requirementsJson()).param("credits", credits)
                 .param("duration", template.durationSeconds()).param("lat", position.lat())
@@ -158,6 +162,22 @@ class MissionRepository {
                 .param("id", id).update();
     }
 
+    void setRequirements(long id, String requirements) {
+        db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, version = version + 1 WHERE id = :id")
+                .param("requirements", requirements).param("id", id).update();
+    }
+
+    /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
+    void markSpecial(long id, String special, long bonus) {
+        db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
+                        + "credits = CASE WHEN :special = 'TEST' THEN 0 ELSE credits + :bonus END WHERE id = :id")
+                .param("special", special).param("bonus", bonus).param("id", id).update();
+    }
+
+    void delete(long id) {
+        db.sql("DELETE FROM missions WHERE id = :id").param("id", id).update();
+    }
+
     void cancelEscalation(long id) {
         db.sql("UPDATE missions SET escalates_to = NULL WHERE id = :id").param("id", id).update();
     }
@@ -167,7 +187,8 @@ class MissionRepository {
         db.sql("""
                         UPDATE missions SET previous_keyword = keyword, template_id = :template, org = :org,
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
-                            credits = :credits, duration_seconds = :duration, work_remaining_ms = :remaining,
+                            credits = CASE WHEN special = 'TEST' THEN 0 ELSE :credits + bonus_credits END,
+                            duration_seconds = :duration, work_remaining_ms = :remaining,
                             escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
                         WHERE id = :id""")
                 .param("template", target.id()).param("org", target.org()).param("keyword", target.keyword())
@@ -183,7 +204,8 @@ class MissionRepository {
     }
 
     void reinforce(long id, String requirements, long extraCredits) {
-        db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, credits = credits + :credits, "
+        db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, "
+                        + "credits = CASE WHEN special = 'TEST' THEN 0 ELSE credits + :credits END, "
                         + "reinforcement_json = NULL, version = version + 1 WHERE id = :id")
                 .param("requirements", requirements).param("credits", extraCredits).param("id", id).update();
     }
@@ -245,6 +267,6 @@ class MissionRepository {
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
                 Sql.instant(rs, "work_ends_at"), Sql.instant(rs, "created_at"), rs.getLong("version"),
                 rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class),
-                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"));
+                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"), rs.getString("special"));
     }
 }

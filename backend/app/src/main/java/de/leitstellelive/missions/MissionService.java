@@ -343,7 +343,8 @@ public class MissionService {
         return mission.workRemainingMs() == 0 && mission.workEndsAt() == null;
     }
 
-    private void complete(Mission mission, Instant now) {
+    /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
+    void complete(Mission mission, Instant now) {
         long missionId = mission.id();
         Map<Long, Long> shares = shares(mission);
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
@@ -478,7 +479,7 @@ public class MissionService {
                 personnel, status(requirements, needs, onSite, transported),
                 status(requirements, needs, assigned, transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
-                m.ownerName(), m.allianceId(), m.major(), assigned.stream().map(Vehicle::id).toList());
+                m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList());
     }
 
     private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,

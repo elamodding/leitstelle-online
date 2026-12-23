@@ -51,8 +51,16 @@ public class UserService {
         }
     }
 
-    public record Login(long id, Role role, int sessionVersion, String passwordHash, Instant bannedUntil) {
+    public record Login(long id, Role role, int sessionVersion, String passwordHash, Instant bannedUntil,
+                        String banReason) {
     }
+
+    /** Geheimnis der Authenticator-App, {@code null} vor der Einrichtung, und das zuletzt benutzte Zeitfenster. */
+    public record SecondFactor(String secret, long step) {
+    }
+
+    /** Ende einer Sperre ohne Ablauf. */
+    public static final Instant FOREVER = Instant.parse("9999-01-01T00:00:00Z");
 
     private final JdbcClient db;
     private final PasswordEncoder passwords;
@@ -105,6 +113,50 @@ public class UserService {
                 .param("hash", passwords.encode(password)).param("name", name.trim()).update() > 0;
     }
 
+    @Transactional
+    public void setRole(long id, Role role) {
+        db.sql("UPDATE users SET role = :role, session_version = session_version + 1 WHERE id = :id")
+                .param("role", role.name()).param("id", id).update();
+    }
+
+    /** Neues Passwort durch das Team, beendet alle Sitzungen. */
+    @Transactional
+    public void setPassword(long id, String password) {
+        db.sql("UPDATE users SET password_hash = :hash, session_version = session_version + 1 WHERE id = :id")
+                .param("hash", passwords.encode(password)).param("id", id).update();
+    }
+
+    public boolean isPassword(long id, String password) {
+        return passwords.matches(password, db.sql("SELECT password_hash FROM users WHERE id = :id").param("id", id)
+                .query(String.class).single());
+    }
+
+    public SecondFactor secondFactor(long id) {
+        return db.sql("SELECT totp_secret, totp_step FROM users WHERE id = :id").param("id", id)
+                .query((rs, i) -> new SecondFactor(rs.getString(1), rs.getLong(2))).single();
+    }
+
+    /** Verbraucht ein Zeitfenster. Falsch, wenn es schon benutzt oder inzwischen eine andere App eingerichtet wurde. */
+    @Transactional
+    public boolean useSecondFactor(long id, String secret, long step) {
+        return db.sql("UPDATE users SET totp_secret = :secret, totp_step = :step "
+                        + "WHERE id = :id AND totp_step < :step AND coalesce(totp_secret, :secret) = :secret")
+                .param("secret", secret).param("step", step).param("id", id).update() == 1;
+    }
+
+    @Transactional
+    public void resetSecondFactor(long id) {
+        db.sql("UPDATE users SET totp_secret = NULL, session_version = session_version + 1 WHERE id = :id")
+                .param("id", id).update();
+    }
+
+    /** Wie {@link #resetSecondFactor(long)}, nach Namen (nur Kommandozeile). */
+    @Transactional
+    public boolean resetSecondFactor(String name) {
+        return db.sql("UPDATE users SET totp_secret = NULL, session_version = session_version + 1 "
+                        + "WHERE lower(name) = lower(:name)").param("name", name.trim()).update() > 0;
+    }
+
     /** Falsch, wenn das Konto fehlt, gesperrt ist oder Passwort bzw. Rolle seit der Anmeldung geändert wurden. */
     boolean isSessionValid(SessionUser user) {
         return db.sql("SELECT session_version = :version AND (banned_until IS NULL OR banned_until < now()) "
@@ -113,11 +165,11 @@ public class UserService {
     }
 
     public Optional<Login> findLogin(String nameOrEmail) {
-        return db.sql("SELECT id, role, session_version, password_hash, banned_until FROM users "
+        return db.sql("SELECT id, role, session_version, password_hash, banned_until, ban_reason FROM users "
                         + "WHERE lower(name) = lower(:login) OR lower(email) = lower(:login)")
                 .param("login", nameOrEmail.trim())
                 .query((rs, i) -> new Login(rs.getLong(1), Role.valueOf(rs.getString(2)), rs.getInt(3),
-                        rs.getString(4), Sql.instant(rs, "banned_until"))).optional();
+                        rs.getString(4), Sql.instant(rs, "banned_until"), rs.getString(6))).optional();
     }
 
     public Profile profile(long id) {

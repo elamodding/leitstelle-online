@@ -10,8 +10,8 @@ const open = ref(false)
 const root = useTemplateRef<HTMLDivElement>('root')
 
 const groups = computed(() => [
-  { title: '', alliance: false, types: game.buildingTypes.filter((t) => t.capacity.owner !== 'ALLIANCE') },
-  { title: 'Für den Verbund', alliance: true, types: game.buildingTypes.filter((t) => t.capacity.owner !== 'PLAYER' && game.canBuild(t)) },
+  { title: '', alliance: false, types: game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'ALLIANCE') },
+  { title: 'Für den Verbund', alliance: true, types: game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)) },
 ].filter((g) => g.types.length))
 
 function choose(type: BuildingType, alliance: boolean) {

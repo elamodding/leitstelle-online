@@ -30,8 +30,9 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | Paket | Aufgabe |
 |---|---|
 | `core` | Event-Bus (`GameEvents`), Fehlerformat, Spieleinstellungen, JSON- und SQL-Hilfen |
-| `users` | Konten, Anmeldung, Rollen, Sicherheit, Rate-Limits, `--create-admin` |
-| `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten |
+| `users` | Konten, Anmeldung, Rollen, Sicherheit, Rate-Limits, Anmeldeprotokoll, Postfach, `--create-admin`, `--reset-password`, `--reset-2fa` |
+| `admin` | REST unter `/api/v1/admin`, Rechte, zweiter Faktor, Audit-Log, Spielerverwaltung, Massenaktionen, Dashboard |
+| `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`) |
 | `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen |
 | `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
@@ -55,7 +56,7 @@ Der Routing-Dienst liegt getrennt in `backend/routing`.
 `UserRegistered`, `CreditsChanged`, `ProfileChanged`, `SettingsChanged`, `BuildingBuilt`, `BuildingChanged`,
 `CourseFinished`, `AaoChanged`, `VehicleChanged`,
 `VehicleArrived`, `MissionCreated`, `MissionUpdated`, `MissionFinished`, `RadioMessageCreated`,
-`MaintenanceChanged`, `AllianceBuildingChanged`, `AllianceChanged`, `TreasuryChanged`, `MembershipChanged`,
+`MaintenanceChanged`, `StateReset`, `NoticeSent`, `InboxChanged`, `CatalogChanged`, `MissionDeleted`, `AllianceBuildingChanged`, `AllianceChanged`, `TreasuryChanged`, `MembershipChanged`,
 `AllianceRequestsChanged`, `AllianceMembersRemoved`, `ChatMessageChanged`, `MissionShared`, `MissionWithdrawn`.
 
 - `@EventListener` läuft sofort, in der Transaktion des Auslösers. Eine Ausnahme im Listener rollt die
@@ -110,6 +111,9 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
 | `course.finish` | Ende eines Lehrgangs |
+| `deployment.start` | Auftrag des Teams starten: Empfänger bestimmen |
+| `deployment.item` | einen Einsatz daraus erzeugen |
+| `admin.bulk` | Massenaktion, je Lauf 100 Spieler |
 
 `JobService` plant Jobs in der Transaktion des Aufrufers (`schedule`, `scheduleUnique`, `pullForward`).
 `JobWorker` fragt alle 150 ms fällige Jobs ab, reserviert sie mit `FOR UPDATE SKIP LOCKED` für 60 Sekunden
@@ -270,7 +274,54 @@ nur eigene Gebäude.
 `chat/ChatService` hält Nachrichten 30 Tage, ein stündlicher Lauf entfernt ältere. Gemeldete Nachrichten
 bleiben, auch wenn der Verbund aufgelöst wird (`alliance_id` ist dann leer). Löschen setzt nur `deleted_by`, der Text
 wird danach nicht mehr ausgeliefert. Geflüstertes sehen nur die beiden Beteiligten, auch die Moderation nicht.
-Die Bearbeitung von Meldungen (`chat_reports`) kommt mit der Admin-Oberfläche in Phase 6.
+Die Bearbeitung von Meldungen (`chat_reports`) folgt in 0.7.0; das Dashboard zählt sie nur.
+
+## Admin-Bereich
+
+Das Frontend (`frontend/src/admin`) wird nur unter `/admin` nachgeladen. Im Backend liegen die Endpunkte im
+Paket `admin`; Eingriffe in Spielobjekte liegen in den Fachpaketen (`missions/MissionControl`,
+`missions/Deployments`, `alliances/AllianceAdminService`, `content/ContentService`). Rechte und Audit-Log
+übernimmt der Aufrufer in `admin`. `system/SnapshotService` baut den Snapshot für Spieler und Leseansicht.
+
+### Rechteprüfung
+
+`AdminGuard` ist ein Interceptor auf `/api/v1/admin/**`: Teamrolle (sonst 404), bestätigter zweiter Faktor
+(sonst 428), Recht aus `@Requires` an Methode oder Klasse (sonst 403). Ohne `@Requires` darf nur der Owner.
+Die Ausnahme vom zweiten Faktor ist `AdminSessionController`. Rechte je Rolle stehen in `role_permissions`,
+`OWNER` hat alle. Änderungen erhöhen `session_version` und beenden damit die Sitzungen der Rolle.
+
+### Zweiter Faktor
+
+`Totp` setzt RFC 6238 um (SHA-1, 6 Stellen, 30 s). `users.totp_secret` wird erst mit dem ersten gültigen Code
+gespeichert, `totp_step` verhindert die Wiederverwendung. Die Bestätigung steht als Zeitstempel in der
+Sitzung (`adminVerifiedAt`, 12 Stunden) und wird beim WebSocket-Handshake übernommen.
+
+### Audit
+
+`AuditService.log` verlangt eine laufende Transaktion (`Propagation.MANDATORY`): Änderung und Eintrag in
+`admin_audit_log` entstehen gemeinsam. Beim Löschen eines Kontos entfernt `forget` Name und Werte aus den
+Einträgen zu diesem Spieler.
+
+### Aufträge und Massenaktionen
+
+`Deployments.check` prüft vor der Transaktion (fragt den Routing-Dienst). `create` speichert den Auftrag in
+`deployments` und plant `deployment.start`. Der Start bestimmt die Empfänger, legt je Einsatz eine Zeile in
+`deployment_items` an und plant `deployment.item`; die Zeile verhindert doppelte Einsätze bei
+Wiederholungen. `missions.special` kennzeichnet diese Einsätze, sie zählen nicht zur Höchstzahl und lösen
+keine Wartezeit für Großlagen aus. `BulkService` bearbeitet Spieler aufsteigend nach ID, je Spieler eine
+Transaktion samt Fortschritt (`bulk_actions.last_user_id`).
+
+### Live-Leitstand
+
+`realtime/AdminLive` übersetzt Ereignisse in Meldungen auf `/topic/admin`, aber nur, wenn jemand abonniert
+hat. Sonst entstehen weder Abfragen noch Nachrichten.
+
+### Inhalte
+
+`ContentService` liest und schreibt die Katalogtabellen im Format der Seed-Dateien, prüft gegen dieselben
+Schemas und die Verweise, sichert frühere Stände in `content_versions` und lädt danach den `Catalog` neu
+(`CatalogChanged`). Speichern läuft über eine Tabellensperre nacheinander. Zum Verhältnis zu den Seed-Dateien
+siehe [Neue Inhalte über seed/](#neue-inhalte-über-seed).
 
 ## Sperren und Gleichzeitigkeit
 
@@ -392,14 +443,16 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 
 Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 
-Die Dateien werden ins JAR gebaut. Beim Start übernimmt `SeedLoader` nur **neue** Schlüssel. Änderungen an
-vorhandenen Einträgen erreichen eine bestehende Datenbank nicht; dafür braucht es eine Flyway-Migration oder
-eine Änderung in der Datenbank mit anschließendem Neustart. Ausnahme: Sind `escalations_json` oder
+Die Dateien werden ins JAR gebaut. Beim Start übernimmt `SeedLoader` nur **neue** Schlüssel. Für vorhandene
+Einträge ist die Datenbank führend, ob im Admin-Bereich bearbeitet oder nicht: Änderungen an den Dateien
+erreichen eine bestehende Installation nicht; dafür braucht es eine Flyway-Migration oder eine Bearbeitung im
+Admin-Bereich. Ausnahme: Sind `escalations_json` oder
 `reinforcements_json` (ebenso `patients_json` und `prisoners_json`) einer vorhandenen Vorlage noch `NULL`,
 werden die mitgelieferten Werte nachgetragen.
 Ebenso füllt er neue Felder vorhandener Einträge: fehlende Schlüssel in der Ausstattung (`capacity`) eines
 Gebäudetyps und noch nie befüllte Pflichtausbildungen eines Fahrzeugtyps. Vorhandene Werte haben Vorrang.
-Eine leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Vorlagen mit `season` werden derzeit nicht
+Eine leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Im Editor bearbeitete Gebäudetypen (Eintrag in
+`content_versions`) ergänzt er nicht, dort geleerte Felder bleiben leer. Vorlagen mit `season` werden derzeit nicht
 erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migration`.
 
 ## Abweichungen von der Spezifikation mit Begründung

@@ -1,0 +1,95 @@
+import { onBeforeUnmount, onMounted, ref, shallowRef, triggerRef } from 'vue'
+import { connectLive } from '@/lib/live'
+import { adminApi } from '../api'
+import { useAdmin } from '../store'
+import type { AdminEvent, LiveMission, LiveVehicle, Situation } from '../types'
+
+const RESYNC_MS = 120_000
+
+/** Diese Fahrzeuge stehen auf der Wache und gehören nicht auf die Karte. */
+const isParked = (vehicle: LiveVehicle) => vehicle.status === 2 || vehicle.status === 6
+
+export interface SituationState {
+  missions: Map<number, LiveMission>
+  vehicles: Map<number, LiveVehicle>
+}
+
+/** Arbeitet eine Meldung ein. Ergebnis: welcher Teil sich geändert hat. */
+export function applyEvent(state: SituationState, event: AdminEvent): 'missions' | 'vehicles' | undefined {
+  switch (event.type) {
+    case 'mission': {
+      const old = state.missions.get(event.data.id)
+      if (old && old.version > event.data.version) return undefined
+      state.missions.set(event.data.id, event.data)
+      return 'missions'
+    }
+    case 'mission.removed':
+      return state.missions.delete(event.data.id) ? 'missions' : undefined
+    case 'vehicle': {
+      const old = state.vehicles.get(event.data.id)
+      if (old && old.version > event.data.version) return undefined
+      if (isParked(event.data)) return state.vehicles.delete(event.data.id) ? 'vehicles' : undefined
+      state.vehicles.set(event.data.id, event.data)
+      return 'vehicles'
+    }
+    default:
+      return undefined
+  }
+}
+
+/** Lage aller Spieler: einmal laden, danach Änderungen über den Live-Kanal der Verwaltung. */
+export function useSituation() {
+  const admin = useAdmin()
+  const missions = shallowRef(new Map<number, LiveMission>())
+  const vehicles = shallowRef(new Map<number, LiveVehicle>())
+  const connected = ref(false)
+  let offset = 0
+  let pending: AdminEvent[] | null = []
+  let loadId = 0
+  let disconnect: (() => void) | undefined
+  let timer: ReturnType<typeof setInterval> | undefined
+
+  const serverNow = () => Date.now() + offset
+
+  function apply(event: AdminEvent) {
+    const changed = applyEvent({ missions: missions.value, vehicles: vehicles.value }, event)
+    if (changed === 'missions') triggerRef(missions)
+    if (changed === 'vehicles') triggerRef(vehicles)
+  }
+
+  async function load() {
+    const id = ++loadId
+    pending ??= []
+    const situation: Situation | undefined = await admin.attempt(adminApi.live)
+    if (id !== loadId) return
+    if (situation) {
+      offset = new Date(situation.serverTime).getTime() - Date.now()
+      missions.value = new Map(situation.missions.map((m) => [m.id, m]))
+      vehicles.value = new Map(situation.vehicles.map((v) => [v.id, v]))
+    }
+    const events = pending ?? []
+    pending = null
+    events.forEach(apply)
+  }
+
+  onMounted(() => {
+    void load()
+    disconnect = connectLive<AdminEvent>(['/topic/admin'], {
+      connected: () => {
+        connected.value = true
+        // Das Abonnement wird erst kurz nach der Verbindung wirksam.
+        setTimeout(() => void load(), 200)
+      },
+      disconnected: () => (connected.value = false),
+      event: (event) => (pending ? pending.push(event) : apply(event)),
+    })
+    timer = setInterval(() => connected.value && void load(), RESYNC_MS)
+  })
+  onBeforeUnmount(() => {
+    loadId++
+    clearInterval(timer)
+    disconnect?.()
+  })
+
+  return { missions, vehicles, connected, serverNow }
+}

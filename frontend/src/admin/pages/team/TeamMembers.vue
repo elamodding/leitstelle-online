@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { reactive } from 'vue'
+import { adminApi } from '../../api'
+import ConfirmButton from '../../components/ConfirmButton.vue'
+import { formatStamp } from '../../dates'
+import { ROLE_LABEL, useAdmin } from '../../store'
+import type { Role, Team } from '../../types'
+
+defineProps<{ members: Team['members'] }>()
+const emit = defineEmits<{ changed: [] }>()
+const admin = useAdmin()
+const roles = Object.keys(ROLE_LABEL) as Role[]
+/** Gewählte, noch nicht gespeicherte Rollen je Mitglied. */
+const drafts = reactive(new Map<number, Role>())
+
+async function save(id: number) {
+  const role = drafts.get(id)
+  if (role && (await admin.run('Rolle geändert', () => adminApi.setRole(id, role)))) {
+    drafts.delete(id)
+    emit('changed')
+  }
+}
+
+async function reset(id: number) {
+  if (await admin.run('Zweiter Faktor zurückgesetzt', () => adminApi.resetSecondFactor(id))) emit('changed')
+}
+</script>
+
+<template>
+  <h2>Mitglieder</h2>
+  <div class="scroll">
+    <table class="table">
+      <thead><tr><th>Name</th><th>Rolle</th><th>2FA</th><th>Zuletzt aktiv</th><th>Aktionen</th></tr></thead>
+      <tbody>
+        <tr v-for="member in members" :key="member.id">
+          <td><button type="button" class="link" @click="admin.go('spieler', member.id)">{{ member.name }}</button></td>
+          <td>
+            <select
+              class="input role" :value="drafts.get(member.id) ?? member.role" :disabled="member.id === admin.session?.id"
+              :aria-label="`Rolle von ${member.name}`" @change="drafts.set(member.id, ($event.target as HTMLSelectElement).value as Role)"
+            >
+              <option v-for="r in roles" :key="r" :value="r">{{ r === 'PLAYER' ? 'Spieler (aus dem Team)' : ROLE_LABEL[r] }}</option>
+            </select>
+          </td>
+          <td><span class="tag" :class="{ 'tag-good': member.secondFactor }">{{ member.secondFactor ? 'eingerichtet' : 'fehlt' }}</span></td>
+          <td>{{ member.lastSeen ? formatStamp(member.lastSeen) : '–' }}</td>
+          <td>
+            <div class="actions">
+              <ConfirmButton
+                small title="Rolle ändern" :text="`Rolle von „${member.name}“ auf ${ROLE_LABEL[drafts.get(member.id) ?? member.role]} ändern?`"
+                :disabled="!drafts.has(member.id) || drafts.get(member.id) === member.role" @confirm="save(member.id)"
+              >
+                Rolle ändern
+              </ConfirmButton>
+              <ConfirmButton small title="2FA zurücksetzen" :text="`Zweiten Faktor von „${member.name}“ zurücksetzen?`" :disabled="!member.secondFactor" @confirm="reset(member.id)">2FA zurücksetzen</ConfirmButton>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<style scoped>
+.role { width: auto; padding: 3px 6px; }
+</style>

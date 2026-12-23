@@ -1,5 +1,7 @@
 # REST-API
 
+Stand: Version 0.6.0.
+
 Alle Spiel-Endpunkte liegen unter `/api/v1` und verwenden JSON. Änderungen an Daten erfolgen nur über REST,
 Benachrichtigungen kommen über den [WebSocket](websocket.md). Felder ohne Wert (`null`) fehlen in den
 Antworten. Zeitangaben sind ISO-8601 in UTC.
@@ -28,9 +30,10 @@ Im Wartungsmodus zusätzlich `"maintenance": true`.
 |---|---|
 | 400 | ungültige Eingabe |
 | 401 | nicht angemeldet oder falsche Zugangsdaten |
-| 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen, Recht im Verbund fehlt |
-| 404 | nicht gefunden (auch: gehört einem anderen Spieler) |
+| 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen, Recht im Verbund oder im Admin-Bereich fehlt, im Chat stummgeschaltet, Passwort oder Code beim zweiten Faktor falsch |
+| 404 | nicht gefunden (auch: gehört einem anderen Spieler; `/api/v1/admin` ohne Teamrolle) |
 | 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten, Zellen oder Lehrsäle belegt, Einsatz beendet, Sprechwunsch erledigt, Fahrzeug nicht auf der Wache, kein bzw. schon ein Verbund, Verbundskasse reicht nicht) |
+| 428 | [Admin-Bereich](#admin-bereich): zweiter Faktor fehlt oder ist abgelaufen |
 | 429 | Rate-Limit |
 | 500 | interner Fehler |
 | 503 | Wartung, Routing nicht erreichbar oder vorübergehender Datenbankfehler |
@@ -51,6 +54,7 @@ Statustext als `message`.
 | Bewerbungen und Einladungen zusammen | 20 je Minute und Spieler |
 | Chatnachrichten | 20 je Minute und Spieler |
 | Chatmeldungen | 20 je Minute und Spieler |
+| zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
 Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 
@@ -61,7 +65,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.5.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.6.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -71,12 +75,15 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.5.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.6.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
 
 ### POST /api/v1/auth/register
+
+Die Anmeldung (auch Registrierung) beginnt immer eine neue Sitzung; eine Bestätigung des zweiten Faktors geht
+dabei verloren. Bei gesperrtem Konto nennt die 403-Meldung Ende und Grund.
 
 Legt ein Konto an, bucht das Startkapital und meldet an. Antwort: Profil.
 
@@ -162,7 +169,7 @@ Vollständiger Zustand für Start und Wiederverbindung.
               "foundingCost": 25000, "maxMembers": 50, "ownerShare": 0.5,
               "majorMinMembers": 2, "maxMajors": 1 },
   "alliance": { }, "allianceRequests": [ ], "allianceVehicles": [ ], "allianceRadio": [ ],
-  "chat": [ ], "majorTemplates": [ ]
+  "chat": [ ], "majorTemplates": [ ], "inboxUnread": 0
 }
 ```
 
@@ -170,6 +177,8 @@ Vollständiger Zustand für Start und Wiederverbindung.
 Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
 Einsätze. `aao` sind die eigenen [AAO-Vorlagen](#alarm--und-ausrückeordnung-aao). Das Personal ist nicht
 enthalten, siehe [Personal und Lehrgänge](#personal-und-lehrgänge).
+
+`inboxUnread` zählt die ungelesenen Nachrichten im [Postfach](#postfach).
 
 Mit einem [Verbund](#verbünde) gilt außerdem: `buildings` enthält auch die Verbundsgebäude, `missions` auch die
 freigegebenen Einsätze und Großlagen des Verbunds. `vehicles` bleiben die eigenen.
@@ -184,6 +193,9 @@ freigegebenen Einsätze und Großlagen des Verbunds. `vehicles` bleiben die eige
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
 
 Objekte:
+
+Gebäudetypen, Fahrzeugtypen und Lehrgänge tragen `active` (`true`/`false`). Inaktive stehen weiter in den Listen,
+lassen sich aber nicht mehr bauen, kaufen oder beginnen.
 
 Gebäudetyp (`buildingTypes`):
 
@@ -280,6 +292,8 @@ haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser 
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
+- `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, sonst fehlt das Feld. Solche Einsätze
+  zählen nicht zur Höchstzahl und nicht als laufende Großlage.
 - `ownerId`, `ownerName`: Besitzer, bei Großlagen wer sie gestartet hat. `allianceId` ist gesetzt, wenn der
   Einsatz für den Verbund freigegeben ist oder eine Großlage ist (`major`). `vehicleIds` nennt die zugeordneten
   Fahrzeuge aller Beteiligten.
@@ -547,7 +561,8 @@ die nächsten freien Fahrzeuge aus, alarmiert wird über `alarm` mit allen Prüf
 
 ## Einsätze
 
-Einsätze erzeugt nur der Server; es gibt keinen Endpunkt zum Anlegen.
+Spieler können keine Einsätze anlegen. Sie entstehen auf dem Server, auch durch das Team über den
+[Admin-Bereich](#admin-bereich).
 
 ### POST /api/v1/missions/{id}/alarm
 
@@ -802,7 +817,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.5.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.6.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.
@@ -814,3 +829,180 @@ Schaltet den Wartungsmodus.
 ```json
 { "maintenance": true }
 ```
+
+## Postfach
+
+Nachrichten des Teams an den angemeldeten Spieler.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/inbox` | neueste 100 Nachrichten: `[{ "id": 3, "title": "...", "text": "...", "createdAt": "...", "read": false }]` |
+| `POST /api/v1/inbox/read` | alle als gelesen markieren, 204 |
+| `DELETE /api/v1/inbox/{id}` | Nachricht löschen, 204 (auch bei unbekannter Nummer) |
+
+## Admin-Bereich
+
+Alle Pfade beginnen mit `/api/v1/admin`. Sitzung, CSRF und Rate-Limits wie oben. Teamkonten bleiben auch im
+Wartungsmodus zugelassen.
+
+Prüfreihenfolge:
+
+1. nicht angemeldet: 401
+2. keine Teamrolle: 404
+3. zweiter Faktor fehlt oder älter als 12 Stunden: 428 (nicht für `session`)
+4. Recht der Rolle fehlt: 403 (der Owner hat alle)
+
+Rechte: `DASHBOARD`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
+`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `AUDIT`. In den Tabellen
+heißt „A oder B“: eines genügt. Jede Änderung steht im Audit-Log.
+
+Wo ein Konto geändert wird, gilt zusätzlich: Wer nicht Owner ist, darf Konten gleichen oder höheren Ranges
+nicht ändern (403, eigenes Konto ausgenommen). Ausgenommen sind Nachrichten, Verbundsaktionen, Massenaktionen
+und Einsätze.
+
+### Sitzung und zweiter Faktor
+
+Kein Recht nötig, nur eine Teamrolle.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /session` | `{ "id", "name", "role", "enrolled", "verified", "permissions" }`; `permissions` leer, solange nicht bestätigt |
+| `POST /session/setup` | `{ "password" }`, Antwort `{ "secret", "uri" }` (`otpauth://`). Schon eingerichtet: 409, Passwort falsch: 403 |
+| `POST /session/verify` | `{ "code": "123456" }` (TOTP, 30 s, ein Fenster Toleranz, jeder Code nur einmal). Antwort wie `GET /session` |
+| `DELETE /session` | Bestätigung verwerfen, die Anmeldung bleibt |
+
+### Allgemein, Dashboard und Team
+
+| Aufruf | Recht | Inhalt |
+|---|---|---|
+| `GET /choices` | `LIVE_VIEW`, `PLAYERS_VIEW`, `ALLIANCES`, `CONTENT` oder `BULK` | `buildingTypes`, `vehicleTypes`, `roles`, `trainings`, `templates` (`key`, `keyword`, `org`, `major`, `credits`) |
+| `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES` oder `BULK` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
+| `GET /dashboard` | `DASHBOARD` | `tiles`, `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
+| `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
+| `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`) |
+| `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
+| `PUT /players/{id}/role` | Owner | `{ "role": "SUPPORT" }`; eigene Rolle: 409. Beendet die Sitzungen |
+| `DELETE /players/{id}/second-factor` | Owner | zweiten Faktor zurücksetzen, beendet die Sitzungen |
+
+### Live-Leitstand
+
+| Aufruf | Recht | Wirkung |
+|---|---|---|
+| `GET /live` | `LIVE_VIEW` | `{ "serverTime", "missions", "vehicles" }`, Objekte wie auf [`/topic/admin`](websocket.md#topicadmin) |
+| `GET /deployments` | `LIVE_VIEW` | 50 Aufträge (geplante zuerst): `id`, `title`, `target` (Name des Spielers oder Verbunds), `createdBy`, `runAt`, `state` (`PLANNED`, `STARTED`, `CANCELLED`, `FAILED`), `error`, `request`, `items`, `done`, `failed` |
+| `POST /deployments` | `LIVE_CONTROL` | Einsätze erzeugen oder planen, Antwort `{ "id", "recipients" }` |
+| `DELETE /deployments/{id}` | `LIVE_CONTROL` | geplanten Auftrag absagen, sonst 409 |
+| `GET /missions/{id}` | `LIVE_VIEW` | `{ "mission", "requirements", "escalatesTo", "vehicles" }` |
+| `PUT /missions/{id}/requirements` | `LIVE_CONTROL` | `{ "requirements": [ ] }` im Format der Vorlagen |
+| `POST /missions/{id}/escalate` | `LIVE_CONTROL` | `{ "template": "schluessel" }`, sofort |
+| `POST /missions/{id}/persons` | `LIVE_CONTROL` | `{ "kind": "PATIENT", "count": 2, "department": "Chirurgie", "needsDoctor": false, "needsTransport": true }`; 1 bis 20. Ohne Bett bzw. Zelle beim Empfänger: 409 |
+| `POST /missions/{id}/finish` | `LIVE_CONTROL` | `{ "reward": true }` |
+| `DELETE /missions/{id}` | `LIVE_CONTROL` | spurlos löschen; laufende Transporte: 409 |
+| `POST /vehicles/{id}/recall` | `LIVE_CONTROL` oder `PLAYERS_EDIT` | Rückfahrt zur Wache |
+| `POST /vehicles/{id}/reset` | `LIVE_CONTROL` oder `PLAYERS_EDIT` | sofort Status 2 auf der Wache |
+
+Anfrage für `POST /deployments`:
+
+```json
+{ "audience": "REGION", "region": [ { "lat": 53.0, "lon": 8.7 }, { "lat": 53.2, "lon": 8.7 }, { "lat": 53.1, "lon": 9.0 } ],
+  "place": "AREA", "area": [ { "lat": 53.0, "lon": 8.7 }, { "lat": 53.1, "lon": 8.7 }, { "lat": 53.1, "lon": 8.9 } ],
+  "template": "h1-wasser-keller", "count": 3, "bonus": 500, "special": "EVENT",
+  "notice": "Unwetter über der Region.", "activeOnly": true, "at": "2026-01-10T18:00:00Z" }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `audience` | `PLAYER`, `ALLIANCE` (Großlage), `REGION` (Spieler mit Gebäude in `region`), `ALL` (Spieler mit Fahrzeug) |
+| `audienceId` | Spieler oder Verbund bei `PLAYER` und `ALLIANCE` |
+| `place` | `POINT` (mit `point`), `AREA` (mit `area`), `STATION` (nahe einer Wache, nicht bei `ALLIANCE`) |
+| `template` oder `custom` | Vorlagenschlüssel oder freier Einsatz mit den Feldern einer Vorlage |
+| `count`, `bonus` | 1 bis 200 Einsätze je Empfänger; Zuschlag in Credits, 0 bis 10.000.000 |
+| `special` | `ADMIN` oder `EVENT` |
+| `notice` | Banner, höchstens 200 Zeichen, optional |
+| `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
+| `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
+
+Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empfänger: 409.
+
+### Spieler
+
+| Aufruf | Recht | Wirkung |
+|---|---|---|
+| `GET /players?q=&page=` | `PLAYERS_VIEW` | 50 je Seite; `q`: Teil von Name oder E-Mail, genaue Nummer oder IP |
+| `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP) |
+| `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
+| `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
+| `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "currency": "CREDITS", "mode": "ADD", "amount": 1000, "reason": "..." }`; `currency` auch `PREMIUM`, `mode` auch `SUBTRACT`, `SET` |
+| `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "premiumUntil", "notes", "before" }`; `before` (optional) enthält dieselben fünf Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
+| `PUT /players/{id}/login` | `PLAYERS_LOGIN` | `{ "name", "email" }` |
+| `POST /players/{id}/password` | `PLAYERS_LOGIN` | Antwort `{ "password" }`, beendet die Sitzungen |
+| `POST /players/{id}/messages` | `PLAYERS_ACCOUNT` | `{ "title", "text" }` ins Postfach (100 bzw. 4000 Zeichen) |
+| `DELETE /players/{id}` | `PLAYERS_DELETE` | Konto löschen; eigenes Konto, Leitung mit Mitgliedern oder laufende fremde Transporte: 409 |
+
+### Gebäude, Fahrzeuge, Personal
+
+Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES` statt `PLAYERS_EDIT`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /buildings` | `{ "userId" oder "allianceId", "type", "name", "lat", "lon" }` |
+| `PUT /buildings/{id}` | `{ "name", "level": 1, "extensions": [ ] }` (Stufe 1 bis 10) |
+| `PUT /buildings/{id}/position` | `{ "lat", "lon" }` |
+| `DELETE /buildings/{id}` | 409, solange Fahrzeuge unterwegs sind oder Transporte dorthin laufen |
+| `POST /vehicles` | `{ "buildingId", "type" }` |
+| `PUT /vehicles/{id}/callsign` | `{ "callsign" }` |
+| `PUT /vehicles/{id}/station` | `{ "buildingId" }` |
+| `DELETE /vehicles/{id}` | nur auf der Wache |
+| `POST /personnel` | `{ "buildingId", "count": 1, "trainings": [ ] }` (1 bis 50) |
+| `POST /players/{id}/trainings` | `{ "training", "ids": [ ] }`, ohne `ids` alle passenden; Antwort `{ "count" }` |
+| `POST /players/{id}/courses/finish` | laufende Lehrgänge beenden, Antwort `{ "count" }` |
+
+### Verbünde
+
+Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) genügt laut Rechteprüfung
+`ALLIANCES` oder `PLAYERS_EDIT`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /alliances?q=&page=` | 50 je Seite |
+| `GET /alliances/{id}` | Profil, Kasse, Mitglieder, Gebäude, Buchungen |
+| `POST /alliances` | `{ "name", "tag", "description", "leaderId" }`, Antwort `{ "id" }` |
+| `PUT /alliances/{id}` | `{ "name", "tag", "description", "rules", "notice" }` |
+| `POST /alliances/{id}/members` | `{ "userId" }`; ein bisheriger Verbund wird verlassen |
+| `PUT /players/{userId}/rank` | `{ "rank" }`; `LEADER` macht die bisherige Leitung zur Co-Leitung |
+| `DELETE /players/{userId}/alliance` | entfernen; Leitung: 409 |
+| `POST /alliances/{id}/treasury` | `{ "amount", "set": false, "reason" }` |
+| `PUT /alliances/{id}/tax` | `{ "percent": 10 }` (0 bis 50) |
+| `POST /alliances/{id}/merge` | `{ "sourceId" }` geht in `{id}` auf |
+| `DELETE /alliances/{id}` | auflösen |
+
+### Massenaktionen
+
+Recht `BULK`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /bulk` | letzte 30 Läufe: `id`, `createdBy`, `request`, `done`, `skipped`, `total`, `createdAt`, `finishedAt` |
+| `GET /bulk/count?allianceId=` | `{ "count" }` |
+| `POST /bulk` | `{ "action": "CREDITS", "allianceId": 2, "amount": 1000, "text": "..." }`, Antwort `{ "id" }` |
+
+`action`: `CREDITS` (`amount` 1 bis 100.000.000, `text` höchstens 200 Zeichen), `TRAINING` (`training`),
+`MESSAGE` (`title`, `text`). Ohne `allianceId` alle Konten. `amount` wird immer mitgeschickt. Niemand betroffen:
+409.
+
+### Inhalte
+
+Recht `CONTENT`. `{kind}`: `mission-templates`, `vehicle-types`, `building-types`, `trainings`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /content/{kind}` | `[{ "key", "active", "used", "data" }]`, `data` im Format der Seed-Datei |
+| `GET /content/{kind}/export` | alle `data` als Datei |
+| `GET /content/{kind}/{key}/versions` | letzte 50 frühere Stände: `id`, `adminName`, `createdAt`, `active`, `data` |
+| `PUT /content/{kind}/{key}` | `{ "data", "active" }`, legt an oder ändert |
+| `POST /content/{kind}/import` | `{ "items": [ ] }`, höchstens 2000; neue werden inaktiv |
+| `POST /content/{kind}/bulk` | `{ "keys": [ ], "creditsPercent": 10, "active": true }`; Prozent nur für Einsätze |
+| `POST /content/mission-templates/test` | `{ "data", "position" }`, Testeinsatz ohne Credits für das eigene Konto |
+| `DELETE /content/{kind}/{key}` | nur selbst angelegte, inaktive, unbenutzte Einträge (409) |
+
+Prüffehler: 400 mit höchstens fünf Meldungen in `message`.

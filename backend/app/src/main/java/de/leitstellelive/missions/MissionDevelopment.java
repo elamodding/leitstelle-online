@@ -1,5 +1,8 @@
 package de.leitstellelive.missions;
 
+import java.util.stream.Stream;
+import java.time.Duration;
+import de.leitstellelive.core.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -108,13 +111,33 @@ public class MissionDevelopment {
             missions.cancelEscalation(missionId);
             return;
         }
+        develop(mission, target, rollEscalation(target), Sql.now());
+    }
+
+    /** Sofortige Eskalation durch das Team, auch während der Abarbeitung. Danach folgt keine weitere von selbst. */
+    @Transactional
+    public void force(long missionId, String key) {
+        missions.find(missionId).filter(m -> !m.major()).ifPresent(m -> memberships.hold(m.userId()));
+        Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN)
+                .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
+        MissionTemplate target = Stream.concat(catalog.missionTemplates().stream(), catalog.majorTemplates().stream())
+                .filter(t -> t.key().equals(key)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht."));
         Instant now = Sql.now();
+        if (mission.workEndsAt() != null) {
+            missions.pauseWork(missionId, Math.max(0, Duration.between(now, mission.workEndsAt()).toMillis()));
+            mission = missions.find(missionId).orElseThrow();
+        }
+        develop(mission, target, null, now);
+    }
+
+    private void develop(Mission mission, MissionTemplate target, Escalation next, Instant now) {
+        long missionId = mission.id();
         // Bereits geleistete Arbeit zählt anteilig weiter. Ein Mindestrest bleibt, sonst gäbe es die höhere
         // Belohnung für wenige Sekunden Arbeit.
         double open = Math.max(MIN_WORK_AFTER_ESCALATION,
                 mission.workRemainingMs() / (1000.0 * mission.durationSeconds()));
         long remaining = Math.round(1000 * target.durationSeconds() * open);
-        Escalation next = rollEscalation(target);
         missions.escalate(missionId, target, service.reward(target.credits()), remaining,
                 next, rollReinforcement(target));
         care.create(mission.userId(), mission.major() ? mission.allianceId() : null, missionId, target);

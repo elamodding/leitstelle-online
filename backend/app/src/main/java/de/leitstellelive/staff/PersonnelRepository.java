@@ -100,6 +100,11 @@ public class PersonnelRepository {
                 .param("training", training).param("course", courseId).update();
     }
 
+    void addTraining(Collection<Long> ids, String training) {
+        db.sql("UPDATE personnel SET trainings_json = trainings_json || to_jsonb(:training::text) WHERE id IN (:ids)")
+                .param("training", training).param("ids", ids).update();
+    }
+
     private Member map(ResultSet rs, int row) throws SQLException {
         return new Member(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getString("name"),
                 Sql.nullableLong(rs, "vehicle_id"), json.read(rs.getString("trainings_json"), STRINGS),

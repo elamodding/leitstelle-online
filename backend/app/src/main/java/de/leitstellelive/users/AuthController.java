@@ -4,6 +4,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -59,16 +60,18 @@ class AuthController {
     private final SecurityContextRepository contexts;
     private final RateLimiter limiter;
     private final GameSettings settings;
+    private final LoginLog logins;
     /** Vergleichswert für unbekannte Namen, damit die Antwortzeit nichts verrät. */
     private final String dummyHash;
 
     AuthController(UserService users, PasswordEncoder passwords, SecurityContextRepository contexts,
-                   RateLimiter limiter, GameSettings settings) {
+                   RateLimiter limiter, GameSettings settings, LoginLog logins) {
         this.users = users;
         this.passwords = passwords;
         this.contexts = contexts;
         this.limiter = limiter;
         this.settings = settings;
+        this.logins = logins;
         this.dummyHash = passwords.encode("unbekanntes-konto");
     }
 
@@ -81,6 +84,7 @@ class AuthController {
         checkPasswordLength(body.password);
         limiter.check("register:" + RateLimiter.network(request.getRemoteAddr()), 10, Duration.ofHours(1));
         SessionUser user = users.register(body.name, body.email, body.password, Role.PLAYER);
+        logins.add(user.id(), LoginLog.Kind.REGISTER, request);
         startSession(user, request, response);
         return users.profile(user.id());
     }
@@ -97,14 +101,19 @@ class AuthController {
         boolean matches = body.password.getBytes(StandardCharsets.UTF_8).length <= 72
                 && passwords.matches(body.password, hash);
         if (!matches || login.isEmpty()) {
+            login.ifPresent(l -> logins.add(l.id(), LoginLog.Kind.FAILED, request));
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Name oder Passwort ist falsch.");
         }
         Instant bannedUntil = login.get().bannedUntil();
         if (bannedUntil != null && bannedUntil.isAfter(Instant.now())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Dein Konto ist gesperrt bis "
+            String reason = login.get().banReason();
+            throw new ApiException(HttpStatus.FORBIDDEN, "Dein Konto ist "
+                    + (bannedUntil.isBefore(UserService.FOREVER) ? "gesperrt bis "
                     + DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"))
-                    .format(bannedUntil) + " Uhr.");
+                    .format(bannedUntil) + " Uhr." : "dauerhaft gesperrt.")
+                    + (reason == null ? "" : " Grund: " + reason));
         }
+        logins.add(login.get().id(), LoginLog.Kind.LOGIN, request);
         startSession(new SessionUser(login.get().id(), login.get().role(), login.get().sessionVersion()), request, response);
         return users.profile(login.get().id());
     }
@@ -117,9 +126,12 @@ class AuthController {
     }
 
     private void startSession(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
-        // Neue Sitzungs-ID gegen Session-Fixation.
+        // Immer eine neue Sitzung: gegen Session-Fixation, und die Bestätigung des zweiten Faktors gilt nicht weiter.
+        HttpSession previous = request.getSession(false);
+        if (previous != null) {
+            previous.invalidate();
+        }
         request.getSession(true);
-        request.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
         SecurityContextHolder.setContext(context);

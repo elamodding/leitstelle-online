@@ -4,6 +4,7 @@ import { reactive, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 
+const emit = defineEmits<{ done: [] }>()
 const game = useGame()
 const mode = ref<'login' | 'register'>('login')
 const form = reactive({ name: '', email: '', password: '' })
@@ -16,7 +17,7 @@ async function submit() {
   try {
     if (mode.value === 'login') await api.login(form.name, form.password)
     else await api.register(form.name, form.email, form.password)
-    await game.start()
+    emit('done')
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Unbekannter Fehler'
   } finally {

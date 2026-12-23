@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
+import { SPECIAL_LABEL, missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
 import type { Mission } from '@/lib/types'
 import MissionOwner from './MissionOwner.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -29,6 +29,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
         <span class="sr-only">Status {{ PHASE_LABEL[phase] }}: </span>
         <s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s>
         {{ ' ' }}<strong>{{ mission.keyword }}</strong>, {{ mission.address }}
+        <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
       </button>
     </header>
     <div class="body">
