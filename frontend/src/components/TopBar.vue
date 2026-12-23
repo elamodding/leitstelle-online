@@ -89,6 +89,6 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .premium { color: #ffd43b; font-variant-numeric: tabular-nums; }
 .admin { color: inherit; text-decoration: none; }
 .offline { color: var(--fms-3); }
-@media (max-width: 700px) { .name, .unit { display: none; } .topbar { gap: 8px; } .right { gap: 6px; } .right .btn { padding: 5px 7px; } .wordmark { font-size: 16px; } }
-@media (max-width: 520px) { .topbar { flex-wrap: wrap; height: auto; padding: 6px 12px; } .search { order: 1; flex: 1 0 100%; width: 100%; } }
+@media (max-width: 700px) { .unit { display: none; } .topbar { gap: 8px; } .right { gap: 6px; } .right .btn { padding: 5px 7px; } .wordmark { font-size: 16px; } }
+@media (max-width: 520px) { .topbar { flex-wrap: wrap; height: auto; padding: 6px 12px; } .search { order: 1; flex: 1 0 100%; width: 100%; } .right { flex-wrap: wrap; justify-content: flex-end; } }
 </style>

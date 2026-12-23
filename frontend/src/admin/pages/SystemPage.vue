@@ -4,6 +4,7 @@ import { formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
 import SettingsForm from '../components/SettingsForm.vue'
 import { formatStamp, fromLocalInput } from '../dates'
+import { JOB_LABEL } from '../labels'
 import { useAdmin } from '../store'
 import type { SystemOverview } from '../types'
 import ServerTasks from './system/ServerTasks.vue'
@@ -69,14 +70,14 @@ async function restart() {
               <thead><tr><th>Aufgabe</th><th class="num">Offen</th><th class="num">Überfällig</th><th class="num">Mit Fehler</th></tr></thead>
               <tbody>
                 <tr v-for="job in data.jobs" :key="job.type">
-                  <td>{{ job.type }}</td><td class="num">{{ formatNumber(job.count) }}</td><td class="num">{{ formatNumber(job.overdue) }}</td><td class="num">{{ formatNumber(job.failed) }}</td>
+                  <td>{{ JOB_LABEL[job.type] ?? job.type }}</td><td class="num">{{ formatNumber(job.count) }}</td><td class="num">{{ formatNumber(job.overdue) }}</td><td class="num">{{ formatNumber(job.failed) }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <details v-if="data.stuck.length">
             <summary>{{ data.stuck.length }} hängende Aufgaben</summary>
-            <ul><li v-for="job in data.stuck" :key="job.id">{{ job.type }} Nr. {{ job.refId }}, {{ job.attempts }} Versuche, fällig {{ formatStamp(job.runAt) }}<template v-if="job.error">: {{ job.error }}</template></li></ul>
+            <ul><li v-for="job in data.stuck" :key="job.id">{{ JOB_LABEL[job.type] ?? job.type }}, Nr. {{ job.refId }}, {{ job.attempts }} Versuche, fällig {{ formatStamp(job.runAt) }}<template v-if="job.error">: {{ job.error }}</template></li></ul>
           </details>
           <div class="actions"><button class="btn" :disabled="!data.stuck.length" @click="restart">Hängende Aufgaben neu starten</button></div>
         </section>

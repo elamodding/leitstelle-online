@@ -18,3 +18,12 @@ export const SUSPICION_LABEL: Record<Suspicion['kind'], string> = {
 export const LOGIN_LABEL: Record<LoginKind, string> = {
   REGISTER: 'Registrierung', LOGIN: 'Anmeldung', FAILED: 'Fehlversuch', ADMIN: 'Admin-Bereich',
 }
+/** Zeitgesteuerte Aufgaben des Servers. */
+export const JOB_LABEL: Record<string, string> = {
+  'mission.generate': 'Neue Einsätze erzeugen', 'mission.expire': 'Einsätze verfallen lassen', 'mission.finish': 'Einsätze abschließen',
+  'mission.escalate': 'Einsätze eskalieren', 'mission.reinforce': 'Großlagen verstärken', 'vehicle.arrive': 'Fahrzeuge treffen ein',
+  'vehicle.return': 'Fahrzeuge kehren zurück', 'person.treated': 'Behandlung abschließen', 'person.handover': 'Übergabe am Zielort',
+  'person.leave': 'Belegte Plätze freigeben', 'course.finish': 'Lehrgänge abschließen', 'deployment.start': 'Admin-Einsätze starten',
+  'deployment.item': 'Admin-Einsätze verteilen', 'admin.bulk': 'Massenaktionen und Nachrichten', 'world.refresh': 'Events und Ankündigungen umschalten',
+  'system.maintenance': 'Wartung beginnen',
+}

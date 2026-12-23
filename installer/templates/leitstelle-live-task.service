@@ -2,6 +2,9 @@
 [Unit]
 Description=Leitstelle-Live: Auftrag ausführen
 After=postgresql.service
+# Großzügiger als die Vorgabe (5 in 10 s), nach der alle weiteren Aufträge liegen blieben. Bremst nur eine Endlosschleife.
+StartLimitIntervalSec=10
+StartLimitBurst=40
 
 [Service]
 Type=oneshot

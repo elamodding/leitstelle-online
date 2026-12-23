@@ -208,14 +208,14 @@ cmd_task() {
 as_leitstelle() { (cd / && runuser -u leitstelle -- "$@"); }
 
 run_task() { # NAME BEFEHL...
-  local task=$1 log message state=DONE
+  local task=$1 log message='' state=DONE
   shift
   log=$(mktemp)
   write_task_status "$task" RUNNING ''
   # Sperre 8 nicht vererben, sonst hielte sie ein vom Befehl gestarteter Dienst.
   "$@" < /dev/null > "$log" 2>&1 8>&- || state=FAILED
   cat "$log"
-  message=$(sed -e 's/\x1b\[[0-9;]*m//g' "$log" | grep -E "$([[ $state == DONE ]] && echo . || echo 'FEHLER|error|Error')" | tail -1 || true)
+  [[ $state == DONE ]] || message=$(sed -e 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'FEHLER|error|Error' | tail -1 || true)
   rm -f "$log"
   write_task_status "$task" "$state" "$message"
   [[ $state == DONE ]]
