@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { isRinging } from '@/lib/call'
 import { api, viewedPlayer } from '@/lib/api'
+import { isRinging } from '@/lib/call'
 import type { Mission } from '@/lib/types'
+import OrgIcon from './OrgIcon.vue'
 
 /** Wartende Leitungen. Erscheint über dem Spiel und über jedem offenen Fenster. */
 const game = useGame()
@@ -12,7 +13,8 @@ const lines = computed(() => {
   return [...game.missions.values()].filter((m) => isRinging(m) && m.id !== open)
     .sort((a, b) => Number(a.call?.answered) - Number(b.call?.answered) || a.id - b.id)
 })
-const SHOWN = 3
+/** Nur eine Zeile, damit mehrere Notrufe auf dem Handy nichts verdecken. */
+const line = computed(() => lines.value[0])
 
 async function pickUp(mission: Mission) {
   if (!mission.call?.answered) await game.attempt(() => api.answerCall(mission.id))
@@ -21,20 +23,20 @@ async function pickUp(mission: Mission) {
 </script>
 
 <template>
-  <aside v-if="lines.length && !viewedPlayer" class="lines" aria-label="Notrufleitungen">
-    <p v-for="mission in lines.slice(0, SHOWN)" :key="mission.id" :class="{ held: mission.call?.answered }" role="status">
-      <span class="phone" aria-hidden="true">📞</span>
-      <span>{{ mission.call?.answered ? 'Gespräch gehalten' : 'Notruf 112 klingelt' }}</span>
-      <button class="btn btn-small" @click="pickUp(mission)">{{ mission.call?.answered ? 'Fortsetzen' : 'Annehmen' }}</button>
+  <aside v-if="line && !viewedPlayer" class="lines" aria-label="Notrufleitungen">
+    <p :class="{ held: line.call?.answered }" role="status">
+      <OrgIcon class="phone" org="call" />
+      <span>{{ line.call?.answered ? 'Gespräch gehalten' : 'Notruf 112 klingelt' }}<small v-if="lines.length > 1">und {{ lines.length - 1 }} weitere</small></span>
+      <button class="btn btn-small" @click="pickUp(line)">{{ line.call?.answered ? 'Fortsetzen' : 'Annehmen' }}</button>
     </p>
-    <p v-if="lines.length > SHOWN" class="held">und {{ lines.length - SHOWN }} weitere in der Einsatzliste</p>
   </aside>
 </template>
 
 <style scoped>
-.lines { position: fixed; z-index: 2000; right: 16px; bottom: 64px; display: grid; gap: 6px; }
+.lines { position: fixed; z-index: 2000; right: 16px; bottom: 64px; }
 p { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #fff; border-radius: 6px; background: var(--brand-red); color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / 60%); }
 .held { background: var(--surface-3); border-color: #4a4a4a; }
+small { display: block; font-weight: 400; }
 .btn { margin-left: auto; }
 .phone { animation: shake 1s infinite; }
 .held .phone { animation: none; }

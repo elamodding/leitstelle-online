@@ -70,7 +70,7 @@ const classify = (key: string) => run(async () => {
 <template>
   <BaseDialog wide title="Notrufabfrage" @close="emit('close')">
     <div v-if="!call.answered" class="ringing">
-      <span class="phone" aria-hidden="true">📞</span>
+      <OrgIcon class="phone" org="call" :size="84" />
       <h3>Notruf 112</h3>
       <p class="muted" role="status">Es klingelt seit {{ formatDuration(ringingFor) }}</p>
       <button class="btn btn-primary accept" :disabled="busy" autofocus @click="answer">Gespräch annehmen</button>
@@ -115,7 +115,7 @@ const classify = (key: string) => run(async () => {
 <style scoped>
 .ringing { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 60vh; padding: 20px; text-align: center; }
 .ringing h3 { font-size: 26px; }
-.phone { font-size: 72px; animation: shake 1s infinite; }
+.phone { animation: shake 1s infinite; }
 @keyframes shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
 .accept { padding: 12px 28px; font-size: 17px; }
@@ -126,7 +126,7 @@ section > h3:first-child { margin-top: 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .protocol { display: grid; gap: 8px; margin-top: 10px; }
 label { display: grid; gap: 3px; font-size: 12px; }
-textarea { field-sizing: content; min-height: 32px; max-height: 120px; resize: vertical; }
+textarea { font: inherit; font-size: 13px; field-sizing: content; min-height: 32px; max-height: 120px; resize: vertical; }
 .choices { outline: none; display: grid; gap: 6px; margin-top: 10px; }
 .choice { display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left; white-space: normal; }
 @media (max-width: 1100px) { .call { grid-template-columns: 1fr 1fr; } .call > section:first-child { grid-column: 1 / -1; } }

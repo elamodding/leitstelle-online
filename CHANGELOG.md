@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.10.0
+
+Freiwillige Feuerwehr, Personalwerbung und richtige Notrufabfrage. Stand 2026-12-23.
+
+### Für Spieler
+
+- Vor der Einführung wählst du, wie du spielen willst: Notrufe selbst annehmen, gemischt oder Einsätze einfach
+  aufploppen lassen, und ob sich Fahrzeuge an jedem Einsatz mit Status 5 melden. Beides steht auch in den Einstellungen
+- Notrufe klingeln jetzt in einem eigenen Fenster. Du hebst ab, fragst nach Ort, Lage, Alter, Bewusstsein, Atmung,
+  Vorerkrankungen, Medikamenten und Rückrufnummer, führst das Einsatzprotokoll und vergibst das Stichwort
+- Lagemeldungen: Antworte mit „Kommen“, dann schildert die Besatzung, was vor Ort los ist
+- Feuerwachen sind Freiwillige oder Berufsfeuerwehr, wechseln geht einmal am Tag. Freiwillige bekommen kein Gehalt,
+  fahren nach dem Alarm aber erst zur Wache (45 bis 120 Sekunden). Du siehst sie als Punkte auf der Karte. An manchen
+  Tagen haben sie Dienst, dann geht es viel schneller. Fahrzeuge, die schon unterwegs sind, fahren sofort
+- **Bestehende Feuerwachen bleiben Berufsfeuerwehr und zahlen ab jetzt Gehalt**, aber nur für Stunden, in denen du spielst
+- Neues Personal kommt nur noch über Werbung von bis zu drei Tagen. Freiwillige Feuerwehren beschreiben eigene Aktionen;
+  je sinnvoller sie sind, desto mehr Leute kommen
+- Neue Feuerwachen haben 1 Stellplatz und kosten weniger. Das erste Fahrzeug wählst du beim Bau: TSF, TSF-W, KLF, MLF, LF, HLF oder
+  TLF. Bestehende Wachen behalten ihre Stellplätze
+- Fahrzeuge verschwinden von der Karte, sobald sie am Einsatzort sind
+
+### Für Betreiber
+
+- `leitstelle-live ai` richtet auf Wunsch eine KI für die Bewertung der Öffentlichkeitsarbeit ein, siehe
+  [INSTALL.md](INSTALL.md#ki-für-die-öffentlichkeitsarbeit). Ohne sie gelten feste Regeln
+- Gehalt, Werbung und Ausrückzeiten sind im Admin-Bereich einstellbar. `economy.hireCost` entfällt
+
 ## 0.9.3
 
 Weiteralarmieren ohne Lücke im alten Einsatz. Stand 2026-12-23.

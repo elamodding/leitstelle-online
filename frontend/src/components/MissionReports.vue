@@ -57,6 +57,7 @@ form { display: flex; gap: 6px; }
 .bricks { width: 58px; flex: none; }
 ul { max-height: 130px; margin: 6px 0 0; padding: 0; overflow: auto; list-style: none; }
 li { display: flex; gap: 8px; padding: 3px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+time { flex: none; }
 .system { border-left: 3px solid var(--mission-enroute); }
 strong { color: #fff; }
 </style>

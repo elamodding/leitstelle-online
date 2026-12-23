@@ -92,7 +92,7 @@ async function fill(vehicle: Vehicle) {
         {{ switching ? 'Wirklich umstellen?' : `Auf ${building.volunteer ? 'Berufsfeuerwehr' : 'Freiwillige Feuerwehr'} umstellen` }}
       </button>
       <small class="muted">
-        <template v-if="locked > 0">Nächster Wechsel in {{ formatDuration(locked) }}.</template>
+        <template v-if="locked > 0">Nächster Wechsel in {{ formatDuration(locked) }}</template>
         <template v-else-if="building.campaign">Erst nach der laufenden Personalwerbung möglich.</template>
         <template v-else-if="!switchable">Dafür müssen alle Fahrzeuge auf der Wache stehen.</template>
         <template v-else>Danach ist {{ game.limits.switchHours }} Stunden kein weiterer Wechsel möglich.</template>

@@ -46,7 +46,7 @@ async function submit() {
     <template v-if="campaign">
       <p>
         <strong>{{ campaign.kind === 'PAID' ? 'Personalwerbung' : 'Öffentlichkeitsarbeit' }} läuft</strong>, Stärke {{ campaign.strength }} von 5,
-        noch {{ formatDuration(remaining) }}. Bisher neu dabei: {{ campaign.joined }}.
+        neu dabei: {{ campaign.joined }}, noch {{ formatDuration(remaining) }}
       </p>
       <p v-if="campaign.reason" class="muted">{{ raterName(campaign.ratedBy) }}: {{ campaign.reason }}</p>
     </template>
@@ -83,4 +83,5 @@ async function submit() {
 .bar label { display: flex; align-items: center; gap: 6px; }
 .bar .btn { margin-left: auto; }
 .rejected { color: var(--fms-3); }
+textarea { font: inherit; }
 </style>
