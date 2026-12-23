@@ -79,7 +79,7 @@ function state(item: Announcement) {
   </div>
   <p v-else class="empty">Noch keine Ankündigungen.</p>
 
-  <BaseDialog v-if="edited" :title="edited.id ? 'Ankündigung bearbeiten' : 'Neue Ankündigung'" @close="admin.mayLeave() && (edited = undefined)">
+  <BaseDialog v-if="edited" :title="edited.id ? 'Ankündigung bearbeiten' : 'Neue Ankündigung'" :may-close="admin.mayLeave" @close="edited = undefined">
     <form class="form" @submit.prevent="save">
       <label class="field">Text <textarea v-model="form.text" class="input" rows="3" maxlength="300" required /></label>
       <div class="fields">

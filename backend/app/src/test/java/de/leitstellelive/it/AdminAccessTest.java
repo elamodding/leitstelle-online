@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 /** Zugang zum Admin-Bereich: Rolle, zweiter Faktor, Rechte, Audit-Log. */
 class AdminAccessTest extends AdminFixtures {
 
-    private static final List<String> SUPPORT = List.of("DASHBOARD", "LIVE_VIEW", "PLAYERS_VIEW");
+    private static final List<String> SUPPORT = List.of("DASHBOARD", "LIVE_VIEW", "PLAYERS_VIEW", "TICKETS");
 
     @AfterEach
     void restoreSupport() {

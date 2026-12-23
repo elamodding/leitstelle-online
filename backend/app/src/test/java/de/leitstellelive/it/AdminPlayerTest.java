@@ -228,6 +228,16 @@ class AdminPlayerTest extends AdminFixtures {
     }
 
     @Test
+    void nobodyLiftsTheirOwnMute() {
+        Client admin = admin(Role.ADMIN);
+        String path = ADMIN + "/players/" + admin.id + "/account";
+        db.sql("UPDATE users SET muted_until = '2099-01-01T00:00:00Z' WHERE id = :id").param("id", admin.id).update();
+
+        assertThat(put(admin, path, Map.of("notes", "")).status()).isEqualTo(409);
+        ok(put(admin, path, Map.of("notes", "Notiz", "mutedUntil", "2099-01-01T00:00:00Z")));
+    }
+
+    @Test
     void deletingAnAccountRemovesEverythingPersonal() {
         Client admin = admin(Role.ADMIN);
         List<Client> group = alliance(2);

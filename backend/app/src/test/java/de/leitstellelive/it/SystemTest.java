@@ -206,11 +206,13 @@ class SystemTest extends AdminFixtures {
                             + "WHERE kind <> 'FAILED' LIMIT 1")
                     .param("id", a.get(i).id).param("ip", "2001:db8:7:7::" + (i + 1)).update();
         }
+        // Die Liste zeigt die höchsten Einzahlungen zuerst.
+        ok(a.get(1).post("/api/v1/alliance/donations", Map.of("amount", 1000)));
         Client admin = admin(Role.ADMIN);
 
         assertThat(admin.get(ADMIN + "/security/addresses").body().findValuesAsText("ip")).contains("2001:db8:7:7::/64");
         assertThat(admin.get(ADMIN + "/security/suspicions").body().findParents("kind")).anySatisfy(s ->
-                assertThat(s.get("userId").asLong()).isEqualTo(a.get(0).id));
+                assertThat(s.get("userId").asLong()).isEqualTo(a.get(1).id));
     }
 
     @Test

@@ -123,9 +123,9 @@ public class PlayerService {
                 .param("id", id).query((rs, i) -> new ModerationService.Warning(rs.getLong("id"),
                         rs.getString("admin_name"), rs.getString("reason"), Sql.instant(rs, "created_at"))).list();
         List<Related> related = db.sql("""
-                        SELECT u.id, u.name, u.banned_until, string_agg(DISTINCT o.ip, ' ') AS ips
-                        FROM (SELECT DISTINCT ip FROM login_log WHERE user_id = :id AND kind <> 'FAILED') mine
-                            JOIN login_log o ON o.ip = mine.ip AND o.user_id <> :id AND o.kind <> 'FAILED'
+                        SELECT u.id, u.name, u.banned_until, string_agg(DISTINCT network_of(o.ip), ' ') AS ips
+                        FROM (SELECT DISTINCT network_of(ip) AS network FROM login_log WHERE user_id = :id AND kind <> 'FAILED') mine
+                            JOIN login_log o ON network_of(o.ip) = mine.network AND o.user_id <> :id AND o.kind <> 'FAILED'
                             JOIN users u ON u.id = o.user_id
                         GROUP BY u.id ORDER BY u.id LIMIT 20""").param("id", id)
                 .query((rs, i) -> new Related(rs.getLong("id"), rs.getString("name"),

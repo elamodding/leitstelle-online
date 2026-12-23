@@ -69,11 +69,25 @@ public class ModerationService {
         this.events = events;
     }
 
+    /** Zahl der offenen Fälle, die {@code viewer} sieht. */
+    long countOpen(Role viewer) {
+        return db.sql("SELECT (SELECT count(DISTINCT r.message_id) FROM chat_reports r "
+                        + "JOIN chat_messages c ON c.id = r.message_id JOIN users u ON u.id = c.user_id "
+                        + "WHERE r.resolved_at IS NULL AND u.role IN (:below)) "
+                        + "+ (SELECT count(DISTINCT r.user_id) FROM profile_reports r JOIN users u ON u.id = r.user_id "
+                        + "WHERE r.resolved_at IS NULL AND u.role IN (:below))")
+                .param("below", below(viewer)).query(Long.class).single();
+    }
+
+    private static List<String> below(Role viewer) {
+        return Arrays.stream(Role.values()).filter(r -> viewer == Role.OWNER || r.ordinal() < viewer.ordinal())
+                .map(Role::name).toList();
+    }
+
     /** Offene Fälle, die ältesten zuerst. Fälle zu gleichem oder höherem Rang sieht nur der Owner. */
     @Transactional(readOnly = true)
     public Cases open(Role viewer) {
-        List<String> below = Arrays.stream(Role.values()).filter(r -> viewer == Role.OWNER || r.ordinal() < viewer.ordinal())
-                .map(Role::name).toList();
+        List<String> below = below(viewer);
         List<MessageCase> messages = db.sql("""
                         SELECT c.id, c.user_id, c.alliance_id, c.recipient_id, a.name AS alliance
                         FROM chat_messages c LEFT JOIN alliances a ON a.id = c.alliance_id

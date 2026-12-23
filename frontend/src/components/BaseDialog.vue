@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 
-defineProps<{ title: string; wide?: boolean; full?: boolean }>()
+/** `mayClose` hält den Dialog offen, wenn es nach einer Rückfrage nein sagt. */
+const props = defineProps<{ title: string; wide?: boolean; full?: boolean; mayClose?: () => boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const element = useTemplateRef<HTMLDialogElement>('element')
 const frame = useTemplateRef<HTMLDivElement>('frame')
@@ -9,10 +10,15 @@ defineExpose({ focus: () => frame.value?.focus() })
 
 // Das native Dialog-Element übernimmt Esc, Fokusfalle und Hintergrundsperre.
 onMounted(() => element.value?.showModal())
+
+function closed() {
+  if (props.mayClose && !props.mayClose()) element.value?.showModal()
+  else emit('close')
+}
 </script>
 
 <template>
-  <dialog ref="element" :class="{ wide, full }" :aria-label="title" @close="emit('close')" @click.self="element?.close()">
+  <dialog ref="element" :class="{ wide, full }" :aria-label="title" @close="closed" @click.self="element?.close()">
     <!-- Der Rahmen erhält den ersten Fokus, damit Tastenkürzel nicht versehentlich „Schließen“ auslösen. -->
     <div ref="frame" class="frame" tabindex="-1" autofocus>
       <header>
