@@ -1,5 +1,7 @@
 package de.leitstellelive.routing;
 
+import java.util.function.Consumer;
+import de.leitstellelive.routing.ImportProgress.Phase;
 import com.carrotsearch.hppc.LongObjectHashMap;
 import com.graphhopper.reader.ReaderElement;
 import com.graphhopper.reader.ReaderNode;
@@ -40,7 +42,7 @@ final class TerrainScan {
     private TerrainScan() {
     }
 
-    static TerrainScan of(Path osmFile) throws Exception {
+    static TerrainScan of(Path osmFile, Consumer<Phase> progress) throws Exception {
         TerrainScan scan = new TerrainScan();
         // Große Seen sind Relationen, deren Uferlinien selbst keine Angaben tragen.
         LongObjectHashMap<String> shores = new LongObjectHashMap<>();
@@ -53,6 +55,7 @@ final class TerrainScan {
                 });
             }
         });
+        progress.accept(Phase.TERRAIN);
         read(osmFile, new SkipOptions(true, false, true), element -> {
             if (element instanceof ReaderWay way) {
                 Mark mark = classify(way);

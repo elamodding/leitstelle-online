@@ -138,7 +138,7 @@ class RouteEngineTest {
     @Test
     void extractsPlacesAndAddresses() throws Exception {
         Path target = dir.resolve("geodata.tsv.gz");
-        GeodataExtractor.extract(osm, target);
+        GeodataExtractor.extract(osm, target, phase -> { });
         try (var in = new GZIPInputStream(Files.newInputStream(target))) {
             String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             assertThat(text).contains("P\ttown\tMusterstadt\t95444\t12000\t50.0\t11.01")
@@ -149,7 +149,7 @@ class RouteEngineTest {
     @Test
     void terrainContainsShoresPeaksAndCoastButNoPondsHillsOrIslands() throws Exception {
         Path target = dir.resolve("terrain.tsv.gz");
-        GeodataExtractor.extract(osm, target);
+        GeodataExtractor.extract(osm, target, phase -> { });
         try (var in = new GZIPInputStream(Files.newInputStream(target))) {
             assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> l.startsWith("T")))
                     .containsExactlyInAnyOrder("T\tCOAST\t\t\t\t50.1\t11.0", "T\tWATER\tMustersee\t\t\t50.2\t11.0",

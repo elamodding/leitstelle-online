@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.2
+
+Fortschrittsanzeige im Installer. Stand 2026-12-23.
+
+### Für Betreiber
+
+- Download und Berechnung der Routing-Daten zeigen laufend den Gesamtfortschritt, den aktuellen Abschnitt und die
+  Dauer. Meldet sich der Import länger als 90 Sekunden nicht, steht das dabei
+- Das ausführliche Protokoll des Imports steht in `/var/log/leitstelle-live/import.log`
+
 ## 0.9.1
 
 Betrieb neben anderen Diensten. Stand 2026-12-23.

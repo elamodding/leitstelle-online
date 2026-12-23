@@ -23,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.9.1.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.9.2.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.9.1.run
+sudo bash /root/leitstelle-live-installer-0.9.2.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.1.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.9.2.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -66,6 +66,19 @@ Passwörter werden dann im Klartext übertragen.
 Schlägt ein Schritt fehl, behebe die Ursache und starte denselben Befehl erneut. Vorhandene Passwörter,
 Daten und der Routing-Graph bleiben erhalten.
 
+## Fortschritt
+
+Schritt 13 dauert am längsten. Darunter zeigt eine Zeile laufend, wie weit die gesamte Installation ist, was gerade
+passiert und wie lange der Vorgang schon läuft:
+
+```
+  / [########............] gesamt ca. 41 % | 23 min | Straßennetz wird aufgebaut
+```
+
+Solange sich das Zeichen am Anfang dreht, läuft der Installer. Der Import meldet sich alle drei Sekunden. Bleibt er
+länger als 90 Sekunden still, steht dort „KEINE RÜCKMELDUNG“: Meist ist dann der Arbeitsspeicher zu knapp. Die Prozentzahl
+ist eine Schätzung und wächst nicht gleichmäßig. Ohne Terminal kommt stattdessen alle fünf Minuten eine Zeile.
+
 ## Optionen
 
 | Option | Wirkung |
@@ -95,7 +108,7 @@ Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel
 oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.1.run --port 8090 --domain spiel.example.de --email admin@example.de
+sudo bash leitstelle-live-installer-0.9.2.run --port 8090 --domain spiel.example.de --email admin@example.de
 ```
 
 Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
@@ -267,7 +280,7 @@ sudo tar -C /etc -xzf /var/backups/leitstelle-live/config-<zeit>.tar.gz
 | `/var/lib/leitstelle-live/routing` | Routing-Graph |
 | `/var/lib/leitstelle-live/requests` | Aufträge aus dem Admin-Bereich |
 | `/var/lib/leitstelle-live-tasks/status.json` | Stand der Aufträge und Liste der Backups |
-| `/var/log/leitstelle-live` | `install.log`, `backup.log` |
+| `/var/log/leitstelle-live` | `install.log`, `import.log` (letzter Routing-Import), `backup.log` |
 | `/var/backups/leitstelle-live` | Backups |
 | `/etc/nginx/sites-available/leitstelle-live` | Nginx-Site (inklusive TLS-Ergänzungen von Certbot) |
 | `/etc/nginx/leitstelle-live/app.conf` | Nginx-Einbindung, wird bei Updates überschrieben |
@@ -314,7 +327,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.1.run --repair
+sudo bash leitstelle-live-installer-0.9.2.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -322,7 +335,7 @@ sudo bash leitstelle-live-installer-0.9.1.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.1.run \
+sudo bash leitstelle-live-installer-0.9.2.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -386,8 +399,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.9.1.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.9.1.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.9.2.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.9.2.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

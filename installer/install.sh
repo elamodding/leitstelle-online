@@ -16,6 +16,7 @@ OPT=/opt/leitstelle-live
 ETC=/etc/leitstelle-live
 DATA=/var/lib/leitstelle-live
 LOGS=/var/log/leitstelle-live
+IMPORT_LOG="$LOGS/import.log"
 TASKS=/var/lib/leitstelle-live-tasks
 ROUTING="$DATA/routing"
 ENV_FILE="$ETC/.env"
@@ -47,11 +48,19 @@ WARNINGS=()
 RESULT=0
 STEP=0
 TOTAL=0
+# Fortschrittszeile nur im Terminal. Dateideskriptor 7 führt am Protokoll vorbei dorthin.
+LIVE=false
+[[ ! -t 1 ]] || LIVE=true
 
 # ---------------------------------------------------------------- Ausgabe
 if [[ -t 1 ]]; then RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BOLD=$'\e[1m' OFF=$'\e[0m'
 else RED='' GREEN='' YELLOW='' BOLD='' OFF=''; fi
-step() { STEP=$((STEP + 1)); echo; echo "${BOLD}[$STEP/$TOTAL] $*${OFF}"; }
+step() { STEP=$((STEP + 1)); echo; echo "${BOLD}[$STEP/$TOTAL] $*${OFF}$(overall)"; }
+# Bei der Installation dauern die Routing-Daten (Schritt 13) fast die ganze Zeit.
+overall() {
+  if ((TOTAL != 17)); then return 0; fi
+  if ((STEP <= 13)); then echo " (gesamt ca. $(((STEP - 1) * 5 / 12)) %)"; else echo " (gesamt ca. $((82 + STEP)) %)"; fi
+}
 ok() { echo "  ${GREEN}✓${OFF} $*"; }
 info() { echo "  $*"; }
 warn() { echo "  ${YELLOW}! $*${OFF}"; WARNINGS+=("$*"); }
@@ -59,6 +68,82 @@ die() { trap - ERR; echo "${RED}FEHLER: $*${OFF}" >&2; exit 1; }
 on_error() {
   echo "${RED}FEHLER in Zeile $1: $2${OFF}" >&2
   echo "Vollständiges Protokoll: $LOGS/install.log. Nach der Behebung kannst du denselben Befehl erneut ausführen." >&2
+}
+
+# ---------------------------------------------------------------- Fortschritt
+duration() {
+  if (($1 >= 3600)); then echo "$(($1 / 3600)) h $(($1 % 3600 / 60)) min"; elif (($1 >= 60)); then echo "$(($1 / 60)) min"; else echo "$1 s"; fi
+}
+
+# Überschreibt die Zeile im Terminal, ohne Text wird sie gelöscht. Ein geschlossenes Terminal ist kein Fehler.
+live_line() {
+  $LIVE || return 0
+  local cols
+  cols=$(stty size <&7 2>/dev/null | cut -d' ' -f2) || true
+  ((${cols:-0} > 20)) || cols=80
+  { printf '\r\e[K%s' "${1:0:cols-1}" >&7; } 2>/dev/null || true
+  # Normale Ausgaben laufen über tee und sollen nicht vor dem Löschen ankommen.
+  [[ -n $1 ]] || sleep 0.1
+}
+
+# Führt einen langen Befehl aus und zeigt, wie weit er ist und ob er noch arbeitet. Aufruf nur mit „|| ...“.
+# VON und BIS: Anteil am Ganzen. ZIEL: Datei für die übrige Ausgabe oder „-“, um sie anzuzeigen.
+with_progress() { # VON BIS ZIEL TEXT BEFEHL...
+  local from=$1 to=$2 target=$3 text=$4
+  shift 4
+  "$@" 2>&1 | show_progress "$from" "$to" "$target" "$text"
+}
+
+# Liest Meldungen der Form „@@ Prozent Text“. Bei Downloads zählt die Größe von PROGRESS_FILE.
+show_progress() {
+  local from=$1 to=$2 target=$3 text=$4 percent=0 part line='' rc
+  local began=$SECONDS phase_began=$SECONDS drawn=-1 reported=$SECONDS heard='' spin='-/|+'
+  while true; do
+    rc=0 part=''
+    IFS= read -r -t 1 part || rc=$?
+    # Nach Ablauf der Wartezeit fehlt der Rest der Zeile noch.
+    line+=$part
+    if ((rc <= 128)) && [[ -n $line ]]; then
+      if [[ $line =~ ^@@\ ([0-9]+)\ (.*)$ ]]; then
+        percent=${BASH_REMATCH[1]}
+        if [[ $text != "${BASH_REMATCH[2]}" ]]; then
+          if [[ -n $heard ]]; then progress_text "  ${GREEN}✓${OFF} $text ($(duration $((SECONDS - phase_began))))"; fi
+          text=${BASH_REMATCH[2]} phase_began=$SECONDS
+        fi
+        heard=$SECONDS
+      elif [[ $target == - ]]; then progress_text "  $line"
+      else echo "$line" >> "$target"; fi
+      line=''
+    fi
+    ((rc == 0 || rc > 128)) || break
+    ((SECONDS != drawn)) || continue
+    drawn=$SECONDS
+    draw_progress
+  done
+  live_line ''
+}
+
+progress_text() { live_line ''; echo "$1"; if $LIVE; then sleep 0.1; fi; }
+
+# Verwendet die Variablen von show_progress.
+draw_progress() {
+  local shown=$text all bar size silent=''
+  if [[ -n ${PROGRESS_FILE:-} ]] && ((${PROGRESS_SIZE:-0} > 0)); then
+    size=$(stat -c %s "$PROGRESS_FILE" 2>/dev/null || echo 0)
+    percent=$((size * 100 / PROGRESS_SIZE))
+    ((percent <= 100)) || percent=100
+    shown="$text, $((size / 1000000)) von $((PROGRESS_SIZE / 1000000)) MB"
+  fi
+  if [[ -n $heard ]] && ((SECONDS - heard > 90)); then silent=", KEINE RÜCKMELDUNG seit $(duration $((SECONDS - heard)))"; fi
+  all=$((from + percent * (to - from) / 100))
+  if $LIVE; then
+    printf -v bar '%*s' $((all / 5)) ''
+    printf -v bar '%-20s' "${bar// /#}"
+    live_line "  ${spin:SECONDS%4:1} [${bar// /.}] gesamt ca. $all % | $(duration $((SECONDS - began)))$silent | $shown"
+  elif ((SECONDS - reported >= 300)); then
+    reported=$SECONDS
+    echo "  ... gesamt ca. $all %, $shown, seit $(duration $((SECONDS - began)))$silent"
+  fi
 }
 
 usage() {
@@ -516,16 +601,21 @@ setup_firewall() {
   ok "Firewall aktiv, SSH bleibt offen auf Port $(paste -sd, <<< "${ports:-22}")"
 }
 
-download_osm() {
-  local target=$1 expected actual attempt
+osm_size() { curl -fsSIL --retry 5 "$OSM_URL" | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}'; }
+
+download_osm() { # DATEI VON BIS
+  local target=$1 expected actual attempt PROGRESS_FILE=$1 PROGRESS_SIZE
+  PROGRESS_SIZE=$(osm_size || true)
   # Fortsetzen ist nur mit derselben Quelle sinnvoll.
   [[ $(cat "$target.url" 2>/dev/null || true) == "$OSM_URL" ]] || rm -f "$target"
   echo "$OSM_URL" > "$target.url"
   for attempt in 1 2; do
     expected=$(curl -fsSL --retry 5 "$OSM_URL.md5" | awk '{print $1}')
     [[ $expected =~ ^[0-9a-f]{32}$ ]] || die "Prüfsumme nicht abrufbar: $OSM_URL.md5"
-    curl -fL --retry 5 --retry-delay 10 -C - --progress-bar -o "$target" "$OSM_URL" ||
+    with_progress "$2" "$3" - "OSM-Daten werden geladen" \
+      curl -fsSL --retry 5 --retry-delay 10 -C - -o "$target" "$OSM_URL" ||
       die "Download fehlgeschlagen: $OSM_URL. Beim nächsten Start wird er fortgesetzt."
+    info "Prüfe den Download ..."
     actual=$(md5sum "$target" | cut -d' ' -f1)
     if [[ $actual == "$expected" ]]; then return 0; fi
     # Meist hat Geofabrik zwischen Abbruch und Fortsetzung einen neuen Stand veröffentlicht.
@@ -554,6 +644,13 @@ restore_routing() {
   clear_route_cache
 }
 
+run_routing_app() { # GB ARGUMENTE...
+  local heap=$1
+  shift
+  (cd / && exec runuser -u leitstelle -- java "-Xmx${heap}g" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
+    -jar "$OPT/current/app/leitstelle-live-routing.jar" "$@")
+}
+
 setup_routing() {
   local force=${1:-} heap pbf="$DATA/osm.pbf" fresh="$ROUTING/neu"
   step "Routing-Daten"
@@ -562,7 +659,7 @@ setup_routing() {
     return
   fi
   info "Lade OSM-Daten: $OSM_URL"
-  download_osm "$pbf"
+  download_osm "$pbf" 5 20
   chown leitstelle: "$pbf"
   ok "Download geprüft"
   heap=$(($(ram_gb) * 6 / 10))
@@ -570,13 +667,17 @@ setup_routing() {
   ((heap >= 2)) || heap=2
   info "Berechne den Routing-Graphen mit $heap GB Speicher. Für ganz Deutschland dauert das etwa 30 bis 90 Minuten."
   info "Bei einer SSH-Verbindung empfiehlt sich tmux oder screen. Ein Abbruch schadet nicht, der Schritt beginnt dann neu."
+  info "Einzelheiten stehen in $IMPORT_LOG."
   systemctl stop "${SERVICES[@]}" 2>/dev/null || true
   rm -rf "$fresh"
   install -d -m 750 -o leitstelle -g leitstelle "$fresh"
-  (cd / && runuser -u leitstelle -- java "-Xmx${heap}g" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
-    -jar "$OPT/current/app/leitstelle-live-routing.jar" --import "$pbf" "$fresh/graph" "$fresh/geodata.tsv.gz") ||
-    die "Der Import ist fehlgeschlagen. Häufigste Ursache ist zu wenig Arbeitsspeicher (siehe INSTALL.md)."
-  leitstelle-live run-app --import-geodata "--file=$fresh/geodata.tsv.gz" | sed 's/^/  /' ||
+  : > "$IMPORT_LOG"
+  with_progress 20 88 "$IMPORT_LOG" "Import startet" run_routing_app "$heap" --import "$pbf" "$fresh/graph" "$fresh/geodata.tsv.gz" || {
+    tail -n 15 "$IMPORT_LOG" | cut -c1-300 | sed 's/^/  /'
+    die "Der Import ist fehlgeschlagen. Häufigste Ursache ist zu wenig Arbeitsspeicher (siehe INSTALL.md). Einzelheiten: $IMPORT_LOG"
+  }
+  with_progress 88 95 - "Orte und Adressen werden in die Datenbank übernommen" \
+    leitstelle-live run-app --import-geodata "--file=$fresh/geodata.tsv.gz" ||
     die "Die Ortsdaten konnten nicht importiert werden."
   # Der alte Graph bleibt liegen, bis die neue Version nachweislich läuft (siehe restore_routing).
   rm -rf "$ROUTING/alt"
@@ -610,7 +711,7 @@ refresh_geodata() {
 # Auf demselben Datenträger liegt meist auch die Datenbank des laufenden Spiels, die darf nicht volllaufen.
 enough_space() {
   local size free loaded
-  size=$(curl -fsSIL --retry 5 "$OSM_URL" | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}')
+  size=$(osm_size)
   loaded=$(stat -c %s "$1" 2>/dev/null || echo 0)
   free=$(df --output=avail -B1 "$DATA" | tail -1)
   if ((free < size - loaded + 5000000000)); then
@@ -624,11 +725,15 @@ load_geodata() {
   trap - ERR
   local pbf="$DATA/osm.pbf" geodata="$DATA/geodata.tsv.gz"
   enough_space "$pbf" || return 1
-  download_osm "$pbf"
+  download_osm "$pbf" 0 40
   chown leitstelle: "$pbf" || return 1
-  (cd / && runuser -u leitstelle -- java -Xmx2g -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
-    -jar "$OPT/current/app/leitstelle-live-routing.jar" --geodata "$pbf" "$geodata") || return 1
-  leitstelle-live run-app --import-geodata "--file=$geodata" | sed 's/^/  /' || return 1
+  : > "$IMPORT_LOG"
+  with_progress 40 85 "$IMPORT_LOG" "Import startet" run_routing_app 2 --geodata "$pbf" "$geodata" || {
+    tail -n 15 "$IMPORT_LOG" | cut -c1-300 | sed 's/^/  /'
+    return 1
+  }
+  with_progress 85 100 - "Orte und Adressen werden in die Datenbank übernommen" \
+    leitstelle-live run-app --import-geodata "--file=$geodata" || return 1
   rm -f "$pbf" "$pbf.url" "$geodata"
 }
 
@@ -646,11 +751,13 @@ setup_maintenance_jobs() {
 }
 
 wait_for_health() {
-  local i
+  local i began=$SECONDS
   for ((i = 0; i < 90; i++)); do
-    if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/api/health 2>/dev/null; then return 0; fi
+    if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/api/health 2>/dev/null; then live_line ''; return 0; fi
+    live_line "  Das Spiel startet, seit $(duration $((SECONDS - began)))"
     sleep 2
   done
+  live_line ''
   return 1
 }
 
@@ -898,6 +1005,7 @@ run_routing() {
     die "Die Routing-Daten wurden nicht erneuert. Das Spiel läuft mit dem bisherigen Straßennetz weiter. Bei einem Wechsel der Region wiederhole den Befehl, damit auch die Ortssuche dazu passt."
   fi
   trap - INT TERM HUP
+  STEP=2
   save_conf
   rm -rf "$ROUTING/alt"
   check_health || warn "Mindestens eine Prüfung ist fehlgeschlagen (siehe oben)."
@@ -941,6 +1049,7 @@ main() {
   parse_args "$@"
   [[ $EUID -eq 0 ]] || die "Bitte als root ausführen: sudo bash leitstelle-live-installer-$VERSION.run"
   install -d -m 750 "$LOGS"
+  exec 7>&1
   # tee überlebt Strg+C und Verbindungsabbruch, damit ein Rollback bis zum Ende protokolliert wird.
   exec > >(trap '' INT TERM HUP; exec tee -a "$LOGS/install.log") 2>&1
   trap 'on_error $LINENO "$BASH_COMMAND"' ERR
