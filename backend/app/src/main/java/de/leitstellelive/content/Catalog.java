@@ -21,16 +21,40 @@ public class Catalog {
                                Capacity capacity, List<Extension> extensions) {
     }
 
-    /** Betten, Zellen und Fachabteilungen eines Gebäudes. */
-    public record Capacity(int beds, int cells, List<String> departments) {
+    /**
+     * Ausstattung eines Gebäudes.
+     *
+     * @param personnel  Höchstzahl an Personal
+     * @param staff      Grundpersonal, im Baupreis enthalten
+     * @param classrooms gleichzeitige Lehrgänge
+     * @param seats      Teilnehmer je Lehrgang
+     */
+    public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
+                           int classrooms, int seats) {
         public Capacity {
             departments = departments == null ? List.of() : departments;
+            staff = staff == null ? List.of() : staff;
         }
+    }
+
+    public record Staff(int count, List<String> trainings) {
+        public Staff {
+            trainings = trainings == null ? List.of() : trainings;
+        }
+    }
+
+    /** Lehrgang, der in Gebäuden des Typs {@code school} stattfindet. {@code cost} gilt je Teilnehmer. */
+    public record Training(long id, String key, String name, String org, int durationMinutes, long cost,
+                           String school, String description) {
+    }
+
+    /** So viele Personen der Besatzung müssen diese Ausbildung haben. */
+    public record TrainingNeed(String key, int count) {
     }
 
     /** Einmalig kaufbare Erweiterung eines Gebäudes. */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
-                            List<String> departments) {
+                            List<String> departments, int personnel, int classrooms) {
         public Extension {
             departments = departments == null ? List.of() : departments;
         }
@@ -67,7 +91,13 @@ public class Catalog {
 
     public record VehicleType(long id, String key, String name, String shortName, String org, int minCrew,
                               int maxCrew, String radioCode, JsonNode capabilities, double speedFactor, long cost,
-                              List<String> allowedBuildings, String icon) {
+                              List<String> allowedBuildings, String icon, List<TrainingNeed> requiredTrainings) {
+        /** Reicht die Besatzung zum Ausrücken? {@code trainings}: wie viele Personen welche Ausbildung haben. */
+        public boolean canRespond(int crew, Map<String, Integer> trainings) {
+            return crew >= minCrew && requiredTrainings.stream()
+                    .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
+        }
+
         public boolean hasRole(String role) {
             return StreamSupport.stream(capabilities.path("roles").spliterator(), false)
                     .anyMatch(r -> r.asText().equals(role));
@@ -98,12 +128,15 @@ public class Catalog {
     }
 
     private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
-                        Map<String, VehicleRole> roles, List<MissionTemplate> missions) {
+                        Map<String, VehicleRole> roles, List<MissionTemplate> missions,
+                        Map<Long, Training> trainings) {
     }
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
     };
     private static final TypeReference<List<Extension>> EXTENSIONS = new TypeReference<>() {
+    };
+    private static final TypeReference<List<TrainingNeed>> NEEDS = new TypeReference<>() {
     };
     private static final TypeReference<List<Escalation>> ESCALATIONS = new TypeReference<>() {
     };
@@ -131,7 +164,11 @@ public class Catalog {
                 rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
                 json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getDouble("speed_factor"),
                 rs.getLong("cost"), json.read(rs.getString("allowed_building_types_json"), STRINGS),
-                rs.getString("icon"))).list();
+                rs.getString("icon"), list(rs.getString("required_trainings_json"), NEEDS))).list();
+        var trainings = db.sql("SELECT * FROM trainings ORDER BY id").query((rs, i) -> new Training(
+                rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
+                rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"),
+                rs.getString("description"))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
         var missions = db.sql("SELECT * FROM mission_templates WHERE active AND season IS NULL ORDER BY id")
@@ -144,7 +181,7 @@ public class Catalog {
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
                         persons(rs.getString("prisoners_json")))).list();
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
-                byKey(roles, VehicleRole::key), missions);
+                byKey(roles, VehicleRole::key), missions, byKey(trainings, Training::id));
     }
 
     private PersonGroup persons(String text) {
@@ -177,6 +214,19 @@ public class Catalog {
 
     public List<VehicleRole> roles() {
         return List.copyOf(data().roles.values());
+    }
+
+    public List<Training> trainings() {
+        return List.copyOf(data().trainings.values());
+    }
+
+    public Training training(long id) {
+        return data().trainings.get(id);
+    }
+
+    public String trainingName(String key) {
+        return data().trainings.values().stream().filter(t -> t.key().equals(key)).map(Training::name).findFirst()
+                .orElse(key);
     }
 
     public List<MissionTemplate> missionTemplates() {

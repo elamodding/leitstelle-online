@@ -3,6 +3,7 @@ package de.leitstellelive.buildings;
 import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.economy.EconomyService;
@@ -12,6 +13,7 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -26,13 +28,18 @@ public class BuildingService {
     /**
      * @param slots    Stellplätze für Fahrzeuge, Erweiterungen eingerechnet (wie auch beds, cells, departments)
      * @param occupied belegte Betten oder Zellen, bereits angemeldete Transporte eingerechnet
+     * @param courses  laufende Lehrgänge einer Schule
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
                            int level, int slots, List<String> extensions, int beds, int cells,
-                           List<String> departments, int occupied) {
+                           List<String> departments, int occupied, int personnel, int personnelCapacity, int classrooms,
+                           int seats, List<Course> courses) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
+    }
+
+    public record Course(long id, String training, int participants, Instant endsAt) {
     }
 
     /** Weiter darf eine Wache nicht von der nächsten Straße entfernt sein. */
@@ -41,11 +48,19 @@ public class BuildingService {
             SELECT b.id, b.user_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
                    ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json,
                    (SELECT count(*) FROM mission_persons p WHERE p.building_id = b.id
-                    AND p.state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED')) AS occupied
+                    AND p.state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED')) AS occupied,
+                   (SELECT count(*) FROM personnel p WHERE p.building_id = b.id) AS personnel,
+                   (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'training', t.key, 'endsAt', c.ends_at,
+                        'participants', (SELECT count(*) FROM personnel p WHERE p.course_id = c.id))
+                        ORDER BY c.ends_at, c.id), '[]')
+                    FROM courses c JOIN trainings t ON t.id = c.training_id WHERE c.building_id = b.id) AS courses
             FROM buildings b
             """;
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
+    };
+
+    private static final TypeReference<List<Course>> COURSES = new TypeReference<>() {
     };
 
     private final JdbcClient db;
@@ -91,6 +106,7 @@ public class BuildingService {
                     .param("user", userId).param("type", type.id()).param("name", name.trim()).param("place", place)
                     .param("lat", position.lat()).param("lon", position.lon()).query(Long.class).single();
             economy.book(userId, -type.cost(), "Bau: " + name.trim(), "building", id);
+            events.publishEvent(new BuildingBuilt(userId, id));
             requireFirstVehicleAffordable(userId);
             events.publishEvent(new BuildingChanged(userId, id));
             return find(id).orElseThrow();
@@ -120,10 +136,10 @@ public class BuildingService {
 
     /**
      * Ohne Fahrzeug gibt es keine Einnahmen, und verkaufen lässt sich nichts. Bis zum ersten Grundfahrzeug muss
-     * deshalb nach jedem Bau eine Wache dafür stehen und das Geld dafür übrig sein. Aufruf nach der Buchung, die
+     * deshalb nach jeder Ausgabe eine Wache dafür stehen und das Geld dafür übrig sein. Aufruf nach der Buchung, die
      * das Konto bis zum Ende der Transaktion sperrt.
      */
-    private void requireFirstVehicleAffordable(long userId) {
+    public void requireFirstVehicleAffordable(long userId) {
         List<Long> fleet = db.sql("SELECT DISTINCT type_id FROM vehicles WHERE user_id = :user").param("user", userId)
                 .query(Long.class).list();
         if (fleet.stream().anyMatch(type -> catalog.vehicleType(type).isBasic())) {
@@ -167,6 +183,9 @@ public class BuildingService {
                 type.capacity().cells() * level + built.stream().mapToInt(Catalog.Extension::cells).sum(),
                 Stream.concat(type.capacity().departments().stream(),
                         built.stream().flatMap(e -> e.departments().stream())).distinct().toList(),
-                rs.getInt("occupied"));
+                rs.getInt("occupied"), rs.getInt("personnel"),
+                type.capacity().personnel() * level + built.stream().mapToInt(Catalog.Extension::personnel).sum(),
+                type.capacity().classrooms() * level + built.stream().mapToInt(Catalog.Extension::classrooms).sum(),
+                type.capacity().seats(), json.read(rs.getString("courses"), COURSES));
     }
 }

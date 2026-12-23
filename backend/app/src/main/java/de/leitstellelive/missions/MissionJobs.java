@@ -4,6 +4,7 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleService;
@@ -26,15 +27,18 @@ final class MissionJobs {
         private final BuildingService buildings;
         private final MissionService missions;
         private final TransportService transports;
+        private final PersonnelService personnel;
         private final ApplicationEventPublisher events;
         private final TransactionTemplate tx;
 
         VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, MissionService missions,
-                              TransportService transports, ApplicationEventPublisher events, TransactionTemplate tx) {
+                              TransportService transports, PersonnelService personnel,
+                              ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.buildings = buildings;
             this.missions = missions;
             this.transports = transports;
+            this.personnel = personnel;
             this.events = events;
             this.tx = tx;
         }
@@ -59,6 +63,7 @@ final class MissionJobs {
                 var home = buildings.find(vehicle.buildingId()).orElseThrow().position();
                 tx.executeWithoutResult(status -> {
                     vehicles.update(vehicle, 2, null, home, null, null, null);
+                    personnel.refresh(vehicleId);
                     events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
                 });
             }

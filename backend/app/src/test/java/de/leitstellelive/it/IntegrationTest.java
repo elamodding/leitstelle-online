@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
@@ -212,8 +213,18 @@ abstract class IntegrationTest {
     }
 
     long vehicle(Client client, long stationId, String type) {
+        VehicleType wanted = catalog.vehicleTypes().stream().filter(t -> t.key().equals(type)).findFirst().orElseThrow();
+        // Volle Besatzung mit allen Pflichtausbildungen, unabhängig vom Grundpersonal der Wache.
+        for (int i = 0; i < wanted.maxCrew(); i++) {
+            db.sql("INSERT INTO personnel (user_id, building_id, name, trainings_json) "
+                            + "VALUES (:user, :building, 'Testkraft', :trainings::jsonb)")
+                    .param("user", client.id).param("building", stationId)
+                    .param("trainings", i == 0 ? mapper.valueToTree(wanted.requiredTrainings().stream()
+                            .map(Catalog.TrainingNeed::key).toList()).toString() : "[]").update();
+        }
         Response response = client.buy(stationId, type);
         assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("status").asInt()).isEqualTo(2);
         return response.body().get("id").asLong();
     }
 

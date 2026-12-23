@@ -1,5 +1,6 @@
 package de.leitstellelive.system;
 
+import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
@@ -25,7 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 class StateController {
 
     record Snapshot(Instant serverTime, UserService.Profile me, List<Catalog.BuildingType> buildingTypes,
-                    List<Catalog.VehicleType> vehicleTypes, List<BuildingService.Building> buildings,
+                    List<Catalog.VehicleType> vehicleTypes, List<Catalog.VehicleRole> vehicleRoles,
+                    List<Catalog.Training> trainings, List<AaoService.Preset> aao, List<BuildingService.Building> buildings,
                     List<VehicleRepository.Vehicle> vehicles, List<MissionView> missions,
                     List<RadioService.RadioMessage> radio, Map<String, Long> limits) {
     }
@@ -37,10 +39,11 @@ class StateController {
     private final MissionService missions;
     private final RadioService radio;
     private final GameSettings settings;
+    private final AaoService aao;
     private final String version;
 
     StateController(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
-                    MissionService missions, RadioService radio, GameSettings settings,
+                    MissionService missions, RadioService radio, GameSettings settings, AaoService aao,
                     @Value("${app.version}") String version) {
         this.users = users;
         this.catalog = catalog;
@@ -49,6 +52,7 @@ class StateController {
         this.missions = missions;
         this.radio = radio;
         this.settings = settings;
+        this.aao = aao;
         this.version = version;
     }
 
@@ -66,8 +70,10 @@ class StateController {
         var own = buildings.ofUser(user.id());
         // Grenzwerte zeigt der Client nur an, geprüft wird immer auf dem Server.
         var limits = Map.of("maxBase", settings.getLong("missions.maxBase"),
-                "maxPerBuilding", settings.getLong("missions.maxPerBuilding"));
-        return new Snapshot(Sql.now(), users.profile(user.id()), catalog.buildingTypes(), catalog.vehicleTypes(), own,
+                "maxPerBuilding", settings.getLong("missions.maxPerBuilding"),
+                "hireCost", settings.getLong("economy.hireCost"));
+        return new Snapshot(Sql.now(), users.profile(user.id()), catalog.buildingTypes(), catalog.vehicleTypes(),
+                catalog.roles(), catalog.trainings(), aao.ofUser(user.id()), own,
                 vehicles.ofUser(user.id()), missions.openOfUser(user.id()), radio.latest(user.id()), limits);
     }
 }

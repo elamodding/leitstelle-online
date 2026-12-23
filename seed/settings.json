@@ -4,6 +4,8 @@
   "economy.patientCredits": 300,
   "economy.wrongDepartmentFactor": 0.5,
   "economy.prisonerCredits": 200,
+  "economy.hireCost": 300,
+  "trainings.durationFactor": 1.0,
   "missions.intervalSeconds": 75,
   "missions.maxBase": 2,
   "missions.maxPerBuilding": 3,

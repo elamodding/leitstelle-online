@@ -7,5 +7,13 @@
   {"key": "NEF", "label": "Notarzteinsatzfahrzeug", "labelPlural": "Notarzteinsatzfahrzeuge"},
   {"key": "KTW", "label": "Krankentransportwagen", "labelPlural": "Krankentransportwagen"},
   {"key": "FUSTW", "label": "Funkstreifenwagen", "labelPlural": "Funkstreifenwagen"},
-  {"key": "RIOT", "label": "Gruppenkraftwagen", "labelPlural": "Gruppenkraftwagen"}
+  {"key": "RIOT", "label": "Gruppenkraftwagen", "labelPlural": "Gruppenkraftwagen"},
+  {"key": "ELW2", "label": "Einsatzleitwagen 2", "labelPlural": "Einsatzleitwagen 2"},
+  {"key": "GWG", "label": "Gerätewagen Gefahrgut", "labelPlural": "Gerätewagen Gefahrgut"},
+  {"key": "GWH", "label": "Gerätewagen Höhenrettung", "labelPlural": "Gerätewagen Höhenrettung"},
+  {"key": "GWT", "label": "Gerätewagen Taucher", "labelPlural": "Gerätewagen Taucher"},
+  {"key": "ITW", "label": "Intensivtransportwagen", "labelPlural": "Intensivtransportwagen"},
+  {"key": "ORGL", "label": "Kommandowagen OrgL", "labelPlural": "Kommandowagen OrgL"},
+  {"key": "K9", "label": "Diensthundewagen", "labelPlural": "Diensthundewagen"},
+  {"key": "BEFKW", "label": "Befehlskraftwagen", "labelPlural": "Befehlskraftwagen"}
 ]

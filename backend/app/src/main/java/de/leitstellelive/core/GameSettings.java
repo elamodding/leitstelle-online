@@ -3,6 +3,7 @@ package de.leitstellelive.core;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,6 +44,15 @@ public class GameSettings {
                         + "ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json")
                 .param("key", key).param("value", json.write(value)).update();
         snapshot = new Snapshot(Map.of(), 0);
+    }
+
+    /** Zufälliger Name aus den Namenslisten. */
+    public String randomName() {
+        return pick(getStrings("texts.firstNames")) + " " + pick(getStrings("texts.lastNames"));
+    }
+
+    private static String pick(List<String> list) {
+        return list.get(ThreadLocalRandom.current().nextInt(list.size()));
     }
 
     public List<String> getStrings(String key) {

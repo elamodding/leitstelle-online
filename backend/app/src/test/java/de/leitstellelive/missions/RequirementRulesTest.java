@@ -13,6 +13,7 @@ import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.missions.RequirementRule.Status;
 import de.leitstellelive.missions.RequirementRule.Unit;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class RequirementRulesTest {
@@ -74,7 +75,7 @@ class RequirementRulesTest {
     }
 
     private static VehicleType type(long id, String org, int maxCrew, String capabilities) {
-        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x");
+        return new VehicleType(id, "x", "x", "x", org, 1, maxCrew, "1", json(capabilities), 1, 0, List.of(), "x", List.of());
     }
 
     @Test
@@ -84,8 +85,8 @@ class RequirementRulesTest {
     }
 
     private static Unit unit(String org, int crew, String capabilities) {
-        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x"),
-                crew);
+        return new Unit(new VehicleType(1, "x", "x", "x", org, 1, 9, "1", json(capabilities), 1, 0, List.of(), "x", List.of()),
+                crew, Map.of());
     }
 
     private static JsonNode json(String text) {

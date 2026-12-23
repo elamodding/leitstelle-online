@@ -144,7 +144,7 @@ class PersonCareTest {
     }
 
     private static Unit unit(String role) {
-        return new Unit(type(role), 2);
+        return new Unit(type(role), 2, Map.of());
     }
 
     private static PersonGroup group(int min, double probability, String role) {
