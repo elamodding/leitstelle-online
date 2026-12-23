@@ -103,7 +103,8 @@ class SeedDataTest {
                 .forEachRemaining(key -> assertThat(buildings).as(m.get("key").asText()).contains(key)));
     }
 
-    /** Was eine Vorlage sicher verlangt, muss in den Gebäuden kaufbar sein, die sie freischalten. */
+    /** Was eine Vorlage sicher verlangt, muss in den Gebäuden kaufbar sein, die sie freischalten. Großlagen startet
+     *  der Verbund ohne solche Bedingung, für sie zählen alle Gebäude. */
     @Test
     void everyRequiredRoleCanBeBoughtInTheUnlockingBuildings() throws IOException {
         Map<String, Set<String>> rolesByBuilding = new HashMap<>();
@@ -114,6 +115,9 @@ class SeedDataTest {
             Set<String> buyable = new HashSet<>();
             m.path("unlock").path("buildings").fieldNames()
                     .forEachRemaining(b -> buyable.addAll(rolesByBuilding.getOrDefault(b, Set.of())));
+            if (m.path("major").asBoolean()) {
+                rolesByBuilding.values().forEach(buyable::addAll);
+            }
             Set<String> required = new HashSet<>();
             collectRoles(m.get("requirements"), required);
             JsonNode patients = m.path("patients");

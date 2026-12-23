@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useGame } from '@/game'
 import { formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 
-const props = defineProps<{ mission: Mission; full: boolean }>()
-const emit = defineEmits<{ refresh: []; toggleFull: [] }>()
+/** `shareable`: Der Einsatz gehört dem Spieler und lässt sich noch freigeben. */
+const props = defineProps<{ mission: Mission; full: boolean; shareable: boolean }>()
+const emit = defineEmits<{ refresh: []; toggleFull: []; share: [] }>()
+const game = useGame()
 const open = ref(true)
 
 /** Anforderungen je Kategorie, jeweils mit dem Stand vor Ort und einschließlich Anfahrt. */
@@ -24,7 +27,7 @@ const groups = computed(() => {
     <header>
       <h3>{{ mission.keyword }}</h3>
       <div class="tools">
-        <button class="btn btn-small" disabled aria-label="Teilen" title="Teilen kommt mit den Verbünden">⤴</button>
+        <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')">⤴</button>
         <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open">{{ open ? '▴' : '▾' }}</button>
         <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')">⟳</button>
         <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')">⛶</button>
@@ -44,6 +47,8 @@ const groups = computed(() => {
         </div>
       </div>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
+      <p v-if="mission.major" class="split">Die Vergütung teilen sich alle Beteiligten nach eingesetzten Fahrzeugen.</p>
+      <p v-else-if="mission.allianceId" class="split">{{ Math.round(game.limits.ownerShare * 100) }} % gehen an {{ mission.ownerName }}, der Rest an alle Beteiligten nach eingesetzten Fahrzeugen.</p>
     </template>
   </section>
 </template>
@@ -58,5 +63,6 @@ h4 { margin: 6px 0 0; }
 ul { margin: 2px 0; padding-left: 18px; }
 small { display: block; opacity: 0.8; }
 .done { list-style: '✓ '; }
+.split { margin-top: 6px; opacity: 0.85; }
 .reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / 40%); font-weight: 600; }
 </style>

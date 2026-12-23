@@ -38,8 +38,17 @@ export function missingLines(requirements: RequirementStatus[]): string[] {
   return [...groups].map(([category, items]) => `${PREFIX[category] ?? 'Fehlt:'} ${category}: ${items.join(', ')}`)
 }
 
-export const MISSION_SORTS = ['oldest', 'newest', 'distance', 'credits'] as const
+export const MISSION_SORTS = ['oldest', 'newest', 'distance', 'credits', 'shared'] as const
 export type MissionSort = (typeof MISSION_SORTS)[number]
+
+export type MissionScope = 'own' | 'alliance' | 'major'
+
+/** Ein eigener, freigegebener Einsatz zählt zu beiden Gruppen. Großlagen gehören keinem Einzelnen. */
+export function scopesOf(mission: Mission, me: number | undefined): MissionScope[] {
+  if (mission.major) return ['major']
+  const scopes: MissionScope[] = mission.ownerId === me ? ['own'] : []
+  return mission.allianceId ? [...scopes, 'alliance'] : scopes
+}
 
 interface Point {
   lat: number
@@ -56,11 +65,12 @@ export function airDistance(a: Point, b: Point): number {
 /** Filtert und sortiert die Einsatzliste. Ohne Statusfilter erscheinen alle Einsätze, `persons` zeigt nur solche mit Personen. */
 export function arrangeMissions(
   missions: Mission[],
-  options: { phases: Set<MissionPhase>; persons?: Set<PersonKind>; search: string; sort: MissionSort; stations: Point[] },
+  options: { phases: Set<MissionPhase>; persons?: Set<PersonKind>; search: string; sort: MissionSort; stations: Point[]; scopes?: Set<MissionScope>; me?: number },
 ): Mission[] {
   const text = options.search.trim().toLowerCase()
   const shown = missions.filter(
     (m) =>
+      (!options.scopes?.size || scopesOf(m, options.me).some((s) => options.scopes?.has(s))) &&
       (!options.phases.size || options.phases.has(phaseOf(m))) &&
       (!options.persons?.size || [...options.persons].some((kind) => personsAtScene(m, kind).length)) &&
       `${m.keyword} ${m.previousKeyword ?? ''} ${m.address}`.toLowerCase().includes(text),
@@ -75,6 +85,7 @@ export function arrangeMissions(
     newest: (a, b) => b.id - a.id,
     distance: (a, b) => (nearest.get(a.id) ?? 0) - (nearest.get(b.id) ?? 0) || a.id - b.id,
     credits: (a, b) => b.credits - a.credits || a.id - b.id,
+    shared: (a, b) => Number(!!b.allianceId) - Number(!!a.allianceId) || a.id - b.id,
   }
   return shown.sort(compare[options.sort])
 }

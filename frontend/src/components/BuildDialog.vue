@@ -6,10 +6,10 @@ import { formatNumber } from '@/lib/format'
 import type { BuildingType } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps<{ type: BuildingType; position: { lat: number; lon: number } }>()
+const props = defineProps<{ type: BuildingType; alliance: boolean; position: { lat: number; lon: number } }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id).length + 1}`)
+const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
 const equipment = computed(() => {
   const { beds, cells, departments, staff, classrooms, seats } = props.type.capacity
   return [
@@ -21,15 +21,18 @@ const equipment = computed(() => {
     cells && `${cells} Zellen`,
   ].filter(Boolean).join(', ')
 })
+/** Verbundsgebäude zahlt die Kasse. */
+const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
 const busy = ref(false)
 
 async function build() {
   busy.value = true
   const building = await game.attempt(() =>
-    api.build(props.type.key, name.value, props.position.lat, props.position.lon),
+    (props.alliance ? api.buildForAlliance : api.build)(props.type.key, name.value, props.position.lat, props.position.lon),
   )
   busy.value = false
   if (building) {
+    game.apply({ type: 'building.updated', at: '', data: building })
     game.placing = null
     game.focusOn(building.lat, building.lon, 13)
     game.dialog = { kind: 'building', id: building.id }
@@ -39,16 +42,16 @@ async function build() {
 </script>
 
 <template>
-  <BaseDialog :title="`${type.name} bauen`" @close="emit('close')">
+  <BaseDialog :title="`${type.name} ${alliance ? 'für den Verbund ' : ''}bauen`" @close="emit('close')">
     <form id="build" class="form" @submit.prevent="build">
       <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
       <p>
         Kosten: <strong>{{ formatNumber(type.cost) }} Credits</strong>, {{ equipment }}.
-        Dein Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits.
+        {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
     </form>
     <template #footer>
-      <button class="btn btn-primary" form="build" :disabled="busy || (game.me?.credits ?? 0) < type.cost">
+      <button class="btn btn-primary" form="build" :disabled="busy || funds < type.cost">
         Für {{ formatNumber(type.cost) }} Credits bauen
       </button>
     </template>

@@ -7,6 +7,7 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
+import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.jobs.JobService;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /** Patienten und Gefangene an der Einsatzstelle: Entstehung, Versorgung und ihr Bedarf an Fahrzeugen. */
@@ -47,9 +49,11 @@ class PersonCare {
     private final RadioService radio;
     private final JobService jobs;
     private final Json json;
+    private final ApplicationEventPublisher events;
 
     PersonCare(PersonRepository persons, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-               GameSettings settings, RadioService radio, JobService jobs, Json json) {
+               GameSettings settings, RadioService radio, JobService jobs, Json json,
+               ApplicationEventPublisher events) {
         this.persons = persons;
         this.vehicles = vehicles;
         this.buildings = buildings;
@@ -58,6 +62,7 @@ class PersonCare {
         this.radio = radio;
         this.jobs = jobs;
         this.json = json;
+        this.events = events;
     }
 
     /** Funktionen und Ausbildungen der einsatzfähigen Fahrzeuge und ob es Zellen gibt. */
@@ -65,7 +70,7 @@ class PersonCare {
     }
 
     Ability ability(long userId) {
-        return new Ability(fleetRoles(userId), trainings(userId), hasCells(userId));
+        return new Ability(fleetRoles(userId), trainings(userId), hasCells(buildings.usableBy(userId)));
     }
 
     /**
@@ -91,15 +96,21 @@ class PersonCare {
 
     /**
      * Würfelt Personen aus. Verlangt wird nur, was der Spieler leisten kann: ohne RTW keine Patienten, ohne NEF
-     * keine Notarztpflicht, ohne Krankenhaus kein Transport und ohne Zellen keine Gefangenen.
+     * keine Notarztpflicht, ohne Krankenhaus kein Transport und ohne Zellen keine Gefangenen. Bei Großlagen zählen
+     * statt des Fuhrparks eines Spielers nur die Verbundsgebäude.
+     *
+     * @param majorAlliance Verbund einer Großlage, sonst {@code null}
      */
-    void create(long userId, long missionId, MissionTemplate template) {
-        Set<String> roles = fleetRoles(userId);
+    void create(long userId, Long majorAlliance, long missionId, MissionTemplate template) {
+        Set<String> roles = majorAlliance == null ? fleetRoles(userId) : catalog.roles().stream()
+                .map(Catalog.VehicleRole::key).collect(Collectors.toSet());
+        List<Building> places = majorAlliance == null ? buildings.usableBy(userId)
+                : buildings.ofAlliance(majorAlliance);
         List<Person> existing = persons.ofMission(missionId);
         PersonGroup patients = template.patients();
         String role = patients.roleOr(PATIENT_ROLE);
         if (roles.contains(role)) {
-            boolean hospital = buildings.ofUser(userId).stream().anyMatch(b -> b.beds() > 0);
+            boolean hospital = places.stream().anyMatch(b -> b.beds() > 0);
             ThreadLocalRandom random = ThreadLocalRandom.current();
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
                 String department = patients.departments().isEmpty() ? null
@@ -111,7 +122,7 @@ class PersonCare {
         }
         PersonGroup prisoners = template.prisoners();
         role = prisoners.roleOr(PRISONER_ROLE);
-        if (roles.contains(role) && hasCells(userId)) {
+        if (roles.contains(role) && hasCells(places)) {
             for (int i = count(prisoners) - count(existing, Kind.PRISONER); i > 0; i--) {
                 persons.insert(userId, missionId, Kind.PRISONER, settings.randomName(), null, false, true, role,
                         treatment(prisoners));
@@ -138,7 +149,7 @@ class PersonCare {
                 waiting.add(p);
             } else if (!presentIds.contains(p.vehicleId()) || p.waitsForDoctor() && !doctor) {
                 if (p.state() == State.READY) {
-                    radio.markHandled(p.userId(), p.vehicleId());
+                    radio.markHandled(p.vehicleId());
                 }
                 long remaining = p.treatedUntil() == null ? 0
                         : Math.max(0, Duration.between(now, p.treatedUntil()).toMillis());
@@ -159,6 +170,39 @@ class PersonCare {
                         jobs.schedule(TREATED_JOB, p.id(), until);
                         occupied.add(v.id());
                     });
+        }
+    }
+
+    /** Beim Abbruch des Einsatzes übernehmen andere die Personen vor Ort. */
+    void dismissAll(long missionId) {
+        persons.atScene(missionId).forEach(p -> {
+            if (p.state() == State.READY) {
+                radio.markHandled(p.vehicleId());
+            }
+            persons.leaveVehicle(p.id(), State.DONE);
+        });
+    }
+
+    /**
+     * Nach dem Austritt aus dem Verbund fehlen dem Besitzer womöglich Betten oder Zellen. Personen, die er nirgends
+     * mehr hinbringen kann, werden dann vor Ort entlassen, sonst ließe sich der Einsatz nie abschließen.
+     */
+    void dropImpossibleTransports(long userId, long missionId) {
+        List<Building> places = buildings.usableBy(userId);
+        for (Person p : persons.atScene(missionId)) {
+            boolean possible = p.kind() == Kind.PATIENT ? places.stream().anyMatch(b -> b.beds() > 0)
+                    : hasCells(places);
+            if (!p.needsTransport() || possible) {
+                continue;
+            }
+            persons.cancelTransport(p.id());
+            if (p.state() == State.READY) {
+                radio.markHandled(p.vehicleId());
+                persons.leaveVehicle(p.id(), State.DONE);
+                Vehicle vehicle = vehicles.find(p.vehicleId()).orElseThrow();
+                vehicles.update(vehicle, 4, vehicle.missionId(), vehicle.position(), null, null, null);
+                events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+            }
         }
     }
 
@@ -184,6 +228,18 @@ class PersonCare {
                 result.addObject().put("type", "vehicle").put("role", role).put("count", count);
             }
         });
+        return result;
+    }
+
+    /** Anforderungen samt aller Fahrzeuge, die für die Personen des Einsatzes insgesamt nötig waren. */
+    static JsonNode withAllNeeds(JsonNode requirements, List<Person> all) {
+        Map<String, Integer> needs = needs(all);
+        if (all.stream().anyMatch(Person::needsDoctor)) {
+            needs.put(DOCTOR, 1);
+        }
+        ArrayNode result = requirements.deepCopy();
+        needs.forEach((role, count) ->
+                result.addObject().put("type", "vehicle").put("role", role).put("count", count));
         return result;
     }
 
@@ -237,8 +293,8 @@ class PersonCare {
         return vehicles.ofUser(userId).stream().filter(v -> v.status() != 6).toList();
     }
 
-    private boolean hasCells(long userId) {
-        return buildings.ofUser(userId).stream().mapToInt(Building::cells).anyMatch(n -> n > 0);
+    private static boolean hasCells(List<Building> places) {
+        return places.stream().mapToInt(Building::cells).anyMatch(n -> n > 0);
     }
 
     private boolean hasRole(Vehicle vehicle, String role) {

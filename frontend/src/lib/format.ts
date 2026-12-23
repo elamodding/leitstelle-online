@@ -44,3 +44,6 @@ export function formatMoment(iso: string, now: number): string {
   const ago = now - date.getTime() < 86_370_000 ? formatRelative(iso, now) : age === 1 ? 'vor einem Tag' : `vor ${age} Tagen`
   return `${ago} (${day} um ${clock.format(date)} Uhr)`
 }
+
+const date = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' })
+export const formatDate = (iso: string) => date.format(new Date(iso))

@@ -33,17 +33,20 @@ class MissionController {
                         Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, boolean redirect) {
     }
 
+    /** @param toChat auch im Verbundschat posten */
     record ReportRequest(@NotBlank(message = "Bitte gib eine Rückmeldung ein.")
                          @Size(max = 500, message = "Die Rückmeldung darf höchstens 500 Zeichen haben.")
                          @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.")
-                         String text) {
+                         String text, boolean toChat) {
     }
 
     private final MissionService missions;
+    private final SharedMissions shared;
     private final RateLimiter limiter;
 
-    MissionController(MissionService missions, RateLimiter limiter) {
+    MissionController(MissionService missions, SharedMissions shared, RateLimiter limiter) {
         this.missions = missions;
+        this.shared = shared;
         this.limiter = limiter;
     }
 
@@ -65,7 +68,7 @@ class MissionController {
     void report(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                 @Valid @RequestBody ReportRequest body) {
         limiter.check("report:" + user.id(), 20, Duration.ofMinutes(1));
-        missions.report(user.id(), id, body.text);
+        shared.report(user.id(), id, body.text, body.toChat);
     }
 
     @GetMapping("/travel-times")

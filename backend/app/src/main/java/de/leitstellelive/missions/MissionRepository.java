@@ -11,7 +11,9 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.routing.LatLon;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,10 +24,16 @@ class MissionRepository {
 
     enum State { OPEN, DONE, EXPIRED }
 
+    /**
+     * @param userId     Besitzer, bei Großlagen wer sie gestartet hat
+     * @param allianceId Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
+     * @param major      Großlage, sie gehört dem ganzen Verbund
+     */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
                    State state, long workRemainingMs, Instant workEndsAt, Instant createdAt, long version,
-                   String escalatesTo, Reinforcement reinforcement) {
+                   String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
+                   boolean major) {
     }
 
     /** Eintrag im Einsatzverlauf. Ohne {@code author} stammt er vom Spiel. */
@@ -37,7 +45,8 @@ class MissionRepository {
     private static final String SELECT = """
             SELECT id, user_id, org, keyword, previous_keyword, description, requirements_json, credits,
                    duration_seconds, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, address, state,
-                   work_remaining_ms, work_ends_at, created_at, version, escalates_to, reinforcement_json
+                   work_remaining_ms, work_ends_at, created_at, version, escalates_to, reinforcement_json,
+                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major
             FROM missions
             """;
 
@@ -58,25 +67,64 @@ class MissionRepository {
         return db.sql(SELECT + "WHERE id = :id FOR UPDATE").param("id", id).query(this::map).optional();
     }
 
-    List<Mission> openOfUser(long userId) {
-        return db.sql(SELECT + "WHERE user_id = :user AND state = 'OPEN' ORDER BY id").param("user", userId)
-                .query(this::map).list();
+    /** Eigene Einsätze und die des Verbunds. */
+    List<Mission> openVisibleTo(long userId) {
+        return db.sql(SELECT + "WHERE state = 'OPEN' AND (user_id = :user AND NOT major OR alliance_id = "
+                        + "(SELECT m.alliance_id FROM alliance_members m WHERE m.user_id = :user)) ORDER BY id")
+                .param("user", userId).query(this::map).list();
+    }
+
+    long countOpenMajors(long allianceId) {
+        return db.sql("SELECT count(*) FROM missions WHERE alliance_id = :id AND major AND state = 'OPEN'")
+                .param("id", allianceId).query(Long.class).single();
+    }
+
+    void setAlliance(long id, Long allianceId) {
+        db.sql("UPDATE missions SET alliance_id = :alliance, version = version + 1 WHERE id = :id")
+                .param("alliance", allianceId, Types.BIGINT).param("id", id).update();
+    }
+
+    /**
+     * Offene Einsätze, die sich ändern, wenn diese Mitglieder den Verbund verlassen: freigegebene mit ihnen als
+     * Besitzer oder Helfer und eigene, deren Personen auf einen Transport warten.
+     */
+    List<Long> affectedByLeaving(long allianceId, Collection<Long> users, boolean dissolved) {
+        return db.sql("""
+                        SELECT m.id FROM missions m WHERE m.state = 'OPEN' AND (
+                            m.alliance_id = :alliance AND (:dissolved OR m.user_id IN (:users) OR EXISTS (
+                                SELECT 1 FROM vehicles v WHERE v.current_mission_id = m.id AND v.user_id IN (:users)))
+                            OR m.user_id IN (:users) AND NOT m.major AND EXISTS (
+                                SELECT 1 FROM mission_persons p WHERE p.mission_id = m.id AND p.needs_transport
+                                    AND p.state IN ('WAITING', 'TREATING', 'READY')))
+                        ORDER BY m.id""")
+                .param("alliance", allianceId).param("users", users).param("dissolved", dissolved)
+                .query(Long.class).list();
+    }
+
+    /** Löst beendete Einsätze vom Verbund, bevor er gelöscht wird. */
+    void detachClosed(long allianceId) {
+        db.sql("SELECT id FROM missions WHERE alliance_id = :id AND state <> 'OPEN' ORDER BY id FOR UPDATE")
+                .param("id", allianceId).query(Long.class).list();
+        db.sql("UPDATE missions SET alliance_id = NULL WHERE alliance_id = :id AND state <> 'OPEN'")
+                .param("id", allianceId).update();
     }
 
     long countOpen(long userId) {
-        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN'").param("user", userId)
-                .query(Long.class).single();
+        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' AND NOT major")
+                .param("user", userId).query(Long.class).single();
     }
 
     long insert(long userId, MissionTemplate template, long credits, LatLon position, String address, Instant now,
-                Escalation escalation, Reinforcement reinforcement) {
+                Escalation escalation, Reinforcement reinforcement, Long majorAlliance) {
         return db.sql("""
                         INSERT INTO missions (user_id, template_id, org, keyword, description, requirements_json, credits,
                             duration_seconds, geom, address, work_remaining_ms, created_at,
-                            escalates_to, reinforcement_json)
+                            escalates_to, reinforcement_json, alliance_id, major)
                         VALUES (:user, :template, :org, :keyword, :description, :requirements::jsonb, :credits,
                             :duration, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :address,
-                            :duration * 1000, :now, :escalates, :reinforcement::jsonb) RETURNING id""")
+                            :duration * 1000, :now, :escalates, :reinforcement::jsonb, :alliance, :alliance IS NOT NULL)
+                        RETURNING id""")
+                .param("alliance", majorAlliance, Types.BIGINT)
                 .param("escalates", escalation == null ? null : escalation.template())
                 .param("reinforcement", reinforcement == null ? null : json.write(reinforcement))
                 .param("user", userId).param("template", template.id()).param("org", template.org())
@@ -171,6 +219,12 @@ class MissionRepository {
                 .param("arrive", ts(arriveAt)).update();
     }
 
+    /** Alle jemals zugeordneten Fahrzeuge, das zuerst eingetroffene vorn. */
+    List<Long> arrivalOrder(long missionId) {
+        return db.sql("SELECT vehicle_id FROM mission_vehicles WHERE mission_id = :id ORDER BY arrive_at, vehicle_id")
+                .param("id", missionId).query(Long.class).list();
+    }
+
     void setVehicleState(long missionId, long vehicleId, String state) {
         db.sql("UPDATE mission_vehicles SET state = :state WHERE mission_id = :mission AND vehicle_id = :vehicle")
                 .param("state", state).param("mission", missionId).param("vehicle", vehicleId).update();
@@ -190,6 +244,7 @@ class MissionRepository {
                 rs.getInt("duration_seconds"), new LatLon(rs.getDouble("lat"), rs.getDouble("lon")),
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
                 Sql.instant(rs, "work_ends_at"), Sql.instant(rs, "created_at"), rs.getLong("version"),
-                rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class));
+                rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class),
+                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"));
     }
 }

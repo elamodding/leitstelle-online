@@ -19,12 +19,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class RadioService {
 
+    /** Funkrufname und Besitzer braucht der Verbundsfunk, denn fremde Fahrzeuge kennt der Client nicht. */
     public record RadioMessage(long id, long vehicleId, Long missionId, int status, String text, Instant createdAt,
-                               boolean handled) {
+                               boolean handled, long userId, String callsign) {
     }
 
     private static final String SELECT =
-            "SELECT id, vehicle_id, mission_id, status, text, created_at, handled FROM radio_messages ";
+            "SELECT r.id, r.vehicle_id, r.mission_id, r.status, r.text, r.created_at, r.handled, r.user_id, v.callsign "
+                    + "FROM radio_messages r JOIN vehicles v ON v.id = r.vehicle_id ";
 
     private final JdbcClient db;
     private final ApplicationEventPublisher events;
@@ -44,26 +46,49 @@ public class RadioService {
     }
 
     public Optional<RadioMessage> find(long id) {
-        return db.sql(SELECT + "WHERE id = :id").param("id", id).query(RadioService::map).optional();
+        return db.sql(SELECT + "WHERE r.id = :id").param("id", id).query(RadioService::map).optional();
     }
 
     /** Die neuesten Meldungen und alle offenen Sprechwünsche. */
     public List<RadioMessage> latest(long userId) {
         return db.sql(SELECT + """
-                        WHERE NOT handled AND id IN (
+                        WHERE NOT r.handled AND r.id IN (
                             (SELECT id FROM radio_messages WHERE user_id = :user AND NOT handled
                              ORDER BY id DESC LIMIT 50)
                             UNION (SELECT id FROM radio_messages
                                    WHERE user_id = :user AND status = 5 AND NOT handled))
-                        ORDER BY id DESC""").param("user", userId)
+                        ORDER BY r.id DESC""").param("user", userId)
                 .query(RadioService::map).list();
     }
 
+    /** Verbundsfunk: die neuesten Meldungen der anderen Mitglieder. */
+    public List<RadioMessage> latestOfComrades(long userId) {
+        return db.sql(SELECT + """
+                        WHERE r.id IN (
+                            SELECT x.id FROM alliance_members me
+                                JOIN alliance_members o ON o.alliance_id = me.alliance_id AND o.user_id <> me.user_id
+                                CROSS JOIN LATERAL (SELECT id FROM radio_messages
+                                    WHERE user_id = o.user_id AND NOT handled ORDER BY id DESC LIMIT 50) x
+                            WHERE me.user_id = :user ORDER BY x.id DESC LIMIT 50)
+                        ORDER BY r.id DESC""").param("user", userId)
+                .query(RadioService::map).list();
+    }
+
+    /** Mitglieder im Verbund des Spielers, die den Verbundsfunk eingeschaltet haben. */
+    public List<Long> comradeListeners(long userId) {
+        return db.sql("SELECT o.user_id FROM alliance_members me JOIN alliance_members o "
+                        + "ON o.alliance_id = me.alliance_id AND o.user_id <> me.user_id "
+                        + "JOIN users u ON u.id = o.user_id WHERE me.user_id = :user "
+                        + "AND coalesce((u.settings_json->>'allianceRadio')::boolean, true)")
+                .param("user", userId).query(Long.class).list();
+    }
+
     /** Sprechwunsch erledigt. Die Meldung verschwindet aus dem Funk. */
-    public void markHandled(long userId, long vehicleId) {
+    public void markHandled(long vehicleId) {
         db.sql("UPDATE radio_messages SET handled = true WHERE vehicle_id = :vehicle AND status = 5 AND NOT handled "
-                        + "RETURNING id").param("vehicle", vehicleId).query(Long.class).list()
-                .forEach(id -> events.publishEvent(new RadioMessageCreated(userId, id)));
+                        + "RETURNING user_id, id").param("vehicle", vehicleId)
+                .query((rs, i) -> new RadioMessageCreated(rs.getLong(1), rs.getLong(2))).list()
+                .forEach(events::publishEvent);
     }
 
     @Scheduled(fixedDelay = 3_600_000, initialDelay = 60_000)
@@ -74,6 +99,7 @@ public class RadioService {
 
     private static RadioMessage map(ResultSet rs, int row) throws SQLException {
         return new RadioMessage(rs.getLong(1), rs.getLong(2), Sql.nullableLong(rs, "mission_id"), rs.getInt(4),
-                rs.getString(5), Sql.instant(rs, "created_at"), rs.getBoolean("handled"));
+                rs.getString(5), Sql.instant(rs, "created_at"), rs.getBoolean("handled"),
+                rs.getLong("user_id"), rs.getString("callsign"));
     }
 }

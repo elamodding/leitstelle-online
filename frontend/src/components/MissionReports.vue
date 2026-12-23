@@ -18,6 +18,7 @@ const TEMPLATES = [
 const props = defineProps<{ mission: Mission }>()
 const game = useGame()
 const text = ref('')
+const toChat = ref(false)
 const sending = ref(false)
 
 function insert(event: Event) {
@@ -29,7 +30,7 @@ function insert(event: Event) {
 async function send() {
   if (!text.value.trim() || sending.value) return
   sending.value = true
-  const sent = await game.attempt(() => api.report(props.mission.id, text.value).then(() => true))
+  const sent = await game.attempt(() => api.report(props.mission.id, text.value, toChat.value && !!game.alliance).then(() => true))
   sending.value = false
   if (sent) text.value = ''
 }
@@ -39,7 +40,7 @@ async function send() {
   <section>
     <div class="top">
       <h3>Rückmeldung schreiben</h3>
-      <label class="muted" title="Kommt mit den Verbünden"><input type="checkbox" disabled /> Im Verbundschat posten</label>
+      <label class="muted" :title="game.alliance ? undefined : 'Dafür brauchst du einen Verbund'"><input v-model="toChat" type="checkbox" :disabled="!game.alliance" /> Im Verbundschat posten</label>
     </div>
     <form @submit.prevent="send">
       <select class="input bricks" aria-label="Textbaustein einfügen" title="Textbaustein einfügen" @change="insert">

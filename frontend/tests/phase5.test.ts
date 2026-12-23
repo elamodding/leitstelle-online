@@ -1,0 +1,202 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { isAbove, mergeEntries, rankLabel, RANKS, refreshEntries } from '@/lib/alliance'
+import { mentions, splitMentions } from '@/lib/chat'
+import { arrangeMissions, scopesOf, type MissionScope } from '@/lib/mission'
+import { playAlert } from '@/lib/sound'
+import type { Alliance, ChatMessage, Mission, RadioMessage, TreasuryEntry, Vehicle } from '@/lib/types'
+
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+
+const mission = (id: number, extra: Partial<Mission> = {}) =>
+  ({ id, version: 1, keyword: `Einsatz ${id}`, address: 'Teststraße 1', ownerId: 1, ownerName: 'Ich', major: false, persons: [], vehicleIds: [], vehiclesEnroute: 0, vehiclesOnSite: 0, ...extra }) as Mission
+
+describe('ranks', () => {
+  it('labels them like the server', () => {
+    expect(RANKS.map(rankLabel)).toEqual(['Leitung', 'Co-Leitung', 'Ausbildung', 'Finanzen', 'Moderation', 'Mitglied'])
+  })
+  it('puts only higher ranks above others', () => {
+    expect(isAbove('LEADER', 'CO_LEADER')).toBe(true)
+    expect(isAbove('CO_LEADER', 'MODERATION')).toBe(true)
+    expect(isAbove('CO_LEADER', 'CO_LEADER')).toBe(false)
+    expect(isAbove('MODERATION', 'FINANCE')).toBe(false)
+    expect(isAbove('TRAINING', 'MEMBER')).toBe(true)
+    expect(isAbove('MEMBER', 'MEMBER')).toBe(false)
+  })
+})
+
+describe('treasury statement', () => {
+  const entry = (id: number, amount = 1) => ({ id, amount }) as TreasuryEntry
+  const page = (from: number) => Array.from({ length: 50 }, (_, i) => entry(from - i))
+
+  it('merges by id, newest first, and takes the newer row', () => {
+    const merged = mergeEntries([entry(2), entry(1)], [entry(3), entry(2, 9)])
+    expect(merged.map((e) => [e.id, e.amount])).toEqual([[3, 1], [2, 9], [1, 1]])
+  })
+  it('keeps older pages unless there would be a gap', () => {
+    const kept = refreshEntries(page(100), page(110))
+    expect(kept.restarted).toBe(false)
+    expect(kept.entries).toHaveLength(60)
+    const restarted = refreshEntries(page(100), page(200))
+    expect(restarted.restarted).toBe(true)
+    expect(restarted.entries[0]!.id).toBe(200)
+    expect(restarted.entries).toHaveLength(50)
+    expect(refreshEntries([], [entry(1)]).restarted).toBe(true)
+  })
+})
+
+describe('mentions', () => {
+  const names = ['Max', 'Max Muster', 'Jörg (THW)', 'a.b']
+  const found = (text: string) => splitMentions(text, names).flatMap((p) => p.mention ?? [])
+
+  it('prefers the longest name and ignores case', () => {
+    expect(found('Hallo @max muster und @MAX!')).toEqual(['Max Muster', 'Max'])
+  })
+  it('handles spaces and special characters', () => {
+    expect(found('@Jörg (THW): kommst du? @a.b')).toEqual(['Jörg (THW)', 'a.b'])
+    expect(found('@axb')).toEqual([])
+  })
+  it('does not match inside longer words or mail addresses', () => {
+    expect(found('@Maximilian post@max @')).toEqual([])
+  })
+  it('keeps the whole text', () => {
+    const text = '@Max, @@Max Muster und @niemand <b>'
+    expect(splitMentions(text, names).map((p) => p.text).join('')).toBe(text)
+    expect(splitMentions('', names)).toEqual([])
+  })
+  it('knows whether I am meant', () => {
+    const parts = splitMentions('@Max Muster bitte', names)
+    expect(mentions(parts, 'Max Muster')).toBe(true)
+    expect(mentions(parts, 'Max')).toBe(false)
+    expect(mentions(parts, undefined)).toBe(false)
+  })
+})
+
+describe('mission scopes', () => {
+  const list = [
+    mission(1),
+    mission(2, { allianceId: 7 }),
+    mission(3, { ownerId: 2, allianceId: 7 }),
+    mission(4, { ownerId: 2, allianceId: 7, major: true }),
+  ]
+  const shown = (scopes: MissionScope[], sort: 'oldest' | 'shared' = 'oldest') =>
+    arrangeMissions([...list], { phases: new Set(), search: '', sort, stations: [], scopes: new Set(scopes), me: 1 }).map((m) => m.id)
+
+  it('assigns own, alliance and major', () => {
+    expect(list.map((m) => scopesOf(m, 1))).toEqual([['own'], ['own', 'alliance'], ['alliance'], ['major']])
+  })
+  it('filters by any of the chosen scopes', () => {
+    expect(shown([])).toEqual([1, 2, 3, 4])
+    expect(shown(['own'])).toEqual([1, 2])
+    expect(shown(['alliance'])).toEqual([2, 3])
+    expect(shown(['own', 'major'])).toEqual([1, 2, 4])
+  })
+  it('sorts shared missions first', () => {
+    expect(shown([], 'shared')).toEqual([2, 3, 4, 1])
+  })
+})
+
+describe('live events of the alliance', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
+    vi.stubGlobal('document', { addEventListener: () => undefined, hidden: false })
+    vi.useFakeTimers()
+    vi.mocked(playAlert).mockClear()
+    setActivePinia(createPinia())
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const at = ''
+  const alliance = (version: number, extra: Partial<Alliance> = {}) =>
+    ({ id: 7, version, treasury: 100, rights: ['MAJOR'], members: [{ id: 2, name: 'Kim' }], requests: [], ...extra }) as unknown as Alliance
+  const signedIn = () => {
+    const game = useGame()
+    game.me = { id: 1, name: 'Ich', credits: 0 } as NonNullable<typeof game.me>
+    return game
+  }
+
+  it('takes only newer alliance data', () => {
+    const game = signedIn()
+    game.apply({ type: 'alliance.updated', at, data: alliance(3) })
+    game.apply({ type: 'alliance.updated', at, data: alliance(2, { treasury: 5 }) })
+    expect(game.alliance?.treasury).toBe(100)
+    game.apply({ type: 'alliance.treasury', at, data: { version: 4, treasury: 250 } })
+    game.apply({ type: 'alliance.treasury', at, data: { version: 3, treasury: 1 } })
+    expect(game.alliance).toMatchObject({ treasury: 250, rights: ['MAJOR'] })
+    expect(game.can('MAJOR')).toBe(true)
+    expect(game.can('MEMBERS')).toBe(false)
+    expect(game.memberName(2)).toBe('Kim')
+    expect(game.memberName(9)).toBe('Unbekannt')
+  })
+
+  it('announces new invitations once', () => {
+    const game = signedIn()
+    const invitation = { allianceId: 7, name: 'Nord', tag: 'N', kind: 'INVITATION' as const, createdAt: at }
+    game.apply({ type: 'alliance.requests', at, data: [invitation] })
+    game.apply({ type: 'alliance.requests', at, data: [invitation] })
+    expect(game.allianceRequests).toHaveLength(1)
+    expect(game.toasts.map((t) => t.text)).toEqual(['Einladung in den Verbund Nord'])
+  })
+
+  it('orders, replaces and deletes chat messages', () => {
+    const game = signedIn()
+    const chat = (id: number, extra: Partial<ChatMessage> = {}) =>
+      game.apply({ type: 'chat.message', at, data: { id, userId: 2, text: `t${id}`, deleted: false, ...extra } as ChatMessage })
+    chat(2)
+    chat(1)
+    chat(2, { text: 'neu' })
+    expect(game.chat.map((m) => m.text)).toEqual(['t1', 'neu'])
+    chat(1, { deleted: true })
+    expect(game.chat.map((m) => m.id)).toEqual([2])
+    expect(playAlert).not.toHaveBeenCalled()
+    game.toggleChatSound()
+    chat(3, { userId: 1 })
+    expect(playAlert).not.toHaveBeenCalled()
+    chat(4)
+    expect(playAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('mixes radio messages of others into the own ones', () => {
+    const game = signedIn()
+    const radio = (id: number, userId: number, handled = false) => ({ id, userId, status: 5, handled }) as RadioMessage
+    game.apply({ type: 'radio.message', at, data: radio(1, 1) })
+    game.apply({ type: 'alliance.radio', at, data: radio(2, 2) })
+    expect(game.radio.map((r) => r.id)).toEqual([2, 1])
+    game.apply({ type: 'alliance.radio', at, data: radio(2, 2, true) })
+    expect(game.radio.map((r) => r.id)).toEqual([1])
+  })
+
+  it('shows shared missions and removes withdrawn ones, but never the own ones', () => {
+    const game = signedIn()
+    game.apply({ type: 'mission.shared', at, data: mission(1, { allianceId: 7 }) })
+    game.apply({ type: 'mission.shared', at, data: mission(2, { ownerId: 2, ownerName: 'Kim', allianceId: 7, keyword: 'Brand' }) })
+    expect(game.toasts.map((t) => t.text)).toEqual(['Kim gibt einen Einsatz frei: Brand, Teststraße 1'])
+    game.dialog = { kind: 'mission', id: 2 }
+    game.apply({ type: 'mission.withdrawn', at, data: { id: 1 } })
+    game.apply({ type: 'mission.withdrawn', at, data: { id: 2 } })
+    expect([...game.missions.keys()]).toEqual([1])
+    expect(game.dialog).toBeNull()
+  })
+
+  it('keeps vehicles of others visible only while they belong to a mission', () => {
+    const game = signedIn()
+    game.apply({ type: 'alliance.vehicle', at, data: { id: 5, version: 2, userId: 2 } as Vehicle })
+    expect(game.findVehicle(5)).toBeUndefined()
+    game.apply({ type: 'mission.shared', at, data: mission(1, { ownerId: 2, allianceId: 7, vehicleIds: [5] }) })
+    game.apply({ type: 'alliance.vehicle', at, data: { id: 5, version: 1, userId: 3 } as Vehicle })
+    expect(game.findVehicle(5)?.userId).toBe(2)
+  })
+
+  it('reloads everything when the membership changes', async () => {
+    const state = vi.spyOn(api, 'state').mockRejectedValue(new Error('offline'))
+    signedIn().apply({ type: 'alliance.membership', at, data: {} })
+    await Promise.resolve()
+    expect(state).toHaveBeenCalledTimes(1)
+  })
+})

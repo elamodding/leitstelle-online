@@ -175,6 +175,9 @@
           ]
         }
       },
+      "major": {
+        "type": "boolean"
+      },
       "weight": {
         "type": "integer",
         "minimum": 1
@@ -248,12 +251,12 @@
           "min": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 10
+            "maximum": 20
           },
           "max": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10
+            "maximum": 20
           },
           "probability": {
             "$ref": "#/$defs/probability"
@@ -328,6 +331,13 @@
           "treatmentSeconds"
         ]
       }
+    },
+    "if": {
+      "properties": { "major": { "const": true } },
+      "required": ["major"]
+    },
+    "else": {
+      "properties": { "patients": { "properties": { "min": { "maximum": 10 }, "max": { "maximum": 10 } } } }
     },
     "required": [
       "key",

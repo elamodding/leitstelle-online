@@ -17,6 +17,7 @@ const busy = ref(false)
 const vehicle = computed(() => game.vehicles.get(props.vehicleId))
 const patient = computed(() => options.value?.person.kind !== 'PRISONER')
 const place = computed(() => (patient.value ? 'Betten' : 'Zellen'))
+const OWNER = { OWN: 'eigenes', ALLIANCE: 'Verbund', MISSION: 'Einsatzbesitzer' }
 const usable = (d: TransportDestination) => d.free > 0 && d.seconds !== undefined
 
 async function load() {
@@ -62,7 +63,7 @@ async function send(destination: TransportDestination) {
           <table class="table">
             <thead>
               <tr>
-                <th scope="col">Ziel</th><th scope="col">Fahrzeit</th>
+                <th scope="col">Ziel</th><th scope="col">Besitzer</th><th scope="col">Fahrzeit</th>
                 <th v-if="patient" scope="col">Fachabteilung</th>
                 <th scope="col">Freie {{ place }}</th><th scope="col">Credits</th><th scope="col"><span class="muted">Aktion</span></th>
               </tr>
@@ -70,6 +71,7 @@ async function send(destination: TransportDestination) {
             <tbody>
               <tr v-for="d in options.destinations" :key="d.buildingId" :class="{ off: !usable(d) }">
                 <td>{{ d.name }}</td>
+                <td>{{ OWNER[d.owner] }}</td>
                 <td>{{ d.seconds === undefined ? 'keine Straßenverbindung' : formatDuration(d.seconds) }}</td>
                 <td v-if="patient" :class="d.suitable ? 'yes' : 'no'">{{ d.suitable ? '✓ ja' : '✗ nein' }}</td>
                 <td>{{ d.free }} von {{ d.capacity }}</td>
@@ -83,7 +85,7 @@ async function send(destination: TransportDestination) {
         </div>
         <p v-if="!options.destinations.some(usable)" class="empty">Alles belegt. {{ place }} werden nach einiger Zeit wieder frei.</p>
         <p v-else-if="patient && !options.destinations.some((d) => d.suitable)" class="hint">
-          Keines deiner Krankenhäuser hat diese Fachabteilung. Du kannst sie in den Details des Krankenhauses ausbauen.
+          Keines dieser Krankenhäuser hat diese Fachabteilung. Du kannst sie in den Details deines Krankenhauses ausbauen.
         </p>
       </template>
       <p v-else class="empty">Du hast dafür noch kein Gebäude.</p>

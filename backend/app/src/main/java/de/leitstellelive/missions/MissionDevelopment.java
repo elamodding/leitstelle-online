@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Escalation;
@@ -44,6 +45,7 @@ public class MissionDevelopment {
 
     private final MissionService service;
     private final MissionRepository missions;
+    private final Memberships memberships;
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
     private final RequirementRules rules;
@@ -54,10 +56,11 @@ public class MissionDevelopment {
     private final Json json;
     private final JobService jobs;
 
-    MissionDevelopment(MissionService service, MissionRepository missions, VehicleRepository vehicles,
+    MissionDevelopment(MissionService service, Memberships memberships, MissionRepository missions, VehicleRepository vehicles,
                        BuildingService buildings, RequirementRules rules, PersonCare care, Catalog catalog,
                        GameSettings settings, RadioService radio, Json json, JobService jobs) {
         this.service = service;
+        this.memberships = memberships;
         this.missions = missions;
         this.vehicles = vehicles;
         this.buildings = buildings;
@@ -92,13 +95,15 @@ public class MissionDevelopment {
     /** Wandelt den Einsatz um, falls die Lage bis dahin nicht unter Kontrolle ist. */
     @Transactional
     public void escalate(long missionId) {
+        // Wie beim Anlegen: Ein Austritt wartet, bis die neuen Patienten feststehen.
+        missions.find(missionId).filter(m -> !m.major()).ifPresent(m -> memberships.hold(m.userId()));
         Mission mission = missions.lock(missionId).orElse(null);
         if (mission == null || mission.state() != State.OPEN || mission.escalatesTo() == null) {
             return;
         }
         MissionTemplate target = catalog.missionTemplate(mission.escalatesTo())
-                .filter(t -> isUnlocked(mission.userId(), t)
-                        && canFulfil(mission.userId(), json.read(t.requirementsJson(), JsonNode.class))).orElse(null);
+                .filter(t -> isUnlocked(mission, t)
+                        && canFulfil(mission, json.read(t.requirementsJson(), JsonNode.class))).orElse(null);
         if (target == null || mission.workEndsAt() != null || MissionService.isWorkDone(mission)) {
             missions.cancelEscalation(missionId);
             return;
@@ -112,7 +117,7 @@ public class MissionDevelopment {
         Escalation next = rollEscalation(target);
         missions.escalate(missionId, target, service.reward(target.credits()), remaining,
                 next, rollReinforcement(target));
-        care.create(mission.userId(), missionId, target);
+        care.create(mission.userId(), mission.major() ? mission.allianceId() : null, missionId, target);
         // Der Zeitpunkt einer alten Nachforderung gilt nicht für die neue Lage.
         jobs.cancelUnique(REINFORCE_JOB, missionId);
         service.scheduleEscalation(missionId, next, now);
@@ -140,7 +145,7 @@ public class MissionDevelopment {
         }
         Reinforcement extra = mission.reinforcement();
         JsonNode merged = merge(mission.requirements(), extra.requirements());
-        if (!canFulfil(mission.userId(), merged)) {
+        if (!canFulfil(mission, merged)) {
             missions.cancelReinforcement(missionId);
             return null;
         }
@@ -188,17 +193,22 @@ public class MissionDevelopment {
         return vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
     }
 
-    /** Was der eigene Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
-    private boolean canFulfil(long userId, JsonNode requirements) {
-        return rules.evaluate(requirements, service.units(vehicles.ofUser(userId).stream()
+    /** Bei Großlagen zählen die Fahrzeuge aller Mitglieder, sonst nur die des Besitzers. */
+    private List<Vehicle> fleet(Mission mission) {
+        return mission.major() ? vehicles.ofAlliance(mission.allianceId()) : vehicles.ofUser(mission.userId());
+    }
+
+    /** Was der Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
+    private boolean canFulfil(Mission mission, JsonNode requirements) {
+        return rules.evaluate(requirements, service.units(fleet(mission).stream()
                 .filter(v -> v.status() != 6).toList())).stream()
                 .allMatch(s -> s.missing() == 0);
     }
 
-    private boolean isUnlocked(long userId, MissionTemplate template) {
+    private boolean isUnlocked(Mission mission, MissionTemplate template) {
         Map<String, Integer> counts = new HashMap<>();
-        buildings.ofUser(userId).forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
-        return MissionGenerator.isUnlocked(template.unlock(), counts, (int) vehicles.ofUser(userId).stream()
+        buildings.usableBy(mission.userId()).forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
+        return MissionGenerator.isUnlocked(template.unlock(), counts, (int) fleet(mission).stream()
                 .filter(v -> catalog.vehicleType(v.typeId()).org().equals(template.org())).count());
     }
 

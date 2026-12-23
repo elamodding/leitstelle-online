@@ -13,6 +13,7 @@ import BaseDialog from './BaseDialog.vue'
 import DistanceFilter from './DistanceFilter.vue'
 import FreeVehicles from './FreeVehicles.vue'
 import MissionInfo from './MissionInfo.vue'
+import MissionOwner from './MissionOwner.vue'
 import MissionReports from './MissionReports.vue'
 import MissionVehicles from './MissionVehicles.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -45,8 +46,10 @@ const full = ref(false)
 const mission = computed(() => game.missions.get(props.id))
 const vehicles = computed(() => [...game.vehicles.values()])
 const assigned = computed(() => vehicles.value.filter((v) => v.missionId === props.id))
-const onSite = computed(() => assigned.value.filter((v) => v.status === 4 || v.status === 5))
-const enroute = computed(() => assigned.value.filter((v) => v.status === 3))
+/** Auch die Fahrzeuge der anderen Mitglieder. */
+const involved = computed(() => (mission.value ? game.vehiclesAt(mission.value) : []))
+const onSite = computed(() => involved.value.filter((v) => v.status === 4 || v.status === 5))
+const enroute = computed(() => involved.value.filter((v) => v.status === 3))
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
 const candidates = computed(() => vehicles.value.filter((v) => availability(v, props.id)))
 const missing = computed(() => missingLines(mission.value?.requirements ?? []))
@@ -150,6 +153,23 @@ async function alarm(goOn = false) {
   }
 }
 
+const shareable = computed(() =>
+  !!game.alliance && !!mission.value && !mission.value.allianceId && mission.value.ownerId === game.me?.id)
+
+async function share() {
+  if (!shareable.value || busy.value) return
+  busy.value = true
+  await game.attempt(() => api.share(props.id))
+  busy.value = false
+}
+
+async function abortMajor() {
+  if (!confirm('Großlage beenden? Alle Fahrzeuge rücken ein, niemand bekommt eine Vergütung.')) return
+  busy.value = true
+  await game.attempt(() => api.abortMajor(props.id))
+  busy.value = false
+}
+
 async function recall(chosen: Vehicle[]) {
   busy.value = true
   await game.attempt(() => api.recall(props.id, chosen.map((v) => v.id)))
@@ -209,7 +229,7 @@ function onClick(event: MouseEvent) {
   <BaseDialog v-if="mission" ref="dialog" wide :full="full" :title="mission.keyword" @close="emit('close')" @keydown="onKey" @click.capture="onClick">
     <template #title>
       <OrgIcon :org="mission.org" :size="26" />
-      <svg class="owner" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Eigener Einsatz"><title>Eigener Einsatz</title><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7" /></svg>
+      <MissionOwner class="owner" :mission="mission" :size="20" />
       <div class="head">
         <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }}</h2>
         <p class="muted">{{ mission.address }} | {{ formatMoment(mission.createdAt, game.now) }}</p>
@@ -240,7 +260,7 @@ function onClick(event: MouseEvent) {
         </template>
 
         <h3>Fahrzeuge an der Einsatzstelle</h3>
-        <MissionVehicles v-if="onSite.length" :vehicles="onSite" :busy="busy" @recall="recall" />
+        <MissionVehicles v-if="onSite.length" :vehicles="onSite" :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Noch kein Fahrzeug vor Ort.</p>
         <p class="all">
           <button class="btn" :disabled="busy || !assigned.length" @click="recall(assigned)">Alle eigenen Fahrzeuge rückalarmieren</button>
@@ -248,7 +268,7 @@ function onClick(event: MouseEvent) {
         </p>
 
         <h3>Fahrzeuge auf Anfahrt</h3>
-        <MissionVehicles v-if="enroute.length" :vehicles="enroute" enroute :busy="busy" @recall="recall" />
+        <MissionVehicles v-if="enroute.length" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Kein Fahrzeug auf Anfahrt.</p>
 
         <template v-if="game.me">
@@ -259,7 +279,7 @@ function onClick(event: MouseEvent) {
 
       <div>
         <MissionReports :key="mission.id" :mission="mission" />
-        <MissionInfo :mission="mission" :full="full" @refresh="loadTimes" @toggle-full="full = !full" />
+        <MissionInfo :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
 
         <div class="free-head">
           <h3>Freie Fahrzeuge</h3>
@@ -278,7 +298,8 @@ function onClick(event: MouseEvent) {
       <button class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)">📞→</button>
       <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))">←</button>
       <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))">→</button>
-      <button class="btn share" disabled title="Freigeben kommt mit den Verbünden">🏁 Freigeben</button>
+      <button v-if="mission.major && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
+      <button v-else-if="!mission.major" class="btn share" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">🏁 {{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
       <span class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>
   </BaseDialog>

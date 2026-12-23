@@ -95,6 +95,10 @@ public class PersonRepository {
                 .param("id", id).update();
     }
 
+    void cancelTransport(long id) {
+        db.sql("UPDATE mission_persons SET needs_transport = false WHERE id = :id").param("id", id).update();
+    }
+
     void transport(long id, long buildingId) {
         db.sql("UPDATE mission_persons SET state = 'TRANSPORT', building_id = :building WHERE id = :id")
                 .param("building", buildingId).param("id", id).update();

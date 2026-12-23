@@ -1,18 +1,30 @@
 package de.leitstellelive.realtime;
 
 import de.leitstellelive.aao.AaoService;
+import de.leitstellelive.alliances.AllianceService;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.core.GameEvents.AaoChanged;
+import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
+import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.ChatMessageChanged;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
 import de.leitstellelive.core.GameEvents.MaintenanceChanged;
+import de.leitstellelive.core.GameEvents.MembershipChanged;
 import de.leitstellelive.core.GameEvents.MissionCreated;
 import de.leitstellelive.core.GameEvents.MissionFinished;
+import de.leitstellelive.core.GameEvents.MissionShared;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
+import de.leitstellelive.core.GameEvents.MissionWithdrawn;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
+import de.leitstellelive.core.GameEvents.TreasuryChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.missions.MissionService;
@@ -20,7 +32,11 @@ import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
@@ -45,9 +61,14 @@ class LiveUpdates {
     private final RadioService radio;
     private final UserService users;
     private final AaoService aao;
+    private final Memberships memberships;
+    private final AllianceService alliances;
+    private final TreasuryService treasury;
+    private final ChatService chat;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
-                BuildingService buildings, RadioService radio, UserService users, AaoService aao) {
+                BuildingService buildings, RadioService radio, UserService users, AaoService aao,
+                Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat) {
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -55,34 +76,102 @@ class LiveUpdates {
         this.radio = radio;
         this.users = users;
         this.aao = aao;
+        this.memberships = memberships;
+        this.alliances = alliances;
+        this.treasury = treasury;
+        this.chat = chat;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionCreated e) {
-        missions.view(e.missionId()).ifPresent(m -> send(e.userId(), "mission.created", m));
+        sendMission(e.missionId(), "mission.created");
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MissionShared e) {
+        sendMission(e.missionId(), "mission.shared");
+        // Von diesen Fahrzeugen wissen die anderen Mitglieder noch nichts.
+        vehicles.ofMission(e.missionId()).forEach(v ->
+                sendAll(vehicles.comradesAt(e.missionId(), v.userId()), "alliance.vehicle", v));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MissionWithdrawn e) {
+        sendAll(memberships.memberIds(e.allianceId()), "mission.withdrawn", Map.of("id", e.missionId()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionUpdated e) {
-        missions.view(e.missionId()).ifPresent(m -> send(e.userId(), "mission.updated", m));
+        sendMission(e.missionId(), "mission.updated");
+    }
+
+    /** Freigegebene Einsätze und Großlagen gehen an den ganzen Verbund, sonst nur an den Besitzer. */
+    private void sendMission(long missionId, String type) {
+        missions.view(missionId).ifPresent(m -> sendAll(m.allianceId() == null ? List.of(m.ownerId())
+                : memberships.memberIds(m.allianceId()), type, m));
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionFinished e) {
-        send(e.userId(), "mission.finished",
-                Map.of("id", e.missionId(), "success", e.success(), "credits", e.credits()));
+        Set<Long> receivers = new HashSet<>(e.credits().keySet());
+        receivers.add(e.userId());
+        if (e.allianceId() != null) {
+            receivers.addAll(memberships.memberIds(e.allianceId()));
+        }
+        receivers.forEach(id -> send(id, "mission.finished", Map.of("id", e.missionId(), "success", e.success(),
+                "credits", e.credits().getOrDefault(id, 0L))));
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(VehicleChanged e) {
         // Mit Route heißt das Ereignis vehicle.route, sonst vehicle.status. Der Inhalt ist gleich aufgebaut.
-        vehicles.find(e.vehicleId()).ifPresent(v ->
-                send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v));
+        vehicles.find(e.vehicleId()).ifPresent(v -> {
+            send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
+            if (v.missionId() != null) {
+                sendAll(vehicles.comradesAt(v.missionId(), e.userId()), "alliance.vehicle", v);
+            }
+        });
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(BuildingChanged e) {
         buildings.find(e.buildingId()).ifPresent(b -> send(e.userId(), "building.updated", b));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(AllianceBuildingChanged e) {
+        buildings.find(e.buildingId()).ifPresent(b ->
+                sendAll(memberships.memberIds(e.allianceId()), "building.updated", b));
+    }
+
+    /** Jedes Mitglied bekommt seine eigene Sicht, denn Bewerbungen sieht nur, wer sie bearbeiten darf. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(AllianceChanged e) {
+        memberships.memberIds(e.allianceId()).forEach(id ->
+                alliances.view(id).ifPresent(view -> send(id, "alliance.updated", view)));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(TreasuryChanged e) {
+        List<Long> members = memberships.memberIds(e.allianceId());
+        treasury.balance(e.allianceId()).ifPresent(b -> sendAll(members, "alliance.treasury", b));
+    }
+
+    /** Nach Beitritt oder Austritt lädt der Client den ganzen Zustand neu. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MembershipChanged e) {
+        send(e.userId(), "alliance.membership", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(AllianceRequestsChanged e) {
+        send(e.userId(), "alliance.requests", alliances.requestsOf(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ChatMessageChanged e) {
+        chat.find(e.messageId()).filter(m -> m.allianceId() != null).ifPresent(m -> sendAll(m.recipientId() == null
+                ? memberships.memberIds(m.allianceId()) : List.of(m.userId(), m.recipientId()), "chat.message", m));
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -98,7 +187,10 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(RadioMessageCreated e) {
-        radio.find(e.messageId()).ifPresent(m -> send(e.userId(), "radio.message", m));
+        radio.find(e.messageId()).ifPresent(m -> {
+            send(e.userId(), "radio.message", m);
+            sendAll(radio.comradeListeners(e.userId()), "alliance.radio", m);
+        });
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -121,6 +213,10 @@ class LiveUpdates {
     void on(MaintenanceChanged e) {
         messaging.convertAndSend("/topic/global",
                 new Envelope("maintenance", Sql.now(), Map.of("enabled", e.enabled())));
+    }
+
+    private void sendAll(Collection<Long> userIds, String type, Object data) {
+        userIds.forEach(id -> send(id, type, data));
     }
 
     private void send(long userId, String type, Object data) {

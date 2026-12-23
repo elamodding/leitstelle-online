@@ -3,9 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
+import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
 import ChatPanel from './ChatPanel.vue'
+import MajorDialog from './MajorDialog.vue'
 import MapPanel from './MapPanel.vue'
 import MissionDialog from './MissionDialog.vue'
 import MissionList from './MissionList.vue'
@@ -37,6 +39,11 @@ function closeMission() {
 }
 const buildAt = ref<{ lat: number; lon: number }>()
 
+// Wird das Platzieren abgebrochen (z. B. Verbund verloren), verfällt auch die gewählte Stelle.
+watch(() => game.placing, (placing) => {
+  if (!placing) buildAt.value = undefined
+})
+
 // Karte zeigen, wenn dort etwas platziert oder zentriert werden soll.
 watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
   if (placing || focus !== oldFocus) tab.value = 'map'
@@ -59,13 +66,15 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
       <RadioPanel class="area-radio" />
     </main>
 
-    <BuildDialog v-if="game.placing && buildAt" :type="game.placing" :position="buildAt" @close="buildAt = undefined" />
+    <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
+    <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
     <MissionDialog v-if="missionId !== undefined" :id="missionId" @close="closeMission" />
     <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
+    <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
   </div>
 </template>

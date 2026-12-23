@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 4 (Version 0.4.0)
+## Stand: Phase 5 (Version 0.5.0)
 
 ### Was geht
 
@@ -24,6 +24,10 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Zwölf Lehrgänge in drei Schulen, Dauer in Echtzeit
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
+- Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
+- Einsätze für den Verbund freigeben und gemeinsam bearbeiten; sieben Großlagen
+- Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam
+- Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
 - Einsätze aus 60 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
   Eskalationen und Nachforderungen
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
@@ -43,12 +47,11 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 
 - E-Mail-Bestätigung, Passwort-Reset und 2FA (ein neues Passwort setzt nur der Betreiber mit
   `leitstelle-live reset-password`)
-- Chat und Verbünde (das Chat-Panel ist ein Platzhalter), Verbundkrankenhäuser
+- Bearbeitung gemeldeter Chatnachrichten (kommt mit der Admin-Oberfläche in Phase 6)
 - Laufende Kosten für Personal (in der Spezifikation optional)
 - Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
   wirkt aber noch nicht)
 - Katastrophenschutz (THW)
-- Einsätze freigeben und Verbundschat (Schaltflächen sind sichtbar, aber deaktiviert)
 - Admin-Oberfläche (Spieleinstellungen nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
 - Bauzeiten, Ausbaustufen, Verkauf von Fahrzeugen und Gebäuden
 - Impressum, Datenschutzerklärung, Konto-Löschung und Datenexport

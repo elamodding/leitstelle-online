@@ -33,7 +33,7 @@ class PersonCareTest {
     private final VehicleRepository vehicles = mock(VehicleRepository.class);
     private final BuildingService buildings = mock(BuildingService.class);
     private final PersonCare care = new PersonCare(null, vehicles, buildings, catalog, null, null, null,
-            new Json(MAPPER));
+            new Json(MAPPER), null);
 
     @Test
     void certainPatientsNeedTheirVehicle() {
@@ -158,7 +158,7 @@ class PersonCareTest {
     private void cells(int count) {
         Building building = mock(Building.class);
         when(building.cells()).thenReturn(count);
-        when(buildings.ofUser(1)).thenReturn(List.of(building));
+        when(buildings.usableBy(1)).thenReturn(List.of(building));
     }
 
     private static VehicleType type(String role) {

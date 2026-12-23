@@ -16,6 +16,8 @@ export interface PlayerSettings {
   maxDistanceKm: number
   /** Wie oben für Luftfahrzeuge, 0 = unbegrenzt. */
   maxAirDistanceKm: number
+  /** Verbundsfunk: Meldungen der anderen Mitglieder mithören. */
+  allianceRadio: boolean
 }
 
 export interface BuildingType {
@@ -35,6 +37,8 @@ export interface BuildingType {
     staff: { count: number; trainings: string[] }[]
     classrooms: number
     seats: number
+    /** Wer es bauen darf. */
+    owner: 'PLAYER' | 'ALLIANCE' | 'BOTH'
   }
   extensions: BuildingExtension[]
 }
@@ -86,6 +90,10 @@ export interface VehicleType {
 
 export interface Building {
   id: number
+  /** Besitzer, 0 bei Verbundsgebäuden. */
+  userId: number
+  /** Gesetzt bei Verbundsgebäuden. */
+  allianceId?: number
   typeId: number
   name: string
   place: string
@@ -160,6 +168,7 @@ export interface Route {
 
 export interface Vehicle {
   id: number
+  userId: number
   buildingId: number
   typeId: number
   callsign: string
@@ -222,6 +231,8 @@ export interface TransportDestination {
   /** Fehlt ohne Straßenverbindung. */
   seconds?: number
   meters?: number
+  /** Eigenes Gebäude, Verbundsgebäude oder das des Spielers, dem der Einsatz gehört. */
+  owner: 'OWN' | 'ALLIANCE' | 'MISSION'
 }
 
 export interface TransportOptions {
@@ -257,6 +268,15 @@ export interface Mission {
   persons: Person[]
   /** Verlauf, neueste zuerst. */
   reports: MissionReport[]
+  /** Besitzer, bei Großlagen wer sie gestartet hat. */
+  ownerId: number
+  ownerName: string
+  /** Gesetzt, wenn der Einsatz für den Verbund freigegeben ist. */
+  allianceId?: number
+  /** Großlage, sie gehört dem ganzen Verbund. */
+  major: boolean
+  /** Zugeordnete Fahrzeuge aller Beteiligten. */
+  vehicleIds: number[]
 }
 
 export interface RadioMessage {
@@ -268,6 +288,101 @@ export interface RadioMessage {
   createdAt: string
   /** Erledigter Sprechwunsch. */
   handled: boolean
+  userId: number
+  callsign: string
+}
+
+export type Rank = 'LEADER' | 'CO_LEADER' | 'TRAINING' | 'FINANCE' | 'MODERATION' | 'MEMBER'
+export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'CHAT'
+
+export interface AllianceMember {
+  id: number
+  name: string
+  rank: Rank
+  joinedAt: string
+  lastSeen: string
+}
+
+/** Bewerbung oder Einladung aus Sicht des Verbunds. */
+export interface AllianceRequest {
+  userId: number
+  name: string
+  kind: 'APPLICATION' | 'INVITATION'
+  message: string
+  createdAt: string
+}
+
+/** Bewerbung oder Einladung aus Sicht des Spielers. */
+export interface OwnRequest {
+  allianceId: number
+  name: string
+  tag: string
+  kind: 'APPLICATION' | 'INVITATION'
+  createdAt: string
+}
+
+/** Der eigene Verbund. `rank` und `rights` gehören zum angemeldeten Spieler. */
+export interface Alliance {
+  id: number
+  version: number
+  name: string
+  tag: string
+  description: string
+  rules: string
+  notice: string
+  treasury: number
+  taxPercent: number
+  createdAt: string
+  rank: Rank
+  rights: Right[]
+  members: AllianceMember[]
+  /** Leer ohne das Recht MEMBERS. */
+  requests: AllianceRequest[]
+  /** Frühester Zeitpunkt für die nächste Großlage, fehlt ohne Wartezeit. */
+  majorAvailableAt?: string
+}
+
+/** Eintrag in der Verbundssuche. */
+export interface AllianceSummary {
+  id: number
+  name: string
+  tag: string
+  description: string
+  members: number
+  taxPercent: number
+  leader?: string
+}
+
+export interface TreasuryEntry {
+  id: number
+  member?: string
+  amount: number
+  reason: string
+  createdAt: string
+}
+
+export interface ChatMessage {
+  id: number
+  allianceId: number
+  userId: number
+  author: string
+  /** Gesetzt beim Flüstern. */
+  recipientId?: number
+  recipient?: string
+  missionId?: number
+  text: string
+  createdAt: string
+  deleted: boolean
+}
+
+export interface MajorTemplate {
+  key: string
+  keyword: string
+  description: string
+  org: Org
+  credits: number
+  durationSeconds: number
+  requirements: RequirementStatus[]
 }
 
 export interface Snapshot {
@@ -282,7 +397,30 @@ export interface Snapshot {
   vehicles: Vehicle[]
   missions: Mission[]
   radio: RadioMessage[]
-  limits: { maxBase: number; maxPerBuilding: number; hireCost: number; courseFactor: number }
+  limits: Limits
+  alliance?: Alliance
+  allianceRequests: OwnRequest[]
+  /** Fahrzeuge anderer Mitglieder in Einsätzen des Verbunds. */
+  allianceVehicles: Vehicle[]
+  allianceRadio: RadioMessage[]
+  /** Älteste zuerst. */
+  chat: ChatMessage[]
+  majorTemplates: MajorTemplate[]
+}
+
+export interface Limits {
+  maxBase: number
+  maxPerBuilding: number
+  hireCost: number
+  courseFactor: number
+  foundingCost: number
+  maxMembers: number
+  /** So viele Mitglieder braucht ein Verbund für eine Großlage. */
+  majorMinMembers: number
+  /** So viele Großlagen dürfen gleichzeitig laufen. */
+  maxMajors: number
+  /** Fester Anteil des Besitzers an einem freigegebenen Einsatz, 0 bis 1. */
+  ownerShare: number
 }
 
 export interface TravelTime {
@@ -314,8 +452,16 @@ export interface PublicConfig {
 }
 
 export type LiveEvent =
-  | { type: 'mission.created' | 'mission.updated'; at: string; data: Mission }
+  | { type: 'mission.created' | 'mission.updated' | 'mission.shared'; at: string; data: Mission }
   | { type: 'mission.finished'; at: string; data: { id: number; success: boolean; credits: number } }
+  | { type: 'mission.withdrawn'; at: string; data: { id: number } }
+  | { type: 'alliance.updated'; at: string; data: Alliance }
+  | { type: 'alliance.treasury'; at: string; data: { version: number; treasury: number } }
+  | { type: 'alliance.membership'; at: string; data: Record<string, never> }
+  | { type: 'alliance.requests'; at: string; data: OwnRequest[] }
+  | { type: 'alliance.vehicle'; at: string; data: Vehicle }
+  | { type: 'alliance.radio'; at: string; data: RadioMessage }
+  | { type: 'chat.message'; at: string; data: ChatMessage }
   | { type: 'vehicle.status' | 'vehicle.route'; at: string; data: Vehicle }
   | { type: 'building.updated'; at: string; data: Building }
   | { type: 'radio.message'; at: string; data: RadioMessage }

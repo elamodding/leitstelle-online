@@ -7,7 +7,7 @@ import { useGame } from '@/game'
 import { buildingIcon, orgIcon, VEHICLE_SVG } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
-import type { Vehicle } from '@/lib/types'
+import type { Mission, Vehicle } from '@/lib/types'
 
 const emit = defineEmits<{ place: [position: { lat: number; lon: number }] }>()
 
@@ -15,7 +15,7 @@ const game = useGame()
 const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
 const layerMenu = ref(false)
-const visible = reactive({ buildings: true, hospitals: true, missions: true, vehicles: true })
+const visible = reactive({ buildings: true, hospitals: true, missions: true, alliance: true, vehicles: true })
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -24,17 +24,26 @@ let observer: ResizeObserver | undefined
 const layers = {
   buildings: L.layerGroup(),
   hospitals: L.layerGroup(),
-  missions: L.markerClusterGroup({
-    maxClusterRadius: 34,
-    showCoverageOnHover: false,
-    iconCreateFunction: (cluster) => icon(`<div class="marker-cluster-count">${cluster.getChildCount()}</div>`, '', 34),
-  }),
+  missions: missionCluster(),
+  /** Einsätze anderer Mitglieder und Großlagen. */
+  alliance: missionCluster(),
   vehicles: L.layerGroup(),
 }
 const buildingMarkers = new Map<number, L.Marker>()
 const missionMarkers = new Map<number, L.Marker & { phase?: string }>()
 const vehicleMarkers = new Map<number, L.Marker>()
 let routeLine: L.Polyline | undefined
+
+function missionCluster() {
+  return L.markerClusterGroup({
+    maxClusterRadius: 34,
+    showCoverageOnHover: false,
+    iconCreateFunction: (cluster) => icon(`<div class="marker-cluster-count">${cluster.getChildCount()}</div>`, '', 34),
+  })
+}
+
+const layerOf = (mission: Mission) =>
+  mission.major || mission.ownerId !== game.me?.id ? layers.alliance : layers.missions
 
 function icon(html: string, className: string, size: number) {
   return L.divIcon({ html, className, iconSize: [size, size] })
@@ -110,7 +119,13 @@ function removeMissing<T>(markers: Map<number, L.Marker>, current: Map<number, T
 }
 
 function syncBuildings() {
-  removeMissing(buildingMarkers, game.buildings, layers.buildings)
+  // Krankenhäuser liegen auf eigener Ebene. Nach einem Austritt verschwinden auch die Verbundsgebäude.
+  for (const [id, marker] of buildingMarkers) {
+    if (game.buildings.has(id)) continue
+    layers.buildings.removeLayer(marker)
+    layers.hospitals.removeLayer(marker)
+    buildingMarkers.delete(id)
+  }
   for (const building of game.buildings.values()) {
     if (buildingMarkers.has(building.id)) continue
     const type = game.buildingType.get(building.typeId)
@@ -128,12 +143,16 @@ function syncBuildings() {
 }
 
 function syncMissions() {
-  removeMissing(missionMarkers, game.missions, layers.missions)
+  for (const layer of [layers.missions, layers.alliance]) {
+    const markers = new Map([...missionMarkers].filter(([, marker]) => layer.hasLayer(marker)))
+    removeMissing(markers, game.missions, layer)
+  }
+  for (const id of missionMarkers.keys()) if (!game.missions.has(id)) missionMarkers.delete(id)
   for (const mission of game.missions.values()) {
     const phase = phaseOf(mission)
     let marker = missionMarkers.get(mission.id)
     if (marker?.phase === phase) continue
-    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}">${orgIcon(mission.org)}</div>`, '', 30)
+    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
     if (marker) {
       marker.setIcon(pin)
     } else {
@@ -141,7 +160,7 @@ function syncMissions() {
         .bindTooltip(label(`${mission.keyword}, ${mission.address}`), { direction: 'top', offset: [0, -14] })
         .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
       missionMarkers.set(mission.id, marker)
-      layers.missions.addLayer(marker)
+      layerOf(mission).addLayer(marker)
     }
     marker.phase = phase
   }
@@ -149,7 +168,7 @@ function syncMissions() {
 
 /** Fahrzeuge auf der Wache stehen nicht einzeln auf der Karte. */
 function syncVehicles() {
-  const outside = new Map([...game.vehicles].filter(([, v]) => v.status !== 2))
+  const outside = new Map([...game.vehicles, ...game.comradeVehicles].filter(([, v]) => v.status !== 2))
   removeMissing(vehicleMarkers, outside, layers.vehicles)
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
@@ -170,7 +189,7 @@ function syncVehicles() {
 function drawRoute() {
   routeLine?.remove()
   routeLine = undefined
-  const route = game.selectedVehicleId ? game.vehicles.get(game.selectedVehicleId)?.route : undefined
+  const route = game.selectedVehicleId ? game.findVehicle(game.selectedVehicleId)?.route : undefined
   if (route) {
     routeLine = L.polyline(route.points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
       color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
@@ -183,7 +202,7 @@ function animate() {
   if (visible.vehicles) {
     const now = game.serverNow()
     for (const [id, marker] of vehicleMarkers) {
-      const vehicle = game.vehicles.get(id)
+      const vehicle = game.findVehicle(id)
       if (vehicle) moveMarker(marker, vehicle, now)
     }
   }
@@ -209,11 +228,11 @@ function toggleFullscreen() {
 
 watch(() => [...game.buildings.values()], syncBuildings)
 watch(() => [...game.missions.values()], syncMissions)
-watch(() => [...game.vehicles.values()], syncVehicles)
+watch(() => [...game.vehicles.values(), ...game.comradeVehicles.values()], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
 watch(() => game.focus, (f) => f && map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom())))
 watch(visible, () => {
-  for (const key of ['buildings', 'hospitals', 'missions', 'vehicles'] as const) {
+  for (const key of ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles'] as const) {
     if (visible[key]) layers[key].addTo(map)
     else layers[key].remove()
   }
@@ -230,6 +249,7 @@ watch(visible, () => {
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
         <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
+        <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
       </div>
     </div>

@@ -38,5 +38,5 @@ header { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; 
 h2 { font-size: 17px; }
 .close { margin-left: auto; font-size: 15px; }
 .content { flex: 1; min-height: 0; overflow: auto; }
-footer { display: flex; gap: 8px; padding: 10px 12px; background: var(--surface-3); }
+footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: var(--surface-3); }
 </style>

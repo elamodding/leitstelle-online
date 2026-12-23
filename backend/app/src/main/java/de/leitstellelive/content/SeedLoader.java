@@ -77,10 +77,10 @@ public class SeedLoader implements ApplicationRunner {
         each("mission-templates", n -> db.sql("""
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
                             duration_seconds, credits, unlock_json, location_types_json, weight, season,
-                            escalations_json, reinforcements_json, patients_json, prisoners_json)
+                            escalations_json, reinforcements_json, patients_json, prisoners_json, major)
                         VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
                             :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb,
-                            :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb)
+                            :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb, :major)
                         ON CONFLICT (key) DO UPDATE SET
                             escalations_json = coalesce(mission_templates.escalations_json,
                                 excluded.escalations_json),
@@ -97,7 +97,8 @@ public class SeedLoader implements ApplicationRunner {
                 .param("escalations", n.path("escalations").isMissingNode() ? "[]" : n.get("escalations").toString())
                 .param("reinforcements", n.path("reinforcements").isMissingNode() ? "[]"
                         : n.get("reinforcements").toString())
-                .param("patients", object(n, "patients")).param("prisoners", object(n, "prisoners")).update());
+                .param("patients", object(n, "patients")).param("prisoners", object(n, "prisoners"))
+                .param("major", n.path("major").asBoolean()).update());
         catalog.reload();
     }
 

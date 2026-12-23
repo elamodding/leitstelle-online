@@ -7,13 +7,19 @@ import { poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
 import type {
   AaoPreset,
+  Alliance,
   Building,
   BuildingType,
+  ChatMessage,
+  Limits,
   LiveEvent,
+  MajorTemplate,
   Mission,
+  OwnRequest,
   Profile,
   PublicConfig,
   RadioMessage,
+  Right,
   Snapshot,
   Training,
   Vehicle,
@@ -27,6 +33,13 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
+export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'rules'
+
+/** Was gerade auf der Karte platziert wird. */
+export type Placing =
+  | { kind: 'building'; name: string; type: BuildingType; alliance: boolean }
+  | { kind: 'major'; name: string; template: MajorTemplate }
+
 type Dialog =
   | { kind: 'mission'; id: number }
   | { kind: 'building'; id: number }
@@ -34,10 +47,12 @@ type Dialog =
   | { kind: 'vehicle'; id: number; from?: number }
   | { kind: 'aao' }
   | { kind: 'account' }
+  | { kind: 'alliance'; tab?: AllianceTab }
   | { kind: 'transport'; id: number; missionId?: number }
   | null
 
 const RADIO_LIMIT = 50
+const CHAT_LIMIT = 200
 const RESYNC_MS = 120_000
 const OFFLINE_CHECK_MS = 10_000
 
@@ -52,19 +67,29 @@ export const useGame = defineStore('game', () => {
   const vehicleRoles = ref<VehicleRole[]>([])
   const trainings = ref<Training[]>([])
   const aao = ref<AaoPreset[]>([])
-  const limits = ref({ maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1 })
+  const limits = ref<Limits>({
+    maxBase: 0, maxPerBuilding: 0, hireCost: 0, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+    majorMinMembers: 0, maxMajors: 0,
+  })
+  const alliance = ref<Alliance>()
+  /** Eigene Bewerbungen und erhaltene Einladungen. */
+  const allianceRequests = ref<OwnRequest[]>([])
+  const majorTemplates = ref<MajorTemplate[]>([])
+  /** Älteste zuerst. */
+  const chat = ref<ChatMessage[]>([])
+  const comrades = shallowRef(new Map<number, Vehicle>())
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
   const radio = ref<RadioMessage[]>([])
   const toasts = ref<Toast[]>([])
   const dialog = ref<Dialog>(null)
-  /** Gebäudetyp, der gerade auf der Karte platziert wird. */
-  const placing = ref<BuildingType | null>(null)
+  const placing = ref<Placing | null>(null)
   /** Kartenmittelpunkt anfordern. `key` erlaubt wiederholtes Zentrieren auf dieselbe Stelle. */
   const focus = ref<{ lat: number; lon: number; zoom: number; key: number }>()
   const selectedVehicleId = ref<number>()
   const sound = ref(localStorage.getItem('sound') !== 'off')
+  const chatSound = ref(localStorage.getItem('chatSound') === 'on')
   /** Serverzeit minus lokale Zeit. */
   const clockOffset = ref(0)
   const now = ref(Date.now())
@@ -76,6 +101,10 @@ export const useGame = defineStore('game', () => {
   let lastLoad = 0
   let lastTransactionId = 0
   const finished = new Set<number>()
+  /** Nicht mehr freigegebene Einsätze. Verspätete Änderungen dürfen sie nicht zurückholen. */
+  const withdrawn = new Set<number>()
+  /** Stand der Kasse. Ihre Meldungen überholen manchmal die des Verbunds. */
+  let treasuryVersion = 0
 
   setInterval(() => (now.value = serverNow()), 500)
   document.addEventListener('visibilitychange', () => {
@@ -89,6 +118,29 @@ export const useGame = defineStore('game', () => {
   })
   const vehicleType = computed(() => new Map(vehicleTypes.value.map((t) => [t.id, t])))
   const buildingType = computed(() => new Map(buildingTypes.value.map((t) => [t.id, t])))
+
+  /** Fahrzeuge anderer Mitglieder, aber nur solange sie einem sichtbaren Einsatz zugeordnet sind. */
+  const comradeVehicles = computed(() => {
+    const result = new Map<number, Vehicle>()
+    for (const mission of missions.value.values()) {
+      for (const id of mission.vehicleIds) {
+        const vehicle = comrades.value.get(id)
+        if (vehicle) result.set(id, vehicle)
+      }
+    }
+    return result
+  })
+  const findVehicle = (id: number) => vehicles.value.get(id) ?? comradeVehicles.value.get(id)
+  /** Alle Fahrzeuge eines Einsatzes, eigene und fremde. */
+  const vehiclesAt = (mission: Mission) => {
+    const others = mission.vehicleIds.map((id) => comradeVehicles.value.get(id)).filter((v) => v !== undefined)
+    return [...[...vehicles.value.values()].filter((v) => v.missionId === mission.id), ...others]
+  }
+  const can = (right: Right) => alliance.value?.rights.includes(right) ?? false
+  /** Schulen darf auch die Ausbildungsleitung bauen, alles andere nur die Finanzen. */
+  const canBuild = (type?: BuildingType) => can(type?.capacity.classrooms ? 'SCHOOLS' : 'FINANCE')
+  const isMine = (item: { userId: number }) => item.userId === me.value?.id
+  const memberName = (id: number) => alliance.value?.members.find((m) => m.id === id)?.name ?? 'Unbekannt'
 
   function serverNow() {
     return Date.now() + clockOffset.value
@@ -190,7 +242,15 @@ export const useGame = defineStore('game', () => {
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
-    radio.value = s.radio
+    radio.value = [...s.radio, ...s.allianceRadio].sort((a, b) => b.id - a.id)
+    withdrawn.clear()
+    alliance.value = s.alliance
+    treasuryVersion = s.alliance?.version ?? 0
+    allianceRequests.value = s.allianceRequests
+    majorTemplates.value = s.majorTemplates
+    chat.value = s.chat
+    comrades.value = new Map(s.allianceVehicles.map((v) => [v.id, v]))
+    if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.alliance)) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
   }
 
@@ -202,12 +262,29 @@ export const useGame = defineStore('game', () => {
   function apply(event: LiveEvent) {
     switch (event.type) {
       case 'mission.created':
-        if (putNewer(missions, event.data) && !finished.has(event.data.id) && sound.value) playAlert()
+        if (!finished.has(event.data.id) && putNewer(missions, event.data)) {
+          if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
+          if (sound.value) playAlert()
+        }
+        break
+      case 'mission.shared':
+        withdrawn.delete(event.data.id)
+        if (!finished.has(event.data.id) && putNewer(missions, event.data) && event.data.ownerId !== me.value?.id) {
+          toast(`${event.data.ownerName} gibt einen Einsatz frei: ${event.data.keyword}, ${event.data.address}`)
+        }
+        break
+      case 'mission.withdrawn':
+        if (missions.value.get(event.data.id)?.ownerId === me.value?.id) break
+        withdrawn.add(event.data.id)
+        missions.value.delete(event.data.id)
+        triggerRef(missions)
+        if (dialog.value?.kind === 'mission' && dialog.value.id === event.data.id) dialog.value = null
         break
       case 'mission.updated':
-        if (!finished.has(event.data.id)) {
+        if (!finished.has(event.data.id) && !withdrawn.has(event.data.id)) {
           const before = missions.value.get(event.data.id)?.keyword
-          if (putNewer(missions, event.data) && before && before !== event.data.keyword) {
+          const concerned = event.data.major || event.data.ownerId === me.value?.id
+          if (putNewer(missions, event.data) && concerned && before && before !== event.data.keyword) {
             toast(`Lage verschärft: ${event.data.keyword}, ${event.data.address}`, 'error')
             if (sound.value) playAlert()
           }
@@ -220,10 +297,11 @@ export const useGame = defineStore('game', () => {
         if (mission) {
           missions.value.delete(id)
           triggerRef(missions)
-          toast(
-            success ? `${mission.keyword}: +${formatNumber(credits)} Credits` : `${mission.keyword} ist abgelaufen`,
-            success ? 'success' : 'info',
-          )
+          if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success')
+          // Fremde Einsätze ohne eigene Beteiligung verschwinden still.
+          else if (mission.major || mission.ownerId === me.value?.id) {
+            toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
+          }
         }
         if (dialog.value?.kind === 'mission' && dialog.value.id === id) dialog.value = null
         break
@@ -236,13 +314,47 @@ export const useGame = defineStore('game', () => {
         buildings.value.set(event.data.id, event.data)
         triggerRef(buildings)
         break
+      case 'alliance.vehicle':
+        putNewer(comrades, event.data)
+        break
+      case 'alliance.updated':
+        if (event.data.id !== alliance.value?.id || event.data.version >= alliance.value.version) {
+          const treasury = event.data.version < treasuryVersion ? alliance.value?.treasury : undefined
+          alliance.value = treasury === undefined ? event.data : { ...event.data, treasury }
+        }
+        break
+      case 'alliance.treasury':
+        if (alliance.value && event.data.version >= Math.max(treasuryVersion, alliance.value.version)) {
+          treasuryVersion = event.data.version
+          alliance.value = { ...alliance.value, treasury: event.data.treasury }
+        }
+        break
+      case 'alliance.membership':
+        // Mit dem Verbund ändern sich Einsätze, Gebäude, Chat und Funk auf einmal.
+        void loadSnapshot()
+        break
+      case 'alliance.requests': {
+        const known = new Set(allianceRequests.value.map((r) => r.allianceId))
+        const invitation = event.data.find((r) => r.kind === 'INVITATION' && !known.has(r.allianceId))
+        if (invitation) toast(`Einladung in den Verbund ${invitation.name}`)
+        allianceRequests.value = event.data
+        break
+      }
+      case 'chat.message':
+        chat.value = chat.value.filter((m) => m.id !== event.data.id)
+        if (!event.data.deleted) {
+          chat.value = [...chat.value, event.data].sort((a, b) => a.id - b.id).slice(-CHAT_LIMIT)
+          if (chatSound.value && !isMine(event.data)) playAlert()
+        }
+        break
+      case 'alliance.radio':
       case 'radio.message':
         if (event.data.handled) {
           radio.value = radio.value.filter((r) => r.id !== event.data.id)
         } else if (!radio.value.some((r) => r.id === event.data.id)) {
           const list = [event.data, ...radio.value].sort((a, b) => b.id - a.id)
           // Offene Sprechwünsche bleiben stehen, auch wenn viele neue Meldungen kommen.
-          radio.value = list.filter((r, i) => i < RADIO_LIMIT || r.status === 5)
+          radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && isMine(r)))
         }
         break
       case 'credits.changed':
@@ -310,6 +422,19 @@ export const useGame = defineStore('game', () => {
     if (sound.value) playAlert()
   }
 
+  function toggleChatSound() {
+    chatSound.value = !chatSound.value
+    localStorage.setItem('chatSound', chatSound.value ? 'on' : 'off')
+  }
+
+  /** Verbundsfunk an oder aus. Danach den Zustand laden, denn die Meldungen der anderen fehlen noch. */
+  async function toggleAllianceRadio() {
+    if (!me.value) return
+    const settings = { ...me.value.settings, allianceRadio: !me.value.settings.allianceRadio }
+    const profile = await attempt(() => api.saveSettings(settings))
+    if (profile) await loadSnapshot()
+  }
+
   /** Öffnet den Sprechwunsch. Aus dem Einsatzfenster heraus geht es danach dorthin zurück. */
   function openTransport(vehicleId: number) {
     dialog.value = {
@@ -350,5 +475,7 @@ export const useGame = defineStore('game', () => {
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    alliance, allianceRequests, majorTemplates, chat, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    chatSound, toggleChatSound, toggleAllianceRadio,
   }
 })

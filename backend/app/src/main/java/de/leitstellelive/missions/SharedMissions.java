@@ -1,0 +1,185 @@
+package de.leitstellelive.missions;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.alliances.AllianceService;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.Memberships.Membership;
+import de.leitstellelive.alliances.Rank.Right;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.chat.ChatService;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
+import de.leitstellelive.core.GameEvents.MissionShared;
+import de.leitstellelive.core.GameEvents.MissionWithdrawn;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Json;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.missions.LocationFinder.Location;
+import de.leitstellelive.missions.MissionRepository.Mission;
+import de.leitstellelive.missions.MissionRepository.State;
+import de.leitstellelive.routing.LatLon;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Gemeinsame Einsätze: Freigabe für den Verbund, Großlagen und Aufräumen nach einem Austritt. */
+@Service
+public class SharedMissions {
+
+    /** Großlage zur Auswahl, {@code requirements} mit Bestand 0. */
+    public record MajorTemplate(String key, String keyword, String description, String org, long credits,
+                                int durationSeconds, List<RequirementRule.Status> requirements) {
+    }
+
+    private final MissionService service;
+    private final MissionRepository missions;
+    private final PersonCare care;
+    private final Memberships memberships;
+    private final AllianceService alliances;
+    private final ChatService chat;
+    private final BuildingService buildings;
+    private final RequirementRules rules;
+    private final LocationFinder locations;
+    private final Catalog catalog;
+    private final GameSettings settings;
+    private final Json json;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
+
+    SharedMissions(MissionService service, MissionRepository missions, PersonCare care, Memberships memberships,
+                   AllianceService alliances, ChatService chat, BuildingService buildings, RequirementRules rules,
+                   LocationFinder locations, Catalog catalog, GameSettings settings, Json json, ApplicationEventPublisher events,
+                   TransactionTemplate tx) {
+        this.service = service;
+        this.missions = missions;
+        this.care = care;
+        this.memberships = memberships;
+        this.alliances = alliances;
+        this.chat = chat;
+        this.buildings = buildings;
+        this.rules = rules;
+        this.locations = locations;
+        this.catalog = catalog;
+        this.settings = settings;
+        this.json = json;
+        this.events = events;
+        this.tx = tx;
+    }
+
+    /** Gibt einen eigenen Einsatz für den Verbund frei. Das lässt sich nicht zurücknehmen. */
+    @Transactional
+    public void share(long userId, long missionId) {
+        Membership member = memberships.hold(userId)
+                .orElseThrow(() -> ApiException.conflict("Du gehörst keinem Verbund an."));
+        Mission mission = missions.lock(missionId).filter(m -> m.userId() == userId && !m.major())
+                .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
+        if (mission.state() != State.OPEN) {
+            throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");
+        }
+        if (mission.allianceId() == null) {
+            missions.setAlliance(missionId, member.allianceId());
+            events.publishEvent(new MissionShared(userId, missionId));
+        }
+    }
+
+    /** Rückmeldung für den Einsatzverlauf, auf Wunsch auch für den Verbundschat. */
+    @Transactional
+    public void report(long userId, long missionId, String text, boolean toChat) {
+        service.report(userId, missionId, text);
+        if (toChat) {
+            chat.sendReport(userId, missionId, missions.find(missionId).orElseThrow().keyword(), text);
+        }
+    }
+
+    public List<MajorTemplate> majorTemplates() {
+        return catalog.majorTemplates().stream().map(t -> new MajorTemplate(t.key(), t.keyword(), t.description(),
+                t.org(), service.reward(t.credits()), t.durationSeconds(),
+                rules.evaluate(json.read(t.requirementsJson(), JsonNode.class), List.of()))).toList();
+    }
+
+    /** Startet eine Großlage an der gewählten Stelle. */
+    public long startMajor(long userId, String key, LatLon position) {
+        MissionTemplate template = catalog.majorTemplates().stream().filter(t -> t.key().equals(key)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Diese Großlage gibt es nicht."));
+        long allianceId = memberships.require(userId, Right.MAJOR).allianceId();
+        Location location = locations.at(position).orElseThrow(() -> ApiException.badRequest(
+                "Hier gibt es keine befahrbare Straße in der Nähe. Großlagen gehen nur innerhalb Deutschlands."));
+        return tx.execute(status -> {
+            memberships.lockAlliance(allianceId);
+            if (memberships.holdWith(userId, Right.MAJOR).allianceId() != allianceId) {
+                throw ApiException.conflict("Du hast den Verbund gewechselt.");
+            }
+            long minMembers = settings.getLong("alliance.majorMinMembers");
+            if (memberships.memberIds(allianceId).size() < minMembers) {
+                throw ApiException.conflict("Für eine Großlage braucht der Verbund mindestens " + minMembers
+                        + " Mitglieder.");
+            }
+            if (missions.countOpenMajors(allianceId) >= settings.getLong("alliance.maxMajors")) {
+                throw ApiException.conflict("Es läuft schon eine Großlage.");
+            }
+            if (alliances.majorAvailableAt(allianceId).isPresent()) {
+                throw ApiException.conflict("Seit der letzten Großlage ist noch nicht genug Zeit vergangen.");
+            }
+            long id = service.createMajor(userId, allianceId, template, location.position(), location.address());
+            events.publishEvent(new AllianceChanged(allianceId));
+            return id;
+        });
+    }
+
+    /** Beendet eine festgefahrene Großlage ohne Vergütung. */
+    @Transactional
+    public void abortMajor(long userId, long missionId) {
+        long allianceId = memberships.holdWith(userId, Right.MAJOR).allianceId();
+        Mission mission = missions.lock(missionId)
+                .filter(m -> m.major() && Long.valueOf(allianceId).equals(m.allianceId()))
+                .orElseThrow(() -> ApiException.notFound("Großlage nicht gefunden."));
+        if (mission.state() != State.OPEN) {
+            throw ApiException.conflict("Diese Großlage ist bereits beendet.");
+        }
+        service.abort(mission, Sql.now());
+    }
+
+    /**
+     * Wer den Verbund verlässt, nimmt seine Einsätze und Fahrzeuge mit: Fremde Fahrzeuge rücken aus seinen Einsätzen
+     * ein, seine eigenen aus denen des Verbunds. Mit dem Verbund enden auch seine Großlagen.
+     */
+    @EventListener
+    void onRemoved(AllianceMembersRemoved e) {
+        Instant now = Sql.now();
+        if (e.dissolved()) {
+            missions.detachClosed(e.allianceId());
+        }
+        List<Long> ids = missions.affectedByLeaving(e.allianceId(), e.userIds(), e.dissolved());
+        // Erst alle sperren, aufsteigend wie bei der Alarmierung.
+        List<Mission> locked = ids.stream().map(id -> missions.lock(id).orElseThrow())
+                .filter(m -> m.state() == State.OPEN).toList();
+        if (e.dissolved()) {
+            buildings.requireNoArrivals(e.allianceId());
+        }
+        for (Mission mission : locked) {
+            if (mission.major() && e.dissolved()) {
+                service.abort(mission, now);
+                continue;
+            }
+            if (!mission.major() && e.userIds().contains(mission.userId())) {
+                if (mission.allianceId() != null) {
+                    missions.setAlliance(mission.id(), null);
+                    events.publishEvent(new MissionWithdrawn(e.allianceId(), mission.id()));
+                }
+                // Vor dem Einrücken, denn dabei verlieren fremde Fahrzeuge die Bindung an ihre Person.
+                care.dropImpossibleTransports(mission.userId(), mission.id());
+                service.release(mission.id(), now, v -> v.userId() != mission.userId());
+            } else {
+                service.release(mission.id(), now, v -> e.userIds().contains(v.userId()));
+            }
+            service.evaluate(mission.id(), now);
+        }
+    }
+}

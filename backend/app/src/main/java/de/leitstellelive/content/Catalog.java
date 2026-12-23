@@ -28,12 +28,18 @@ public class Catalog {
      * @param staff      Grundpersonal, im Baupreis enthalten
      * @param classrooms gleichzeitige Lehrgänge
      * @param seats      Teilnehmer je Lehrgang
+     * @param owner      wer es bauen darf: PLAYER (Vorgabe), ALLIANCE oder BOTH
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
-                           int classrooms, int seats) {
+                           int classrooms, int seats, String owner) {
         public Capacity {
+            owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
             staff = staff == null ? List.of() : staff;
+        }
+
+        public boolean buildableBy(boolean alliance) {
+            return "BOTH".equals(owner) || (alliance ? "ALLIANCE" : "PLAYER").equals(owner);
         }
     }
 
@@ -129,7 +135,7 @@ public class Catalog {
 
     private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
                         Map<String, VehicleRole> roles, List<MissionTemplate> missions,
-                        Map<Long, Training> trainings) {
+                        List<MissionTemplate> majors, Map<Long, Training> trainings) {
     }
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
@@ -171,8 +177,14 @@ public class Catalog {
                 rs.getString("description"))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
-        var missions = db.sql("SELECT * FROM mission_templates WHERE active AND season IS NULL ORDER BY id")
-                .query((rs, i) -> new MissionTemplate(rs.getLong("id"), rs.getString("key"), rs.getString("keyword"),
+        var missions = templates(false);
+        data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
+                byKey(roles, VehicleRole::key), missions, templates(true), byKey(trainings, Training::id));
+    }
+
+    private List<MissionTemplate> templates(boolean major) {
+        return db.sql("SELECT * FROM mission_templates WHERE active AND season IS NULL AND major = :major ORDER BY id")
+                .param("major", major).query((rs, i) -> new MissionTemplate(rs.getLong("id"), rs.getString("key"), rs.getString("keyword"),
                         rs.getString("description"), rs.getString("org"), rs.getString("requirements_json"),
                         rs.getInt("duration_seconds"), rs.getLong("credits"),
                         json.read(rs.getString("unlock_json"), JsonNode.class),
@@ -180,8 +192,6 @@ public class Catalog {
                         list(rs.getString("escalations_json"), ESCALATIONS),
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
                         persons(rs.getString("prisoners_json")))).list();
-        data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
-                byKey(roles, VehicleRole::key), missions, byKey(trainings, Training::id));
     }
 
     private PersonGroup persons(String text) {
@@ -229,8 +239,14 @@ public class Catalog {
                 .orElse(key);
     }
 
+    /** Vorlagen, aus denen der Generator wählt. Großlagen gehören nicht dazu. */
     public List<MissionTemplate> missionTemplates() {
         return data().missions;
+    }
+
+    /** Großlagen, die ein Verbund starten kann. */
+    public List<MissionTemplate> majorTemplates() {
+        return data().majors;
     }
 
     public Optional<MissionTemplate> missionTemplate(String key) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useGame } from '@/game'
 import { formatClock } from '@/lib/format'
 import type { RadioMessage } from '@/lib/types'
@@ -6,25 +7,42 @@ import BasePanel from './BasePanel.vue'
 import FmsBadge from './FmsBadge.vue'
 
 const game = useGame()
-const callsign = (m: RadioMessage) => game.vehicles.get(m.vehicleId)?.callsign ?? ''
-const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled
+const HELP = 'Verbundsfunk: Du hörst auch die Funkmeldungen der anderen Mitglieder deines Verbunds. Sprechwünsche bearbeitest du nur bei deinen eigenen Fahrzeugen.'
+const busy = ref(false)
+/** Sprechwünsche anderer kann man nicht bearbeiten, sie zählen hier nicht als offen. */
+const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled && game.isMine(m)
 function locate(message: RadioMessage) {
-  const vehicle = game.vehicles.get(message.vehicleId)
+  const vehicle = game.findVehicle(message.vehicleId)
   if (vehicle) game.locate(vehicle)
+}
+async function toggleAllianceRadio() {
+  busy.value = true
+  await game.toggleAllianceRadio()
+  busy.value = false
 }
 </script>
 
 <template>
   <BasePanel title="Funk">
+    <template v-if="game.alliance" #actions>
+      <button class="btn btn-small" :aria-pressed="game.me?.settings.allianceRadio" :disabled="busy" @click="toggleAllianceRadio">
+        Verbundsfunk: {{ game.me?.settings.allianceRadio ? 'An' : 'Aus' }}
+      </button>
+      <span class="help" role="img" tabindex="0" :title="HELP" :aria-label="HELP">?</span>
+    </template>
     <ul>
-      <li v-for="message in game.radio" :key="message.id" :class="{ open: isOpenRequest(message) }">
+      <li v-for="message in game.radio" :key="message.id" :class="{ open: isOpenRequest(message), other: !game.isMine(message) }">
         <time class="muted" :datetime="message.createdAt">{{ formatClock(message.createdAt) }}</time>
         <FmsBadge :status="message.status" />
-        <button class="link" :aria-label="`${callsign(message)} auf der Karte zeigen`" title="Auf der Karte zeigen" @click="locate(message)">⊙</button>
+        <button v-if="game.findVehicle(message.vehicleId)" class="link" :aria-label="`${message.callsign} auf der Karte zeigen`" title="Auf der Karte zeigen" @click="locate(message)">⊙</button>
         <button v-if="isOpenRequest(message)" class="link text request" @click="game.openTransport(message.vehicleId)">
-          <strong>{{ callsign(message) }}</strong> {{ message.text }}
+          <strong>{{ message.callsign }}</strong> {{ message.text }}
         </button>
-        <span v-else class="text"><strong>{{ callsign(message) }}</strong> {{ message.text }}</span>
+        <span v-else class="text">
+          <strong>{{ message.callsign }}</strong>
+          <span v-if="!game.isMine(message)" class="muted"> ({{ game.memberName(message.userId) }})</span>
+          {{ message.text }}
+        </span>
         <button
           v-if="message.missionId && game.missions.has(message.missionId)" class="btn btn-small"
           @click="game.dialog = { kind: 'mission', id: message.missionId }"
@@ -43,5 +61,7 @@ li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bott
 .text { flex: 1; min-width: 0; }
 strong { color: #fff; }
 .open { background: color-mix(in srgb, var(--fms-5) 25%, var(--surface-1)); }
+.other { box-shadow: inset 3px 0 var(--fms-7); }
+.help { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #4a4a4a; border-radius: 50%; color: var(--text-muted); cursor: help; }
 .request { text-align: left; text-decoration: underline; color: #fff; }
 </style>

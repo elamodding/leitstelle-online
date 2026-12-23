@@ -1,4 +1,4 @@
-import type { AaoPreset, Building, Member, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission } from './types'
+import type { AaoPreset, Alliance, AllianceSummary, Building, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -91,8 +91,45 @@ export const api = {
       vehicleIds,
       redirect,
     }),
-  report: (missionId: number, text: string) =>
-    request<void>('POST', `/api/v1/missions/${missionId}/reports`, { text }),
+  /** `toChat`: auch im Verbundschat posten. */
+  report: (missionId: number, text: string, toChat = false) =>
+    request<void>('POST', `/api/v1/missions/${missionId}/reports`, { text, toChat }),
+  share: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/share`),
+  searchAlliances: (query: string) =>
+    request<AllianceSummary[]>('GET', `/api/v1/alliances?q=${encodeURIComponent(query)}`),
+  foundAlliance: (name: string, tag: string, description: string) =>
+    request<Alliance>('POST', '/api/v1/alliances', { name, tag, description }),
+  applyToAlliance: (id: number, text: string) =>
+    request<OwnRequest[]>('POST', `/api/v1/alliances/${id}/application`, { text }),
+  /** Bewerbung zurückziehen oder Einladung ablehnen. */
+  withdrawRequest: (id: number) => request<OwnRequest[]>('DELETE', `/api/v1/alliances/${id}/request`),
+  joinAlliance: (id: number) => request<Alliance>('POST', `/api/v1/alliances/${id}/join`),
+  dissolveAlliance: () => request<void>('DELETE', '/api/v1/alliance'),
+  saveAllianceProfile: (profile: { name: string; tag: string; description: string; rules: string }) =>
+    request<Alliance>('PUT', '/api/v1/alliance/profile', profile),
+  saveNotice: (text: string) => request<Alliance>('PUT', '/api/v1/alliance/notice', { text }),
+  invite: (name: string) => request<Alliance>('POST', '/api/v1/alliance/invitations', { name }),
+  acceptRequest: (userId: number) => request<Alliance>('POST', `/api/v1/alliance/requests/${userId}/accept`),
+  /** Bewerbung ablehnen oder Einladung zurückziehen. */
+  rejectRequest: (userId: number) => request<Alliance>('DELETE', `/api/v1/alliance/requests/${userId}`),
+  setRank: (userId: number, rank: Rank) =>
+    request<Alliance>('PUT', `/api/v1/alliance/members/${userId}/rank`, { rank }),
+  /** Mitglied entfernen, mit der eigenen Nummer austreten. */
+  removeMember: (userId: number) => request<void>('DELETE', `/api/v1/alliance/members/${userId}`),
+  setTax: (percent: number) => request<Alliance>('PUT', '/api/v1/alliance/tax', { percent }),
+  donate: (amount: number) => request<Alliance>('POST', '/api/v1/alliance/donations', { amount }),
+  treasuryEntries: (before?: number) =>
+    request<TreasuryEntry[]>('GET', `/api/v1/alliance/transactions${before ? `?before=${before}` : ''}`),
+  buildForAlliance: (type: string, name: string, lat: number, lon: number) =>
+    request<Building>('POST', '/api/v1/alliance/buildings', { type, name, lat, lon }),
+  extendAllianceBuilding: (id: number, key: string) =>
+    request<Building>('POST', `/api/v1/alliance/buildings/${id}/extensions`, { key }),
+  startMajor: (template: string, lat: number, lon: number) =>
+    request<{ id: number }>('POST', '/api/v1/alliance/major-missions', { template, lat, lon }),
+  abortMajor: (id: number) => request<void>('DELETE', `/api/v1/alliance/major-missions/${id}`),
+  chat: (text: string, recipientId?: number) => request<void>('POST', '/api/v1/chat', { text, recipientId }),
+  deleteChat: (id: number) => request<void>('DELETE', `/api/v1/chat/${id}`),
+  reportChat: (id: number) => request<void>('POST', `/api/v1/chat/${id}/report`),
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
   travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),

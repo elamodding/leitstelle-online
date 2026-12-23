@@ -12,6 +12,10 @@ import java.util.Map;
  * @param helpfulTypes    je Anforderung die Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge)
  * @param persons         Patienten und Gefangene, auch bereits abtransportierte
  * @param reports         Verlauf, neueste zuerst
+ * @param ownerId         Besitzer, bei Großlagen wer sie gestartet hat
+ * @param allianceId      Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
+ * @param major           Großlage des Verbunds
+ * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
  */
 public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
@@ -20,5 +24,6 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           int vehiclesEnroute, int vehiclesOnSite, Map<String, Integer> personnelOnSite,
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
                           List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
-                          List<MissionRepository.Report> reports) {
+                          List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
+                          boolean major, List<Long> vehicleIds) {
 }

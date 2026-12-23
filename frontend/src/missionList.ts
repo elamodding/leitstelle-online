@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
-import { arrangeMissions, MISSION_SORTS, phaseOf, type MissionPhase, type MissionSort } from './lib/mission'
+import { arrangeMissions, MISSION_SORTS, phaseOf, scopesOf, type MissionPhase, type MissionScope, type MissionSort } from './lib/mission'
 import { personsAtScene } from './lib/persons'
 import type { PersonKind } from './lib/types'
 
@@ -12,6 +12,8 @@ export const useMissionList = defineStore('missionList', () => {
   const game = useGame()
   /** Eingeschaltete Statusfilter. Leer = alle anzeigen. */
   const phases = ref(new Set<MissionPhase>())
+  /** Eigene, freigegebene und Großlagen. Leer = alle anzeigen. */
+  const scopes = ref(new Set<MissionScope>())
   /** Nur Einsätze mit wartenden Patienten oder Gefangenen. */
   const persons = ref(new Set<PersonKind>())
   const search = ref('')
@@ -25,6 +27,11 @@ export const useMissionList = defineStore('missionList', () => {
     all.value.forEach((m) => result[phaseOf(m)]++)
     return result
   })
+  const scopeCounts = computed(() => {
+    const result = { own: 0, alliance: 0, major: 0 }
+    all.value.forEach((m) => scopesOf(m, game.me?.id).forEach((s) => result[s]++))
+    return result
+  })
   const personCounts = computed(() => ({
     PATIENT: all.value.reduce((sum, m) => sum + personsAtScene(m, 'PATIENT').length, 0),
     PRISONER: all.value.reduce((sum, m) => sum + personsAtScene(m, 'PRISONER').length, 0),
@@ -32,6 +39,8 @@ export const useMissionList = defineStore('missionList', () => {
   const visible = computed(() =>
     arrangeMissions(all.value, {
       phases: phases.value,
+      scopes: scopes.value,
+      me: game.me?.id,
       persons: persons.value,
       search: search.value,
       sort: sort.value,
@@ -41,6 +50,10 @@ export const useMissionList = defineStore('missionList', () => {
 
   function togglePhase(phase: MissionPhase) {
     if (!phases.value.delete(phase)) phases.value.add(phase)
+  }
+
+  function toggleScope(scope: MissionScope) {
+    if (!scopes.value.delete(scope)) scopes.value.add(scope)
   }
 
   function togglePersons(kind: PersonKind) {
@@ -66,6 +79,6 @@ export const useMissionList = defineStore('missionList', () => {
   }
 
   return {
-    phases, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen,
+    phases, scopes, scopeCounts, toggleScope, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen,
   }
 })

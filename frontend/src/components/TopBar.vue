@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { formatNumber } from '@/lib/format'
+import AllianceMenu from './AllianceMenu.vue'
 import PlaceSearch from './PlaceSearch.vue'
 
 const game = useGame()
@@ -29,6 +30,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <div class="right">
       <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
+      <AllianceMenu />
       <button class="credits" title="Kontoauszug öffnen" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>

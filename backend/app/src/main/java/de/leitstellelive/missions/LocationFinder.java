@@ -19,6 +19,7 @@ class LocationFinder {
 
     private static final int ATTEMPTS = 12;
     private static final double MIN_DISTANCE = 400;
+    private static final double MAX_ROAD_DISTANCE = 300;
 
     private final GermanyArea germany;
     private final PlaceService places;
@@ -44,6 +45,19 @@ class LocationFinder {
             }
         }
         return Optional.empty();
+    }
+
+    /** Stelle, die ein Spieler auf der Karte gewählt hat, verschoben auf die nächste Straße. */
+    Optional<Location> at(LatLon point) {
+        if (!germany.contains(point)) {
+            return Optional.empty();
+        }
+        return routing.snap(point).filter(r -> r.distance() <= MAX_ROAD_DISTANCE).map(road -> {
+            LatLon position = new LatLon(road.lat(), road.lon());
+            Location named = places.addressNear(position, 150).map(a -> new Location(position, format(a)))
+                    .orElseGet(() -> onRoad(position));
+            return named == null ? new Location(position, "Straße ohne Namen") : named;
+        });
     }
 
     private Location onRoad(LatLon candidate) {

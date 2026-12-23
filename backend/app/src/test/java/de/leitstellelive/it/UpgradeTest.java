@@ -3,6 +3,10 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.leitstellelive.staff.PersonnelService;
+import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -13,6 +17,12 @@ class UpgradeTest extends StaffFixtures {
 
     @Autowired
     PersonnelService personnel;
+    @Value("${spring.datasource.url}")
+    String url;
+    @Value("${spring.datasource.username}")
+    String username;
+    @Value("${spring.datasource.password}")
+    String password;
 
     /** Stand nach der Migration V5: kein Personal, Fahrzeuge voll besetzt ohne Ausbildungen. */
     private void asOldVersion(Client client) {
@@ -84,5 +94,50 @@ class UpgradeTest extends StaffFixtures {
         assertThat(crewOf(vehicle)).hasSize(6);
         assertThat(staffOf(station)).hasSize(12);
         assertThat(freeOf(station)).hasSize(6);
+    }
+
+    /** V6 läuft auf einer Datenbank mit Spielstand. Dafür entsteht ein eigenes Schema im Stand V5. */
+    @Test
+    void migrationToAlliancesKeepsExistingData() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("5").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)")
+                    .update();
+            old.sql("INSERT INTO building_types SELECT * FROM public.building_types").update();
+            old.sql("INSERT INTO trainings SELECT * FROM public.trainings").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed) SELECT (SELECT id FROM users), "
+                    + "id, 'Alte Schule', ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true "
+                    + "FROM building_types WHERE key = 'feuerwehrschule'").update();
+            old.sql("INSERT INTO courses (user_id, building_id, training_id, ends_at) SELECT user_id, id, "
+                    + "(SELECT min(id) FROM trainings), now() FROM buildings").update();
+            old.sql("INSERT INTO mission_templates (key, keyword, description, org, requirements_json, "
+                    + "duration_seconds, credits, location_types_json) "
+                    + "VALUES ('alt', 'Alt', 'Alt', 'fire', '[]', 1, 1, '[]')").update();
+            old.sql("INSERT INTO missions (user_id, org, keyword, description, requirements_json, credits, "
+                    + "duration_seconds, geom, address, work_remaining_ms, created_at) SELECT id, 'fire', 'Alt', "
+                    + "'Alt', '[]', 1, 1, ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, 'x', 1, now() "
+                    + "FROM users").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT count(*) FROM buildings WHERE user_id IS NOT NULL AND alliance_id IS NULL")
+                    .query(Long.class).single()).isEqualTo(1);
+            assertThat(old.sql("SELECT count(*) FROM missions WHERE alliance_id IS NULL AND NOT major AND state = 'OPEN'")
+                    .query(Long.class).single()).isEqualTo(1);
+            assertThat(old.sql("SELECT count(*) FROM mission_templates WHERE NOT major").query(Long.class).single())
+                    .isEqualTo(1);
+            assertThat(old.sql("SELECT credits FROM users").query(Long.class).single()).isEqualTo(7);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> old.sql("UPDATE buildings SET user_id = NULL")
+                    .update()).hasMessageContaining("buildings_owner_ck");
+            // Der Lehrgang überlebt jetzt den Abriss seiner Schule.
+            old.sql("DELETE FROM buildings").update();
+            assertThat(old.sql("SELECT count(*) FROM courses WHERE building_id IS NULL").query(Long.class).single())
+                    .isEqualTo(1);
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
     }
 }

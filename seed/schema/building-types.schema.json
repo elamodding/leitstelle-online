@@ -90,6 +90,9 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "owner": {
+            "enum": ["PLAYER", "ALLIANCE", "BOTH"]
+          },
           "beds": {
             "type": "integer",
             "minimum": 0

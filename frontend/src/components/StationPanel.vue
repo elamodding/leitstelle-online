@@ -11,7 +11,7 @@ import OrgIcon from './OrgIcon.vue'
 const game = useGame()
 const search = ref('')
 /** Eingeschaltete Filter. Leer = alle anzeigen. */
-type Filter = Org | 'school'
+type Filter = Org | 'school' | 'alliance'
 const filters = ref(new Set<Filter>())
 const TABS: { key: Filter; label: string }[] = [
   { key: 'fire', label: 'Feuerwehr' },
@@ -19,6 +19,7 @@ const TABS: { key: Filter; label: string }[] = [
   { key: 'police', label: 'Polizei' },
   { key: 'thw', label: 'Katastrophenschutz' },
   { key: 'school', label: 'Schulen' },
+  { key: 'alliance', label: 'Verbund' },
 ]
 const collapsed = ref(new Set<number>())
 
@@ -27,7 +28,8 @@ const stations = computed(() => {
   const text = search.value.trim().toLowerCase()
   const vehicles = [...game.vehicles.values()]
   return [...game.buildings.values()]
-    .filter((b) => !filters.value.size || filters.value.has(orgOf(b)) || (filters.value.has('school') && b.classrooms > 0))
+    .filter((b) => !filters.value.size || filters.value.has(orgOf(b)) || (filters.value.has('school') && b.classrooms > 0)
+      || (filters.value.has('alliance') && !!b.allianceId))
     .filter((b) => `${b.name} ${b.place}`.toLowerCase().includes(text))
     .map((building) => ({ building, vehicles: vehicles.filter((v) => v.buildingId === building.id) }))
 })
@@ -58,6 +60,7 @@ function toggleFilter(key: Filter) {
         <button class="link name" :aria-expanded="!collapsed.has(building.id)" @click="toggle(building.id)">
           <OrgIcon :org="orgOf(building)" :size="14" />
           {{ building.name }} <span class="muted">
+            <template v-if="building.allianceId">Verbund · </template>
             <template v-if="building.slots">{{ vehicles.length }}/{{ building.slots }}</template>
             <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>
             <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
