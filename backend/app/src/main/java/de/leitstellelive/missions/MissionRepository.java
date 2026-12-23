@@ -8,6 +8,8 @@ import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.Reinforcement;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.missions.EmergencyCalls.Call;
+import de.leitstellelive.missions.EmergencyCalls.CallState;
 import de.leitstellelive.routing.LatLon;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -29,12 +31,23 @@ class MissionRepository {
      * @param allianceId Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
      * @param major      Großlage, sie gehört dem ganzen Verbund
      * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
+     * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
                    State state, long workRemainingMs, Instant workEndsAt, Instant createdAt, long version,
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
-                   boolean major, String special) {
+                   boolean major, String special, CallState callState, Call call) {
+
+        /** Als Notruf eingegangen und noch von niemandem vor Ort geprüft. */
+        boolean isUnclear() {
+            return state == State.OPEN && (callState == CallState.RINGING || callState == CallState.CLASSIFIED);
+        }
+
+        /** Das Stichwort, wie es die Spieler gerade kennen. */
+        String knownKeyword() {
+            return !isUnclear() ? keyword : call.chosen() == null ? "Notruf" : call.chosen().keyword();
+        }
     }
 
     /** Eintrag im Einsatzverlauf. Ohne {@code author} stammt er vom Spiel. */
@@ -47,7 +60,8 @@ class MissionRepository {
             SELECT id, user_id, org, keyword, previous_keyword, description, requirements_json, credits,
                    duration_seconds, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, address, state,
                    work_remaining_ms, work_ends_at, created_at, version, escalates_to, reinforcement_json,
-                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, special
+                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, special,
+                   call_state, call_json
             FROM missions
             """;
 
@@ -174,6 +188,31 @@ class MissionRepository {
                 .param("special", special).param("bonus", bonus).param("id", id).update();
     }
 
+    /** @param correct Ergebnis der Einstufung, vorher {@code null} */
+    void setCall(long id, CallState state, Call call, Boolean correct) {
+        db.sql("UPDATE missions SET call_state = :state, call_json = :call::jsonb, call_correct = :correct "
+                        + "WHERE id = :id")
+                .param("state", state.name()).param("call", json.write(call))
+                .param("correct", correct, Types.BOOLEAN).param("id", id).update();
+    }
+
+    /** Fester Zuschlag, er bleibt auch bei einer Eskalation erhalten. */
+    void addBonus(long id, long bonus) {
+        db.sql("UPDATE missions SET bonus_credits = bonus_credits + :bonus, credits = credits + :bonus WHERE id = :id")
+                .param("bonus", bonus).param("id", id).update();
+    }
+
+    void setPreviousKeyword(long id, String keyword) {
+        db.sql("UPDATE missions SET previous_keyword = :keyword WHERE id = :id").param("keyword", keyword)
+                .param("id", id).update();
+    }
+
+    /** Für die Hilfsfrist zählt nur die erste Ankunft. */
+    void markArrival(long id, Instant at) {
+        db.sql("UPDATE missions SET first_arrival_at = :at WHERE id = :id AND first_arrival_at IS NULL")
+                .param("at", ts(at)).param("id", id).update();
+    }
+
     void delete(long id) {
         db.sql("DELETE FROM missions WHERE id = :id").param("id", id).update();
     }
@@ -236,7 +275,7 @@ class MissionRepository {
                         INSERT INTO mission_vehicles (mission_id, vehicle_id, state, alarmed_at, arrive_at)
                         VALUES (:mission, :vehicle, 'ENROUTE', :alarmed, :arrive)
                         ON CONFLICT (mission_id, vehicle_id) DO UPDATE
-                        SET state = 'ENROUTE', alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
+                        SET state = 'ENROUTE', released_at = NULL, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
                 .param("arrive", ts(arriveAt)).update();
     }
@@ -248,15 +287,17 @@ class MissionRepository {
     }
 
     void setVehicleState(long missionId, long vehicleId, String state) {
-        db.sql("UPDATE mission_vehicles SET state = :state WHERE mission_id = :mission AND vehicle_id = :vehicle")
-                .param("state", state).param("mission", missionId).param("vehicle", vehicleId).update();
+        db.sql("UPDATE mission_vehicles SET state = :state, "
+                        + "released_at = CASE WHEN :state = 'RELEASED' THEN coalesce(released_at, :now) END "
+                        + "WHERE mission_id = :mission AND vehicle_id = :vehicle")
+                .param("now", ts(Sql.now())).param("state", state).param("mission", missionId).param("vehicle", vehicleId).update();
     }
 
     /** Das Fahrzeug verlässt die Einsatzstelle mit einer Person. Seine Aufgabe dort bleibt erfüllt. */
     void markTransported(long missionId, long vehicleId) {
-        db.sql("UPDATE mission_vehicles SET state = 'RELEASED', transported = true "
+        db.sql("UPDATE mission_vehicles SET state = 'RELEASED', released_at = :now, transported = true "
                         + "WHERE mission_id = :mission AND vehicle_id = :vehicle")
-                .param("mission", missionId).param("vehicle", vehicleId).update();
+                .param("now", ts(Sql.now())).param("mission", missionId).param("vehicle", vehicleId).update();
     }
 
     private Mission map(ResultSet rs, int row) throws SQLException {
@@ -267,6 +308,8 @@ class MissionRepository {
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
                 Sql.instant(rs, "work_ends_at"), Sql.instant(rs, "created_at"), rs.getLong("version"),
                 rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class),
-                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"), rs.getString("special"));
+                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"), rs.getString("special"),
+                rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
+                json.read(rs.getString("call_json"), Call.class));
     }
 }

@@ -24,6 +24,9 @@ class RoutingController {
     record MatrixRequest(List<Coordinate> from, Coordinate to) {
     }
 
+    record CoverageRequest(List<CoverageMap.Source> sources, int seconds) {
+    }
+
     private final RouteEngine engine;
 
     RoutingController(RouteEngine engine) {
@@ -39,6 +42,11 @@ class RoutingController {
     @PostMapping("/matrix")
     List<RouteEngine.TravelTime> matrix(@RequestBody MatrixRequest request) {
         return engine.matrix(request.from().stream().map(Coordinate::toPoint).toList(), request.to().toPoint());
+    }
+
+    @PostMapping("/coverage")
+    CoverageMap.Result coverage(@RequestBody CoverageRequest request) {
+        return engine.coverage(request.sources(), request.seconds());
     }
 
     @GetMapping("/snap")

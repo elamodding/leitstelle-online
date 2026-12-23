@@ -62,6 +62,10 @@ public class TextController {
             new Definition("texts.radio.finished", "Funk: Einsatz beendet", null, 150, false),
             new Definition("texts.radio.escalated", "Funk: Lage verschärft", "{lage}", 150, false),
             new Definition("texts.radio.reinforcement", "Funk: Nachforderung", "{kräfte}", 150, false),
+            new Definition("texts.radio.callWrong", "Funk: Lage anders als eingestuft", "{lage}", 150, false),
+            new Definition("texts.call.location", "Notruf: Antwort auf „Wo?“", "{ort}", 200, false),
+            new Definition("texts.call.injured", "Notruf: Zahl der Verletzten", "{anzahl}", 200, false),
+            new Definition("texts.call.nobody", "Notruf: keine Verletzten", null, 200, false),
             new Definition("texts.radio.handedOver", "Funk: Übergabe beendet", null, 150, false),
             new Definition("texts.firstNames", "Vornamen für Personal und Patienten", null, 30, false),
             new Definition("texts.lastNames", "Nachnamen für Personal und Patienten", null, 30, false));

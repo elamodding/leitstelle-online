@@ -179,6 +179,52 @@
       "major": {
         "type": "boolean"
       },
+      "call": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "opening": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "caller": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "what": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "count": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "injuries": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "similar": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          }
+        },
+        "required": [
+          "opening",
+          "caller",
+          "what",
+          "count"
+        ]
+      },
       "weight": {
         "type": "integer",
         "minimum": 1

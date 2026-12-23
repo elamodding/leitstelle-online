@@ -77,7 +77,7 @@ abstract class PersonFixtures extends IntegrationTest {
         long templateId = catalog.missionTemplates().get(0).id();
         var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "ems", requirements, duration,
                 credits, mapper.createObjectNode(), List.of("ADDRESS"), 1, escalations, List.of(), patients,
-                prisoners);
+                prisoners, null);
         return missions.create(client.id, template, SCENE, "Teststraße 1");
     }
 

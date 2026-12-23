@@ -80,17 +80,20 @@ public class SeedLoader implements ApplicationRunner {
         each("mission-templates", n -> db.sql("""
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
                             duration_seconds, credits, unlock_json, location_types_json, weight, season,
-                            escalations_json, reinforcements_json, patients_json, prisoners_json, major)
+                            escalations_json, reinforcements_json, patients_json, prisoners_json, major,
+                            call_json)
                         VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
                             :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb,
-                            :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb, :major)
+                            :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb, :major,
+                            :call::jsonb)
                         ON CONFLICT (key) DO UPDATE SET
                             escalations_json = coalesce(mission_templates.escalations_json,
                                 excluded.escalations_json),
                             reinforcements_json = coalesce(mission_templates.reinforcements_json,
                                 excluded.reinforcements_json),
                             patients_json = coalesce(mission_templates.patients_json, excluded.patients_json),
-                            prisoners_json = coalesce(mission_templates.prisoners_json, excluded.prisoners_json)""")
+                            prisoners_json = coalesce(mission_templates.prisoners_json, excluded.prisoners_json),
+                            call_json = coalesce(mission_templates.call_json, excluded.call_json)""")
                 .param("key", text(n, "key")).param("keyword", text(n, "keyword"))
                 .param("description", text(n, "description")).param("org", text(n, "org"))
                 .param("requirements", n.get("requirements").toString())
@@ -101,7 +104,8 @@ public class SeedLoader implements ApplicationRunner {
                 .param("reinforcements", n.path("reinforcements").isMissingNode() ? "[]"
                         : n.get("reinforcements").toString())
                 .param("patients", object(n, "patients")).param("prisoners", object(n, "prisoners"))
-                .param("major", n.path("major").asBoolean()).update());
+                .param("major", n.path("major").asBoolean())
+                .param("call", n.has("call") ? n.get("call").toString() : "null").update());
         each("callsigns", n -> db.sql("INSERT INTO callsign_schemes VALUES (:key, :name, :patterns::jsonb) "
                         + "ON CONFLICT DO NOTHING")
                 .param("key", text(n, "key")).param("name", text(n, "name"))

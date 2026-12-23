@@ -54,11 +54,12 @@ public class Deployments {
      * @param bonus      Sonderbelohnung in Credits je Einsatz
      * @param special    Kennzeichnung ADMIN oder EVENT, TEST für Testeinsätze ohne Vergütung
      * @param notice     Text des Banners mit Ton, leer für keinen
+     * @param asCall     als Notruf, den der Empfänger erst abfragen muss. Nur mit einer Vorlage, die ein Meldebild hat
      * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
      */
     public record Request(Audience audience, Long audienceId, List<LatLon> region, Place place, LatLon point,
                           List<LatLon> area, String template, JsonNode custom, int count, long bonus, String special,
-                          String notice, boolean activeOnly, Instant at) {
+                          String notice, boolean asCall, boolean activeOnly, Instant at) {
     }
 
     /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
@@ -106,7 +107,12 @@ public class Deployments {
 
     /** Prüft die Angaben. Fragt den Routing-Dienst und gehört deshalb vor die Transaktion. */
     public void check(Request r) {
-        template(r);
+        if (template(r).call() == null && r.asCall) {
+            throw ApiException.badRequest("Als Notruf gehen nur Vorlagen mit einem Meldebild.");
+        }
+        if (r.asCall && r.audience == Audience.ALLIANCE) {
+            throw ApiException.badRequest("Ein Verbundseinsatz kann nicht als Notruf eingehen.");
+        }
         if (r.audience == Audience.ALLIANCE && r.place == Place.STATION) {
             throw ApiException.badRequest("Ein Verbundseinsatz braucht einen Ort oder ein Gebiet auf der Karte.");
         }
@@ -303,7 +309,8 @@ public class Deployments {
             }
             long missionId;
             if (item.allianceId == null) {
-                missionId = service.create(item.userId, template, location.position(), location.address());
+                missionId = service.create(item.userId, template, location.position(), location.address(),
+                        r.asCall ? EmergencyCalls.options(template, catalog.missionTemplates()) : List.of());
             } else {
                 memberships.lockAlliance(item.allianceId);
                 Long leader = db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id AND rank = 'LEADER'")

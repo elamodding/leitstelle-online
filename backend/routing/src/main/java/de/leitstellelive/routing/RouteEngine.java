@@ -95,6 +95,11 @@ class RouteEngine {
                 snap.getQueryDistance()));
     }
 
+    /** Bereiche, die von mindestens einem Standort in der Zeit erreichbar sind. */
+    CoverageMap.Result coverage(List<CoverageMap.Source> sources, int seconds) {
+        return new CoverageMap(hopper, roadFilter).calculate(sources, seconds);
+    }
+
     String dataDate() {
         return hopper.getProperties().get("datareader.data.date");
     }

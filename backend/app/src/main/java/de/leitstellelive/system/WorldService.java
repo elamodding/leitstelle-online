@@ -71,8 +71,11 @@ public class WorldService {
         limits.put("vehicleFactor", prices.vehicleFactor());
         limits.put("freeStations", settings.getLong("game.freeStations"));
         limits.put("maxSpeed", settings.getLong("game.maxSpeed"));
+        limits.put("responseMinutes", settings.getLong("stats.responseMinutes"));
+        limits.put("callBonus", settings.getDouble("calls.bonus"));
         Map<String, Boolean> features = new TreeMap<>();
-        for (String key : List.of("chat", "allianceBuildings", "majorMissions", "tickets", "premium")) {
+        for (String key : List.of("chat", "allianceBuildings", "majorMissions", "tickets", "premium",
+                "emergencyCalls")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         return new World(limits, features, settings.getStrings("texts.reports"),

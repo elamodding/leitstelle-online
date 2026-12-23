@@ -7,12 +7,12 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.leitstellelive.content.Catalog;
-import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.Catalog.Reinforcement;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.routing.LatLon;
@@ -82,6 +82,10 @@ abstract class IntegrationTest {
             redis.delete(keys);
         }
         settings.set("system.maintenance", false);
+        // Unabhängig von der Uhrzeit, und Einsätze entstehen nur dann als Notruf, wenn ein Test das will.
+        settings.set("night.from", 0);
+        settings.set("night.to", 0);
+        settings.set("calls.share", 0);
         // Rufen Hintergrundaufträge den Mock gleichzeitig auf, kann Mockito eine Vorgabe verlieren.
         do {
             prepareRouting();
@@ -215,7 +219,7 @@ abstract class IntegrationTest {
         long templateId = catalog.missionTemplates().get(0).id();
         var template = new MissionTemplate(templateId, "test", "Testeinsatz", "Test", "fire", requirements,
                 durationSeconds, credits, mapper.createObjectNode(), List.of("ADDRESS"), 1, escalations,
-                reinforcements, PersonGroup.NONE, PersonGroup.NONE);
+                reinforcements, PersonGroup.NONE, PersonGroup.NONE, null);
         return missions.create(client.id, template, SCENE, "Teststraße 1");
     }
 

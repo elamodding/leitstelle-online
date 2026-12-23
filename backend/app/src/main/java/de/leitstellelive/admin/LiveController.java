@@ -16,11 +16,11 @@ import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.ContentService;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.missions.Deployments;
 import de.leitstellelive.missions.Deployments.Audience;
 import de.leitstellelive.missions.Deployments.Place;
-import de.leitstellelive.missions.MissionControl;
+import de.leitstellelive.missions.Deployments;
 import de.leitstellelive.missions.MissionControl.NewPersons;
+import de.leitstellelive.missions.MissionControl;
 import de.leitstellelive.missions.MissionDevelopment;
 import de.leitstellelive.missions.PersonRepository.Kind;
 import de.leitstellelive.realtime.AdminLive;
@@ -73,7 +73,7 @@ public class LiveController {
                          @Pattern(regexp = "ADMIN|EVENT", message = "Unbekannte Kennzeichnung.") String special,
                          @Size(max = 200, message = "Der Hinweis darf höchstens 200 Zeichen haben.")
                          @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String notice,
-                         boolean activeOnly, Instant at) {
+                         boolean asCall, boolean activeOnly, Instant at) {
     }
 
     record RequirementsRequest(@NotNull(message = "Die Anforderungen fehlen.") ArrayNode requirements) {
@@ -97,7 +97,7 @@ public class LiveController {
     record Targets(List<Named> players, List<Named> alliances) {
     }
 
-    record TemplateRef(String key, String keyword, String org, boolean major, long credits) {
+    record TemplateRef(String key, String keyword, String org, boolean major, long credits, boolean call) {
     }
 
     /** Alles, was die Formulare zur Auswahl anbieten. */
@@ -145,7 +145,7 @@ public class LiveController {
     }
 
     private static TemplateRef reference(Catalog.MissionTemplate t, boolean major) {
-        return new TemplateRef(t.key(), t.keyword(), t.org(), major, t.credits());
+        return new TemplateRef(t.key(), t.keyword(), t.org(), major, t.credits(), t.call() != null);
     }
 
     /** Spieler und Verbünde für Auswahlfelder. */
@@ -180,7 +180,7 @@ public class LiveController {
             content.checkMission(custom);
         }
         var request = new Deployments.Request(body.audience, body.audienceId, body.region, body.place, body.point,
-                body.area, body.template, custom, body.count, body.bonus, body.special, body.notice, body.activeOnly,
+                body.area, body.template, custom, body.count, body.bonus, body.special, body.notice, body.asCall, body.activeOnly,
                 body.at);
         deployments.check(request);
         return tx.execute(status -> {

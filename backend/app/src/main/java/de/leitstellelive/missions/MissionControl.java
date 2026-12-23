@@ -18,8 +18,8 @@ import de.leitstellelive.missions.PersonRepository.Person;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.staff.PersonnelService;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Instant;
 import java.util.HashSet;
@@ -52,6 +52,7 @@ public class MissionControl {
     private final MissionRepository missions;
     private final PersonRepository persons;
     private final PersonCare care;
+    private final EmergencyCalls calls;
     private final VehicleRepository vehicles;
     private final VehicleService vehicleService;
     private final BuildingService buildings;
@@ -63,7 +64,7 @@ public class MissionControl {
     private final Json json;
     private final ApplicationEventPublisher events;
 
-    MissionControl(MissionService service, MissionRepository missions, PersonRepository persons, PersonCare care,
+    MissionControl(MissionService service, MissionRepository missions, PersonRepository persons, PersonCare care, EmergencyCalls calls,
                    VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings,
                    PersonnelService personnel, Memberships memberships, RadioService radio, GameSettings settings,
                    Catalog catalog, Json json, ApplicationEventPublisher events) {
@@ -71,6 +72,7 @@ public class MissionControl {
         this.missions = missions;
         this.persons = persons;
         this.care = care;
+        this.calls = calls;
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.buildings = buildings;
@@ -86,19 +88,20 @@ public class MissionControl {
     @Transactional(readOnly = true)
     public Detail detail(long missionId) {
         Mission mission = missions.find(missionId).orElseThrow(MissionControl::missing);
-        return new Detail(service.view(missionId).orElseThrow(MissionControl::missing), mission.requirements(),
+        return new Detail(service.fullView(missionId).orElseThrow(MissionControl::missing), mission.requirements(),
                 mission.escalatesTo(), vehicles.ofMission(missionId));
     }
 
     @Transactional
     public void setRequirements(long missionId, JsonNode requirements) {
-        lock(missionId);
+        Mission mission = lock(missionId);
         for (JsonNode r : requirements) {
             if ("vehicle".equals(r.path("type").asText())
                     && catalog.roles().stream().noneMatch(x -> x.key().equals(r.path("role").asText()))) {
                 throw ApiException.badRequest("Unbekannte Fahrzeugfunktion: " + r.path("role").asText());
             }
         }
+        calls.reveal(mission, Sql.now());
         missions.setRequirements(missionId, json.write(requirements));
         changed(missionId, "Die Leitstelle meldet geänderte Anforderungen.");
     }
@@ -115,6 +118,7 @@ public class MissionControl {
             throw ApiException.conflict(patients ? "Der Empfänger hat kein Krankenhaus für den Transport."
                     : "Der Empfänger hat keine Zellen.");
         }
+        calls.reveal(mission, Sql.now());
         for (int i = 0; i < add.count(); i++) {
             persons.insert(mission.userId(), missionId, add.kind(), settings.randomName(),
                     patients ? add.department() : null, patients && add.needsDoctor(), transport,

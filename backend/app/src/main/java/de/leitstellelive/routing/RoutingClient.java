@@ -3,12 +3,14 @@ package de.leitstellelive.routing;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.Json;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,9 +37,23 @@ public class RoutingClient {
     public record SnappedPoint(double lat, double lon, String street, double distance) {
     }
 
+    /** @param factor Tempo der Fahrzeuge an diesem Standort im Vergleich zur berechneten Fahrzeit */
+    public record Source(double lat, double lon, double factor) {
+    }
+
+    /**
+     * Erreichbare Straßen als Raster aus Zellen der Web-Mercator-Karte.
+     *
+     * @param zoom  die Weltkarte ist {@code 2^zoom} Zellen breit
+     * @param cells je Zelle drei Werte hintereinander: x, y und kürzeste Fahrzeit in Sekunden
+     */
+    public record Coverage(int zoom, int[] cells) {
+    }
+
     private static final Logger log = LoggerFactory.getLogger(RoutingClient.class);
     /** Kurz, weil Einsatzorte fast immer einmalig sind und jede Route mehrere Kilobyte belegt. */
     private static final Duration CACHE_TTL = Duration.ofHours(1);
+    private static final Duration COVERAGE_TTL = Duration.ofMinutes(10);
 
     private final RestClient http;
     private final StringRedisTemplate redis;
@@ -63,7 +79,7 @@ public class RoutingClient {
         Optional<Route> route = call(() -> http.get()
                 .uri("/route?fromLat={a}&fromLon={b}&toLat={c}&toLon={d}", from.lat(), from.lon(), to.lat(), to.lon())
                 .retrieve().body(Route.class));
-        route.ifPresent(r -> cachePut(key, json.write(r)));
+        route.ifPresent(r -> cachePut(key, json.write(r), CACHE_TTL));
         return route;
     }
 
@@ -75,6 +91,24 @@ public class RoutingClient {
         return call(() -> http.post().uri("/matrix").contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("from", from, "to", to)).retrieve().body(TravelTime[].class))
                 .map(Arrays::asList).orElseThrow(RoutingClient::unavailable);
+    }
+
+    /** Bereiche, die von mindestens einem Standort in der Zeit erreichbar sind. */
+    public Coverage coverage(List<Source> sources, int seconds) {
+        if (sources.isEmpty()) {
+            return new Coverage(0, new int[0]);
+        }
+        Map<String, Object> request = Map.of("sources", sources, "seconds", seconds);
+        String key = "leitstelle:coverage:" + UUID.nameUUIDFromBytes(json.write(sources)
+                .getBytes(StandardCharsets.UTF_8)) + ":" + seconds;
+        String cached = cacheGet(key);
+        if (cached != null) {
+            return json.read(cached, Coverage.class);
+        }
+        Coverage coverage = call(() -> http.post().uri("/coverage").contentType(MediaType.APPLICATION_JSON)
+                .body(request).retrieve().body(Coverage.class)).orElseThrow(RoutingClient::unavailable);
+        cachePut(key, json.write(coverage), COVERAGE_TTL);
+        return coverage;
     }
 
     public Optional<SnappedPoint> snap(LatLon point) {
@@ -115,9 +149,9 @@ public class RoutingClient {
         }
     }
 
-    private void cachePut(String key, String value) {
+    private void cachePut(String key, String value, Duration ttl) {
         try {
-            redis.opsForValue().set(key, value, CACHE_TTL);
+            redis.opsForValue().set(key, value, ttl);
         } catch (DataAccessException e) {
             log.warn("Routen-Cache nicht schreibbar: {}", e.getMessage());
         }
