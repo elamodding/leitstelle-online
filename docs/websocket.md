@@ -16,7 +16,7 @@
 
 | Ziel | Inhalt |
 |---|---|
-| `/user/queue/state` | eigene Änderungen |
+| `/user/queue/state` | eigene Änderungen und die des Verbunds |
 | `/topic/global` | Meldungen an alle (derzeit nur `maintenance`) |
 
 ## Umschlag
@@ -34,7 +34,9 @@ dann aktuellen Datensatz.
 |---|---|---|
 | `mission.created` | persönlich | Einsatz (wie im Snapshot) |
 | `mission.updated` | persönlich | Einsatz |
-| `mission.finished` | persönlich | `{ "id": 21, "success": true, "credits": 800 }`; `success: false` = ohne Bearbeitung abgelaufen |
+| `mission.shared` | persönlich | Einsatz, der gerade für den Verbund freigegeben wurde |
+| `mission.withdrawn` | persönlich | `{ "id": 21 }`; der Besitzer hat den Verbund verlassen |
+| `mission.finished` | persönlich | `{ "id": 21, "success": true, "credits": 800 }`; `credits` ist der eigene Anteil vor der Verbundsabgabe (ohne Beteiligung 0), `success: false` = abgelaufen oder abgebrochen |
 | `vehicle.status` | persönlich | Fahrzeug ohne Route |
 | `vehicle.route` | persönlich | Fahrzeug mit `route`, `departAt`, `arriveAt` |
 | `building.updated` | persönlich | Gebäude (nach Neubau, Erweiterung, Fahrzeugkauf und Verlegung, bei Änderungen an Personal, Besatzung, Dienst oder Lehrgängen und wenn Betten oder Zellen belegt oder frei werden) |
@@ -42,6 +44,13 @@ dann aktuellen Datensatz.
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
+| `alliance.vehicle` | persönlich | Fahrzeug eines anderen Mitglieds in einem Einsatz des Verbunds, mit oder ohne Route |
+| `alliance.updated` | persönlich | eigener Verbund (wie `GET /api/v1/alliance`, je Mitglied mit seinen Rechten) |
+| `alliance.treasury` | persönlich | `{ "version": 9, "treasury": 12240 }` |
+| `alliance.membership` | persönlich | `{}`; man ist beigetreten oder gehört keinem Verbund mehr an, Snapshot neu laden |
+| `alliance.requests` | persönlich | eigene Bewerbungen und Einladungen |
+| `alliance.radio` | persönlich | Funkmeldung eines anderen Mitglieds, nur bei eingeschaltetem Verbundsfunk |
+| `chat.message` | persönlich | Chatnachricht; `deleted: true` mit leerem `text`, wenn sie gelöscht wurde |
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 
@@ -62,12 +71,27 @@ eines Fahrzeugs, kommt zusätzlich `vehicle.status`.
 Die Objekte sind in [api.md](api.md) beschrieben. `vehicle.status` und `vehicle.route` sind gleich aufgebaut.
 Bei `maintenance` bleibt die Verbindung bestehen; die REST-API antwortet Spielern dann mit 503.
 
+## Verbundsereignisse
+
+Ereignisse eines Verbunds gehen einzeln an jedes Mitglied über `/user/queue/state`, ein gemeinsames Topic gibt
+es nicht.
+
+- `mission.created`, `mission.updated` und `mission.finished` freigegebener Einsätze und Großlagen erhalten alle
+  Mitglieder, `mission.finished` außerdem jeder, der einen Anteil bekommt.
+- `building.updated` für Verbundsgebäude erhalten alle Mitglieder.
+- `chat.message` erhalten alle Mitglieder, beim Flüstern nur die beiden Beteiligten.
+- `alliance.radio` überträgt alle Funkmeldungen der anderen, nicht nur die zu gemeinsamen Einsätzen.
+- Für ein Fahrzeug, das einen Einsatz verlässt, kommt kein `alliance.vehicle`. Maßgeblich ist `vehicleIds` des
+  Einsatzes: Der Client zeigt fremde Fahrzeuge nur, solange sie dort stehen. Nach `mission.shared` werden die
+  schon zugeordneten Fahrzeuge nachgeliefert.
+
 ## Versionsregel
 
-Einsätze und Fahrzeuge tragen `version`. Der Client übernimmt einen Datensatz nur, wenn seine Version nicht
+Einsätze, Fahrzeuge (auch fremde) und der Verbund tragen `version`. Der Client übernimmt einen Datensatz nur, wenn seine Version nicht
 kleiner als die vorhandene ist. Nach `mission.finished` werden weitere Meldungen zu diesem Einsatz ignoriert.
 Funkmeldungen werden anhand der `id` nur einmal eingetragen und bei `handled: true` entfernt. Offene
-Sprechwünsche bleiben auch über die Grenze von 50 Meldungen hinaus stehen. Gebäude, AAO-Vorlagen, Profil und Credits haben keine
+Sprechwünsche bleiben auch über die Grenze von 50 Meldungen hinaus stehen. Der Client behält höchstens 200 Chatnachrichten.
+Gebäude, AAO-Vorlagen, Profil und Credits haben keine
 Version; die zuletzt empfangene Nachricht gilt.
 
 ## Reconnect-Ablauf

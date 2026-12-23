@@ -28,9 +28,9 @@ Im Wartungsmodus zusätzlich `"maintenance": true`.
 |---|---|
 | 400 | ungültige Eingabe |
 | 401 | nicht angemeldet oder falsche Zugangsdaten |
-| 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen |
+| 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen, Recht im Verbund fehlt |
 | 404 | nicht gefunden (auch: gehört einem anderen Spieler) |
-| 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten, Zellen oder Lehrsäle belegt, Einsatz beendet, Sprechwunsch erledigt, Fahrzeug nicht auf der Wache) |
+| 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten, Zellen oder Lehrsäle belegt, Einsatz beendet, Sprechwunsch erledigt, Fahrzeug nicht auf der Wache, kein bzw. schon ein Verbund, Verbundskasse reicht nicht) |
 | 429 | Rate-Limit |
 | 500 | interner Fehler |
 | 503 | Wartung, Routing nicht erreichbar oder vorübergehender Datenbankfehler |
@@ -48,6 +48,9 @@ Statustext als `message`.
 | Login | 30 je 15 Minuten und IP |
 | Login | 8 je 15 Minuten je IP und Anmeldename |
 | Rückmeldungen | 20 je Minute und Spieler |
+| Bewerbungen und Einladungen zusammen | 20 je Minute und Spieler |
+| Chatnachrichten | 20 je Minute und Spieler |
+| Chatmeldungen | 20 je Minute und Spieler |
 
 Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 
@@ -58,7 +61,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.4.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.5.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -68,7 +71,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.4.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.5.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -96,7 +99,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
-  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0 } }
+  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -120,15 +123,16 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0 }
+{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
 |---|---|---|---|
 | `maxDistanceKm` | größte Fahrstrecke angezeigter Fahrzeuge im Einsatzfenster | 1, 5, 10, 20, 40, 50, 100, 200, 300, 400 | 50 |
 | `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
+| `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
 
-Sende immer beide Felder: Fehlende oder unzulässige Zahlen werden durch die Vorgabe ersetzt und so
+Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
 Client; `alarm` prüft sie nicht. Luftfahrzeuge gibt es noch nicht.
 
@@ -154,7 +158,11 @@ Vollständiger Zustand für Start und Wiederverbindung.
   "me": { },
   "buildingTypes": [ ], "vehicleTypes": [ ], "vehicleRoles": [ ], "trainings": [ ], "aao": [ ],
   "buildings": [ ], "vehicles": [ ], "missions": [ ], "radio": [ ],
-  "limits": { "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0 }
+  "limits": { "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0,
+              "foundingCost": 25000, "maxMembers": 50, "ownerShare": 0.5,
+              "majorMinMembers": 2, "maxMajors": 1 },
+  "alliance": { }, "allianceRequests": [ ], "allianceVehicles": [ ], "allianceRadio": [ ],
+  "chat": [ ], "majorTemplates": [ ]
 }
 ```
 
@@ -162,6 +170,18 @@ Vollständiger Zustand für Start und Wiederverbindung.
 Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
 Einsätze. `aao` sind die eigenen [AAO-Vorlagen](#alarm--und-ausrückeordnung-aao). Das Personal ist nicht
 enthalten, siehe [Personal und Lehrgänge](#personal-und-lehrgänge).
+
+Mit einem [Verbund](#verbünde) gilt außerdem: `buildings` enthält auch die Verbundsgebäude, `missions` auch die
+freigegebenen Einsätze und Großlagen des Verbunds. `vehicles` bleiben die eigenen.
+
+| Feld | Inhalt |
+|---|---|
+| `alliance` | der eigene Verbund wie bei `GET /api/v1/alliance`; fehlt ohne Verbund |
+| `allianceRequests` | eigene Bewerbungen und erhaltene Einladungen |
+| `allianceVehicles` | Fahrzeuge anderer Mitglieder, die Einsätzen des Verbunds zugeordnet sind |
+| `allianceRadio` | die neuesten 50 unerledigten Funkmeldungen der anderen Mitglieder; leer bei abgeschaltetem Verbundsfunk |
+| `chat` | die neuesten 100 sichtbaren [Chatnachrichten](#chat), älteste zuerst, ohne gelöschte |
+| `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
 
 Objekte:
 
@@ -171,14 +191,15 @@ Gebäudetyp (`buildingTypes`):
 { "id": 6, "key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0,
   "icon": "hospital",
   "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
-                "staff": [], "classrooms": 0, "seats": 0 },
+                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH" },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0 } ] }
 ```
 
 `capacity` ist die Grundausstattung, `extensions` sind die kaufbaren Erweiterungen. `personnel` ist die
 Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "trainings": ["notarzt"] }]`),
-`classrooms` die Zahl gleichzeitiger Lehrgänge, `seats` die Teilnehmerzahl je Lehrgang.
+`classrooms` die Zahl gleichzeitiger Lehrgänge, `seats` die Teilnehmerzahl je Lehrgang. `owner` sagt, wer das
+Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`.
 
 Fahrzeugtyp (`vehicleTypes`):
 
@@ -216,7 +237,7 @@ Gebäude:
 `extensions` enthält die Schlüssel der gebauten Erweiterungen. `slots`, `beds`, `cells` und `departments`
 rechnen diese ein. `occupied` zählt belegte Betten oder Zellen einschließlich der Transporte, die dorthin
 unterwegs sind. Krankenhäuser und Schulen haben keine Stellplätze (`slots: 0`). `personnel` ist die Zahl der
-Personen, `personnelCapacity` die Höchstzahl. `courses` enthält die laufenden Lehrgänge einer Schule:
+Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceId` und `userId: 0`. `courses` enthält die laufenden Lehrgänge einer Schule:
 `{ "id": 4, "training": "gefahrgut", "participants": 3, "endsAt": "2026-01-10T15:00:00Z" }`.
 
 Fahrzeug:
@@ -248,7 +269,8 @@ Einsatz:
                  "department": "Chirurgie", "needsDoctor": false, "needsTransport": true, "role": "RTW",
                  "state": "TREATING", "treatmentMs": 90000, "remainingMs": 90000,
                  "treatedUntil": "2026-01-10T12:03:00Z", "vehicleId": 14 } ],
-  "reports": [ { "id": 4, "author": "Florian_1", "text": "Feuer aus.", "createdAt": "2026-01-10T12:01:00Z" } ] }
+  "reports": [ { "id": 4, "author": "Florian_1", "text": "Feuer aus.", "createdAt": "2026-01-10T12:01:00Z" } ],
+  "ownerId": 7, "ownerName": "Florian_1", "allianceId": 2, "major": false, "vehicleIds": [14] }
 ```
 
 `requirements` zählt Fahrzeuge vor Ort (Status 4 und 5) und solche, die von diesem Einsatz aus jemanden
@@ -258,6 +280,9 @@ haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser 
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
+- `ownerId`, `ownerName`: Besitzer, bei Großlagen wer sie gestartet hat. `allianceId` ist gesetzt, wenn der
+  Einsatz für den Verbund freigegeben ist oder eine Großlage ist (`major`). `vehicleIds` nennt die zugeordneten
+  Fahrzeuge aller Beteiligten.
 - `persons`: Patienten (`PATIENT`) und Gefangene (`PRISONER`), auch bereits abtransportierte. `role` ist die
   Fahrzeugfunktion, die die Person versorgt und transportiert. `department` und `needsDoctor` betreffen nur
   Patienten. `state`: `WAITING`, `TREATING`, `READY` (an der Einsatzstelle), `TRANSPORT`, `HANDOVER`,
@@ -276,7 +301,7 @@ Funkmeldung:
 
 ```json
 { "id": 5, "vehicleId": 11, "missionId": 21, "status": 3, "text": "Einsatz übernommen",
-  "createdAt": "2026-01-10T12:00:00Z", "handled": false }
+  "createdAt": "2026-01-10T12:00:00Z", "handled": false, "userId": 7, "callsign": "Florian Bremen 1/44-1" }
 ```
 
 Eine Meldung mit `status: 5` und `handled: false` ist ein offener Sprechwunsch (siehe
@@ -299,6 +324,8 @@ Orte, deren Name mit der Eingabe beginnt (mindestens 2 Zeichen, höchstens 8 Tre
 Baut ein Gebäude (`feuerwache`, `rettungswache`, `notarztstandort`, `polizeirevier`,
 `bereitschaftspolizei`, `krankenhaus`, `feuerwehrschule`, `rettungsschule`, `polizeischule`). Es muss in Deutschland liegen und höchstens 300 m von einer
 befahrbaren Straße entfernt sein. `name` höchstens 60 Zeichen, ohne Steuerzeichen. Antwort: Gebäude.
+Gebäude mit `owner: "ALLIANCE"` (`zentralgewahrsam`) lassen sich hier nicht bauen (400), siehe
+[Verbundsgebäude](#verbundsgebäude).
 
 Das Grundpersonal ist im Preis enthalten:
 
@@ -475,8 +502,9 @@ Startet in der Schule `{id}` einen Lehrgang. Antwort: Gebäude (die Schule).
 { "training": "gefahrgut", "ids": [31, 32] }
 ```
 
-Teilnehmer können von verschiedenen eigenen Wachen der Organisation des Lehrgangs kommen. Jeder zahlt
-`cost`. Der Lehrgang dauert `durationMinutes` in Echtzeit, multipliziert mit `trainings.durationFactor`;
+Die Schule ist eine eigene oder eine des Verbunds. Teilnehmer können von verschiedenen eigenen Wachen der
+Organisation des Lehrgangs kommen. Jeder zahlt `cost` aus dem eigenen Guthaben, auch in Verbundsschulen; deren
+Lehrsäle teilen sich alle Mitglieder. Der Lehrgang dauert `durationMinutes` in Echtzeit, multipliziert mit `trainings.durationFactor`;
 die Spielgeschwindigkeit wirkt nicht darauf. Bis zum Ende zählen die Teilnehmer nicht zur Besatzung, danach
 haben sie die Ausbildung.
 
@@ -523,14 +551,15 @@ Einsätze erzeugt nur der Server; es gibt keinen Endpunkt zum Anlegen.
 
 ### POST /api/v1/missions/{id}/alarm
 
-Alarmiert 1 bis 50 eigene Fahrzeuge. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
+Alarmiert 1 bis 50 eigene Fahrzeuge zu einem eigenen Einsatz, einem freigegebenen Einsatz oder einer Großlage
+des Verbunds. Dasselbe Zugriffsrecht gilt für `recall`, `reports` und `travel-times`. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
 
 ```json
 { "vehicleIds": [11, 12], "redirect": false }
 ```
 
 `redirect` ist optional (Vorgabe `false`). Mit `true` sind zusätzlich Fahrzeuge alarmierbar, die bei einem
-anderen eigenen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4, nicht mit Sprechwunsch). Sie verlassen diesen Einsatz sofort;
+anderen Einsatz auf Anfahrt oder vor Ort sind (Status 3 oder 4, nicht mit Sprechwunsch). Sie verlassen diesen Einsatz sofort;
 reichen die verbliebenen Kräfte dort nicht mehr, ruht die Abarbeitung.
 
 Antwort: alarmierte und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
@@ -541,8 +570,10 @@ Antwort: alarmierte und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straße
 
 ### POST /api/v1/missions/{id}/recall
 
-Ruft Fahrzeuge zurück, auf Anfahrt oder vor Ort, auch mit Sprechwunsch; die Person wartet dann wieder.
-Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Einsatz. Antwort 204.
+Ruft eigene Fahrzeuge zurück, auf Anfahrt oder vor Ort, auch mit Sprechwunsch; die Person wartet dann wieder.
+Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Einsatz. Der Besitzer eines freigegebenen
+Einsatzes darf auch fremde Fahrzeuge entlassen, bei Großlagen ruft jeder nur die eigenen zurück. Nicht erlaubte IDs
+werden übergangen. Antwort 204.
 
 ```json
 { "vehicleIds": [11] }
@@ -553,8 +584,11 @@ Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Eins
 Schreibt eine Rückmeldung in den Einsatzverlauf. Antwort 204.
 
 ```json
-{ "text": "Feuer aus." }
+{ "text": "Feuer aus.", "toChat": false }
 ```
+
+`toChat` ist optional. Mit `true` erscheint die Rückmeldung zusätzlich im Verbundschat, mit Stichwort und
+Verweis auf den Einsatz; ohne Verbund 409, und es wird nichts gespeichert.
 
 `text` darf nicht leer sein und höchstens 500 Zeichen haben (sonst 400). Grenze: 20 Rückmeldungen je Minute
 und Spieler (429). Fremde oder unbekannte Einsätze: 404, beendete: 409.
@@ -575,18 +609,20 @@ Ein Fahrzeug mit Status 5 wartet auf ein Ziel für seinen Patienten oder Gefange
 
 ### GET /api/v1/vehicles/{id}/transport
 
-Mögliche Ziele: eigene Gebäude mit Betten (Patient) bzw. Zellen (Gefangener), höchstens 15. Zuerst stehen
+Mögliche Ziele: eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Besitzers, mit Betten (Patient) bzw. Zellen (Gefangener), höchstens 15. Zuerst stehen
 erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden, dann nach Fahrzeit.
 
 ```json
 { "person": { },
   "credits": 300, "creditsUnsuitable": 150,
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
-                      "seconds": 210, "meters": 3400 } ] }
+                      "seconds": 210, "meters": 3400, "owner": "OWN" } ] }
 ```
 
 `person` ist aufgebaut wie in `persons` des Einsatzes. `credits` gilt bei passender, `creditsUnsuitable` bei
-fehlender Fachabteilung; bei Gefangenen sind beide gleich. Ohne Straßenverbindung fehlen `seconds` und
+fehlender Fachabteilung; bei Gefangenen sind beide gleich. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`
+(Verbundsgebäude) oder `MISSION` (Gebäude des Einsatzbesitzers). Die Vergütung erhält, wem das Fahrzeug
+gehört, abzüglich der [Verbundsabgabe](#verbundskasse). Ohne Straßenverbindung fehlen `seconds` und
 `meters`.
 
 ### POST /api/v1/vehicles/{id}/transport
@@ -603,6 +639,160 @@ ist wieder frei (Status 1). Bett oder Zelle wird später wieder frei.
 Fremdes oder unbekanntes Fahrzeug oder Gebäude: 404. Ziel ohne Betten bzw. Zellen: 400. Kein Sprechwunsch
 (mehr), kein Platz frei oder keine Straßenverbindung: 409.
 
+## Verbünde
+
+Unter `/api/v1/alliances` stehen alle Verbünde, unter `/api/v1/alliance` der eigene. Ohne Verbund antworten die
+Aufrufe des eigenen Verbunds mit 409 (`GET /api/v1/alliance`: 404), ohne das nötige Recht mit 403.
+
+| Rang (`rank`) | Rechte (`rights`) |
+|---|---|
+| `LEADER` Leitung, `CO_LEADER` Co-Leitung | alle |
+| `TRAINING` Ausbildung | `SCHOOLS`, `MAJOR` |
+| `FINANCE` Finanzen | `FINANCE`, `SCHOOLS` |
+| `MODERATION` Moderation | `NOTICE`, `MEMBERS`, `CHAT` |
+| `MEMBER` Mitglied | keine |
+
+`PROFILE` (Name, Kürzel, Beschreibung, Regeln), `NOTICE` (Mitteilung), `MEMBERS` (Bewerbungen, Einladungen,
+Entfernen), `RANKS` (Ränge vergeben), `FINANCE` (Abgabe, Gebäude ohne Lehrsäle), `SCHOOLS` (Schulen),
+`MAJOR` (Großlagen), `CHAT` (fremde Nachrichten löschen).
+
+### Suchen, gründen und beitreten
+
+| Aufruf | Wirkung | Antwort |
+|---|---|---|
+| `GET /api/v1/alliances?q=` | höchstens 30 Verbünde, deren Name die Eingabe enthält oder deren Kürzel so beginnt; ohne `q` die größten | `{ id, name, tag, description, members, taxPercent, leader }` |
+| `POST /api/v1/alliances` | Verbund gründen: `{ "name", "tag", "description" }` | eigener Verbund |
+| `POST /api/v1/alliances/{id}/application` | bewerben: `{ "text": "..." }` (höchstens 500 Zeichen, darf leer sein) | eigene Anfragen |
+| `DELETE /api/v1/alliances/{id}/request` | Bewerbung zurückziehen oder Einladung ablehnen | eigene Anfragen |
+| `POST /api/v1/alliances/{id}/join` | Einladung annehmen | eigener Verbund |
+
+Eigene Anfragen: `{ allianceId, name, tag, kind, createdAt }`, `kind` ist `APPLICATION` oder `INVITATION`.
+
+`name` hat 3 bis 40 Zeichen, `tag` 2 bis 6 Buchstaben oder Ziffern, `description` höchstens 1000, `rules`
+höchstens 4000 Zeichen. Name und Kürzel sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig. Die
+Gründung kostet `alliance.foundingCost` (25.000) Credits; die Regel zum ersten Fahrzeug gilt auch hier. Ein
+Spieler hat höchstens 5 offene Bewerbungen, ein Verbund höchstens `alliance.maxMembers` (50) Mitglieder. Mit
+dem Beitritt verfallen alle anderen Bewerbungen und Einladungen. Verstöße: 409.
+
+### GET /api/v1/alliance
+
+```json
+{ "id": 2, "version": 8, "name": "Nordverbund", "tag": "NORD", "description": "...", "rules": "...",
+  "notice": "...", "treasury": 12000, "taxPercent": 5, "createdAt": "2026-01-10T12:00:00Z",
+  "rank": "LEADER", "rights": ["PROFILE", "NOTICE", "MEMBERS", "RANKS", "FINANCE", "SCHOOLS", "MAJOR", "CHAT"],
+  "members": [ { "id": 7, "name": "Florian_1", "rank": "LEADER", "joinedAt": "2026-01-10T12:00:00Z",
+                 "lastSeen": "2026-01-10T12:05:00Z" } ],
+  "requests": [ { "userId": 9, "name": "Anna", "kind": "APPLICATION", "message": "Hallo",
+                  "createdAt": "2026-01-10T12:00:00Z" } ],
+  "majorAvailableAt": "2026-01-10T16:00:00Z" }
+```
+
+`rank` und `rights` gelten für den abrufenden Spieler. `requests` ist ohne das Recht `MEMBERS` leer.
+`majorAvailableAt` fehlt, wenn keine Wartezeit läuft.
+
+### Verwalten
+
+| Aufruf | Recht | Wirkung |
+|---|---|---|
+| `PUT /api/v1/alliance/profile` | `PROFILE` | `{ "name", "tag", "description", "rules" }` |
+| `PUT /api/v1/alliance/notice` | `NOTICE` | `{ "text": "..." }`, höchstens 500 Zeichen |
+| `POST /api/v1/alliance/invitations` | `MEMBERS` | einladen: `{ "name": "Spielername" }` |
+| `POST /api/v1/alliance/requests/{userId}/accept` | `MEMBERS` | Bewerbung annehmen |
+| `DELETE /api/v1/alliance/requests/{userId}` | `MEMBERS` | Bewerbung ablehnen oder Einladung zurückziehen |
+| `PUT /api/v1/alliance/members/{userId}/rank` | `RANKS` | `{ "rank": "FINANCE" }` |
+| `DELETE /api/v1/alliance/members/{userId}` | `MEMBERS`, für die eigene Nummer keines | entfernen bzw. austreten (204) |
+| `DELETE /api/v1/alliance` | nur Leitung | Verbund auflösen (204) |
+
+Die übrigen Aufrufe antworten mit dem eigenen Verbund. Ränge vergeben und Mitglieder entfernen geht nur unterhalb
+des eigenen Rangs (403). Den eigenen Rang kann niemand ändern (400). Vergibt die Leitung `LEADER`, wechselt das
+Amt und sie wird Co-Leitung. Die Leitung kann erst nach der Übergabe austreten (409). Beim Auflösen gehen
+Kasse, Gebäude und Chat verloren; solange Transporte zu Verbundsgebäuden unterwegs sind, geht es nicht (409).
+
+### Verbundskasse
+
+| Aufruf | Wirkung |
+|---|---|
+| `PUT /api/v1/alliance/tax` | Abgabe setzen, `{ "percent": 5 }`, 0 bis 50 (Recht `FINANCE`); Antwort: eigener Verbund |
+| `POST /api/v1/alliance/donations` | spenden, `{ "amount": 1000 }`, 1 bis 1.000.000.000; Antwort: eigener Verbund |
+| `GET /api/v1/alliance/transactions?before={id}` | Kontoauszug für alle Mitglieder, 50 Zeilen, neueste zuerst |
+
+```json
+[ { "id": 31, "member": "Florian_1", "amount": 240, "reason": "Abgabe", "createdAt": "2026-01-10T12:00:00Z" } ]
+```
+
+Die Abgabe wird von jeder Einnahme eines Mitglieds aus Einsätzen, Großlagen und Transporten abgezogen (auf ganze
+Credits abgerundet) und steht im eigenen Kontoauszug als eigene Buchung. In der Verbundskasse gibt es je Mitglied
+und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. `member` fehlt, wenn es das Konto nicht mehr gibt.
+
+### Verbundsgebäude
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/alliance/buildings` | `{ "type", "name", "lat", "lon" }`; Antwort: Gebäude |
+| `POST /api/v1/alliance/buildings/{id}/extensions` | `{ "key" }`; Antwort: Gebäude |
+
+Baubar sind Typen mit `owner` `ALLIANCE` oder `BOTH`: `krankenhaus`, `feuerwehrschule`, `rettungsschule`,
+`polizeischule` und `zentralgewahrsam` (85.000 Credits, 12 Zellen, Erweiterungen `gewahrsamstrakt` und
+`gewahrsamstrakt-2` mit je 10 Zellen). Es zahlt die Verbundskasse. Schulen verlangen `SCHOOLS`, die übrigen
+`FINANCE`. Die Bauplatzregeln sind dieselben wie für eigene Gebäude. Nutzen können die Gebäude alle Mitglieder.
+
+## Gemeinsame Einsätze
+
+### POST /api/v1/missions/{id}/share
+
+Gibt einen eigenen offenen Einsatz für den Verbund frei (204, auch wenn er schon freigegeben ist). Das lässt sich
+nicht zurücknehmen. Ohne Verbund oder bei beendetem Einsatz: 409; fremder Einsatz oder Großlage: 404.
+
+Die Vergütung eines freigegebenen Einsatzes: Der Besitzer behält den Anteil `alliance.ownerShare` (0,5). Der Rest
+wird nach Fahrzeugen auf alle Beteiligten verteilt, den Besitzer eingeschlossen. Es zählen Fahrzeuge, die beim
+Abschluss vor Ort sind oder von dort jemanden abtransportiert haben. In der Reihenfolge der Ankunft zählen nur
+solche, die noch etwas zu den Anforderungen oder zur Versorgung der Personen beitragen; überzählige gehen leer aus.
+Rundungsreste, und ohne zählendes Fahrzeug alles, gehen an den Besitzer.
+
+### Großlagen
+
+`majorTemplates` im Snapshot:
+
+```json
+[ { "key": "gl-vegetationsbrand", "keyword": "Vegetationsgroßbrand", "description": "...", "org": "fire",
+    "credits": 26000, "durationSeconds": 900,
+    "requirements": [ { "category": "Fahrzeuge", "label": "Löschfahrzeuge", "required": 9, "present": 0 } ] } ]
+```
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/alliance/major-missions` | `{ "template": "gl-bahnunfall", "lat": 53.08, "lon": 8.80 }`; Antwort `{ "id": 40 }` (Recht `MAJOR`) |
+| `DELETE /api/v1/alliance/major-missions/{id}` | ohne Vergütung beenden (204, Recht `MAJOR`) |
+
+Die Stelle muss in Deutschland und höchstens 300 m von einer befahrbaren Straße liegen; der Einsatz liegt auf der
+Straße. Unbekannte Vorlage oder ungeeignete Stelle: 400. Weniger als `alliance.majorMinMembers` (2) Mitglieder,
+schon `alliance.maxMajors` (1) offene Großlagen oder seit dem Start der letzten weniger als
+`alliance.majorCooldownMinutes` (240) Minuten: 409. Eine Großlage ohne Fahrzeuge und laufende Abarbeitung läuft
+nach `alliance.majorExpireHours` (24) Stunden ab. Die Vergütung wird ganz nach zählenden Fahrzeugen geteilt;
+Rundungsreste gehen an den Beteiligten mit der kleinsten ID.
+
+## Chat
+
+Der Verbundschat. Neue Nachrichten kommen über den [WebSocket](websocket.md).
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/chat` | `{ "text": "...", "recipientId": 9 }`; mit `recipientId` wird geflüstert (204) |
+| `DELETE /api/v1/chat/{id}` | Nachricht löschen (204) |
+| `POST /api/v1/chat/{id}/report` | Nachricht melden (204) |
+
+```json
+{ "id": 77, "allianceId": 2, "userId": 7, "author": "Florian_1", "recipientId": 9, "recipient": "Anna",
+  "missionId": 21, "text": "...", "createdAt": "2026-01-10T12:00:00Z", "deleted": false }
+```
+
+`text` darf nicht leer sein, höchstens 500 Zeichen, ohne Steuerzeichen. Flüstern an sich selbst oder an Nicht-
+Mitglieder: 404. `missionId` verweist bei Rückmeldungen auf den Einsatz. Eigene Nachrichten darf jeder löschen,
+fremde öffentliche nur mit dem Recht `CHAT` (403); Geflüstertes anderer sieht und löscht die Moderation nicht.
+Nicht sichtbare oder gelöschte Nachrichten: 404. Nachrichten werden nach 30 Tagen entfernt, gemeldete bleiben
+erhalten, auch nach dem Auflösen des Verbunds. Meldungen werden gespeichert; bearbeitet werden sie erst mit der
+Admin-Oberfläche in Phase 6.
+
 ## Interne Schnittstelle (/internal)
 
 Nur für den Befehl `leitstelle-live`. Nginx leitet `/internal` nicht weiter, das Backend lauscht nur auf
@@ -612,7 +802,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.4.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.5.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.

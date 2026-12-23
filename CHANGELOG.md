@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.0
+
+Phase 5: Verbünde. Stand 2026-12-23.
+
+### Für Spieler
+
+- Verbund gründen (25.000 Credits), suchen, bewerben oder einladen; höchstens 50 Mitglieder, jeder Spieler
+  gehört höchstens einem Verbund an
+- Ränge Leitung, Co-Leitung, Ausbildung, Finanzen, Moderation und Mitglied mit eigenen Rechten; Profil, Regeln
+  und Mitteilung der Leitung
+- Verbundskasse mit Spenden, Abgabe von 0 bis 50 % auf Einnahmen aus Einsätzen und Transporten und Kontoauszug
+  für alle Mitglieder
+- Eigene Einsätze für den Verbund freigeben (nicht zurücknehmbar). Alle Mitglieder können Fahrzeuge schicken;
+  der Besitzer behält die Hälfte der Vergütung sicher, der Rest geht nach helfenden Fahrzeugen an alle
+  Beteiligten, überzählige zählen nicht. Er kann auch fremde Fahrzeuge entlassen
+- Sieben Großlagen, die berechtigte Mitglieder an einer selbst gewählten Stelle starten; die Vergütung wird
+  ganz nach Fahrzeugen geteilt
+- Verbundsgebäude aus der Kasse: Krankenhaus, die drei Schulen und neu der Zentralgewahrsam
+- Verbundschat mit Flüstern, Löschen und Melden; Rückmeldungen aus Einsätzen lassen sich dort mitposten
+- Verbundsfunk: Funkmeldungen der anderen Mitglieder mithören (abschaltbar)
+- Wer den Verbund verlässt, nimmt seine Einsätze und Fahrzeuge mit
+- Noch nicht enthalten: Bearbeitung gemeldeter Chatnachrichten (kommt mit der Admin-Oberfläche in Phase 6)
+
+### Für Betreiber
+
+- Die Datenbankmigration V6 läuft automatisch
+- Der Zentralgewahrsam, die Großlagen und die Einstellungen `alliance.*` werden beim Start ergänzt.
+  Krankenhäuser und Schulen erhalten die neue Angabe, dass auch Verbünde sie bauen dürfen
+- Chatnachrichten werden nach 30 Tagen gelöscht, gemeldete nicht
+
 ## 0.4.0
 
 Phase 4: Personal, Lehrgänge und Alarm- und Ausrückeordnung (AAO). Stand 2026-12-23.

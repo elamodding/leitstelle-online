@@ -36,7 +36,9 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `vehicles` | Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
 | `aao` | AAO-Vorlagen |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Freigabe und Großlagen (`SharedMissions`) |
+| `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
+| `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug |
 | `radio` | Funkmeldungen und Sprechwünsche |
 | `jobs` | zeitgesteuerte Ereignisse |
@@ -53,7 +55,8 @@ Der Routing-Dienst liegt getrennt in `backend/routing`.
 `UserRegistered`, `CreditsChanged`, `ProfileChanged`, `SettingsChanged`, `BuildingBuilt`, `BuildingChanged`,
 `CourseFinished`, `AaoChanged`, `VehicleChanged`,
 `VehicleArrived`, `MissionCreated`, `MissionUpdated`, `MissionFinished`, `RadioMessageCreated`,
-`MaintenanceChanged`.
+`MaintenanceChanged`, `AllianceBuildingChanged`, `AllianceChanged`, `TreasuryChanged`, `MembershipChanged`,
+`AllianceRequestsChanged`, `AllianceMembersRemoved`, `ChatMessageChanged`, `MissionShared`, `MissionWithdrawn`.
 
 - `@EventListener` läuft sofort, in der Transaktion des Auslösers. Eine Ausnahme im Listener rollt die
   gesamte Aktion zurück.
@@ -204,10 +207,89 @@ fährt über den Job `vehicle.return` dorthin.
 `aao/AaoService` speichert nur die Vorlagen (`aao_presets`). Die Auswahl der Fahrzeuge macht das Einsatzfenster
 aus den Fahrzeiten von `travel-times`; alarmiert wird über den normalen Endpunkt.
 
+## Verbünde
+
+Ein Spieler gehört höchstens einem Verbund an (`alliance_members.user_id` ist Primärschlüssel). Ränge und
+Rechte stehen allein in `alliances/Rank`. `alliances.version` steigt mit jeder Änderung an Verbund, Mitgliedern
+oder Kasse; der Client verwirft damit überholte Ereignisse.
+
+### Gemeinsame Einsätze und Vergütung
+
+`missions.alliance_id` kennzeichnet freigegebene Einsätze, `major` zusätzlich Großlagen. Zugriff haben der
+Besitzer und alle Mitglieder. Die Freigabe lässt sich nicht zurücknehmen; sie endet nur, wenn der Besitzer den
+Verbund verlässt. Für Personen, Eskalationen und Nachforderungen eines freigegebenen Einsatzes zählen weiter die
+Möglichkeiten des Besitzers. Bei Großlagen zählen für Eskalationen und Nachforderungen die Fahrzeuge aller
+Mitglieder; Patiententransporte und Gefangene setzen Betten bzw. Zellen in Verbundsgebäuden voraus. Großlagen
+zählen nicht zur Höchstzahl gleichzeitiger Einsätze und entstehen nie durch den Generator. Damit ein abwesender
+Helfer nichts blockiert, darf der Besitzer eines freigegebenen Einsatzes auch fremde Fahrzeuge entlassen.
+
+`MissionService.shares` teilt die Vergütung beim Abschluss:
+
+- Nicht freigegeben: alles an den Besitzer.
+- Freigegeben: Der Besitzer behält `alliance.ownerShare`; der Rest geht nach der Zahl der helfenden Fahrzeuge an
+  alle Beteiligten, ihn eingeschlossen.
+- Großlage: alles nach der Zahl der helfenden Fahrzeuge.
+
+Als helfend gilt ein Fahrzeug, das vor Ort ist oder von dort jemanden abtransportiert hat und das, in der
+Reihenfolge der Ankunft, noch etwas zu den Anforderungen oder zur Versorgung der Personen beitrug. Sonst lohnte
+es sich, überzählige mitzuschicken. Wer nach einem Abtransport den Verbund verlässt, behält diesen Anteil. Der Rundungsrest geht an den
+Besitzer, bei Großlagen an den Beteiligten mit der kleinsten ID (ohne helfendes Fahrzeug an den Starter).
+`TreasuryService.income` bucht die Anteile und zieht danach je Spieler die Abgabe seines Verbunds ab
+(abgerundet). Das gilt für alle Einnahmen aus Einsätzen und Transporten, auch ohne Freigabe.
+
+### Austritt, Rauswurf und Auflösung
+
+`AllianceService` löscht die Mitgliedschaft und veröffentlicht `AllianceMembersRemoved`; `SharedMissions`
+räumt in derselben Transaktion auf, nachdem es alle betroffenen Einsätze aufsteigend gesperrt hat.
+
+| Fall | Folge |
+|---|---|
+| eigener Einsatz des Ausscheidenden | Freigabe entfällt (`mission.withdrawn`), Fahrzeuge anderer rücken ein |
+| Einsatz eines anderen oder Großlage | Fahrzeuge des Ausscheidenden rücken ein; die Großlage bleibt, auch wenn er sie gestartet hat |
+| Person wartet auf Transport, dem Besitzer fehlen nun Betten bzw. Zellen | sie wird vor Ort entlassen |
+| Auflösung | Großlagen werden ohne Vergütung abgebrochen, freigegebene Einsätze gehen an ihre Besitzer zurück |
+
+Laufende Transportfahrten gehen weiter. Bei einer Auflösung werden Kasse, Chat (bis auf gemeldete Nachrichten)
+und Verbundsgebäude gelöscht;
+solange Transporte dorthin unterwegs sind, wird sie abgelehnt. Lehrgänge in Verbundsschulen laufen weiter
+(`courses.building_id` wird leer).
+
+### Verbundsgebäude
+
+`buildings` gehört entweder einem Spieler (`user_id`) oder einem Verbund (`alliance_id`), nie beiden. `owner` in
+der Ausstattung (`capacity`) des Gebäudetyps legt fest, wer es bauen darf (`PLAYER`, `ALLIANCE`, `BOTH`).
+Verbundsgebäude haben weder Stellplätze noch Personal. Alle Mitglieder nutzen ihre Betten, Zellen und
+Lehrsäle; sie zählen auch beim Freischalten von Einsatzvorlagen. Die Regel zum ersten Grundfahrzeug betrachtet
+nur eigene Gebäude.
+
+### Ereignisse und Chat
+
+`realtime/LiveUpdates` schickt Verbundsereignisse einzeln an jedes Mitglied über `/user/queue/state`, siehe
+[websocket.md](websocket.md).
+
+`chat/ChatService` hält Nachrichten 30 Tage, ein stündlicher Lauf entfernt ältere. Gemeldete Nachrichten
+bleiben, auch wenn der Verbund aufgelöst wird (`alliance_id` ist dann leer). Löschen setzt nur `deleted_by`, der Text
+wird danach nicht mehr ausgeliefert. Geflüstertes sehen nur die beiden Beteiligten, auch die Moderation nicht.
+Die Bearbeitung von Meldungen (`chat_reports`) kommt mit der Admin-Oberfläche in Phase 6.
+
 ## Sperren und Gleichzeitigkeit
 
-- Reihenfolge der Sperren: **erst Einsatz, dann Gebäude, dann Fahrzeug**. `MissionRepository.lock` und
-  `BuildingService.lock` sperren die jeweilige Zeile (`SELECT ... FOR UPDATE`).
+Reihenfolge der Sperren:
+
+1. Beratungssperre je Verbund (`Memberships.lockAlliance`, `pg_advisory_xact_lock`): ordnet Beitritt, Ränge,
+   Austritt, Auflösung und den Start von Großlagen nacheinander
+2. Mitgliedszeile (`Memberships.hold`, `FOR SHARE`): Wer gerade austritt oder entfernt wird, wartet, bis die
+   laufende Aktion fertig ist, und räumt danach auf
+3. Einsätze, aufsteigend nach ID (`MissionRepository.lock`)
+4. Gebäude (`BuildingService.lock`)
+5. Fahrzeuge
+6. Generator-Auftrag des Spielers (Job `mission.generate`)
+7. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
+8. Verbundszeile mit der Kasse, ganz zuletzt
+
+Für Schritt 1 dient eine eigene Sperre statt der Verbundszeile, weil die Kasse diese Zeile erst am Ende eines
+Einsatzes braucht. Nicht jeder Weg braucht alle Stufen.
+
 - Umleitungen (`alarm` mit `redirect`) betreffen mehrere Einsätze: Zuerst werden Ziel- und Herkunftseinsätze
   aufsteigend nach ID gesperrt, danach werden die Fahrzeuge geschrieben. So blockieren sich gegenläufige
   Umleitungen nicht.
@@ -282,10 +364,12 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners` |
 | `settings.json` | Spieleinstellungen |
 
+Vorlagen mit `major: true` sind Großlagen (bis 20 Patienten bzw. Gefangene statt 10).
+
 `unlock.vehicles` zählt nur die eigenen Fahrzeuge der Organisation, zu der die Vorlage gehört (`org`).
 Gebäude ohne Stellplätze erhöhen die Zahl gleichzeitiger Einsätze nicht und ziehen keine Einsätze an.
 
-Spieleinstellungen für Personen, Transport und Personal:
+Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 
 | Schlüssel | Vorgabe | Bedeutung |
 |---|---|---|
@@ -298,6 +382,13 @@ Spieleinstellungen für Personen, Transport und Personal:
 | `economy.hireCost` | 300 | Credits je eingestellter Person |
 | `trainings.durationFactor` | 1.0 | Faktor auf die Dauer der Lehrgänge |
 | `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Patienten, Gefangenen und des Personals |
+| `alliance.foundingCost` | 25000 | Kosten der Gründung |
+| `alliance.maxMembers` | 50 | Höchstzahl der Mitglieder |
+| `alliance.ownerShare` | 0.5 | fester Anteil des Besitzers an freigegebenen Einsätzen |
+| `alliance.maxMajors` | 1 | gleichzeitige Großlagen je Verbund |
+| `alliance.majorMinMembers` | 2 | Mindestzahl Mitglieder für eine Großlage |
+| `alliance.majorCooldownMinutes` | 240 | Abstand zwischen zwei Großlagen |
+| `alliance.majorExpireHours` | 24 | Ablauf einer unbearbeiteten Großlage |
 
 Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 
@@ -315,6 +406,7 @@ erzeugt. Neue Tabellen und Spalten kommen als weitere Migration unter `db/migrat
 
 | Abweichung | Begründung |
 |---|---|
+| Verbundsereignisse gehen einzeln an jedes Mitglied über `/user/queue/state` statt über ein gemeinsames Topic | Entfernte Mitglieder bekommen sofort nichts mehr, und die Reihenfolge zu den eigenen Ereignissen bleibt erhalten. |
 | Jobs liegen in PostgreSQL statt in Redis | Zustandsänderung und Folge-Job werden in einer Transaktion gespeichert. |
 | Routing läuft als eigener Dienst | Ein Neustart des Spiels lädt den Graphen nicht neu. |
 | Einsätze tragen eine Kopie der Vorlagenwerte | Änderungen an Vorlagen wirken nicht auf laufende Einsätze; freie Einsätze brauchen später keine Vorlage. |
