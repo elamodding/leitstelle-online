@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { formatNumber } from '@/lib/format'
-import type { BuildingType } from '@/lib/types'
+import { ORG_NAMES } from '@/lib/orgs'
+import type { BuildingType, Org } from '@/lib/types'
 import OrgIcon from './OrgIcon.vue'
 
 const game = useGame()
@@ -10,9 +11,13 @@ const open = ref(false)
 const root = useTemplateRef<HTMLDivElement>('root')
 
 const groups = computed(() => [
-  { title: '', alliance: false, types: game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'ALLIANCE') },
+  ...(Object.keys(ORG_NAMES) as Org[]).map((org) => (
+    { title: ORG_NAMES[org], alliance: false, types: game.buildingTypes.filter((t) => t.active && t.org === org && t.capacity.owner !== 'ALLIANCE') })),
   { title: 'Für den Verbund', alliance: true, types: game.has('allianceBuildings') ? game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)) : [] },
 ].filter((g) => g.types.length))
+
+const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianceId).length)
+const locked = (type: BuildingType, alliance: boolean) => !alliance && own.value < type.capacity.minBuildings
 
 function choose(type: BuildingType, alliance: boolean) {
   open.value = false
@@ -30,12 +35,12 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
     <button class="btn btn-small btn-primary" :aria-expanded="open" @click="open = !open">Neues Gebäude bauen</button>
     <ul v-if="open">
       <template v-for="group in groups" :key="group.title">
-        <li v-if="group.title" class="group">{{ group.title }}</li>
+        <li class="group">{{ group.title }}</li>
         <li v-for="type in group.types" :key="type.id">
-          <button :class="`org-${type.org}`" @click="choose(type, group.alliance)">
+          <button :class="`org-${type.org}`" :disabled="locked(type, group.alliance)" @click="choose(type, group.alliance)">
             <OrgIcon :org="type.org" :size="16" />
             <span>{{ type.name }}</span>
-            <span class="muted">{{ formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
+            <span class="muted">{{ locked(type, group.alliance) ? `ab ${type.capacity.minBuildings} Gebäuden` : formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
           </button>
         </li>
       </template>
@@ -45,8 +50,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <style scoped>
 .build { position: relative; }
-ul { position: absolute; max-height: 60vh; overflow: auto; z-index: 20; top: 100%; right: 0; width: 250px; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
-.group { margin-top: 4px; padding: 6px 8px 2px; border-top: 1px solid var(--line); font-weight: 600; }
+ul { position: absolute; max-height: 60vh; overflow: auto; z-index: 20; top: 100%; right: 0; width: min(290px, 92vw); margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+.group { padding: 6px 8px 2px; font-weight: 600; }
+.group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line); }
 li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: 3px; text-align: left; }
 li button:hover { background: var(--surface-1); }
 .muted { margin-left: auto; font-variant-numeric: tabular-nums; }

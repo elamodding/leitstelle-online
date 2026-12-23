@@ -18,7 +18,10 @@
           "fire",
           "ems",
           "police",
-          "thw"
+          "thw",
+          "water",
+          "mountain",
+          "sea"
         ]
       },
       "durationMinutes": {

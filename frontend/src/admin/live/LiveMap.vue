@@ -21,7 +21,8 @@ const props = defineProps<{
 const emit = defineEmits<{ mission: [id: number]; vehicle: [id: number]; click: [position: Position] }>()
 
 /** Die Karte zeichnet Fahrzeuge auf eine Leinwand, dort gelten keine CSS-Variablen. */
-const ORG_COLOR: Record<Org, string> = { fire: '#c92a2a', ems: '#d9480f', police: '#1b7a3d', thw: '#1864ab' }
+const ORG_COLOR: Record<Org, string> = { fire: '#c92a2a', ems: '#d9480f', police: '#1b7a3d', thw: '#1864ab',
+  water: '#0b7285', mountain: '#7f5539', sea: '#1b3a6b' }
 const FRAME_MS = 200
 
 const admin = useAdmin()

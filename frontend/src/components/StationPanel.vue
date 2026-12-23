@@ -18,6 +18,9 @@ const TABS: { key: Filter; label: string }[] = [
   { key: 'ems', label: 'Rettung' },
   { key: 'police', label: 'Polizei' },
   { key: 'thw', label: 'Katastrophenschutz' },
+  { key: 'water', label: 'Wasserrettung' },
+  { key: 'mountain', label: 'Bergrettung' },
+  { key: 'sea', label: 'Seenotrettung' },
   { key: 'school', label: 'Schulen' },
   { key: 'alliance', label: 'Verbund' },
 ]

@@ -134,7 +134,7 @@ export interface MissionContent {
   durationSeconds: number
   credits: number
   unlock?: { buildings?: Record<string, number>; vehicles?: number }
-  locationTypes?: ('ADDRESS' | 'ROAD')[]
+  locationTypes?: ('ADDRESS' | 'ROAD' | 'WATER' | 'MOUNTAIN' | 'COAST')[]
   weight?: number
   season?: string
   major?: boolean
@@ -485,7 +485,7 @@ export interface TextList {
 export interface CallsignScheme {
   key: string
   name: string
-  patterns: Record<Org, string>
+  patterns: Record<Org | 'seg' | 'air' | 'police-air', string>
 }
 
 export interface Icon {

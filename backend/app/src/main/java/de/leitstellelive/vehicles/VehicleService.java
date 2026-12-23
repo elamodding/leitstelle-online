@@ -5,7 +5,6 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
@@ -16,7 +15,6 @@ import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
-import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
@@ -50,15 +48,14 @@ public class VehicleService implements JobHandler {
     private final PersonnelService personnel;
     private final Prices prices;
     private final CallsignService callsigns;
-    private final RoutingClient routing;
-    private final DayNight dayNight;
+    private final Journeys journeys;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                           EconomyService economy, PersonnelService personnel, Prices prices,
-                          CallsignService callsigns, RoutingClient routing, DayNight dayNight, JobService jobs,
+                          CallsignService callsigns, Journeys journeys, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -68,8 +65,7 @@ public class VehicleService implements JobHandler {
         this.personnel = personnel;
         this.prices = prices;
         this.callsigns = callsigns;
-        this.routing = routing;
-        this.dayNight = dayNight;
+        this.journeys = journeys;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -161,7 +157,7 @@ public class VehicleService implements JobHandler {
                         rs.getString(2), rs.getString(3), Sql.instant(rs, "alarmed_at"), rs.getString(5))).list();
     }
 
-    /** Verlegt ein Fahrzeug samt Besatzung auf eine andere eigene Wache. Es fährt über die Straße dorthin. */
+    /** Verlegt ein Fahrzeug samt Besatzung auf eine andere eigene Wache. Es fährt oder fliegt dorthin. */
     @Transactional
     public Vehicle relocate(long userId, long vehicleId, long targetId) {
         Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
@@ -238,19 +234,19 @@ public class VehicleService implements JobHandler {
             return null;
         }
         LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
-        Optional<Route> route = routing.route(new LatLon(vehicle.lat(), vehicle.lon()), home);
+        // Rückfahrt ohne Sonderrechte.
+        Optional<Route> route = journeys.route(catalog.vehicleType(vehicle.typeId()),
+                new LatLon(vehicle.lat(), vehicle.lon()), home, false);
         tx.executeWithoutResult(status -> {
             if (route.isEmpty()) {
                 log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es auf die Wache", vehicleId);
                 vehicles.update(vehicle, 2, null, home, null, null, null);
                 personnel.refresh(vehicleId);
             } else {
-                // Rückfahrt ohne Sonderrechte.
-                Route scaled = route.get().faster(dayNight.speedFactor()
-                        * catalog.vehicleType(vehicle.typeId()).speedFactor());
                 Instant depart = Sql.now();
-                Instant arrive = depart.plusMillis(scaled.timeMs());
-                vehicles.update(vehicle, 1, null, new LatLon(vehicle.lat(), vehicle.lon()), scaled, depart, arrive);
+                Instant arrive = depart.plusMillis(route.get().timeMs());
+                vehicles.update(vehicle, 1, null, new LatLon(vehicle.lat(), vehicle.lon()), route.get(),
+                        depart, arrive);
                 jobs.schedule(ARRIVE_JOB, vehicleId, arrive);
             }
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));

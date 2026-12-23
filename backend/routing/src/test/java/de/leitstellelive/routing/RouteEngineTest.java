@@ -145,4 +145,15 @@ class RouteEngineTest {
                     .contains("A\tTeststraße\t7a\t95444\tMusterstadt\t50.005\t11.0049");
         }
     }
+
+    @Test
+    void terrainContainsShoresPeaksAndCoastButNoPondsHillsOrIslands() throws Exception {
+        Path target = dir.resolve("terrain.tsv.gz");
+        GeodataExtractor.extract(osm, target);
+        try (var in = new GZIPInputStream(Files.newInputStream(target))) {
+            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> l.startsWith("T")))
+                    .containsExactlyInAnyOrder("T\tCOAST\t\t\t\t50.1\t11.0", "T\tWATER\tMustersee\t\t\t50.2\t11.0",
+                            "T\tMOUNTAIN\tHoher Kopf\t\t\t50.5\t11.0");
+        }
+    }
 }

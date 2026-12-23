@@ -26,7 +26,13 @@ const ORGS: { org: Org; label: string }[] = [
   { org: 'ems', label: 'Rettung' },
   { org: 'police', label: 'Polizei' },
   { org: 'thw', label: 'Kat' },
+  { org: 'water', label: 'Wasser' },
+  { org: 'mountain', label: 'Berg' },
+  { org: 'sea', label: 'See' },
 ]
+
+/** Spezialkräfte erscheinen erst, wenn sie da sind, sonst wird die Zeile zu lang. */
+const shownOrgs = computed(() => ORGS.filter((o, i) => i < 3 || mission.value?.personnelOnSite[o.org]))
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
@@ -244,7 +250,7 @@ function onClick(event: MouseEvent) {
           <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}</span>
           <span v-else-if="waitsForTransport(mission)">Es warten noch Personen</span>
           <span v-else-if="progress > 0">Abarbeitung unterbrochen</span>
-          <span v-for="{ org, label } in ORGS" :key="org" class="staff" :class="[`org-${org}`, { none: !mission.personnelOnSite[org] }]" :title="`Kräfte vor Ort: ${label}`">
+          <span v-for="{ org, label } in shownOrgs" :key="org" class="staff" :class="[`org-${org}`, { none: !mission.personnelOnSite[org] }]" :title="`Kräfte vor Ort: ${label}`">
             {{ label }} <b>{{ mission.personnelOnSite[org] ?? 0 }}</b>
           </span>
         </p>

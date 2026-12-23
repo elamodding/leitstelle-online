@@ -3,10 +3,10 @@ package de.leitstellelive.statistics;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
-import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.routing.RoutingClient.Coverage;
 import de.leitstellelive.routing.RoutingClient.Source;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -23,15 +23,15 @@ class CoverageService {
     private final BuildingService buildings;
     private final VehicleRepository vehicles;
     private final Catalog catalog;
-    private final MissionService missions;
+    private final Journeys journeys;
     private final RoutingClient routing;
 
-    CoverageService(BuildingService buildings, VehicleRepository vehicles, Catalog catalog, MissionService missions,
+    CoverageService(BuildingService buildings, VehicleRepository vehicles, Catalog catalog, Journeys journeys,
                     RoutingClient routing) {
         this.buildings = buildings;
         this.vehicles = vehicles;
         this.catalog = catalog;
-        this.missions = missions;
+        this.journeys = journeys;
         this.routing = routing;
     }
 
@@ -41,13 +41,14 @@ class CoverageService {
         Map<Long, Double> fastest = new TreeMap<>();
         vehicles.ofUser(userId).stream().filter(v -> v.status() == 2).forEach(v -> {
             var type = catalog.vehicleType(v.typeId());
-            if (org == null || org.equals(type.org())) {
+            // Luftfahrzeuge sind nicht an Straßen gebunden und würden die Karte nur überdecken.
+            if (!type.isAirborne() && (org == null || org.equals(type.org()))) {
                 fastest.merge(v.buildingId(), type.speedFactor(), Math::max);
             }
         });
         Map<Long, Building> own = buildings.ofUser(userId).stream()
                 .collect(Collectors.toMap(Building::id, Function.identity()));
-        double speed = missions.emergencySpeed();
+        double speed = journeys.roadSpeed(true);
         List<Source> sources = fastest.entrySet().stream().filter(e -> own.containsKey(e.getKey()))
                 .map(e -> new Source(own.get(e.getKey()).position().lat(), own.get(e.getKey()).position().lon(),
                         speed * e.getValue()))

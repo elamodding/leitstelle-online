@@ -16,6 +16,10 @@ public class PlaceService {
     public record Address(String street, String houseNumber, String postcode, String city, LatLon position) {
     }
 
+    /** Ufer, Berg oder Küste. {@code name} kann leer sein. */
+    public record Terrain(String name, LatLon position) {
+    }
+
     private static final String POINT = "ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography";
 
     private final JdbcClient db;
@@ -48,6 +52,20 @@ public class PlaceService {
         return db.sql("SELECT name FROM places WHERE kind IN ('city', 'town', 'village') "
                         + "AND ST_DWithin(geom, " + POINT + ", 20000) ORDER BY geom <-> " + POINT + " LIMIT 1")
                 .param("lat", p.lat()).param("lon", p.lon()).query(String.class).optional();
+    }
+
+    /** Zufällige Stellen eines Geländes im Umkreis. */
+    public List<Terrain> terrainNear(String kind, LatLon p, double radiusMeters, int limit) {
+        return db.sql("SELECT name, ST_Y(geom::geometry), ST_X(geom::geometry) FROM terrain WHERE kind = :kind "
+                        + "AND ST_DWithin(geom, " + POINT + ", :radius) ORDER BY random() LIMIT :limit")
+                .param("kind", kind).param("lat", p.lat()).param("lon", p.lon()).param("radius", radiusMeters)
+                .param("limit", limit).query((rs, i) -> new Terrain(rs.getString(1),
+                        new LatLon(rs.getDouble(2), rs.getDouble(3)))).list();
+    }
+
+    /** Nach einem Update fehlen die Geländedaten, bis der Installer die Ortsdaten neu eingelesen hat. */
+    public boolean hasTerrain() {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM terrain)").query(Boolean.class).single();
     }
 
     /** Eine zufällige der nächstgelegenen echten Adressen im Umkreis. */

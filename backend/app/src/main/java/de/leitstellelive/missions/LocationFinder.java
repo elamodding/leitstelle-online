@@ -6,6 +6,7 @@ import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,12 @@ class LocationFinder {
     private static final int ATTEMPTS = 12;
     private static final double MIN_DISTANCE = 400;
     private static final double MAX_ROAD_DISTANCE = 300;
+    /** Ortsangaben, die Gelände aus dem OSM-Import brauchen, mit der Bezeichnung ohne eigenen Namen. */
+    private static final Map<String, String> TERRAIN = Map.of("WATER", "Ufer", "MOUNTAIN", "Gelände", "COAST", "Küste");
+    /** Spezialrettung deckt ein größeres Gebiet ab als eine Feuerwache. */
+    private static final double TERRAIN_RADIUS_FACTOR = 2.5;
+    /** Von der Straße geht es zu Fuß oder mit dem Boot weiter. */
+    private static final double MAX_TERRAIN_ROAD_DISTANCE = 1000;
 
     private final PlayArea germany;
     private final PlaceService places;
@@ -33,6 +40,14 @@ class LocationFinder {
 
     /** Leer, wenn nach mehreren Versuchen kein passender Ort gefunden wurde (z. B. Wache auf einer Insel). */
     Optional<Location> find(LatLon station, double radius, String locationType) {
+        if (TERRAIN.containsKey(locationType)) {
+            return places.terrainNear(locationType, station, radius * TERRAIN_RADIUS_FACTOR, ATTEMPTS).stream()
+                    .filter(t -> germany.contains(t.position()))
+                    .filter(t -> routing.snap(t.position())
+                            .filter(r -> r.distance() <= MAX_TERRAIN_ROAD_DISTANCE).isPresent())
+                    .filter(t -> routing.matrix(List.of(station), t.position()).get(0) != null)
+                    .findFirst().map(t -> new Location(t.position(), describe(t, locationType)));
+        }
         for (int i = 0; i < ATTEMPTS; i++) {
             LatLon candidate = randomPoint(station, radius);
             Location location = "ADDRESS".equals(locationType)
@@ -73,6 +88,11 @@ class LocationFinder {
         }
         String address = street.isEmpty() ? "Straße bei " + place : place.isEmpty() ? street : street + ", " + place;
         return new Location(position, address);
+    }
+
+    private String describe(PlaceService.Terrain terrain, String locationType) {
+        String name = terrain.name().isEmpty() ? TERRAIN.get(locationType) : terrain.name();
+        return places.nearestPlace(terrain.position()).map(p -> name + " bei " + p).orElse(name);
     }
 
     private static String format(Address a) {

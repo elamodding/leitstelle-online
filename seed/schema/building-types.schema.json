@@ -18,7 +18,10 @@
           "fire",
           "ems",
           "police",
-          "thw"
+          "thw",
+          "water",
+          "mountain",
+          "sea"
         ]
       },
       "cost": {
@@ -91,7 +94,11 @@
         "additionalProperties": false,
         "properties": {
           "owner": {
-            "enum": ["PLAYER", "ALLIANCE", "BOTH"]
+            "enum": [
+              "PLAYER",
+              "ALLIANCE",
+              "BOTH"
+            ]
           },
           "beds": {
             "type": "integer",
@@ -143,6 +150,17 @@
           "seats": {
             "type": "integer",
             "minimum": 1
+          },
+          "minBuildings": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "terrain": {
+            "enum": [
+              "WATER",
+              "MOUNTAIN",
+              "COAST"
+            ]
           }
         }
       }

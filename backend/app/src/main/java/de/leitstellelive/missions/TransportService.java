@@ -6,7 +6,6 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
@@ -20,7 +19,7 @@ import de.leitstellelive.missions.PersonRepository.State;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
-import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -71,19 +70,18 @@ public class TransportService {
     private final BuildingService buildings;
     private final Memberships memberships;
     private final Catalog catalog;
-    private final RoutingClient routing;
+    private final Journeys journeys;
     private final TreasuryService treasury;
     private final RadioService radio;
     private final GameSettings settings;
-    private final DayNight dayNight;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
-                     Catalog catalog, RoutingClient routing, TreasuryService treasury, RadioService radio,
-                     GameSettings settings, DayNight dayNight, JobService jobs, ApplicationEventPublisher events,
+                     Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
+                     GameSettings settings, JobService jobs, ApplicationEventPublisher events,
                      TransactionTemplate tx) {
         this.persons = persons;
         this.missions = missions;
@@ -93,11 +91,10 @@ public class TransportService {
         this.buildings = buildings;
         this.memberships = memberships;
         this.catalog = catalog;
-        this.routing = routing;
+        this.journeys = journeys;
         this.treasury = treasury;
         this.radio = radio;
         this.settings = settings;
-        this.dayNight = dayNight;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -136,7 +133,7 @@ public class TransportService {
         Vehicle vehicle = requireWaiting(userId, vehicleId);
         Person person = requireReady(vehicle);
         LatLon start = vehicle.positionAt(Sql.now());
-        double factor = speed(person, vehicle);
+        Catalog.VehicleType type = catalog.vehicleType(vehicle.typeId());
         List<Destination> destinations = places(userId, person).stream()
                 .filter(b -> capacity(b, person.kind()) > 0)
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
@@ -144,12 +141,13 @@ public class TransportService {
                         .thenComparingDouble(b -> airDistance(start, b.position())))
                 .limit(MAX_DESTINATIONS)
                 .map(b -> {
-                    RoutingClient.TravelTime time = routing.matrix(List.of(start), b.position()).get(0);
+                    Journeys.TravelTime time = journeys.times(List.of(new Journeys.Start(type, start)),
+                            b.position(), person.kind() == Kind.PATIENT).get(0);
                     int capacity = capacity(b, person.kind());
                     return new Destination(b.id(), b.name(), isSuitable(b, person),
                             Math.max(0, capacity - b.occupied()), capacity,
-                            time == null ? null : Math.round(time.timeMs() / factor / 1000),
-                            time == null ? null : Math.round(time.distance()),
+                            time == null ? null : time.seconds(),
+                            time == null ? null : time.meters(),
                             b.allianceId() != null ? Owner.ALLIANCE : b.userId() == userId ? Owner.OWN
                                     : Owner.MISSION);
                 })
@@ -179,9 +177,9 @@ public class TransportService {
                     : "Dort gibt es keine Zellen.");
         }
         LatLon start = known.positionAt(Sql.now());
-        Route route = routing.route(start, target.position())
-                .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."))
-                .faster(speed(person, known));
+        Route route = journeys.route(catalog.vehicleType(known.typeId()), start, target.position(),
+                        person.kind() == Kind.PATIENT)
+                .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."));
         tx.executeWithoutResult(status -> {
             // Hält die Mitgliedschaft fest, denn mit ihr endet der Zugriff auf Verbundsgebäude.
             memberships.hold(userId);
@@ -287,10 +285,6 @@ public class TransportService {
     }
 
     /** Patienten werden mit Sonderrechten gefahren, Gefangene nicht. */
-    private double speed(Person person, Vehicle vehicle) {
-        double own = dayNight.speedFactor() * catalog.vehicleType(vehicle.typeId()).speedFactor();
-        return person.kind() == Kind.PATIENT ? own * settings.getDouble("routing.emergencyFactor") : own;
-    }
 
     private long reward(Kind kind, boolean suitable) {
         long credits = kind == Kind.PRISONER ? settings.getLong("economy.prisonerCredits")

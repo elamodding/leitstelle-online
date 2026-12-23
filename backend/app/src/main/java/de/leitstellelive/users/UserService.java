@@ -39,9 +39,10 @@ public class UserService {
      * @param allianceRadio    Verbundsfunk: Meldungen der anderen Mitglieder mithören
      * @param callsignScheme   Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache
      * @param emergencyCalls   ein Teil der Einsätze geht als Notruf ein, der erst abgefragt werden muss
+     * @param tutorial         die Einführung für neue Spieler läuft
      */
     public record Settings(Integer maxDistanceKm, Integer maxAirDistanceKm, Boolean allianceRadio,
-                           String callsignScheme, Boolean emergencyCalls) {
+                           String callsignScheme, Boolean emergencyCalls, Boolean tutorial) {
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, 300, 400);
         private static final Set<Integer> AIR_DISTANCES = Set.of(0, 50, 100, 200, 500, 1000);
 
@@ -52,6 +53,7 @@ public class UserService {
                     ? maxAirDistanceKm : 0;
             allianceRadio = allianceRadio == null || allianceRadio;
             emergencyCalls = emergencyCalls == null || emergencyCalls;
+            tutorial = tutorial != null && tutorial;
             callsignScheme = callsignScheme != null && callsignScheme.matches("[A-Z]{2}") ? callsignScheme : "";
         }
     }
@@ -88,8 +90,8 @@ public class UserService {
     public SessionUser register(String name, String email, String password, Role role) {
         long id;
         try {
-            id = db.sql("INSERT INTO users (name, email, password_hash, role) VALUES (:name, :email, :hash, :role) "
-                            + "RETURNING id")
+            id = db.sql("INSERT INTO users (name, email, password_hash, role, settings_json) "
+                            + "VALUES (:name, :email, :hash, :role, '{\"tutorial\": true}') RETURNING id")
                     .param("name", name.trim()).param("email", email.trim())
                     .param("hash", passwords.encode(password)).param("role", role.name())
                     .query(Long.class).single();

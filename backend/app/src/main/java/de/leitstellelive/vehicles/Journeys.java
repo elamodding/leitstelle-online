@@ -1,0 +1,66 @@
+package de.leitstellelive.vehicles;
+
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.core.DayNight;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.Route;
+import de.leitstellelive.routing.RoutingClient;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+
+/**
+ * Wege der Fahrzeuge: Bodenfahrzeuge fahren über die Straße, Luftfahrzeuge fliegen in gerader Linie mit eigener
+ * Geschwindigkeit. Sonderrechte und Nacht ändern nur das Tempo auf der Straße.
+ */
+@Service
+public class Journeys {
+
+    public record Start(VehicleType type, LatLon position) {
+    }
+
+    public record TravelTime(long seconds, long meters) {
+    }
+
+    private final RoutingClient routing;
+    private final GameSettings settings;
+    private final DayNight dayNight;
+
+    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight) {
+        this.routing = routing;
+        this.settings = settings;
+        this.dayNight = dayNight;
+    }
+
+    /** Leer, wenn es für ein Bodenfahrzeug keine Straßenverbindung gibt. */
+    public Optional<Route> route(VehicleType type, LatLon from, LatLon to, boolean emergency) {
+        return type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed()))
+                : routing.route(from, to).map(r -> r.faster(roadSpeed(emergency) * type.speedFactor()));
+    }
+
+    /** Dauer und Strecke in der Reihenfolge der Startpunkte, {@code null} ohne Straßenverbindung. */
+    public List<TravelTime> times(List<Start> starts, LatLon to, boolean emergency) {
+        List<LatLon> onRoad = starts.stream().filter(s -> !s.type.isAirborne()).map(Start::position).distinct().toList();
+        List<RoutingClient.TravelTime> matrix = onRoad.isEmpty() ? List.of() : routing.matrix(onRoad, to);
+        double speed = roadSpeed(emergency);
+        List<TravelTime> result = new ArrayList<>();
+        for (Start start : starts) {
+            if (start.type.isAirborne()) {
+                Route flight = Route.straight(start.position, to, start.type.airSpeed());
+                result.add(new TravelTime(Math.round(flight.timeMs() / 1000.0), Math.round(flight.distance())));
+                continue;
+            }
+            RoutingClient.TravelTime time = matrix.get(onRoad.indexOf(start.position));
+            result.add(time == null ? null : new TravelTime(
+                    Math.round(time.timeMs() / (speed * start.type.speedFactor()) / 1000), Math.round(time.distance())));
+        }
+        return result;
+    }
+
+    /** Tempo auf der Straße, bezogen auf die Fahrzeiten des Routing-Dienstes. */
+    public double roadSpeed(boolean emergency) {
+        return dayNight.speedFactor() * (emergency ? settings.getDouble("routing.emergencyFactor") : 1);
+    }
+}

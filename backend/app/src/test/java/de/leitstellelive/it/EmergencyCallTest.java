@@ -232,6 +232,8 @@ class EmergencyCallTest extends AllianceFixtures {
         settings.set("calls.share", 1);
         Client player = rich();
         vehicle(player, station(player));
+        // Während der Einführung kommen keine Notrufe.
+        ok(put(player, "/api/v1/me/settings", Map.of("tutorial", false)));
         String calls = "SELECT count(call_state) FROM missions WHERE user_id = :id";
         eventually().until(() -> {
             generator.run(player.id);

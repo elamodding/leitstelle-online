@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import type { Article } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import GuidePanel from './GuidePanel.vue'
 import TicketPanel from './TicketPanel.vue'
 
 const props = defineProps<{ initial?: HelpTab }>()
@@ -28,9 +29,11 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
   <BaseDialog title="Hilfe" @close="emit('close')">
     <nav aria-label="Bereiche der Hilfe">
       <button :aria-pressed="tab === 'news'" @click="tab = 'news'">Neuigkeiten</button>
+      <button :aria-pressed="tab === 'guide'" @click="tab = 'guide'">Anleitung</button>
       <button :aria-pressed="tab === 'tickets'" @click="tab = 'tickets'">Fragen an das Team</button>
     </nav>
     <TicketPanel v-if="tab === 'tickets'" />
+    <GuidePanel v-else-if="tab === 'guide'" @start="emit('close')" />
     <template v-else>
       <article v-for="article in articles" :key="article.id">
         <h3>{{ article.title }}</h3>

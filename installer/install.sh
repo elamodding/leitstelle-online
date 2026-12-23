@@ -507,6 +507,34 @@ setup_routing() {
   ok "Routing-Graph und Ortsdaten importiert"
 }
 
+# Versionen vor 0.9.0 haben kein Gelände (Ufer, Berge, Küste) eingelesen. Das holt ein Update nach, während das Spiel
+# schon läuft. Ein Fehler ist kein Grund für ein Rollback: Es fehlen dann nur die Wachen, die Gelände brauchen.
+refresh_geodata() {
+  step "Geländedaten"
+  if [[ $(sql -d "$DB" -c 'SELECT EXISTS (SELECT 1 FROM terrain)') == t ]]; then
+    ok "Geländedaten sind vorhanden"
+    return
+  fi
+  info "Lese Ufer, Berge und Küste aus den OSM-Daten. Das Spiel läuft dabei weiter."
+  if (load_geodata); then
+    ok "Orte und Gelände importiert"
+  else
+    warn "Die Geländedaten fehlen noch. Wasser-, Berg- und Seenotrettung lassen sich erst danach bauen: Führe das Update erneut aus."
+  fi
+}
+
+# Bricht nur die eigene Subshell ab, deshalb prüft jeder Schritt sein Ergebnis selbst.
+load_geodata() {
+  trap - ERR
+  local pbf="$DATA/osm.pbf" geodata="$DATA/geodata.tsv.gz"
+  download_osm "$pbf"
+  chown leitstelle: "$pbf" || return 1
+  (cd / && runuser -u leitstelle -- java -Xmx2g -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
+    -jar "$OPT/current/app/leitstelle-live-routing.jar" --geodata "$pbf" "$geodata") || return 1
+  leitstelle-live run-app --import-geodata "--file=$geodata" | sed 's/^/  /' || return 1
+  rm -f "$pbf" "$pbf.url" "$geodata"
+}
+
 create_admin() {
   step "Admin-Konto anlegen"
   leitstelle-live run-app --create-admin "--name=$ADMIN_USER" "--email=$ADMIN_EMAIL" --role=OWNER \
@@ -618,7 +646,7 @@ run_install() {
 migration_rank() { sql -d "$DB" -c 'SELECT coalesce(max(installed_rank), 0) FROM flyway_schema_history'; }
 
 run_update() {
-  TOTAL=6
+  TOTAL=7
   local previous old_rank backup
   # shellcheck source=/dev/null
   [[ ! -f $UPDATE_STATE ]] || . "$UPDATE_STATE"
@@ -651,7 +679,14 @@ run_update() {
   trap : INT TERM HUP
   guarded apply_update
   trap '' INT TERM HUP
-  if ((RESULT == 0)); then rm -f "$UPDATE_STATE"; return; fi
+  if ((RESULT == 0)); then
+    rm -f "$UPDATE_STATE"
+    trap : INT TERM HUP
+    refresh_geodata
+    trap - INT TERM HUP
+    show_warnings
+    return
+  fi
   local failed=$VERSION
   rollback "$previous" "$old_rank" "$backup"
   die "Das Update auf $failed ist fehlgeschlagen. Version $VERSION läuft wieder. Details: $LOGS/install.log"

@@ -9,14 +9,14 @@ import java.sql.Connection;
 import java.sql.Statement;
 import java.util.zip.GZIPInputStream;
 import javax.sql.DataSource;
-import org.postgresql.copy.CopyIn;
 import org.postgresql.PGConnection;
+import org.postgresql.copy.CopyIn;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/** CLI: {@code --import-geodata --file=geodata.tsv.gz} ersetzt alle Orte und Adressen. */
+/** CLI: {@code --import-geodata --file=geodata.tsv.gz} ersetzt alle Orte, Adressen und Geländepunkte. */
 @Component
 @Order(10)
 class GeodataImporter implements ApplicationRunner {
@@ -31,7 +31,7 @@ class GeodataImporter implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
         if (args.containsOption("import-geodata")) {
             Path file = Path.of(args.getOptionValues("file").get(0));
-            System.out.println(importFile(file) + " Orte und Adressen importiert.");
+            System.out.println(importFile(file) + " Orte, Adressen und Geländepunkte importiert.");
         }
     }
 
@@ -55,17 +55,20 @@ class GeodataImporter implements ApplicationRunner {
                     copy.cancelCopy();
                 }
             }
-            sql.execute("TRUNCATE places, addresses");
+            sql.execute("TRUNCATE places, addresses, terrain");
             long places = sql.executeUpdate("INSERT INTO places (kind, name, postcode, population, geom) "
                     + "SELECT a, b, c, d::int, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'P'");
             long addresses = sql.executeUpdate("INSERT INTO addresses (street, house_number, postcode, city, geom) "
                     + "SELECT a, b, c, d, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'A'");
+            long terrain = sql.executeUpdate("INSERT INTO terrain (kind, name, geom) "
+                    + "SELECT a, b, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
+                    + "FROM geo_import WHERE k = 'T'");
             connection.commit();
-            sql.execute("ANALYZE places, addresses");
+            sql.execute("ANALYZE places, addresses, terrain");
             connection.commit();
-            return places + addresses;
+            return places + addresses + terrain;
         }
     }
 }
