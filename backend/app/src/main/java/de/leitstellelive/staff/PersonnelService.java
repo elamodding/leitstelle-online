@@ -87,7 +87,9 @@ public class PersonnelService implements ApplicationRunner {
             return;
         }
         int crews = 0;
-        for (Vehicle vehicle : vehicles.ofBuilding(buildingId)) {
+        for (Vehicle listed : vehicles.ofBuilding(buildingId)) {
+            // Beim Start laufen schon überfällige Jobs. Erst die Sperre schützt den Status, den setCrew mitschreibt.
+            Vehicle vehicle = vehicles.lock(listed.id()).orElseThrow();
             VehicleType type = catalog.vehicleType(vehicle.typeId());
             List<String> trainings = new ArrayList<>();
             type.requiredTrainings().forEach(n -> trainings.addAll(Collections.nCopies(n.count(), n.key())));
@@ -127,14 +129,15 @@ public class PersonnelService implements ApplicationRunner {
         for (int i = 0; i < count; i++) {
             hireOne(building, null, List.of());
         }
+        // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
+        events.publishEvent(new BuildingChanged(userId, buildingId));
         economy.book(userId, -count * settings.getLong("economy.hireCost"),
                 "Einstellung: " + count + (count == 1 ? " Person, " : " Personen, ") + building.name(),
                 "building", buildingId);
         buildings.requireFirstVehicleAffordable(userId);
-        events.publishEvent(new BuildingChanged(userId, buildingId));
     }
 
-    /** So viele Personen wie das Grundpersonal müssen bleiben, sonst könnte ein Spieler ohne Credits festsitzen. */
+    /** Das Grundpersonal samt Ausbildungen muss bleiben, sonst könnte ein Spieler ohne Credits festsitzen. */
     @Transactional
     public void dismiss(long userId, long buildingId, Set<Long> ids) {
         Building building = lockOwn(userId, buildingId);
@@ -142,10 +145,19 @@ public class PersonnelService implements ApplicationRunner {
         if (members.stream().anyMatch(Member::inCourse)) {
             throw ApiException.conflict("Teilnehmer eines Lehrgangs kannst du nicht entlassen.");
         }
-        int minimum = catalog.buildingType(building.typeId()).capacity().staff().stream().mapToInt(Staff::count).sum();
+        List<Staff> basic = catalog.buildingType(building.typeId()).capacity().staff();
+        int minimum = basic.stream().mapToInt(Staff::count).sum();
         if (building.personnel() - members.size() < minimum) {
             throw ApiException.conflict("Mindestens " + minimum + " Personen müssen auf dieser Wache bleiben.");
         }
+        Map<String, Integer> present = countTrainings(personnel.ofBuilding(buildingId));
+        countTrainings(members).forEach((key, leaving) -> {
+            int needed = basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum();
+            if (needed > 0 && present.get(key) - leaving < needed) {
+                throw ApiException.conflict("Auf dieser Wache muss bleiben: " + needed + " "
+                        + catalog.trainingName(key) + ".");
+            }
+        });
         List<Vehicle> affected = lockAtStation(members);
         personnel.delete(ids);
         affected.forEach(v -> refresh(v.id()));
@@ -225,9 +237,8 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void setCrew(Vehicle vehicle, List<Member> assigned) {
-        Map<String, Integer> trainings = new HashMap<>();
         List<Member> crew = assigned.stream().filter(m -> !m.inCourse()).toList();
-        crew.forEach(m -> m.trainings().forEach(t -> trainings.merge(t, 1, Integer::sum)));
+        Map<String, Integer> trainings = countTrainings(crew);
         boolean ready = !vehicle.outOfService()
                 && catalog.vehicleType(vehicle.typeId()).canRespond(crew.size(), trainings);
         int status = !vehicle.atStation() ? vehicle.status() : ready ? 2 : 6;
@@ -238,39 +249,35 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     /**
-     * Erst die Pflichtausbildungen, dann bis zur Höchstbesatzung. Wer wenig Ausbildungen hat, kommt zuerst dran,
-     * damit Spezialisten für andere Fahrzeuge frei bleiben. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
+     * Erst die Pflichtausbildungen, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung. Wer wenig Ausbildungen hat, kommt zuerst dran,
+     * damit Spezialisten für andere Fahrzeuge frei bleiben. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
+     * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
      */
     private void fill(Vehicle vehicle) {
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         List<Member> assigned = personnel.ofVehicle(vehicle.id());
-        List<Member> ready = new ArrayList<>(assigned.stream().filter(m -> !m.inCourse()).toList());
-        List<Member> free = new ArrayList<>(personnel.ofBuilding(vehicle.buildingId()).stream()
-                .filter(m -> m.vehicleId() == null && !m.inCourse())
-                .sorted(Comparator.comparingInt((Member m) -> m.trainings().size())).toList());
-        List<Long> chosen = new ArrayList<>();
-        int seats = type.maxCrew() - assigned.size();
+        List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.inCourse()).toList());
+        personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.inCourse())
+                .sorted(Comparator.comparingInt((Member m) -> m.trainings().size())).forEach(pool::add);
+        List<Member> crew = new ArrayList<>();
         for (TrainingNeed need : type.requiredTrainings()) {
-            long missing = need.count() - ready.stream().filter(m -> m.trainings().contains(need.key())).count();
-            for (Member m : free.stream().filter(m -> m.trainings().contains(need.key()))
-                    .limit(Math.max(0, missing)).toList()) {
-                free.remove(m);
-                ready.add(m);
-                chosen.add(m.id());
-            }
+            long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
+            crew.addAll(pool.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
+                    .limit(Math.max(0, missing)).toList());
         }
-        for (Member m : free) {
-            if (chosen.size() >= seats) {
-                break;
-            }
-            ready.add(m);
-            chosen.add(m.id());
+        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, type.maxCrew() - crew.size())).toList()
+                .forEach(crew::add);
+        if (crew.size() <= type.maxCrew() && type.canRespond(crew.size(), countTrainings(crew))) {
+            assigned.stream().filter(Member::inCourse).limit(type.maxCrew() - crew.size()).forEach(crew::add);
+            personnel.assign(assigned.stream().map(Member::id).toList(), null);
+            personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
         }
-        Map<String, Integer> trainings = new HashMap<>();
-        ready.forEach(m -> m.trainings().forEach(t -> trainings.merge(t, 1, Integer::sum)));
-        if (chosen.size() <= seats && type.canRespond(ready.size(), trainings)) {
-            personnel.assign(chosen, vehicle.id());
-        }
+    }
+
+    private static Map<String, Integer> countTrainings(List<Member> members) {
+        Map<String, Integer> result = new HashMap<>();
+        members.forEach(m -> m.trainings().forEach(t -> result.merge(t, 1, Integer::sum)));
+        return result;
     }
 
     private Vehicle changed(Vehicle vehicle) {

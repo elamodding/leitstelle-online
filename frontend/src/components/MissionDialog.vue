@@ -4,9 +4,11 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatMoment } from '@/lib/format'
 import { missingLines, progressOf, waitsForTransport } from '@/lib/mission'
-import type { Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
+import { chooseVehicles, describePreset } from '@/lib/aao'
+import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { AIR_DISTANCES, availability, DISTANCES, inRange, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
+import AaoBar from './AaoBar.vue'
 import BaseDialog from './BaseDialog.vue'
 import DistanceFilter from './DistanceFilter.vue'
 import FreeVehicles from './FreeVehicles.vue'
@@ -53,6 +55,16 @@ const progress = computed(() => (mission.value ? progressOf(mission.value, game.
 const timesKey = computed(() => `${props.id}|${candidates.value.map((v) => `${v.id}:${v.version}`).sort().join()}`)
 
 let request = 0
+/** Vorlagen und Alarme, die noch auf die Fahrzeiten warten. So geht bei schnellem Tippen keine Taste verloren. */
+let queue: (() => void)[] = []
+
+function runQueue() {
+  const waiting = queue
+  queue = []
+  if (waiting.length && timesFailed.value) game.toast('Ohne Fahrzeiten kann die Vorlage keine Fahrzeuge auswählen.', 'error')
+  else waiting.forEach((action) => action())
+}
+
 /** Kurze Pause, damit schnelles Blättern oder mehrere Statuswechsel nur eine Abfrage auslösen. */
 async function loadTimes() {
   const current = ++request
@@ -64,12 +76,14 @@ async function loadTimes() {
   timesFailed.value = !result
   if (result) times.value = new Map(result.map((t) => [t.vehicleId, t]))
   loadingTimes.value = false
+  runQueue()
 }
 onUnmounted(() => request++)
 
 watch(() => props.id, () => {
   selected.value = new Map()
   times.value = new Map()
+  queue = []
 })
 watch(timesKey, () => {
   selected.value = new Map([...selected.value].filter(([id, was]) => {
@@ -86,11 +100,33 @@ function toggle(vehicle: Vehicle) {
   }
 }
 
+/** Ergänzt die Auswahl um die nächsten freien Fahrzeuge. Zweimal ausgelöst heißt doppelte Stärke. */
+function choosePreset(preset: AaoPreset) {
+  if (busy.value || !game.me) return
+  if (loadingTimes.value) {
+    queue.push(() => choosePreset(preset))
+    return
+  }
+  const { settings } = game.me
+  const typeOf = (v: Vehicle) => game.vehicleType.get(v.typeId)
+  const free = candidates.value.filter((v) =>
+    availability(v, props.id) === 'free' && !selected.value.has(v.id) && inRange(typeOf(v), times.value.get(v.id), settings))
+  const { vehicles: found, missing: short } = chooseVehicles(preset, free, times.value, typeOf)
+  found.forEach(toggle)
+  if (short.length) {
+    game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes)}`, 'error')
+  }
+}
+
 function show(id: number | undefined) {
   if (id !== undefined) game.dialog = { kind: 'mission', id }
 }
 
 async function alarm(goOn = false) {
+  if (queue.length) {
+    queue.push(() => void alarm(goOn))
+    return
+  }
   if (!selected.value.size || busy.value) return
   const id = props.id
   const redirect = [...selected.value.values()].some((choice) => choice.state === 'busy')
@@ -143,6 +179,9 @@ function onKey(event: KeyboardEvent) {
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault()
     show(list.neighbour(props.id, event.key === 'ArrowLeft' ? -1 : 1))
+  } else if (/^[1-9]$/.test(event.key)) {
+    const preset = game.aao.find((p) => p.hotkey === Number(event.key))
+    if (preset && !event.repeat) choosePreset(preset)
   } else if (event.key === 'Enter' && !target.closest('button')) {
     event.preventDefault()
     if (!event.repeat) void alarm()
@@ -229,6 +268,7 @@ function onClick(event: MouseEvent) {
           <button class="btn btn-small" :disabled="list.neighbour(id, -1) === undefined" aria-label="Vorheriger Einsatz" title="Vorheriger Einsatz" @click="show(list.neighbour(id, -1))">←</button>
           <button class="btn btn-small" :disabled="list.neighbour(id, 1) === undefined" aria-label="Nächster Einsatz" title="Nächster Einsatz" @click="show(list.neighbour(id, 1))">→</button>
         </div>
+        <AaoBar :disabled="busy" @choose="choosePreset" />
         <FreeVehicles :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
       </div>
     </div>
@@ -239,7 +279,7 @@ function onClick(event: MouseEvent) {
       <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))">←</button>
       <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))">→</button>
       <button class="btn share" disabled title="Freigeben kommt mit den Verbünden">🏁 Freigeben</button>
-      <span class="keys muted">Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
+      <span class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>
   </BaseDialog>
 </template>

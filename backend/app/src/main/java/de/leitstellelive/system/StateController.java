@@ -29,7 +29,7 @@ class StateController {
                     List<Catalog.VehicleType> vehicleTypes, List<Catalog.VehicleRole> vehicleRoles,
                     List<Catalog.Training> trainings, List<AaoService.Preset> aao, List<BuildingService.Building> buildings,
                     List<VehicleRepository.Vehicle> vehicles, List<MissionView> missions,
-                    List<RadioService.RadioMessage> radio, Map<String, Long> limits) {
+                    List<RadioService.RadioMessage> radio, Map<String, Number> limits) {
     }
 
     private final UserService users;
@@ -69,9 +69,10 @@ class StateController {
     public Snapshot state(@AuthenticationPrincipal SessionUser user) {
         var own = buildings.ofUser(user.id());
         // Grenzwerte zeigt der Client nur an, geprüft wird immer auf dem Server.
-        var limits = Map.of("maxBase", settings.getLong("missions.maxBase"),
+        Map<String, Number> limits = Map.of("maxBase", settings.getLong("missions.maxBase"),
                 "maxPerBuilding", settings.getLong("missions.maxPerBuilding"),
-                "hireCost", settings.getLong("economy.hireCost"));
+                "hireCost", settings.getLong("economy.hireCost"),
+                "courseFactor", settings.getDouble("trainings.durationFactor"));
         return new Snapshot(Sql.now(), users.profile(user.id()), catalog.buildingTypes(), catalog.vehicleTypes(),
                 catalog.roles(), catalog.trainings(), aao.ofUser(user.id()), own,
                 vehicles.ofUser(user.id()), missions.openOfUser(user.id()), radio.latest(user.id()), limits);

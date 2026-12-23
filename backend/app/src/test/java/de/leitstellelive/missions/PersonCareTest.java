@@ -80,6 +80,22 @@ class PersonCareTest {
     }
 
     @Test
+    void trainingRequirementNeedsEnoughTrainedCrewAcrossStaffedVehicles() {
+        var template = new MissionTemplate(1, "t", "T", "T", "fire",
+                "[{\"type\":\"training\",\"key\":\"gefahrgut\",\"count\":3}]", 1, 1, null, List.of(), 1,
+                List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE);
+        fleet();
+        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(2, Map.of("taucher", 3)));
+        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(2, Map.of("gefahrgut", 1)));
+        assertThat(care.canHandle(care.ability(1), template)).isTrue();
+        // Status 6: Das Fahrzeug kann nicht ausrücken, seine Ausbildungen zählen nicht.
+        trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(6, Map.of("gefahrgut", 1)));
+        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+    }
+
+    @Test
     void needsCountPersonsPerRoleAndOneDoctor() {
         assertThat(PersonCare.needs(List.of(person("RTW", true), person("RTW", true), person("FUSTW", false))))
                 .isEqualTo(Map.of("RTW", 2, "FUSTW", 1, "NEF", 1));
@@ -124,6 +140,19 @@ class PersonCareTest {
             return vehicle;
         }).toList();
         when(vehicles.ofUser(1)).thenReturn(list);
+    }
+
+    private Vehicle vehicle(int status, Map<String, Integer> trainings) {
+        Vehicle vehicle = mock(Vehicle.class);
+        when(vehicle.status()).thenReturn(status);
+        when(vehicle.trainings()).thenReturn(trainings);
+        return vehicle;
+    }
+
+    private void trainedFleet(Vehicle... list) {
+        VehicleType type = type("LF");
+        when(catalog.vehicleType(0)).thenReturn(type);
+        when(vehicles.ofUser(1)).thenReturn(List.of(list));
     }
 
     private void cells(int count) {

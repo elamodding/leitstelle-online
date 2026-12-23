@@ -87,9 +87,9 @@ public class VehicleService implements JobHandler {
         String callsign = suggestCallsign(userId, building, type);
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, building.position());
         personnel.crewNew(id);
+        events.publishEvent(new BuildingChanged(userId, buildingId));
         economy.book(userId, -type.cost(), "Fahrzeugkauf: " + callsign, "vehicle", id);
         events.publishEvent(new VehicleChanged(userId, id));
-        events.publishEvent(new BuildingChanged(userId, buildingId));
         return vehicles.find(id).orElseThrow();
     }
 

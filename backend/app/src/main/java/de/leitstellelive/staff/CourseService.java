@@ -103,11 +103,12 @@ public class CourseService implements JobHandler {
         personnel.enrol(memberIds, id);
         affected.forEach(v -> staff.refresh(v.id()));
         jobs.schedule(FINISH_JOB, id, endsAt);
+        // Vor der Buchung, siehe PersonnelService.hire.
+        stations.add(schoolId);
+        stations.forEach(b -> events.publishEvent(new BuildingChanged(userId, b)));
         economy.book(userId, -training.cost() * members.size(),
                 "Lehrgang: " + training.name() + ", Teilnehmer: " + members.size(), "building", schoolId);
         buildings.requireFirstVehicleAffordable(userId);
-        stations.add(schoolId);
-        stations.forEach(b -> events.publishEvent(new BuildingChanged(userId, b)));
         return buildings.find(schoolId).orElseThrow();
     }
 

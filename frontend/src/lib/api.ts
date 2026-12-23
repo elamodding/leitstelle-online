@@ -1,4 +1,4 @@
-import type { Building, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle } from './types'
+import type { AaoPreset, Building, Member, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -65,6 +65,25 @@ export const api = {
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
   buyVehicle: (buildingId: number, type: string) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
+  personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
+  hire: (buildingId: number, count: number) =>
+    request<void>('POST', `/api/v1/buildings/${buildingId}/personnel`, { count }),
+  dismiss: (buildingId: number, ids: number[]) =>
+    request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
+  startCourse: (schoolId: number, training: string, ids: number[]) =>
+    request<Building>('POST', `/api/v1/buildings/${schoolId}/courses`, { training, ids }),
+  setCrew: (vehicleId: number, ids: number[]) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/crew`, { ids }),
+  autoCrew: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/crew/auto`),
+  setOutOfService: (vehicleId: number, outOfService: boolean) =>
+    request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/service`, { outOfService }),
+  relocate: (vehicleId: number, buildingId: number) =>
+    request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/station`, { buildingId }),
+  vehicleMissions: (vehicleId: number) => request<VehicleMission[]>('GET', `/api/v1/vehicles/${vehicleId}/missions`),
+  /** Ohne `id` entsteht eine neue Vorlage. Alle AAO-Aufrufe antworten mit der ganzen Liste. */
+  saveAao: (id: number | undefined, preset: Omit<AaoPreset, 'id'>) =>
+    request<AaoPreset[]>(id ? 'PUT' : 'POST', `/api/v1/aao${id ? `/${id}` : ''}`, preset),
+  deleteAao: (id: number) => request<AaoPreset[]>('DELETE', `/api/v1/aao/${id}`),
+  orderAao: (ids: number[]) => request<AaoPreset[]>('PUT', '/api/v1/aao/order', { ids }),
   renameVehicle: (id: number, callsign: string) => request<Vehicle>('PATCH', `/api/v1/vehicles/${id}`, { callsign }),
   /** `redirect` erlaubt auch Fahrzeuge, die gerade in einem anderen eigenen Einsatz gebunden sind. */
   alarm: (missionId: number, vehicleIds: number[], redirect = false) =>

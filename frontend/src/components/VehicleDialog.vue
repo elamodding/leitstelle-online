@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { formatDateTime } from '@/lib/format'
+import { countTrainings, crewProblem, notReadyReason, requiredText, trainingName } from '@/lib/staff'
+import type { Member, Vehicle, VehicleMission } from '@/lib/types'
+import { useStaff } from '@/staff'
+import BaseDialog from './BaseDialog.vue'
+import FmsBadge from './FmsBadge.vue'
+
+const props = defineProps<{ id: number }>()
+const emit = defineEmits<{ close: [] }>()
+const game = useGame()
+const { members, loaded, reload } = useStaff()
+const busy = ref(false)
+const history = ref<VehicleMission[]>()
+const target = ref<number>()
+/** Noch nicht gespeicherte Einteilung. */
+const draft = ref<Set<number>>()
+
+const vehicle = computed(() => game.vehicles.get(props.id))
+const callsign = ref(vehicle.value?.callsign ?? '')
+const type = computed(() => game.vehicleType.get(vehicle.value?.typeId ?? 0))
+const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0))
+const home = computed(() => vehicle.value?.status === 2 || vehicle.value?.status === 6)
+const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings) : ''))
+
+const assigned = computed(() => members.value.filter((m) => m.vehicleId === props.id))
+const crew = computed(() => draft.value ?? new Set(assigned.value.map((m) => m.id)))
+/** Eigene Besatzung und freie Kräfte der Wache. */
+const pool = computed(() => members.value
+  .filter((m) => m.vehicleId === props.id || (m.buildingId === vehicle.value?.buildingId && !m.vehicleId && !m.course))
+  .sort((a, b) => Number(b.vehicleId === props.id) - Number(a.vehicleId === props.id)
+    || b.trainings.length - a.trainings.length || a.id - b.id))
+const shown = computed(() => (home.value ? pool.value : assigned.value))
+const problem = computed(() => {
+  if (!type.value) return ''
+  const ready = pool.value.filter((m) => crew.value.has(m.id) && !m.course)
+  return crewProblem(ready.length, countTrainings(ready), type.value, game.trainings)
+})
+const targets = computed(() => [...game.buildings.values()].filter((b) =>
+  b.id !== vehicle.value?.buildingId && type.value?.allowedBuildings.includes(game.buildingType.get(b.typeId)?.key ?? '')))
+
+onMounted(async () => {
+  history.value = await game.attempt(() => api.vehicleMissions(props.id)) ?? []
+})
+
+function toggle(member: Member) {
+  const next = new Set(crew.value)
+  if (!next.delete(member.id)) next.add(member.id)
+  draft.value = next
+}
+
+async function run(action: () => Promise<Vehicle>, crewChanged = false) {
+  busy.value = true
+  const result = await game.attempt(action)
+  if (result) {
+    game.apply({ type: 'vehicle.status', at: '', data: result })
+    await reload()
+    if (crewChanged) draft.value = undefined
+  }
+  busy.value = false
+  return result
+}
+/** Inzwischen anderweitig vergebene Kräfte fallen weg, sonst scheitert das Speichern ohne sichtbaren Grund. */
+const save = () => run(() => api.setCrew(props.id, pool.value.filter((m) => crew.value.has(m.id)).map((m) => m.id)), true)
+const fill = () => run(() => api.autoCrew(props.id), true)
+const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
+async function rename() {
+  const name = callsign.value.trim()
+  if (name && name !== vehicle.value?.callsign) await run(() => api.renameVehicle(props.id, name))
+}
+async function relocate() {
+  const id = target.value
+  if (id !== undefined && await run(() => api.relocate(props.id, id))) target.value = undefined
+}
+const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 'abgeschlossen', EXPIRED: 'abgelaufen' }
+</script>
+
+<template>
+  <BaseDialog v-if="vehicle && type" :title="vehicle.callsign" @close="emit('close')">
+    <p class="text lead">
+      <FmsBadge :status="vehicle.status" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
+      · {{ station?.name }}
+      <span v-if="reason" class="note">{{ reason }}</span>
+    </p>
+    <form class="bar" @submit.prevent="rename">
+      <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
+      <button class="btn" :disabled="busy || !callsign.trim() || callsign.trim() === vehicle.callsign">Umbenennen</button>
+    </form>
+    <div class="bar">
+      <button class="btn" :disabled="busy || !home" @click="toggleService">
+        {{ vehicle.outOfService ? 'Wieder in Dienst nehmen' : 'Außer Dienst nehmen (Status 6)' }}
+      </button>
+      <button class="btn" @click="game.locate(vehicle); game.dialog = null">Auf der Karte zeigen</button>
+    </div>
+    <form v-if="targets.length" class="bar" @submit.prevent="relocate">
+      <label>Umstationieren nach
+        <select v-model="target" class="input" required>
+          <option v-for="b in targets" :key="b.id" :value="b.id">{{ b.name }}</option>
+        </select>
+      </label>
+      <button class="btn" :disabled="busy || !!draft || vehicle.status !== 2 || target === undefined">Verlegen</button>
+      <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : 'Die Besatzung zieht mit um.' }}</span>
+    </form>
+
+    <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, mindestens {{ type.minCrew }}<template v-if="type.requiredTrainings.length">, davon {{ requiredText(type, game.trainings) }}</template></span></h3>
+    <p v-if="!home" class="text muted">Unterwegs lässt sich die Besatzung nicht ändern.</p>
+    <p v-else-if="loaded && problem" class="text note" role="status">{{ problem }}</p>
+    <ul>
+      <li v-for="member in shown" :key="member.id">
+        <label>
+          <input type="checkbox" :checked="crew.has(member.id)" :disabled="busy || !home || (!crew.has(member.id) && crew.size >= type.maxCrew)" @change="toggle(member)" />
+          {{ member.name }}
+          <span class="muted">{{ member.trainings.map((t) => trainingName(t, game.trainings)).join(', ') }}</span>
+          <span v-if="member.course" class="note">im Lehrgang</span>
+        </label>
+      </li>
+    </ul>
+    <p v-if="!shown.length" class="empty">{{ loaded ? 'Auf dieser Wache ist niemand frei. Stelle Personal in den Wachendetails ein.' : 'Personal wird geladen …' }}</p>
+    <div class="bar">
+      <button class="btn btn-primary" :disabled="busy || !draft || !home" @click="save">Besatzung speichern</button>
+      <button class="btn" :disabled="busy || !home" @click="fill">Automatisch auffüllen</button>
+    </div>
+
+    <h3>Letzte Einsätze</h3>
+    <table v-if="history?.length" class="table">
+      <thead><tr><th>Alarmiert</th><th>Einsatz</th><th>Adresse</th><th>Stand</th></tr></thead>
+      <tbody>
+        <tr v-for="entry in history" :key="entry.missionId">
+          <td>{{ formatDateTime(entry.alarmedAt) }}</td>
+          <td>{{ entry.keyword }}</td>
+          <td>{{ entry.address }}</td>
+          <td>{{ STATES[entry.state] }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-else class="empty">{{ history ? 'Noch keine Einsätze.' : 'Einsätze werden geladen …' }}</p>
+  </BaseDialog>
+</template>
+
+<style scoped>
+h3 { padding: 14px 10px 8px; font-size: 15px; }
+h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
+.text { padding: 0 10px 8px; }
+.lead { padding-top: 12px; }
+.note { color: var(--fms-3); }
+.bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 6px 10px; }
+.bar label { display: grid; gap: 4px; min-width: 240px; }
+ul { margin: 0; padding: 0 10px 6px; max-height: 34vh; overflow: auto; list-style: none; }
+li label { display: flex; gap: 6px; padding: 2px 0; }
+</style>

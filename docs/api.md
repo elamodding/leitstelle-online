@@ -30,7 +30,7 @@ Im Wartungsmodus zusätzlich `"maintenance": true`.
 | 401 | nicht angemeldet oder falsche Zugangsdaten |
 | 403 | Zugriff verweigert, CSRF-Token fehlt, Konto gesperrt, Registrierung geschlossen |
 | 404 | nicht gefunden (auch: gehört einem anderen Spieler) |
-| 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten oder Zellen belegt, Einsatz beendet, Sprechwunsch erledigt) |
+| 409 | Konflikt (z. B. Name vergeben, Credits reichen nicht, Stellplätze, Betten, Zellen oder Lehrsäle belegt, Einsatz beendet, Sprechwunsch erledigt, Fahrzeug nicht auf der Wache) |
 | 429 | Rate-Limit |
 | 500 | interner Fehler |
 | 503 | Wartung, Routing nicht erreichbar oder vorübergehender Datenbankfehler |
@@ -58,7 +58,7 @@ Ist Redis nicht erreichbar, werden die Grenzen nicht geprüft.
 Prüft Datenbank, Redis und Routing. Status 200, bei einem Ausfall 503.
 
 ```json
-{ "status": "ok", "version": "0.3.0", "database": true, "redis": true, "routing": true }
+{ "status": "ok", "version": "0.4.0", "database": true, "redis": true, "routing": true }
 ```
 
 Bei einem Ausfall ist `status` `"gestört"`.
@@ -68,7 +68,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.3.0", "registrationOpen": true, "maintenance": false }
+{ "version": "0.4.0", "registrationOpen": true, "maintenance": false }
 ```
 
 ## Konto
@@ -152,15 +152,16 @@ Vollständiger Zustand für Start und Wiederverbindung.
 {
   "serverTime": "2026-01-10T12:00:00Z",
   "me": { },
-  "buildingTypes": [ ], "vehicleTypes": [ ],
+  "buildingTypes": [ ], "vehicleTypes": [ ], "vehicleRoles": [ ], "trainings": [ ], "aao": [ ],
   "buildings": [ ], "vehicles": [ ], "missions": [ ], "radio": [ ],
-  "limits": { "maxBase": 2, "maxPerBuilding": 3 }
+  "limits": { "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0 }
 }
 ```
 
 `radio` enthält die letzten 50 Funkmeldungen und alle offenen Sprechwünsche, ohne erledigte (`handled`).
 Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
-Einsätze.
+Einsätze. `aao` sind die eigenen [AAO-Vorlagen](#alarm--und-ausrückeordnung-aao). Das Personal ist nicht
+enthalten, siehe [Personal und Lehrgänge](#personal-und-lehrgänge).
 
 Objekte:
 
@@ -169,37 +170,69 @@ Gebäudetyp (`buildingTypes`):
 ```json
 { "id": 6, "key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0,
   "icon": "hospital",
-  "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"] },
+  "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
+                "staff": [], "classrooms": 0, "seats": 0 },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "slots": 0,
-                    "beds": 2, "cells": 0, "departments": ["Kardiologie"] } ] }
+                    "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0 } ] }
 ```
 
-`capacity` ist die Grundausstattung, `extensions` sind die kaufbaren Erweiterungen.
+`capacity` ist die Grundausstattung, `extensions` sind die kaufbaren Erweiterungen. `personnel` ist die
+Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "trainings": ["notarzt"] }]`),
+`classrooms` die Zahl gleichzeitiger Lehrgänge, `seats` die Teilnehmerzahl je Lehrgang.
+
+Fahrzeugtyp (`vehicleTypes`):
+
+```json
+{ "id": 9, "key": "nef", "name": "Notarzteinsatzfahrzeug", "shortName": "NEF", "org": "ems", "minCrew": 2,
+  "maxCrew": 2, "radioCode": "82", "capabilities": { "roles": ["NEF"] }, "speedFactor": 1.15, "cost": 10000,
+  "allowedBuildings": ["rettungswache", "notarztstandort"], "icon": "car",
+  "requiredTrainings": [ { "key": "notarzt", "count": 1 } ] }
+```
+
+Fahrzeugfunktion (`vehicleRoles`):
+
+```json
+{ "key": "LF", "label": "Löschfahrzeug", "labelPlural": "Löschfahrzeuge" }
+```
+
+Lehrgang (`trainings`):
+
+```json
+{ "id": 3, "key": "gefahrgut", "name": "Gefahrgut", "org": "fire", "durationMinutes": 180, "cost": 3500,
+  "school": "feuerwehrschule", "description": "..." }
+```
+
+`school` ist der Gebäudetyp, der den Lehrgang anbietet; `cost` gilt je Teilnehmer.
 
 Gebäude:
 
 ```json
 { "id": 3, "userId": 7, "typeId": 1, "name": "Wache 1", "place": "Bremen",
   "lat": 53.08, "lon": 8.80, "level": 1, "slots": 4,
-  "extensions": [], "beds": 0, "cells": 0, "departments": [], "occupied": 0 }
+  "extensions": [], "beds": 0, "cells": 0, "departments": [], "occupied": 0,
+  "personnel": 12, "personnelCapacity": 40, "classrooms": 0, "seats": 0, "courses": [] }
 ```
 
 `extensions` enthält die Schlüssel der gebauten Erweiterungen. `slots`, `beds`, `cells` und `departments`
 rechnen diese ein. `occupied` zählt belegte Betten oder Zellen einschließlich der Transporte, die dorthin
-unterwegs sind. Ein Krankenhaus hat keine Stellplätze (`slots: 0`).
+unterwegs sind. Krankenhäuser und Schulen haben keine Stellplätze (`slots: 0`). `personnel` ist die Zahl der
+Personen, `personnelCapacity` die Höchstzahl. `courses` enthält die laufenden Lehrgänge einer Schule:
+`{ "id": 4, "training": "gefahrgut", "participants": 3, "endsAt": "2026-01-10T15:00:00Z" }`.
 
 Fahrzeug:
 
 ```json
 { "id": 11, "userId": 7, "buildingId": 3, "typeId": 2, "callsign": "Florian Bremen 1/44-1", "crew": 9,
-  "status": 3, "missionId": 21, "lat": 53.08, "lon": 8.80, "version": 4, "available": false,
+  "status": 3, "missionId": 21, "trainings": {}, "outOfService": false, "lat": 53.08, "lon": 8.80, "version": 4, "available": false,
   "route": { "distance": 2400.0, "timeMs": 160000, "points": [[8.80, 53.08], [8.81, 53.09]],
              "times": [0, 160000] },
   "departAt": "2026-01-10T12:00:00Z", "arriveAt": "2026-01-10T12:02:40Z" }
 ```
 
 Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` ist dann der letzte feste
-Standort.
+Standort. `crew` ist die einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, `trainings` zählt, wie
+viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, weniger
+als `minCrew` Personen oder eine Pflichtausbildung aus `requiredTrainings` fehlt.
 
 Einsatz:
 
@@ -220,7 +253,8 @@ Einsatz:
 
 `requirements` zählt Fahrzeuge vor Ort (Status 4 und 5) und solche, die von diesem Einsatz aus jemanden
 abtransportiert haben; `withEnroute` zusätzlich die anfahrenden. Brauchen die Personen vor Ort Fahrzeuge, die
-die Vorlage nicht nennt (z. B. RTW oder NEF), stehen diese mit in der Liste. `vehiclesOnSite` zählt Status 4
+die Vorlage nicht nennt (z. B. RTW oder NEF), stehen diese mit in der Liste. Anforderungen an Ausbildungen
+haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser Ausbildung in den Besatzungen. `vehiclesOnSite` zählt Status 4
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
@@ -263,8 +297,18 @@ Orte, deren Name mit der Eingabe beginnt (mindestens 2 Zeichen, höchstens 8 Tre
 ### POST /api/v1/buildings
 
 Baut ein Gebäude (`feuerwache`, `rettungswache`, `notarztstandort`, `polizeirevier`,
-`bereitschaftspolizei`, `krankenhaus`). Es muss in Deutschland liegen und höchstens 300 m von einer
+`bereitschaftspolizei`, `krankenhaus`, `feuerwehrschule`, `rettungsschule`, `polizeischule`). Es muss in Deutschland liegen und höchstens 300 m von einer
 befahrbaren Straße entfernt sein. `name` höchstens 60 Zeichen, ohne Steuerzeichen. Antwort: Gebäude.
+
+Das Grundpersonal ist im Preis enthalten:
+
+| Gebäudetyp | Grundpersonal (Mindestzahl) | Höchstzahl |
+|---|---|---|
+| `feuerwache` | 12 | 40 |
+| `rettungswache` | 4 | 14 |
+| `notarztstandort` | 2, davon 1 mit Ausbildung Notarzt | 6 |
+| `polizeirevier` | 6 | 16 |
+| `bereitschaftspolizei` | 9 | 60 |
 
 ```json
 { "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80 }
@@ -282,6 +326,7 @@ Kauft eine Erweiterung aus `extensions` des Gebäudetyps. Jede gibt es je Gebäu
 |---|---|
 | `krankenhaus` | `unfallchirurgie`, `kardiologie`, `neurologie`, `paediatrie`, `bettenhaus` |
 | `polizeirevier` | `zellentrakt` |
+| `feuerwehrschule`, `rettungsschule`, `polizeischule` | `lehrsaal`, `lehrsaal-2` (je ein weiterer Lehrsaal) |
 
 Fremdes oder unbekanntes Gebäude: 404. Gibt es die Erweiterung dort nicht: 400. Schon gebaut oder Credits
 reichen nicht: 409.
@@ -292,11 +337,28 @@ Kauft ein Fahrzeug. Der Typ muss zum Gebäude passen (`allowedBuildings`). Antwo
 
 | Typ | Gebäude |
 |---|---|
-| `tsf-w`, `lf-20`, `hlf-20`, `dlk-23`, `elw-1` | `feuerwache` |
-| `rtw`, `ktw` | `rettungswache` |
+| `tsf-w`, `lf-20`, `hlf-20`, `dlk-23`, `elw-1`, `elw-2`, `rw`, `gw-gefahrgut`, `gw-hoehenrettung`, `gw-taucher` | `feuerwache` |
+| `rtw`, `ktw`, `itw`, `kdow-orgl` | `rettungswache` |
 | `nef` | `rettungswache`, `notarztstandort` |
-| `fustw` | `polizeirevier` |
-| `grukw` | `bereitschaftspolizei` |
+| `fustw`, `diensthundewagen` | `polizeirevier` |
+| `grukw`, `befkw` | `bereitschaftspolizei` |
+
+Pflichtausbildungen (mindestens so viele Personen der Besatzung):
+
+| Typ | Ausbildung |
+|---|---|
+| `elw-2` | 2 × `elw2-fuehrung` |
+| `gw-gefahrgut` | 2 × `gefahrgut` |
+| `gw-hoehenrettung` | 4 × `hoehenrettung` |
+| `gw-taucher` | 3 × `taucher` |
+| `nef` | 1 × `notarzt` |
+| `itw` | 1 × `intensivtransport`, 1 × `notfallsanitaeter` |
+| `kdow-orgl` | 1 × `orgl` |
+| `diensthundewagen` | 1 × `diensthund` |
+| `befkw` | 2 × `einsatzfuehrung` |
+
+Das neue Fahrzeug wird mit freien Kräften der Wache besetzt. Reichen sie nicht für Mindestbesatzung und
+Pflichtausbildungen, bleibt es unbesetzt in Status 6.
 
 ```json
 { "type": "lf-20" }
@@ -305,7 +367,8 @@ Kauft ein Fahrzeug. Der Typ muss zum Gebäude passen (`allowedBuildings`). Antwo
 Je Organisation muss das erste Fahrzeug das Grundfahrzeug sein (Löschfahrzeug, Rettungswagen bzw.
 Funkstreifenwagen), sonst antwortet der Server mit 409.
 
-Solange der Spieler noch kein Grundfahrzeug besitzt, lehnt der Server auch Bauten und Erweiterungen mit 409 ab,
+Solange der Spieler noch kein Grundfahrzeug besitzt, lehnt der Server auch Bauten, Erweiterungen, Einstellungen
+und Lehrgänge mit 409 ab,
 nach denen keine passende Wache da wäre oder das Geld für das Grundfahrzeug fehlen würde.
 
 ### PATCH /api/v1/vehicles/{id}
@@ -315,6 +378,144 @@ nach denen keine passende Wache da wäre oder das Geld für das Grundfahrzeug fe
 ```json
 { "callsign": "Florian Bremen 1/44-1" }
 ```
+
+### PUT /api/v1/vehicles/{id}/station
+
+Verlegt ein Fahrzeug samt Besatzung auf eine andere eigene Wache. Antwort: Fahrzeug.
+
+```json
+{ "buildingId": 5 }
+```
+
+Nur aus Status 2. Das Fahrzeug erhält Status 1, gehört sofort zur neuen Wache und fährt ohne Sonderrechte über
+die Straße dorthin. Schon auf dieser Wache oder Typ passt nicht zum Gebäude: 400. Fremdes oder unbekanntes
+Fahrzeug oder Gebäude: 404. Nicht in Status 2, kein Stellplatz, nicht genug Platz für die Besatzung oder ein
+Teil davon in einem Lehrgang: 409.
+
+### GET /api/v1/vehicles/{id}/missions
+
+Einsatzhistorie: die letzten 20 Einsätze des Fahrzeugs, neueste Alarmierung zuerst. `state` ist `OPEN`, `DONE`
+oder `EXPIRED`. Für fremde oder unbekannte Fahrzeuge ist die Liste leer.
+
+```json
+[ { "missionId": 21, "keyword": "Pkw in Vollbrand", "address": "Hauptstraße, Bremen",
+    "alarmedAt": "2026-01-10T12:00:00Z", "state": "DONE" } ]
+```
+
+## Personal und Lehrgänge
+
+Besatzungen ändern sich nur, solange das Fahrzeug auf der Wache steht (Status 2 oder 6). Sonst antworten
+`crew`, `crew/auto` und `service` mit 409, ebenso Entlassungen und Lehrgänge, die die Besatzung eines
+ausgerückten Fahrzeugs betreffen. Fremde oder unbekannte Wachen, Fahrzeuge und Personen: 404.
+
+### GET /api/v1/personnel
+
+Das gesamte eigene Personal.
+
+```json
+[ { "id": 31, "userId": 7, "buildingId": 3, "name": "Anna Becker", "vehicleId": 11,
+    "trainings": ["gefahrgut"], "course": "zugfuehrer", "courseEndsAt": "2026-01-10T14:00:00Z" } ]
+```
+
+`vehicleId` ist das fest zugeteilte Fahrzeug; die Zuteilung bleibt während eines Lehrgangs bestehen. `course`
+und `courseEndsAt` sind nur während eines Lehrgangs gesetzt.
+
+### POST /api/v1/buildings/{id}/personnel
+
+Stellt 1 bis 50 Personen ohne Ausbildung ein, je `limits.hireCost` Credits. Antwort 204. Höchstzahl der Wache
+überschritten oder Credits reichen nicht: 409.
+
+```json
+{ "count": 2 }
+```
+
+### POST /api/v1/buildings/{id}/personnel/dismiss
+
+Entlässt Personen dieser Wache (höchstens 200), ohne Erstattung. Antwort 204.
+
+```json
+{ "ids": [31, 32] }
+```
+
+Es muss mindestens so viel Personal bleiben wie das Grundpersonal, samt dessen Ausbildungen. Darunter oder bei Teilnehmern eines
+Lehrgangs: 409.
+
+### PUT /api/v1/vehicles/{id}/crew
+
+Legt die Besatzung fest; wer nicht genannt ist, gehört danach nicht mehr zum Fahrzeug. Eine leere Liste ist
+erlaubt. Antwort: Fahrzeug.
+
+```json
+{ "ids": [31, 32] }
+```
+
+Wählbar sind Personen derselben Wache, die frei sind oder schon zum Fahrzeug gehören. Mehr als `maxCrew`: 400.
+Anderweitig zugeteilt oder im Lehrgang (und nicht schon auf diesem Fahrzeug): 409. Eine zu kleine oder unpassend
+ausgebildete Besatzung ist zulässig und ergibt Status 6.
+
+### POST /api/v1/vehicles/{id}/crew/auto
+
+Füllt die Besatzung mit freien Kräften der Wache auf, zuerst für die Pflichtausbildungen, dann bis `maxCrew`;
+Personen mit wenigen Ausbildungen kommen zuerst. Ohne Anfragekörper, Antwort: Fahrzeug. Reicht es nicht zum
+Ausrücken, bleibt alles unverändert: 409.
+
+### PUT /api/v1/vehicles/{id}/service
+
+Nimmt ein Fahrzeug außer Dienst (Status 6) oder wieder in Dienst. Antwort: Fahrzeug.
+
+```json
+{ "outOfService": true }
+```
+
+### POST /api/v1/buildings/{id}/courses
+
+Startet in der Schule `{id}` einen Lehrgang. Antwort: Gebäude (die Schule).
+
+```json
+{ "training": "gefahrgut", "ids": [31, 32] }
+```
+
+Teilnehmer können von verschiedenen eigenen Wachen der Organisation des Lehrgangs kommen. Jeder zahlt
+`cost`. Der Lehrgang dauert `durationMinutes` in Echtzeit, multipliziert mit `trainings.durationFactor`;
+die Spielgeschwindigkeit wirkt nicht darauf. Bis zum Ende zählen die Teilnehmer nicht zur Besatzung, danach
+haben sie die Ausbildung.
+
+Unbekannter Lehrgang, falsche Schule oder Teilnehmerzahl außerhalb von 1 bis `seats`: 400. Fremde Schule oder
+Person, Person einer anderen Organisation: 404. Alle Lehrsäle belegt, Person schon in einem Lehrgang oder mit
+dieser Ausbildung, Fahrzeug eines Teilnehmers nicht auf der Wache oder Credits reichen nicht: 409.
+
+## Alarm- und Ausrückeordnung (AAO)
+
+Eine AAO-Vorlage nennt, wie viele Fahrzeuge welcher Art alarmiert werden sollen. Die Vorlagen stehen in `aao`
+im Snapshot. Jeder der folgenden Aufrufe antwortet mit der vollständigen Liste in ihrer Reihenfolge.
+
+```json
+[ { "id": 2, "name": "B2", "hotkey": 1, "color": "#d32f2f",
+    "items": [ { "kind": "role", "key": "LF", "count": 2 }, { "kind": "type", "key": "dlk-23", "count": 1 } ] } ]
+```
+
+`kind` `role` meint eine Fahrzeugfunktion (`vehicleRoles`), `type` genau einen Fahrzeugtyp (`vehicleTypes`).
+`hotkey` fehlt, wenn keine Taste belegt ist.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/aao` | Vorlage anlegen (ans Ende der Liste) |
+| `PUT /api/v1/aao/{id}` | Vorlage ersetzen |
+| `DELETE /api/v1/aao/{id}` | Vorlage löschen |
+| `PUT /api/v1/aao/order` | Reihenfolge setzen: `{ "ids": [3, 2] }` mit allen eigenen Vorlagen |
+
+Anfrage für Anlegen und Ändern:
+
+```json
+{ "name": "B2", "hotkey": 1, "color": "#d32f2f", "items": [ { "kind": "role", "key": "LF", "count": 2 } ] }
+```
+
+`name` höchstens 30 Zeichen, `hotkey` optional 1 bis 9, `color` als `#rrggbb`, 1 bis 20 `items` (jede Art nur
+einmal, `count` 1 bis 50). Ungültige Werte: 400. Fremde oder unbekannte Vorlage: 404. Taste schon vergeben,
+mehr als 50 Vorlagen oder `ids` passt nicht zum Bestand: 409.
+
+Die AAO alarmiert nicht selbst: Das Einsatzfenster wählt anhand der [Fahrzeiten](#get-apiv1missionsidtravel-times)
+die nächsten freien Fahrzeuge aus, alarmiert wird über `alarm` mit allen Prüfungen des Servers.
 
 ## Einsätze
 
@@ -362,7 +563,7 @@ und Spieler (429). Fremde oder unbekannte Einsätze: 404, beendete: 409.
 
 Fahrzeiten zum Einsatzort, schnellstes zuerst, für alle verfügbaren eigenen Fahrzeuge und für jene, die bei
 einem anderen eigenen Einsatz auf Anfahrt oder vor Ort sind. `meters` ist die Fahrstrecke. Fahrzeuge ohne
-Straßenverbindung fehlen.
+Straßenverbindung und solche in Status 6 fehlen.
 
 ```json
 [ { "vehicleId": 11, "seconds": 160, "meters": 2400 } ]
@@ -411,7 +612,7 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ### GET /internal/status
 
 ```json
-{ "version": "0.3.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
+{ "version": "0.4.0", "online": 3, "maintenance": false, "overdueJobs": 0 }
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.

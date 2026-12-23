@@ -3,8 +3,9 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
+import { trainingName } from '@/lib/staff'
 import type { Mission, TravelTime, Vehicle } from '@/lib/types'
-import { availability, inRange, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
+import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
 import FmsBadge from './FmsBadge.vue'
 import SortHeader from './SortHeader.vue'
 
@@ -54,7 +55,11 @@ const rows = computed(() => {
   return list.filter((v) => `${v.callsign} ${typeOf(v)?.shortName} ${station(v)}`.toLowerCase().includes(needle))
 })
 const hidden = computed(() => props.candidates.length - near.value.length)
-const needed = computed(() => neededTypes(props.mission))
+const types = computed(() => neededTypes(props.mission))
+const missingTrainings = computed(() => neededTrainings(props.mission, game.trainings))
+const needed = (v: Vehicle) => types.value.has(v.typeId) || missingTrainings.value.some((t) => v.trainings[t.key])
+const trained = (v: Vehicle) =>
+  Object.entries(v.trainings).map(([key, count]) => `${count} ${trainingName(key, game.trainings)}`).join(', ')
 const { sorted, sortBy, ariaSort } = useSorting(
   rows,
   { status: (v) => v.status, name: (v) => v.callsign, time: seconds, station },
@@ -104,7 +109,7 @@ async function toggleFilter() {
       <tbody>
         <tr
           v-for="vehicle in sorted" :key="vehicle.id"
-          :class="{ chosen: selected.has(vehicle.id), needed: needed.has(vehicle.typeId), off: unreachable(vehicle) }"
+          :class="{ chosen: selected.has(vehicle.id), needed: needed(vehicle), off: unreachable(vehicle) }"
           @click="toggle(vehicle)"
         >
           <td>
@@ -116,7 +121,8 @@ async function toggleFilter() {
           <td><FmsBadge :status="vehicle.status" /></td>
           <td>
             {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
-            <span v-if="needed.has(vehicle.typeId)" class="tag">benötigt</span>
+            <span v-if="needed(vehicle)" class="tag">benötigt</span>
+            <small v-if="trained(vehicle)" class="muted">{{ trained(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
             </small>

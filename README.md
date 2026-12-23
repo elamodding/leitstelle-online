@@ -4,19 +4,27 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 3 (Version 0.3.0)
+## Stand: Phase 4 (Version 0.4.0)
 
 ### Was geht
 
 - Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), Abmeldung
 - Karte auf Deutschland begrenzt, Ortssuche, Ebenen für Wachen, Krankenhäuser, Einsätze und Fahrzeuge,
   Vollbild
-- Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei und Krankenhaus bauen (nur
-  in Deutschland, nahe einer befahrbaren Straße)
-- Erweiterungen: Fachabteilungen und Bettenhaus (Krankenhaus), Zellentrakt (Polizeirevier)
-- Zehn Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1, RTW, NEF, KTW, FuStW, GruKw) kaufen,
-  Funkrufnamen ändern
-- Einsätze aus 44 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
+- Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei, Krankenhaus,
+  Feuerwehrschule, Rettungsdienstschule und Polizeischule bauen (nur in Deutschland, nahe einer befahrbaren
+  Straße)
+- Erweiterungen: Fachabteilungen und Bettenhaus (Krankenhaus), Zellentrakt (Polizeirevier), Lehrsäle
+  (Schulen)
+- 19 Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
+  GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen) kaufen,
+  Funkrufnamen ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
+- Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst
+  nehmen (Status 6 bei „außer Dienst“, zu kleiner Besatzung oder fehlender Pflichtausbildung)
+- Zwölf Lehrgänge in drei Schulen, Dauer in Echtzeit
+- Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
+  1–9 die nächsten freien Fahrzeuge auswählen
+- Einsätze aus 60 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
   Eskalationen und Nachforderungen
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
   die Zelle, Übergabe
@@ -25,7 +33,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Rückalarmieren, Rückmeldungen und Verlauf
 - Fahrzeugauswahl mit Reitern, Textfilter und maximaler Entfernung; Blättern und Tastenkürzel (Enter,
   Leertaste, Pfeiltasten)
-- Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 5, 7 und 8
+- Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 8
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
@@ -36,11 +44,10 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - E-Mail-Bestätigung, Passwort-Reset und 2FA (ein neues Passwort setzt nur der Betreiber mit
   `leitstelle-live reset-password`)
 - Chat und Verbünde (das Chat-Panel ist ein Platzhalter), Verbundkrankenhäuser
-- Personal und Lehrgänge (Fahrzeuge rücken immer voll besetzt aus)
+- Laufende Kosten für Personal (in der Spezifikation optional)
 - Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
   wirkt aber noch nicht)
 - Katastrophenschutz (THW)
-- Alarmierungsregeln (AAO), AAO-Vorlagen im Einsatzfenster und die Tasten 1–9
 - Einsätze freigeben und Verbundschat (Schaltflächen sind sichtbar, aber deaktiviert)
 - Admin-Oberfläche (Spieleinstellungen nur über die Datenbank, siehe [INSTALL.md](INSTALL.md))
 - Bauzeiten, Ausbaustufen, Verkauf von Fahrzeugen und Gebäuden

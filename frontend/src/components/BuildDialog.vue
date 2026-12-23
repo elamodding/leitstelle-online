@@ -11,9 +11,11 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id).length + 1}`)
 const equipment = computed(() => {
-  const { beds, cells, departments } = props.type.capacity
+  const { beds, cells, departments, staff, classrooms, seats } = props.type.capacity
   return [
     props.type.baseSlots && `${props.type.baseSlots} Stellplätze`,
+    staff.length && `${staff.reduce((sum, s) => sum + s.count, 0)} Personen Grundpersonal`,
+    classrooms && `${classrooms} Lehrsäle mit je ${seats} Plätzen`,
     beds && `${beds} Betten`,
     departments.length && `Fachabteilungen ${departments.join(' und ')}`,
     cells && `${cells} Zellen`,

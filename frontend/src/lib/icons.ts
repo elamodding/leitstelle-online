@@ -12,6 +12,7 @@ const ORG_PATHS: Record<Org, string> = {
 const BUILDING_PATHS: Record<string, string> = {
   hospital: '<path d="M7 4v16M17 4v16M7 12h10"/>',
   'station-doctor': '<path d="M12 4v16M5 8l14 8M19 8L5 16"/>',
+  school: '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.8V16c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-4.2M21.5 9.5V15"/>',
   'station-riot': '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M8.5 9.5h7M8.5 13h7"/>',
 }
 
