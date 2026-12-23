@@ -210,7 +210,7 @@ sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen
 | Nachricht | Betreff und Text ins Postfach |
 | Gebäude | anlegen, Name, Ausbaustufe (1 bis 10) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
 | Fahrzeuge | hinzufügen, umbenennen, versetzen (nur Status 2), zurückrufen, zurücksetzen, löschen |
-| Personal | Personal einstellen, Ausbildungen ohne Lehrgang vergeben, laufende Lehrgänge sofort beenden |
+| Personal | Personal ohne Werbung einstellen, Ausbildungen ohne Lehrgang vergeben, laufende Lehrgänge sofort beenden |
 | Konto löschen | endgültig, Bestätigung durch Eingabe des Namens |
 
 Einschränkungen:
@@ -326,6 +326,11 @@ geleert wurde, bleibt leer.
 
 Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
+
+Personal gewinnen Spieler nur über Werbung. Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
+Ausrückzeiten der Freiwilligen Feuerwehren unter „System“. Öffentlichkeitsarbeit bewertet auf Wunsch eine KI, siehe
+[INSTALL.md](../INSTALL.md#ki-für-die-öffentlichkeitsarbeit). „Bewertungen durch die KI in 24 Stunden“ begrenzt die
+Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
 Vor dem Ändern lohnt der Blick darunter:
 

@@ -17,6 +17,11 @@ const trainings = computed(() => (admin.choices?.trainings ?? [])
 
 const addStaff = () => (data.value.capacity.staff ??= []).push({ count: 1, trainings: [] })
 
+function setVolunteerOption(on: boolean) {
+  if (on) data.value.capacity.volunteerOption = true
+  else delete data.value.capacity.volunteerOption
+}
+
 function removeStaff(index: number) {
   data.value.capacity.staff?.splice(index, 1)
   if (!data.value.capacity.staff?.length) delete data.value.capacity.staff
@@ -55,6 +60,7 @@ function removeStaff(index: number) {
         <option value="COAST">Meeresküste</option>
       </select>
     </label>
+    <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Freiwillige oder Berufsfeuerwehr wählbar</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
   </div>
   <h3>Grundpersonal</h3>

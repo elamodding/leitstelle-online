@@ -51,13 +51,14 @@ public class VehicleService implements JobHandler {
     private final Prices prices;
     private final CallsignService callsigns;
     private final Journeys journeys;
+    private final Turnout turnout;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                           EconomyService economy, PersonnelService personnel, Prices prices,
-                          CallsignService callsigns, Journeys journeys, JobService jobs,
+                          CallsignService callsigns, Journeys journeys, Turnout turnout, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -68,6 +69,7 @@ public class VehicleService implements JobHandler {
         this.prices = prices;
         this.callsigns = callsigns;
         this.journeys = journeys;
+        this.turnout = turnout;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -80,6 +82,15 @@ public class VehicleService implements JobHandler {
             throw ApiException.conflict("Dieses Fahrzeug wird nicht mehr angeboten.");
         }
         return add(userId, buildingId, type, true);
+    }
+
+    /** Kauft beim Bau einer Wache das erste Fahrzeug. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
+    @Transactional
+    public Vehicle buyFirst(long userId, long buildingId, String typeKey) {
+        if (!type(typeKey).isStarter()) {
+            throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug einer Wache.");
+        }
+        return buy(userId, buildingId, typeKey);
     }
 
     /** Stellt ein Fahrzeug ohne Bezahlung in die Wache (Admin-Bereich). */
@@ -183,8 +194,18 @@ public class VehicleService implements JobHandler {
         if (vehicles.ofBuilding(targetId).size() >= target.slots()) {
             throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
         }
+        Instant now = Sql.now();
+        // Auch zum Verlegen fahren Freiwillige erst zur Wache, sonst ließe sich damit die Ausrückzeit umgehen.
+        Turnout.Delay delay = turnout.roll(List.of(vehicle), now).get(vehicleId);
         personnel.moveCrew(vehicleId, target);
-        release(vehicle, Sql.now());
+        if (delay == null) {
+            release(vehicle, now);
+        } else {
+            Instant depart = now.plus(delay.time());
+            vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, depart, null);
+            jobs.schedule(RETURN_JOB, vehicleId, depart);
+            events.publishEvent(new VehicleChanged(userId, vehicleId));
+        }
         vehicles.setBuilding(vehicleId, targetId);
         events.publishEvent(new BuildingChanged(userId, known.buildingId()));
         events.publishEvent(new BuildingChanged(userId, targetId));

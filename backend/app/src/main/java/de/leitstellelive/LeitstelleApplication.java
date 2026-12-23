@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class LeitstelleApplication {
 
     private static final Set<String> COMMANDS = Set.of("--create-admin", "--reset-password", "--reset-2fa",
-            "--import-geodata");
+            "--import-geodata", "--ai-models");
 
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(LeitstelleApplication.class);

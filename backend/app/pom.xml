@@ -24,6 +24,9 @@
     <dependency>
       <groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>1.5.6</version>
     </dependency>
+    <dependency>
+      <groupId>com.anthropic</groupId><artifactId>anthropic-java</artifactId><version>3.24.0</version>
+    </dependency>
   </dependencies>
   <build>
     <finalName>leitstelle-live</finalName>

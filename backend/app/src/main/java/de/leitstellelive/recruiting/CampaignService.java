@@ -1,0 +1,226 @@
+package de.leitstellelive.recruiting;
+
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.CampaignFinished;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.recruiting.Rating.Source;
+import de.leitstellelive.staff.PersonnelService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Personalwerbung. Neue Leute lassen sich nicht einstellen, sie melden sich über die Laufzeit einer Aktion verteilt.
+ * Freiwillige Feuerwehren beschreiben ihre Öffentlichkeitsarbeit selbst, sie kostet nichts und wird bewertet. Alle
+ * anderen Wachen schalten Werbung gegen Credits.
+ */
+@Service
+public class CampaignService implements JobHandler {
+
+    /** Nächste Person kommt oder die Aktion endet. */
+    static final String STEP_JOB = "campaign.step";
+    /** So viele frühere Beschreibungen eines Spielers dürfen sich nicht wiederholen. */
+    private static final int REMEMBERED = 20;
+
+    /** @param building Stand der Wache, mit der Aktion, falls sie begonnen hat */
+    public record Outcome(boolean started, int strength, String reason, Source ratedBy, Building building) {
+    }
+
+    private record Running(long id, long userId, long buildingId, int planned, int reported, int joined,
+                           Instant startedAt, Instant endsAt) {
+
+        /** Die Meldungen verteilen sich gleichmäßig, die erste kommt nach einem halben Abstand. */
+        int dueAt(Instant now) {
+            if (!now.isBefore(endsAt)) {
+                return planned;
+            }
+            double share = (double) Duration.between(startedAt, now).toMillis()
+                    / Duration.between(startedAt, endsAt).toMillis();
+            return (int) Math.floor(share * planned + 0.5);
+        }
+
+        Instant next(int reported) {
+            if (reported >= planned) {
+                return endsAt;
+            }
+            long total = Duration.between(startedAt, endsAt).toMillis();
+            return startedAt.plusMillis((long) Math.ceil(total * (reported + 0.5) / planned));
+        }
+    }
+
+    private final JdbcClient db;
+    private final BuildingService buildings;
+    private final PersonnelService personnel;
+    private final EconomyService economy;
+    private final AiRater ai;
+    private final RuleRater rules;
+    private final GameSettings settings;
+    private final JobService jobs;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
+
+    CampaignService(JdbcClient db, BuildingService buildings, PersonnelService personnel, EconomyService economy,
+                    AiRater ai, RuleRater rules, GameSettings settings, JobService jobs,
+                    ApplicationEventPublisher events, TransactionTemplate tx) {
+        this.db = db;
+        this.buildings = buildings;
+        this.personnel = personnel;
+        this.economy = economy;
+        this.ai = ai;
+        this.rules = rules;
+        this.settings = settings;
+        this.jobs = jobs;
+        this.events = events;
+        this.tx = tx;
+    }
+
+    /** Schaltet Werbung gegen Credits. */
+    @Transactional
+    public Building advertise(long userId, long buildingId, int strength, int days) {
+        Building building = buildings.lock(buildingId).orElse(null);
+        requireReady(building, userId, false);
+        insert(userId, buildingId, "PAID", "RUNNING", strength, days, null, null, null);
+        // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+        economy.book(userId, -settings.getLong("campaigns.costPerDay") * strength * days,
+                "Personalwerbung: " + building.name() + ", Tage: " + days, "building", buildingId);
+        buildings.requireFirstVehicleAffordable(userId);
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    /** Bewertet die beschriebene Aktion und startet sie, wenn sie etwas taugt. */
+    public Outcome publicRelations(long userId, long buildingId, String text, int days) {
+        requireReady(buildings.find(buildingId).orElse(null), userId, true);
+        requireNew(userId, text);
+        // Die Bewertung kann einige Sekunden dauern und gehört deshalb nicht in die Transaktion.
+        Rating rating = rate(text);
+        boolean started = rating.strength() > 0;
+        return tx.execute(status -> {
+            requireReady(buildings.lock(buildingId).orElse(null), userId, true);
+            requireNew(userId, text);
+            insert(userId, buildingId, "PUBLIC", started ? "RUNNING" : "REJECTED", rating.strength(), days, text,
+                    rating.reason(), rating.source());
+            if (started) {
+                events.publishEvent(new BuildingChanged(userId, buildingId));
+            }
+            return new Outcome(started, rating.strength(), rating.reason(), rating.source(),
+                    buildings.find(buildingId).orElseThrow());
+        });
+    }
+
+    private Rating rate(String text) {
+        Optional<Rating> rating = Optional.empty();
+        if (ai.active()) {
+            long today = db.sql("SELECT count(*) FROM campaigns WHERE rated_by = 'AI' AND started_at > :since")
+                    .param("since", Sql.ts(Sql.now().minus(Duration.ofDays(1)))).query(Long.class).single();
+            if (today < settings.getLong("campaigns.aiPerDay")) {
+                rating = ai.rate(text);
+            }
+        }
+        return rating.orElseGet(() -> rules.rate(text));
+    }
+
+    private static void requireReady(Building building, long userId, boolean volunteer) {
+        if (building == null || building.userId() != userId || building.allianceId() != null
+                || building.personnelCapacity() == 0) {
+            throw ApiException.notFound("Wache nicht gefunden.");
+        }
+        if (building.volunteer() != volunteer) {
+            throw ApiException.conflict(volunteer ? "Öffentlichkeitsarbeit gibt es nur bei Freiwilligen Feuerwehren."
+                    : "Eine Freiwillige Feuerwehr wirbt nicht mit Credits, sondern mit Öffentlichkeitsarbeit.");
+        }
+        if (building.campaign() != null) {
+            throw ApiException.conflict("Auf dieser Wache läuft schon eine Personalwerbung.");
+        }
+        if (building.personnel() >= building.personnelCapacity()) {
+            throw ApiException.conflict("Hier ist nur Platz für " + building.personnelCapacity() + " Personen.");
+        }
+    }
+
+    private void requireNew(long userId, String text) {
+        boolean known = db.sql("SELECT description FROM campaigns WHERE user_id = :user AND kind = 'PUBLIC' "
+                        + "ORDER BY started_at DESC, id DESC LIMIT " + REMEMBERED).param("user", userId)
+                .query(String.class).list().stream().anyMatch(t -> normalized(t).equals(normalized(text)));
+        if (known) {
+            throw ApiException.conflict("Diese Aktion hattest du schon. Lass dir etwas Neues einfallen.");
+        }
+    }
+
+    private static String normalized(String text) {
+        return text.toLowerCase(Locale.GERMAN).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+    }
+
+    private void insert(long userId, long buildingId, String kind, String state, int strength, int days, String text,
+                        String reason, Source source) {
+        Instant now = Sql.now();
+        Instant endsAt = now.plus(Duration.ofDays(days));
+        int planned = strength == 0 ? 0 : (int) Math.max(1, Math.round(strength * days
+                * settings.getDouble("campaigns.membersPerDay") * ThreadLocalRandom.current().nextDouble(0.7, 1.3)));
+        long id = db.sql("""
+                        INSERT INTO campaigns (user_id, building_id, kind, state, strength, days, description, reason,
+                            rated_by, planned, started_at, ends_at)
+                        VALUES (:user, :building, :kind, :state, :strength, :days, :text, :reason, :source, :planned,
+                            :start, :end) RETURNING id""")
+                .param("user", userId).param("building", buildingId).param("kind", kind).param("state", state)
+                .param("strength", strength).param("days", days).param("text", text).param("reason", reason)
+                .param("source", source == null ? null : source.name()).param("planned", planned)
+                .param("start", Sql.ts(now)).param("end", Sql.ts(endsAt)).query(Long.class).single();
+        if (strength > 0) {
+            jobs.schedule(STEP_JOB, id, new Running(id, userId, buildingId, planned, 0, 0, now, endsAt).next(0));
+        }
+    }
+
+    @Override
+    public String type() {
+        return STEP_JOB;
+    }
+
+    @Override
+    public Instant run(long campaignId) {
+        return tx.execute(status -> {
+            Building building = find(campaignId).flatMap(c -> buildings.lock(c.buildingId())).orElse(null);
+            // Erst unter der Sperre der Wache gilt der Stand.
+            Running campaign = building == null ? null : find(campaignId).orElse(null);
+            if (campaign == null) {
+                return null;
+            }
+            Instant now = Sql.now();
+            int due = Math.max(campaign.reported, campaign.dueAt(now));
+            int joined = campaign.joined + personnel.join(building, due - campaign.reported);
+            boolean done = !now.isBefore(campaign.endsAt);
+            db.sql("UPDATE campaigns SET reported = :reported, joined = :joined, state = :state WHERE id = :id")
+                    .param("reported", due).param("joined", joined).param("state", done ? "DONE" : "RUNNING")
+                    .param("id", campaignId).update();
+            if (due > campaign.reported || done) {
+                events.publishEvent(new BuildingChanged(campaign.userId, campaign.buildingId));
+            }
+            if (done) {
+                events.publishEvent(new CampaignFinished(campaign.userId, campaign.buildingId, building.name(), joined,
+                        due - joined));
+                return null;
+            }
+            return campaign.next(due);
+        });
+    }
+
+    private Optional<Running> find(long id) {
+        return db.sql("SELECT * FROM campaigns WHERE id = :id AND state = 'RUNNING'").param("id", id)
+                .query((rs, i) -> new Running(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"),
+                        rs.getInt("planned"), rs.getInt("reported"), rs.getInt("joined"),
+                        Sql.instant(rs, "started_at"), Sql.instant(rs, "ends_at"))).optional();
+    }
+}

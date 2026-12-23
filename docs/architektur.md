@@ -33,11 +33,12 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `users` | Konten, Anmeldung, Rollen, Sicherheit, IP-Sperren, Rate-Limits, Anmeldeprotokoll, Postfach, `--create-admin`, `--reset-password`, `--reset-2fa` |
 | `admin` | REST unter `/api/v1/admin`, Rechte, zweiter Faktor, Audit-Log, Spielerverwaltung, Massenaktionen, Dashboard |
 | `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`), Symbole (`IconService`) |
-| `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen |
-| `vehicles` | Fahrwege und Fahrzeiten (`Journeys`), Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
-| `staff` | Personal, Besatzungen, Status 6, Lehrgänge |
+| `buildings` | Gebäude bauen, Erweiterungen, Betten und Zellen, Dienste der Freiwilligen (`DutyPlan`, `DutyService`) |
+| `vehicles` | Fahrwege und Fahrzeiten (`Journeys`), Ausrückzeit der Freiwilligen (`Turnout`), Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
+| `staff` | Personal, Besatzungen, Status 6, Lehrgänge, Gehälter (`SalaryService`) |
+| `recruiting` | Personalwerbung und Öffentlichkeitsarbeit, Bewertung durch KI (`AiRater`) oder Regeln (`RuleRater`), `--ai-models` |
 | `aao` | AAO-Vorlagen |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Notrufabfrage (`EmergencyCalls`), Freigabe und Großlagen (`SharedMissions`) |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Notrufabfrage (`EmergencyCalls`), Lagemeldungen (`SituationReports`), Freigabe und Großlagen (`SharedMissions`) |
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
@@ -167,9 +168,35 @@ mit `reveal`: beim Eintreffen des ersten Fahrzeugs, bei einer Eskalation oder we
 die ein Stichwort ausgeben (Funk, Chat, Verlauf), müssen `Mission.knownKeyword()` benutzen. Der Leitstand zeigt dem
 Team immer die wahre Lage (`fullView`).
 
-Der Generator macht aus einem Anteil `calls.share` der Einsätze Notrufe, wenn die Vorlage ein Meldebild (`call`) hat
-und der Spieler es nicht abgeschaltet hat. Die falschen Antworten kommen zuerst aus `call.similar`, dann aus derselben
+Der Generator macht aus Einsätzen Notrufe, wenn die Vorlage ein Meldebild (`call`) hat: je nach Einstellung `calls` des
+Spielers aus keinem, aus dem Anteil `calls.share` oder aus allen. Die falschen Antworten kommen zuerst aus `call.similar`, dann aus derselben
 Organisation, immer nur aus Vorlagen, die der Spieler selbst bekommen könnte.
+
+Vor dem Abheben (`call_state` `RINGING`, `answered: false`) gibt der Server nur das Klingeln preis. Angaben zum Patienten
+(`PatientDetails`) würfelt er aus `seed/patient-details.json` passend zur wahren Lage; ohne Verletzte sagt der Anrufer
+das. Die Rückrufnummern stammen aus dem Bereich, den die Bundesnetzagentur für Film und Fernsehen freihält. Das
+Protokoll hat keinen Einfluss auf den Einsatz. Bei freigegebenen Einsätzen liest es der Verbund, deshalb läuft es durch
+den Wortfilter.
+
+## Lagemeldungen
+
+`SituationReports` kündigt nach der Ankunft eine Meldung an (Job `mission.situation`, höchstens zwei je Einsatz und
+Spieler). Sie entsteht aus `seed/situation-reports.json` erst beim Antworten und beschreibt deshalb immer den
+aktuellen Stand. Das Fahrzeug bleibt in Status 4: Status 5 ist in der Datenbank Transporten vorbehalten und würde das
+Fahrzeug aus der Arbeit nehmen. Die 5 zeigt nur der Client (`statusOf`). Verlässt das Fahrzeug die Stelle, verfällt der
+Sprechwunsch.
+
+## Freiwillige Feuerwehr
+
+`Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf einer freiwilligen Wache steht,
+auch beim Verlegen. Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu acht Wohnorte mit echter Straßenroute zur Wache, einmal
+berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim Alarm wird die Ausrückzeit gewürfelt, und die
+Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Weitere Fahrzeuge desselben Alarms oder eines späteren teilen
+sich die laufende Anfahrt.
+
+Dienste ergeben sich aus einem geheimen Zufallswert je Wache (`duty_seed`): ein- bis zweimal die Woche, abends oder am
+Samstag. Spieler bekommen den Plan nie, sichtbar ist nur der laufende Dienst. So kann ihn niemand vorhersehen oder
+ausnutzen.
 
 ## Hilfsfrist und Abdeckung
 
@@ -540,6 +567,9 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
 | `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`, `WATER`, `MOUNTAIN`, `COAST`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |
 | `settings.json` | Spieleinstellungen |
+| `patient-details.json` | Angaben des Anrufers zum Patienten |
+| `situation-reports.json` | Sätze für Lagemeldungen |
+| `recruiting-rules.json` | Stichwörter für die Bewertung der Öffentlichkeitsarbeit ohne KI |
 | `callsigns.json` | Funkrufnamen-Schema je Bundesland |
 | `geo/germany.geojson`, `geo/states.geojson` | Landesgrenze und Grenzen der Bundesländer |
 
@@ -558,7 +588,13 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `transport.handoverSeconds` | 45 | Dauer der Übergabe |
 | `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
-| `economy.hireCost` | 300 | Credits je eingestellter Person |
+| `staff.salaryPerHour` | 10 | Gehalt je Person und Stunde bei Berufsfeuerwehren |
+| `campaigns.costPerDay` | 400 | Preis der Werbung je Tag und Stärke |
+| `campaigns.membersPerDay` | 1.0 | neue Personen je Tag und Stärke im Mittel (± 30 %) |
+| `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |
+| `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer Freiwilligen Feuerwehr |
+| `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
+| `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |
 | `trainings.durationFactor` | 1.0 | Faktor auf die Dauer der Lehrgänge |
 | `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Patienten, Gefangenen und des Personals |
 | `alliance.foundingCost` | 25000 | Kosten der Gründung |
@@ -600,3 +636,8 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Bei Anmeldungen im Admin-Bereich keine Ortsbestimmung, nur IP-Adresse und Browser | Dafür bräuchte es eine fremde Datenbank oder einen fremden Dienst. |
 | Meldebilder stehen an der Einsatzvorlage statt in den Textlisten | Antworten und Verwechslungen gehören zum jeweiligen Einsatz; nur die Sätze zu Ort und Zahl der Verletzten sind Textbausteine. |
 | Auffälligkeiten sind nur Hinweise ohne automatische Strafe | Die Muster treffen auch ehrliche Spieler; entscheiden soll ein Mensch. |
+| Bestehende Feuerwachen bleiben Berufsfeuerwehr und behalten ihre Stellplätze | Laufende Spielstände sollen nicht langsamer werden. Umstellen kann sie der Spieler selbst. |
+| Freiwillige oder Berufsfeuerwehr gibt es nur bei Feuerwachen, Gehalt nur bei Berufsfeuerwehren | Gewünscht war es für die Feuerwehr. Andere Wachen werben bezahlt und ohne Gehalt. |
+| Gehalt nur für Stunden, in denen der Spieler aktiv war | Eine Pause soll das Guthaben nicht aufbrauchen. |
+| Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
+| Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie kostet Geld und schickt Texte an einen fremden Dienst. Ohne sie bewerten feste Regeln. |

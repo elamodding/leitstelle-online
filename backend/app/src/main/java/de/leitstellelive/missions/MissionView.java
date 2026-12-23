@@ -21,6 +21,7 @@ import java.util.Map;
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
  * @param call            Notruf, solange die Lage nicht vor Ort geprüft ist. Alle anderen Werte folgen dann der
  *                        Einstufung des Spielers, vor ihr ist {@code org} „call“ und die Adresse leer
+ * @param protocol        Einsatzprotokoll aus der Notrufabfrage, sonst leer
  */
 public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
                           String description, String address, double lat, double lon, long credits,
@@ -29,13 +30,17 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
                           List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
-                          boolean major, String special, List<Long> vehicleIds, List<Queued> queued, CallView call) {
+                          boolean major, String special, List<Long> vehicleIds, List<Queued> queued, CallView call,
+                          Map<EmergencyCalls.Field, String> protocol) {
 
     public record Queued(long id, long userId, long typeId, String callsign) {
     }
 
-    /** @param options Stichworte zur Auswahl, nach der Einstufung leer */
-    public record CallView(EmergencyCalls.CallState state, String opening, List<Answer> answers,
+    /**
+     * @param answered vorher klingelt es nur, {@code opening} ist dann leer
+     * @param options  Stichworte zur Auswahl, nach der Einstufung leer
+     */
+    public record CallView(EmergencyCalls.CallState state, boolean answered, String opening, List<Answer> answers,
                            List<Choice> options) {
     }
 

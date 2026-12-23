@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { PROTOCOL_FIELDS } from '@/lib/call'
 import { formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 import CallTranscript from './CallTranscript.vue'
@@ -10,6 +11,7 @@ const props = defineProps<{ mission: Mission; full: boolean; shareable: boolean 
 const emit = defineEmits<{ refresh: []; toggleFull: []; share: [] }>()
 const game = useGame()
 const open = ref(true)
+const notes = computed(() => PROTOCOL_FIELDS.map((f) => ({ ...f, text: props.mission.protocol[f.key] })).filter((n) => n.text))
 
 /** Anforderungen je Kategorie, jeweils mit dem Stand vor Ort und einschließlich Anfahrt. */
 const groups = computed(() => {
@@ -40,6 +42,10 @@ const groups = computed(() => {
         <details><summary>Gespräch nachlesen</summary><CallTranscript :call="mission.call" /></details>
       </template>
       <p v-else>{{ mission.description }}</p>
+      <details v-if="notes.length">
+        <summary>Einsatzprotokoll</summary>
+        <dl class="protocol"><template v-for="note in notes" :key="note.key"><dt>{{ note.label }}</dt><dd>{{ note.text }}</dd></template></dl>
+      </details>
       <div class="groups">
         <div v-for="[category, items] in groups" :key="category">
           <h4>{{ category }}</h4>
@@ -71,6 +77,9 @@ small { display: block; opacity: 0.8; }
 .split { margin-top: 6px; opacity: 0.85; }
 details { margin: 6px 0; }
 summary { cursor: pointer; }
+.protocol { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; }
+.protocol dt { opacity: 0.8; }
+.protocol dd { margin: 0; overflow-wrap: anywhere; }
 details dl { margin-top: 6px; }
 .reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / 40%); font-weight: 600; }
 </style>

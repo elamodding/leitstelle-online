@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { useAttrs } from 'vue'
 import { questionLabel } from '@/lib/call'
-import type { EmergencyCall } from '@/lib/types'
+import type { CallQuestion, EmergencyCall } from '@/lib/types'
 
+/** Wer auf `adopt` hört, bekommt je Antwort einen Knopf zum Übernehmen ins Protokoll. */
+defineOptions({ inheritAttrs: false })
 defineProps<{ call: EmergencyCall }>()
+const attrs = useAttrs()
+const adopt = (question: CallQuestion, text: string) => (attrs.onAdopt as (q: CallQuestion, t: string) => void)(question, text)
 </script>
 
 <template>
@@ -11,7 +16,11 @@ defineProps<{ call: EmergencyCall }>()
     <dt class="caller">Anrufer</dt><dd class="caller">{{ call.opening }}</dd>
     <template v-for="answer in call.answers" :key="answer.question">
       <dt>Leitstelle</dt><dd>{{ questionLabel(answer.question) }}</dd>
-      <dt class="caller">Anrufer</dt><dd class="caller">{{ answer.text }}</dd>
+      <dt class="caller">Anrufer</dt>
+      <dd class="caller">
+        {{ answer.text }}
+        <button v-if="$attrs.onAdopt" class="btn btn-small" title="Ins Protokoll übernehmen" :aria-label="`Ins Protokoll übernehmen: ${questionLabel(answer.question)}`" @click="adopt(answer.question, answer.text)">+</button>
+      </dd>
     </template>
   </dl>
 </template>
@@ -21,4 +30,5 @@ defineProps<{ call: EmergencyCall }>()
 dt { color: var(--text-muted); font-size: 11px; line-height: 19px; }
 dd { margin: 0; overflow-wrap: anywhere; color: var(--text-muted); }
 dd.caller { color: #fff; }
+.btn { padding: 0 7px; margin-left: 4px; }
 </style>

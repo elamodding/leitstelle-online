@@ -7,6 +7,7 @@ import de.leitstellelive.routing.RoutingClient.Coverage;
 import de.leitstellelive.routing.RoutingClient.Source;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.vehicles.Journeys;
+import de.leitstellelive.vehicles.Turnout;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -25,14 +26,16 @@ class CoverageService {
     private final Catalog catalog;
     private final Journeys journeys;
     private final RoutingClient routing;
+    private final Turnout turnout;
 
     CoverageService(BuildingService buildings, VehicleRepository vehicles, Catalog catalog, Journeys journeys,
-                    RoutingClient routing) {
+                    RoutingClient routing, Turnout turnout) {
         this.buildings = buildings;
         this.vehicles = vehicles;
         this.catalog = catalog;
         this.journeys = journeys;
         this.routing = routing;
+        this.turnout = turnout;
     }
 
     /** @param org nur Fahrzeuge dieser Organisation, {@code null} für alle */
@@ -51,7 +54,7 @@ class CoverageService {
         double speed = journeys.roadSpeed(true);
         List<Source> sources = fastest.entrySet().stream().filter(e -> own.containsKey(e.getKey()))
                 .map(e -> new Source(own.get(e.getKey()).position().lat(), own.get(e.getKey()).position().lon(),
-                        speed * e.getValue()))
+                        speed * e.getValue(), own.get(e.getKey()).volunteer() ? turnout.meanSeconds() : 0))
                 .sorted(Comparator.comparingDouble(Source::lat).thenComparingDouble(Source::lon)).toList();
         return routing.coverage(userId, sources, 60 * minutes);
     }

@@ -6,6 +6,11 @@ app:
   # Aufträge an leitstelle-live task und dessen Stand (siehe docs/architektur.md).
   task-requests: ${TASK_REQUESTS:/var/lib/leitstelle-live/requests}
   task-status: ${TASK_STATUS:/var/lib/leitstelle-live-tasks/status.json}
+  # Bewertung der Öffentlichkeitsarbeit durch eine KI. Ohne Schlüssel und Modell bewerten eingebaute Regeln.
+  ai:
+    key: ${ANTHROPIC_API_KEY:}
+    model: ${AI_MODEL:}
+    url: ${AI_URL:}
 server:
   address: 127.0.0.1
   port: ${APP_PORT:8080}

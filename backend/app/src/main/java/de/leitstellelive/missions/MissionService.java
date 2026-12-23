@@ -24,6 +24,7 @@ import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.vehicles.Journeys;
+import de.leitstellelive.vehicles.Turnout;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -90,6 +91,7 @@ public class MissionService {
     private final PersonRepository persons;
     private final Catalog catalog;
     private final Journeys journeys;
+    private final Turnout turnout;
     private final TreasuryService treasury;
     private final Memberships memberships;
     private final RadioService radio;
@@ -101,7 +103,7 @@ public class MissionService {
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, Catalog catalog,
-                   Journeys journeys, TreasuryService treasury, Memberships memberships,
+                   Journeys journeys, Turnout turnout, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
@@ -113,6 +115,7 @@ public class MissionService {
         this.persons = persons;
         this.catalog = catalog;
         this.journeys = journeys;
+        this.turnout = turnout;
         this.treasury = treasury;
         this.memberships = memberships;
         this.radio = radio;
@@ -218,6 +221,7 @@ public class MissionService {
             }
         }
 
+        turnout.prepare(trips.stream().map(Trip::vehicle).filter(v -> v.status() == 2).toList());
         List<Long> alarmed = new ArrayList<>();
         List<Long> queued = new ArrayList<>();
         tx.executeWithoutResult(status -> {
@@ -235,7 +239,8 @@ public class MissionService {
             locks.forEach(id -> locked.put(id, missions.lock(id)));
             requireOpen(locked.get(missionId), userId);
             Set<Long> left = new TreeSet<>();
-            Instant depart = Sql.now();
+            Instant alarmedAt = Sql.now();
+            Map<Long, Turnout.Delay> delays = turnout.roll(trips.stream().map(Trip::vehicle).toList(), alarmedAt);
             for (Trip trip : trips) {
                 // Während der Routenberechnung kann der Folgeeinsatz abbestellt worden sein.
                 if (Objects.equals(trip.vehicle.nextMissionId(), missionId) && !Objects.equals(
@@ -243,6 +248,8 @@ public class MissionService {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
+                Turnout.Delay delay = delays.get(trip.vehicle.id());
+                Instant depart = delay == null ? alarmedAt : alarmedAt.plus(delay.time());
                 Instant arrive = depart.plusMillis(trip.route.timeMs());
                 if (!vehicles.tryUpdate(trip.vehicle, 3, missionId, trip.start, trip.route, depart, arrive)) {
                     rejected.add(trip.vehicle.id());
@@ -253,9 +260,11 @@ public class MissionService {
                     left.add(trip.vehicle.missionId());
                 }
                 announceDropped(trip.vehicle, missionId);
-                missions.assign(missionId, trip.vehicle.id(), depart, arrive);
+                missions.assign(missionId, trip.vehicle.id(), alarmedAt, arrive);
                 jobs.schedule(VehicleService.ARRIVE_JOB, trip.vehicle.id(), arrive);
-                radio.send(userId, trip.vehicle.id(), missionId, 3, settings.text("texts.radio.accepted"));
+                radio.send(userId, trip.vehicle.id(), missionId, 3,
+                        settings.text(delay == null ? "texts.radio.accepted"
+                                : delay.duty() ? "texts.radio.duty" : "texts.radio.turnout"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
@@ -271,7 +280,7 @@ public class MissionService {
                 events.publishEvent(new VehicleChanged(userId, vehicle.id()));
                 queued.add(vehicle.id());
             }
-            left.forEach(id -> evaluate(id, depart));
+            left.forEach(id -> evaluate(id, alarmedAt));
             if (!alarmed.isEmpty() || !queued.isEmpty()) {
                 missions.touch(missionId);
                 events.publishEvent(new MissionUpdated(userId, missionId));
@@ -544,7 +553,7 @@ public class MissionService {
         events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.id(), false, Map.of()));
     }
 
-    /** Fahrzeiten aller freien und in anderen Einsätzen gebundenen eigenen Fahrzeuge, schnellstes zuerst. */
+    /** Zeit bis zur Ankunft aller freien und anderswo gebundenen eigenen Fahrzeuge samt Ausrückzeit, schnellstes zuerst. */
     public List<TravelTime> travelTimes(long userId, long missionId) {
         Mission mission = requireOpen(missions.find(missionId), userId);
         Instant now = Sql.now();
@@ -552,11 +561,13 @@ public class MissionService {
                 .filter(v -> v.isAvailable() || isElsewhere(v, missionId)).toList();
         List<Journeys.TravelTime> times = journeys.times(free.stream().map(v -> new Journeys.Start(
                 catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), true);
+        Map<Long, Duration> delays = turnout.expected(free, now);
         List<TravelTime> result = new ArrayList<>();
         for (int i = 0; i < free.size(); i++) {
             Journeys.TravelTime time = times.get(i);
             if (time != null) {
-                result.add(new TravelTime(free.get(i).id(), time.seconds(), time.meters()));
+                long delay = delays.getOrDefault(free.get(i).id(), Duration.ZERO).toSeconds();
+                result.add(new TravelTime(free.get(i).id(), time.seconds() + delay, time.meters()));
             }
         }
         result.sort(java.util.Comparator.comparingLong(TravelTime::seconds));
@@ -591,13 +602,14 @@ public class MissionService {
         int duration = chosen == null ? 0 : chosen.durationSeconds();
         long credits = chosen == null || "TEST".equals(m.special()) ? 0 : chosen.credits();
         return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
-                m.call().opening(), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
+                EmergencyCalls.opening(m.call()), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, m.createdAt(), assigned.size(), 0, Map.of(),
                 status(requirements, Map.of(), List.of(), List.of()),
                 status(requirements, Map.of(), join(assigned, followers), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
-                assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m));
+                assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m),
+                m.call().protocol());
     }
 
     private MissionView toFullView(Mission m) {
@@ -621,7 +633,8 @@ public class MissionService {
                 status(requirements, needs, join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
-                queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null);
+                queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null,
+                m.call() == null ? Map.of() : m.call().protocol());
     }
 
     private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,

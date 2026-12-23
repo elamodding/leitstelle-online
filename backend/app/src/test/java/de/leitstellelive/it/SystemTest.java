@@ -236,7 +236,7 @@ class SystemTest extends AdminFixtures {
         String path = ADMIN + "/texts/texts.radio.escalated";
         assertThat(editor.send("PUT", path, Map.of("values", List.of("Lage ernst")), true).status()).isEqualTo(400);
         assertThat(editor.send("PUT", path, Map.of("values", List.of(" ")), true).status()).isEqualTo(400);
-        assertThat(editor.send("PUT", ADMIN + "/texts/economy.hireCost", Map.of("values", List.of("1")), true).status())
+        assertThat(editor.send("PUT", ADMIN + "/texts/staff.salaryPerHour", Map.of("values", List.of("1")), true).status())
                 .isEqualTo(404);
         ok(editor.send("PUT", path, Map.of("values", List.of("Jetzt {lage}!")), true));
         assertThat(settings.text("texts.radio.escalated", "lage", "Vollbrand")).isEqualTo("Jetzt Vollbrand!");

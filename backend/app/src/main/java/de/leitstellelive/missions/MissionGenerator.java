@@ -161,7 +161,7 @@ public class MissionGenerator implements JobHandler {
         }
         MissionTemplate template = pick.template;
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        boolean asCall = random.nextDouble() < settings.getDouble("calls.share") && wantsCalls(userId);
+        boolean asCall = random.nextDouble() < callShare(userId);
         // Der Einsatz liegt bei einer Wache, die zu ihm passt.
         List<Building> fitting = fitting(template, around);
         // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
@@ -174,12 +174,31 @@ public class MissionGenerator implements JobHandler {
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }
 
-    /** Notrufe müssen auf dem Server eingeschaltet und vom Spieler gewünscht sein. Während der Einführung kommen keine. */
-    boolean wantsCalls(long userId) {
-        return settings.getBoolean("feature.emergencyCalls") && db.sql("SELECT coalesce(settings_json "
-                + "->> 'emergencyCalls', 'true') <> 'false' "
-                + "AND coalesce(settings_json ->> 'tutorial', 'false') <> 'true' FROM users WHERE id = :id").param("id", userId)
-                .query(Boolean.class).optional().orElse(false);
+    /** Anteil der Einsätze, die als Notruf eingehen. */
+    private double callShare(long userId) {
+        return switch (callMode(userId)) {
+            case "ALL" -> 1;
+            case "SOME" -> settings.getDouble("calls.share");
+            default -> 0;
+        };
+    }
+
+    /** Bekommt der Spieler überhaupt Notrufe? */
+    boolean takesCalls(long userId) {
+        return !callMode(userId).equals("NONE");
+    }
+
+    /**
+     * Die Funktion muss auf dem Server eingeschaltet und vom Spieler gewünscht sein. Während der Einführung für neue
+     * Spieler gibt es noch keine Notrufe.
+     */
+    private String callMode(long userId) {
+        if (!settings.getBoolean("feature.emergencyCalls")) {
+            return "NONE";
+        }
+        return db.sql("SELECT CASE WHEN settings_json ->> 'tutorial' = 'true' THEN 'NONE' "
+                        + "ELSE coalesce(settings_json ->> 'calls', 'SOME') END FROM users WHERE id = :id")
+                .param("id", userId).query(String.class).optional().orElse("NONE");
     }
 
     /** Vorlagen, die der Spieler ohne Events bekommen kann. */

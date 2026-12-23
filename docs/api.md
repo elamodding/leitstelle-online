@@ -116,7 +116,7 @@ Profil:
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
   "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "",
-                "emergencyCalls": true, "tutorial": false } }
+                "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -141,8 +141,8 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "emergencyCalls": true,
-  "tutorial": false }
+{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
+  "situationReports": true, "tutorial": false, "setup": false }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -151,8 +151,10 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
 | `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
-| `emergencyCalls` | ein Teil der neuen Einsätze kommt als [Notruf](#notruf) herein | `true`, `false` | `true` |
+| `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
+| `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
+| `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
@@ -218,7 +220,8 @@ Gebäudetyp (`buildingTypes`):
 { "id": 6, "key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0,
   "icon": "hospital",
   "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
-                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0 },
+                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0,
+                "volunteerOption": false },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0 } ] }
 ```
@@ -229,6 +232,7 @@ Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "train
 Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`. `minBuildings` ist die Zahl eigener Gebäude, die ein Spieler
 vorher braucht (sonst 409). `terrain` (`WATER`, `MOUNTAIN`, `COAST`) steht nur bei Gebäuden, die solches Gelände im
 Umkreis von 10 km brauchen (sonst 400; 409, wenn der Server keine Geländedaten hat).
+`volunteerOption`: Beim Bau lässt sich zwischen Freiwilliger und Berufsfeuerwehr wählen.
 
 Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz mit THW und SEG), `water`, `mountain`, `sea`.
 
@@ -243,6 +247,7 @@ Fahrzeugtyp (`vehicleTypes`):
 
 Luftfahrzeuge tragen in `capabilities` zusätzlich `"air": true` und `speedKmh` (Vorgabe 220). Ihre Route hat nur Start
 und Ziel. `callsign` (`seg`, `air`, `police-air`) wählt ein eigenes Muster für den Funkrufnamen.
+`starter: true` heißt: als erstes Fahrzeug beim Bau einer Wache wählbar.
 
 Fahrzeugfunktion (`vehicleRoles`):
 
@@ -263,9 +268,14 @@ Gebäude:
 
 ```json
 { "id": 3, "userId": 7, "typeId": 1, "name": "Wache 1", "place": "Bremen",
-  "lat": 53.08, "lon": 8.80, "level": 1, "slots": 4,
+  "lat": 53.08, "lon": 8.80, "level": 1, "slots": 1,
   "extensions": [], "beds": 0, "cells": 0, "departments": [], "occupied": 0,
-  "personnel": 12, "personnelCapacity": 40, "classrooms": 0, "seats": 0, "courses": [] }
+  "personnel": 12, "personnelCapacity": 40, "classrooms": 0, "seats": 0, "courses": [],
+  "volunteer": true, "duty": false, "staffingLockedUntil": "2026-01-11T12:00:00Z",
+  "campaign": { "id": 5, "kind": "PUBLIC", "strength": 4, "days": 3, "reason": "Eine starke Aktion mit klarem Plan.",
+                "ratedBy": "RULES", "joined": 2, "startedAt": "2026-01-10T12:00:00Z", "endsAt": "2026-01-13T12:00:00Z" },
+  "muster": { "alarmedAt": "2026-01-10T12:00:00Z", "readyAt": "2026-01-10T12:01:20Z",
+              "responders": [ { "route": { }, "departAt": "2026-01-10T12:00:06Z", "arriveAt": "2026-01-10T12:01:02Z" } ] } }
 ```
 
 `extensions` enthält die Schlüssel der gebauten Erweiterungen. `slots`, `beds`, `cells` und `departments`
@@ -273,6 +283,14 @@ rechnen diese ein. `occupied` zählt belegte Betten oder Zellen einschließlich 
 unterwegs sind. Krankenhäuser und Schulen haben keine Stellplätze (`slots: 0`). `personnel` ist die Zahl der
 Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceId` und `userId: 0`. `courses` enthält die laufenden Lehrgänge einer Schule:
 `{ "id": 4, "training": "gefahrgut", "participants": 3, "endsAt": "2026-01-10T15:00:00Z" }`.
+
+- `volunteer`: Freiwillige Feuerwehr. Sie bekommt kein Gehalt, rückt aber erst aus, wenn genug Leute an der Wache sind
+- `staffingLockedUntil`: vorher ist kein [Wechsel](#put-apiv1buildingsidstaffing) möglich, fehlt ohne Sperre
+- `campaign`: laufende [Personalwerbung](#personalwerbung), `kind` `PAID` oder `PUBLIC`. `reason` und `ratedBy`
+  (`AI`, `RULES`) nur bei `PUBLIC`
+- `duty`: Auf der Wache ist gerade Dienst, das Ausrücken geht schneller. Wann der nächste ist, verrät die API nicht
+- `muster`: laufende Anfahrt der Freiwilligen, fehlt sonst. `readyAt` ist der Zeitpunkt des Ausrückens, `responders`
+  sind höchstens acht Kräfte mit ihrer Route (Aufbau wie beim Fahrzeug)
 
 Fahrzeug:
 
@@ -288,7 +306,8 @@ Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` i
 Standort. `crew` ist die einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, `trainings` zählt, wie
 viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, weniger
 als `minCrew` Personen oder eine Pflichtausbildung aus `requiredTrainings` fehlt. `nextMissionId` ist gesetzt,
-wenn das Fahrzeug weiteralarmiert ist: Zu diesem Einsatz fährt es, sobald es frei wird.
+wenn das Fahrzeug weiteralarmiert ist: Zu diesem Einsatz fährt es, sobald es frei wird. Liegt `departAt` in der Zukunft,
+steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 
 Einsatz:
 
@@ -317,6 +336,7 @@ haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser 
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
+- `protocol`: das Einsatzprotokoll aus der Notrufabfrage, ohne eines leer.
 - `call`: nur bei einem [Notruf](#notruf), dessen Lage noch nicht vor Ort bestätigt ist.
 - `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, sonst fehlt das Feld. Solche Einsätze
   zählen nicht zur Höchstzahl und nicht als laufende Großlage.
@@ -344,6 +364,9 @@ Funkmeldung:
   "createdAt": "2026-01-10T12:00:00Z", "handled": false, "userId": 7, "callsign": "Florian Bremen 1/44-1" }
 ```
 
+`request` (`SITUATION`, `PROGRESS`) steht nur bei Sprechwünschen, hinter denen eine [Lagemeldung](#lagemeldungen)
+steckt.
+
 Eine Meldung mit `status: 5` und `handled: false` ist ein offener Sprechwunsch (siehe
 [Transport](#transport-sprechwunsch)). Meldungen ab der Abfahrt zum Transportziel haben keine `missionId`.
 
@@ -353,11 +376,12 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 
 ```json
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
-              "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "hireCost": 300, "courseFactor": 1.0,
+              "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
-              "responseMinutes": 12, "callBonus": 0.1 },
+              "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "switchHours": 24 },
   "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
-                "premium": true, "emergencyCalls": true },
+                "premium": true, "emergencyCalls": true, "aiRating": false },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ],
@@ -414,8 +438,20 @@ Das Grundpersonal ist im Preis enthalten:
 | `bereitschaftspolizei` | 9 | 60 |
 
 ```json
-{ "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80 }
+{ "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80, "volunteer": true, "vehicle": "lf-20" }
 ```
+
+`volunteer` und `vehicle` sind optional und nur bei Gebäudetypen mit `volunteerOption` erlaubt. `vehicle` ist der
+Schlüssel eines Fahrzeugtyps mit `starter`; Bau und Kauf gelingen nur zusammen.
+
+### PUT /api/v1/buildings/{id}/staffing
+
+`{ "volunteer": false }` stellt eine eigene Wache auf Freiwillige oder Berufsfeuerwehr um. Antwort: Gebäude. 409 vor
+Ablauf von `limits.switchHours` seit dem letzten Wechsel, während einer Personalwerbung oder solange ein Fahrzeug der
+Wache unterwegs ist.
+
+Berufsfeuerwehren kosten `limits.salaryPerHour` Credits je Person und Stunde, aber nur, wenn der Spieler in dieser
+Stunde aktiv war. Das Guthaben wird dadurch nie negativ.
 
 ### POST /api/v1/buildings/{id}/extensions
 
@@ -526,14 +562,24 @@ Das gesamte eigene Personal.
 `vehicleId` ist das fest zugeteilte Fahrzeug; die Zuteilung bleibt während eines Lehrgangs bestehen. `course`
 und `courseEndsAt` sind nur während eines Lehrgangs gesetzt.
 
-### POST /api/v1/buildings/{id}/personnel
+### Personalwerbung
 
-Stellt 1 bis 50 Personen ohne Ausbildung ein, je `limits.hireCost` Credits. Antwort 204. Höchstzahl der Wache
-überschritten oder Credits reichen nicht: 409.
+Neues Personal kommt nur über Werbung, eine je Wache zur selben Zeit. Die Leute kommen verteilt über die Laufzeit.
+Läuft schon eine, oder ist die Wache voll: 409.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/buildings/{id}/advertising` | `{ "strength": 2, "days": 3 }`: bezahlte Werbung, Stärke 1 bis 5, 1 bis 3 Tage, `limits.campaignCost` × Stärke × Tage Credits. Antwort: Gebäude. Nicht bei Freiwilligen Feuerwehren (409) |
+| `POST /api/v1/buildings/{id}/public-relations` | `{ "description": "...", "days": 3 }`: kostenlose Öffentlichkeitsarbeit einer Freiwilligen Feuerwehr, 20 bis 800 Zeichen. Eine frühere Beschreibung noch einmal: 409. Höchstens 10 je Stunde |
+
+Die Antwort der Öffentlichkeitsarbeit nennt die Bewertung. Bei `started: false` war die Aktion nicht sinnvoll genug,
+es beginnt nichts, und man kann es gleich noch einmal versuchen.
 
 ```json
-{ "count": 2 }
+{ "started": true, "strength": 4, "reason": "Eine starke Aktion mit klarem Plan.", "ratedBy": "RULES", "building": { } }
 ```
+
+Bewertet wird durch eine KI (`features.aiRating`) oder nach festen Regeln, auch wenn die KI ausfällt.
 
 ### POST /api/v1/buildings/{id}/personnel/dismiss
 
@@ -696,14 +742,14 @@ Straßenverbindung und solche in Status 6 fehlen.
 Ein Einsatz kann als Anruf hereinkommen. Solange die Lage nicht bestätigt ist, enthält er `call`:
 
 ```json
-{ "state": "RINGING", "opening": "Hallo? Hier am Gehweg qualmt was!",
+{ "state": "RINGING", "answered": true, "opening": "Hallo? Hier am Gehweg qualmt was!",
   "answers": [ { "question": "LOCATION", "text": "Ich bin hier: Hauptstraße 4, Bremen. Bitte beeilen Sie sich." } ],
   "options": [ { "key": "b1-muellbehaelter", "keyword": "Brennt Müllbehälter", "org": "fire" } ] }
 ```
 
 | `state` | Bedeutung |
 |---|---|
-| `RINGING` | wird abgefragt. `org` ist `"call"`, `keyword` „Notruf“, Anforderungen und Credits sind leer. Vor der Frage `LOCATION` fehlt die Adresse, und die Position ist auf 0,01° gerundet. `alarm`, `reports`, `share` und `travel-times`: 409 |
+| `RINGING` | klingelt (`answered: false`) oder wird abgefragt. Solange es klingelt, sind `opening`, `answers` und `options` leer. `org` ist `"call"`, `keyword` „Notruf“, Anforderungen und Credits sind leer. Vor der Frage `LOCATION` fehlt die Adresse, und die Position ist auf 0,01° gerundet. `alarm`, `reports`, `share` und `travel-times`: 409 |
 | `CLASSIFIED` | eingestuft. Stichwort, Anforderungen, Dauer und Credits gehören zur eigenen Einstufung, `options` ist leer. Ob sie stimmt, teilt der Server nicht mit |
 
 Trifft das erste Fahrzeug ein, eskaliert der Einsatz oder greift das Team ein, entfällt `call`, und der Einsatz
@@ -712,10 +758,12 @@ zeigt die wahre Lage samt Personen. Bei richtiger Einstufung steigen die Credits
 
 | Aufruf | Wirkung |
 |---|---|
-| `POST /api/v1/missions/{id}/call/questions` | `{ "question": "WHAT" }`: `LOCATION`, `WHAT`, `COUNT`, `INJURIES` oder `CALLER`. Antwort 204, die Antwort des Anrufers kommt mit `mission.updated`. Wiederholungen ändern nichts |
+| `POST /api/v1/missions/{id}/call/answer` | nimmt das Gespräch an. Vorher antworten die anderen Aufrufe mit 409. Antwort 204 |
+| `POST /api/v1/missions/{id}/call/questions` | `{ "question": "WHAT" }`: `LOCATION`, `WHAT`, `COUNT`, `INJURIES`, `AGE`, `CONSCIOUSNESS`, `BREATHING`, `HISTORY`, `MEDICATION`, `CALLER` oder `CALLBACK`. Antwort 204, die Antwort des Anrufers kommt mit `mission.updated`. Wiederholungen ändern nichts |
 | `POST /api/v1/missions/{id}/call/classification` | `{ "template": "b1-muellbehaelter" }`, ein `key` aus `options` (sonst 400). Ohne vorherige Frage `LOCATION`: 409 |
+| `PUT /api/v1/missions/{id}/call/protocol` | `{ "fields": { "ADDRESS": "Hauptstraße 4" } }`: ersetzt das Einsatzprotokoll. Felder `ADDRESS`, `CALLBACK`, `WHAT`, `COUNT`, `AGE`, `CONDITION`, `HISTORY`, `MEDICATION`, `NOTES`, je höchstens 300 Zeichen, höchstens 60-mal je Minute. Antwort 204 |
 
-Beides darf nur der Besitzer (sonst 404), nach der Einstufung 409.
+Das darf nur der Besitzer (sonst 404), nach der Einstufung 409.
 
 ## Statistik und Abdeckung
 
@@ -784,6 +832,14 @@ ist wieder frei (Status 1). Bett oder Zelle wird später wieder frei.
 
 Fremdes oder unbekanntes Fahrzeug oder Gebäude: 404. Ziel ohne Betten bzw. Zellen: 400. Kein Sprechwunsch
 (mehr), kein Platz frei oder keine Straßenverbindung: 409.
+
+### Lagemeldungen
+
+Mit der Einstellung `situationReports` drückt nach der Ankunft ein Fahrzeug die 5, später oft noch einmal. Die
+Funkmeldung hat dann `status: 5` und `request`, das Fahrzeug selbst bleibt in Status 4 und arbeitet weiter.
+
+`POST /api/v1/radio/{id}/answer` hört sie an: Die Schilderung kommt als Funkmeldung mit Status 4 und steht in den
+`reports` des Einsatzes. Antwort 204. Fremde oder unbekannte Meldung: 404, schon erledigt oder Fahrzeug abgefahren: 409.
 
 ## Verbünde
 
@@ -1220,7 +1276,7 @@ Recht `ECONOMY`.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /economy` | `settings`, `income`, `templates` |
-| `PUT /economy` | `{ "economy.hireCost": 400 }`: Schlüssel und neue Werte; Antwort: `settings` |
+| `PUT /economy` | `{ "staff.salaryPerHour": 12 }`: Schlüssel und neue Werte; Antwort: `settings` |
 
 - `settings`: `[{ "group", "key", "label", "kind", "min", "max", "value" }]`, `kind` `INTEGER`, `DECIMAL`,
   `FACTOR` (1.0 = 100 %) oder `BOOLEAN`.
@@ -1236,7 +1292,8 @@ Recht `ECONOMY`.
 | `economy.patientCredits`, `economy.prisonerCredits` | 0 bis 100.000 |
 | `economy.wrongDepartmentFactor` | 0 bis 1 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
-| `economy.hireCost` | 0 bis 1.000.000 |
+| `staff.salaryPerHour` | 0 bis 100.000 |
+| `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `missions.intervalSeconds` | 10 bis 3600 |
@@ -1395,6 +1452,8 @@ Recht `SYSTEM`; `restore` und `routing` nur der Owner.
 | `stats.responseMinutes` | 1 bis 60 |
 | `night.from`, `night.to` | 0 bis 23, gleiche Werte = keine Nacht |
 | `night.speedFactor` / `night.missionsFactor` | 0,5 bis 2 / 0,1 bis 3 |
+| `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds`, `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 0 bis 900 |
+| `volunteer.switchHours` | 0 bis 720 |
 | `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.premium`, `feature.emergencyCalls` | `true`, `false` |
 
 ### Texte, Funkrufnamen und Symbole

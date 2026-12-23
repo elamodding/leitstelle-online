@@ -33,7 +33,14 @@ class EmergencyCallTest extends AllianceFixtures {
         return catalog.missionTemplates().stream().filter(t -> t.key().equals(key)).findFirst().orElseThrow();
     }
 
+    /** Angenommener Notruf. */
     private long call(Client client, String truth) {
+        long mission = ringing(client, truth);
+        ok(client.post("/api/v1/missions/" + mission + "/call/answer", null));
+        return mission;
+    }
+
+    private long ringing(Client client, String truth) {
         return missions.create(client.id, template(truth), SCENE, "Teststraße 1",
                 List.of(template(WRONG), template(truth), template("h1-baum")));
     }
@@ -69,7 +76,7 @@ class EmergencyCallTest extends AllianceFixtures {
         assertThat(view.at("/call/answers")).isEmpty();
         assertThat(view.at("/call/options")).hasSize(3);
         assertThat(view.get("call").properties()).extracting(Map.Entry::getKey)
-                .containsExactlyInAnyOrder("state", "opening", "answers", "options");
+                .containsExactlyInAnyOrder("state", "answered", "opening", "answers", "options");
         assertThat(view.toString()).doesNotContain(template(TRUTH).description(), "Teststraße",
                 template(TRUTH).call().what());
 
@@ -186,6 +193,7 @@ class EmergencyCallTest extends AllianceFixtures {
                 List.of(certain, template(WRONG), template("h1-baum")));
         String jobs = "SELECT count(*) FROM jobs WHERE type = 'mission.escalate' AND ref_id = :id";
         assertThat(value(jobs, mission, Long.class)).isZero();
+        ok(player.post("/api/v1/missions/" + mission + "/call/answer", null));
         classified(player, mission, WRONG);
         assertThat(value(jobs, mission, Long.class)).isEqualTo(1);
 
@@ -229,27 +237,91 @@ class EmergencyCallTest extends AllianceFixtures {
     @Test
     void generatorCreatesCallsUnlessThePlayerOrTheTeamSaysNo() {
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(SCENE.lat(), SCENE.lon(), "Teststraße", 5));
-        settings.set("calls.share", 1);
+        settings.set("calls.share", 0);
         Client player = rich();
         vehicle(player, station(player));
         // Während der Einführung kommen keine Notrufe.
-        ok(put(player, "/api/v1/me/settings", Map.of("tutorial", false)));
+        ok(put(player, "/api/v1/me/settings", Map.of("tutorial", false, "calls", "ALL")));
         String calls = "SELECT count(call_state) FROM missions WHERE user_id = :id";
         eventually().until(() -> {
             generator.run(player.id);
             return value(calls, player.id, Long.class) > 0;
         });
-        JsonNode view = player.get("/api/v1/state").body().get("missions").get(0);
+        long mission = player.get("/api/v1/state").body().at("/missions/0/id").asLong();
+        ok(player.post("/api/v1/missions/" + mission + "/call/answer", null));
+        JsonNode view = missionView(player, mission);
         // Zur Auswahl steht nur, was dieser Spieler auch bekommen könnte.
         assertThat(view.at("/call/options")).hasSizeBetween(3, 6)
                 .allMatch(o -> o.get("org").asText().equals("fire"));
 
         db.sql("DELETE FROM missions WHERE user_id = :id").param("id", player.id).update();
-        ok(put(player, "/api/v1/me/settings", Map.of("emergencyCalls", false)));
+        ok(put(player, "/api/v1/me/settings", Map.of("calls", "NONE")));
         eventually().until(() -> {
             generator.run(player.id);
             return value("SELECT count(*) FROM missions WHERE user_id = :id", player.id, Long.class) >= 3;
         });
         assertThat(value(calls, player.id, Long.class)).isZero();
+    }
+
+    @Test
+    void beforePickingUpItOnlyRings() {
+        Client player = player();
+        long mission = ringing(player, TRUTH);
+        JsonNode view = missionView(player, mission);
+        assertThat(view.at("/call/answered").asBoolean()).isFalse();
+        assertThat(view.at("/call/opening").asText()).isEmpty();
+        assertThat(view.at("/call/options")).isEmpty();
+        assertThat(view.toString()).doesNotContain(template(TRUTH).call().opening());
+        assertThat(ask(player, mission, "LOCATION").status()).isEqualTo(409);
+        assertThat(classify(player, mission, TRUTH).status()).isEqualTo(409);
+        assertThat(document(player, mission, Map.of("NOTES", "x")).status()).isEqualTo(409);
+
+        assertThat(player().post("/api/v1/missions/" + mission + "/call/answer", null).status()).isEqualTo(404);
+        ok(player.post("/api/v1/missions/" + mission + "/call/answer", null));
+        ok(player.post("/api/v1/missions/" + mission + "/call/answer", null));
+        view = missionView(player, mission);
+        assertThat(view.at("/call/answered").asBoolean()).isTrue();
+        assertThat(view.at("/call/opening").asText()).isEqualTo(template(TRUTH).call().opening());
+    }
+
+    private Response document(Client client, long mission, Map<String, String> fields) {
+        return put(client, "/api/v1/missions/" + mission + "/call/protocol", Map.of("fields", fields));
+    }
+
+    @Test
+    void theProtocolAccompaniesTheMission() {
+        Client player = player();
+        long mission = call(player, TRUTH);
+        ok(document(player, mission, Map.of("ADDRESS", " Teststraße 1 ", "NOTES", " ")));
+        ok(ask(player, mission, "LOCATION"));
+        assertThat(missionView(player, mission).get("protocol").toString()).isEqualTo("{\"ADDRESS\":\"Teststraße 1\"}");
+        ok(classify(player, mission, TRUTH));
+        ok(document(player, mission, Map.of("ADDRESS", "Teststraße 1", "NOTES", "Hinterhof")));
+        assertThat(missionView(player, mission).at("/protocol/NOTES").asText()).isEqualTo("Hinterhof");
+
+        assertThat(document(player, mission, Map.of("NOTES", "x".repeat(301))).status()).isEqualTo(400);
+        assertThat(document(player, mission, Map.of("QUATSCH", "x")).status()).isEqualTo(400);
+        assertThat(document(player(), mission, Map.of("NOTES", "x")).status()).isEqualTo(404);
+        assertThat(document(player, mission(player, 30, 100), Map.of("NOTES", "x")).status()).isEqualTo(404);
+    }
+
+    @Test
+    void theCallerDescribesThePatient() {
+        Client player = rich();
+        vehicle(player, building(player, "rettungswache", "Wache"), "rtw");
+        long mission = call(player, "rd-unterzuckerung");
+        for (String question : List.of("AGE", "CONSCIOUSNESS", "BREATHING", "HISTORY", "MEDICATION", "CALLBACK")) {
+            ok(ask(player, mission, question));
+        }
+        JsonNode answers = missionView(player, mission).at("/call/answers");
+        assertThat(answers.get(0).get("text").asText()).matches(".*\\d+.*");
+        assertThat(answers.get(3).get("text").asText()).contains("Diabetes");
+        assertThat(answers.get(4).get("text").asText()).contains("Insulin");
+        assertThat(answers.get(5).get("text").asText()).matches(".*0176 0406 90\\d\\d.*").doesNotContain("{");
+
+        long fire = call(player, TRUTH);
+        ok(ask(player, fire, "HISTORY"));
+        assertThat(settings.getStrings("texts.call.nobody"))
+                .contains(missionView(player, fire).at("/call/answers/0/text").asText());
     }
 }

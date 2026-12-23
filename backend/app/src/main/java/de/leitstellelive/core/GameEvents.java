@@ -41,6 +41,15 @@ public final class GameEvents {
     public record CourseFinished(long userId, long courseId, String training, int participants) {
     }
 
+    /**
+     * Eine Personalwerbung ist abgelaufen.
+     *
+     * @param joined  so viele Personen sind dazugekommen
+     * @param noSpace so viele weitere fanden auf der Wache keinen Platz
+     */
+    public record CampaignFinished(long userId, long buildingId, String building, int joined, int noSpace) {
+    }
+
     public record AaoChanged(long userId) {
     }
 

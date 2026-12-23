@@ -161,6 +161,9 @@
               "MOUNTAIN",
               "COAST"
             ]
+          },
+          "volunteerOption": {
+            "type": "boolean"
           }
         }
       }

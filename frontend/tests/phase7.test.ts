@@ -21,13 +21,13 @@ const mission = (changes: Partial<Mission>): Mission => ({
   id: 1, version: 1, org: 'call', keyword: 'Notruf', description: 'Hilfe!', address: '', lat: 50, lon: 11, credits: 0,
   durationSeconds: 60, workRemainingMs: 60_000, createdAt: '2026-12-24T12:00:00Z', vehiclesEnroute: 0,
   vehiclesOnSite: 0, personnelOnSite: {}, requirements: [], withEnroute: [], helpfulTypes: [], persons: [],
-  reports: [], ownerId: 7, ownerName: 'Clara', major: false, vehicleIds: [], queued: [],
-  call: { state: 'RINGING', opening: 'Hilfe!', answers: [], options: [] }, ...changes,
+  reports: [], ownerId: 7, ownerName: 'Clara', major: false, protocol: {}, vehicleIds: [], queued: [],
+  call: { state: 'RINGING', answered: false, opening: 'Hilfe!', answers: [], options: [] }, ...changes,
 })
 
 describe('emergency calls', () => {
   const update = (data: Mission) => useGame().apply({ type: 'mission.updated', at: '', data })
-  const classified = { state: 'CLASSIFIED', opening: 'Hilfe!', answers: [], options: [] } as const
+  const classified = { state: 'CLASSIFIED', answered: true, opening: 'Hilfe!', answers: [], options: [] } as const
 
   it('announces only what differs on scene, not the own classification', () => {
     const game = useGame()

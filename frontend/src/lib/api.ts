@@ -1,4 +1,4 @@
-import type { AaoPreset, Alliance, AllianceSummary, Article, Building, CallQuestion, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
+import type { AaoPreset, Alliance, AllianceSummary, Article, Building, CallQuestion, CampaignOutcome, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, Protocol, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -84,8 +84,15 @@ export const api = {
   transactions: (before?: number) =>
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
   places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
-  build: (type: string, name: string, lat: number, lon: number) =>
-    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon }),
+  /** `vehicle`: Schlüssel des ersten Fahrzeugs, das im selben Schritt gekauft wird. */
+  build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string) =>
+    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle }),
+  setStaffing: (id: number, volunteer: boolean) =>
+    request<Building>('PUT', `/api/v1/buildings/${id}/staffing`, { volunteer }),
+  advertise: (id: number, strength: number, days: number) =>
+    request<Building>('POST', `/api/v1/buildings/${id}/advertising`, { strength, days }),
+  publicRelations: (id: number, description: string, days: number) =>
+    request<CampaignOutcome>('POST', `/api/v1/buildings/${id}/public-relations`, { description, days }),
   extendBuilding: (id: number, key: string) =>
     request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key }),
   /** Mögliche Ziele für ein Fahrzeug mit Sprechwunsch. */
@@ -96,8 +103,6 @@ export const api = {
   buyVehicle: (buildingId: number, type: string) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
   personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
-  hire: (buildingId: number, count: number) =>
-    request<void>('POST', `/api/v1/buildings/${buildingId}/personnel`, { count }),
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
   startCourse: (schoolId: number, training: string, ids: number[]) =>
@@ -167,6 +172,11 @@ export const api = {
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
   travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),
+  answerCall: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/call/answer`),
+  saveProtocol: (missionId: number, fields: Protocol) =>
+    request<void>('PUT', `/api/v1/missions/${missionId}/call/protocol`, { fields }),
+  /** Angekündigte Lagemeldung anhören. Sie kommt als Funkmeldung und steht im Einsatzverlauf. */
+  answerRadio: (messageId: number) => request<void>('POST', `/api/v1/radio/${messageId}/answer`),
   askCaller: (missionId: number, question: CallQuestion) =>
     request<void>('POST', `/api/v1/missions/${missionId}/call/questions`, { question }),
   classifyCall: (missionId: number, template: string) =>

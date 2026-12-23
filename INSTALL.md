@@ -197,6 +197,8 @@ leitstelle-live create-admin           # Teamkonto anlegen
 leitstelle-live reset-password         # neues Passwort setzen, Rolle bleibt
 leitstelle-live reset-2fa              # zweiten Faktor eines Teammitglieds zurücksetzen
 leitstelle-live maintenance on|off     # Wartungsmodus
+leitstelle-live ai                     # KI für die Öffentlichkeitsarbeit einrichten
+leitstelle-live ai off                 # KI abschalten
 leitstelle-live update <installer.run> # Update aus Datei
 leitstelle-live update --latest        # Update vom GitHub-Release
 ```
@@ -208,6 +210,21 @@ Kontos.
 
 Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist gesperrt, Teammitglieder
 (jede Rolle außer `PLAYER`) bleiben im Spiel.
+
+### KI für die Öffentlichkeitsarbeit
+
+Freiwillige Feuerwehren gewinnen Mitglieder mit selbst beschriebenen Aktionen. Ohne weitere Einrichtung bewertet das
+Spiel sie nach festen Regeln. Mit einem API-Schlüssel aus der [Claude Console](https://platform.claude.com) übernimmt
+das eine KI von Anthropic:
+
+```bash
+sudo leitstelle-live ai
+```
+
+Der Befehl fragt den Schlüssel unsichtbar ab, prüft ihn und lässt dich ein Modell auswählen. Beides steht danach nur in
+`/etc/leitstelle-live/.env`. Jede Bewertung kostet Geld beim Anbieter, die Höchstzahl je Tag steht im Admin-Bereich unter
+„Wirtschaft“. Übertragen wird nur der Text der Aktion, kein Name und keine Adresse. Nenne das in deiner
+Datenschutzerklärung. Der Server muss `api.anthropic.com` erreichen; klappt das nicht, gelten die festen Regeln.
 
 ### Admin-Bereich
 

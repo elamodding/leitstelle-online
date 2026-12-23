@@ -101,6 +101,9 @@
               "air",
               "police-air"
             ]
+          },
+          "starter": {
+            "type": "boolean"
           }
         },
         "additionalProperties": {

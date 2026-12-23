@@ -16,7 +16,7 @@ async function start() {
   <div class="guide">
     <section>
       <h3>Einführung</h3>
-      <p>Drei Schritte zeigen dir das Wichtigste: Feuerwache bauen, Fahrzeug kaufen, ersten Einsatz abarbeiten.</p>
+      <p>Drei Schritte zeigen dir das Wichtigste: Feuerwache bauen, Fahrzeug auswählen, ersten Einsatz abarbeiten.</p>
       <p v-if="running">Die Einführung läuft gerade. Die Hinweise stehen oben im Spiel.</p>
       <button v-else class="btn btn-primary" @click="start">Einführung starten</button>
     </section>
@@ -32,11 +32,23 @@ async function start() {
       </details>
       <details>
         <summary>Was bedeutet Status 6?</summary>
-        <p>Dem Fahrzeug fehlt Personal oder eine Ausbildung. Stelle in der Wache Personal ein oder schicke Leute in einer Schule auf den passenden Lehrgang.</p>
+        <p>Dem Fahrzeug fehlt Personal oder eine Ausbildung. Wirb in der Wache neue Leute an oder schicke jemanden in einer Schule auf den passenden Lehrgang.</p>
       </details>
       <details>
         <summary>Was ist ein Sprechwunsch?</summary>
-        <p>Bei Status 5 fragt ein Fahrzeug nach einem Ziel, zum Beispiel ein Rettungswagen nach dem Krankenhaus. Öffne die Meldung im Funk und wähle ein Ziel.</p>
+        <p>Bei Status 5 fragt ein Fahrzeug nach einem Ziel, zum Beispiel ein Rettungswagen nach dem Krankenhaus. Öffne die Meldung im Funk und wähle ein Ziel. Wenn du es in den Einstellungen so gewählt hast, melden sich Fahrzeuge auch zur Lage. Dann antwortest du mit „Kommen“ und bekommst ihre Schilderung.</p>
+      </details>
+      <details>
+        <summary>Wie bekomme ich neues Personal?</summary>
+        <p>Mit einer Aktion von bis zu drei Tagen in den Details der Wache. Berufsfeuerwehren und alle anderen Wachen bezahlen Werbung. Eine Freiwillige Feuerwehr plant Öffentlichkeitsarbeit: Du beschreibst deine Idee, und je sinnvoller sie ist, desto mehr Leute kommen.</p>
+      </details>
+      <details>
+        <summary>Warum rückt meine Freiwillige Feuerwehr nicht sofort aus?</summary>
+        <p>Die Leute fahren erst zur Wache, auf der Karte siehst du sie als kleine Punkte. An manchen Tagen ist Dienst, dann sind schon welche da und es geht schneller. Fahrzeuge, die schon unterwegs sind, fahren immer sofort weiter.</p>
+      </details>
+      <details>
+        <summary>Wo ist mein Fahrzeug auf der Karte geblieben?</summary>
+        <p>Die Karte zeigt nur Fahrzeuge, die unterwegs sind. Wer am Einsatzort angekommen ist, steht im Einsatzfenster.</p>
       </details>
       <details>
         <summary>Wann kann ich Katastrophenschutz, Wasser-, Berg- und Seenotrettung bauen?</summary>

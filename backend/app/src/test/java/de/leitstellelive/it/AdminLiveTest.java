@@ -256,6 +256,8 @@ class AdminLiveTest extends AdminFixtures {
         awaitDone(admin, deploy(admin, request), 1);
         JsonNode mission = state(player).get("missions").get(0);
         assertThat(mission.at("/call/state").asText()).isEqualTo("RINGING");
+        ok(player.post("/api/v1/missions/" + mission.get("id").asLong() + "/call/answer", null));
+        mission = state(player).get("missions").get(0);
         assertThat(mission.at("/call/options")).as("nur Feuerwehr").isNotEmpty()
                 .allMatch(o -> o.get("org").asText().equals("fire"));
     }
@@ -268,7 +270,7 @@ class AdminLiveTest extends AdminFixtures {
         Map<String, Object> request = request("PLAYER", player.id);
         request.put("template", "b1-muellbehaelter");
         request.put("asCall", true);
-        db.sql("UPDATE users SET settings_json = settings_json || '{\"emergencyCalls\": false}' WHERE id = :id")
+        db.sql("UPDATE users SET settings_json = settings_json || '{\"calls\": \"NONE\"}' WHERE id = :id")
                 .param("id", player.id).update();
         awaitDone(admin, deploy(admin, request), 1);
         assertThat(state(player).get("missions").get(0).has("call")).as("gewöhnlicher Einsatz").isFalse();

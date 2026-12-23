@@ -35,8 +35,11 @@ public class RoutingClient {
     public record SnappedPoint(double lat, double lon, String street, double distance) {
     }
 
-    /** @param factor Tempo der Fahrzeuge an diesem Standort im Vergleich zur berechneten Fahrzeit */
-    public record Source(double lat, double lon, double factor) {
+    /**
+     * @param factor Tempo der Fahrzeuge an diesem Standort im Vergleich zur berechneten Fahrzeit
+     * @param delay  Sekunden bis zum Ausrücken
+     */
+    public record Source(double lat, double lon, double factor, int delay) {
     }
 
     /**

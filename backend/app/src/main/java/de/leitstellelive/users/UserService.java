@@ -38,11 +38,14 @@ public class UserService {
      * @param maxAirDistanceKm dasselbe für Luftfahrzeuge, 0 = unbegrenzt
      * @param allianceRadio    Verbundsfunk: Meldungen der anderen Mitglieder mithören
      * @param callsignScheme   Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache
-     * @param emergencyCalls   ein Teil der Einsätze geht als Notruf ein, der erst abgefragt werden muss
+     * @param calls            welche Einsätze als Notruf eingehen, den der Spieler selbst abfragt
+     * @param situationReports jeder Einsatz meldet sich mit Sprechwunsch zur Lage, nicht nur Transporte
      * @param tutorial         die Einführung für neue Spieler läuft
+     * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
      */
     public record Settings(Integer maxDistanceKm, Integer maxAirDistanceKm, Boolean allianceRadio,
-                           String callsignScheme, Boolean emergencyCalls, Boolean tutorial) {
+                           String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
+                           Boolean setup) {
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, 300, 400);
         private static final Set<Integer> AIR_DISTANCES = Set.of(0, 50, 100, 200, 500, 1000);
 
@@ -52,11 +55,16 @@ public class UserService {
             maxAirDistanceKm = maxAirDistanceKm != null && AIR_DISTANCES.contains(maxAirDistanceKm)
                     ? maxAirDistanceKm : 0;
             allianceRadio = allianceRadio == null || allianceRadio;
-            emergencyCalls = emergencyCalls == null || emergencyCalls;
+            calls = calls == null ? Calls.SOME : calls;
+            situationReports = situationReports != null && situationReports;
+            setup = setup != null && setup;
             tutorial = tutorial != null && tutorial;
             callsignScheme = callsignScheme != null && callsignScheme.matches("[A-Z]{2}") ? callsignScheme : "";
         }
     }
+
+    /** Notrufannahme: keine, der im Admin-Bereich festgelegte Anteil oder jeder Einsatz mit Meldebild. */
+    public enum Calls { NONE, SOME, ALL }
 
     public record Login(long id, Role role, int sessionVersion, String passwordHash, Instant bannedUntil,
                         String banReason) {
@@ -91,7 +99,7 @@ public class UserService {
         long id;
         try {
             id = db.sql("INSERT INTO users (name, email, password_hash, role, settings_json) "
-                            + "VALUES (:name, :email, :hash, :role, '{\"tutorial\": true}') RETURNING id")
+                            + "VALUES (:name, :email, :hash, :role, '{\"tutorial\": true, \"setup\": true}') RETURNING id")
                     .param("name", name.trim()).param("email", email.trim())
                     .param("hash", passwords.encode(password)).param("role", role.name())
                     .query(Long.class).single();
@@ -197,6 +205,12 @@ public class UserService {
         if (changed > 0) {
             events.publishEvent(new SettingsChanged(id));
         }
+    }
+
+    /** Wünscht dieser Spieler zu jedem Einsatz eine Lagemeldung per Sprechwunsch? */
+    public boolean wantsSituationReports(long id) {
+        return db.sql("SELECT coalesce((settings_json ->> 'situationReports')::boolean, false) FROM users WHERE id = :id")
+                .param("id", id).query(Boolean.class).optional().orElse(false);
     }
 
     @Transactional

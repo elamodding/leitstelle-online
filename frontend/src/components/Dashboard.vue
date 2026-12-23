@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
+import { isRinging } from '@/lib/call'
+import { useRinging } from '@/ringing'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
 import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
+import CallAlert from './CallAlert.vue'
+import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
 import EventDialog from './EventDialog.vue'
 import HelpDialog from './HelpDialog.vue'
@@ -19,6 +23,7 @@ import NoticeBar from './NoticeBar.vue'
 import RadioPanel from './RadioPanel.vue'
 import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
+import SetupDialog from './SetupDialog.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
@@ -36,6 +41,10 @@ const PANELS = [
 ] as const
 
 const game = useGame()
+useRinging()
+provide('dialogOverlay', CallAlert)
+/** Neue Konten beantworten zuerst die Fragen zur Spielweise. */
+const setup = computed(() => game.me?.settings.setup && !viewedPlayer)
 /** Sichtbares Panel auf schmalen Bildschirmen. */
 const tab = ref<(typeof PANELS)[number]['key']>('map')
 /** Einsatzfenster, auch wenn darüber gerade ein Sprechwunsch aus diesem Einsatz bearbeitet wird. */
@@ -43,6 +52,11 @@ const missionId = computed(() =>
   game.dialog?.kind === 'mission' ? game.dialog.id
     : game.dialog?.kind === 'transport' ? game.dialog.missionId : undefined,
 )
+/** Ein noch nicht eingestufter Notruf öffnet statt des Einsatzfensters die Abfrage. */
+const call = computed(() => {
+  const mission = game.missions.get(missionId.value ?? 0)
+  return isRinging(mission) ? mission : undefined
+})
 function closeMission() {
   if (game.dialog?.kind === 'mission') game.dialog = null
 }
@@ -68,7 +82,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     </p>
     <NoticeBar />
     <TopBar />
-    <TutorialBar v-if="game.me?.settings.tutorial && !viewedPlayer" />
+    <TutorialBar v-if="game.me?.settings.tutorial && !setup && !viewedPlayer" />
     <nav class="tabs" aria-label="Bereiche">
       <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
         {{ panel.label }}
@@ -82,10 +96,13 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
       <RadioPanel class="area-radio" />
     </main>
 
+    <CallAlert />
+    <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
-    <MissionDialog v-if="missionId !== undefined" :id="missionId" @close="closeMission" />
+    <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />
+    <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
     <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />

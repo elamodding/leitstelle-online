@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useGame } from '@/game'
+import { api } from '@/lib/api'
 import { formatClock } from '@/lib/format'
 import type { RadioMessage } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
@@ -14,6 +15,12 @@ const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled && game.
 function locate(message: RadioMessage) {
   const vehicle = game.findVehicle(message.vehicleId)
   if (vehicle) game.locate(vehicle)
+}
+async function open(message: RadioMessage) {
+  if (!message.request) return game.openTransport(message.vehicleId)
+  busy.value = true
+  await game.attempt(() => api.answerRadio(message.id))
+  busy.value = false
 }
 async function toggleAllianceRadio() {
   busy.value = true
@@ -35,7 +42,7 @@ async function toggleAllianceRadio() {
         <time class="muted" :datetime="message.createdAt">{{ formatClock(message.createdAt) }}</time>
         <FmsBadge :status="message.status" />
         <button v-if="game.findVehicle(message.vehicleId)" class="link" :aria-label="`${message.callsign} auf der Karte zeigen`" title="Auf der Karte zeigen" @click="locate(message)">⊙</button>
-        <button v-if="isOpenRequest(message)" class="link text request" @click="game.openTransport(message.vehicleId)">
+        <button v-if="isOpenRequest(message)" class="link text request" :disabled="busy" :title="message.request ? 'Mit „Kommen“ antworten' : 'Transportziel wählen'" @click="open(message)">
           <strong>{{ message.callsign }}</strong> {{ message.text }}
         </button>
         <span v-else class="text">

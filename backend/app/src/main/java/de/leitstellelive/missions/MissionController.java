@@ -11,12 +11,14 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -45,6 +47,11 @@ class MissionController {
                          @Size(max = 500, message = "Die Rückmeldung darf höchstens 500 Zeichen haben.")
                          @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.")
                          String text, boolean toChat) {
+    }
+
+    record ProtocolRequest(@NotNull(message = "Das Protokoll fehlt.")
+                           Map<EmergencyCalls.Field, @Size(max = 300, message = "Höchstens 300 Zeichen je Feld.") String>
+                                   fields) {
     }
 
     record QuestionRequest(@NotNull(message = "Bitte wähle eine Frage.") EmergencyCalls.Question question) {
@@ -81,6 +88,20 @@ class MissionController {
     void ask(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
              @Valid @RequestBody QuestionRequest body) {
         calls.ask(user.id(), id, body.question);
+    }
+
+    @PostMapping("/call/answer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void answerCall(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        calls.answer(user.id(), id);
+    }
+
+    @PutMapping("/call/protocol")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void document(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                  @Valid @RequestBody ProtocolRequest body) {
+        limiter.check("protocol:" + user.id(), 60, Duration.ofMinutes(1));
+        calls.document(user.id(), id, body.fields);
     }
 
     @PostMapping("/call/classification")

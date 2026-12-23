@@ -45,7 +45,8 @@ dann aktuellen Datensatz.
 | `mission.finished` | persönlich | `{ "id": 21, "success": true, "credits": 800 }`; `credits` ist der eigene Anteil vor der Verbundsabgabe (ohne Beteiligung 0), `success: false` = abgelaufen oder abgebrochen |
 | `vehicle.status` | persönlich | Fahrzeug ohne Route |
 | `vehicle.route` | persönlich | Fahrzeug mit `route`, `departAt`, `arriveAt` |
-| `building.updated` | persönlich | Gebäude (nach Neubau, Erweiterung, Fahrzeugkauf und Verlegung, bei Änderungen an Personal, Besatzung, Dienst oder Lehrgängen und wenn Betten oder Zellen belegt oder frei werden) |
+| `building.updated` | persönlich | Gebäude (nach Neubau, Erweiterung, Fahrzeugkauf und Verlegung, bei Änderungen an Personal, Besatzung, Dienst oder Lehrgängen, wenn Betten oder Zellen belegt oder frei werden, bei Personalwerbung und Wechsel der Besetzung, bei der Anfahrt der Freiwilligen und wenn ein Dienst beginnt oder endet) |
+| `campaign.finished` | persönlich | `{ "buildingId": 3, "building": "Wache 1", "joined": 6, "noSpace": false }`; `noSpace`: Für weitere Leute fehlte der Platz |
 | `course.finished` | persönlich | `{ "id": 4, "training": "Gefahrgut", "participants": 3 }`; `training` ist der Name des Lehrgangs |
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |

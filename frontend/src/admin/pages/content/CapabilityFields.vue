@@ -4,7 +4,7 @@ import { useAdmin } from '../../store'
 import NumberField from './NumberField.vue'
 
 /** Fähigkeiten außer den Funktionen: Name und Zahl, z. B. water 2000. */
-const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign'])
+const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter'])
 const data = defineModel<{ roles?: string[]; [key: string]: unknown }>({ required: true })
 const admin = useAdmin()
 const name = ref('')
@@ -18,6 +18,11 @@ function setAirborne(airborne: boolean) {
     delete data.value.air
     delete data.value.speedKmh
   }
+}
+
+function setStarter(on: boolean) {
+  if (on) data.value.starter = true
+  else delete data.value.starter
 }
 
 const amount = (key: string) => data.value[key] as number | undefined
@@ -39,6 +44,7 @@ function add() {
   <h3>Fähigkeiten</h3>
   <div class="actions">
     <label class="check"><input type="checkbox" :checked="data.air === true" @change="setAirborne(($event.target as HTMLInputElement).checked)" /> Luftfahrzeug, fliegt in gerader Linie</label>
+    <label class="check"><input type="checkbox" :checked="data.starter === true" @change="setStarter(($event.target as HTMLInputElement).checked)" /> Als erstes Fahrzeug beim Bau wählbar</label>
     <NumberField v-if="data.air" :model-value="amount('speedKmh')" label="Fluggeschwindigkeit in km/h" :min="50" @update:model-value="data.speedKmh = $event" />
     <label class="field">Funkrufname nach Muster für
       <select class="input" :value="data.callsign ?? ''" @change="setCallsign(($event.target as HTMLSelectElement).value)">

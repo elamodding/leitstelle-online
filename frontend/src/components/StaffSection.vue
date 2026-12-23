@@ -2,24 +2,21 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatDuration, formatNumber } from '@/lib/format'
+import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
 import { trainingName } from '@/lib/staff'
 import type { Building, Member } from '@/lib/types'
+import CampaignSection from './CampaignSection.vue'
 import SortHeader from './SortHeader.vue'
 
-/** Personal einer Wache: einstellen, entlassen, Ausbildungen und Einteilung sehen. */
+/** Personal einer Wache: werben, entlassen, Ausbildungen und Einteilung sehen. */
 const props = defineProps<{ building: Building; members: Member[]; loaded: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const game = useGame()
 const busy = ref(false)
-const count = ref(1)
 const confirming = ref(false)
 const selected = ref(new Set<number>())
 
-const space = computed(() => props.building.personnelCapacity - props.building.personnel)
-const price = computed(() => count.value * game.limits.hireCost)
-const valid = computed(() => Number.isInteger(count.value) && count.value >= 1 && count.value <= Math.min(50, space.value))
 const minimum = computed(() =>
   (game.buildingType.get(props.building.typeId)?.capacity.staff ?? []).reduce((sum, s) => sum + s.count, 0),
 )
@@ -46,7 +43,6 @@ async function run(action: () => Promise<void>) {
   busy.value = false
   emit('changed')
 }
-const hire = () => run(() => api.hire(props.building.id, count.value))
 async function dismiss() {
   if (!confirming.value) {
     confirming.value = true
@@ -60,13 +56,10 @@ async function dismiss() {
 
 <template>
   <h3>Personal <span class="muted">{{ building.personnel }} von {{ building.personnelCapacity }} Plätzen belegt</span></h3>
-  <form class="bar" @submit.prevent="hire">
-    <label>Anzahl <input v-model.number="count" class="input count" type="number" min="1" :max="Math.min(50, space)" :disabled="!space" /></label>
-    <button class="btn btn-primary" :disabled="busy || !valid || (game.me?.credits ?? 0) < price">
-      Einstellen{{ valid ? ` für ${formatNumber(price)} Credits` : '' }}
-    </button>
+  <CampaignSection v-if="!building.allianceId" :building="building" />
+  <div class="bar">
     <button type="button" class="btn dismiss" :disabled="busy || !chosen.length" @click="dismiss" @blur="confirming = false">{{ confirming ? `${chosen.length} wirklich entlassen?` : `Ausgewählte entlassen (${chosen.length})` }}</button>
-  </form>
+  </div>
   <p v-if="minimum" class="text muted">Entlassen geht nur, solange danach mindestens {{ minimum }} Personen hier bleiben.</p>
   <table class="table">
     <thead>
@@ -98,7 +91,6 @@ async function dismiss() {
 
 <style scoped>
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 10px 8px; }
-.count { width: 72px; padding: 4px 6px; }
 .dismiss { margin-left: auto; }
 .text { padding: 0 10px 8px; }
 .course { display: block; color: var(--fms-3); }

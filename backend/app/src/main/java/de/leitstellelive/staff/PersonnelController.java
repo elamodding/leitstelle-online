@@ -5,8 +5,6 @@ import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -27,10 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1")
 class PersonnelController {
-
-    record HireRequest(@Min(value = 1, message = "Bitte stelle mindestens eine Person ein.")
-                       @Max(value = 50, message = "Mehr als 50 Personen auf einmal gehen nicht.") int count) {
-    }
 
     record DismissRequest(@NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
                           @Size(max = 200, message = "Das sind zu viele Personen auf einmal.")
@@ -62,12 +56,6 @@ class PersonnelController {
     @GetMapping("/personnel")
     List<Member> all(@AuthenticationPrincipal SessionUser user) {
         return personnel.ofUser(user.id());
-    }
-
-    @PostMapping("/buildings/{id}/personnel")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void hire(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody HireRequest body) {
-        personnel.hire(user.id(), id, body.count);
     }
 
     @PostMapping("/buildings/{id}/personnel/dismiss")

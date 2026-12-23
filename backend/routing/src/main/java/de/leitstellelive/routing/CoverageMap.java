@@ -23,12 +23,18 @@ import java.util.PriorityQueue;
 
 /**
  * Berechnet, welche Straßen sich in einer bestimmten Zeit erreichen lassen, als Raster. Alle Standorte mit gleichem
- * Tempo laufen in einer gemeinsamen Suche, deshalb kosten viele Wachen kaum mehr als wenige.
+ * Tempo und gleicher Ausrückzeit laufen in einer gemeinsamen Suche, deshalb kosten viele Wachen kaum mehr als wenige.
  */
 final class CoverageMap {
 
-    /** @param factor Tempo im Vergleich zur berechneten Fahrzeit */
-    record Source(double lat, double lon, double factor) {
+    /**
+     * @param factor Tempo im Vergleich zur berechneten Fahrzeit
+     * @param delay  Sekunden bis zum Ausrücken
+     */
+    record Source(double lat, double lon, double factor, int delay) {
+    }
+
+    private record Group(double factor, int delay) {
     }
 
     /**
@@ -59,15 +65,18 @@ final class CoverageMap {
     }
 
     Result calculate(List<Source> sources, int seconds) {
-        Map<Double, List<Snap>> groups = new LinkedHashMap<>();
+        Map<Group, List<Snap>> groups = new LinkedHashMap<>();
         for (Source source : sources) {
+            if (source.delay >= seconds) {
+                continue;
+            }
             Snap snap = hopper.getLocationIndex().findClosest(source.lat, source.lon, roads);
             if (snap.isValid() && snap.getQueryDistance() < MAX_SNAP_METERS) {
-                groups.computeIfAbsent(source.factor, f -> new ArrayList<>()).add(snap);
+                groups.computeIfAbsent(new Group(source.factor, source.delay), g -> new ArrayList<>()).add(snap);
             }
         }
         LongIntHashMap finest = new LongIntHashMap();
-        groups.forEach((factor, snaps) -> search(snaps, factor, seconds, finest));
+        groups.forEach((group, snaps) -> search(snaps, group, seconds, finest));
         LongIntHashMap cells = finest;
         int zoom = FINEST_ZOOM;
         while (cells.size() > MAX_CELLS) {
@@ -84,14 +93,15 @@ final class CoverageMap {
         return new Result(zoom, result);
     }
 
-    private void search(List<Snap> snaps, double factor, int seconds, LongIntHashMap cells) {
+    private void search(List<Snap> snaps, Group group, int seconds, LongIntHashMap cells) {
+        double factor = group.factor;
         QueryGraph graph = QueryGraph.create(hopper.getBaseGraph(), snaps);
         Weighting weighting = graph.wrapWeighting(
                 hopper.createWeighting(hopper.getProfile(GraphFactory.PROFILE), new PMap()));
         EdgeExplorer explorer = graph.createEdgeExplorer();
         double limit = 1000 * seconds * factor;
         PriorityQueue<Label> queue = new PriorityQueue<>(Comparator.comparingDouble(Label::weight));
-        snaps.forEach(s -> queue.add(new Label(s.getClosestNode(), 0, 0)));
+        snaps.forEach(s -> queue.add(new Label(s.getClosestNode(), 0, 1000.0 * group.delay * factor)));
         IntHashSet settled = new IntHashSet();
         while (!queue.isEmpty()) {
             Label label = queue.poll();

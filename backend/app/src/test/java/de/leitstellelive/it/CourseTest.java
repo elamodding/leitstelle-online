@@ -245,7 +245,7 @@ class CourseTest extends StaffFixtures {
         long school = school(player);
         long vehicle = bought(player, station, "lf-20");
         long second = bought(player, station, "tsf-w");
-        hire(player, station, 5);
+        staff(station, 5);
         List<Long> participant = crewOf(vehicle).subList(0, 1);
         List<Long> freeParticipant = freeOf(station).subList(0, 1);
         assertThat(course(player, school, "gefahrgut", List.of(participant.get(0), freeParticipant.get(0))).status())

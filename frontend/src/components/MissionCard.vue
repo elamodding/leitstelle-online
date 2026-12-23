@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { isRinging } from '@/lib/call'
+import { isRinging, isUnanswered } from '@/lib/call'
 import { SPECIAL_LABEL, missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
 import type { Mission } from '@/lib/types'
 import MissionOwner from './MissionOwner.vue'
@@ -23,8 +23,8 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 <template>
   <article class="card" :class="`phase-${phase}`">
     <header>
-      <button class="alarm" :aria-label="ringing ? 'Notruf annehmen' : `Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
-        {{ ringing ? 'Annehmen' : 'Alarm' }}
+      <button class="alarm" :aria-label="ringing ? (isUnanswered(mission) ? 'Notruf öffnen' : 'Notrufabfrage fortsetzen') : `Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
+        {{ ringing ? 'Notruf' : 'Alarm' }}
       </button>
       <MissionOwner :mission="mission" />
       <button class="link title" title="Auf der Karte zeigen" @click="game.focusOn(mission.lat, mission.lon)">
@@ -37,7 +37,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
     <div class="body">
       <OrgIcon :org="mission.org" />
       <div class="info">
-        <p v-if="ringing" class="interrupted">„{{ mission.description }}“</p>
+        <p v-if="ringing" class="interrupted">{{ isUnanswered(mission) ? 'Es klingelt …' : `„${mission.description}“` }}</p>
         <div v-else class="bar" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
           <div :style="{ width: `${progress * 100}%`, background: `hsl(${progress * 120} 65% 40%)` }" />
         </div>

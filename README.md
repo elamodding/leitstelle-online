@@ -31,8 +31,13 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
 - Einsätze für den Verbund freigeben und gemeinsam bearbeiten; sieben Großlagen
 - Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam
-- Notrufabfrage: Ein Teil der Einsätze kommt als Anruf herein. Der Spieler fragt ab und wählt das Stichwort,
-  die wahre Lage zeigt sich erst vor Ort (abschaltbar)
+- Notrufabfrage: Es klingelt, der Spieler hebt ab, fragt den Anrufer aus, führt das Einsatzprotokoll und wählt das
+  Stichwort. Die wahre Lage zeigt sich erst vor Ort. Wählbar für alle, einen Teil oder keinen der Einsätze
+- Lagemeldungen per Sprechwunsch von jedem Einsatz (wählbar)
+- Freiwillige oder Berufsfeuerwehr: Freiwillige fahren nach dem Alarm sichtbar erst zur Wache und haben an manchen Tagen
+  Dienst, Berufsfeuerwehren rücken sofort aus und bekommen Gehalt
+- Personal durch Werbung über bis zu drei Tage; Freiwillige Feuerwehren planen Öffentlichkeitsarbeit, die eine KI oder
+  feste Regeln bewerten
 - Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
