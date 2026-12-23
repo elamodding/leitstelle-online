@@ -14,4 +14,5 @@ const emit = defineEmits<{ sort: [] }>()
 <style scoped>
 button { padding: 0; border: 0; background: none; color: inherit; font-weight: inherit; white-space: nowrap; }
 button:hover { color: #fff; }
+@media (pointer: coarse) { button { min-height: 32px; } }
 </style>

@@ -1,5 +1,5 @@
 /** Datentypen der API. Gegenstück: die Java-Records im Backend. */
-export type Org = 'fire' | 'ems' | 'police' | 'thw'
+export type Org = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'sea'
 /** Ein noch nicht eingestufter Notruf gehört zu keiner Organisation. */
 export type MissionOrg = Org | 'call'
 
@@ -24,7 +24,12 @@ export interface PlayerSettings {
   callsignScheme: string
   /** Ein Teil der Einsätze kommt als Notruf herein, den der Spieler selbst einstuft. */
   emergencyCalls: boolean
+  /** Die Einführung für neue Spieler läuft. */
+  tutorial: boolean
 }
+
+/** Gelände, das ein Gebäude in der Nähe braucht. */
+export type Terrain = 'WATER' | 'MOUNTAIN' | 'COAST'
 
 export interface BuildingType {
   id: number
@@ -45,6 +50,9 @@ export interface BuildingType {
     seats: number
     /** Wer es bauen darf. */
     owner: 'PLAYER' | 'ALLIANCE' | 'BOTH'
+    /** So viele eigene Gebäude braucht ein Spieler vorher. */
+    minBuildings: number
+    terrain?: Terrain
   }
   extensions: BuildingExtension[]
   /** Nicht mehr aktive Typen bleiben bestehen, sind aber nicht mehr zu bauen. */

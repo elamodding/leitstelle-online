@@ -1,5 +1,5 @@
 /** Reine Logik der Inhalts-Editoren, ohne DOM. */
-import type { Org } from '@/lib/types'
+import type { Org, Terrain } from '@/lib/types'
 import { ORG_LABEL } from './content-labels'
 import type { ContentData, ContentItem, ContentKind } from './types'
 
@@ -48,6 +48,8 @@ export interface BuildingData extends ContentData {
   icon: string
   capacity: {
     owner?: 'PLAYER' | 'ALLIANCE' | 'BOTH'
+    minBuildings?: number
+    terrain?: Terrain
     beds?: number
     cells?: number
     personnel?: number

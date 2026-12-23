@@ -174,10 +174,11 @@ public class MissionGenerator implements JobHandler {
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }
 
-    /** Notrufe müssen auf dem Server eingeschaltet und vom Spieler gewünscht sein. */
+    /** Notrufe müssen auf dem Server eingeschaltet und vom Spieler gewünscht sein. Während der Einführung kommen keine. */
     boolean wantsCalls(long userId) {
         return settings.getBoolean("feature.emergencyCalls") && db.sql("SELECT coalesce(settings_json "
-                + "->> 'emergencyCalls', 'true') <> 'false' FROM users WHERE id = :id").param("id", userId)
+                + "->> 'emergencyCalls', 'true') <> 'false' "
+                + "AND coalesce(settings_json ->> 'tutorial', 'false') <> 'true' FROM users WHERE id = :id").param("id", userId)
                 .query(Boolean.class).optional().orElse(false);
     }
 
@@ -214,9 +215,17 @@ public class MissionGenerator implements JobHandler {
     }
 
     /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle. */
-    private List<Building> fitting(MissionTemplate template, List<Building> stations) {
+    public List<Building> fitting(MissionTemplate template, List<Building> stations) {
         List<Building> near = stations.stream().filter(b -> template.unlock().path("buildings")
                 .has(catalog.buildingType(b.typeId()).key())).toList();
+        // Einsätze am Ufer oder im Gebirge entstehen bei der Wache, die dort liegen muss, nicht bei der Rettungswache.
+        List<Building> special = near.stream().filter(b -> {
+            String terrain = catalog.buildingType(b.typeId()).capacity().terrain();
+            return terrain != null && template.locationTypes().contains(terrain);
+        }).toList();
+        if (!special.isEmpty()) {
+            return special;
+        }
         return near.isEmpty() ? stations : near;
     }
 

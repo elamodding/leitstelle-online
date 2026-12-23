@@ -123,7 +123,25 @@ public class BuildingService {
         if (road.isEmpty() || road.get().distance() > MAX_ROAD_DISTANCE) {
             throw ApiException.badRequest("Hier gibt es keine befahrbare Straße in der Nähe.");
         }
+        requireTerrain(type, position);
         return new Plan(type, position, places.nearestPlace(position).orElse(""));
+    }
+
+    private void requireTerrain(Catalog.BuildingType type, LatLon position) {
+        String terrain = type.capacity().terrain();
+        if (terrain == null || !places.terrainNear(terrain, position, PlaceService.TERRAIN_DISTANCE, 1).isEmpty()) {
+            return;
+        }
+        if (!places.hasTerrain()) {
+            throw ApiException.conflict("Auf diesem Server fehlen noch die Geländedaten für dieses Gebäude. "
+                    + "Bitte wende dich an das Team.");
+        }
+        throw ApiException.badRequest(type.name() + ": Im Umkreis von " + PlaceService.TERRAIN_DISTANCE / 1000 + " km "
+                + switch (terrain) {
+                    case "WATER" -> "gibt es kein größeres Gewässer.";
+                    case "MOUNTAIN" -> "gibt es keine Berge oder Felsen.";
+                    default -> "liegt keine Meeresküste.";
+                });
     }
 
     /** Legt das Gebäude für einen Spieler oder einen Verbund an. Bezahlen und Ereignisse übernimmt der Aufrufer. */
@@ -143,6 +161,7 @@ public class BuildingService {
         return tx.execute(status -> {
             // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
             db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
+            requireExperience(userId, plan.type);
             long cost = prices.building(plan.type, stationsOf(userId));
             long id = insert(plan, name, userId, null);
             events.publishEvent(new BuildingBuilt(userId, id));
@@ -151,6 +170,14 @@ public class BuildingService {
             requireFirstVehicleAffordable(userId);
             return find(id).orElseThrow();
         });
+    }
+
+    private void requireExperience(long userId, Catalog.BuildingType type) {
+        int missing = type.capacity().minBuildings() - ofUser(userId).size();
+        if (missing > 0) {
+            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + type.capacity().minBuildings()
+                    + " eigene Gebäude, es fehlen noch " + missing + ".");
+        }
     }
 
     /** Zahl der eigenen Gebäude mit Stellplätzen in der Grundausstattung. */

@@ -35,11 +35,11 @@ async function remove(member: AllianceMember) {
   <div v-if="game.alliance" class="pane">
     <p class="muted">{{ game.alliance.members.length }} von {{ game.limits.maxMembers }} Mitgliedern</p>
     <div class="scroll">
-      <table class="table">
+      <table class="table cards">
         <thead><tr><th>Name</th><th>Rang</th><th>Dabei seit</th><th>Zuletzt online</th><th /></tr></thead>
         <tbody>
           <tr v-for="member in game.alliance.members" :key="member.id">
-            <td>{{ member.name }}</td>
+            <td class="main"><strong>{{ member.name }}</strong></td>
             <td>
               <select
                 v-if="game.can('RANKS') && below(member)" class="input rank" :value="member.rank" :disabled="busy"
@@ -49,8 +49,8 @@ async function remove(member: AllianceMember) {
               </select>
               <template v-else>{{ rankLabel(member.rank) }}</template>
             </td>
-            <td>{{ formatDate(member.joinedAt) }}</td>
-            <td>{{ game.isMine({ userId: member.id }) ? 'jetzt' : formatRelative(member.lastSeen, game.now) }}</td>
+            <td data-label="Seit">{{ formatDate(member.joinedAt) }}</td>
+            <td data-label="Online">{{ game.isMine({ userId: member.id }) ? 'jetzt' : formatRelative(member.lastSeen, game.now) }}</td>
             <td class="num">
               <button
                 v-if="!game.isMine({ userId: member.id })" class="btn btn-small" :aria-label="`Profil von ${member.name} melden`"

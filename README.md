@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Phase 7, Teil 1 (Version 0.8.0)
+## Stand: Phase 7 abgeschlossen (Version 0.9.0)
 
 ### Was geht
 
@@ -14,14 +14,18 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei, Krankenhaus,
   Feuerwehrschule, Rettungsdienstschule und Polizeischule bauen (nur in Deutschland, nahe einer befahrbaren
   Straße)
+- Katastrophenschutz (THW-Ortsverband, SEG-Standort), Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
+  Polizeihubschrauberstaffel, jeweils ab drei bzw. fünf eigenen Gebäuden; Wasser-, Berg- und Seenotrettung nur nahe
+  an Gewässern, Bergen oder der Küste. Dazu vier weitere Schulen
 - Erweiterungen: Fachabteilungen und Bettenhaus (Krankenhaus), Zellentrakt (Polizeirevier), Lehrsäle
   (Schulen)
-- 19 Fahrzeugtypen (TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
-  GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen) kaufen,
+- 42 Fahrzeugtypen (darunter TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
+  GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen, Rettungs- und Polizeihubschrauber,
+  Boote auf Anhängern) kaufen,
   Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
 - Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst
   nehmen (Status 6 bei „außer Dienst“, zu kleiner Besatzung oder fehlender Pflichtausbildung)
-- Zwölf Lehrgänge in drei Schulen, Dauer in Echtzeit
+- 26 Lehrgänge in sieben Schulen, Dauer in Echtzeit
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
@@ -32,8 +36,8 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
-- Einsätze aus 60 Vorlagen für Feuerwehr, Rettungsdienst und Polizei im Umkreis der eigenen Wachen, mit
-  Eskalationen und Nachforderungen; 20 saisonale Vorlagen während passender Events
+- Einsätze aus 104 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
+  Eskalationen und Nachforderungen; 22 saisonale Vorlagen während passender Events
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
   die Zelle, Übergabe
 - Einsatzliste mit Status- und Personenfiltern, Sortierung und Suche
@@ -41,9 +45,11 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Rückalarmieren, Rückmeldungen und Verlauf
 - Fahrzeugauswahl mit Reitern, Textfilter und maximaler Entfernung; Blättern und Tastenkürzel (Enter,
   Leertaste, Pfeiltasten)
-- Anfahrt und Rückfahrt über Straßen mit Animation, FMS-Status 1 bis 8
+- Anfahrt und Rückfahrt über Straßen, Hubschrauber in gerader Linie, mit Animation, FMS-Status 1 bis 8
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
+- Einführung in drei Schritten für neue Spieler, Anleitung mit häufigen Fragen unter „Hilfe“
+- Bedienbar am Handy, Tablet und großen Bildschirm
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
 - Admin-Bereich unter `/admin` mit Rollenrechten und zweitem Faktor: Dashboard, Live-Leitstand,
   Spieler- und Verbundsverwaltung, Massenaktionen, Inhalts-Editor, Texte und Symbole, Wirtschaft, Events,
@@ -57,12 +63,9 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 
 - E-Mail-Bestätigung, Passwort-Reset durch Spieler (ein neues Passwort setzt das Team oder
   `leitstelle-live reset-password`), zweiter Faktor für Spielerkonten
-- Wasser-, Berg- und Seenotrettung, Tutorial, vollständige Ansicht für Mobilgeräte (0.9.0)
+- Schiffe auf dem Wasser: Boote fahren auf Anhängern über Straßen ans Ufer
 - Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
 - Laufende Kosten für Personal (in der Spezifikation optional)
-- Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
-  wirkt aber noch nicht)
-- Katastrophenschutz (THW)
 - Bauzeiten, Ausbau von Gebäuden durch Spieler, Verkauf von Fahrzeugen und Gebäuden
 - Impressum, Datenschutzerklärung, Konto-Löschung durch Spieler und Datenexport
 

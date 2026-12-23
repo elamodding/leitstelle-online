@@ -134,12 +134,12 @@ describe('vehicles', () => {
   })
 
   it('applies the ground or air limit depending on the vehicle', () => {
-    const settings = { maxDistanceKm: 5, maxAirDistanceKm: 0, allianceRadio: false, callsignScheme: '', emergencyCalls: true }
+    const settings = { maxDistanceKm: 5, maxAirDistanceKm: 0, allianceRadio: false, callsignScheme: '', emergencyCalls: true, tutorial: false }
     const time = { vehicleId: 1, seconds: 1, meters: 10_000 }
     expect(inRange(type('fire'), time, settings)).toBe(false)
     expect(inRange(undefined, time, settings)).toBe(false)
     expect(inRange(type('ems', [], { air: true }), time, settings)).toBe(true)
-    expect(inRange(type('ems', [], { air: true }), time, { maxDistanceKm: 400, maxAirDistanceKm: 5, allianceRadio: false, callsignScheme: '', emergencyCalls: true })).toBe(false)
+    expect(inRange(type('ems', [], { air: true }), time, { maxDistanceKm: 400, maxAirDistanceKm: 5, allianceRadio: false, callsignScheme: '', emergencyCalls: true, tutorial: false })).toBe(false)
   })
 
   it('offers exactly the distances the server accepts', () => {

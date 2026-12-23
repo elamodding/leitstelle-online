@@ -22,6 +22,7 @@ import SettingsDialog from './SettingsDialog.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
+import TutorialBar from './TutorialBar.vue'
 import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
 
@@ -67,6 +68,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     </p>
     <NoticeBar />
     <TopBar />
+    <TutorialBar v-if="game.me?.settings.tutorial && !viewedPlayer" />
     <nav class="tabs" aria-label="Bereiche">
       <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
         {{ panel.label }}

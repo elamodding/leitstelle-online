@@ -90,6 +90,9 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
         <div class="field">Ort
           <label class="check"><input v-model="model.locationTypes" type="checkbox" value="ADDRESS" /> Adresse</label>
           <label class="check"><input v-model="model.locationTypes" type="checkbox" value="ROAD" /> Straße</label>
+          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="WATER" /> Ufer</label>
+          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="MOUNTAIN" /> Berg oder Fels</label>
+          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="COAST" /> Küste</label>
         </div>
         <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
         <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>

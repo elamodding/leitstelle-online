@@ -20,7 +20,7 @@ import java.util.zip.GZIPOutputStream;
  * Das Spiel braucht dadurch keinen externen Geocoding-Dienst.
  *
  * <p>Zeilenformat (Tabulator-getrennt): {@code P  Art  Name  PLZ  Einwohner  lat  lon} für Orte und
- * {@code A  Straße  Hausnummer  PLZ  Ort  lat  lon} für Adressen.
+ * {@code A  Straße  Hausnummer  PLZ  Ort  lat  lon} für Adressen, dazu die Zeilen aus {@link TerrainScan}.
  */
 final class GeodataExtractor {
 
@@ -33,6 +33,7 @@ final class GeodataExtractor {
     }
 
     static void extract(Path osmFile, Path target) throws Exception {
+        TerrainScan terrain = TerrainScan.of(osmFile);
         long places = 0;
         long addresses = 0;
         Map<Long, Integer> perCell = new HashMap<>();
@@ -45,7 +46,11 @@ final class GeodataExtractor {
                      new GZIPOutputStream(Files.newOutputStream(target)), StandardCharsets.UTF_8))) {
             ReaderElement element;
             while ((element = in.getNext()) != null) {
-                if (!(element instanceof ReaderNode node) || !node.hasTags()) {
+                if (!(element instanceof ReaderNode node)) {
+                    continue;
+                }
+                terrain.write(node, out);
+                if (!node.hasTags()) {
                     continue;
                 }
                 String place = node.getTag("place");
@@ -65,7 +70,8 @@ final class GeodataExtractor {
                 }
             }
         }
-        System.out.printf("Geodaten: %d Orte und %d Adressen nach %s geschrieben.%n", places, addresses, target);
+        System.out.printf("Geodaten: %d Orte, %d Adressen und %d Geländepunkte nach %s geschrieben.%n", places,
+                addresses, terrain.written(), target);
     }
 
     private static String plz(ReaderNode node) {
@@ -78,7 +84,7 @@ final class GeodataExtractor {
         return value.isEmpty() || value.length() > 8 ? "0" : value;
     }
 
-    private static void write(BufferedWriter out, String kind, String a, String b, String c, String d, ReaderNode n)
+    static void write(BufferedWriter out, String kind, String a, String b, String c, String d, ReaderNode n)
             throws IOException {
         out.write(String.join("\t", kind, clean(a), clean(b), clean(c), clean(d),
                 Double.toString(n.getLat()), Double.toString(n.getLon())));

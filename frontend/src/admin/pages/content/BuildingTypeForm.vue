@@ -46,6 +46,15 @@ function removeStaff(index: number) {
     <NumberField v-model="data.capacity.cells" label="Zellen" :min="0" />
     <NumberField v-model="data.capacity.classrooms" label="Lehrsäle" :min="0" />
     <NumberField v-model="data.capacity.seats" label="Plätze je Lehrsaal" :min="1" />
+    <NumberField v-model="data.capacity.minBuildings" label="Ab eigenen Gebäuden" :min="0" />
+    <label class="field">Nötiges Gelände in 10 km Umkreis
+      <select v-model="data.capacity.terrain" class="input">
+        <option :value="undefined">keins</option>
+        <option value="WATER">Gewässer</option>
+        <option value="MOUNTAIN">Berge oder Felsen</option>
+        <option value="COAST">Meeresküste</option>
+      </select>
+    </label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
   </div>
   <h3>Grundpersonal</h3>

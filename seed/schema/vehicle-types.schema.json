@@ -22,7 +22,10 @@
           "fire",
           "ems",
           "police",
-          "thw"
+          "thw",
+          "water",
+          "mountain",
+          "sea"
         ]
       },
       "minCrew": {
@@ -83,6 +86,21 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "air": {
+            "type": "boolean"
+          },
+          "speedKmh": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 500
+          },
+          "callsign": {
+            "enum": [
+              "seg",
+              "air",
+              "police-air"
+            ]
           }
         },
         "additionalProperties": {

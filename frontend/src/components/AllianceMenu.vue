@@ -61,6 +61,10 @@ ul { position: absolute; z-index: 1100; top: 100%; right: 0; width: 230px; margi
 li button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px; background: none; border: 0; border-radius: 3px; text-align: left; }
 li button:hover { background: var(--surface-1); }
 .count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px; background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; text-align: center; }
-/* Auf schmalen Bildschirmen über die ganze Breite, sonst ragt das Menü aus dem Bild. */
-@media (max-width: 520px) { ul { position: fixed; top: auto; left: 8px; right: 8px; width: auto; } }
+/* Auf schmalen Bildschirmen klappt die Liste im Menü der Kopfleiste auf. */
+@media (max-width: 1199px) {
+  .alliance > .btn { width: 100%; min-height: 42px; text-align: left; }
+  ul { position: static; width: auto; border: 0; box-shadow: none; }
+  li button { min-height: 40px; }
+}
 </style>

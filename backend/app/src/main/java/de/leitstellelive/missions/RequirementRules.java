@@ -1,8 +1,8 @@
 package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.TrainingNeed;
+import de.leitstellelive.content.Catalog;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -78,7 +78,9 @@ public class RequirementRules {
     static class PersonnelRule implements RequirementRule {
 
         private static final Map<String, String> LABELS = Map.of("fire", "Einsatzkräfte der Feuerwehr",
-                "ems", "Kräfte des Rettungsdienstes", "police", "Polizeikräfte", "thw", "THW-Kräfte");
+                "ems", "Kräfte des Rettungsdienstes", "police", "Polizeikräfte", "thw", "Kräfte des Katastrophenschutzes",
+                "water", "Kräfte der Wasserrettung", "mountain", "Kräfte der Bergrettung",
+                "sea", "Kräfte der Seenotrettung");
 
         @Override
         public String type() {

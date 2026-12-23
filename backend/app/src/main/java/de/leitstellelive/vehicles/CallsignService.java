@@ -24,13 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CallsignService {
 
-    /** @param patterns Muster je Organisation */
+    /** @param patterns Muster je Organisation, dazu eigene für SEG und Hubschrauber */
     public record Scheme(String key, String name, Map<String, String> patterns) {
     }
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final Pattern KNOWN = Pattern.compile("ort|typ|kennung|(wache|nr)(:[1-4])?");
-    private static final Set<String> ORGS = Set.of("fire", "ems", "police", "thw");
+    private static final Set<String> ORGS = Set.of("fire", "ems", "police", "thw", "seg", "water", "mountain", "sea",
+            "air", "police-air");
     private static final String DEFAULT = "Florian {ort} {wache}/{kennung}-{nr}";
     private static final int MAX_LENGTH = 60;
     private static final TypeReference<Map<String, String>> PATTERNS = new TypeReference<>() {
@@ -86,7 +87,8 @@ public class CallsignService {
         // Ein unbekanntes Schema gilt wie keines: Dann entscheidet die Lage der Wache.
         String pattern = db.sql("SELECT patterns_json ->> :org FROM callsign_schemes WHERE key IN (:chosen, :state) "
                         + "ORDER BY key = :chosen DESC LIMIT 1")
-                .param("org", type.org()).param("chosen", chosen).param("state", states.at(station).orElse("")).query(String.class).optional().orElse(DEFAULT);
+                .param("org", type.callsignGroup()).param("chosen", chosen)
+                .param("state", states.at(station).orElse("")).query(String.class).optional().orElse(DEFAULT);
         String result = fill(pattern, Map.of("ort", place, "typ", type.shortName(), "kennung", type.radioCode(),
                 "wache", Long.toString(stationNumber), "nr", Long.toString(number)));
         // Nur der Ortsname kann sehr lang sein, die Nummern am Ende müssen bleiben.

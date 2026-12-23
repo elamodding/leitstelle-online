@@ -71,14 +71,14 @@ async function fill(vehicle: Vehicle) {
 
     <template v-if="building.slots">
     <h3>Fahrzeuge <span class="muted">{{ vehicles.length }} von {{ building.slots }} Stellplätzen belegt</span></h3>
-    <table v-if="vehicles.length" class="table">
+    <table v-if="vehicles.length" class="table cards">
       <thead><tr><th>Status</th><th>Funkrufname</th><th>Typ</th><th class="num">Besatzung</th><th /></tr></thead>
       <tbody>
         <tr v-for="vehicle in vehicles" :key="vehicle.id">
           <td><FmsBadge :status="vehicle.status" /></td>
           <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small></td>
           <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</td>
-          <td class="num">{{ vehicle.crew }}</td>
+          <td class="num" data-label="Besatzung">{{ vehicle.crew }}</td>
           <td class="num">
             <button v-if="vehicle.status === 6 && !vehicle.outOfService" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
             <button class="btn btn-small" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id, from: id }">Details</button>
@@ -90,14 +90,14 @@ async function fill(vehicle: Vehicle) {
 
     <h3>Fahrzeug kaufen <span class="muted">Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits</span></h3>
     <p v-if="full" class="note">Alle Stellplätze sind belegt.</p>
-    <table class="table">
+    <table class="table cards">
       <thead><tr><th>Typ</th><th class="num">Besatzung</th><th class="num">Wasser</th><th class="num">Preis</th><th /></tr></thead>
       <tbody>
         <tr v-for="type in offers" :key="type.id">
-          <td><strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span><small v-if="type.requiredTrainings.length" class="reason">Ausbildung nötig: {{ requiredText(type, game.trainings) }}</small></td>
-          <td class="num">{{ type.minCrew }}–{{ type.maxCrew }}</td>
-          <td class="num">{{ type.capabilities.water ? `${formatNumber(Number(type.capabilities.water))} l` : '–' }}</td>
-          <td class="num">{{ formatNumber(game.vehiclePrice(type)) }}</td>
+          <td class="main"><strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span><small v-if="type.requiredTrainings.length" class="reason">Ausbildung nötig: {{ requiredText(type, game.trainings) }}</small></td>
+          <td class="num" data-label="Besatzung">{{ type.minCrew }}–{{ type.maxCrew }}</td>
+          <td class="num" data-label="Wasser">{{ type.capabilities.water ? `${formatNumber(Number(type.capabilities.water))} l` : '–' }}</td>
+          <td class="num" data-label="Preis">{{ formatNumber(game.vehiclePrice(type)) }}</td>
           <td class="num">
             <button
               class="btn btn-small btn-primary" :disabled="busy || full || (game.me?.credits ?? 0) < game.vehiclePrice(type)"
@@ -114,13 +114,13 @@ async function fill(vehicle: Vehicle) {
 
     <template v-if="extensions.length">
       <h3>Erweiterungen <span class="muted">{{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}: {{ formatNumber(funds) }} Credits</span></h3>
-      <table class="table">
+      <table class="table cards">
         <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Preis</th><th /></tr></thead>
         <tbody>
           <tr v-for="extension in extensions" :key="extension.key">
-            <td>{{ extension.name }}</td>
-            <td>{{ benefit(extension) }}</td>
-            <td class="num">{{ formatNumber(game.extensionPrice(extension)) }}</td>
+            <td class="main"><strong>{{ extension.name }}</strong></td>
+            <td class="main">{{ benefit(extension) }}</td>
+            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}</td>
             <td class="num">
               <span v-if="built(extension)" class="muted">✓ gebaut</span>
               <button

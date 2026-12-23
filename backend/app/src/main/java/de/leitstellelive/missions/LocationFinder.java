@@ -6,8 +6,11 @@ import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Sucht reale, per Straße erreichbare Einsatzorte im Umkreis einer Wache. */
@@ -17,9 +20,17 @@ class LocationFinder {
     record Location(LatLon position, String address) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(LocationFinder.class);
     private static final int ATTEMPTS = 12;
+    private static final int TERRAIN_CANDIDATES = 40;
     private static final double MIN_DISTANCE = 400;
     private static final double MAX_ROAD_DISTANCE = 300;
+    /** Ortsangaben, die Gelände aus dem OSM-Import brauchen, mit der Bezeichnung ohne eigenen Namen. */
+    private static final Map<String, String> TERRAIN = Map.of("WATER", "Ufer", "MOUNTAIN", "Gelände", "COAST", "Küste");
+    /** Spezialrettung deckt ein größeres Gebiet ab als eine Feuerwache. */
+    private static final double TERRAIN_RADIUS_FACTOR = 2.5;
+    /** Von der Straße geht es zu Fuß oder mit dem Boot weiter. */
+    private static final double MAX_TERRAIN_ROAD_DISTANCE = 1000;
 
     private final PlayArea germany;
     private final PlaceService places;
@@ -33,6 +44,19 @@ class LocationFinder {
 
     /** Leer, wenn nach mehreren Versuchen kein passender Ort gefunden wurde (z. B. Wache auf einer Insel). */
     Optional<Location> find(LatLon station, double radius, String locationType) {
+        if (TERRAIN.containsKey(locationType)) {
+            double reach = Math.max(radius * TERRAIN_RADIUS_FACTOR, PlaceService.TERRAIN_DISTANCE);
+            Optional<Location> found = places.terrainNear(locationType, station, reach, TERRAIN_CANDIDATES).stream()
+                    .filter(t -> germany.isNear(t.position()))
+                    .filter(t -> routing.snap(t.position())
+                            .filter(r -> r.distance() <= MAX_TERRAIN_ROAD_DISTANCE).isPresent())
+                    .filter(t -> routing.matrix(List.of(station), t.position()).get(0) != null)
+                    .findFirst().map(t -> new Location(t.position(), describe(t, locationType)));
+            if (found.isEmpty()) {
+                log.info("Kein erreichbarer Ort der Art {} im Umkreis von {} m um {}", locationType, reach, station);
+            }
+            return found;
+        }
         for (int i = 0; i < ATTEMPTS; i++) {
             LatLon candidate = randomPoint(station, radius);
             Location location = "ADDRESS".equals(locationType)
@@ -73,6 +97,11 @@ class LocationFinder {
         }
         String address = street.isEmpty() ? "Straße bei " + place : place.isEmpty() ? street : street + ", " + place;
         return new Location(position, address);
+    }
+
+    private String describe(PlaceService.Terrain terrain, String locationType) {
+        String name = terrain.name().isEmpty() ? TERRAIN.get(locationType) : terrain.name();
+        return places.nearestPlace(terrain.position()).map(p -> name + " bei " + p).orElse(name);
     }
 
     private static String format(Address a) {

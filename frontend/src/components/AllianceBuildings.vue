@@ -20,11 +20,11 @@ function build(type: BuildingType) {
   <div class="pane">
     <h3>Verbundsgebäude</h3>
     <div v-if="buildings.length" class="scroll">
-      <table class="table">
+      <table class="table cards">
         <thead><tr><th>Name</th><th>Typ</th><th>Ort</th><th>Belegung</th><th /></tr></thead>
         <tbody>
           <tr v-for="building in buildings" :key="building.id">
-            <td>{{ building.name }}</td>
+            <td class="main"><strong>{{ building.name }}</strong></td>
             <td>{{ game.buildingType.get(building.typeId)?.name }}</td>
             <td>{{ building.place }}</td>
             <td>

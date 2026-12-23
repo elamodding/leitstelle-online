@@ -356,7 +356,8 @@ public class Deployments {
             case STATION -> {
                 Map<Boolean, List<Building>> own = buildings.ofUser(item.userId).stream()
                         .collect(Collectors.partitioningBy(b -> b.slots() > 0));
-                List<Building> stations = own.get(true).isEmpty() ? own.get(false) : own.get(true);
+                List<Building> stations = generator.fitting(template,
+                        own.get(true).isEmpty() ? own.get(false) : own.get(true));
                 yield stations.isEmpty() ? Optional.empty()
                         : locations.find(stations.get(random.nextInt(stations.size())).position(),
                         settings.getDouble("missions.radiusMeters"),

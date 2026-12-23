@@ -14,6 +14,15 @@ class RouteTest {
             new double[][] {{10, 50}, {11, 51}, {13, 53}}, new long[] {0, 1_000, 10_000});
 
     @Test
+    void straightRouteHasGreatCircleLengthAndConstantSpeed() {
+        Route flight = Route.straight(new LatLon(52.520, 13.405), new LatLon(48.137, 11.575), 200);
+        // Berlin - München: gut 504 km Luftlinie
+        assertThat(flight.distance()).isCloseTo(504_000, within(2_000.0));
+        assertThat(flight.timeMs()).isCloseTo(9_072_000, within(40_000L));
+        assertThat(flight.points()).hasDimensions(2, 2);
+    }
+
+    @Test
     void fasterScalesTimesButKeepsGeometry() {
         Route fast = route.faster(2);
         assertThat(fast.times()).containsExactly(0, 500, 5_000);

@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Zugriff auf den Routing-Dienst mit Redis-Cache. Es gibt absichtlich keine Luftlinien-Ersatzroute:
+ * Zugriff auf den Routing-Dienst mit Redis-Cache. Für Bodenfahrzeuge gibt es absichtlich keine Luftlinie als Ersatz:
  * Ist der Dienst nicht erreichbar, schlägt die Aktion mit einer klaren Meldung fehl.
  */
 @Component

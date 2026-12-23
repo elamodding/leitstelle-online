@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
@@ -16,6 +16,20 @@ const theme = computed(() => {
 })
 /** Belohnungen, die bereitliegen. */
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
+/** Auf schmalen Bildschirmen stehen die Knöpfe in einem Menü. */
+const open = ref(false)
+const menu = useTemplateRef<HTMLDivElement>('menu')
+const unread = computed(() => rewards.value + game.inboxUnread + game.world.unreadTickets + (game.newsUnread ? 1 : 0))
+const outside = (event: MouseEvent) => {
+  if (!menu.value?.contains(event.target as Node)) open.value = false
+}
+/** Das Untermenü des Verbunds hält das Menü offen, alles andere öffnet ein Fenster. */
+function choose(event: MouseEvent) {
+  if (!(event.target as Element).closest('[aria-expanded]')) open.value = false
+}
+onMounted(() => document.addEventListener('click', outside))
+onBeforeUnmount(() => document.removeEventListener('click', outside))
+
 const shown = ref(game.me?.credits ?? 0)
 let frame = 0
 
@@ -37,32 +51,37 @@ watch(() => game.me?.credits ?? 0, (target) => {
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
     <PlaceSearch class="search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
-    <div class="right">
-      <button
-        v-if="game.world.events.length" class="btn" :class="{ event: game.runningEvents.length }"
-        :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
-      >
-        Events<span v-if="rewards" class="badge">{{ rewards }}</span>
-      </button>
-      <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
-      <button class="btn" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }">Statistik</button>
-      <AllianceMenu />
-      <button class="btn" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }">
-        Post<span v-if="game.inboxUnread" class="badge">{{ game.inboxUnread }}</span>
-      </button>
-      <button
-        class="btn" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
-        @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
-      >
-        Hilfe<span v-if="game.world.unreadTickets || game.newsUnread" class="badge">{{ game.world.unreadTickets || 'neu' }}</span>
-      </button>
-      <a v-if="staff" class="btn admin" href="/admin">Admin</a>
+    <div ref="menu" class="right" @keydown.esc="open = false">
       <button class="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
       <span v-if="game.has('premium') && game.me?.premiumCurrency" class="premium" title="Premiumwährung">{{ formatNumber(game.me.premiumCurrency) }} <span class="unit">Premium</span></span>
-      <button class="link name" title="Einstellungen" :aria-label="`Einstellungen von ${game.me?.name}`" @click="game.dialog = { kind: 'settings' }">{{ game.me?.name }}</button>
-      <button class="btn" @click="game.logout">Abmelden</button>
+      <button class="btn toggle" :aria-expanded="open" aria-controls="menu" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
+        Menü<span v-if="unread" class="badge">{{ unread }}</span>
+      </button>
+      <div id="menu" class="links" :class="{ open }" @click="choose">
+        <button
+          v-if="game.world.events.length" class="btn" :class="{ event: game.runningEvents.length }"
+          :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
+        >
+          Events<span v-if="rewards" class="badge">{{ rewards }}</span>
+        </button>
+        <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
+        <button class="btn" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }">Statistik</button>
+        <AllianceMenu />
+        <button class="btn" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }">
+          Post<span v-if="game.inboxUnread" class="badge">{{ game.inboxUnread }}</span>
+        </button>
+        <button
+          class="btn" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
+          @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
+        >
+          Hilfe<span v-if="game.world.unreadTickets || game.newsUnread" class="badge">{{ game.world.unreadTickets || 'neu' }}</span>
+        </button>
+        <a v-if="staff" class="btn admin" href="/admin">Admin</a>
+        <button class="link name" title="Einstellungen" :aria-label="`Einstellungen von ${game.me?.name}`" @click="game.dialog = { kind: 'settings' }"><span class="menu-label">Einstellungen: </span>{{ game.me?.name }}</button>
+        <button class="btn" @click="game.logout">Abmelden</button>
+      </div>
     </div>
   </header>
 </template>
@@ -90,6 +109,21 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .premium { color: #ffd43b; font-variant-numeric: tabular-nums; }
 .admin { color: inherit; text-decoration: none; }
 .offline { color: var(--fms-3); }
-@media (max-width: 700px) { .unit { display: none; } .topbar { gap: 8px; } .right { gap: 6px; } .right .btn { padding: 5px 7px; } .wordmark { font-size: 16px; } }
-@media (max-width: 520px) { .topbar { flex-wrap: wrap; height: auto; padding: 6px 12px; } .search { order: 1; flex: 1 0 100%; width: 100%; } .right { flex-wrap: wrap; justify-content: flex-end; } }
+.links { display: contents; }
+.toggle, .menu-label { display: none; }
+@media (max-width: 1199px) {
+  .topbar { flex-wrap: wrap; gap: 6px 10px; height: auto; min-height: 50px; padding: 5px 10px; }
+  .wordmark { font-size: 18px; }
+  .search { flex: 1 1 120px; width: auto; }
+  .offline { order: 1; flex: 1 0 100%; }
+  .right { gap: 8px; position: relative; }
+  .toggle { display: block; }
+  .menu-label { display: inline; }
+  .links { display: none; position: absolute; z-index: 1100; top: calc(100% + 6px); right: 0; width: min(280px, calc(100vw - 20px)); max-height: calc(100dvh - 70px); overflow: auto; padding: 6px; gap: 4px; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+  .links.open { display: grid; }
+  .links > * { min-height: 42px; padding: 8px 10px; text-align: left; }
+  .links > .alliance { padding: 0; }
+  a.admin { display: flex; align-items: center; }
+}
+@media (max-width: 520px) { .unit { display: none; } .wordmark { font-size: 0; } .wordmark b { font-size: 17px; } }
 </style>

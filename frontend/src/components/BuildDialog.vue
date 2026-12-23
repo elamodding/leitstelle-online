@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
+import { TERRAIN_HINTS } from '@/lib/orgs'
 import type { BuildingType } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 
@@ -50,6 +51,7 @@ async function build() {
         Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
+      <p v-if="type.capacity.terrain">Standort: {{ TERRAIN_HINTS[type.capacity.terrain] }}.</p>
     </form>
     <template #footer>
       <button class="btn btn-primary" form="build" :disabled="busy || funds < price">

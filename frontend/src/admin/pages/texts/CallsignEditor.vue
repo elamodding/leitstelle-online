@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { Org } from '@/lib/types'
 import { adminApi } from '../../api'
 import { ORG_LABEL } from '../../content-labels'
 import { useAdmin } from '../../store'
 import type { CallsignScheme } from '../../types'
 import { useUnsaved } from '../../unsaved'
 
+/** Neben den Organisationen haben die SEG und die Hubschrauber eigene Muster. */
+const GROUPS = { ...ORG_LABEL, seg: 'SEG und Betreuung', air: 'Rettungshubschrauber', 'police-air': 'Polizeihubschrauber' }
+type Group = keyof typeof GROUPS
+
 const admin = useAdmin()
 const schemes = ref<CallsignScheme[]>([])
 const key = ref('')
-const draft = ref<Partial<Record<Org, string>>>({})
+const draft = ref<Partial<Record<Group, string>>>({})
 const busy = ref(false)
 const scheme = computed(() => schemes.value.find((s) => s.key === key.value))
 const patterns = computed(() => ({ ...scheme.value?.patterns, ...draft.value }) as CallsignScheme['patterns'])
-const changed = computed(() => Object.entries(draft.value).some(([org, p]) => p !== scheme.value?.patterns[org as Org]))
+const changed = computed(() => Object.entries(draft.value).some(([org, p]) => p !== scheme.value?.patterns[org as Group]))
 useUnsaved(() => changed.value)
 
 const EXAMPLE: Record<string, string> = { ort: 'Musterstadt', wache: '3', kennung: '44', typ: 'LF 20', nr: '1' }
@@ -41,7 +44,7 @@ async function save() {
       <select v-model="key" class="input" :disabled="changed" @change="draft = {}"><option v-for="s in schemes" :key="s.key" :value="s.key">{{ s.name }}</option></select>
     </label>
     <p class="muted">Platzhalter: <code>{ort}</code> Ort der Wache, <code>{wache}</code> Nummer der Wache, <code>{kennung}</code> Funkkennung des Typs, <code>{typ}</code> Kurzname, <code>{nr}</code> laufende Nummer. <code>{nr:2}</code> füllt auf zwei Stellen auf. Änderungen gelten für neue Fahrzeuge.</p>
-    <label v-for="(label, org) in ORG_LABEL" :key="org" class="field">{{ label }}
+    <label v-for="(label, org) in GROUPS" :key="org" class="field">{{ label }}
       <input class="input" :value="patterns[org]" maxlength="80" required @input="draft = { ...draft, [org]: ($event.target as HTMLInputElement).value }" />
       <small>Beispiel: {{ example(patterns[org] ?? '') }}</small>
     </label>

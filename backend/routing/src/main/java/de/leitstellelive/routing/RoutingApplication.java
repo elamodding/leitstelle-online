@@ -10,12 +10,21 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * <pre>
  *   java -jar leitstelle-live-routing.jar                                      Dienst starten
  *   java -jar leitstelle-live-routing.jar --import OSM-DATEI ZIEL GEODATEN     Graph und Ortsdaten erzeugen
+ *   java -jar leitstelle-live-routing.jar --geodata OSM-DATEI GEODATEN         nur Ortsdaten erzeugen
  * </pre>
  */
 @SpringBootApplication
 public class RoutingApplication {
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("--geodata")) {
+            if (args.length != 3) {
+                System.err.println("Aufruf: --geodata <osm-datei> <geodaten.tsv.gz>");
+                System.exit(2);
+            }
+            GeodataExtractor.extract(Path.of(args[1]), Path.of(args[2]));
+            return;
+        }
         if (args.length > 0 && args[0].equals("--import")) {
             if (args.length != 4) {
                 System.err.println("Aufruf: --import <osm-datei> <graph-verzeichnis> <geodaten.tsv.gz>");

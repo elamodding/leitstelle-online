@@ -1,0 +1,209 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.geo.PlayArea;
+import de.leitstellelive.missions.MissionGenerator;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.RoutingClient;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPOutputStream;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
+
+/** Spezialrettung, Gelände und Luftfahrzeuge. */
+class OrganisationTest extends StaffFixtures {
+
+    /** Abseits der übrigen Tests, denn die Geländepunkte gelten für alle. */
+    private static final LatLon LAKE = new LatLon(47.95, 11.40);
+    private static final LatLon SHORE = new LatLon(47.96, 11.39);
+
+    @Autowired
+    MissionGenerator generator;
+    @Autowired
+    BuildingService buildings;
+    @Autowired
+    PlayArea area;
+    @Autowired
+    DataSource dataSource;
+    @Autowired
+    @Qualifier("geodataImporter")
+    ApplicationRunner importer;
+
+    @BeforeEach
+    void terrain() {
+        db.sql("DELETE FROM terrain").update();
+        db.sql("INSERT INTO terrain (kind, name, geom) VALUES ('WATER', 'Testsee', "
+                        + "ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)")
+                .param("lat", SHORE.lat()).param("lon", SHORE.lon()).update();
+    }
+
+    private Response build(Client client, String type, LatLon at) {
+        return client.post("/api/v1/buildings", Map.of("type", type, "name", "Wache", "lat", at.lat(), "lon", at.lon()));
+    }
+
+    private Client experienced(int buildings) {
+        Client player = rich();
+        for (int i = 0; i < buildings; i++) {
+            building(player, "feuerwache", "Wache " + i);
+        }
+        return player;
+    }
+
+    @Test
+    void specialStationsNeedEarlierBuildings() {
+        Client player = experienced(2);
+        Response early = build(player, "thw-ortsverband", BERLIN);
+        assertThat(early.status()).isEqualTo(409);
+        assertThat(early.body().toString()).contains("fehlen noch 1");
+        building(player, "feuerwache", "Dritte");
+        assertThat(build(player, "thw-ortsverband", BERLIN).status()).isEqualTo(200);
+    }
+
+    @Test
+    void terrainMustBeNear() {
+        Client player = experienced(3);
+        assertThat(build(player, "wasserrettungswache", BERLIN).status()).isEqualTo(400);
+        assertThat(build(player, "seenotrettungsstation", LAKE).status()).isEqualTo(400);
+        assertThat(build(player, "wasserrettungswache", LAKE).status()).isEqualTo(200);
+    }
+
+    @Test
+    void missingTerrainDataIsExplained() {
+        db.sql("DELETE FROM terrain").update();
+        Response response = build(experienced(3), "wasserrettungswache", LAKE);
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(409);
+        assertThat(response.body().toString()).contains("fehlen noch die Geländedaten");
+    }
+
+    @Test
+    void waterMissionsHappenAtTheShore() {
+        Client player = experienced(3);
+        long station = build(player, "wasserrettungswache", LAKE).body().get("id").asLong();
+        vehicle(player, station, "gw-wasserrettung");
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        routing.matrices = (from, to) -> from.stream().map(f -> new RoutingClient.TravelTime(100, 1000)).toList();
+
+        generator.run(player.id);
+
+        var mission = db.sql("SELECT org, address FROM missions WHERE user_id = :id").param("id", player.id).query()
+                .singleRow();
+        assertThat(mission).containsEntry("org", "water").containsEntry("address", "Testsee");
+    }
+
+    @Test
+    void teamDeploymentsPickTheStationWithTheRightTerrain() {
+        Client player = experienced(3);
+        vehicle(player, build(player, "wasserrettungswache", LAKE).body().get("id").asLong(), "gw-wasserrettung");
+        var water = catalog.missionTemplates().stream().filter(t -> t.key().equals("was-boot-gekentert")).findFirst()
+                .orElseThrow();
+        List<Building> stations = buildings.ofUser(player.id);
+        assertThat(stations).hasSize(4);
+        assertThat(generator.fitting(water, stations)).extracting(Building::position).containsExactly(LAKE);
+    }
+
+    @Test
+    void shoresCutOffByTheSimplifiedBorderStillCount() {
+        LatLon insideTheLake = new LatLon(47.90, 11.30);
+        assertThat(area.contains(insideTheLake)).isFalse();
+        assertThat(area.isNear(insideTheLake)).isTrue();
+        assertThat(area.isNear(new LatLon(48.857, 2.352))).isFalse();
+    }
+
+    /** Der Import läuft nach einem Update bei laufendem Spiel. */
+    @Test
+    void importDoesNotWaitForReadersAndReplacesTheOldTerrain(@TempDir Path folder) throws Exception {
+        Path file = folder.resolve("geo.tsv.gz");
+        try (Writer out = new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(file)),
+                StandardCharsets.UTF_8)) {
+            out.write("T\tMOUNTAIN\tTestspitze\t\t\t47.5\t11.1\n");
+        }
+        try (var reader = dataSource.getConnection(); var sql = reader.createStatement()) {
+            reader.setAutoCommit(false);
+            sql.executeQuery("SELECT count(*) FROM terrain, places, addresses");
+            CompletableFuture.runAsync(() -> {
+                try {
+                    importer.run(new DefaultApplicationArguments("--import-geodata", "--file=" + file));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }).get(10, TimeUnit.SECONDS);
+        }
+        assertThat(db.sql("SELECT name FROM terrain").query(String.class).list()).containsExactly("Testspitze");
+    }
+
+    @Test
+    void helicopterFliesStraightAtItsOwnSpeedWithoutRoads() {
+        Client player = experienced(5);
+        long base = build(player, "luftrettungsstation", BERLIN).body().get("id").asLong();
+        building(player, "rettungswache", "Rettung");
+        long ems = db.sql("SELECT max(id) FROM buildings WHERE user_id = :id").param("id", player.id)
+                .query(Long.class).single();
+        vehicle(player, ems, "rtw");
+        long helicopter = vehicle(player, base, "rth");
+        assertThat(value("SELECT callsign FROM vehicles WHERE id = :id", helicopter, String.class))
+                .startsWith("Rettungshubschrauber");
+        long mission = mission(player, 60, 100);
+        // Keine Straße führt zum Ziel, und Sonderrechte beschleunigen den Flug nicht.
+        routing.routes = (from, to) -> Optional.empty();
+        routing.matrices = (from, to) -> from.stream().map(f -> (RoutingClient.TravelTime) null).toList();
+
+        var times = player.get("/api/v1/missions/" + mission + "/travel-times").body();
+        assertThat(times).hasSize(1);
+        assertThat(times.get(0).get("vehicleId").asLong()).isEqualTo(helicopter);
+        // 1,5 km Luftlinie mit 220 km/h
+        assertThat(times.get(0).get("seconds").asInt()).isBetween(22, 28);
+
+        assertThat(player.alarm(mission, helicopter).body().get("alarmed")).hasSize(1);
+        assertThat(value("SELECT jsonb_array_length(route_json -> 'points') FROM vehicles WHERE id = :id", helicopter,
+                Integer.class)).isEqualTo(2);
+        assertThat(value("SELECT extract(epoch FROM arrive_at - depart_at)::int FROM vehicles WHERE id = :id",
+                helicopter, Integer.class)).isBetween(22, 28);
+    }
+
+    @Test
+    void helicoptersDoNotCountForRoadCoverage() {
+        Client player = experienced(5);
+        vehicle(player, building(player, "polizeirevier", "Revier"), "fustw");
+        vehicle(player, build(player, "polizeihubschrauberstaffel", BERLIN).body().get("id").asLong(), "phub");
+        routing.coverages = (sources, seconds) -> new RoutingClient.Coverage(17, new int[] {sources.size()});
+        // Es zählt nur der Streifenwagen.
+        assertThat(player.get("/api/v1/coverage?minutes=10").body().at("/cells/0").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void newPlayersGetTheTutorialAndNoEmergencyCallsMeanwhile() {
+        Client player = player();
+        var settings = player.get("/api/v1/state").body().get("me").get("settings");
+        assertThat(settings.get("tutorial").asBoolean()).isTrue();
+        settings = ((com.fasterxml.jackson.databind.node.ObjectNode) settings).put("tutorial", false);
+        Response saved = player.send("PUT", "/api/v1/me/settings", settings, true);
+        assertThat(saved.body().get("settings").get("tutorial").asBoolean()).isFalse();
+    }
+
+    @Test
+    void seedsAddOnlyMissingCallsignPatterns() {
+        assertThat(db.sql("SELECT count(*) FROM callsign_schemes WHERE NOT patterns_json ?? 'mountain'")
+                .query(Long.class).single()).isZero();
+        assertThat(List.of("seg", "air")).allSatisfy(key -> assertThat(db.sql(
+                "SELECT count(*) FROM callsign_schemes WHERE patterns_json ->> :key IS NULL").param("key", key)
+                .query(Long.class).single()).isZero());
+    }
+}

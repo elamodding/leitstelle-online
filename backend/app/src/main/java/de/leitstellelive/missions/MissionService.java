@@ -8,7 +8,6 @@ import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
-import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.MissionCreated;
 import de.leitstellelive.core.GameEvents.MissionFinished;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
@@ -24,7 +23,7 @@ import de.leitstellelive.missions.RequirementRule.Unit;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
-import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -73,12 +72,11 @@ public class MissionService {
     private final EmergencyCalls calls;
     private final PersonRepository persons;
     private final Catalog catalog;
-    private final RoutingClient routing;
+    private final Journeys journeys;
     private final TreasuryService treasury;
     private final Memberships memberships;
     private final RadioService radio;
     private final GameSettings settings;
-    private final DayNight dayNight;
     private final JobService jobs;
     private final EventService gameEvents;
     private final ApplicationEventPublisher events;
@@ -86,8 +84,8 @@ public class MissionService {
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, Catalog catalog,
-                   RoutingClient routing, TreasuryService treasury, Memberships memberships,
-                          RadioService radio, GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents,
+                   Journeys journeys, TreasuryService treasury, Memberships memberships,
+                          RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
         this.vehicles = vehicles;
@@ -97,12 +95,11 @@ public class MissionService {
         this.calls = calls;
         this.persons = persons;
         this.catalog = catalog;
-        this.routing = routing;
+        this.journeys = journeys;
         this.treasury = treasury;
         this.memberships = memberships;
         this.radio = radio;
         this.settings = settings;
-        this.dayNight = dayNight;
         this.jobs = jobs;
         this.gameEvents = gameEvents;
         this.events = events;
@@ -177,11 +174,10 @@ public class MissionService {
             throw ApiException.notFound("Mindestens ein Fahrzeug wurde nicht gefunden.");
         }
 
-        double emergencyFactor = emergencySpeed();
         Instant now = Sql.now();
         List<Long> rejected = new ArrayList<>();
         List<Trip> trips = new ArrayList<>();
-        Map<LatLon, Optional<Route>> routes = new HashMap<>();
+        Map<Journeys.Start, Optional<Route>> routes = new HashMap<>();
         for (Vehicle vehicle : selected) {
             if (!vehicle.isAvailable() && !(redirect && isElsewhere(vehicle, missionId))) {
                 rejected.add(vehicle.id());
@@ -189,12 +185,13 @@ public class MissionService {
             }
             // Auf der Rückfahrt startet die Route an der aktuellen Position, nicht an der Wache.
             LatLon start = vehicle.positionAt(now);
-            Optional<Route> route = routes.computeIfAbsent(start, s -> routing.route(s, mission.position()));
+            Optional<Route> route = routes.computeIfAbsent(
+                    new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
+                    s -> journeys.route(s.type(), s.position(), mission.position(), true));
             if (route.isEmpty()) {
                 rejected.add(vehicle.id());
             } else {
-                double factor = emergencyFactor * catalog.vehicleType(vehicle.typeId()).speedFactor();
-                trips.add(new Trip(vehicle, start, route.get().faster(factor)));
+                trips.add(new Trip(vehicle, start, route.get()));
             }
         }
 
@@ -237,11 +234,6 @@ public class MissionService {
             }
         });
         return new AlarmResult(alarmed, rejected);
-    }
-
-    /** Tempo mit Sonderrechten, bezogen auf die Fahrzeiten des Routing-Dienstes. */
-    public double emergencySpeed() {
-        return settings.getDouble("routing.emergencyFactor") * dayNight.speedFactor();
     }
 
     /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort, aber nicht mit wartendem Patienten (Status 5). */
@@ -455,16 +447,13 @@ public class MissionService {
         Instant now = Sql.now();
         List<Vehicle> free = vehicles.ofUser(userId).stream()
                 .filter(v -> v.isAvailable() || isElsewhere(v, missionId)).toList();
-        List<LatLon> starts = free.stream().map(v -> v.positionAt(now)).distinct().toList();
-        List<RoutingClient.TravelTime> matrix = routing.matrix(starts, mission.position());
-        double emergencyFactor = emergencySpeed();
+        List<Journeys.TravelTime> times = journeys.times(free.stream().map(v -> new Journeys.Start(
+                catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), true);
         List<TravelTime> result = new ArrayList<>();
-        for (Vehicle vehicle : free) {
-            RoutingClient.TravelTime time = matrix.get(starts.indexOf(vehicle.positionAt(now)));
+        for (int i = 0; i < free.size(); i++) {
+            Journeys.TravelTime time = times.get(i);
             if (time != null) {
-                double factor = emergencyFactor * catalog.vehicleType(vehicle.typeId()).speedFactor();
-                result.add(new TravelTime(vehicle.id(), Math.round(time.timeMs() / factor / 1000),
-                        Math.round(time.distance())));
+                result.add(new TravelTime(free.get(i).id(), time.seconds(), time.meters()));
             }
         }
         result.sort(java.util.Comparator.comparingLong(TravelTime::seconds));

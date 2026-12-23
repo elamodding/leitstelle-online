@@ -37,7 +37,10 @@
                 "fire",
                 "ems",
                 "police",
-                "thw"
+                "thw",
+                "water",
+                "mountain",
+                "sea"
               ]
             },
             "count": {
@@ -126,7 +129,10 @@
           "fire",
           "ems",
           "police",
-          "thw"
+          "thw",
+          "water",
+          "mountain",
+          "sea"
         ]
       },
       "description": {
@@ -172,7 +178,10 @@
         "items": {
           "enum": [
             "ADDRESS",
-            "ROAD"
+            "ROAD",
+            "WATER",
+            "MOUNTAIN",
+            "COAST"
           ]
         }
       },
@@ -381,11 +390,28 @@
       }
     },
     "if": {
-      "properties": { "major": { "const": true } },
-      "required": ["major"]
+      "properties": {
+        "major": {
+          "const": true
+        }
+      },
+      "required": [
+        "major"
+      ]
     },
     "else": {
-      "properties": { "patients": { "properties": { "min": { "maximum": 10 }, "max": { "maximum": 10 } } } }
+      "properties": {
+        "patients": {
+          "properties": {
+            "min": {
+              "maximum": 10
+            },
+            "max": {
+              "maximum": 10
+            }
+          }
+        }
+      }
     },
     "required": [
       "key",

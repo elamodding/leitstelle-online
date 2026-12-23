@@ -249,6 +249,7 @@ class AdminLiveTest extends AdminFixtures {
         Client admin = admin(Role.ADMIN);
         Client player = player();
         vehicle(player, station(player));
+        ok(player.send("PUT", "/api/v1/me/settings", Map.of("tutorial", false), true));
         Map<String, Object> request = request("PLAYER", player.id);
         request.put("template", "b1-muellbehaelter");
         request.put("asCall", true);

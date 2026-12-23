@@ -4,12 +4,26 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Straßenroute als Polyline mit Zeitstempel je Stützpunkt.
+ * Route als Polyline mit Zeitstempel je Stützpunkt.
  *
  * @param points Punkte als [lon, lat]
  * @param times  Millisekunden seit Abfahrt, gleiche Länge wie {@code points}
  */
 public record Route(double distance, long timeMs, double[][] points, long[] times) {
+
+    private static final double EARTH_RADIUS = 6_371_000;
+
+    /** Luftlinie für Luftfahrzeuge. */
+    public static Route straight(LatLon from, LatLon to, double kmh) {
+        double dLat = Math.toRadians(to.lat() - from.lat());
+        double dLon = Math.toRadians(to.lon() - from.lon());
+        double a = Math.pow(Math.sin(dLat / 2), 2) + Math.cos(Math.toRadians(from.lat()))
+                * Math.cos(Math.toRadians(to.lat())) * Math.pow(Math.sin(dLon / 2), 2);
+        double distance = 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(a)));
+        long timeMs = Math.round(distance / (kmh / 3.6) * 1000);
+        return new Route(distance, timeMs, new double[][] {{from.lon(), from.lat()}, {to.lon(), to.lat()}},
+                new long[] {0, timeMs});
+    }
 
     /** Skaliert die Fahrzeit. Faktor 1,3 bedeutet 30 % schneller. */
     public Route faster(double factor) {

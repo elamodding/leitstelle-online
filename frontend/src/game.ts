@@ -37,7 +37,7 @@ export interface Toast {
 
 export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'rules'
 
-export type HelpTab = 'news' | 'tickets'
+export type HelpTab = 'news' | 'guide' | 'tickets'
 
 /** Was gerade auf der Karte platziert wird. */
 export type Placing =
@@ -418,6 +418,10 @@ export const useGame = defineStore('game', () => {
           else if (mission.major || mission.ownerId === me.value?.id) {
             toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
           }
+          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
+            void setTutorial(false)
+            notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Baue mit den Credits deine Leitstelle aus. Alles Weitere steht unter „Hilfe“.'
+          }
         }
         if (dialog.value?.kind === 'mission' && dialog.value.id === id) dialog.value = null
         break
@@ -553,6 +557,13 @@ export const useGame = defineStore('game', () => {
     if (profile) await loadSnapshot()
   }
 
+  /** Einführung für neue Spieler starten oder beenden, der Stand liegt auf dem Server. */
+  async function setTutorial(running: boolean) {
+    if (!me.value || viewedPlayer || me.value.settings.tutorial === running) return
+    const profile = await attempt(() => api.saveSettings({ ...me.value!.settings, tutorial: running }))
+    if (profile) me.value = profile
+  }
+
   /** Öffnet den Sprechwunsch. Aus dem Einsatzfenster heraus geht es danach dorthin zurück. */
   function openTransport(vehicleId: number) {
     dialog.value = {
@@ -592,7 +603,7 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, vehiclePrice, newsUnread,
     markNewsRead, ticketChange, banners, hideBanner, runningEvents,

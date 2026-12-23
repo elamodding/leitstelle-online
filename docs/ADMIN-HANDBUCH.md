@@ -1,6 +1,6 @@
 # Admin-Handbuch
 
-Verwaltung von Leitstelle-Live, Stand Version 0.8.0. Technische Angaben: [API](api.md),
+Verwaltung von Leitstelle-Live, Stand Version 0.9.0. Technische Angaben: [API](api.md),
 [Architektur](architektur.md). Betrieb des Servers: [INSTALL.md](../INSTALL.md).
 
 ## Zugang
@@ -286,6 +286,15 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
   aus derselben Organisation auf
 - Ohne Meldebild kommt der Einsatz immer direkt herein
 
+### Gelände, Mindestzahl und Luftfahrzeuge
+
+- Gebäudetyp, „Ab eigenen Gebäuden“: So viele Gebäude braucht ein Spieler vorher. Leer oder 0 heißt sofort baubar
+- Gebäudetyp, „Nötiges Gelände“: Gewässer, Berge oder Meeresküste im Umkreis von 10 km
+- Einsatzvorlage, Ort „Ufer“, „Berg oder Fels“, „Küste“: Der Einsatz entsteht nur, wo es solches Gelände nahe einer
+  Wache gibt. Verlange dafür in der Freischaltung ein Gebäude, das dasselbe Gelände braucht
+- Fahrzeugtyp, „Luftfahrzeug“: fliegt in gerader Linie mit der angegebenen Geschwindigkeit. Der
+  Geschwindigkeitsfaktor gilt nur für Straßenfahrzeuge
+
 ### Inaktiv statt löschen
 
 - Inaktive Einsatzvorlagen entstehen nicht mehr
@@ -306,7 +315,8 @@ geleert wurde, bleibt leer.
   Zeile `---` getrennt. Manche Listen brauchen in jedem Eintrag
   einen Platzhalter, zum Beispiel `{lage}` bei der Eskalation; die Seite nennt ihn. Dazu gehören auch die
   Antworten des Anrufers zu Ort und Verletzten
-- **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei und THW. Platzhalter
+- **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei,
+  Katastrophenschutz, Wasser-, Berg- und Seenotrettung, SEG und Hubschrauber. Platzhalter
   `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}` (Pflicht), `{nr:2}` füllt auf zwei Stellen auf. Gilt nur
   für neu gekaufte Fahrzeuge
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter

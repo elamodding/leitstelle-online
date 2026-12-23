@@ -29,9 +29,11 @@ public class Catalog {
      * @param classrooms gleichzeitige Lehrgänge
      * @param seats      Teilnehmer je Lehrgang
      * @param owner      wer es bauen darf: PLAYER (Vorgabe), ALLIANCE oder BOTH
+     * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
+     * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
-                           int classrooms, int seats, String owner) {
+                           int classrooms, int seats, String owner, int minBuildings, String terrain) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
@@ -105,6 +107,21 @@ public class Catalog {
                     .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
         }
 
+        /** Luftfahrzeuge fliegen in gerader Linie mit eigener Geschwindigkeit. */
+        public boolean isAirborne() {
+            return capabilities.path("air").asBoolean();
+        }
+
+        /** Geschwindigkeit eines Luftfahrzeugs in km/h. */
+        public double airSpeed() {
+            return capabilities.path("speedKmh").asDouble(DEFAULT_AIR_SPEED);
+        }
+
+        /** Muster für den Funkrufnamen, in der Regel das der Organisation. */
+        public String callsignGroup() {
+            return capabilities.path("callsign").asText(org);
+        }
+
         public boolean hasRole(String role) {
             return StreamSupport.stream(capabilities.path("roles").spliterator(), false)
                     .anyMatch(r -> r.asText().equals(role));
@@ -116,8 +133,9 @@ public class Catalog {
         }
     }
 
-    /** Funktion des Grundfahrzeugs je Organisation. */
+    /** Funktion des Grundfahrzeugs je Organisation, mit der ein Spieler anfangen kann. Die übrigen kommen später dazu. */
     public static final Map<String, String> BASIC_ROLES = Map.of("fire", "LF", "ems", "RTW", "police", "FUSTW");
+    private static final double DEFAULT_AIR_SPEED = 220;
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,

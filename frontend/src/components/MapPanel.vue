@@ -287,6 +287,8 @@ watch(ready, () => {
   coverageTimer = setTimeout(loadCoverage, 1500)
 })
 
+/** Das iPhone kennt kein Vollbild für Teile der Seite. */
+const canFullscreen = document.fullscreenEnabled
 function toggleFullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen()
   else void wrapper.value?.requestFullscreen()
@@ -308,7 +310,7 @@ watch(visible, () => {
 <template>
   <section ref="wrapper" class="map" :class="{ placing: game.placing }" aria-label="Karte">
     <div ref="container" class="canvas" />
-    <button class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen">⛶</button>
+    <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen">⛶</button>
     <div class="control layers">
       <button class="btn" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
       <div v-if="layerMenu" class="menu">
@@ -322,7 +324,7 @@ watch(visible, () => {
     </div>
     <CoverageControl v-if="coverage.shown" v-model:minutes="coverage.minutes" v-model:org="coverage.org" :loading="coverage.loading" :empty="coverage.empty" :failed="coverage.failed" />
     <div v-if="game.placing" class="hint" role="status">
-      Klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
+      Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div>
   </section>
@@ -337,4 +339,5 @@ watch(visible, () => {
 .layers { right: 10px; top: 10px; text-align: right; }
 .menu { margin-top: 4px; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
 .hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: 4px; color: #fff; }
+@media (max-width: 600px) { .hint { top: auto; bottom: 28px; width: calc(100% - 20px); max-width: none; } }
 </style>
