@@ -1,5 +1,7 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.missions.MissionService.Busy;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -28,9 +30,14 @@ class MissionController {
                             Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds) {
     }
 
-    /** @param redirect auch Fahrzeuge abziehen, die in einem anderen eigenen Einsatz gebunden sind */
+    /**
+     * Für Fahrzeuge, die in einem anderen eigenen Einsatz gebunden sind.
+     *
+     * @param redirect sofort abziehen
+     * @param followUp erst nach dem jetzigen Einsatz hinfahren
+     */
     record AlarmRequest(@NotNull(message = "Bitte wähle Fahrzeuge aus.")
-                        Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, boolean redirect) {
+                        Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, boolean redirect, boolean followUp) {
     }
 
     /** @param toChat auch im Verbundschat posten */
@@ -62,7 +69,11 @@ class MissionController {
     @PostMapping("/alarm")
     MissionService.AlarmResult alarm(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                      @Valid @RequestBody AlarmRequest body) {
-        return missions.alarm(user.id(), id, body.vehicleIds, body.redirect);
+        if (body.redirect && body.followUp) {
+            throw ApiException.badRequest("Entweder sofort abziehen oder nach dem jetzigen Einsatz.");
+        }
+        return missions.alarm(user.id(), id, body.vehicleIds,
+                body.redirect ? Busy.REDIRECT : body.followUp ? Busy.FOLLOW_UP : Busy.REJECT);
     }
 
     @PostMapping("/call/questions")

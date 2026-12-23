@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.3
+
+Weiteralarmieren ohne Lücke im alten Einsatz. Stand 2026-12-23.
+
+### Für Spieler
+
+- Weiteralarmierte Fahrzeuge bleiben jetzt bis zum Ende in ihrem bisherigen Einsatz und fahren danach direkt zum
+  nächsten. Bisher verließen sie ihn sofort, und dort fehlten sie wieder
+- Das Einsatzfenster zeigt sie unter „Weiteralarmiert“, dort lassen sie sich auch abbestellen
+- Wer ein Fahrzeug sofort braucht, setzt beim Weiteralarmieren den Haken „Sofort abziehen“
+
 ## 0.9.2
 
 Fortschrittsanzeige im Installer. Stand 2026-12-23.

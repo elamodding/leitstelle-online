@@ -123,6 +123,8 @@ describe('vehicles', () => {
     expect(availability(vehicle(4, 7), 5)).toBe('busy')
     expect(availability(vehicle(3, 5), 5)).toBeUndefined()
     expect(availability(vehicle(4, 5), 5)).toBeUndefined()
+    expect(availability({ ...vehicle(4, 7), nextMissionId: 5 }, 5)).toBeUndefined()
+    expect(availability({ ...vehicle(4, 7), nextMissionId: 8 }, 5)).toBe('busy')
   })
 
   it('limits by driving distance, 0 meaning unlimited', () => {

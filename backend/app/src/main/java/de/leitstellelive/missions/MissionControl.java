@@ -174,6 +174,7 @@ public class MissionControl {
         if (vehicle.missionId() == null && !isTransporting(vehicle)) {
             throw ApiException.conflict("Das Fahrzeug ist auf der Wache oder schon auf dem Rückweg.");
         }
+        service.dropNext(vehicle);
         vehicleService.release(vehicle, Sql.now());
         reevaluate(detached);
     }
@@ -183,6 +184,7 @@ public class MissionControl {
     public void reset(long vehicleId) {
         Detached detached = detach(vehicleId);
         Vehicle vehicle = detached.vehicle;
+        service.dropNext(vehicle);
         if (!vehicle.atStation()) {
             LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
             vehicles.update(vehicle, 2, null, home, null, null, null);

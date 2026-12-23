@@ -108,7 +108,8 @@ class MissionRepository {
         return db.sql("""
                         SELECT m.id FROM missions m WHERE m.state = 'OPEN' AND (
                             m.alliance_id = :alliance AND (:dissolved OR m.user_id IN (:users) OR EXISTS (
-                                SELECT 1 FROM vehicles v WHERE v.current_mission_id = m.id AND v.user_id IN (:users)))
+                                SELECT 1 FROM vehicles v WHERE m.id IN (v.current_mission_id, v.next_mission_id)
+                                    AND v.user_id IN (:users)))
                             OR m.user_id IN (:users) AND NOT m.major AND EXISTS (
                                 SELECT 1 FROM mission_persons p WHERE p.mission_id = m.id AND p.needs_transport
                                     AND p.state IN ('WAITING', 'TREATING', 'READY')))

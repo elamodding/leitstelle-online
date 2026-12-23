@@ -113,6 +113,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
+| `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
 | `person.treated` | Ende der Versorgung einer Person |
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
@@ -208,6 +209,12 @@ den vorhandenen) aus. Personen entstehen nur, wenn der Spieler sie versorgen kan
 | `HANDOVER` | Übergabe (Status 8), Job `person.handover` | `ADMITTED` |
 | `ADMITTED` | belegt Bett oder Zelle, Job `person.leave` | `DONE` |
 | `DONE` | abgeschlossen | |
+
+**Folgeeinsatz:** Weiteralarmierte Fahrzeuge behalten ihren Einsatz, das Ziel danach steht in
+`vehicles.next_mission_id`. Wird das Fahrzeug frei, plant `VehicleService.release` statt der Rückfahrt den Job
+`vehicle.next`, der es über die normale Alarmierung losschickt. Annahme: Die Spezifikation regelt nur die Umleitung
+während der Fahrt, sie bleibt als „Sofort abziehen“ erhalten. Bekannte Grenze: Brauchen zwei Einsätze gegenseitig ihre weiteralarmierten
+Fahrzeuge, warten beide, bis der Spieler eines abzieht oder zurückruft.
 
 **Zusammenspiel:** `MissionService.evaluate` ruft bei Änderungen an den Fahrzeugen vor Ort
 `PersonCare.update` auf. Dieses ordnet jeder wartenden Person ein freies Fahrzeug passender Funktion zu (ein

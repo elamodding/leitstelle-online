@@ -41,6 +41,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,12 +52,27 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class MissionService {
 
+    private static final Logger log = LoggerFactory.getLogger(MissionService.class);
     static final String FINISH_JOB = "mission.finish";
     static final String EXPIRE_JOB = "mission.expire";
     private static final int MAX_VEHICLES_PER_ALARM = 50;
 
-    /** Ergebnis einer Alarmierung. Nicht mehr verfügbare Fahrzeuge werden gemeldet, der Rest rückt aus. */
-    public record AlarmResult(List<Long> alarmed, List<Long> rejected) {
+    /**
+     * Ergebnis einer Alarmierung. Nicht mehr verfügbare Fahrzeuge werden gemeldet, der Rest rückt aus.
+     *
+     * @param queued weiteralarmiert, sie kommen nach ihrem jetzigen Einsatz
+     */
+    public record AlarmResult(List<Long> alarmed, List<Long> queued, List<Long> rejected) {
+    }
+
+    /** Umgang mit Fahrzeugen, die in einem anderen eigenen Einsatz gebunden sind. */
+    public enum Busy {
+        /** Ablehnen. */
+        REJECT,
+        /** Sofort abziehen. Der bisherige Einsatz verliert sie. */
+        REDIRECT,
+        /** Weiteralarmieren: Sie bleiben bis zum Ende im bisherigen Einsatz und fahren dann direkt weiter. */
+        FOLLOW_UP
     }
 
     public record TravelTime(long vehicleId, long seconds, long meters) {
@@ -162,9 +179,9 @@ public class MissionService {
      * Alarmiert eigene Fahrzeuge zu einem eigenen Einsatz oder einem des Verbunds. Die Routen entstehen vor der Transaktion. Beim Speichern entscheidet die
      * Versionsnummer jedes Fahrzeugs, ob es noch verfügbar ist.
      *
-     * @param redirect auch Fahrzeuge umleiten, die gerade in einem anderen eigenen Einsatz gebunden sind
+     * @param busy was mit Fahrzeugen geschieht, die gerade in einem anderen eigenen Einsatz gebunden sind
      */
-    public AlarmResult alarm(long userId, long missionId, Set<Long> vehicleIds, boolean redirect) {
+    public AlarmResult alarm(long userId, long missionId, Set<Long> vehicleIds, Busy busy) {
         if (vehicleIds.isEmpty() || vehicleIds.size() > MAX_VEHICLES_PER_ALARM) {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES_PER_ALARM + " Fahrzeuge aus.");
         }
@@ -177,25 +194,32 @@ public class MissionService {
         Instant now = Sql.now();
         List<Long> rejected = new ArrayList<>();
         List<Trip> trips = new ArrayList<>();
+        List<Vehicle> followers = new ArrayList<>();
         Map<Journeys.Start, Optional<Route>> routes = new HashMap<>();
         for (Vehicle vehicle : selected) {
-            if (!vehicle.isAvailable() && !(redirect && isElsewhere(vehicle, missionId))) {
+            boolean elsewhere = isElsewhere(vehicle, missionId);
+            if (!vehicle.isAvailable() && !(elsewhere && busy != Busy.REJECT)) {
                 rejected.add(vehicle.id());
                 continue;
             }
+            boolean follows = elsewhere && busy == Busy.FOLLOW_UP;
             // Auf der Rückfahrt startet die Route an der aktuellen Position, nicht an der Wache.
-            LatLon start = vehicle.positionAt(now);
+            LatLon start = follows ? missions.find(vehicle.missionId()).orElseThrow().position()
+                    : vehicle.positionAt(now);
             Optional<Route> route = routes.computeIfAbsent(
                     new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
                     s -> journeys.route(s.type(), s.position(), mission.position(), true));
             if (route.isEmpty()) {
                 rejected.add(vehicle.id());
+            } else if (follows) {
+                followers.add(vehicle);
             } else {
                 trips.add(new Trip(vehicle, start, route.get()));
             }
         }
 
         List<Long> alarmed = new ArrayList<>();
+        List<Long> queued = new ArrayList<>();
         tx.executeWithoutResult(status -> {
             // Wer gerade aus dem Verbund ausscheidet, wartet auf diese Alarmierung und ruft die Fahrzeuge danach ab.
             if (mission.allianceId() != null) {
@@ -204,6 +228,7 @@ public class MissionService {
             // Immer in aufsteigender Reihenfolge sperren, sonst blockieren sich gegenläufige Umleitungen.
             Set<Long> sources = new TreeSet<>();
             trips.stream().map(t -> t.vehicle.missionId()).filter(Objects::nonNull).forEach(sources::add);
+            followers.forEach(v -> sources.add(v.missionId()));
             Set<Long> locks = new TreeSet<>(sources);
             locks.add(missionId);
             Map<Long, Optional<Mission>> locked = new HashMap<>();
@@ -212,6 +237,12 @@ public class MissionService {
             Set<Long> left = new TreeSet<>();
             Instant depart = Sql.now();
             for (Trip trip : trips) {
+                // Während der Routenberechnung kann der Folgeeinsatz abbestellt worden sein.
+                if (Objects.equals(trip.vehicle.nextMissionId(), missionId) && !Objects.equals(
+                        vehicles.lock(trip.vehicle.id()).orElseThrow().nextMissionId(), missionId)) {
+                    rejected.add(trip.vehicle.id());
+                    continue;
+                }
                 Instant arrive = depart.plusMillis(trip.route.timeMs());
                 if (!vehicles.tryUpdate(trip.vehicle, 3, missionId, trip.start, trip.route, depart, arrive)) {
                     rejected.add(trip.vehicle.id());
@@ -221,19 +252,90 @@ public class MissionService {
                     missions.setVehicleState(trip.vehicle.missionId(), trip.vehicle.id(), "RELEASED");
                     left.add(trip.vehicle.missionId());
                 }
+                announceDropped(trip.vehicle, missionId);
                 missions.assign(missionId, trip.vehicle.id(), depart, arrive);
                 jobs.schedule(VehicleService.ARRIVE_JOB, trip.vehicle.id(), arrive);
                 radio.send(userId, trip.vehicle.id(), missionId, 3, settings.text("texts.radio.accepted"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
+            for (Vehicle known : followers) {
+                // Unter der Sperre beider Einsätze: Ist es dort noch gebunden?
+                Vehicle vehicle = vehicles.lock(known.id()).orElseThrow();
+                if (!isElsewhere(vehicle, missionId) || !known.missionId().equals(vehicle.missionId())) {
+                    rejected.add(known.id());
+                    continue;
+                }
+                vehicles.setNextMission(vehicle.id(), missionId);
+                announceDropped(vehicle, missionId);
+                events.publishEvent(new VehicleChanged(userId, vehicle.id()));
+                queued.add(vehicle.id());
+            }
             left.forEach(id -> evaluate(id, depart));
-            if (!alarmed.isEmpty()) {
+            if (!alarmed.isEmpty() || !queued.isEmpty()) {
                 missions.touch(missionId);
                 events.publishEvent(new MissionUpdated(userId, missionId));
             }
         });
-        return new AlarmResult(alarmed, rejected);
+        return new AlarmResult(alarmed, queued, rejected);
+    }
+
+    /** Ein anderer Folgeeinsatz verliert dieses Fahrzeug. Er ist nicht gesperrt und behält deshalb seine Version. */
+    private void announceDropped(Vehicle vehicle, long newMission) {
+        if (vehicle.nextMissionId() != null && vehicle.nextMissionId() != newMission) {
+            events.publishEvent(new MissionUpdated(vehicle.userId(), vehicle.nextMissionId()));
+        }
+    }
+
+    /** Schickt ein frei gewordenes Fahrzeug zu seinem Folgeeinsatz oder, falls der erledigt ist, zur Wache. */
+    void followUp(long vehicleId) {
+        Vehicle vehicle = vehicles.find(vehicleId).orElse(null);
+        if (vehicle == null || vehicle.status() != 1 || vehicle.missionId() != null || vehicle.arriveAt() != null) {
+            return;
+        }
+        if (vehicle.nextMissionId() != null) {
+            try {
+                if (!alarm(vehicle.userId(), vehicle.nextMissionId(), Set.of(vehicleId), Busy.REJECT).alarmed()
+                        .isEmpty()) {
+                    return;
+                }
+            } catch (ApiException e) {
+                if (e.status().is5xxServerError()) {
+                    // Routing-Dienst gestört: Der Job versucht es später noch einmal.
+                    throw e;
+                }
+                // Beendet oder nicht mehr freigegeben.
+                log.debug("Folgeeinsatz {} entfällt: {}", vehicle.nextMissionId(), e.getMessage());
+            }
+        }
+        tx.executeWithoutResult(status -> {
+            Vehicle current = vehicles.lock(vehicleId).orElseThrow();
+            if (current.status() != 1 || current.missionId() != null || current.arriveAt() != null) {
+                return;
+            }
+            dropNext(current);
+            jobs.schedule(VehicleService.RETURN_JOB, vehicleId, Sql.now());
+            events.publishEvent(new VehicleChanged(current.userId(), vehicleId));
+        });
+    }
+
+    /** Streicht den Folgeeinsatz eines gesperrten Fahrzeugs. */
+    void dropNext(Vehicle vehicle) {
+        vehicles.setNextMission(vehicle.id(), null);
+        announceDropped(vehicle, -1);
+    }
+
+    private boolean dropFollowers(long missionId, Predicate<Vehicle> filter) {
+        List<Vehicle> followers = vehicles.followersOf(missionId).stream().filter(filter).toList();
+        boolean dropped = false;
+        for (Vehicle vehicle : followers) {
+            // Gleichzeitig kann es zu einem anderen Einsatz weiteralarmiert worden sein, das bleibt dann bestehen.
+            if (vehicles.clearNextMission(vehicle.id(), missionId)) {
+                events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+                dropped = true;
+            }
+        }
+        return dropped;
     }
 
     /** Bei einem anderen Einsatz auf Anfahrt oder vor Ort, aber nicht mit wartendem Patienten (Status 5). */
@@ -243,8 +345,8 @@ public class MissionService {
     }
 
     /**
-     * Ruft Fahrzeuge zurück, egal ob noch auf Anfahrt oder schon vor Ort. Der Besitzer eines freigegebenen Einsatzes
-     * darf auch fremde entlassen, sonst könnte ein abwesender Helfer den Einsatz blockieren.
+     * Ruft Fahrzeuge zurück, egal ob noch auf Anfahrt oder schon vor Ort, und bestellt weiteralarmierte ab. Der
+     * Besitzer eines freigegebenen Einsatzes darf auch fremde entlassen, sonst könnte ein abwesender Helfer den Einsatz blockieren.
      */
     @Transactional
     public void recall(long userId, long missionId, Set<Long> vehicleIds) {
@@ -256,7 +358,7 @@ public class MissionService {
         }
     }
 
-    /** Lässt Fahrzeuge vor Abschluss einrücken. Der Einsatz muss gesperrt sein. */
+    /** Lässt Fahrzeuge vor Abschluss einrücken und bestellt weiteralarmierte ab. Der Einsatz muss gesperrt sein. */
     boolean release(long missionId, Instant now, Predicate<Vehicle> filter) {
         List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
         for (Vehicle vehicle : list) {
@@ -264,7 +366,7 @@ public class MissionService {
             vehicleService.release(vehicle, now);
             radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
         }
-        return !list.isEmpty();
+        return dropFollowers(missionId, filter) || !list.isEmpty();
     }
 
     /** Fahrzeug erreicht die Einsatzstelle. Aufgerufen vom Ankunfts-Job. */
@@ -364,6 +466,7 @@ public class MissionService {
             vehicleService.release(vehicle, now);
             radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.finished"));
         }
+        dropFollowers(missionId, v -> true);
         missions.close(missionId, State.DONE, now);
         treasury.income(shares, (mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
                 missionId);
@@ -424,8 +527,8 @@ public class MissionService {
             return null;
         }
         Instant now = Sql.now();
-        if (!vehicles.ofMission(missionId).isEmpty() || mission.workEndsAt() != null
-                || isWorkDone(mission) && care.anyAtScene(missionId)) {
+        if (!vehicles.ofMission(missionId).isEmpty() || !vehicles.followersOf(missionId).isEmpty()
+                || mission.workEndsAt() != null || isWorkDone(mission) && care.anyAtScene(missionId)) {
             return now.plus(Duration.ofHours(1));
         }
         missions.close(missionId, State.EXPIRED, now);
@@ -482,6 +585,7 @@ public class MissionService {
     private MissionView toCallView(Mission m) {
         EmergencyCalls.Option chosen = m.call().chosen();
         List<Vehicle> assigned = vehicles.ofMission(m.id());
+        List<Vehicle> followers = vehicles.followersOf(m.id());
         LatLon position = EmergencyCalls.knownPosition(m);
         JsonNode requirements = chosen == null ? JsonNodeFactory.instance.arrayNode() : chosen.requirements();
         int duration = chosen == null ? 0 : chosen.durationSeconds();
@@ -490,14 +594,15 @@ public class MissionService {
                 m.call().opening(), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, m.createdAt(), assigned.size(), 0, Map.of(),
                 status(requirements, Map.of(), List.of(), List.of()),
-                status(requirements, Map.of(), assigned, List.of()),
+                status(requirements, Map.of(), join(assigned, followers), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
-                assigned.stream().map(Vehicle::id).toList(), EmergencyCalls.view(m));
+                assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m));
     }
 
     private MissionView toFullView(Mission m) {
         List<Vehicle> assigned = vehicles.ofMission(m.id());
+        List<Vehicle> followers = vehicles.followersOf(m.id());
         List<Vehicle> onSite = assigned.stream().filter(Vehicle::atScene).toList();
         List<PersonRepository.Person> people = persons.ofMission(m.id());
         // Ohne Personen kann auch niemand abtransportiert worden sein.
@@ -513,10 +618,10 @@ public class MissionService {
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
                 personnel, status(requirements, needs, onSite, transported),
-                status(requirements, needs, assigned, transported),
+                status(requirements, needs, join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
-                m.isUnclear() ? EmergencyCalls.view(m) : null);
+                queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null);
     }
 
     private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,
@@ -524,6 +629,18 @@ public class MissionService {
         List<Unit> counting = new ArrayList<>(units(here));
         counting.addAll(units(without(transported, here)));
         return PersonCare.addNeeds(requirements, rules.evaluate(requirements, counting), needs, units(here), catalog);
+    }
+
+    /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */
+    private static List<Vehicle> join(List<Vehicle> assigned, List<Vehicle> followers) {
+        List<Vehicle> all = new ArrayList<>(assigned);
+        all.addAll(followers);
+        return all;
+    }
+
+    private static List<MissionView.Queued> queued(List<Vehicle> followers) {
+        return followers.stream().map(v -> new MissionView.Queued(v.id(), v.userId(), v.typeId(), v.callsign()))
+                .toList();
     }
 
     /** Wer nach einem Transport zum selben Einsatz zurückkehrt, zählt nur einmal. */

@@ -35,6 +35,8 @@ public class VehicleService implements JobHandler {
 
     /** Berechnet die Rückfahrt eines freigegebenen Fahrzeugs. */
     public static final String RETURN_JOB = "vehicle.return";
+    /** Fahrt zum Folgeeinsatz. */
+    public static final String NEXT_JOB = "vehicle.next";
     /** Ankunft an Einsatzstelle oder Wache, bearbeitet vom VehicleArrivalHandler. */
     public static final String ARRIVE_JOB = "vehicle.arrive";
 
@@ -212,13 +214,14 @@ public class VehicleService implements JobHandler {
     }
 
     /**
-     * Gibt ein Fahrzeug an seiner aktuellen Position frei (Status 1). Die Rückfahrtroute berechnet ein Job,
+     * Gibt ein Fahrzeug an seiner aktuellen Position frei (Status 1). Die Route zur Wache oder zum
+     * Folgeeinsatz berechnet ein Job,
      * damit ein Ausfall des Routing-Dienstes nie den Einsatzabschluss blockiert. Bis dahin steht es.
      */
     @Transactional
     public void release(Vehicle vehicle, Instant now) {
         vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, null, null);
-        jobs.schedule(RETURN_JOB, vehicle.id(), now);
+        jobs.schedule(vehicle.nextMissionId() == null ? RETURN_JOB : NEXT_JOB, vehicle.id(), now);
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
     }
 

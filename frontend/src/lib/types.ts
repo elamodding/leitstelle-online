@@ -198,6 +198,8 @@ export interface Vehicle {
   outOfService: boolean
   status: number
   missionId?: number
+  /** Folgeeinsatz, zu dem es fährt, sobald es frei wird. */
+  nextMissionId?: number
   route?: Route
   departAt?: string
   arriveAt?: string
@@ -312,6 +314,8 @@ export interface Mission {
   call?: EmergencyCall
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
+  /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
+  queued: { id: number; userId: number; typeId: number; callsign: string }[]
 }
 
 export interface RadioMessage {

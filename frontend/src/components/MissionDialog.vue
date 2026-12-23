@@ -49,6 +49,7 @@ const times = ref(new Map<number, TravelTime>())
 const loadingTimes = ref(true)
 const timesFailed = ref(false)
 const busy = ref(false)
+const immediate = ref(false)
 const full = ref(false)
 
 const mission = computed(() => game.missions.get(props.id))
@@ -60,6 +61,9 @@ const assigned = computed(() => vehicles.value.filter((v) => v.missionId === pro
 const involved = computed(() => (mission.value ? game.vehiclesAt(mission.value) : []))
 const onSite = computed(() => involved.value.filter((v) => v.status === 4 || v.status === 5))
 const enroute = computed(() => involved.value.filter((v) => v.status === 3))
+/** Eigene Fahrzeuge, die nach ihrem jetzigen Einsatz hierher fahren, auch noch auf Transportfahrt. */
+const queued = computed(() => vehicles.value.filter((v) => v.nextMissionId === props.id))
+const queuedOthers = computed(() => mission.value?.queued.filter((v) => !game.isMine(v)) ?? [])
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
 const candidates = computed(() => vehicles.value.filter((v) => availability(v, props.id)))
 const missing = computed(() => missingLines(mission.value?.requirements ?? []))
@@ -97,6 +101,7 @@ watch(() => props.id, () => {
   selected.value = new Map()
   times.value = new Map()
   queue = []
+  immediate.value = false
 })
 watch(timesKey, () => {
   selected.value = new Map([...selected.value].filter(([id, was]) => {
@@ -142,9 +147,10 @@ async function alarm(goOn = false) {
   }
   if (!selected.value.size || ringing.value || busy.value) return
   const id = props.id
-  const redirect = [...selected.value.values()].some((choice) => choice.state === 'busy')
+  const bound = [...selected.value.values()].some((choice) => choice.state === 'busy')
   busy.value = true
-  const result = await game.attempt(() => api.alarm(id, [...selected.value.keys()], redirect))
+  const result = await game.attempt(() => api.alarm(id, [...selected.value.keys()],
+    bound ? (immediate.value ? 'redirect' : 'followUp') : undefined))
   busy.value = false
   if (!result) return
   if (result.rejected.length) {
@@ -153,7 +159,7 @@ async function alarm(goOn = false) {
   // Inzwischen kann ein anderer Einsatz offen oder das Fenster geschlossen sein.
   if (game.dialog?.kind !== 'mission' || game.dialog.id !== id) return
   selected.value = new Map()
-  if (!goOn || !result.alarmed.length) return
+  if (!goOn || !(result.alarmed.length + result.queued.length)) return
   const next = list.nextOpen(id)
   if (next === undefined) {
     game.toast('Kein weiterer offener Einsatz.')
@@ -180,7 +186,7 @@ async function abortMajor() {
   busy.value = false
 }
 
-async function recall(chosen: Vehicle[]) {
+async function recall(chosen: { id: number }[]) {
   busy.value = true
   await game.attempt(() => api.recall(props.id, chosen.map((v) => v.id)))
   busy.value = false
@@ -283,6 +289,15 @@ function onClick(event: MouseEvent) {
         <MissionVehicles v-if="enroute.length" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Kein Fahrzeug auf Anfahrt.</p>
 
+        <template v-if="queued.length || queuedOthers.length">
+          <h3>Weiteralarmiert</h3>
+          <MissionVehicles v-if="queued.length" :vehicles="queued" queued :busy="busy" @recall="recall" />
+          <p v-for="vehicle in queuedOthers" :key="vehicle.id" class="other">
+            {{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }}) · {{ game.memberName(vehicle.userId) }}</span>
+            <button v-if="mission.ownerId === game.me?.id && !mission.major" class="btn btn-small" :disabled="busy" @click="recall([vehicle])">Entlassen</button>
+          </p>
+        </template>
+
         <template v-if="game.me">
           <DistanceFilter label="Maximale Entfernung der Fahrzeuge" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
           <DistanceFilter label="Maximale Entfernung der Luftfahrzeuge" :options="AIR_DISTANCES" :model-value="game.me.settings.maxAirDistanceKm" @update:model-value="saveDistance({ maxAirDistanceKm: $event })" />
@@ -301,7 +316,7 @@ function onClick(event: MouseEvent) {
           <button class="btn btn-small" :disabled="list.neighbour(id, 1) === undefined" aria-label="Nächster Einsatz" title="Nächster Einsatz" @click="show(list.neighbour(id, 1))">→</button>
         </div>
         <AaoBar :disabled="busy" @choose="choosePreset" />
-        <FreeVehicles :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
+        <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
       </div>
     </div>
     </template>
@@ -319,6 +334,7 @@ function onClick(event: MouseEvent) {
 </template>
 
 <style scoped>
+.other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; }
 .owner { flex: none; margin-top: 6px; }
 .head { min-width: 0; }
 .head h2 { font-size: 20px; text-transform: uppercase; overflow-wrap: anywhere; }

@@ -175,6 +175,11 @@ abstract class IntegrationTest {
                     Map.of("vehicleIds", List.of(vehicleIds), "redirect", true));
         }
 
+        Response followUp(long missionId, Long... vehicleIds) {
+            return post("/api/v1/missions/" + missionId + "/alarm",
+                    Map.of("vehicleIds", List.of(vehicleIds), "followUp", true));
+        }
+
         Response report(long missionId, String text) {
             return post("/api/v1/missions/" + missionId + "/reports", Map.of("text", text));
         }

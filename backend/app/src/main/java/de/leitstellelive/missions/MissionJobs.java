@@ -5,8 +5,8 @@ import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.staff.PersonnelService;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Instant;
 import org.springframework.context.ApplicationEventPublisher;
@@ -67,6 +67,27 @@ final class MissionJobs {
                     events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
                 });
             }
+            return null;
+        }
+    }
+
+    @Component
+    static class FollowUpHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        FollowUpHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return VehicleService.NEXT_JOB;
+        }
+
+        @Override
+        public Instant run(long vehicleId) {
+            missions.followUp(vehicleId);
             return null;
         }
     }
