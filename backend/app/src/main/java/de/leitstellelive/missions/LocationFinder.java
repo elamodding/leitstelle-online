@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Sucht reale, per Straße erreichbare Einsatzorte im Umkreis einer Wache. */
@@ -18,7 +20,9 @@ class LocationFinder {
     record Location(LatLon position, String address) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(LocationFinder.class);
     private static final int ATTEMPTS = 12;
+    private static final int TERRAIN_CANDIDATES = 40;
     private static final double MIN_DISTANCE = 400;
     private static final double MAX_ROAD_DISTANCE = 300;
     /** Ortsangaben, die Gelände aus dem OSM-Import brauchen, mit der Bezeichnung ohne eigenen Namen. */
@@ -41,12 +45,17 @@ class LocationFinder {
     /** Leer, wenn nach mehreren Versuchen kein passender Ort gefunden wurde (z. B. Wache auf einer Insel). */
     Optional<Location> find(LatLon station, double radius, String locationType) {
         if (TERRAIN.containsKey(locationType)) {
-            return places.terrainNear(locationType, station, radius * TERRAIN_RADIUS_FACTOR, ATTEMPTS).stream()
-                    .filter(t -> germany.contains(t.position()))
+            double reach = Math.max(radius * TERRAIN_RADIUS_FACTOR, PlaceService.TERRAIN_DISTANCE);
+            Optional<Location> found = places.terrainNear(locationType, station, reach, TERRAIN_CANDIDATES).stream()
+                    .filter(t -> germany.isNear(t.position()))
                     .filter(t -> routing.snap(t.position())
                             .filter(r -> r.distance() <= MAX_TERRAIN_ROAD_DISTANCE).isPresent())
                     .filter(t -> routing.matrix(List.of(station), t.position()).get(0) != null)
                     .findFirst().map(t -> new Location(t.position(), describe(t, locationType)));
+            if (found.isEmpty()) {
+                log.info("Kein erreichbarer Ort der Art {} im Umkreis von {} m um {}", locationType, reach, station);
+            }
+            return found;
         }
         for (int i = 0; i < ATTEMPTS; i++) {
             LatLon candidate = randomPoint(station, radius);

@@ -215,7 +215,7 @@ public class MissionGenerator implements JobHandler {
     }
 
     /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle. */
-    private List<Building> fitting(MissionTemplate template, List<Building> stations) {
+    public List<Building> fitting(MissionTemplate template, List<Building> stations) {
         List<Building> near = stations.stream().filter(b -> template.unlock().path("buildings")
                 .has(catalog.buildingType(b.typeId()).key())).toList();
         // Einsätze am Ufer oder im Gebirge entstehen bei der Wache, die dort liegen muss, nicht bei der Rettungswache.

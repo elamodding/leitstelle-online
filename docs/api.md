@@ -156,7 +156,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
-Client; `alarm` prüft sie nicht. Luftfahrzeuge gibt es noch nicht.
+Client; `alarm` prüft sie nicht.
 
 ### GET /api/v1/me/transactions?before={id}
 

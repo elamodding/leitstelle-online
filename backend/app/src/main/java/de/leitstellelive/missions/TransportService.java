@@ -284,8 +284,6 @@ public class TransportService {
                 .orElseThrow(() -> ApiException.conflict("Dieser Sprechwunsch ist bereits erledigt."));
     }
 
-    /** Patienten werden mit Sonderrechten gefahren, Gefangene nicht. */
-
     private long reward(Kind kind, boolean suitable) {
         long credits = kind == Kind.PRISONER ? settings.getLong("economy.prisonerCredits")
                 : Math.round(settings.getLong("economy.patientCredits")

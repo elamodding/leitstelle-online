@@ -485,7 +485,7 @@ fragt den Routing-Dienst.
 `TerrainScan` im Routing-Dienst liest aus den OSM-Daten Punkte an Ufern (Seen, benannte Flüsse und Kanäle), Berge
 (Gipfel ab 400 m, Felsen) und die Meeresküste, höchstens zwei je Art und Quadratkilometer. Der Import schreibt sie in die
 Tabelle `terrain`. `BuildingService` prüft damit den Standort, `LocationFinder` legt die Einsätze dorthin: Umkreis der
-Wache mal 2,5, höchstens 1 km von einer erreichbaren Straße. Ohne passenden Punkt entsteht kein solcher Einsatz.
+Wache mal 2,5, mindestens 10 km, höchstens 1 km von einer erreichbaren Straße. Ohne passenden Punkt entsteht kein solcher Einsatz.
 `--geodata <osm.pbf> <ziel>` erzeugt nur Orte und Gelände, ohne den Graphen neu zu berechnen.
 
 ## Einführung

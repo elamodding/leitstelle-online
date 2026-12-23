@@ -53,7 +53,6 @@ public class BuildingService {
 
     /** Weiter darf eine Wache nicht von der nächsten Straße entfernt sein. */
     private static final double MAX_ROAD_DISTANCE = 300;
-    private static final int MAX_TERRAIN_DISTANCE = 10_000;
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
                    ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json,
@@ -130,14 +129,14 @@ public class BuildingService {
 
     private void requireTerrain(Catalog.BuildingType type, LatLon position) {
         String terrain = type.capacity().terrain();
-        if (terrain == null || !places.terrainNear(terrain, position, MAX_TERRAIN_DISTANCE, 1).isEmpty()) {
+        if (terrain == null || !places.terrainNear(terrain, position, PlaceService.TERRAIN_DISTANCE, 1).isEmpty()) {
             return;
         }
         if (!places.hasTerrain()) {
             throw ApiException.conflict("Auf diesem Server fehlen noch die Geländedaten für dieses Gebäude. "
                     + "Bitte wende dich an das Team.");
         }
-        throw ApiException.badRequest(type.name() + ": Im Umkreis von " + MAX_TERRAIN_DISTANCE / 1000 + " km "
+        throw ApiException.badRequest(type.name() + ": Im Umkreis von " + PlaceService.TERRAIN_DISTANCE / 1000 + " km "
                 + switch (terrain) {
                     case "WATER" -> "gibt es kein größeres Gewässer.";
                     case "MOUNTAIN" -> "gibt es keine Berge oder Felsen.";

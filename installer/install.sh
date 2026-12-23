@@ -523,10 +523,23 @@ refresh_geodata() {
   fi
 }
 
+# Auf demselben Datenträger liegt meist auch die Datenbank des laufenden Spiels, die darf nicht volllaufen.
+enough_space() {
+  local size free loaded
+  size=$(curl -fsSIL --retry 5 "$OSM_URL" | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}')
+  loaded=$(stat -c %s "$1" 2>/dev/null || echo 0)
+  free=$(df --output=avail -B1 "$DATA" | tail -1)
+  if ((free < size - loaded + 5000000000)); then
+    warn "Für die Geländedaten sind unter $DATA zu wenig Bytes frei: $free, nötig sind $((size - loaded + 5000000000))."
+    return 1
+  fi
+}
+
 # Bricht nur die eigene Subshell ab, deshalb prüft jeder Schritt sein Ergebnis selbst.
 load_geodata() {
   trap - ERR
   local pbf="$DATA/osm.pbf" geodata="$DATA/geodata.tsv.gz"
+  enough_space "$pbf" || return 1
   download_osm "$pbf"
   chown leitstelle: "$pbf" || return 1
   (cd / && runuser -u leitstelle -- java -Xmx2g -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
@@ -682,6 +695,7 @@ run_update() {
   if ((RESULT == 0)); then
     rm -f "$UPDATE_STATE"
     trap : INT TERM HUP
+    STEP=6
     refresh_geodata
     trap - INT TERM HUP
     show_warnings

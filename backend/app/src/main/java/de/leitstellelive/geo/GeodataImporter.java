@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.List;
 import java.util.zip.GZIPInputStream;
 import javax.sql.DataSource;
 import org.postgresql.PGConnection;
@@ -55,7 +56,10 @@ class GeodataImporter implements ApplicationRunner {
                     copy.cancelCopy();
                 }
             }
-            sql.execute("TRUNCATE places, addresses, terrain");
+            // Kein TRUNCATE: Das würde Ortssuche, Bauen und neue Einsätze bis zum Ende des Imports sperren.
+            for (String table : List.of("places", "addresses", "terrain")) {
+                sql.executeUpdate("DELETE FROM " + table);
+            }
             long places = sql.executeUpdate("INSERT INTO places (kind, name, postcode, population, geom) "
                     + "SELECT a, b, c, d::int, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'P'");

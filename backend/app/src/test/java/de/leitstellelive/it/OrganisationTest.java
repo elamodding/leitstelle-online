@@ -2,15 +2,31 @@ package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.missions.MissionGenerator;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPOutputStream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
 
 /** Spezialrettung, Gelände und Luftfahrzeuge. */
 class OrganisationTest extends StaffFixtures {
@@ -21,6 +37,15 @@ class OrganisationTest extends StaffFixtures {
 
     @Autowired
     MissionGenerator generator;
+    @Autowired
+    BuildingService buildings;
+    @Autowired
+    PlayArea area;
+    @Autowired
+    DataSource dataSource;
+    @Autowired
+    @Qualifier("geodataImporter")
+    ApplicationRunner importer;
 
     @BeforeEach
     void terrain() {
@@ -81,6 +106,47 @@ class OrganisationTest extends StaffFixtures {
         var mission = db.sql("SELECT org, address FROM missions WHERE user_id = :id").param("id", player.id).query()
                 .singleRow();
         assertThat(mission).containsEntry("org", "water").containsEntry("address", "Testsee");
+    }
+
+    @Test
+    void teamDeploymentsPickTheStationWithTheRightTerrain() {
+        Client player = experienced(3);
+        vehicle(player, build(player, "wasserrettungswache", LAKE).body().get("id").asLong(), "gw-wasserrettung");
+        var water = catalog.missionTemplates().stream().filter(t -> t.key().equals("was-boot-gekentert")).findFirst()
+                .orElseThrow();
+        List<Building> stations = buildings.ofUser(player.id);
+        assertThat(stations).hasSize(4);
+        assertThat(generator.fitting(water, stations)).extracting(Building::position).containsExactly(LAKE);
+    }
+
+    @Test
+    void shoresCutOffByTheSimplifiedBorderStillCount() {
+        LatLon insideTheLake = new LatLon(47.90, 11.30);
+        assertThat(area.contains(insideTheLake)).isFalse();
+        assertThat(area.isNear(insideTheLake)).isTrue();
+        assertThat(area.isNear(new LatLon(48.857, 2.352))).isFalse();
+    }
+
+    /** Der Import läuft nach einem Update bei laufendem Spiel. */
+    @Test
+    void importDoesNotWaitForReadersAndReplacesTheOldTerrain(@TempDir Path folder) throws Exception {
+        Path file = folder.resolve("geo.tsv.gz");
+        try (Writer out = new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(file)),
+                StandardCharsets.UTF_8)) {
+            out.write("T\tMOUNTAIN\tTestspitze\t\t\t47.5\t11.1\n");
+        }
+        try (var reader = dataSource.getConnection(); var sql = reader.createStatement()) {
+            reader.setAutoCommit(false);
+            sql.executeQuery("SELECT count(*) FROM terrain, places, addresses");
+            CompletableFuture.runAsync(() -> {
+                try {
+                    importer.run(new DefaultApplicationArguments("--import-geodata", "--file=" + file));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }).get(10, TimeUnit.SECONDS);
+        }
+        assertThat(db.sql("SELECT name FROM terrain").query(String.class).list()).containsExactly("Testspitze");
     }
 
     @Test

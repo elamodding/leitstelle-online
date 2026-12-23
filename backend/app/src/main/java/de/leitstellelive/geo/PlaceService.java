@@ -54,6 +54,9 @@ public class PlaceService {
                 .param("lat", p.lat()).param("lon", p.lon()).query(String.class).optional();
     }
 
+    /** So nah muss Gelände an einer Wache liegen, die es braucht. */
+    public static final int TERRAIN_DISTANCE = 10_000;
+
     /** Zufällige Stellen eines Geländes im Umkreis. */
     public List<Terrain> terrainNear(String kind, LatLon p, double radiusMeters, int limit) {
         return db.sql("SELECT name, ST_Y(geom::geometry), ST_X(geom::geometry) FROM terrain WHERE kind = :kind "

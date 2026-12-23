@@ -47,7 +47,7 @@ final class TerrainScan {
         read(osmFile, new SkipOptions(true, true, false), element -> {
             if (element instanceof ReaderRelation relation && isLake(relation)) {
                 relation.getMembers().forEach(m -> {
-                    if (!"inner".equals(m.getRole())) {
+                    if (m.getType() == ReaderElement.Type.WAY && !"inner".equals(m.getRole())) {
                         shores.put(m.getRef(), name(relation));
                     }
                 });

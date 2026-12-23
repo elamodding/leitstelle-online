@@ -11,6 +11,11 @@ const missions = computed(() => [...game.missions.values()].filter((m) => game.i
 const step = computed(() => tutorialStep(own.value, [...game.vehicles.values()], missions.value))
 const number = computed(() => ({ station: 1, vehicle: 2, wait: 3, alarm: 3, work: 3 })[step.value])
 const fireStation = computed(() => game.buildingTypes.find((t) => t.key === 'feuerwache' && t.active))
+/** Das Fahrzeug, mit dem die Organisation der ersten Wache anfängt. */
+const firstVehicle = computed(() => {
+  const org = station.value && game.buildingType.get(station.value.typeId)?.org
+  return org === 'ems' ? 'einen Rettungswagen (RTW)' : org === 'police' ? 'einen Funkstreifenwagen (FuStW)' : 'ein Löschfahrzeug, zum Beispiel ein LF 20'
+})
 const paused = computed(() => step.value === 'wait' && game.me?.gameSpeed === 0)
 
 function place() {
@@ -28,7 +33,7 @@ function openMission() {
     <p role="status">
       <template v-if="step === 'station' && game.placing">Suche oben deinen Ort oder zoome in die Karte und tippe dann auf die Stelle, an der die Wache stehen soll.</template>
       <template v-else-if="step === 'station'">Willkommen in deiner Leitstelle! Baue zuerst eine Feuerwache. Du hast {{ formatNumber(game.me?.credits ?? 0) }} Credits.</template>
-      <template v-else-if="step === 'vehicle'">Deine Wache braucht ein Fahrzeug. Öffne sie und kaufe ein Löschfahrzeug, zum Beispiel ein LF 20.</template>
+      <template v-else-if="step === 'vehicle'">Deine Wache braucht ein Fahrzeug. Öffne sie und kaufe {{ firstVehicle }}.</template>
       <template v-else-if="paused">Das Spiel ist pausiert. Schalte in der Einsatzliste die Geschwindigkeit wieder ein, dann kommen Einsätze.</template>
       <template v-else-if="step === 'wait'">Gleich geht der erste Einsatz ein. Er erscheint auf der Karte und in der Einsatzliste.</template>
       <template v-else-if="step === 'alarm'">Ein Einsatz wartet! Öffne ihn, hake dein Fahrzeug an und alarmiere es.</template>

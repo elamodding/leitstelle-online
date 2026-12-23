@@ -66,9 +66,6 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Schiffe auf dem Wasser: Boote fahren auf Anhängern über Straßen ans Ufer
 - Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
 - Laufende Kosten für Personal (in der Spezifikation optional)
-- Luftrettung, Polizeihubschrauber und andere Luftfahrzeuge (die Entfernungsauswahl dafür wird gespeichert,
-  wirkt aber noch nicht)
-- Katastrophenschutz (THW)
 - Bauzeiten, Ausbau von Gebäuden durch Spieler, Verkauf von Fahrzeugen und Gebäuden
 - Impressum, Datenschutzerklärung, Konto-Löschung durch Spieler und Datenexport
 

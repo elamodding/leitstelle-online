@@ -44,7 +44,7 @@ async function start() {
       </details>
       <details>
         <summary>Warum fliegt der Hubschrauber geradeaus?</summary>
-        <p>Nur Luftfahrzeuge nehmen den direkten Weg. Alle anderen Fahrzeuge fahren auf echten Straßen, auch die Boote auf ihren Anhängern bis zum Ufer.</p>
+        <p>Nur Luftfahrzeuge nehmen den direkten Weg. Alle anderen Fahrzeuge fahren auf echten Straßen, auch die Boote auf ihren Anhängern bis zum Ufer. Der Rettungshubschrauber zählt auch als Rettungswagen und Notarzt.</p>
       </details>
     </section>
     <section>
