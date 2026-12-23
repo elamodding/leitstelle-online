@@ -1,0 +1,144 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { useGame } from '@/game'
+import { ApiError } from '@/lib/api'
+import { adminApi } from './api'
+import type { AdminSession, Choices, Permission, Role } from './types'
+
+export type PageKey =
+  | 'dashboard' | 'live' | 'spieler' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'audit' | 'team'
+
+/** `permission` fehlt bei Seiten, die nur der Owner sieht. */
+export const PAGES: { key: PageKey; label: string; permission?: Permission }[] = [
+  { key: 'dashboard', label: 'Dashboard', permission: 'DASHBOARD' },
+  { key: 'live', label: 'Live-Leitstand', permission: 'LIVE_VIEW' },
+  { key: 'spieler', label: 'Spieler', permission: 'PLAYERS_VIEW' },
+  { key: 'verbuende', label: 'Verbünde', permission: 'ALLIANCES' },
+  { key: 'massenaktionen', label: 'Massenaktionen', permission: 'BULK' },
+  { key: 'inhalte', label: 'Inhalte', permission: 'CONTENT' },
+  { key: 'audit', label: 'Audit-Log', permission: 'AUDIT' },
+  { key: 'team', label: 'Team und Rechte' },
+]
+
+export const ROLE_LABEL: Record<Role, string> = {
+  PLAYER: 'Spieler', SUPPORT: 'Support', CONTENT_EDITOR: 'Content-Editor', MODERATOR: 'Moderator', ADMIN: 'Admin',
+  OWNER: 'Owner',
+}
+
+/** Zerlegt `/admin/spieler/12` in Seite und Rest. */
+export function parsePath(path: string): { page?: PageKey; id?: string } {
+  const [, , page, ...rest] = path.split('/')
+  const known = PAGES.find((p) => p.key === page)
+  return { page: known?.key, id: rest.length && rest[0] ? decodeURIComponent(rest.join('/')) : undefined }
+}
+
+const pathOf = (page?: PageKey, id?: string | number) => `/admin/${page ?? ''}${id === undefined ? '' : `/${id}`}`
+
+/** Sitzung, Navigation und Kataloge des Admin-Bereichs. */
+export const useAdmin = defineStore('admin', () => {
+  const game = useGame()
+  const phase = ref<'loading' | 'login' | 'factor' | 'ready' | 'denied' | 'offline'>('loading')
+  const session = ref<AdminSession>()
+  const choices = ref<Choices>()
+  const page = ref<PageKey>()
+  /** Nummer oder Schlüssel des geöffneten Eintrags. */
+  const id = ref<string>()
+
+  const can = (permission: Permission) => session.value?.permissions.includes(permission) ?? false
+  const isOwner = computed(() => session.value?.role === 'OWNER')
+  /** Der offene Editor hat ungespeicherte Änderungen. */
+  const unsaved = ref(false)
+  const mayLeave = () => !unsaved.value || window.confirm('Ungespeicherte Änderungen verwerfen?')
+  const pages = computed(() => PAGES.filter((p) => (p.permission ? can(p.permission) : isOwner.value)))
+
+  async function load() {
+    try {
+      await enter(await adminApi.session())
+    } catch (e) {
+      if (!handle(e)) phase.value = 'offline'
+    }
+  }
+
+  async function enter(value: AdminSession) {
+    session.value = value
+    if (!value.verified) {
+      phase.value = 'factor'
+      return
+    }
+    if (['LIVE_VIEW', 'PLAYERS_VIEW', 'ALLIANCES', 'CONTENT', 'BULK'].some((p) => can(p as Permission))) {
+      await loadChoices()
+    }
+    readPath()
+    phase.value = 'ready'
+  }
+
+  async function loadChoices() {
+    choices.value = await adminApi.choices()
+  }
+
+  function readPath() {
+    const target = parsePath(location.pathname)
+    const allowed = pages.value.some((p) => p.key === target.page)
+    page.value = allowed ? target.page : pages.value[0]?.key
+    id.value = allowed ? target.id : undefined
+  }
+  window.addEventListener('popstate', () => {
+    if (phase.value !== 'ready') return
+    if (mayLeave()) readPath()
+    // Die Adresse ist schon gewechselt, also wieder auf die offene Seite stellen.
+    else history.pushState(null, '', pathOf(page.value, id.value))
+  })
+
+  function go(next: PageKey, entry?: string | number) {
+    if (!mayLeave()) return
+    history.pushState(null, '', pathOf(next, entry))
+    page.value = next
+    id.value = entry === undefined ? undefined : String(entry)
+  }
+
+  /** Abgelaufene Anmeldung oder abgelaufener zweiter Faktor führen zur passenden Ansicht. */
+  function handle(e: unknown): boolean {
+    if (!(e instanceof ApiError)) return false
+    if (e.status === 401) phase.value = 'login'
+    else if (e.status === 428) phase.value = 'factor'
+    // Wer keine Teamrolle hat, bekommt für alle Adressen dieses Bereichs „nicht gefunden“.
+    else if (e.status === 404 && phase.value === 'loading') phase.value = 'denied'
+    else return false
+    return true
+  }
+
+  /** Wie `game.attempt`, kennt zusätzlich den zweiten Faktor. */
+  async function attempt<T>(action: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await action()
+    } catch (e) {
+      if (!handle(e)) game.toast(e instanceof Error ? e.message : 'Unbekannter Fehler', 'error')
+      return undefined
+    }
+  }
+
+  /** Führt eine Änderung aus und meldet den Erfolg. Ergebnis: ob sie geklappt hat. */
+  async function run(success: string, action: () => Promise<unknown>): Promise<boolean> {
+    const done = await attempt(async () => {
+      await action()
+      return true
+    })
+    if (done) game.toast(success, 'success')
+    return done ?? false
+  }
+
+  async function leave() {
+    await attempt(adminApi.leave)
+    location.href = '/'
+  }
+
+  const buildingType = computed(() => new Map(choices.value?.buildingTypes.map((t) => [t.id, t])))
+  const vehicleType = computed(() => new Map(choices.value?.vehicleTypes.map((t) => [t.id, t])))
+  const departments = computed(() => [...new Set(choices.value?.buildingTypes.flatMap((t) =>
+    [...t.capacity.departments, ...t.extensions.flatMap((e) => e.departments)]))].sort())
+
+  return {
+    phase, session, choices, page, id, unsaved, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, leave,
+    buildingType, vehicleType, departments,
+  }
+})

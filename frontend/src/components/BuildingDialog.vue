@@ -23,7 +23,7 @@ const vehicles = computed(() => [...game.vehicles.values()].filter((v) => v.buil
 const full = computed(() => vehicles.value.length >= (building.value?.slots ?? 0))
 const offers = computed(() => {
   const key = game.buildingType.get(building.value?.typeId ?? 0)?.key ?? ''
-  return game.vehicleTypes.filter((t) => t.allowedBuildings.includes(key))
+  return game.vehicleTypes.filter((t) => t.active && t.allowedBuildings.includes(key))
 })
 
 async function buy(type: VehicleType) {

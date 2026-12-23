@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { onMounted, watchEffect } from 'vue'
+import { defineAsyncComponent, onMounted, watchEffect } from 'vue'
 import AuthPage from './components/AuthPage.vue'
 import Dashboard from './components/Dashboard.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
 import { useGame } from './game'
 
+/** Der Admin-Bereich wird erst bei Bedarf geladen, Spieler brauchen seinen Code nicht. */
+const AdminApp = defineAsyncComponent(() => import('./admin/AdminApp.vue'))
+const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+
 const game = useGame()
-onMounted(game.start)
+onMounted(() => isAdmin || game.start())
 watchEffect(() => {
-  document.title = game.phase === 'game' ? 'Leitstelle-Live – Leitstand' : 'Leitstelle-Live'
+  if (isAdmin) document.title = 'Leitstelle-Live – Verwaltung'
+  else document.title = game.phase === 'game' ? 'Leitstelle-Live – Leitstand' : 'Leitstelle-Live'
 })
 </script>
 
 <template>
-  <Dashboard v-if="game.phase === 'game'" />
-  <AuthPage v-else-if="game.phase === 'login'" />
+  <AdminApp v-if="isAdmin" />
+  <Dashboard v-else-if="game.phase === 'game'" />
+  <AuthPage v-else-if="game.phase === 'login'" @done="game.start" />
   <MessagePage v-else-if="game.phase === 'maintenance'" title="Wartungsarbeiten" retry>
     Leitstelle-Live wird gerade gewartet. Dein Spielstand bleibt erhalten.
   </MessagePage>

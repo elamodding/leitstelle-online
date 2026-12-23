@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
+import { viewedPlayer } from '@/lib/api'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
 import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
 import ChatPanel from './ChatPanel.vue'
+import InboxDialog from './InboxDialog.vue'
 import MajorDialog from './MajorDialog.vue'
 import MapPanel from './MapPanel.vue'
 import MissionDialog from './MissionDialog.vue'
@@ -52,6 +54,11 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
 
 <template>
   <div class="dashboard">
+    <p v-if="viewedPlayer" class="banner" role="status">Leseansicht: So sieht {{ game.me?.name }} das Spiel. Ändern kannst du hier nichts.</p>
+    <p v-if="game.notice" class="banner" role="alert">
+      {{ game.notice }}
+      <button class="btn btn-small" @click="game.notice = ''">Schließen</button>
+    </p>
     <TopBar />
     <nav class="tabs" aria-label="Bereiche">
       <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
@@ -75,6 +82,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
+    <InboxDialog v-else-if="game.dialog?.kind === 'inbox'" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
   </div>
 </template>
@@ -91,6 +99,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
 .area-stations { grid-area: stations; }
 .area-chat { grid-area: chat; }
 .area-radio { grid-area: radio; }
+.banner { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 6px 12px; background: var(--brand-red); color: #fff; font-weight: 600; }
 .tabs { display: none; }
 
 @media (max-width: 1199px) {

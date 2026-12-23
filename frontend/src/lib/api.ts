@@ -1,4 +1,4 @@
-import type { AaoPreset, Alliance, AllianceSummary, Building, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission } from './types'
+import type { AaoPreset, Alliance, AllianceSummary, Building, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerSettings, Profile, PublicConfig, Snapshot, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -14,7 +14,18 @@ function csrfToken(): string | undefined {
   return document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1]
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** „Als Spieler ansehen“: Nummer des angezeigten Spielers aus der Adresse `/?ansicht=…`. */
+export const viewedPlayer = typeof location === 'undefined'
+  ? undefined : Number(new URLSearchParams(location.search).get('ansicht')) || undefined
+
+/** In der Leseansicht beträfe alles außer diesen Abfragen das eigene Konto des Teammitglieds. */
+const allowedWhileViewing = (method: string, path: string) =>
+  method === 'GET' && ['/api/v1/admin/', '/api/v1/places', '/api/v1/config'].some((p) => path.startsWith(p))
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (viewedPlayer && !allowedWhileViewing(method, path)) {
+    throw new ApiError(403, 'In der Leseansicht ist das nicht möglich.')
+  }
   const headers: Record<string, string> = {}
   if (method !== 'GET') {
     // Der Server setzt das CSRF-Cookie mit jeder Antwort. Nach dem Abmelden fehlt es kurz.
@@ -48,7 +59,10 @@ export const api = {
     request<Profile>('POST', '/api/v1/auth/register', { name, email, password }),
   login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
-  state: () => request<Snapshot>('GET', '/api/v1/state'),
+  state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
+  inbox: () => request<InboxMessage[]>('GET', '/api/v1/inbox'),
+  readInbox: () => request<void>('POST', '/api/v1/inbox/read'),
+  deleteInbox: (id: number) => request<void>('DELETE', `/api/v1/inbox/${id}`),
   setSpeed: (speed: number) => request<Profile>('PUT', '/api/v1/me/speed', { speed }),
   saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),
   transactions: (before?: number) =>

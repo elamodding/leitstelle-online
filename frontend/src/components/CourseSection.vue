@@ -16,7 +16,7 @@ const selected = ref(new Set<number>())
 
 const offers = computed(() => {
   const key = game.buildingType.get(props.school.typeId)?.key
-  return game.trainings.filter((t) => t.school === key)
+  return game.trainings.filter((t) => t.active && t.school === key)
 })
 const chosenKey = ref(offers.value[0]?.key)
 const training = computed(() => offers.value.find((t) => t.key === chosenKey.value))

@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Org } from '@/lib/types'
+import { ORG_LABEL } from '../content-labels'
+import { useAdmin } from '../store'
+import type { Requirement } from '../types'
+
+/** Anforderungen eines Einsatzes. Ändert die übergebene Liste direkt. */
+const model = defineModel<Requirement[]>({ required: true })
+defineProps<{ title?: string }>()
+const admin = useAdmin()
+
+const TYPES: { key: Requirement['type']; label: string }[] = [
+  { key: 'vehicle', label: 'Fahrzeug' },
+  { key: 'personnel', label: 'Personal' },
+  { key: 'capability', label: 'Ausstattung' },
+  { key: 'training', label: 'Ausbildung' },
+]
+/** Alle Zahlenwerte, die ein Fahrzeug mitbringen kann, z. B. Wasser in Litern. */
+const capabilities = computed(() => [...new Set(admin.choices?.vehicleTypes.flatMap((t) =>
+  Object.entries(t.capabilities).filter(([, v]) => typeof v === 'number').map(([k]) => k)))].sort())
+
+function create(type: Requirement['type']): Requirement {
+  switch (type) {
+    case 'vehicle': return { type, role: admin.choices?.roles[0]?.key ?? '', count: 1 }
+    case 'personnel': return { type, org: 'fire', count: 6 }
+    case 'capability': return { type, key: capabilities.value[0] ?? '', label: '', amount: 1 }
+    case 'training': return { type, key: admin.choices?.trainings[0]?.key ?? '', count: 1 }
+  }
+}
+const orgs = Object.entries(ORG_LABEL) as [Org, string][]
+</script>
+
+<template>
+  <fieldset class="list">
+    <legend>{{ title ?? 'Anforderungen' }}</legend>
+    <div v-for="(item, i) in model" :key="i" class="row">
+      <select class="input" :value="item.type" aria-label="Art" @change="model[i] = create(($event.target as HTMLSelectElement).value as Requirement['type'])">
+        <option v-for="type in TYPES" :key="type.key" :value="type.key">{{ type.label }}</option>
+      </select>
+      <select v-if="item.type === 'vehicle'" v-model="item.role" class="input" aria-label="Fahrzeug">
+        <option v-for="role in admin.choices?.roles" :key="role.key" :value="role.key">{{ role.label }}</option>
+      </select>
+      <select v-else-if="item.type === 'personnel'" v-model="item.org" class="input" aria-label="Organisation">
+        <option v-for="[key, label] in orgs" :key="key" :value="key">{{ label }}</option>
+      </select>
+      <select v-else-if="item.type === 'training'" v-model="item.key" class="input" aria-label="Ausbildung">
+        <option v-for="training in admin.choices?.trainings" :key="training.key" :value="training.key">{{ training.name }}</option>
+      </select>
+      <template v-else>
+        <select v-model="item.key" class="input" aria-label="Ausstattung">
+          <option v-for="key in capabilities" :key="key" :value="key">{{ key }}</option>
+        </select>
+        <input v-model.trim="item.label" class="input" placeholder="Bezeichnung, z. B. Liter Wasser" aria-label="Bezeichnung" required />
+      </template>
+      <input v-if="item.type === 'capability'" v-model.number="item.amount" class="input count" type="number" min="1" required aria-label="Menge" />
+      <input v-else v-model.number="item.count" class="input count" type="number" min="1" required aria-label="Anzahl" />
+      <button type="button" class="btn btn-small" aria-label="Anforderung entfernen" @click="model.splice(i, 1)">✕</button>
+    </div>
+    <p v-if="!model.length" class="muted">Keine Anforderungen.</p>
+    <button type="button" class="btn btn-small add" @click="model.push(create('vehicle'))">Anforderung hinzufügen</button>
+  </fieldset>
+</template>
+
+<style scoped>
+.list { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+legend { padding: 0 5px; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.row .input { flex: 1 1 120px; width: auto; min-width: 0; padding: 5px 6px; }
+.row .count { flex: 0 0 84px; }
+.add { justify-self: start; }
+</style>

@@ -8,7 +8,7 @@ import OrgIcon from './OrgIcon.vue'
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const buildings = computed(() => [...game.buildings.values()].filter((b) => b.allianceId))
-const buildable = computed(() => game.buildingTypes.filter((t) => t.capacity.owner !== 'PLAYER' && game.canBuild(t)))
+const buildable = computed(() => game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)))
 
 function build(type: BuildingType) {
   game.placing = { kind: 'building', name: type.name, type, alliance: true }

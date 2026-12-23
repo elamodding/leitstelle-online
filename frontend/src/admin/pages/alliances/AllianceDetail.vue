@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { formatDate } from '@/lib/format'
+import { adminApi } from '../../api'
+import BuildingEditor from '../../components/BuildingEditor.vue'
+import { useAdmin } from '../../store'
+import type { AllianceDetail } from '../../types'
+import AllianceHistory from './AllianceHistory.vue'
+import MemberList from './MemberList.vue'
+import MergeDissolve from './MergeDissolve.vue'
+import ProfileForm from './ProfileForm.vue'
+import TreasuryBox from './TreasuryBox.vue'
+
+const props = defineProps<{ id: number }>()
+const admin = useAdmin()
+const data = ref<AllianceDetail>()
+const loading = ref(true)
+/** Zählt die Ladevorgänge, damit der Verlauf nach jeder Änderung neu geladen wird. */
+const revision = ref(0)
+
+async function load() {
+  const found = await admin.attempt(() => adminApi.alliance(props.id))
+  loading.value = false
+  if (!found) return
+  data.value = found
+  revision.value++
+}
+onMounted(load)
+</script>
+
+<template>
+  <section class="page">
+    <div class="page-head">
+      <h1>{{ data ? `${data.name} [${data.tag}]` : 'Verbund' }}</h1>
+      <span v-if="data" class="muted">Nr. {{ data.id }}, gegründet am {{ formatDate(data.createdAt) }}</span>
+      <button type="button" class="btn" @click="admin.go('verbuende')">Zurück</button>
+    </div>
+    <p v-if="!data" class="empty">{{ loading ? 'Wird geladen.' : 'Verbund nicht gefunden.' }}</p>
+    <template v-else>
+      <div class="boxes">
+        <ProfileForm :alliance="data" @changed="load" />
+        <TreasuryBox :alliance="data" @changed="load" />
+      </div>
+      <MemberList :alliance="data" @changed="load" />
+      <div class="box">
+        <h2>Verbundsgebäude</h2>
+        <BuildingEditor :buildings="data.buildings" :alliance-id="data.id" :editable="admin.can('ALLIANCES')" @changed="load" />
+      </div>
+      <MergeDissolve :alliance="data" @changed="load" />
+      <AllianceHistory v-if="admin.can('AUDIT')" :id="data.id" :revision="revision" />
+    </template>
+  </section>
+</template>

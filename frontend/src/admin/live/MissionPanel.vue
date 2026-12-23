@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import FmsBadge from '@/components/FmsBadge.vue'
+import { formatDateTime, formatNumber } from '@/lib/format'
+import { missingLines, SPECIAL_LABEL } from '@/lib/mission'
+import type { PersonKind } from '@/lib/types'
+import { adminApi } from '../api'
+import ConfirmButton from '../components/ConfirmButton.vue'
+import RequirementsEditor from '../components/RequirementsEditor.vue'
+import { useAdmin } from '../store'
+import type { MissionDetail, Requirement } from '../types'
+import VehicleActions from './VehicleActions.vue'
+
+/** `revision` ändert sich mit jeder Live-Meldung zu diesem Einsatz. */
+const props = defineProps<{ id: number; revision: string }>()
+const emit = defineEmits<{ close: [] }>()
+const admin = useAdmin()
+const detail = ref<MissionDetail>()
+/** Arbeitskopie der Anforderungen, solange sie bearbeitet werden. */
+const editing = ref<Requirement[]>()
+const template = ref('')
+const persons = reactive({ kind: 'PATIENT' as PersonKind, count: 1, department: admin.departments[0] ?? '', needsDoctor: false, needsTransport: true })
+let timer: ReturnType<typeof setTimeout> | undefined
+let closed = false
+
+async function load() {
+  const result = await admin.attempt(() => adminApi.mission(props.id))
+  if (closed) return
+  // Ein gerade beendeter Einsatz verschwindet gleich auch aus der Lage.
+  if (!result) return emit('close')
+  detail.value = result
+  template.value ||= result.escalatesTo ?? ''
+}
+onMounted(load)
+onBeforeUnmount(() => {
+  closed = true
+  clearTimeout(timer)
+})
+// Fahrzeuge melden sich oft gleichzeitig, eine Abfrage für alle reicht.
+watch(() => props.revision, () => {
+  clearTimeout(timer)
+  timer = setTimeout(load, 300)
+})
+
+const mission = computed(() => detail.value?.mission)
+const templates = computed(() => admin.choices?.templates.filter((t) => t.major === mission.value?.major) ?? [])
+
+const act = async (success: string, action: () => Promise<unknown>) => {
+  const done = await admin.run(success, action)
+  if (done) await load()
+  return done
+}
+function edit() {
+  editing.value = JSON.parse(JSON.stringify(detail.value?.requirements ?? [])) as Requirement[]
+}
+async function saveRequirements() {
+  const next = editing.value
+  if (next && await act('Anforderungen geändert', () => adminApi.setRequirements(props.id, next))) editing.value = undefined
+}
+const escalate = () => act('Einsatz verschärft', () => adminApi.escalate(props.id, template.value))
+const addPersons = () => act('Personen hinzugefügt', () => adminApi.addPersons(props.id, {
+  ...persons, department: persons.kind === 'PATIENT' ? persons.department : undefined,
+}))
+async function finish(reward: boolean) {
+  if (await admin.run('Einsatz beendet', () => adminApi.finishMission(props.id, reward))) emit('close')
+}
+async function remove() {
+  if (await admin.run('Einsatz gelöscht', () => adminApi.deleteMission(props.id))) emit('close')
+}
+</script>
+
+<template>
+  <div v-if="detail && mission" class="form">
+    <div class="actions">
+      <h2>{{ mission.keyword }}</h2>
+      <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
+      <button class="btn btn-small close" @click="emit('close')">Zurück</button>
+    </div>
+    <p>{{ mission.description }}</p>
+    <dl class="facts">
+      <dt>Ort</dt><dd>{{ mission.address }}</dd>
+      <dt>{{ mission.major ? 'Gestartet von' : 'Spieler' }}</dt>
+      <dd><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', mission.ownerId)"><u>{{ mission.ownerName }}</u></button><template v-else>{{ mission.ownerName }}</template></dd>
+      <dt>Seit</dt><dd>{{ formatDateTime(mission.createdAt) }}</dd>
+      <dt>Credits</dt><dd>{{ formatNumber(mission.credits) }}</dd>
+      <dt>Personen</dt><dd>{{ mission.persons.length }}</dd>
+    </dl>
+    <ul v-if="missingLines(mission.requirements).length" class="missing"><li v-for="line in missingLines(mission.requirements)" :key="line">{{ line }}</li></ul>
+
+    <h3>Fahrzeuge</h3>
+    <div v-for="vehicle in detail.vehicles" :key="vehicle.id" class="actions vehicle">
+      <FmsBadge :status="vehicle.status" /> <span>{{ vehicle.callsign }}</span>
+      <VehicleActions v-bind="vehicle" @done="load" />
+    </div>
+    <p v-if="!detail.vehicles.length" class="muted">Keine Fahrzeuge zugeordnet.</p>
+
+    <template v-if="admin.can('LIVE_CONTROL')">
+      <form v-if="editing" class="stack" @submit.prevent="saveRequirements">
+        <RequirementsEditor v-model="editing" />
+        <div class="actions"><button class="btn btn-primary">Speichern</button><button type="button" class="btn" @click="editing = undefined">Abbrechen</button></div>
+      </form>
+      <button v-else class="btn start" @click="edit">Anforderungen ändern</button>
+
+      <form class="actions" @submit.prevent="escalate">
+        <label class="field grow">Eskalieren zu <select v-model="template" class="input" required><option v-for="t in templates" :key="t.key" :value="t.key">{{ t.keyword }}</option></select></label>
+        <button class="btn end" :disabled="!template">Eskalieren</button>
+      </form>
+
+      <form class="stack" @submit.prevent="addPersons">
+        <div class="fields">
+          <label class="field">Personen <select v-model="persons.kind" class="input"><option value="PATIENT">Patienten</option><option value="PRISONER">Gefangene</option></select></label>
+          <label class="field">Anzahl <input v-model.number="persons.count" class="input" type="number" min="1" max="20" required /></label>
+          <template v-if="persons.kind === 'PATIENT'">
+            <label class="field">Fachabteilung <select v-model="persons.department" class="input"><option v-for="d in admin.departments" :key="d">{{ d }}</option></select></label>
+            <div class="field">
+              <label class="check"><input v-model="persons.needsDoctor" type="checkbox" /> Notarzt nötig</label>
+              <label class="check"><input v-model="persons.needsTransport" type="checkbox" /> Transport nötig</label>
+            </div>
+          </template>
+        </div>
+        <button class="btn start">Personen hinzufügen</button>
+      </form>
+
+      <div class="actions">
+        <ConfirmButton title="Mit Belohnung beenden" text="Einsatz sofort beenden und die Credits auszahlen?" @confirm="finish(true)">Mit Belohnung beenden</ConfirmButton>
+        <ConfirmButton title="Ohne Belohnung beenden" text="Einsatz sofort beenden, ohne Credits?" @confirm="finish(false)">Ohne Belohnung beenden</ConfirmButton>
+        <ConfirmButton title="Einsatz löschen" text="Der Einsatz verschwindet ohne Hinweis beim Spieler. Fahrzeuge fahren zurück." @confirm="remove">Löschen</ConfirmButton>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.close { margin-left: auto; }
+.missing { margin: 0; padding: 6px 10px; list-style: none; background: #4a1417; border: 1px solid #8c2329; border-radius: 3px; color: #fff; }
+.vehicle { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.stack { display: grid; gap: 8px; }
+.start { justify-self: start; }
+.grow { flex: 1 1 180px; }
+.end { align-self: end; }
+</style>
