@@ -4,6 +4,7 @@ import { parseEntry } from '@/admin/content'
 import { useGame } from '@/game'
 import { isRinging } from '@/lib/call'
 import { bandLabels, bandOf, cornerOf, COVERAGE_COLORS, TILE, tilesOf } from '@/lib/coverage'
+import { progressOf, waitsForTransport } from '@/lib/mission'
 import { inTimeShare } from '@/lib/statistics'
 import type { Mission } from '@/lib/types'
 import { useMissionList } from '@/missionList'
@@ -40,6 +41,12 @@ describe('emergency calls', () => {
     expect(game.toasts.map((t) => t.text)).toEqual(['Lage anders als gemeldet: Müll, Weg 1'])
     update(mission({ version: 4, keyword: 'Schuppen', org: 'fire', address: 'Weg 1', call: undefined }))
     expect(game.toasts.at(-1)!.text).toBe('Lage verschärft: Schuppen, Weg 1')
+  })
+
+  it('has no progress while ringing', () => {
+    const ringing = mission({ durationSeconds: 0, workRemainingMs: 0 })
+    expect(progressOf(ringing, 0)).toBe(0)
+    expect(waitsForTransport(ringing)).toBe(false)
   })
 
   it('offers waiting calls as next open mission', () => {

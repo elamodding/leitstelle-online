@@ -1,17 +1,16 @@
+import { formatMinutes } from './format'
 import type { Coverage } from './types'
 
 /** Von schnell (dunkel) nach langsam (hell), ein Farbton. */
-export const COVERAGE_COLORS = ['#08306b', '#1c6cb4', '#5ba3d9', '#b3d4ee'] as const
+export const COVERAGE_COLORS = ['#08306b', '#1f62ad', '#3f93d6', '#86c2f0'] as const
 
 /** Farbstufe einer Fahrzeit: vier gleich lange Abschnitte bis zur gewählten Grenze. */
 export const bandOf = (seconds: number, minutes: number) =>
   Math.min(COVERAGE_COLORS.length - 1, Math.floor((seconds / (minutes * 60)) * COVERAGE_COLORS.length))
 
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
-
 /** Beschriftung der Farbstufen, z. B. „bis 3:00 min“. */
 export const bandLabels = (minutes: number) =>
-  COVERAGE_COLORS.map((color, i) => ({ color, label: `bis ${clock(((i + 1) * minutes * 60) / COVERAGE_COLORS.length)} min` }))
+  COVERAGE_COLORS.map((color, i) => ({ color, label: `bis ${formatMinutes(((i + 1) * minutes * 60) / COVERAGE_COLORS.length)} min` }))
 
 export const TILE = 128
 

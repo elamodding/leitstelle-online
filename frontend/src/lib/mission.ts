@@ -1,3 +1,4 @@
+import { isRinging } from './call'
 import { formatNumber } from './format'
 import { personsAtScene } from './persons'
 import type { Mission, PersonKind, RequirementStatus } from './types'
@@ -16,6 +17,8 @@ export function phaseOf(mission: Mission): MissionPhase {
 
 /** Fortschritt der Abarbeitung von 0 bis 1. */
 export function progressOf(mission: Mission, now: number): number {
+  // Ein klingelnder Notruf hat noch keine Dauer.
+  if (!mission.durationSeconds) return 0
   const total = mission.durationSeconds * 1000
   const remaining = mission.workEndsAt
     ? Math.min(mission.workRemainingMs, new Date(mission.workEndsAt).getTime() - now)
@@ -24,7 +27,8 @@ export function progressOf(mission: Mission, now: number): number {
 }
 
 /** Die Arbeit ist getan, es warten nur noch Patienten oder Gefangene auf Versorgung oder Transport. */
-export const waitsForTransport = (mission: Mission) => mission.workRemainingMs === 0 && !mission.workEndsAt
+export const waitsForTransport = (mission: Mission) =>
+  mission.workRemainingMs === 0 && !mission.workEndsAt && !isRinging(mission)
 
 const PREFIX: Record<string, string> = { Personal: 'Fehlendes', Fahrzeuge: 'Fehlende', Ausstattung: 'Fehlende', Ausbildungen: 'Fehlende' }
 

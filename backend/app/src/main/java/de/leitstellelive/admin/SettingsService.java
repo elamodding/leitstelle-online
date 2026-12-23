@@ -44,9 +44,9 @@ class SettingsService {
             new Definition(Page.ECONOMY, "Einsätze", "missions.maxPerBuilding",
                     "Gleichzeitige Einsätze: zusätzlich je Gebäude", Kind.INTEGER, 0, 20),
             new Definition(Page.ECONOMY, "Notrufabfrage", "calls.share",
-                    "Anteil der Einsätze, die als Notruf eingehen (0 bis 1)", Kind.FACTOR, 0, 1),
+                    "Anteil der Einsätze, die als Notruf eingehen", Kind.FACTOR, 0, 1),
             new Definition(Page.ECONOMY, "Notrufabfrage", "calls.bonus",
-                    "Zuschlag für die richtige Einstufung (0,1 = 10 %)", Kind.FACTOR, 0, 2),
+                    "Zuschlag für die richtige Einstufung", Kind.FACTOR, 0, 2),
 
             system("Start", "system.registrationOpen", "Registrierung offen", Kind.BOOLEAN, 0, 1),
             system("Start", "economy.startCredits", "Startkapital neuer Spieler", Kind.INTEGER, 0, 1_000_000_000),

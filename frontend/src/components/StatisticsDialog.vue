@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatDuration, formatNumber } from '@/lib/format'
+import { formatMinutes, formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
 import { inTimeShare } from '@/lib/statistics'
 import type { Statistics } from '@/lib/types'
@@ -26,7 +26,7 @@ async function load() {
 watch(days, load, { immediate: true })
 
 const share = computed(() => data.value && inTimeShare(data.value.response))
-const time = (seconds?: number) => (seconds === undefined ? '–' : formatDuration(seconds))
+const time = (seconds?: number) => (seconds === undefined ? '–' : `${formatMinutes(seconds)} min`)
 const percent = (value: number) => `${Math.round(value * 100)} %`
 const measured = computed(() => data.value?.perDay.some((d) => d.inTime || d.late))
 /** Der eigene Platz steht unter der Liste, wenn er nicht darin vorkommt. */
@@ -49,7 +49,7 @@ const ownBelow = computed(() => {
           <div><dt>Rechtzeitig</dt><dd>{{ formatNumber(data.response.inTime) }}</dd></div>
           <div><dt>Zu spät</dt><dd>{{ formatNumber(data.response.late) }}</dd></div>
           <div><dt>Nicht erreicht</dt><dd>{{ formatNumber(data.response.missed) }}</dd></div>
-          <div><dt>Mittlere Zeit</dt><dd>{{ time(data.response.median) }}</dd></div>
+          <div><dt>50 % schneller als</dt><dd>{{ time(data.response.median) }}</dd></div>
           <div><dt>95 % schneller als</dt><dd>{{ time(data.response.p95) }}</dd></div>
         </dl>
         <template v-if="measured">

@@ -266,7 +266,7 @@ function drawCoverage(data: Coverage) {
       context.fillRect(x, y, 1, 1)
     }
     L.imageOverlay(canvas.toDataURL(), [cornerOf(tile.x, tile.y, data.zoom), cornerOf(tile.x + TILE, tile.y + TILE, data.zoom)],
-      { opacity: 0.55, className: 'coverage-tile' }).addTo(coverageLayer)
+      { opacity: 0.6, className: 'coverage-tile' }).addTo(coverageLayer)
   }
 }
 
