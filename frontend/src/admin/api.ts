@@ -3,7 +3,7 @@ import type { Building, PersonKind, Rank, Transaction, Vehicle } from '@/lib/typ
 import type {
   Account, AdminSession, AllianceDetail, AllianceRow, AuditEntry, BulkOverview, BulkRequest, Choices, ContentData,
   ContentItem, ContentKind, ContentVersion, DashboardData, DeployRequest, Deployment, MissionContent, MissionDetail,
-  Named, Permission, PlayerDetail, PlayerRow, Position, Requirement, Role, Situation, Team,
+  Named, Permission, PlayerDetail, PlayerRow, Position, Requirement, Restrictions, Role, Situation, Team,
 } from './types'
 
 const ROOT = '/api/v1/admin'
@@ -54,7 +54,7 @@ export const adminApi = {
     get<Transaction[]>(`/players/${id}/transactions${query({ before })}`),
   money: (id: number, body: { currency: 'CREDITS' | 'PREMIUM'; mode: 'ADD' | 'SUBTRACT' | 'SET'; amount: number; reason: string }) =>
     post<Account>(`/players/${id}/money`, body),
-  saveAccount: (id: number, body: Pick<Account, 'bannedUntil' | 'banReason' | 'mutedUntil' | 'premiumUntil' | 'notes'>) =>
+  saveAccount: (id: number, body: Restrictions & { before: Restrictions }) =>
     put<Account>(`/players/${id}/account`, body),
   saveLogin: (id: number, name: string, email: string) => put<Account>(`/players/${id}/login`, { name, email }),
   newPassword: (id: number) => post<{ password: string }>(`/players/${id}/password`),

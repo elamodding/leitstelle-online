@@ -3,6 +3,7 @@ package de.leitstellelive.system;
 import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.chat.ChatService.ChatMessage;
 import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
@@ -77,6 +78,16 @@ public class SnapshotService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot of(long userId) {
+        return build(userId, chat.latest(userId));
+    }
+
+    /** Für die Leseansicht des Teams: Geflüstertes geht nur die beiden Beteiligten etwas an. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Snapshot withoutWhispers(long userId) {
+        return build(userId, chat.latest(userId).stream().filter(m -> m.recipientId() == null).toList());
+    }
+
+    private Snapshot build(long userId, List<ChatMessage> messages) {
         var profile = users.profile(userId);
         // Grenzwerte zeigt der Client nur an, geprüft wird immer auf dem Server.
         Map<String, Number> limits = Map.of("foundingCost", settings.getLong("alliance.foundingCost"),
@@ -95,6 +106,6 @@ public class SnapshotService {
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 vehicles.ofComrades(userId),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
-                chat.latest(userId), shared.majorTemplates(), inbox.unread(userId));
+                messages, shared.majorTemplates(), inbox.unread(userId));
     }
 }

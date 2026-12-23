@@ -197,7 +197,7 @@ Einschränkungen:
 
 „Als Spieler ansehen“ öffnet das Spiel in einem neuen Tab (`/?ansicht=<Nummer>`) mit dem Stand des Spielers.
 Ändern lässt sich nichts, ein Banner weist darauf hin. Aktualisierung alle 5 Sekunden statt live. Die
-Bestätigung des zweiten Faktors muss gültig sein.
+Bestätigung des zweiten Faktors muss gültig sein. Geflüsterte Nachrichten zeigt die Ansicht nicht.
 
 ## Verbünde
 
@@ -240,7 +240,7 @@ Organisation und Zustand, Spalte „Verwendet“.
   Wahrscheinlichkeiten zusammen höchstens 100 %, mindestens ein aktives Grundfahrzeug je Organisation.
   Gespeichert wird alles oder nichts
 - Testlauf (nur Einsatzvorlagen): erzeugt den Einsatz mit dem ungespeicherten Stand nur für dich im Spiel,
-  nahe einer eigenen Wache oder an gewähltem Ort
+  nahe einer eigenen Wache oder an gewähltem Ort. Testeinsätze bringen keine Credits
 - Versionen: jeder frühere Stand bleibt erhalten (Liste der letzten 50). „Ins Formular laden“, dann
   speichern
 - Export: alle Einträge einer Art als JSON. Import: Vorschau (neu, geändert, unverändert), höchstens
@@ -282,8 +282,9 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 - Entfernt Konto samt Gebäuden, Fahrzeugen, Personal, Einsätzen, Postfach und Anmeldeprotokoll
 - Einziges Mitglied als Leitung: Verbund wird aufgelöst. Leitung mit weiteren Mitgliedern: zuerst Leitung
   übertragen
-- Abgelehnt, solange andere Spieler Personen für dieses Konto transportieren
-- Audit-Einträge zum Konto verlieren Name und Vorher-Nachher-Werte, die Nummer bleibt. Begründungen und
-  Einträge zu anderen Zielen (zum Beispiel Verbund mit Mitgliedsnamen) bleiben
+- Laufende Großlagen des Verbunds gehen an die aktuelle Leitung über
+- Abgelehnt, solange zwischen dem Konto und anderen Spielern Transporte laufen
+- Audit-Einträge zum Konto verlieren Name und Vorher-Nachher-Werte, die Nummer bleibt, ebenso Einträge zu
+  Aufnahme, Rang und Austritt beim Verbund. Begründungen bleiben
 - Sicherungen enthalten gelöschte Konten bis zu ihrem Ablauf
 - Spieler können ihr Konto noch nicht selbst löschen

@@ -66,6 +66,11 @@ class AdminLiveTest extends AdminFixtures {
         JsonNode mission = state(player).get("missions").get(0);
         assertThat(mission.get("special").asText()).isEqualTo("ADMIN");
         assertThat(mission.get("credits").asLong()).isGreaterThan(5000);
+        // Die Sonderbelohnung übersteht auch eine Eskalation.
+        ok(admin.post(ADMIN + "/missions/" + mission.get("id").asLong() + "/escalate",
+                Map.of("template", "b1-schuppen")));
+        long credits = catalog.missionTemplate("b1-schuppen").orElseThrow().credits();
+        assertThat(state(player).at("/missions/0/credits").asLong()).isEqualTo(credits + 5000);
     }
 
     @Test

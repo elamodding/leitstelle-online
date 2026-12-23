@@ -141,6 +141,8 @@ public class CourseService implements JobHandler {
     public int finishAll(long userId) {
         List<Long> ids = db.sql("SELECT id FROM courses WHERE user_id = :user ORDER BY id").param("user", userId)
                 .query(Long.class).list();
+        // Alle Gebäude vorab in fester Reihenfolge sperren, wie es auch der Job eines einzelnen Lehrgangs tut.
+        ids.stream().flatMap(id -> lockIds(id).stream()).distinct().sorted().forEach(buildings::lock);
         for (long id : ids) {
             // Der geplante Job findet den Lehrgang später nicht mehr.
             db.sql("UPDATE courses SET ends_at = :now WHERE id = :id")
@@ -150,11 +152,16 @@ public class CourseService implements JobHandler {
         return ids.size();
     }
 
-    private void finish(long courseId) {
-        // Teilnehmer eines Lehrgangs wechseln die Wache nicht, die Liste gilt also auch nach dem Sperren.
+    /** Teilnehmer eines Lehrgangs wechseln die Wache nicht, die Liste gilt also auch nach dem Sperren. */
+    private Set<Long> lockIds(long courseId) {
         Set<Long> locks = new TreeSet<>();
         personnel.ofCourse(courseId).forEach(m -> locks.add(m.buildingId()));
         find(courseId).map(Course::buildingId).ifPresent(locks::add);
+        return locks;
+    }
+
+    private void finish(long courseId) {
+        Set<Long> locks = lockIds(courseId);
         locks.forEach(buildings::lock);
         Course course = find(courseId).orElse(null);
         if (course == null || course.endsAt().isAfter(Sql.now())) {

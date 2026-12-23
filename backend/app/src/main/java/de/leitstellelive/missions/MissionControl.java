@@ -6,6 +6,7 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionDeleted;
+import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
@@ -164,30 +165,35 @@ public class MissionControl {
     /** Lässt ein Fahrzeug über die Straße einrücken. Eine Person an Bord wird dabei übergeben. */
     @Transactional
     public void recall(long vehicleId) {
-        Vehicle vehicle = detach(vehicleId);
+        Detached detached = detach(vehicleId);
+        Vehicle vehicle = detached.vehicle;
         if (vehicle.missionId() == null && !isTransporting(vehicle)) {
             throw ApiException.conflict("Das Fahrzeug ist auf der Wache oder schon auf dem Rückweg.");
         }
         vehicleService.release(vehicle, Sql.now());
-        reevaluate(vehicle);
+        reevaluate(detached);
     }
 
     /** Stellt ein hängendes Fahrzeug sofort einsatzbereit auf seine Wache. */
     @Transactional
     public void reset(long vehicleId) {
-        Vehicle vehicle = detach(vehicleId);
+        Detached detached = detach(vehicleId);
+        Vehicle vehicle = detached.vehicle;
         if (!vehicle.atStation()) {
             LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
             vehicles.update(vehicle, 2, null, home, null, null, null);
         }
         personnel.refresh(vehicleId);
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
-        reevaluate(vehicle);
+        reevaluate(detached);
     }
 
-    private void reevaluate(Vehicle before) {
-        if (before.missionId() != null) {
-            service.evaluate(before.missionId(), Sql.now());
+    private void reevaluate(Detached before) {
+        if (before.vehicle.missionId() != null) {
+            service.evaluate(before.vehicle.missionId(), Sql.now());
+        } else if (before.passenger != null) {
+            missions.touch(before.passenger.missionId());
+            events.publishEvent(new MissionUpdated(before.passenger.userId(), before.passenger.missionId()));
         }
     }
 
@@ -195,8 +201,12 @@ public class MissionControl {
         return vehicle.status() == 7 || vehicle.status() == 8;
     }
 
+    /** @param passenger Person, die das Fahrzeug gerade transportiert hat, sonst {@code null} */
+    private record Detached(Vehicle vehicle, Person passenger) {
+    }
+
     /** Sperrt Einsatz und Fahrzeug und löst es von Einsatz und Person. Den neuen Zustand setzt der Aufrufer. */
-    private Vehicle detach(long vehicleId) {
+    private Detached detach(long vehicleId) {
         Vehicle known = vehicles.find(vehicleId).orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
         Optional<Person> passenger = passenger(vehicleId);
         Long missionId = known.missionId() != null ? known.missionId()
@@ -217,7 +227,7 @@ public class MissionControl {
             persons.leaveVehicle(p.id(), PersonRepository.State.DONE);
             buildings.find(p.buildingId()).ifPresent(buildings::changed);
         });
-        return vehicle;
+        return new Detached(vehicle, passenger.orElse(null));
     }
 
     private Optional<Person> passenger(long vehicleId) {

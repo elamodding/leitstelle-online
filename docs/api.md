@@ -292,7 +292,7 @@ haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser 
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
-- `special`: `"ADMIN"` oder `"EVENT"` bei vom Team erzeugten Einsätzen, sonst fehlt das Feld. Solche Einsätze
+- `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, sonst fehlt das Feld. Solche Einsätze
   zählen nicht zur Höchstzahl und nicht als laufende Großlage.
 - `ownerId`, `ownerName`: Besitzer, bei Großlagen wer sie gestartet hat. `allianceId` ist gesetzt, wenn der
   Einsatz für den Verbund freigegeben ist oder eine Großlage ist (`major`). `vehicleIds` nennt die zugeordneten
@@ -931,9 +931,9 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `GET /players?q=&page=` | `PLAYERS_VIEW` | 50 je Seite; `q`: Teil von Name oder E-Mail, genaue Nummer oder IP |
 | `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP) |
 | `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
-| `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht) |
+| `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
 | `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "currency": "CREDITS", "mode": "ADD", "amount": 1000, "reason": "..." }`; `currency` auch `PREMIUM`, `mode` auch `SUBTRACT`, `SET` |
-| `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "premiumUntil", "notes" }`; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
+| `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "premiumUntil", "notes", "before" }`; `before` (optional) enthält dieselben fünf Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
 | `PUT /players/{id}/login` | `PLAYERS_LOGIN` | `{ "name", "email" }` |
 | `POST /players/{id}/password` | `PLAYERS_LOGIN` | Antwort `{ "password" }`, beendet die Sitzungen |
 | `POST /players/{id}/messages` | `PLAYERS_ACCOUNT` | `{ "title", "text" }` ins Postfach (100 bzw. 4000 Zeichen) |
@@ -1002,7 +1002,7 @@ Recht `CONTENT`. `{kind}`: `mission-templates`, `vehicle-types`, `building-types
 | `PUT /content/{kind}/{key}` | `{ "data", "active" }`, legt an oder ändert |
 | `POST /content/{kind}/import` | `{ "items": [ ] }`, höchstens 2000; neue werden inaktiv |
 | `POST /content/{kind}/bulk` | `{ "keys": [ ], "creditsPercent": 10, "active": true }`; Prozent nur für Einsätze |
-| `POST /content/mission-templates/test` | `{ "data", "position" }`, Testeinsatz für das eigene Konto |
+| `POST /content/mission-templates/test` | `{ "data", "position" }`, Testeinsatz ohne Credits für das eigene Konto |
 | `DELETE /content/{kind}/{key}` | nur selbst angelegte, inaktive, unbenutzte Einträge (409) |
 
 Prüffehler: 400 mit höchstens fünf Meldungen in `message`.

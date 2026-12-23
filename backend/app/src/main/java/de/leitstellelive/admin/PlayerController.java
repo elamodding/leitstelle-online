@@ -66,7 +66,16 @@ public class PlayerController {
                            @Size(max = 300, message = "Die Begründung ist zu lang.") String banReason,
                            Instant mutedUntil, Instant premiumUntil,
                            @NotNull(message = "Die Notizen fehlen.")
-                           @Size(max = 5000, message = "Die Notizen sind zu lang.") String notes) {
+                           @Size(max = 5000, message = "Die Notizen sind zu lang.") String notes,
+                           Restrictions before) {
+    }
+
+    /** Stand, von dem die Bearbeitung ausging. Weicht er vom gespeicherten ab, wird sie abgelehnt. */
+    record Restrictions(Instant bannedUntil, String banReason, Instant mutedUntil, Instant premiumUntil, String notes) {
+
+        static Restrictions of(Account a) {
+            return new Restrictions(a.bannedUntil(), a.banReason(), a.mutedUntil(), a.premiumUntil(), a.notes());
+        }
     }
 
     record LoginRequest(@NotNull(message = "Der Name fehlt.") @Pattern(regexp = "[\\p{L}\\p{N}_.-]{3,24}",
@@ -121,11 +130,11 @@ public class PlayerController {
         return economy.statement(id, before);
     }
 
-    /** Spielstand wie ihn der Spieler sieht, für „Als Spieler ansehen“. */
+    /** Spielstand wie ihn der Spieler sieht, für „Als Spieler ansehen“. Geflüstertes bleibt privat. */
     @GetMapping("/{id}/state")
     @Requires(PLAYERS_VIEW)
     SnapshotService.Snapshot state(@PathVariable long id) {
-        return snapshots.of(id);
+        return snapshots.withoutWhispers(id);
     }
 
     @PostMapping("/{id}/money")
@@ -133,6 +142,7 @@ public class PlayerController {
     @Transactional
     public Account money(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                          @Valid @RequestBody MoneyRequest body) {
+        players.lock(id);
         Account before = manage(admin, id);
         boolean credits = body.currency == Currency.CREDITS;
         long balance = credits ? before.credits() : before.premiumCurrency();
@@ -157,7 +167,11 @@ public class PlayerController {
     @Transactional
     public Account restrict(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                             @Valid @RequestBody RestrictRequest body) {
+        players.lock(id);
         Account before = manage(admin, id);
+        if (body.before != null && !body.before.equals(Restrictions.of(before))) {
+            throw ApiException.conflict("Jemand anders hat das Konto gerade geändert. Lade die Seite neu.");
+        }
         if (body.bannedUntil != null && id == admin.id()) {
             throw ApiException.conflict("Dich selbst kannst du nicht sperren.");
         }

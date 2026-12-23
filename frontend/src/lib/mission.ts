@@ -5,7 +5,7 @@ import type { Mission, PersonKind, RequirementStatus } from './types'
 export type MissionPhase = 'open' | 'enroute' | 'working'
 
 /** Kennzeichnung der vom Team erzeugten Einsätze. */
-export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event' }
+export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz' }
 
 /** Rot = nichts alarmiert, Gelb = Anfahrt, Grün = Fahrzeuge vor Ort. */
 export function phaseOf(mission: Mission): MissionPhase {

@@ -51,7 +51,7 @@ public class Deployments {
      * @param custom     frei definierter Einsatz im Format der Vorlagen
      * @param count      Einsätze je Empfänger
      * @param bonus      Sonderbelohnung in Credits je Einsatz
-     * @param special    Kennzeichnung ADMIN oder EVENT
+     * @param special    Kennzeichnung ADMIN oder EVENT, TEST für Testeinsätze ohne Vergütung
      * @param notice     Text des Banners mit Ton, leer für keinen
      * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
      */

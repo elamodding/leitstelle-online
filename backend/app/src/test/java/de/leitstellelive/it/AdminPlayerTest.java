@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.users.Role;
 import java.util.List;
 import java.util.Map;
@@ -155,6 +156,75 @@ class AdminPlayerTest extends AdminFixtures {
                 .isEqualTo(1);
         assertThat(db.sql("SELECT count(*) FROM personnel WHERE id IN (:ids) AND trainings_json @> '[\"gefahrgut\"]'")
                 .param("ids", two).query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void majorMissionsSurviveTheAccountOfTheirStarter() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> group = alliance(3);
+        Client leader = group.get(0);
+        Client starter = group.get(1);
+        Client helper = group.get(2);
+        ok(rank(leader, starter, "CO_LEADER"));
+        Response started = startMajor(starter, catalog.majorTemplates().get(0).key());
+        ok(started);
+        long mission = started.body().get("id").asLong();
+        long vehicle = vehicle(helper, home(helper));
+        travelMillis = 60_000;
+        ok(helper.alarm(mission, vehicle));
+
+        ok(delete(admin, ADMIN + "/players/" + starter.id));
+
+        assertThat(missionState(mission)).isEqualTo("OPEN");
+        assertThat(value("SELECT user_id FROM missions WHERE id = :id", mission, Long.class)).isEqualTo(leader.id);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", vehicle, Long.class))
+                .isEqualTo(mission);
+    }
+
+    @Test
+    void accountsStayWhileTheyTransportForOthers() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> group = alliance(2);
+        Client owner = group.get(0);
+        Client helper = group.get(1);
+        vehicle(owner, building(owner, "rettungswache", "Rettung"), "rtw");
+        long hospital = building(owner, "krankenhaus", "Klinik");
+        long rtw = vehicle(helper, building(helper, "rettungswache", "Rettung"), "rtw");
+        long mission = mission(owner, "[]", 1, 1000, patient("Chirurgie", 0, 1, 1), PersonGroup.NONE);
+        ok(share(owner, mission));
+        travelMillis = 100;
+        ok(helper.alarm(mission, rtw));
+        awaitStatus(rtw, 5);
+        travelMillis = 3_000;
+        ok(depart(helper, rtw, hospital));
+
+        assertThat(delete(admin, ADMIN + "/players/" + helper.id).status()).isEqualTo(409);
+        eventually().until(() -> state(mission).equals("ADMITTED"));
+        ok(delete(admin, ADMIN + "/players/" + helper.id));
+    }
+
+    @Test
+    void whispersStayPrivateInTheReadOnlyView() {
+        Client admin = admin(Role.SUPPORT);
+        List<Client> group = alliance(2);
+        ok(say(group.get(0), "für alle", null));
+        ok(say(group.get(0), "nur für dich", group.get(1).id));
+        String chat = admin.get(ADMIN + "/players/" + group.get(1).id + "/state").body().get("chat").toString();
+        assertThat(chat).contains("für alle").doesNotContain("nur für dich");
+        assertThat(chatTexts(group.get(1))).contains("nur für dich");
+    }
+
+    @Test
+    void outdatedRestrictionsAreRejected() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        String path = ADMIN + "/players/" + player.id + "/account";
+        Map<String, Object> shown = Map.of("notes", "");
+        ok(put(admin, path, Map.of("notes", "", "mutedUntil", "2099-01-01T00:00:00Z", "before", shown)));
+        assertThat(put(admin, path, Map.of("notes", "Notiz", "before", shown)).status()).isEqualTo(409);
+        assertThat(detail(admin, player).at("/account/mutedUntil").asText()).startsWith("2099");
+        ok(put(admin, path, Map.of("notes", "Notiz", "before",
+                Map.of("notes", "", "mutedUntil", "2099-01-01T00:00:00Z"))));
     }
 
     @Test

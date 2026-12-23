@@ -128,22 +128,25 @@ class ContentController {
             throw ApiException.badRequest("Nur Einsatzvorlagen haben eine Vergütung.");
         }
         List<Change> changes = new ArrayList<>();
-        for (ContentService.Item item : content.list(k)) {
-            if (body.keys.contains(item.key())) {
-                ObjectNode data = item.data().deepCopy();
-                if (body.creditsPercent != null) {
-                    data.put("credits", Math.round(data.path("credits").asLong()
-                            * (100 + body.creditsPercent) / 100.0));
+        // Erst unter der Sperre lesen, sonst gingen gleichzeitige Änderungen verloren.
+        content.save(k, () -> {
+            for (ContentService.Item item : content.list(k)) {
+                if (body.keys.contains(item.key())) {
+                    ObjectNode data = item.data().deepCopy();
+                    if (body.creditsPercent != null) {
+                        data.put("credits", Math.round(data.path("credits").asLong()
+                                * (100 + body.creditsPercent) / 100.0));
+                    }
+                    changes.add(new Change(data, body.active));
                 }
-                changes.add(new Change(data, body.active));
             }
-        }
-        content.save(k, changes, name(admin),
+            return changes;
+        }, name(admin),
                 () -> audit.log(admin, "Inhalte gemeinsam geändert", target(k, null), body));
         return Map.of("count", changes.size());
     }
 
-    /** Erzeugt den Einsatz beim angemeldeten Teammitglied, ohne ihn zu speichern. */
+    /** Erzeugt den Einsatz beim angemeldeten Teammitglied, ohne ihn zu speichern. Er bringt keine Credits. */
     @PostMapping("/test")
     void test(@AuthenticationPrincipal SessionUser admin, @PathVariable String kind,
               @Valid @RequestBody TestRequest body) {
@@ -153,12 +156,12 @@ class ContentController {
         content.checkMission(body.data);
         var request = new Deployments.Request(Audience.PLAYER, admin.id(), null,
                 body.position == null ? Place.STATION : Place.POINT, body.position, null, null,
-                LiveController.complete(body.data), 1, 0, "ADMIN", null, false, null);
+                LiveController.complete(body.data), 1, 0, "TEST", null, false, null);
         deployments.check(request);
         tx.executeWithoutResult(status -> {
             long id = deployments.create(admin.id(), request);
             audit.log(admin, "Testeinsatz erzeugt", new Target("deployment", id, body.data.path("keyword").asText()),
-                    null);
+                    body.data);
         });
     }
 

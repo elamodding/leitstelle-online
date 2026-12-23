@@ -157,6 +157,9 @@ class AdminContentTest extends AdminFixtures {
         station(editor);
         ok(editor.post(TEMPLATES + "/test", Map.of("data", data, "position", SCENE)));
         eventually().untilAsserted(() -> assertThat(state(editor).get("missions"))
-                .anyMatch(m -> m.get("keyword").asText().equals("Nur ein Test")));
+                .anyMatch(m -> m.get("keyword").asText().equals("Nur ein Test")
+                        && m.get("special").asText().equals("TEST") && m.get("credits").asLong() == 0));
+        assertThat(editor.post(TEMPLATES + "/test", Map.of("data", data.put("credits", 1_000_001))).status())
+                .isEqualTo(400);
     }
 }

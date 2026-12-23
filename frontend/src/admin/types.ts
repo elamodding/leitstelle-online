@@ -50,7 +50,7 @@ export interface LiveMission {
   allianceId?: number
   allianceTag?: string
   major: boolean
-  special?: 'ADMIN' | 'EVENT'
+  special?: 'ADMIN' | 'EVENT' | 'TEST'
   org: Org
   keyword: string
   address: string
@@ -203,6 +203,9 @@ export interface Account {
   notes: string
   secondFactor: boolean
 }
+
+/** Vom Team gesetzte Einschränkungen und Notizen eines Kontos. */
+export type Restrictions = Pick<Account, 'bannedUntil' | 'banReason' | 'mutedUntil' | 'premiumUntil' | 'notes'>
 
 export interface PlayerDetail {
   account: Account

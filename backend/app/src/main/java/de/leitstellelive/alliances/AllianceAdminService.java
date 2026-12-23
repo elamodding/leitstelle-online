@@ -5,6 +5,7 @@ import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import java.time.Instant;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -42,15 +44,17 @@ public class AllianceAdminService {
     private final TreasuryService treasury;
     private final BuildingService buildings;
     private final GameSettings settings;
+    private final ApplicationEventPublisher events;
 
     AllianceAdminService(JdbcClient db, AllianceService alliances, Memberships memberships, TreasuryService treasury,
-                         BuildingService buildings, GameSettings settings) {
+                         BuildingService buildings, GameSettings settings, ApplicationEventPublisher events) {
         this.db = db;
         this.alliances = alliances;
         this.memberships = memberships;
         this.treasury = treasury;
         this.buildings = buildings;
         this.settings = settings;
+        this.events = events;
     }
 
     public List<Row> list(String query, int page) {
@@ -203,19 +207,22 @@ public class AllianceAdminService {
         if (memberships.memberIds(target).size() + moving.size() > settings.getLong("alliance.maxMembers")) {
             throw ApiException.conflict("Zusammen hätten die Verbünde zu viele Mitglieder.");
         }
+        // Transporte halten die Mitgliedschaft fest. Ohne diese Sperre könnten sich beide gegenseitig blockieren.
+        db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id ORDER BY user_id FOR UPDATE")
+                .param("id", source).query(Long.class).list();
         buildings.requireNoArrivals(source);
-        db.sql("UPDATE buildings SET alliance_id = :target WHERE alliance_id = :source").param("target", target)
-                .param("source", source).update();
-        // Erst auflösen, denn dabei folgen die Einsatzsperren. Die Kassen kommen wie überall zuletzt.
-        long amount = treasury.balance(source).orElseThrow().treasury();
+        List<Long> taken = db.sql("UPDATE buildings SET alliance_id = :target WHERE alliance_id = :source RETURNING id")
+                .param("target", target).param("source", source).query(Long.class).list();
         String name = db.sql("SELECT name FROM alliances WHERE id = :id").param("id", source).query(String.class)
                 .single();
-        alliances.dissolveLocked(source);
+        // Erst auflösen, denn dabei folgen die Einsatzsperren. Die Kassen kommen wie überall zuletzt.
+        long amount = alliances.dissolveLocked(source);
         moving.forEach(userId -> alliances.addMember(target, userId, Rank.MEMBER));
         if (amount > 0) {
             treasury.bookByTeam(target, amount, "Zusammenlegung mit " + name);
         }
         alliances.touch(target);
+        taken.forEach(id -> events.publishEvent(new AllianceBuildingChanged(target, id)));
     }
 
     private void lock(long id) {

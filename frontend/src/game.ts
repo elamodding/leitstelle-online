@@ -174,6 +174,12 @@ export const useGame = defineStore('game', () => {
       phase.value = 'maintenance'
       return true
     }
+    if (e.status === 428 && viewedPlayer) {
+      // Der zweite Faktor ist abgelaufen, die Verwaltung fragt ihn neu ab.
+      stop()
+      location.assign(`/admin/spieler/${viewedPlayer}`)
+      return true
+    }
     if (e.status === 401 && phase.value !== 'login') {
       stop()
       phase.value = 'login'

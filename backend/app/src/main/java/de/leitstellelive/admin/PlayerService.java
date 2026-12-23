@@ -6,6 +6,8 @@ import de.leitstellelive.alliances.Rank;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.MissionDeleted;
+import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -19,6 +21,7 @@ import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -180,8 +183,9 @@ public class PlayerService {
     }
 
     /**
-     * Löscht das Konto mit allem, was dazugehört (DSGVO). Niemand anders darf gerade jemanden aus seinen Einsätzen
-     * oder zu seinen Gebäuden fahren, sonst hinge dessen Fahrzeug fest.
+     * Löscht das Konto mit allem, was dazugehört (DSGVO). Zwischen ihm und anderen Spielern darf gerade kein Transport
+     * laufen, sonst hinge das fremde Fahrzeug oder die fremde Person fest. Großlagen gehören dem Verbund und gehen an
+     * dessen Leitung über.
      */
     @Transactional
     public void delete(long id) {
@@ -192,20 +196,45 @@ public class PlayerService {
                 alliances.removeMember(id);
             }
         });
+        handOverMajors(id);
         // Erst sperren: Danach kann kein Transport zu diesen Gebäuden oder aus diesen Einsätzen mehr beginnen.
-        db.sql("SELECT id FROM missions WHERE user_id = :id AND state = 'OPEN' ORDER BY id FOR UPDATE")
+        List<Long> open = db.sql("SELECT id FROM missions WHERE user_id = :id AND state = 'OPEN' ORDER BY id FOR UPDATE")
                 .param("id", id).query(Long.class).list();
         db.sql("SELECT id FROM buildings WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id)
                 .query(Long.class).list();
         if (db.sql("""
                         SELECT EXISTS (SELECT 1 FROM mission_persons p JOIN vehicles v ON v.id = p.vehicle_id
                             LEFT JOIN buildings b ON b.id = p.building_id
-                            WHERE p.state IN ('TRANSPORT', 'HANDOVER') AND v.user_id <> :id
-                                AND (p.user_id = :id OR b.user_id = :id))""")
+                            WHERE p.state IN ('TRANSPORT', 'HANDOVER')
+                                AND (v.user_id <> :id AND (p.user_id = :id OR b.user_id = :id)
+                                    OR v.user_id = :id AND p.user_id <> :id))""")
                 .param("id", id).query(Boolean.class).single()) {
-            throw ApiException.conflict("Andere Spieler fahren gerade noch Personen für dieses Konto. Versuche es in "
-                    + "ein paar Minuten noch einmal.");
+            throw ApiException.conflict("Zwischen diesem Konto und anderen Spielern laufen noch Transporte. Versuche "
+                    + "es in ein paar Minuten noch einmal.");
         }
         db.sql("DELETE FROM users WHERE id = :id").param("id", id).update();
+        open.forEach(mission -> events.publishEvent(new MissionDeleted(Set.of(id), mission)));
+    }
+
+    /** Eine Großlage nennt als Besitzer nur, wer sie gestartet hat. Sie läuft für den Verbund weiter. */
+    private void handOverMajors(long id) {
+        List<Long> majors = db.sql("SELECT id FROM missions WHERE user_id = :id AND major AND alliance_id IS NOT NULL "
+                + "ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
+        for (long mission : majors) {
+            long leader = db.sql("SELECT a.user_id FROM alliance_members a JOIN missions m "
+                            + "ON m.alliance_id = a.alliance_id WHERE m.id = :mission AND a.rank = 'LEADER'")
+                    .param("mission", mission).query(Long.class).single();
+            db.sql("UPDATE missions SET user_id = :leader, version = version + 1 WHERE id = :mission")
+                    .param("leader", leader).param("mission", mission).update();
+            db.sql("UPDATE mission_persons SET user_id = :leader WHERE mission_id = :mission")
+                    .param("leader", leader).param("mission", mission).update();
+            events.publishEvent(new MissionUpdated(leader, mission));
+        }
+    }
+
+    /** Sperrt das Konto bis zum Ende der Transaktion, damit zwischen Lesen und Ändern nichts dazwischenkommt. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(long id) {
+        db.sql("SELECT id FROM users WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();
     }
 }

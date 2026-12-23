@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
@@ -213,6 +214,11 @@ public class ContentService {
      * @param inTransaction läuft in derselben Transaktion, für das Audit-Log
      */
     public void save(Kind kind, List<Change> changes, String adminName, Runnable inTransaction) {
+        save(kind, () -> changes, adminName, inTransaction);
+    }
+
+    /** Wie oben, {@code changes} wird erst gelesen, wenn niemand anders mehr Inhalte ändern kann. */
+    public void save(Kind kind, Supplier<List<Change>> changes, String adminName, Runnable inTransaction) {
         tx.executeWithoutResult(status -> {
             // Eine Bearbeitung nach der anderen, sonst passen gleichzeitig geprüfte Verweise am Ende nicht zusammen.
             db.sql("LOCK TABLE content_versions IN SHARE ROW EXCLUSIVE MODE").update();
@@ -222,7 +228,7 @@ public class ContentService {
                 all.put(k, k == kind ? new LinkedHashMap<>(before) : docs(k));
             }
             Set<String> changed = new HashSet<>();
-            for (Change change : changes) {
+            for (Change change : changes.get()) {
                 String key = change.data.path("key").asText();
                 validateSchema(kind, change.data);
                 if (!changed.add(key)) {

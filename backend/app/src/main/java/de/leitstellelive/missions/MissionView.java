@@ -15,7 +15,7 @@ import java.util.Map;
  * @param ownerId         Besitzer, bei Großlagen wer sie gestartet hat
  * @param allianceId      Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
  * @param major           Großlage des Verbunds
- * @param special         vom Team erzeugt: ADMIN oder EVENT, sonst {@code null}
+ * @param special         vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
  * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
  */

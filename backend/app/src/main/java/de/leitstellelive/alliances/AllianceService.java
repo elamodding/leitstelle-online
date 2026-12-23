@@ -339,8 +339,12 @@ public class AllianceService {
         dissolveLocked(allianceId);
     }
 
-    /** Der Verbund muss mit {@link Memberships#lockAlliance} gesperrt sein. */
-    void dissolveLocked(long allianceId) {
+    /**
+     * Der Verbund muss mit {@link Memberships#lockAlliance} gesperrt sein.
+     *
+     * @return letzter Stand der Kasse, einschließlich gerade noch eingegangener Abgaben
+     */
+    long dissolveLocked(long allianceId) {
         List<Long> applicants = db.sql("SELECT user_id FROM alliance_requests WHERE alliance_id = :id")
                 .param("id", allianceId).query(Long.class).list();
         db.sql("DELETE FROM alliance_requests WHERE alliance_id = :id").param("id", allianceId).update();
@@ -348,8 +352,10 @@ public class AllianceService {
                 + "AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = c.id)")
                 .param("id", allianceId).update();
         removeMembers(allianceId, Set.copyOf(memberships.memberIds(allianceId)), true);
-        db.sql("DELETE FROM alliances WHERE id = :id").param("id", allianceId).update();
+        long treasury = db.sql("DELETE FROM alliances WHERE id = :id RETURNING treasury").param("id", allianceId)
+                .query(Long.class).single();
         applicants.forEach(id -> events.publishEvent(new AllianceRequestsChanged(id)));
+        return treasury;
     }
 
     void removeMembers(long allianceId, Set<Long> userIds, boolean dissolved) {

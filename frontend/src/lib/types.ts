@@ -280,7 +280,7 @@ export interface Mission {
   /** Großlage, sie gehört dem ganzen Verbund. */
   major: boolean
   /** Vom Team erzeugt. */
-  special?: 'ADMIN' | 'EVENT'
+  special?: 'ADMIN' | 'EVENT' | 'TEST'
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
 }

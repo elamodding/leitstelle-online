@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import { FOREVER, fromLocalInput, isForever, toLocalInput } from '../../dates'
 import { useAdmin } from '../../store'
-import type { Account } from '../../types'
+import type { Account, Restrictions } from '../../types'
 
 /** Der Server ersetzt alle fünf Felder, deshalb schickt das Formular immer alle mit. */
 const props = defineProps<{ account: Account; self: boolean }>()
@@ -25,6 +25,11 @@ watch(() => {
   form.notes = a.notes
 }, { immediate: true })
 
+/** Stand, den das Formular zeigt. Ändert ihn inzwischen jemand anders, lehnt der Server das Speichern ab. */
+const shown = computed<Restrictions>(() => {
+  const { bannedUntil, banReason, mutedUntil, premiumUntil, notes } = props.account
+  return { bannedUntil, banReason, mutedUntil, premiumUntil, notes }
+})
 const valid = computed(() => form.ban !== 'until' || form.bannedUntil !== '')
 
 async function save() {
@@ -36,6 +41,7 @@ async function save() {
     mutedUntil: fromLocalInput(form.mutedUntil, a.mutedUntil),
     premiumUntil: fromLocalInput(form.premiumUntil, a.premiumUntil),
     notes: form.notes,
+    before: shown.value,
   }
   busy.value = true
   if (await admin.run('Konto gespeichert', () => adminApi.saveAccount(a.id, body))) emit('changed')

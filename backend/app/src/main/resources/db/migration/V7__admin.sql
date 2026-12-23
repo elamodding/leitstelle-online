@@ -66,7 +66,9 @@ CREATE TABLE inbox_messages (
 CREATE INDEX inbox_messages_user_ix ON inbox_messages (user_id, id DESC);
 
 -- Vom Team erzeugte Einsätze. Sie zählen nicht zur Höchstzahl und lösen keine Wartezeit für Großlagen aus.
-ALTER TABLE missions ADD COLUMN special text CHECK (special IN ('ADMIN', 'EVENT'));
+ALTER TABLE missions ADD COLUMN special text CHECK (special IN ('ADMIN', 'EVENT', 'TEST'));
+-- Sonderbelohnung, in credits schon enthalten. Sie bleibt erhalten, wenn der Einsatz eskaliert.
+ALTER TABLE missions ADD COLUMN bonus_credits bigint NOT NULL DEFAULT 0;
 
 CREATE TABLE deployments (
     id           bigserial PRIMARY KEY,

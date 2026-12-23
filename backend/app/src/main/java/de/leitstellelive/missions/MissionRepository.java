@@ -28,7 +28,7 @@ class MissionRepository {
      * @param userId     Besitzer, bei Großlagen wer sie gestartet hat
      * @param allianceId Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
      * @param major      Großlage, sie gehört dem ganzen Verbund
-     * @param special    vom Team erzeugt: ADMIN oder EVENT, sonst {@code null}
+     * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
@@ -167,9 +167,10 @@ class MissionRepository {
                 .param("requirements", requirements).param("id", id).update();
     }
 
-    /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. */
+    /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
     void markSpecial(long id, String special, long bonus) {
-        db.sql("UPDATE missions SET special = :special, credits = credits + :bonus WHERE id = :id")
+        db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
+                        + "credits = CASE WHEN :special = 'TEST' THEN 0 ELSE credits + :bonus END WHERE id = :id")
                 .param("special", special).param("bonus", bonus).param("id", id).update();
     }
 
@@ -186,7 +187,8 @@ class MissionRepository {
         db.sql("""
                         UPDATE missions SET previous_keyword = keyword, template_id = :template, org = :org,
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
-                            credits = :credits, duration_seconds = :duration, work_remaining_ms = :remaining,
+                            credits = CASE WHEN special = 'TEST' THEN 0 ELSE :credits + bonus_credits END,
+                            duration_seconds = :duration, work_remaining_ms = :remaining,
                             escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
                         WHERE id = :id""")
                 .param("template", target.id()).param("org", target.org()).param("keyword", target.keyword())
@@ -202,7 +204,8 @@ class MissionRepository {
     }
 
     void reinforce(long id, String requirements, long extraCredits) {
-        db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, credits = credits + :credits, "
+        db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, "
+                        + "credits = CASE WHEN special = 'TEST' THEN 0 ELSE credits + :credits END, "
                         + "reinforcement_json = NULL, version = version + 1 WHERE id = :id")
                 .param("requirements", requirements).param("credits", extraCredits).param("id", id).update();
     }
