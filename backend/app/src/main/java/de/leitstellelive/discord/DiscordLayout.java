@@ -9,14 +9,15 @@ import java.util.Set;
 
 /**
  * Frei wählbare Kanäle als Text. {@code # Name} beginnt einen Bereich, mit {@code (lesen)} schreibt dort nur das Team, mit
- * {@code (team)} sieht ihn nur das Team. {@code name: Thema} ist ein Textkanal, {@code + Name} ein Sprachkanal.
+ * {@code (team)} sieht ihn nur das Team. {@code name: Thema} ist ein Textkanal, {@code + Name} ein Sprachkanal. Dieselben Zusätze
+ * gelten auch hinter dem Namen eines einzelnen Kanals.
  */
 record DiscordLayout(List<Section> sections) {
 
     enum Access { OPEN, READ, TEAM }
 
     /** @param topic {@code null} bei Sprachkanälen */
-    record Channel(String name, String topic) {
+    record Channel(String name, String topic, Access access) {
         boolean voice() {
             return topic == null;
         }
@@ -39,14 +40,9 @@ record DiscordLayout(List<Section> sections) {
                 continue;
             }
             if (line.startsWith("#")) {
-                Access access = Access.OPEN;
                 String name = line.substring(1).strip();
-                if (name.endsWith("(team)")) {
-                    access = Access.TEAM;
-                } else if (name.endsWith("(lesen)")) {
-                    access = Access.READ;
-                }
-                name = access == Access.OPEN ? name : name.substring(0, name.lastIndexOf('(')).strip();
+                Access access = access(name);
+                name = bare(name);
                 check(name, number);
                 require(seen.add("#" + plain(name).toLowerCase(Locale.ROOT)), number, "Diesen Bereich gibt es schon.");
                 sections.add(new Section(name, access, new ArrayList<>()));
@@ -54,15 +50,14 @@ record DiscordLayout(List<Section> sections) {
             }
             require(!sections.isEmpty(), number, "Beginne mit einem Bereich, zum Beispiel „# Gemeinschaft“.");
             Section section = sections.get(sections.size() - 1);
-            Channel channel;
-            if (line.startsWith("+")) {
-                channel = new Channel(line.substring(1).strip(), null);
-            } else {
-                int colon = line.indexOf(':');
-                channel = colon < 0 ? new Channel(line, "")
-                        : new Channel(line.substring(0, colon).strip(), line.substring(colon + 1).strip());
-                require(channel.topic.length() <= 1000, number, "Das Thema ist zu lang.");
-            }
+            boolean voice = line.startsWith("+");
+            int colon = voice ? -1 : line.indexOf(':');
+            String name = (voice ? line.substring(1) : colon < 0 ? line : line.substring(0, colon)).strip();
+            String topic = voice ? null : colon < 0 ? "" : line.substring(colon + 1).strip();
+            require(voice || topic.length() <= 1000, number, "Das Thema ist zu lang.");
+            // Ein Kanal kann enger sein als sein Bereich, aber nicht offener.
+            Access own = access(name);
+            Channel channel = new Channel(bare(name), topic, own.compareTo(section.access) > 0 ? own : section.access);
             check(channel.name, number);
             require(seen.add(plain(section.name).toLowerCase(Locale.ROOT) + "/" + channel.voice()
                             + normal(plain(channel.name))), number,
@@ -76,6 +71,14 @@ record DiscordLayout(List<Section> sections) {
         return new DiscordLayout(sections);
     }
 
+    private static Access access(String name) {
+        return name.endsWith("(team)") ? Access.TEAM : name.endsWith("(lesen)") ? Access.READ : Access.OPEN;
+    }
+
+    private static String bare(String name) {
+        return access(name) == Access.OPEN ? name : name.substring(0, name.lastIndexOf('(')).strip();
+    }
+
     /** So schreibt Discord die Namen von Textkanälen. */
     static String normal(String name) {
         return name.toLowerCase(Locale.ROOT).strip().replaceAll("\\s+", "-");
@@ -85,6 +88,15 @@ record DiscordLayout(List<Section> sections) {
     static String plain(String name) {
         String plain = name.replaceFirst("^[^\\p{L}\\p{N}]+", "").strip();
         return plain.isEmpty() ? name.strip() : plain;
+    }
+
+    /** Auch ohne Zierzeichen am Ende, etwa bei Bereichen. Nur zum Vergleichen, nicht als Schlüssel. */
+    static boolean alike(String one, String other) {
+        return core(one).equalsIgnoreCase(core(other));
+    }
+
+    private static String core(String name) {
+        return plain(name).replaceFirst("[^\\p{L}\\p{N})!?.]+$", "");
     }
 
     private static void check(String name, int line) {

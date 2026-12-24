@@ -935,3 +935,14 @@ export interface Statistics {
   /** Fehlt ohne abgeschlossenen Einsatz. */
   own?: RankedPlayer
 }
+
+/** Verknüpfung des Spielkontos mit Discord. */
+export interface DiscordAccount {
+  available: boolean
+  /** Link zum Server, leer ohne. */
+  invite: string
+  /** Name des verknüpften Discord-Kontos. */
+  name?: string
+}
+
+export interface DiscordCode { code: string; expiresAt: string }

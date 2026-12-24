@@ -168,6 +168,27 @@ public class TicketService {
         events.publishEvent(new TicketChanged(ticket.userId, id));
     }
 
+    /**
+     * Nachricht aus dem Discord-Kanal des Tickets. Eine des Spielers öffnet ein erledigtes Ticket wieder.
+     *
+     * @param authorId Spielkonto dazu, {@code null} für Teammitglieder ohne verknüpftes Konto
+     * @param message  Kennung der Nachricht auf Discord, {@code null} wenn sie dort noch nicht steht. Jede zählt nur einmal
+     */
+    @Transactional
+    public void fromDiscord(long id, Long authorId, String author, Kind kind, String text, Long message) {
+        Ticket ticket = require(id);
+        if (db.sql("INSERT INTO ticket_messages (ticket_id, author_id, author, kind, text, discord_message) VALUES (:ticket, :authorId, "
+                        + ":author, :kind, :text, :message) ON CONFLICT DO NOTHING").param("ticket", id)
+                .param("authorId", authorId, Types.BIGINT).param("author", author).param("kind", kind.name()).param("text", text.trim())
+                .param("message", message, Types.BIGINT).update() == 0) {
+            return;
+        }
+        boolean player = kind == Kind.PLAYER;
+        db.sql("UPDATE tickets SET state = CASE WHEN :player AND state = 'DONE' THEN 'OPEN' ELSE state END, updated_at = now(), "
+                + "player_unread = player_unread OR NOT :player WHERE id = :id").param("player", player).param("id", id).update();
+        events.publishEvent(new TicketChanged(ticket.userId, id));
+    }
+
     private Ticket require(long id) {
         return find(id).orElseThrow(() -> ApiException.notFound("Dieses Ticket gibt es nicht mehr."));
     }

@@ -2,6 +2,20 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.22.0
+
+### Für Betreiber
+
+- **Discord-Bot, einmalig nötig:** im Entwicklerportal unter „Bot“ den „Server Members Intent“ einschalten, den Bot über den Einladungslink
+  noch einmal einladen (er braucht mehr Rechte), „Neu verbinden“ und danach „Leeren und neu aufbauen“ oder „Gestaltung und Rechte anwenden“
+- Der Bot stellt Rollen, Rechte, Kanäle und Aussehen des Discord-Servers vollständig ein, alles ist im Admin-Bereich änderbar
+- Neue Rolle „Support“ für Tickets ohne Rechte zur Moderation
+- Automatische Moderation gegen Spam, Einladungen und gesperrte Wörter ist eingeschaltet, Begrüßung neuer Mitglieder ebenso
+- Tickets aus dem Spiel erscheinen auf Discord, interne Notizen nicht. Abschaltbar unter „Verknüpfen und Begrüßen“
+- „Überblick“ für den Bot: als Bot schreiben, Eingriffe der Moderation, verknüpfte Konten
+- Neuer Reiter „Auslastung“ unter „Server und KI“: Prozessor, Speicher, Festplatte und Datenbank mit Verlauf bis 90 Tage
+- Die Datenbankmigration V34 läuft automatisch
+
 ## 0.21.0
 
 ### Für Betreiber

@@ -1,0 +1,30 @@
+/** Hilfen für die Seiten des Discord-Bots. */
+
+export interface RoleLook { name: string; color: string }
+
+/** „🚒 Feuerwehr #E53935“ in Name und Farbe, ohne Farbe schwarz. */
+export function splitRole(line: string): RoleLook {
+  const match = /^(.*\S)\s+(#[0-9a-f]{6})\s*$/i.exec(line)
+  return match ? { name: match[1]!, color: match[2]!.toLowerCase() } : { name: line, color: '#000000' }
+}
+export const joinRole = ({ name, color }: RoleLook) => `${name} ${color.toUpperCase()}`
+
+/** Listen, die als Text mit einem Eintrag je Zeile bearbeitet werden. */
+export const LINES = {
+  text: (list: string[]) => list.join('\n'),
+  list: (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean),
+}
+
+export const ROLE_GROUPS = [
+  { label: 'Team', roles: [
+    { key: 'sep:team', label: 'Überschrift' }, { key: 'staff:lead', label: 'Leitung' }, { key: 'staff:mod', label: 'Moderation' }, { key: 'staff:support', label: 'Support' },
+  ] },
+  { label: 'Spielkonto', roles: [
+    { key: 'sep:game', label: 'Überschrift' }, { key: 'level:EXPERT', label: 'Profi' }, { key: 'level:ADVANCED', label: 'Fortgeschritten' },
+    { key: 'level:BEGINNER', label: 'Einsteiger' }, { key: 'linked', label: 'Verknüpft' },
+  ] },
+  { label: 'Interessen und Benachrichtigungen', roles: [
+    { key: 'sep:picks', label: 'Überschrift der Rollen zur Wahl' }, { key: 'sep:pings', label: 'Überschrift der Benachrichtigungen' },
+    { key: 'ping:news', label: 'Neuigkeiten' }, { key: 'ping:updates', label: 'Updates' },
+  ] },
+]

@@ -1,5 +1,6 @@
 package de.leitstellelive.it;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -34,6 +35,8 @@ final class FakeDiscord implements AutoCloseable {
     static final String TOKEN = "MTAwMDAwMDAwMDAwMDAwMDAx" + ".GtEsTx" + ".abcdefghijklmnopqrstuvwxyz0123456789AB";
     static final String BOT = "100000000000000001";
     static final String GUILD = "200000000000000001";
+    /** Nicht auf dem Server. */
+    static final String ABSENT = "390000000000000001";
     static final String OWNER = "300000000000000001";
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -46,6 +49,10 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, ObjectNode> channels = new ConcurrentHashMap<>();
     final Map<String, ObjectNode> roles = new ConcurrentHashMap<>();
     final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
+    /** Änderungen am Server und an Mitgliedern. */
+    final ObjectNode guildChanges = mapper.createObjectNode();
+    final Map<String, ObjectNode> memberChanges = new ConcurrentHashMap<>();
+    final Map<String, List<String>> memberRoles = new ConcurrentHashMap<>();
     volatile boolean keepChannels;
     volatile boolean community;
     volatile String extraBotRole;
@@ -72,6 +79,12 @@ final class FakeDiscord implements AutoCloseable {
         String path = exchange.getRequestURI().getPath().replaceFirst("^/api/v10", "");
         String method = exchange.getRequestMethod();
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String raw = body;
+        if (body.startsWith("--") && body.contains("name=\"payload_json\"")) {
+            // Mit Dateien schickt die Bibliothek mehrere Teile, die Angaben stehen in einem davon.
+            int start = body.indexOf("\r\n\r\n", body.indexOf("name=\"payload_json\"")) + 4;
+            body = body.substring(start, body.indexOf("\r\n--", start));
+        }
         String answer;
         int status = 200;
         if (!("Bot " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))
@@ -79,7 +92,7 @@ final class FakeDiscord implements AutoCloseable {
             status = 401;
             answer = "{\"message\": \"401: Unauthorized\", \"code\": 0}";
         } else {
-            calls.add(new Call(method, path, body));
+            calls.add(new Call(method, path, raw));
             JsonNode result;
             try {
                 // Der Verlauf passt immer auf die erste Seite.
@@ -91,7 +104,7 @@ final class FakeDiscord implements AutoCloseable {
                 throw e;
             }
             answer = result == null ? "" : result.toString();
-            status = result == null ? 204 : result.has("code") ? 404 : 200;
+            status = result == null ? 204 : result.path("code").isInt() ? 404 : 200;
         }
         byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -104,7 +117,7 @@ final class FakeDiscord implements AutoCloseable {
     private JsonNode answer(String method, String path, String body) throws IOException {
         String[] parts = path.substring(1).split("/");
         if (path.equals("/applications/@me")) {
-            return mapper.readTree("{\"id\": \"" + BOT + "\", \"name\": \"Funkbot\", \"flags\": " + (1 << 19) + "}");
+            return mapper.readTree("{\"id\": \"" + BOT + "\", \"name\": \"Funkbot\", \"flags\": " + (1 << 19 | 1 << 15) + "}");
         }
         if (path.startsWith("/gateway")) {
             return mapper.readTree("{\"url\": \"ws://127.0.0.1:" + gateway.getLocalPort() + "\", \"shards\": 1, "
@@ -112,6 +125,54 @@ final class FakeDiscord implements AutoCloseable {
         }
         if (path.equals("/users/@me")) {
             return user(BOT, "Funkbot", true);
+        }
+        if (method.equals("PATCH") && path.equals("/guilds/" + GUILD)) {
+            guildChanges.setAll((ObjectNode) mapper.readTree(body));
+            return null;
+        }
+        if (parts[0].equals("guilds") && parts.length >= 4 && parts[2].equals("members")) {
+            if (method.equals("PATCH")) {
+                memberChanges.put(parts[3], (ObjectNode) mapper.readTree(body));
+                return null;
+            }
+            if (parts.length == 6) {
+                List<String> own = memberRoles.computeIfAbsent(parts[3], k -> new CopyOnWriteArrayList<>());
+                own.remove(parts[5]);
+                if (method.equals("PUT")) {
+                    own.add(parts[5]);
+                }
+                return null;
+            }
+            return parts[3].equals(ABSENT) ? mapper.createObjectNode().put("message", "Unknown Member").put("code", 10007) : member(parts[3]);
+        }
+        if (method.equals("PATCH") && parts[0].equals("guilds") && parts.length == 4 && parts[2].equals("roles")) {
+            if (roles.containsKey(parts[3])) {
+                roles.get(parts[3]).setAll((ObjectNode) mapper.readTree(body));
+            }
+            return null;
+        }
+        if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2) {
+            channels.get(parts[1]).setAll((ObjectNode) mapper.readTree(body));
+            return null;
+        }
+        if (parts[0].equals("channels") && parts.length == 4 && parts[2].equals("permissions")) {
+            ArrayNode kept = mapper.createArrayNode();
+            channels.get(parts[1]).path("permission_overwrites").forEach(o -> {
+                if (!o.get("id").asText().equals(parts[3])) {
+                    kept.add(o);
+                }
+            });
+            if (method.equals("PUT")) {
+                kept.add(((ObjectNode) mapper.readTree(body)).put("id", parts[3]));
+            }
+            channels.get(parts[1]).set("permission_overwrites", kept);
+            dispatch("CHANNEL_UPDATE", channels.get(parts[1]));
+            return null;
+        }
+        if (path.endsWith("/invites")) {
+            return mapper.readTree("{\"code\": \"funk\", \"type\": 0, \"channel\": {\"id\": \"" + parts[1] + "\", \"name\": \"regeln\", \"type\": 0}, "
+                    + "\"guild\": {\"id\": \"" + GUILD + "\", \"name\": \"Testleitstelle\", \"verification_level\": 1, \"features\": []}, "
+                    + "\"uses\": 0, \"max_uses\": 0, \"max_age\": 0, \"temporary\": false, \"created_at\": \"2026-12-24T12:00:00+00:00\"}");
         }
         if (path.endsWith("/commands")) {
             return mapper.createArrayNode();
@@ -142,6 +203,11 @@ final class FakeDiscord implements AutoCloseable {
                 List<ObjectNode> newest = new ArrayList<>(list);
                 java.util.Collections.reverse(newest);
                 return mapper.valueToTree(newest);
+            }
+            if (method.equals("DELETE") || path.endsWith("bulk-delete")) {
+                String gone = method.equals("DELETE") ? parts[3] : body;
+                list.removeIf(m -> gone.contains(m.get("id").asText()));
+                return null;
             }
             if (method.equals("PATCH")) {
                 return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()
@@ -185,9 +251,32 @@ final class FakeDiscord implements AutoCloseable {
         return message;
     }
 
+    private ObjectNode member(String id) throws IOException {
+        ObjectNode member = mapper.createObjectNode().put("joined_at", "2026-12-01T12:00:00+00:00").put("permissions", "0")
+                .put("deaf", false).put("mute", false).put("flags", 0);
+        member.set("user", user(id, "Lena", false));
+        member.set("roles", mapper.valueToTree(memberRoles.getOrDefault(id, List.of())));
+        return member;
+    }
+
     /** Ein Mitglied schreibt in einen Kanal. */
-    void write(String channel, String user, String text) throws IOException {
-        messages.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(message(channel, user, "Lena", text));
+    String write(String channel, String user, String text) throws IOException {
+        ObjectNode message = message(channel, user, "Lena", text);
+        message.put("guild_id", GUILD).set("member", member(user));
+        ((ObjectNode) message.get("member")).remove("user");
+        messages.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(message);
+        dispatch("MESSAGE_CREATE", message);
+        return message.get("id").asText();
+    }
+
+    /** Jemand tritt dem Server bei. */
+    void join(String user) throws IOException {
+        dispatch("GUILD_MEMBER_ADD", ((ObjectNode) member(user)).put("guild_id", GUILD));
+    }
+
+    /** Jemand löscht einen Kanal von Hand. */
+    void removeChannel(String id) throws IOException {
+        dispatch("CHANNEL_DELETE", channels.remove(id));
     }
 
     /** Klick, Formular oder Befehl eines Mitglieds. */
@@ -200,9 +289,7 @@ final class FakeDiscord implements AutoCloseable {
         event.set("guild", mapper.createObjectNode().put("id", GUILD));
         event.set("channel", channels.get(channel));
         event.set("data", mapper.readTree(data));
-        ObjectNode member = mapper.createObjectNode().put("joined_at", "2026-12-01T12:00:00+00:00").put("permissions", "0")
-                .put("deaf", false).put("mute", false).put("flags", 0);
-        member.set("user", user(user, "Lena", false));
+        ObjectNode member = member(user);
         member.set("roles", mapper.valueToTree(memberRoles));
         event.set("member", member);
         if (type == 3) {
@@ -324,9 +411,9 @@ final class FakeDiscord implements AutoCloseable {
         }
     }
 
-    /** Name ohne Emojis und Zierzeichen am Anfang. */
+    /** Name ohne Emojis und Zierzeichen am Rand. */
     static String plain(JsonNode named) {
-        return named.get("name").asText().replaceFirst("^[^\\p{L}\\p{N}]+", "");
+        return named.get("name").asText().replaceFirst("^[^\\p{L}\\p{N}]+", "").replaceFirst(" ━+$", "");
     }
 
     ObjectNode channel(String name) {

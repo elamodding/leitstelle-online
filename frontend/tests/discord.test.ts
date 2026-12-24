@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { joinRole, LINES, ROLE_GROUPS, splitRole } from '@/admin/discord'
+import { gigabytes, memoryAdvice, memoryRows } from '@/admin/server'
+import type { ServerFacts } from '@/admin/types'
+import defaults from '../../backend/app/src/main/resources/discord-defaults.json'
+
+describe('Discord-Verwaltung', () => {
+  it('trennt Name und Farbe einer Rolle und setzt sie wieder zusammen', () => {
+    expect(splitRole('🚒 Feuerwehr #E53935')).toEqual({ name: '🚒 Feuerwehr', color: '#e53935' })
+    expect(splitRole('Platz #1')).toEqual({ name: 'Platz #1', color: '#000000' })
+    expect(joinRole({ name: '⭐ Leitung', color: '#abcdef' })).toBe('⭐ Leitung #ABCDEF')
+  })
+  it('macht aus Text eine Liste ohne Leerzeilen', () => {
+    expect(LINES.list(' eins \n\nzwei\n')).toEqual(['eins', 'zwei'])
+    expect(LINES.text(['eins', 'zwei'])).toBe('eins\nzwei')
+  })
+  it('bietet genau die festen Rollen des Servers an', () => {
+    expect(ROLE_GROUPS.flatMap((g) => g.roles.map((r) => r.key)).sort()).toEqual(Object.keys(defaults.roleNames).sort())
+  })
+})
+
+describe('Auslastung', () => {
+  it('nennt den Speicher je Dienst, den größten zuerst', () => {
+    const facts = { memory: { nginx: 1, 'leitstelle-live': 5 } } as unknown as ServerFacts
+    expect(memoryRows(facts).map((r) => r.label)).toEqual(['Spiel', 'Webserver'])
+    expect(memoryRows({} as ServerFacts)).toEqual([])
+    expect(gigabytes(1.55 * 2 ** 30)).toBe('1,6')
+  })
+  it('empfiehlt eine Aufteilung, die auf den Server passt', () => {
+    for (const ram of [4, 8, 16, 64]) {
+      const { app, routing } = memoryAdvice(ram)
+      expect(app + routing).toBeLessThan(ram)
+    }
+  })
+})

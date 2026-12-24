@@ -29,12 +29,22 @@ public class TextFilter {
         List<String> words = settings.getStrings("moderation.words");
         Compiled current = compiled;
         if (!Objects.equals(words, current.words)) {
-            String regex = words.stream().map(TextFilter::regex).collect(Collectors.joining("|"));
-            current = new Compiled(words, regex.isEmpty() ? null
-                    : Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
+            current = new Compiled(words, compile(words));
             compiled = current;
         }
         return current.pattern;
+    }
+
+    /** @return {@code null} ohne Wörter */
+    public static Pattern compile(List<String> words) {
+        String regex = words.stream().map(TextFilter::regex).collect(Collectors.joining("|"));
+        return regex.isEmpty() ? null : Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    /** Enthält der Text ein gefiltertes Wort? */
+    public boolean matches(String text) {
+        Pattern pattern = pattern();
+        return pattern != null && pattern.matcher(text).find();
     }
 
     private static String regex(String word) {

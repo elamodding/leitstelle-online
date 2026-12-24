@@ -437,9 +437,12 @@ show_info() { # STICHWORT
 show_log() { if [[ -f $1 ]]; then plain "$1" | tail -n 500; fi; }
 
 server_status() {
-  local unit services='' until='' tls=false DOMAIN='' LE_EMAIL='' OSM_URL='' HTTP_PORT=''
+  local unit used services='' memory='' until='' tls=false DOMAIN='' LE_EMAIL='' OSM_URL='' HTTP_PORT=''
   for unit in leitstelle-live leitstelle-live-routing postgresql redis-server nginx; do
     services+="$unit=$(systemctl is-active "$unit" || true) "
+    # Die eigentliche Datenbank läuft unter Debian in Diensten wie postgresql@15-main.
+    used=$(systemctl show -p MemoryCurrent --value "${unit/#postgresql/system-postgresql.slice}" 2>/dev/null || true)
+    if [[ $used =~ ^[0-9]+$ ]]; then memory+="$unit=$used "; fi
   done
   # shellcheck source=/dev/null
   if [[ -f $ETC/installer.conf ]]; then . "$ETC/installer.conf"; fi
@@ -450,14 +453,15 @@ server_status() {
     until=$(date -u -d "${until:-ungültig}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)
   fi
   python3 - "$services" "$DOMAIN" "$LE_EMAIL" "${HTTP_PORT:-80}" "$tls" "$until" "$OSM_URL" "$(ram_gb)" \
-    "$(env_value APP_HEAP)" "$(env_value ROUTING_HEAP)" <<'PY'
+    "$(env_value APP_HEAP)" "$(env_value ROUTING_HEAP)" "$memory" <<'PY'
 import json, shutil, sys
 
-services, domain, email, port, tls, until, osm, ram, app, routing = sys.argv[1:]
+services, domain, email, port, tls, until, osm, ram, app, routing, memory = sys.argv[1:]
 disk = shutil.disk_usage("/var/lib")
 print(json.dumps({
     "services": dict(s.split("=") for s in services.split()), "domain": domain, "email": email, "port": int(port),
     "tls": tls == "true", "certificateUntil": until or None, "osmUrl": osm, "ramGb": int(ram),
+    "memory": {u: int(m) for u, m in (s.split("=") for s in memory.split()) if int(m) < 2 ** 60},
     "appHeap": app, "routingHeap": routing, "diskFree": disk.free, "diskTotal": disk.total}))
 PY
 }

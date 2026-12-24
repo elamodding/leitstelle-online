@@ -1,5 +1,11 @@
 package de.leitstellelive.admin;
 
+import org.springframework.web.bind.annotation.PathVariable;
+import de.leitstellelive.discord.DiscordRights;
+import de.leitstellelive.discord.DiscordModeration;
+import de.leitstellelive.discord.DiscordLinks;
+import de.leitstellelive.core.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.discord.DiscordBot;
 import de.leitstellelive.discord.DiscordSettings;
@@ -25,8 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Requires
 class DiscordController {
 
+    /** @param rights vergebbare Rechte mit ihren deutschen Namen */
     record State(DiscordBot.State bot, DiscordSettings.Options options, DiscordSettings.Options defaults,
-                 List<DiscordTickets.Ticket> tickets) {
+                 List<DiscordTickets.Ticket> tickets, List<DiscordRights.Right> rights) {
     }
 
     record TokenRequest(String token) {
@@ -37,34 +44,45 @@ class DiscordController {
     }
 
     /**
-     * @param reset  vorher alle Kanäle und Rollen löschen
+     * @param mode   {@code EXTEND}, {@code STYLE} oder {@code RESET}, das löscht vorher alle Kanäle und Rollen
      * @param server der Server, dessen Name in der Sicherheitsabfrage stand
      */
-    record SetupRequest(boolean reset, String server) {
+    record SetupRequest(String mode, String server) {
+    }
+
+    /** @param ping Rolle, die eine Benachrichtigung bekommt, {@code null} für niemanden */
+    record PostRequest(String channel, String title, String text, String ping) {
     }
 
     record ServerRequest(String server) {
     }
 
+    private static final Map<String, String> SETUPS = Map.of("RESET", "Leeren und Neuaufbau des Discord-Servers gestartet",
+            "EXTEND", "Einrichten des Discord-Servers gestartet", "STYLE", "Gestaltung und Rechte des Discord-Servers neu gesetzt");
     private static final Target TARGET = new Target("system", "discord", null);
 
     private final DiscordBot bot;
     private final DiscordSettings settings;
     private final DiscordTickets tickets;
+    private final DiscordLinks links;
+    private final DiscordModeration moderation;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
-    DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, AuditService audit, TransactionTemplate tx) {
+    DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
+                      DiscordModeration moderation, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
+        this.links = links;
+        this.moderation = moderation;
         this.audit = audit;
         this.tx = tx;
     }
 
     @GetMapping
     State state() {
-        return new State(bot.state(), settings.options(), settings.defaults(), tickets.open());
+        return new State(bot.state(), settings.options(), settings.defaults(), tickets.open(), DiscordRights.all());
     }
 
     /** Prüft den Token bei Discord, speichert ihn und verbindet den Bot. */
@@ -106,20 +124,57 @@ class DiscordController {
     }
 
     @PutMapping("/options")
-    State options(@AuthenticationPrincipal SessionUser admin, @RequestBody DiscordSettings.Options body) {
+    State options(@AuthenticationPrincipal SessionUser admin, @RequestBody JsonNode body) {
+        DiscordSettings.Options options = settings.read(body);
         DiscordSettings.Options before = settings.options();
         tx.executeWithoutResult(s -> {
-            settings.saveOptions(body);
-            audit.log(admin, "Discord-Einstellungen geändert", TARGET, null, before, body);
+            settings.saveOptions(options);
+            audit.log(admin, "Discord-Einstellungen geändert", TARGET, null, before, options);
         });
+        bot.optionsChanged();
         return state();
     }
 
     @PostMapping("/setup")
     State setup(@AuthenticationPrincipal SessionUser admin, @RequestBody SetupRequest body) {
-        bot.setup(body.reset, body.server, server -> tx.executeWithoutResult(s -> audit.log(admin, body.reset
-                ? "Leeren und Neuaufbau des Discord-Servers gestartet" : "Einrichten des Discord-Servers gestartet", TARGET, null, null,
+        String action = body.mode == null ? null : SETUPS.get(body.mode);
+        if (action == null) {
+            throw ApiException.badRequest("Diese Art der Einrichtung gibt es nicht.");
+        }
+        bot.setup(body.mode, body.server, server -> tx.executeWithoutResult(s -> audit.log(admin, action, TARGET, null, null,
                 Map.of("server", server.id(), "name", server.name()))));
         return state();
+    }
+
+    /** Überblick über Mitglieder, Verknüpfungen und Moderation. */
+    @GetMapping("/portal")
+    DiscordBot.Portal portal() {
+        return bot.portal();
+    }
+
+    /** Nachricht im Aussehen des Bots. */
+    @PostMapping("/posts")
+    void post(@AuthenticationPrincipal SessionUser admin, @RequestBody PostRequest body) {
+        bot.write(body.channel, body.title, body.text, body.ping);
+        tx.executeWithoutResult(s -> audit.log(admin, "Nachricht auf Discord geschrieben", TARGET, null, null,
+                Map.of("channel", body.channel, "title", body.title)));
+    }
+
+    @DeleteMapping("/links/{userId}")
+    DiscordBot.Portal unlink(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId) {
+        DiscordLinks.Link link = links.ofUser(userId).orElseThrow(() -> ApiException.notFound("Dieses Konto ist nicht verknüpft."));
+        tx.executeWithoutResult(s -> {
+            links.unlink(userId);
+            audit.log(admin, "Discord-Verknüpfung gelöst", new Target("player", userId, link.player()), null,
+                    Map.of("discord", link.discordName()), null);
+        });
+        bot.unlinked(Long.parseLong(link.discordId()));
+        return bot.portal();
+    }
+
+    @DeleteMapping("/incidents/{id}")
+    DiscordBot.Portal incident(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        tx.executeWithoutResult(s -> audit.log(admin, "Eintrag der Discord-Moderation gelöscht", TARGET, null, moderation.remove(id), null));
+        return bot.portal();
     }
 }

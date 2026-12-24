@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format'
 import { formatStamp } from './dates'
 import type { ServerFacts, SystemOverview } from './types'
 
@@ -53,3 +54,15 @@ const STATES: Record<string, string> = {
 }
 export const serviceRows = (facts: ServerFacts) => Object.entries(facts.services)
   .map(([key, state]) => ({ key, label: SERVICES[key] ?? key, state: STATES[state] ?? state, good: state === 'active' }))
+
+/** Byte in GB mit einer Nachkommastelle. */
+export const gigabytes = (bytes: number) => formatNumber(Math.round((bytes / 2 ** 30) * 10) / 10)
+
+export const memoryRows = (facts: ServerFacts) => Object.entries(facts.memory ?? {})
+  .map(([key, bytes]) => ({ key, label: SERVICES[key] ?? key, bytes })).sort((a, b) => b.bytes - a.bytes)
+
+/** Aufteilung wie bei der Installation. */
+export function memoryAdvice(ramGb: number): { app: number; routing: number } {
+  if (ramGb >= 15) return { app: 4, routing: 6 }
+  return ramGb >= 8 ? { app: 2, routing: 3 } : { app: 1, routing: 2 }
+}
