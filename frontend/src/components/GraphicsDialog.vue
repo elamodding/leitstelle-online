@@ -84,7 +84,7 @@ const stateOf = (pack: OwnPack) => [
         </form>
         <ul>
           <li v-for="pack in overview.packs" :key="pack.id">
-            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" lit /></div>
+            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
             <h3>{{ pack.name }}</h3>
             <p class="muted">{{ summaryOf(pack.content) }}</p>
             <p v-if="stateOf(pack)" class="state">{{ stateOf(pack) }}</p>
@@ -108,7 +108,7 @@ const stateOf = (pack: OwnPack) => [
             </div>
           </li>
           <li v-for="pack in overview.adopted" :key="pack.id">
-            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" lit /></div>
+            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
             <h3>{{ pack.name }}</h3>
             <p class="muted">von {{ pack.author }}, aus der Galerie · {{ summaryOf(pack.content) }}</p>
             <div class="row"><button class="btn btn-quiet" :disabled="busy" @click="run(() => api.dropPack(pack.id))">Nicht mehr verwenden</button></div>
@@ -145,6 +145,7 @@ form.row .input { width: min(300px, 100%); }
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 li { display: grid; gap: 7px; align-content: start; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
 .pictures { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; min-height: 110px; padding: 10px; background: #26313a; border-radius: 4px; }
+.pictures > * { justify-self: center; width: 100%; }
 .state { color: var(--fms-3); overflow-wrap: anywhere; }
 .ask { display: grid; gap: 8px; padding: 10px; background: var(--surface-3); border-radius: 4px; }
 .check { display: flex; align-items: flex-start; gap: 8px; }

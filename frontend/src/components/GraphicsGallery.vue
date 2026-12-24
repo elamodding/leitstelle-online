@@ -46,7 +46,7 @@ async function toggle(entry: GalleryEntry) {
     </form>
     <ul v-if="entries?.length">
       <li v-for="entry in entries" :key="entry.id">
-        <div class="pictures"><PackPicture v-for="(p, i) in previewOf(entry.content)" :key="i" :picture="p" lit /></div>
+        <div class="pictures"><PackPicture v-for="(p, i) in previewOf(entry.content)" :key="i" :picture="p" :height="130" lit /></div>
         <h3>{{ entry.name }}</h3>
         <p class="muted">von {{ entry.author }} · {{ summaryOf(entry.content) }} · {{ entry.users }}-mal übernommen</p>
         <p v-if="entry.description" class="text">{{ entry.description }}</p>
@@ -69,7 +69,7 @@ async function toggle(entry: GalleryEntry) {
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; width: 100%; margin: 0; padding: 0; list-style: none; }
 li { display: grid; gap: 6px; align-content: start; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
 .pictures { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; min-height: 110px; padding: 10px; background: #26313a; border-radius: 4px; }
-.pictures > * { max-width: 100%; justify-self: center; width: 100%; }
+.pictures > * { justify-self: center; width: 100%; }
 .text { overflow-wrap: anywhere; }
 .row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 </style>

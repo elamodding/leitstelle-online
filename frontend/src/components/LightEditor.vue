@@ -29,12 +29,14 @@ const setLight = (index: number, part: Partial<Light>) =>
 const edit = (part: Partial<Light>) => setLight(chosen.value, part)
 function add(next: Light) {
   if (full.value) return
-  change({ lights: [...lights.value, next] })
-  chosen.value = lights.value.length - 1
+  const all = [...lights.value, next]
+  change({ lights: all })
+  chosen.value = all.length - 1
 }
 function remove(index: number) {
-  change({ lights: lights.value.filter((_, i) => i !== index) })
-  chosen.value = Math.min(index, lights.value.length - 1)
+  const rest = lights.value.filter((_, i) => i !== index)
+  change({ lights: rest })
+  chosen.value = Math.min(index, rest.length - 1)
 }
 /** Zweite Leuchte auf der anderen Seite, die im Wechsel blitzt. */
 const pair = (l: Light) => add({ ...l, x: props.view === 'top' ? 1 - l.x : Math.min(1, l.x + l.size * 1.5), pattern: opposite(l.pattern) })
@@ -146,7 +148,7 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
 .stage { position: relative; justify-self: center; width: min(100%, 560px); touch-action: none; cursor: copy; background: repeating-conic-gradient(#333 0 25%, #2a2a2a 0 50%) 0 0 / 22px 22px; }
 .stage.top { width: min(100%, 200px); }
 .stage > .pack-picture { pointer-events: none; }
-.handle { position: absolute; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border: 1px dashed rgb(255 255 255 / 60%); border-radius: 50%; cursor: grab; touch-action: none; }
+.handle { position: absolute; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border: 1px dashed #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 45%); cursor: grab; touch-action: none; }
 .handle[aria-pressed='true'] { border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
 .road { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 14px; background: linear-gradient(#5b5f63 0 0) center / 100% 26px no-repeat, #d9d4c8; border-radius: 4px; overflow: hidden; }
 .road .muted { color: #222; background: #d9d4c8; padding: 2px 6px; border-radius: 3px; }

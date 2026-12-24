@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.24.0
+
+### Für Betreiber
+
+- **Neue Aufgabe für Moderatoren:** eingereichte Grafikpacks unter „Moderation“, „Grafiken“ prüfen. Ohne Freigabe erscheint nichts in der
+  Galerie. Worauf zu achten ist, steht im [Admin-Handbuch](ADMIN-HANDBUCH.md#grafikpacks-freigeben)
+- Bilder der Spieler liegen in der Datenbank und damit in jedem Backup. Die Grenze je Spieler steht unter „System“, dort lassen sich
+  Grafikpacks und Galerie auch abschalten
+- Ist die KI eingerichtet, spielt sie beim Notruf den Anrufer und zählt dafür auf dein Kontingent beim Anbieter, voreingestellt höchstens
+  1.000 Antworten am Tag. Abschaltbar unter „Wirtschaft“, „Notrufabfrage“
+- Die Datenbankmigration V36 läuft automatisch
+
 ## 0.23.0
 
 ### Für Betreiber

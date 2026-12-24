@@ -424,7 +424,7 @@ Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die B
 
 ## Moderation
 
-Reiter „Meldungen“ (älteste zuerst) und „Wortfilter“.
+Reiter „Meldungen“ (älteste zuerst), „Grafiken“ und „Wortfilter“.
 
 ### Meldung bearbeiten
 
@@ -439,6 +439,22 @@ Reiter „Meldungen“ (älteste zuerst) und „Wortfilter“.
 Längere oder dauerhafte Sperren setzt man in der Spielerakte (Recht „Sperren“). Eine bestehende längere Frist
 wird nicht verkürzt, ihr Grund bleibt. Der Rangschutz gilt: Meldungen gegen ein Teammitglied sehen und bearbeiten
 nur höhere Ränge, über sich selbst entscheidet niemand.
+
+### Grafikpacks freigeben
+
+Spieler gestalten Fahrzeuge, Kartensymbole und Banner mit eigenen Bildern. Ohne Freigabe sieht das nur ihr Verbund. In die Galerie für
+alle kommt ein Pack erst durch das Team.
+
+1. Reiter „Grafiken“, „Zu erledigen“: alle Bilder des eingereichten Packs ansehen
+2. „Freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach
+3. Eine neue Fassung eines Packs durchläuft dieselbe Prüfung. Bis dahin bleibt die alte in der Galerie
+
+Nicht freigeben: echte Logos und Wappen ohne Erlaubnis, lesbare Kennzeichen, erkennbare Personen, Bilder aus anderen Spielen, alles
+Anstößige. Der Spieler hat beim Einreichen bestätigt, dass er die Rechte hat.
+
+Gemeldete Gestaltungen stehen auf derselben Seite. Unter „Alle Bilder“ löschst du einzelne Bilder, sie verschwinden sofort überall. „Spieler
+sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten) und die Schalter
+„Grafikpacks“ und „Galerie“ stehen unter „System“.
 
 ### Wortfilter
 
@@ -553,6 +569,11 @@ Schlüssel, danach bewerten feste Regeln.
 Dieselbe KI schreibt ab und zu neue Funksprüche, solange gespielt wird. Unter „Neue Funksprüche“ siehst du sie nach Anlass sortiert,
 löschst unpassende und lässt mit „Jetzt neue schreiben“ sofort welche schreiben. Abschalter, Abstand, Anteil am Funk und Vorrat stehen
 unter „System“. Deine festen Texte unter „Texte“ bleiben, wie sie sind, und kommen weiter vor.
+
+Beim Notruf spielt die KI außerdem den Anrufer, wenn ein Spieler eigene Worte eintippt. Sie kennt nur, was der Anrufer wissen kann, und
+hält sich an die Lage. Ist sie aus, zu langsam oder ihre Tagesgrenze erreicht, antworten die festen Texte, das Gespräch bricht nie ab. Unter
+„Wirtschaft“, „Notrufabfrage“ stehen Abschalter, Antworten je Tag und die Zahl der Fragen je Gespräch. Den Schalter für eigene Worte
+überhaupt findest du unter „System“, die Rückfragen („Wie bitte?“) unter „Texte“.
 
 ### Discord-Bot
 
@@ -692,6 +713,17 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
   Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
 - Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist.
   Schaltest du es ab oder löschst das Konto, entfernt der Bot die Kanäle, sobald er verbunden ist
+
+### Grafiken der Spieler
+
+- Gespeichert: hochgeladene Bilder ohne Aufnahmeort und andere Zusatzangaben, dazu Packs und Meldungen
+- Wer angemeldet ist und die Adresse eines Bildes kennt, kann es abrufen
+- Mit dem Konto verschwinden Bilder und Packs, auch aus der Galerie
+
+### KI
+
+- An den Anbieter gehen die Beschreibung einer Werbeaktion und beim Notruf das Gespräch samt erfundener Lage und Einsatzadresse
+- Namen, E-Mail- und IP-Adressen der Spieler gehen nicht hinaus. Was jemand selbst eintippt, geht mit
 
 ### Discord-Tickets
 

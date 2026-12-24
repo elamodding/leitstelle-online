@@ -11,8 +11,8 @@ export const emptyContent = (): PackContent => ({ vehicles: {}, icons: {}, banne
 
 /** Blitzmuster zum Auswählen. */
 export const PRESETS: { name: string; pattern: string }[] = [
-  { name: 'Doppelblitz links', pattern: '1010000000000000' },
-  { name: 'Doppelblitz rechts', pattern: '0000000010100000' },
+  { name: 'Doppelblitz links', pattern: '1101100000000000' },
+  { name: 'Doppelblitz rechts', pattern: '0000000011011000' },
   { name: 'Dreifachblitz links', pattern: '1010100000000000' },
   { name: 'Dreifachblitz rechts', pattern: '0000000010101000' },
   { name: 'Wechsel links', pattern: '1111111100000000' },

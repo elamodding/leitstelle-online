@@ -199,7 +199,7 @@ dd { margin: 0; font-weight: 600; }
 .overview { display: grid; gap: 22px; padding: 14px; }
 .overview h3 { padding: 0 0 6px; }
 .overview .text { padding: 0; }
-.banner { display: block; width: 100%; max-height: min(26vh, 240px); object-fit: cover; }
+.banner { display: block; width: 100%; max-height: min(20vh, 170px); object-fit: cover; }
 .thumb { width: 84px; margin-bottom: 3px; }
 .pad { padding: 14px; }
 </style>

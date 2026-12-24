@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.24.0
+
+Gestalte deine Fahrzeuge und Wachen selbst und sprich frei mit den Anrufern.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Neu: Grafikpacks. Gib deinen Fahrzeugen eigene Bilder, von der Seite und von oben. Den Hintergrund entfernst du direkt im Spiel
+- Im Blaulicht-Editor setzt du Leuchten auf das Bild und bestimmst Takt für Takt, wann sie blitzen
+- Eigene Symbole auf der Karte und ein Banner für jede Wache, im Fenster der Wache unter „Gestaltung“
+- Ein Pack gilt für dein ganzes Konto oder nur für eine Wache. Dein Verbund sieht deine Gestaltung, abschaltbar in den Einstellungen
+- In der Galerie teilst du dein Pack mit allen und übernimmst die Packs anderer. Das Team prüft jedes Pack vorher
+- Beim Notruf tippst du jetzt auch eigene Fragen ein. Der Anrufer antwortet passend zur Lage, die festen Fragen bleiben
+
 ## 0.23.0
 
 Globale Großschadenslagen für alle Spieler, Werbung für deinen Verbund.

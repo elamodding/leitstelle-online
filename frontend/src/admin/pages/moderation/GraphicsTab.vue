@@ -73,7 +73,7 @@ async function act(action: () => Promise<unknown>, text: string) {
     </nav>
 
     <template v-if="area === 'work'">
-      <p v-if="work" class="muted">{{ formatNumber(work.usage.images) }} Bilder mit {{ formatNumber(Math.round(work.usage.bytes / 1024 / 1024)) }} MB, {{ formatNumber(work.usage.packs) }} Packs, davon {{ formatNumber(work.usage.published) }} in der Galerie. Grenzen und Schalter stehen unter „Spieleinstellungen“.</p>
+      <p v-if="work" class="muted">Bilder: {{ formatNumber(work.usage.images) }} mit {{ formatNumber(Math.round(work.usage.bytes / 1024 / 1024)) }} MB. Packs: {{ formatNumber(work.usage.packs) }}, in der Galerie: {{ formatNumber(work.usage.published) }}. Grenzen und Schalter stehen unter „Spieleinstellungen“.</p>
       <article v-for="pack in work?.pending" :key="`p${pack.id}`" class="box">
         <h2>{{ pack.name }} <small class="muted">{{ pack.update ? 'neue Fassung' : 'neu' }}</small></h2>
         <p class="muted">von {{ pack.author }} · {{ summaryOf(pack.content) }} · {{ formatDateTime(pack.updatedAt) }}</p>

@@ -62,6 +62,7 @@ Statustext als `message`.
 | dieselbe Chatnachricht | 2 je 60 Sekunden und Spieler, die dritte wird abgewiesen |
 | [Tickets](#tickets): anlegen und antworten zusammen | 10 je 10 Minuten und Spieler |
 | [Profil melden](#spieler-melden) | 10 je Stunde und Spieler |
+| [Notruf](#notruf): eigene Worte | 20 je Minute und Spieler |
 | [Statistik](#statistik-und-abdeckung) / Abdeckung | 60 / 40 je Minute und Spieler |
 | zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
@@ -142,7 +143,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
 { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
-  "situationReports": true, "tutorial": false, "setup": false }
+  "situationReports": true, "tutorial": false, "setup": false, "foreignDesigns": true }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -154,6 +155,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
+| `foreignDesigns` | [Grafiken](#grafikpacks) der Verbundsmitglieder zeigen | `true`, `false` | `true` |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
 gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
@@ -434,7 +436,8 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
-                "emergencyCalls": true, "aiRating": false },
+                "emergencyCalls": true, "callTalk": true, "aiRating": false, "graphicPacks": true,
+                "graphicGallery": true },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ],
@@ -848,7 +851,7 @@ Ein Einsatz kann als Anruf hereinkommen. Solange die Lage nicht bestätigt ist, 
 
 ```json
 { "state": "RINGING", "answered": true, "opening": "Hallo? Hier am Gehweg qualmt was!",
-  "answers": [ { "question": "LOCATION", "text": "Ich bin hier: Hauptstraße 4, Bremen. Bitte beeilen Sie sich." } ],
+  "answers": [ { "topics": [ "LOCATION" ], "said": "Wo sind Sie?", "text": "Ich bin hier: Hauptstraße 4, Bremen. Bitte beeilen Sie sich." } ],
   "options": [ { "key": "b1-muellbehaelter", "keyword": "Brennt Müllbehälter", "org": "fire" } ] }
 ```
 
@@ -865,10 +868,14 @@ zeigt die wahre Lage samt Personen. Bei richtiger Einstufung steigen die Credits
 |---|---|
 | `POST /api/v1/missions/{id}/call/answer` | nimmt das Gespräch an. Vorher antworten die anderen Aufrufe mit 409. Antwort 204 |
 | `POST /api/v1/missions/{id}/call/questions` | `{ "question": "WHAT" }`: `LOCATION`, `WHAT`, `COUNT`, `INJURIES`, `AGE`, `CONSCIOUSNESS`, `BREATHING`, `HISTORY`, `MEDICATION`, `CALLER` oder `CALLBACK`. Antwort 204, die Antwort des Anrufers kommt mit `mission.updated`. Wiederholungen ändern nichts |
+| `POST /api/v1/missions/{id}/call/talk` | `{ "text": "Atmet er normal?" }`, 1 bis 200 Zeichen: eigene Worte. Es antwortet die KI oder ein fester Text. Antwort 204 nach höchstens rund 10 Sekunden. Schalter `callTalk` aus oder `calls.maxTurns` erreicht: 409 |
 | `POST /api/v1/missions/{id}/call/classification` | `{ "template": "b1-muellbehaelter" }`, ein `key` aus `options` (sonst 400). Ohne vorherige Frage `LOCATION`: 409 |
 | `PUT /api/v1/missions/{id}/call/protocol` | `{ "fields": { "ADDRESS": "Hauptstraße 4" } }`: ersetzt das Einsatzprotokoll. Felder `ADDRESS`, `CALLBACK`, `WHAT`, `COUNT`, `AGE`, `CONDITION`, `HISTORY`, `MEDICATION`, `NOTES`, je höchstens 300 Zeichen, höchstens 60-mal je Minute. Antwort 204 |
 
 Das darf nur der Besitzer (sonst 404), nach der Einstufung 409.
+
+In `answers` nennt `topics` die Fragen, die der Text beantwortet (auch leer), `said` die eigenen Worte des Spielers; ohne `said` war es
+eine der festen Fragen.
 
 ## Statistik und Abdeckung
 
@@ -1184,6 +1191,43 @@ erledigte Tickets (409). Bei abgeschalteten Tickets sind nur neue gesperrt (403)
 `{ "reason": "..." }`, höchstens 500 Zeichen, Antwort 204. Eine weitere Meldung zum selben Spieler wird
 verworfen, solange die erste offen ist. Sich selbst: 400, unbekannt: 404.
 
+## Grafikpacks
+
+Eigene Bilder für Fahrzeuge, Kartensymbole und Banner. Schalter `graphicPacks` und `graphicGallery`, Grenzen in `limits`
+(`graphicPacks`, `graphicImages`, `graphicMegabytes`, `graphicLights`). Alle Pfade unter `/api/v1/graphics`. Aufrufe, die etwas ändern,
+antworten mit der Übersicht.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /` | Übersicht: `packs` (eigene), `adopted` (aus der Galerie), `images`, `packId` (für das ganze Konto), `stations`, `blocked` |
+| `GET /designs` | `{ "players", "packs" }`: angewendete Gestaltung von sich und dem Verbund, für die Karte |
+| `GET /images/{id}` | Bild, dauerhaft im Cache |
+| `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG. `kind`: `VEHICLE`, `ICON`, `BANNER`. Antwort: `{ "id", "overview" }` |
+| `DELETE /images/{id}` | eigenes Bild löschen, verwendet: 409 |
+| `POST /packs` | `{ "name" }`, Antwort: `{ "id", "overview" }` |
+| `PUT /packs/{id}` | `{ "name", "description", "content" }` |
+| `DELETE /packs/{id}` | löschen, auch aus der Galerie |
+| `POST /packs/{id}/submission` | `{ "rights": true }`: für die Galerie einreichen. `DELETE` zieht Einreichung und Veröffentlichung zurück |
+| `PUT /choice` | `{ "packId": 3 }`, `null` = mitgelieferte Grafiken |
+| `PUT /stations/{buildingId}` | `{ "packId", "icon", "banner" }`, `null` = wie im Konto |
+| `GET /gallery?q=&page=` | freigegebene Packs, 24 je Seite |
+| `POST`, `DELETE /gallery/{id}/adoption` | Pack übernehmen oder abgeben |
+| `POST /reports` | `{ "userId" }` oder `{ "packId" }` mit `reason`, höchstens 300 Zeichen. Antwort 204 |
+
+`content` eines Packs:
+
+```json
+{ "vehicles": { "rtw": { "side": { "image": "63f9…", "ratio": 0.4563, "right": true, "size": 1.0, "cycle": 1200,
+      "lights": [ { "x": 0.67, "y": 0.04, "size": 0.06, "color": "#1e6bff", "shape": "ROUND",
+                    "pattern": "1101100000000000" } ] } } },
+  "icons": { "feuerwache": "5b60…" }, "banners": { } }
+```
+
+- Schlüssel sind Fahrzeug- und Gebäudetypen. Ein Fahrzeug hat `side`, `top` (Front nach oben) oder beides
+- `ratio`: Höhe durch Breite, setzt der Server. `right`: Die Seitenansicht schaut nach rechts. `size` auf der Karte 0,5 bis 2,5
+- `x`, `y`, `size` einer Leuchte sind Anteile der Bildbreite und -höhe. `pattern` sind 16 Takte, `cycle` deren Dauer zusammen in ms
+- Vorrang: Einstellung der Wache, Pack der Wache, Pack des Kontos, mitgelieferte Grafik
+
 ## Symbole
 
 ### GET /api/v1/icons/{id}.png
@@ -1460,6 +1504,14 @@ Recht `MODERATION`.
 | `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
 | `POST /moderation/players/{userId}` | Maßnahme ohne Meldung (nicht `NONE`) |
 | `DELETE /moderation/players/{userId}/warnings/{id}` | Verwarnung zurücknehmen |
+| `GET /moderation/graphics` | Grafikpacks: `pending` (eingereicht), `reports`, `usage` |
+| `GET /moderation/graphics/packs?q=&page=` | Galerie, 24 je Seite |
+| `POST /moderation/graphics/packs/{id}/approve` | freigeben |
+| `POST /moderation/graphics/packs/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
+| `GET /moderation/graphics/images?q=&user=&page=` | Bilder der Spieler, 60 je Seite |
+| `POST /moderation/graphics/images/{id}/delete` | `{ "reason" }`: Bild überall löschen |
+| `PUT /moderation/graphics/players/{id}/block` | `{ "blocked", "reason" }`: Gestalten sperren oder erlauben |
+| `DELETE /moderation/graphics/reports?user=` oder `?pack=` | Meldungen erledigen |
 | `GET /moderation/words` | Wortfilter als Liste |
 | `PUT /moderation/words` | `{ "words": [ ] }`, höchstens 1000 Einträge zu 2 bis 40 Zeichen; Antwort: Liste |
 
