@@ -38,7 +38,8 @@ Stand 2026-12-24.
 
 ### Behoben
 
-- „Zu viele Anfragen“ nennt jetzt die Wartezeit. Eine erfolgreiche Anmeldung zählt nicht mehr als Versuch
+- „Zu viele Anfragen“ nennt jetzt die Wartezeit. Nach einer erfolgreichen Anmeldung beginnt die Zählung für diesen
+  Namen neu
 - Direkt nach dem Abruf wurde ein Fahrzeug bei der nächsten Alarmierung manchmal abgelehnt
 
 ## 0.11.0
