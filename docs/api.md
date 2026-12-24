@@ -527,8 +527,9 @@ Antwort: Gebäude. Keine Spezialisierung oder nicht gebaut: 400.
 | `PUT /api/v1/equipment/{id}/vehicle` | `{ "vehicleId": 11 }` verlädt sie, `{}` lädt sie ab |
 | `DELETE /api/v1/equipment/{id}` | mustert sie ohne Erstattung aus |
 
-Antwort ist immer das Gebäude. Anhänger und Abrollbehälter brauchen einen eigenen Platz aus einer Erweiterung, Rollcontainer
-Lagerplätze. Verladen geht nur, solange das Fahrzeug auf derselben Wache steht. Fehlt die Erweiterung, der Platz oder das Geld,
+Antwort ist immer das Gebäude. Abrollbehälter brauchen einen eigenen Platz aus einer Erweiterung, Anhänger nur in Gebäuden, die
+Plätze für sie haben, Rollcontainer Lagerplätze. Ein gekaufter Anhänger kommt sofort an das erste passende Fahrzeug auf der Wache.
+Ist keines frei, wartet er auf das nächste gekaufte, ohne eigenen Platz schlägt der Kauf fehl (409). Verladen geht nur, solange das Fahrzeug auf derselben Wache steht. Fehlt die Erweiterung, der Platz oder das Geld,
 passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbekannte Ausrüstung: 404.
 
 ### Ausbaustufen, Überspringen und Abriss

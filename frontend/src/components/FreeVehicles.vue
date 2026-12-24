@@ -59,13 +59,15 @@ const tabs = computed(() => [
 const rows = computed(() => {
   const needle = text.value.trim().toLowerCase()
   const list = tabs.value.find((t) => t.key === tab.value)?.vehicles ?? []
-  return list.filter((v) => `${v.callsign} ${typeOf(v)?.shortName} ${station(v)}`.toLowerCase().includes(needle))
+  return list.filter((v) => `${v.callsign} ${typeOf(v)?.shortName} ${loaded(v)} ${station(v)}`.toLowerCase().includes(needle))
 })
 const hidden = computed(() => props.candidates.length - near.value.length)
 const types = computed(() => neededTypes(props.mission))
 const equipment = computed(() => neededTypes(props.mission, props.mission.helpfulEquipment))
 const missingTrainings = computed(() => neededTrainings(props.mission, game.trainings))
 const needed = (v: Vehicle) => types.value.has(v.typeId) || v.equipment.some((id) => equipment.value.has(id)) || missingTrainings.value.some((t) => v.trainings[t.key])
+/** Anhänger, Abrollbehälter und Rollcontainer, die mit ausrücken. */
+const loaded = (v: Vehicle) => v.equipment.map((id) => game.equipmentType.get(id)?.shortName).filter(Boolean).join(', ')
 const trained = (v: Vehicle) =>
   Object.entries(v.trainings).map(([key, count]) => `${count} ${trainingName(key, game.trainings)}`).join(', ')
 const { sorted, sortBy, ariaSort } = useSorting(
@@ -132,6 +134,7 @@ async function toggleFilter() {
           <td>
             {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
             <span v-if="needed(vehicle)" class="tag">benötigt</span>
+            <small v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</small>
             <small v-if="trained(vehicle)" class="muted">{{ trained(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}

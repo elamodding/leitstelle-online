@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { baysOf, generalSlotsNeeded } from '@/lib/equipment'
+import { baysOf, generalSlotsNeeded, needsBay } from '@/lib/equipment'
 import type { Building, Vehicle } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -15,8 +15,9 @@ const own = computed(() => props.vehicles.filter((v) => v.buildingId === props.b
 /** Belegte allgemeine Stellplätze, auf Wunsch mit einem weiteren Fahrzeug. Plätze aus Erweiterungen zählen nicht mit. */
 function usedSlots(building: Building, extra?: string): number {
   const keys = props.vehicles.filter((v) => v.buildingId === building.id).map((v) => admin.vehicleType.get(v.typeId)?.key ?? '')
-  const equipment = building.equipment.map((e) => admin.equipmentType.get(e.typeId)).filter((t) => !!t && t.kind !== 'MODULE').map((t) => t!.key)
-  return generalSlotsNeeded(baysOf(building, admin.buildingType.get(building.typeId)), extra ? [...keys, extra] : keys, equipment)
+  const station = admin.buildingType.get(building.typeId)
+  const equipment = building.equipment.map((e) => admin.equipmentType.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
+  return generalSlotsNeeded(baysOf(building, station), extra ? [...keys, extra] : keys, equipment)
 }
 const used = computed(() => Math.min(usedSlots(props.building), own.value.length))
 const full = computed(() => !!type.value && usedSlots(props.building, type.value) > Math.max(props.building.slots, used.value))

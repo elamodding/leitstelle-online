@@ -278,6 +278,76 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V22 macht aus fest verbundenen Boots-Gespannen ein Zugfahrzeug mit Anhänger, auch mitten im Einsatz. */
+    @Test
+    void migrationTurnsBoatVehiclesIntoTrailers() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("21").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            for (String table : List.of("building_types", "vehicle_types", "equipment_types")) {
+                copyFromPublic(old, schema, table);
+                old.sql("SELECT setval(pg_get_serial_sequence('" + schema + "." + table + "', 'id'), 100000)")
+                        .query(Long.class).single();
+            }
+            old.sql("DELETE FROM vehicle_types WHERE key = 'zf-see'").update();
+            old.sql("DELETE FROM equipment_types WHERE key LIKE 'anh-srb%'").update();
+            old.sql("UPDATE equipment_types SET allowed_building_types_json = '[\"feuerwache\"]' WHERE key = 'anh-mzb'")
+                    .update();
+            old.sql("UPDATE vehicle_types SET capabilities_json = capabilities_json - 'load' WHERE key = 'mzf'").update();
+            old.sql("UPDATE equipment_types SET carriers_json = carriers_json - 'mzf'").update();
+            old.sql("INSERT INTO vehicle_types (key, name, short_name, org, min_crew, max_crew, radio_code, cost, "
+                    + "allowed_building_types_json, icon) SELECT k, k, k, 'sea', 3, 5, '81', 1, '[\"wasserrettungswache\", \"feuerwache\"]', 'boat' "
+                    + "FROM unnest(ARRAY['mzb-gespann', 'srb-gespann', 'srb-schwer']) k").update();
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)")
+                    .update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed) SELECT (SELECT id FROM users), id, key, "
+                    + "ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true FROM building_types "
+                    + "WHERE key IN ('feuerwache', 'wasserrettungswache', 'seenotrettungsstation')").update();
+            old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) "
+                    + "SELECT b.user_id, b.id, t.id, b.name || ' ' || t.key, 4, s, b.geom FROM (VALUES "
+                    + "('feuerwache', 'mzb-gespann', 4), ('feuerwache', 'lf-10', 2), ('wasserrettungswache', 'mzb-gespann', 2), "
+                    + "('seenotrettungsstation', 'srb-gespann', 3), ('seenotrettungsstation', 'srb-schwer', 6)) AS v (b, t, s) "
+                    + "JOIN buildings b ON b.name = v.b JOIN vehicle_types t ON t.key = v.t").update();
+            old.sql("INSERT INTO equipment (user_id, building_id, type_id) SELECT b.user_id, b.id, t.id FROM buildings b, "
+                    + "equipment_types t WHERE b.name = 'feuerwache' AND t.key = 'anh-schlauch'").update();
+            old.sql("INSERT INTO aao_presets (user_id, name, color, requirements_json, sort) SELECT id, 'Boot', 'red', "
+                    + "'[{\"kind\": \"type\", \"key\": \"srb-schwer\", \"count\": 2}, "
+                    + "{\"kind\": \"type\", \"key\": \"lf-10\", \"count\": 1}, "
+                    + "{\"kind\": \"role\", \"key\": \"SRBS\", \"count\": 1}]', 1 FROM users").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT concat_ws(' ', v.callsign, v.status, vt.key, et.key) FROM vehicles v "
+                    + "JOIN vehicle_types vt ON vt.id = v.type_id JOIN equipment e ON e.vehicle_id = v.id "
+                    + "AND e.building_id = v.building_id JOIN equipment_types et ON et.id = e.type_id").query(String.class).list())
+                    .containsExactlyInAnyOrder("feuerwache mzb-gespann 4 gw-wasserrettung anh-mzb",
+                            "feuerwache lf-10 2 lf-10 anh-schlauch",
+                            "wasserrettungswache mzb-gespann 2 gw-wasserrettung anh-mzb",
+                            "seenotrettungsstation srb-gespann 3 zf-see anh-srb",
+                            "seenotrettungsstation srb-schwer 2 zf-see anh-srb-schwer");
+            assertThat(old.sql("SELECT extensions_json::text FROM buildings ORDER BY name").query(String.class).list())
+                    .containsExactly("[\"anhaenger-stellplatz-1\"]", "[]", "[]");
+            assertThat(old.sql("SELECT count(*) FROM vehicle_types WHERE active AND key IN ('mzb-gespann', 'srb-gespann', "
+                    + "'srb-schwer')").query(Long.class).single()).isZero();
+            assertThat(old.sql("SELECT allowed_building_types_json::text FROM vehicle_types WHERE key = 'mzb-gespann'")
+                    .query(String.class).single()).isEqualTo("[\"wasserrettungswache\"]");
+            assertThat(old.sql("SELECT allowed_building_types_json::text FROM equipment_types WHERE key = 'anh-mzb'")
+                    .query(String.class).single()).contains("feuerwache", "wasserrettungswache");
+            assertThat(old.sql("SELECT (capabilities_json ->> 'load')::int FROM vehicle_types WHERE key = 'mzf'")
+                    .query(Integer.class).single()).isEqualTo(15);
+            assertThat(old.sql("SELECT key FROM equipment_types WHERE kind = 'MODULE' "
+                    + "AND (size <= 15) <> (carriers_json @> '[\"mzf\"]')").query(String.class).list())
+                    .isEmpty();
+            assertThat(old.sql("SELECT string_agg(concat_ws(' ', i ->> 'kind', i ->> 'key', i ->> 'count'), ', ') "
+                    + "FROM aao_presets, jsonb_array_elements(requirements_json) i").query(String.class).single())
+                    .isEqualTo("role SRBS 3, type lf-10 1");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V22 entfernt die Preise in der zweiten Währung und begrenzt Bauzeiten auf zwölf Stunden, auch laufende. */
     @Test
     void migrationRemovesTheSecondCurrencyAndShortensConstruction() {

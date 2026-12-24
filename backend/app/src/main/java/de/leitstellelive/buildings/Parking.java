@@ -20,6 +20,11 @@ public final class Parking {
      * @param equipment Schlüssel der Anhänger und Abrollbehälter
      */
     public static boolean fits(int slots, List<Bay> bays, List<String> vehicles, List<String> equipment) {
+        return fits(slots, bays, vehicles, equipment, true);
+    }
+
+    /** @param strict {@code false}, wenn nur die Fahrzeuge einen Platz brauchen und Ausrüstung schon zu viel sein darf */
+    static boolean fits(int slots, List<Bay> bays, List<String> vehicles, List<String> equipment, boolean strict) {
         List<List<String>> places = new ArrayList<>();
         bays.forEach(b -> {
             for (int i = 0; i < b.count(); i++) {
@@ -29,7 +34,7 @@ public final class Parking {
         String[] taken = new String[places.size()];
         // Ausrüstung zuerst: Wer einmal einen Platz hat, behält beim Umräumen immer einen.
         for (String key : equipment) {
-            if (!place(key, places, taken, new boolean[taken.length])) {
+            if (!place(key, places, taken, new boolean[taken.length]) && strict) {
                 return false;
             }
         }

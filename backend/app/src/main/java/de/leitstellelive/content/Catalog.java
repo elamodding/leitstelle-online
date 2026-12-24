@@ -33,6 +33,15 @@ public class Catalog {
             return needed.isEmpty() || needed.stream().anyMatch(e -> built.contains(e.key()));
         }
 
+        /**
+         * Abrollbehälter stehen immer auf eigenen Plätzen, Anhänger nur in Gebäuden, die welche dafür haben. Sonst
+         * stehen sie bei ihrem Zugfahrzeug.
+         */
+        public boolean needsBay(EquipmentType type) {
+            return type.kind() == EquipmentKind.CONTAINER || type.kind() == EquipmentKind.TRAILER
+                    && extensions.stream().flatMap(e -> e.bays().stream()).anyMatch(b -> b.types().contains(type.key()));
+        }
+
         /** Erweiterungen, von denen es für dieses Fahrzeug oder diese Ausrüstung mindestens eine braucht. */
         public List<Extension> unlocking(String key) {
             return extensions.stream().filter(e -> e.unlocks().contains(key)).toList();

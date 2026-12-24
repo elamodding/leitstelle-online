@@ -15,6 +15,18 @@ export function lockedBy(key: string, building: Building, type?: BuildingType): 
   return needed.some((e) => building.extensions.includes(e.key)) ? [] : needed
 }
 
+/** Abrollbehälter brauchen immer einen eigenen Platz, Anhänger nur in Gebäuden, die welche dafür haben. */
+export const needsBay = (item: EquipmentType, type?: BuildingType): boolean => item.kind === 'CONTAINER'
+  || (item.kind === 'TRAILER' && !!type?.extensions.some((e) => e.bays.some((b) => b.types.includes(item.key))))
+
+/** Fahrzeug auf der Wache, das diesen Anhänger noch ziehen kann. */
+export const freeTowVehicle = (item: EquipmentType, vehicles: Vehicle[], building: Building, types: ReadonlyMap<number, VehicleType>, equipment: ReadonlyMap<number, EquipmentType>) =>
+  vehicles.find((v) => {
+    const carrier = types.get(v.typeId)
+    const loaded = building.equipment.filter((e) => e.vehicleId === v.id).map((e) => equipment.get(e.typeId)).filter((t): t is EquipmentType => !!t)
+    return (v.status === 2 || v.status === 6) && !!carrier && !loadProblem(item, carrier, loaded)
+  })
+
 /**
  * Wie viele Fahrzeuge einen allgemeinen Stellplatz brauchen, wenn alle möglichst auf ihren eigenen Plätzen stehen.
  * Gleiche Regeln wie auf dem Server. Unendlich, wenn Anhänger oder Abrollbehälter keinen Platz finden.

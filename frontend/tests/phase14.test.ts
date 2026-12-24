@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import buildingTypes from '@seed/building-types.json'
 import equipmentTypes from '@seed/equipment-types.json'
 import vehicleTypes from '@seed/vehicle-types.json'
-import { equippedType, generalSlotsNeeded, loadProblem, lockedBy } from '@/lib/equipment'
+import { equippedType, freeTowVehicle, generalSlotsNeeded, loadProblem, lockedBy, needsBay } from '@/lib/equipment'
 import { byCategory, nameList, shopOffers, type Offer } from '@/lib/shop'
 import { usefulAt } from '@/lib/staff'
 import type { Building, BuildingType, EquipmentType, Training, Vehicle, VehicleType } from '@/lib/types'
@@ -23,6 +23,32 @@ describe('Stellplätze', () => {
     const bays = [{ count: 1, types: ['e', 'v'] }]
     expect(generalSlotsNeeded(bays, ['v'], ['e'])).toBe(1)
     expect(generalSlotsNeeded(bays, [], ['e', 'e'])).toBe(Infinity)
+  })
+})
+
+describe('Anhänger', () => {
+  const trailer = item(1, 'TRAILER', ['wlf'])
+
+  it('only needs a place where the building has places for it', () => {
+    const type = (types: string[]) => ({ extensions: [{ bays: [{ count: 1, types }] }] }) as unknown as BuildingType
+    expect(needsBay(trailer, type(['e1']))).toBe(true)
+    expect(needsBay(trailer, type(['e2']))).toBe(false)
+    expect(needsBay(item(2, 'CONTAINER', ['wlf']), type([]))).toBe(true)
+    expect(needsBay(item(3, 'MODULE', ['wlf']), type(['e3']))).toBe(false)
+  })
+
+  it('goes to a vehicle at the station that does not pull one yet', () => {
+    const fleet = [{ status: 4 }, { status: 2 }, { status: 2 }].map((v, i) => vehicle([], { ...v, id: i + 1 }))
+    const building = { equipment: [{ id: 9, typeId: 1, vehicleId: 2 }] } as unknown as Building
+    const find = (b: Building) => freeTowVehicle(trailer, fleet, b, new Map([[1, truck]]), new Map([[1, trailer]]))?.id
+    expect(find(building)).toBe(3)
+    expect(find({ equipment: [] } as unknown as Building)).toBe(2)
+  })
+
+  it('is never sold as a vehicle of its own', () => {
+    expect(vehicleTypes.filter((t) => /anhänger|gespann/i.test(`${t.name} ${t.shortName}`))).toEqual([])
+    const vehicles = new Set(vehicleTypes.map((t) => t.key))
+    for (const t of equipmentTypes.filter((e) => e.kind === 'TRAILER')) expect(t.carriers.filter((c) => !vehicles.has(c)), t.key).toEqual([])
   })
 })
 

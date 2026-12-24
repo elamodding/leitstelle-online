@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
-import { baysOf, equippedType, generalSlotsNeeded, storageOf } from './lib/equipment'
+import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
 import { poseAt } from './lib/route'
@@ -162,8 +162,9 @@ export const useGame = defineStore('game', () => {
    */
   function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string } = {}): number {
     const own = [...vehicles.value.values()].filter((v) => v.buildingId === building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
-    const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && t.kind !== 'MODULE').map((t) => t!.key)
-    return generalSlotsNeeded(baysOf(building, buildingType.value.get(building.typeId)),
+    const station = buildingType.value.get(building.typeId)
+    const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
+    return generalSlotsNeeded(baysOf(building, station),
       extra.vehicle ? [...own, extra.vehicle] : own, extra.equipment ? [...placed, extra.equipment] : placed)
   }
   /** Freie Lagerplätze für Rollcontainer. */

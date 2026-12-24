@@ -705,7 +705,7 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 
 | Abweichung | Begründung |
 |---|---|
-| Boote fahren als Gespann über Straßen ans Ufer | Bodenfahrzeuge müssen auf Straßen fahren, gerade Linien sind nur Luftfahrzeugen erlaubt. Ein Netz aus Wasserstraßen gibt es nicht. |
+| Boote fahren als Anhänger ihres Zugfahrzeugs über Straßen ans Ufer | Bodenfahrzeuge müssen auf Straßen fahren, gerade Linien sind nur Luftfahrzeugen erlaubt. Ein Netz aus Wasserstraßen gibt es nicht. |
 | Neue Organisationen erst ab drei, Hubschrauber ab fünf eigenen Gebäuden | Anfänger sollen zuerst Feuerwehr, Rettungsdienst oder Polizei aufbauen. |
 | Verbundsereignisse gehen einzeln an jedes Mitglied über `/user/queue/state` statt über ein gemeinsames Topic | Entfernte Mitglieder bekommen sofort nichts mehr, und die Reihenfolge zu den eigenen Ereignissen bleibt erhalten. |
 | Jobs liegen in PostgreSQL statt in Redis | Zustandsänderung und Folge-Job werden in einer Transaktion gespeichert. |
