@@ -150,11 +150,17 @@ public class VehicleRepository {
                 + "ORDER BY id").param("id", allianceId).query(this::map).list();
     }
 
-    /** Fahrzeuge anderer Mitglieder, die gerade in Einsätzen des Verbunds sind. */
+    /** Fahrzeuge aller Spieler, die seit {@code since} im Spiel waren. */
+    public List<Vehicle> ofActive(Instant since) {
+        return db.sql(SELECT + "WHERE user_id IN (SELECT id FROM users WHERE last_seen >= :since) ORDER BY id")
+                .param("since", Sql.ts(since)).query(this::map).list();
+    }
+
+    /** Fahrzeuge anderer Spieler, die gerade in Einsätzen des Verbunds oder globalen Großlagen sind. */
     public List<Vehicle> ofComrades(long userId) {
         return db.sql(SELECT + "WHERE user_id <> :user AND current_mission_id IN (SELECT m.id FROM missions m "
-                        + "JOIN alliance_members a ON a.alliance_id = m.alliance_id "
-                        + "WHERE a.user_id = :user AND m.state = 'OPEN') ORDER BY id")
+                        + "WHERE m.state = 'OPEN' AND (m.global OR m.alliance_id = "
+                        + "(SELECT a.alliance_id FROM alliance_members a WHERE a.user_id = :user))) ORDER BY id")
                 .param("user", userId).query(this::map).list();
     }
 
@@ -171,6 +177,12 @@ public class VehicleRepository {
         return db.sql("SELECT a.user_id FROM missions m JOIN alliance_members a ON a.alliance_id = m.alliance_id "
                         + "WHERE m.id = :mission AND a.user_id <> :owner")
                 .param("mission", missionId).param("owner", ownerId).query(Long.class).list();
+    }
+
+    /** Ist das Fahrzeug in einer Großlage für alle Spieler? */
+    public boolean isGlobal(long missionId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM missions WHERE id = :id AND global)").param("id", missionId)
+                .query(Boolean.class).single();
     }
 
     public List<Vehicle> ofMission(long missionId) {

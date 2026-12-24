@@ -22,6 +22,7 @@ const form = reactive({
   source: 'template' as 'template' | 'custom',
   template: '',
   count: 1,
+  scale: 0,
   bonus: 0,
   special: 'ADMIN' as DeployRequest['special'],
   notice: '',
@@ -36,20 +37,23 @@ const custom = ref<MissionContent>({
 const busy = ref(false)
 
 const isAlliance = computed(() => form.audience === 'ALLIANCE')
+const isGlobal = computed(() => form.audience === 'GLOBAL')
+/** Beides wird zur Großlage: ein gemeinsamer Einsatz ohne Notruf, mit Ort auf der Karte. */
+const isMajor = computed(() => isAlliance.value || isGlobal.value)
 const isBroad = computed(() => form.audience === 'REGION' || form.audience === 'ALL')
-/** Ein Verbundseinsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
-const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isAlliance.value) ?? [])
+/** Ein gemeinsamer Einsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
+const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isMajor.value) ?? [])
 const chosen = computed(() => templates.value.find((t) => t.key === form.template))
 
 /** Nur Vorlagen mit Meldebild lassen sich als Notruf senden, eine Großlage nie. */
-const canCall = computed(() => form.source === 'template' && !isAlliance.value && !!chosen.value?.call)
+const canCall = computed(() => form.source === 'template' && !isMajor.value && !!chosen.value?.call)
 
 watch(templates, (list) => {
   if (!list.some((t) => t.key === form.template)) form.template = list[0]?.key ?? ''
 }, { immediate: true })
 watch(() => form.audience, () => {
   form.target = undefined
-  if (isAlliance.value && form.place === 'STATION') form.place = 'POINT'
+  if (isMajor.value && form.place === 'STATION') form.place = 'POINT'
 })
 // Das Zeichnen folgt der Auswahl: zuerst die Region der Empfänger, danach der Ort.
 watch([() => form.audience, () => form.place], () => {
@@ -82,7 +86,8 @@ async function send() {
     area: form.place === 'AREA' ? props.shapes.area : undefined,
     template: form.source === 'template' ? form.template : undefined,
     custom: form.source === 'custom' ? custom.value : undefined,
-    count: form.count,
+    count: isGlobal.value ? 1 : form.count,
+    scale: isGlobal.value ? form.scale : 0,
     bonus: form.bonus,
     special: form.special,
     notice: form.notice.trim() || undefined,
@@ -92,7 +97,7 @@ async function send() {
   }))
   busy.value = false
   if (!result) return
-  game.toast(form.planned ? 'Einsatz geplant' : `Einsatz gesendet, Empfänger: ${formatNumber(result.recipients)}`, 'success')
+  game.toast(form.planned ? 'Einsatz geplant' : isGlobal.value ? 'Globale Großschadenslage gestartet' : `Einsatz gesendet, Empfänger: ${formatNumber(result.recipients)}`, 'success')
   emit('sent')
 }
 </script>
@@ -106,11 +111,14 @@ async function send() {
           <option value="PLAYER">Ein Spieler</option>
           <option value="ALLIANCE">Ein Verbund (Großlage)</option>
           <option value="REGION">Spieler in einer Region</option>
-          <option value="ALL">Alle Spieler</option>
+          <option value="ALL">Alle Spieler, jeder für sich</option>
+          <option value="GLOBAL">Alle gemeinsam (globale Großschadenslage)</option>
         </select>
       </label>
       <TargetSearch v-if="form.audience === 'PLAYER'" key="players" v-model="form.target" kind="players" label="Spieler" />
       <TargetSearch v-else-if="isAlliance" key="alliances" v-model="form.target" kind="alliances" label="Verbund" />
+      <label v-if="isGlobal" class="field">Umfang <input v-model.number="form.scale" class="input" type="number" min="0" max="50" required />
+        <small>0 = passend zu den aktiven Spielern, gerade {{ admin.choices?.globalScale ?? 1 }}. Anforderungen, Patienten und Credits der Vorlage gelten mal diesem Wert.</small></label>
       <label v-if="isBroad" class="check"><input v-model="form.activeOnly" type="checkbox" /> Nur gerade aktive Spieler</label>
     </div>
     <div v-if="form.audience === 'REGION'" class="actions">
@@ -123,10 +131,10 @@ async function send() {
         <select v-model="form.place" class="input">
           <option value="POINT">Punkt auf der Karte</option>
           <option value="AREA">Verteilt in einem Gebiet</option>
-          <option value="STATION" :disabled="isAlliance">Nahe einer Wache des Spielers</option>
+          <option value="STATION" :disabled="isMajor">Nahe einer Wache des Spielers</option>
         </select>
       </label>
-      <label class="field">Anzahl{{ isBroad ? ' je Spieler' : '' }} <input v-model.number="form.count" class="input" type="number" min="1" max="200" required /></label>
+      <label v-if="!isGlobal" class="field">Anzahl{{ isBroad ? ' je Spieler' : '' }} <input v-model.number="form.count" class="input" type="number" min="1" max="200" required /></label>
     </div>
     <div v-if="form.place === 'POINT'" class="actions">
       <button type="button" class="btn btn-small" :aria-pressed="drawing === 'point'" @click="drawing = 'point'">{{ shapes.point ? 'Punkt ändern' : 'Punkt setzen' }}</button>
@@ -145,7 +153,7 @@ async function send() {
       <select v-model="form.template" class="input"><option v-for="t in templates" :key="t.key" :value="t.key">{{ t.keyword }}</option></select>
       <small v-if="chosen">{{ formatNumber(chosen.credits) }} Credits</small>
     </label>
-    <MissionForm v-else v-model="custom" single :major="isAlliance" />
+    <MissionForm v-else v-model="custom" single :major="isMajor" />
 
     <div class="fields">
       <label class="field">Sonderbelohnung <input v-model.number="form.bonus" class="input" type="number" min="0" max="10000000" required /></label>

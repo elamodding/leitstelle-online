@@ -86,6 +86,8 @@ abstract class IntegrationTest {
         settings.set("night.to", 0);
         settings.set("calls.share", 0);
         settings.set("construction.timeFactor", 0);
+        // Sonst begänne mitten in einem Test eine globale Großschadenslage.
+        settings.set("global.auto", false);
         // Hauptamtliche rücken in den meisten Tests sofort aus.
         for (String org : List.of("fire", "ems", "police", "other")) {
             settings.set("turnout.containerSeconds", 0);

@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.alliances.AllianceAds;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.AllianceAdminService.Detail;
@@ -62,6 +63,11 @@ public class AllianceController {
         }
     }
 
+    /** @param refund den Anteil für nicht gesendete Nachrichten zurück in die Kasse buchen */
+    record StopAdRequest(boolean refund, @NotBlank(message = "Bitte gib eine Begründung an.")
+                         @Size(max = 200, message = "Die Begründung darf höchstens 200 Zeichen haben.") String reason) {
+    }
+
     record MemberRequest(@NotNull(message = "Der Spieler fehlt.") Long userId) {
     }
 
@@ -84,13 +90,15 @@ public class AllianceController {
     }
 
     private final AllianceAdminService alliances;
+    private final AllianceAds ads;
     private final Memberships memberships;
     private final PlayerService players;
     private final AuditService audit;
 
-    AllianceController(AllianceAdminService alliances, Memberships memberships, PlayerService players,
+    AllianceController(AllianceAdminService alliances, AllianceAds ads, Memberships memberships, PlayerService players,
                        AuditService audit) {
         this.alliances = alliances;
+        this.ads = ads;
         this.memberships = memberships;
         this.players = players;
         this.audit = audit;
@@ -179,6 +187,20 @@ public class AllianceController {
         alliances.book(id, amount, body.reason.trim());
         audit.log(admin, "Verbandskasse gebucht", target(before), body.reason, before.treasury(),
                 before.treasury() + amount);
+    }
+
+    /** Werbung aller Verbünde auf Discord. */
+    @GetMapping("/alliance-ads")
+    public List<AllianceAds.Ad> ads() {
+        return ads.all();
+    }
+
+    @PostMapping("/alliance-ads/{id}/stop")
+    @Transactional
+    public void stopAd(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody StopAdRequest body) {
+        AllianceAds.Ad ad = ads.stopByTeam(id, body.refund);
+        audit.log(admin, "Verbandswerbung beendet", new Target("alliance", ad.allianceId(), ad.alliance()),
+                body.reason, Map.of("sent", ad.sent(), "total", ad.total(), "text", ad.text()), Map.of("refund", body.refund));
     }
 
     @PutMapping("/alliances/{id}/tax")

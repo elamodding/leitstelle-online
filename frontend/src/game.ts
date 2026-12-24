@@ -38,7 +38,7 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'rules'
+export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'ads' | 'rules'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
@@ -94,9 +94,9 @@ export const useGame = defineStore('game', () => {
       fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
       minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
       pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-      majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
+      majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, tickets: true, emergencyCalls: true, aiRating: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, aiRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
   const limits = computed(() => world.value.limits)
@@ -412,7 +412,8 @@ export const useGame = defineStore('game', () => {
     switch (event.type) {
       case 'mission.created':
         if (!finished.has(event.data.id) && putNewer(missions, event.data)) {
-          if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
+          if (event.data.global) toast(`Globale Großschadenslage für alle: ${event.data.keyword}, ${event.data.address}`)
+          else if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
           else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
           // Ein Notruf klingelt, bis jemand abhebt, siehe ringing.ts.
           if (sound.value && !event.data.call) playAlert()
@@ -476,7 +477,9 @@ export const useGame = defineStore('game', () => {
         void loadSnapshot()
         break
       case 'mission.finished': {
-        const { id, success, credits } = event.data
+        const { id, success, credits, rewarded } = event.data
+        // Beteiligte einer globalen Lage bekommen eine eigene Nachricht mit ihrem Anteil.
+        if (rewarded?.includes(me.value?.id ?? 0)) break
         const mission = missions.value.get(id)
         finished.add(id)
         if (mission) {
@@ -506,7 +509,8 @@ export const useGame = defineStore('game', () => {
         triggerRef(buildings)
         break
       case 'alliance.vehicle':
-        putNewer(comrades, event.data)
+        // Bei globalen Großlagen kommen hier auch die eigenen an.
+        if (event.data.userId !== me.value?.id) putNewer(comrades, event.data)
         break
       case 'alliance.building':
         memberBuildings.value.set(event.data.id, event.data)

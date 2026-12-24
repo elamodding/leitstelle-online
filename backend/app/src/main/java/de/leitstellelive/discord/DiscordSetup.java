@@ -60,12 +60,20 @@ final class DiscordSetup {
     static final String LEVEL = "level:";
     static final String PING_NEWS = "ping:news";
     static final String PING_UPDATES = "ping:updates";
+    static final String PING_EVENTS = "ping:events";
+    static final String PING_GLOBALS = "ping:globals";
+    /** Benachrichtigungen, die sich jeder selbst ein- und ausschaltet. */
+    static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS);
     /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}. */
     static final List<String> OWN_ROLES = List.of("sep:team", "staff:lead", "staff:mod", "staff:support", "sep:game",
-            LEVEL + "EXPERT", LEVEL + "ADVANCED", LEVEL + "BEGINNER", LINKED, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES);
+            LEVEL + "EXPERT", LEVEL + "ADVANCED", LEVEL + "BEGINNER", LINKED, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
+            PING_GLOBALS);
 
     static final String NEWS = "channel:news";
     static final String UPDATES = "channel:updates";
+    static final String EVENTS = "channel:events";
+    static final String GLOBALS = "channel:globals";
+    static final String ADS = "channel:ads";
     static final String TICKETS = "category:tickets";
     static final String LOG = "channel:log";
     static final String MOD_LOG = "channel:modlog";
@@ -150,8 +158,17 @@ final class DiscordSetup {
         StandardGuildMessageChannel rules = channel("channel:rules", start, "📜┃regeln", "Was hier gilt", Access.READ, true);
         message("text:rules", rules, "regeln", embed(options.rules()), List.of());
         List<Button> links = new ArrayList<>(List.of(link("📜", "Regeln", rules)));
-        channel(NEWS, start, "📢┃ankündigungen", "Neuigkeiten, Events und Wartungen", Access.READ, true);
+        channel(NEWS, start, "📢┃ankündigungen", "Neuigkeiten und Wartungen", Access.READ, true);
         channel(UPDATES, start, "🚀┃updates", "Neue Versionen und Änderungen", Access.READ, true);
+        if (options.events()) {
+            channel(EVENTS, start, "🎉┃events", "Wann im Spiel ein Event beginnt und endet", Access.READ, true);
+        }
+        if (options.globals()) {
+            channel(GLOBALS, start, "🌍┃großschadenslagen", "Lagen, die alle Spieler gemeinsam abarbeiten", Access.READ, true);
+        }
+        if (options.ads()) {
+            channel(ADS, start, "📣┃verbandswerbung", "Verbünde stellen sich vor und suchen Mitglieder", Access.READ, true);
+        }
         if (options.join().on()) {
             channel(JOINS, start, "🛬┃neu-dabei", "Wer gerade dazugekommen ist", Access.READ, true);
         }
@@ -211,7 +228,7 @@ final class DiscordSetup {
         if (!options.roles().isEmpty()) {
             rows.addAll(ActionRow.partitionOf(options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList()));
         }
-        rows.add(ActionRow.of(List.of(PING_NEWS, PING_UPDATES).stream()
+        rows.add(ActionRow.of(PINGS.stream()
                 .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList()));
         message("text:roles", channel, "rollen", embed(options.roleText()), rows);
         return channel;

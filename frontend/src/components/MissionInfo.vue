@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { PROTOCOL_FIELDS } from '@/lib/call'
-import { formatFactor, formatNumber } from '@/lib/format'
+import { formatDateTime, formatFactor, formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 import CallTranscript from './CallTranscript.vue'
 import UiIcon from './UiIcon.vue'
@@ -62,7 +62,8 @@ const groups = computed(() => {
       </div>
       <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
-      <p v-if="mission.major" class="split">Die Vergütung teilen sich alle Beteiligten nach eingesetzten Fahrzeugen.</p>
+      <p v-if="mission.global" class="split">Globale Großschadenslage: Alle Spieler arbeiten hier gemeinsam. Wer Fahrzeuge schickt, bekommt seinen Anteil der Credits.<template v-if="mission.expiresAt"> Sie endet spätestens {{ formatDateTime(mission.expiresAt) }}.</template></p>
+      <p v-else-if="mission.major" class="split">Die Vergütung teilen sich alle Beteiligten nach eingesetzten Fahrzeugen.</p>
       <p v-else-if="mission.allianceId" class="split">{{ Math.round(game.limits.ownerShare * 100) }} % gehen an {{ mission.ownerName }}, der Rest an alle Beteiligten nach eingesetzten Fahrzeugen.</p>
     </template>
   </section>

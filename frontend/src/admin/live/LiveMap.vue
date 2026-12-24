@@ -67,7 +67,7 @@ function syncMissions() {
   const added: L.Marker[] = []
   for (const mission of props.missions) {
     const look = `phase-${phaseOf(mission)}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}`
-    const text = `${mission.keyword}, ${mission.address} (${mission.owner})`
+    const text = `${mission.keyword}, ${mission.address} (${mission.global ? 'alle Spieler' : mission.owner})`
     let marker = missionMarkers.get(mission.id)
     if (marker?.look === look + text) continue
     const pin = icon(`<div class="marker-pin marker-mission ${look}">${orgIcon(mission.org)}</div>`, 30)

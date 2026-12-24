@@ -31,7 +31,7 @@ public class AdminLive {
 
     /** @param working die Abarbeitung läuft */
     public record LiveMission(long id, long version, long userId, String owner, Long allianceId, String allianceTag,
-                              boolean major, String special, String org, String keyword, String address, double lat,
+                              boolean major, boolean global, String special, String org, String keyword, String address, double lat,
                               double lon, long credits, boolean working, int enroute, int onSite,
                               Instant createdAt) {
     }
@@ -47,7 +47,7 @@ public class AdminLive {
 
     private static final int ROUTE_POINTS = 60;
     private static final String MISSIONS = """
-            SELECT m.id, m.version, m.user_id, u.name AS owner, m.alliance_id, a.tag, m.major, m.special, m.org,
+            SELECT m.id, m.version, m.user_id, u.name AS owner, m.alliance_id, a.tag, m.major, m.global, m.special, m.org,
                    m.keyword, m.address, ST_Y(m.geom::geometry) AS lat, ST_X(m.geom::geometry) AS lon, m.credits,
                    m.work_ends_at IS NOT NULL AS working, m.created_at,
                    (SELECT count(*) FROM vehicles v WHERE v.current_mission_id = m.id AND v.status = 3) AS enroute,
@@ -136,7 +136,7 @@ public class AdminLive {
     private LiveMission mission(ResultSet rs, int row) throws SQLException {
         return new LiveMission(rs.getLong("id"), rs.getLong("version"), rs.getLong("user_id"), rs.getString("owner"),
                 Sql.nullableLong(rs, "alliance_id"), rs.getString("tag"), rs.getBoolean("major"),
-                rs.getString("special"), rs.getString("org"), rs.getString("keyword"), rs.getString("address"),
+                rs.getBoolean("global"), rs.getString("special"), rs.getString("org"), rs.getString("keyword"), rs.getString("address"),
                 rs.getDouble("lat"), rs.getDouble("lon"), rs.getLong("credits"), rs.getBoolean("working"),
                 rs.getInt("enroute"), rs.getInt("on_site"), Sql.instant(rs, "created_at"));
     }

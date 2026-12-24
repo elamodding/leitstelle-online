@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.missions.GlobalMissions;
 import static de.leitstellelive.admin.Permission.ALLIANCES;
 import static de.leitstellelive.admin.Permission.BULK;
 import static de.leitstellelive.admin.Permission.CONTENT;
@@ -73,7 +74,10 @@ public class LiveController {
                          @Pattern(regexp = "ADMIN|EVENT", message = "Unbekannte Kennzeichnung.") String special,
                          @Size(max = 200, message = "Der Hinweis darf höchstens 200 Zeichen haben.")
                          @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String notice,
-                         boolean asCall, boolean activeOnly, Instant at) {
+                         boolean asCall, boolean activeOnly,
+                         @Min(value = 0, message = "Der Umfang liegt zwischen 1 und 50.")
+                         @Max(value = GlobalMissions.MAX_SCALE, message = "Der Umfang liegt zwischen 1 und 50.") int scale,
+                         Instant at) {
     }
 
     record RequirementsRequest(@NotNull(message = "Die Anforderungen fehlen.") ArrayNode requirements) {
@@ -100,28 +104,34 @@ public class LiveController {
     record TemplateRef(String key, String keyword, String org, boolean major, long credits, boolean call) {
     }
 
-    /** Alles, was die Formulare zur Auswahl anbieten. */
+    /**
+     * Alles, was die Formulare zur Auswahl anbieten.
+     *
+     * @param globalScale Umfang einer globalen Großschadenslage, der zu den gerade aktiven Spielern passt
+     */
     record Choices(List<Catalog.BuildingType> buildingTypes, List<Catalog.VehicleType> vehicleTypes,
-                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates) {
+                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale) {
     }
 
     private final AdminLive live;
     private final MissionControl control;
     private final MissionDevelopment development;
     private final Deployments deployments;
+    private final GlobalMissions globals;
     private final ContentService content;
     private final Catalog catalog;
     private final AuditService audit;
     private final JdbcClient db;
     private final TransactionTemplate tx;
 
-    LiveController(AdminLive live, MissionControl control, MissionDevelopment development, Deployments deployments,
+    LiveController(AdminLive live, MissionControl control, MissionDevelopment development, Deployments deployments, GlobalMissions globals,
                    ContentService content, Catalog catalog, AuditService audit, JdbcClient db,
                    TransactionTemplate tx) {
         this.live = live;
         this.control = control;
         this.development = development;
         this.deployments = deployments;
+        this.globals = globals;
         this.content = content;
         this.catalog = catalog;
         this.audit = audit;
@@ -141,7 +151,7 @@ public class LiveController {
     Choices choices() {
         return new Choices(catalog.buildingTypes(), catalog.vehicleTypes(), catalog.equipmentTypes(), catalog.roles(), catalog.trainings(),
                 Stream.concat(catalog.missionTemplates().stream().map(t -> reference(t, false)),
-                        catalog.majorTemplates().stream().map(t -> reference(t, true))).toList());
+                        catalog.majorTemplates().stream().map(t -> reference(t, true))).toList(), globals.suggestedScale());
     }
 
     private static TemplateRef reference(Catalog.MissionTemplate t, boolean major) {
@@ -181,7 +191,7 @@ public class LiveController {
         }
         var request = new Deployments.Request(body.audience, body.audienceId, body.region, body.place, body.point,
                 body.area, body.template, custom, body.count, body.bonus, body.special, body.notice, body.asCall, body.activeOnly,
-                body.at);
+                body.scale, body.at);
         deployments.check(request);
         return tx.execute(status -> {
             long id = deployments.create(admin.id(), request);

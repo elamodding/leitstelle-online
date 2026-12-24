@@ -1,5 +1,5 @@
 import { request, upload } from '@/lib/api'
-import type { Article, Building, DutyHours, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, Article, Building, DutyHours, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
   Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
@@ -93,6 +93,8 @@ export const adminApi = {
   finishCourses: (id: number) => post<{ count: number }>(`/players/${id}/courses/finish`),
 
   alliances: (q: string, page: number) => get<AllianceRow[]>(`/alliances${query({ q, page })}`),
+  allianceAds: () => get<AllianceAd[]>('/alliance-ads'),
+  stopAd: (id: number, refund: boolean, reason: string) => post(`/alliance-ads/${id}/stop`, { refund, reason }),
   alliance: (id: number) => get<AllianceDetail>(`/alliances/${id}`),
   createAlliance: (body: { name: string; tag: string; description: string; leaderId: number }) =>
     post<{ id: number }>('/alliances', body),

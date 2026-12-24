@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import java.util.stream.Stream;
 import de.leitstellelive.vehicles.DoctorPickup;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -164,20 +165,28 @@ public class MissionService {
     /** Großlage für den ganzen Verbund. Rechte und Wartezeit prüft {@link SharedMissions}. */
     @Transactional
     public long createMajor(long userId, long allianceId, MissionTemplate template, LatLon position, String address) {
-        return create(userId, allianceId, template, position, address, "alliance.majorExpireHours", List.of());
+        return create(userId, MajorScope.of(allianceId), template, position, address, "alliance.majorExpireHours", List.of());
     }
 
-    private long create(long userId, Long majorAlliance, MissionTemplate template, LatLon position, String address,
+    /** Großlage für alle Spieler. Die Voraussetzungen prüft {@link GlobalMissions}. */
+    @Transactional
+    public long createGlobal(long userId, int scale, MissionTemplate template, LatLon position, String address) {
+        Instant end = Sql.now().plus(Duration.ofHours(settings.getLong("global.expireHours")));
+        return create(userId, MajorScope.global(scale, end), GlobalMissions.scaled(template, scale), position, address,
+                "global.expireHours", List.of());
+    }
+
+    private long create(long userId, MajorScope major, MissionTemplate template, LatLon position, String address,
                         String expireHours, List<MissionTemplate> callOptions) {
-        if (majorAlliance == null) {
+        if (major == null) {
             // Wer gerade austritt, wartet: Die Verbundsgebäude entscheiden mit, ob Patienten transportiert werden.
             memberships.hold(userId);
         }
         Instant now = Sql.now();
         Escalation escalation = MissionDevelopment.rollEscalation(template);
         long id = missions.insert(userId, template, reward(template.credits()), position, address, now, escalation,
-                MissionDevelopment.rollReinforcement(template), majorAlliance);
-        care.create(userId, majorAlliance, id, template);
+                MissionDevelopment.rollReinforcement(template), major);
+        care.create(userId, major, id, template);
         if (callOptions.isEmpty()) {
             MissionDevelopment.scheduleEscalation(jobs, id, escalation, now);
         } else {
@@ -713,9 +722,9 @@ public class MissionService {
         }
         dropFollowers(missionId, v -> true);
         missions.close(missionId, State.DONE, now);
-        treasury.income(shares, (mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
+        treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
                 missionId);
-        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), missionId, true, shares));
+        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, true, shares));
     }
 
     /**
@@ -725,7 +734,7 @@ public class MissionService {
      * der Personen beitrugen. Sonst lohnte es sich, überzählige mitzuschicken.
      */
     private Map<Long, Long> shares(Mission mission) {
-        if (mission.allianceId() == null) {
+        if (mission.allianceId() == null && !mission.global()) {
             return Map.of(mission.userId(), mission.credits());
         }
         List<Vehicle> present = new ArrayList<>(vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene)
@@ -748,6 +757,10 @@ public class MissionService {
             } else {
                 used.remove(used.size() - 1);
             }
+        }
+        if (mission.global() && counts.isEmpty()) {
+            // Wer sie gestartet hat, bekommt nichts, wenn niemand geholfen hat.
+            return Map.of();
         }
         return split(mission.credits(), mission.major() ? 0 : settings.getDouble("alliance.ownerShare"),
                 mission.userId(), counts);
@@ -773,12 +786,20 @@ public class MissionService {
             return null;
         }
         Instant now = Sql.now();
+        if (mission.global()) {
+            // Niemand ist allein zuständig. Stehen gebliebene Fahrzeuge dürfen die nächste Lage nicht aufhalten.
+            if (mission.workEndsAt() != null) {
+                return mission.workEndsAt().plusSeconds(60);
+            }
+            abort(mission, now);
+            return null;
+        }
         if (!vehicles.ofMission(missionId).isEmpty() || !vehicles.followersOf(missionId).isEmpty()
                 || mission.workEndsAt() != null || isWorkDone(mission) && care.anyAtScene(missionId)) {
             return now.plus(Duration.ofHours(1));
         }
         missions.close(missionId, State.EXPIRED, now);
-        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), missionId, false, Map.of()));
+        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, false, Map.of()));
         return null;
     }
 
@@ -787,7 +808,7 @@ public class MissionService {
         care.dismissAll(mission.id());
         release(mission.id(), now, v -> true);
         missions.close(mission.id(), State.EXPIRED, now);
-        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.id(), false, Map.of()));
+        events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), mission.id(), false, Map.of()));
     }
 
     /** Zeit bis zur Ankunft aller freien und anderswo gebundenen eigenen Fahrzeuge samt Ausrückzeit, schnellstes zuerst. */
@@ -818,10 +839,11 @@ public class MissionService {
         return result;
     }
 
-    /** Bodenfahrzeuge nur bis zu einer festen Luftlinie, Luftfahrzeuge über die ganze Karte. */
+    /** Bodenfahrzeuge nur bis zu einer festen Luftlinie, bei globalen Lagen auf Wunsch unbegrenzt. Luftfahrzeuge über die ganze Karte. */
     private boolean inReach(Vehicle vehicle, LatLon from, Mission mission) {
-        return catalog.vehicleType(vehicle.typeId()).isAirborne()
-                || LocationFinder.distance(from, mission.position()) <= settings.getLong("missions.maxRoadKm") * 1000;
+        long km = settings.getLong(mission.global() ? "global.maxRoadKm" : "missions.maxRoadKm");
+        return catalog.vehicleType(vehicle.typeId()).isAirborne() || mission.global() && km == 0
+                || LocationFinder.distance(from, mission.position()) <= km * 1000;
     }
 
     public Optional<MissionView> view(long missionId) {
@@ -833,13 +855,13 @@ public class MissionService {
         return missions.find(missionId).filter(m -> m.state() == State.OPEN).map(this::toFullView);
     }
 
-    /** Eigene Einsätze und die des Verbunds. */
+    /** Eigene Einsätze, die des Verbunds und globale Großlagen. */
     public List<MissionView> openVisibleTo(long userId) {
         return missions.openVisibleTo(userId).stream().map(this::toView).toList();
     }
 
     private MissionView toView(Mission m) {
-        return m.isUnclear() ? toCallView(m) : toFullView(m);
+        return m.isUnclear() ? toCallView(m) : m.global() ? toFullView(m).anonymous() : toFullView(m);
     }
 
     /** Alles richtet sich nach der Einstufung. So bleibt eine falsche bis zur ersten Ankunft unbemerkt. */
@@ -858,7 +880,7 @@ public class MissionService {
                 status(requirements.size(), requirements, Map.of(), List.of(), join(assigned, followers), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), List.of(), missions.reports(m.id()),
-                m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
+                m.userId(), m.ownerName(), m.allianceId(), m.major(), false, null, Map.of(), m.special(),
                 assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m),
                 m.call().protocol());
     }
@@ -886,7 +908,9 @@ public class MissionService {
                         join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), people, missions.reports(m.id()), m.userId(),
-                m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
+                m.ownerName(), m.allianceId(), m.major(), m.global(), m.expiresAt(), m.global() ? missions.helpers(
+                Stream.concat(assigned.stream(), followers.stream()).map(Vehicle::userId).collect(Collectors.toSet()))
+                : Map.of(), m.special(), assigned.stream().map(Vehicle::id).toList(),
                 queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null,
                 m.call() == null ? Map.of() : m.call().protocol());
     }
@@ -934,9 +958,9 @@ public class MissionService {
         return catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings());
     }
 
-    /** Zugriff haben der Besitzer und bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds. */
+    /** Zugriff haben der Besitzer, bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds, bei globalen alle. */
     private Mission requireOpen(Optional<Mission> mission, long userId) {
-        Mission m = mission.filter(x -> x.userId() == userId && !x.major() || x.allianceId() != null
+        Mission m = mission.filter(x -> x.userId() == userId && !x.major() || x.global() || x.allianceId() != null
                         && memberships.of(userId).filter(a -> a.allianceId() == x.allianceId()).isPresent())
                 .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
         if (m.state() != State.OPEN) {

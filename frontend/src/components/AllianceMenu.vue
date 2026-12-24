@@ -13,9 +13,10 @@ const PAGES: { tab: AllianceTab; label: string }[] = [
   { tab: 'treasury', label: 'Kasse' },
   { tab: 'buildings', label: 'Gebäude' },
   { tab: 'majors', label: 'Großlagen' },
+  { tab: 'ads', label: 'Werbung' },
   { tab: 'rules', label: 'Regeln' },
 ]
-const pages = computed(() => PAGES.filter((p) => p.tab !== 'requests' || game.can('MEMBERS')))
+const pages = computed(() => PAGES.filter((p) => (p.tab !== 'requests' || game.can('MEMBERS')) && (p.tab !== 'ads' || game.has('allianceAds'))))
 const applications = computed(() =>
   game.can('MEMBERS') ? (game.alliance?.requests.filter((r) => r.kind === 'APPLICATION').length ?? 0) : 0)
 /** Ohne Verbund zählen die Einladungen. */

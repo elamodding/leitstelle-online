@@ -21,6 +21,9 @@
   ],
   "news": true,
   "releases": true,
+  "events": true,
+  "globals": true,
+  "ads": true,
   "roles": [
     "🚒 Feuerwehr #E53935",
     "🚑 Rettungsdienst #FB8C00",
@@ -145,6 +148,8 @@
     "sep:picks": "━━━━ 🎭 INTERESSEN ━━━━ #2B2D31",
     "sep:pings": "━━━━ 🔔 BENACHRICHTIGUNGEN ━━━━ #2B2D31",
     "ping:news": "📢 Neuigkeiten #90A4AE",
-    "ping:updates": "🚀 Updates #90A4AE"
+    "ping:updates": "🚀 Updates #90A4AE",
+    "ping:events": "🎉 Events #90A4AE",
+    "ping:globals": "🌍 Großschadenslagen #90A4AE"
   }
 }

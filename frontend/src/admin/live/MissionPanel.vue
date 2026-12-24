@@ -59,7 +59,7 @@ async function saveRequirements() {
 }
 const escalate = () => act('Einsatz verschärft', () => adminApi.escalate(props.id, template.value))
 const addPersons = () => act('Personen hinzugefügt', () => adminApi.addPersons(props.id, {
-  ...persons, department: persons.kind === 'PATIENT' ? persons.department : undefined,
+  ...persons, needsTransport: persons.needsTransport && !mission.value?.global, department: persons.kind === 'PATIENT' ? persons.department : undefined,
 }))
 async function finish(reward: boolean) {
   if (await admin.run('Einsatz beendet', () => adminApi.finishMission(props.id, reward))) emit('close')
@@ -76,6 +76,7 @@ async function remove() {
       <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
       <button class="btn btn-small close" @click="emit('close')">Zurück</button>
     </div>
+    <p v-if="mission.global"><strong>Globale Großschadenslage</strong>, alle Spieler arbeiten gemeinsam<template v-if="mission.expiresAt">, endet spätestens {{ formatDateTime(mission.expiresAt) }}</template></p>
     <p>{{ mission.description }}</p>
     <dl class="facts">
       <dt>Ort</dt><dd>{{ mission.address }}</dd>
@@ -109,13 +110,13 @@ async function remove() {
 
       <form class="stack" @submit.prevent="addPersons">
         <div class="fields">
-          <label class="field">Personen <select v-model="persons.kind" class="input"><option value="PATIENT">Patienten</option><option value="PRISONER">Gefangene</option></select></label>
+          <label class="field">Personen <select v-model="persons.kind" class="input"><option value="PATIENT">Patienten</option><option v-if="!mission.global" value="PRISONER">Gefangene</option></select></label>
           <label class="field">Anzahl <input v-model.number="persons.count" class="input" type="number" min="1" max="20" required /></label>
           <template v-if="persons.kind === 'PATIENT'">
             <label class="field">Fachabteilung <select v-model="persons.department" class="input"><option v-for="d in admin.departments" :key="d">{{ d }}</option></select></label>
             <div class="field">
               <label class="check"><input v-model="persons.needsDoctor" type="checkbox" /> Notarzt nötig</label>
-              <label class="check"><input v-model="persons.needsTransport" type="checkbox" /> Transport nötig</label>
+              <label v-if="!mission.global" class="check"><input v-model="persons.needsTransport" type="checkbox" /> Transport nötig</label>
             </div>
           </template>
         </div>

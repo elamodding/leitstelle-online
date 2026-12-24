@@ -62,8 +62,10 @@ const enroute = computed(() => involved.value.filter((v) => v.status === 3))
 const queued = computed(() => vehicles.value.filter((v) => v.nextMissionIds.includes(props.id)))
 const queuedOthers = computed(() => mission.value?.queued.filter((v) => !game.isMine(v)) ?? [])
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
+/** Zu globalen Großlagen dürfen Bodenfahrzeuge von weiter weg kommen. */
+const roadLimit = computed(() => (mission.value?.global ? game.limits.globalMaxRoadKm || Infinity : game.limits.maxRoadKm))
 const candidates = computed(() => vehicles.value.filter((v) =>
-  mission.value && availability(v, props.id) && inReach(game.typeOf(v), v, mission.value, game.limits.maxRoadKm)))
+  mission.value && availability(v, props.id) && inReach(game.typeOf(v), v, mission.value, roadLimit.value)))
 const missing = computed(() => missingLines(mission.value?.requirements ?? []))
 const progress = computed(() => (mission.value ? progressOf(mission.value, game.now) : 0))
 /** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt. */
@@ -288,7 +290,7 @@ function onClick(event: MouseEvent) {
           <h3>Weiteralarmiert</h3>
           <MissionVehicles v-if="queued.length" :mission-id="id" :vehicles="queued" queued :busy="busy" @recall="recall" />
           <p v-for="vehicle in queuedOthers" :key="vehicle.id" class="other">
-            {{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }}) · {{ game.memberName(vehicle.userId) }}</span>
+            {{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }}) · {{ mission.helpers[vehicle.userId] ?? game.memberName(vehicle.userId) }}</span>
             <button v-if="mission.ownerId === game.me?.id && !mission.major" class="btn btn-small" :disabled="busy" @click="recall([vehicle])">Entlassen</button>
           </p>
         </template>
@@ -319,7 +321,7 @@ function onClick(event: MouseEvent) {
       <button class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
       <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
-      <button v-if="mission.major && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
+      <button v-if="mission.major && !mission.global && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
       <button v-else-if="!mission.major" class="btn share" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
       <span class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>

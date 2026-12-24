@@ -1,5 +1,11 @@
 package de.leitstellelive.discord;
 
+import java.util.ArrayList;
+import java.util.Locale;
+import de.leitstellelive.core.Sql;
+import java.text.NumberFormat;
+import org.springframework.jdbc.core.RowMapper;
+import de.leitstellelive.alliances.AllianceAds;
 import org.springframework.transaction.event.TransactionalEventListener;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -134,6 +140,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordLinks links;
     private final DiscordMirror mirror;
     private final DiscordModeration moderation;
+    private final AllianceAds ads;
     private final JdbcClient db;
     private final Presence presence;
     private final ReleaseCheck releases;
@@ -156,7 +163,7 @@ public class DiscordBot extends ListenerAdapter {
     private volatile boolean retry;
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordMirror mirror,
-               DiscordModeration moderation, JdbcClient db, Presence presence, ReleaseCheck releases,
+               DiscordModeration moderation, AllianceAds ads, JdbcClient db, Presence presence, ReleaseCheck releases,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -164,6 +171,7 @@ public class DiscordBot extends ListenerAdapter {
         this.links = links;
         this.mirror = mirror;
         this.moderation = moderation;
+        this.ads = ads;
         this.db = db;
         this.presence = presence;
         this.releases = releases;
@@ -230,7 +238,7 @@ public class DiscordBot extends ListenerAdapter {
         if (title == null || title.isBlank() || title.length() > 250 || text == null || text.isBlank() || text.length() > 4000) {
             throw ApiException.badRequest("Der Titel hat 1 bis 250 Zeichen, der Text 1 bis 4000.");
         }
-        if (ping != null && !DiscordSetup.PING_NEWS.equals(ping) && !DiscordSetup.PING_UPDATES.equals(ping)) {
+        if (ping != null && !DiscordSetup.PINGS.contains(ping)) {
             throw ApiException.badRequest("Diese Benachrichtigung gibt es nicht.");
         }
         try {
@@ -696,8 +704,7 @@ public class DiscordBot extends ListenerAdapter {
     private String ping(Guild guild, Member member, String key) {
         OptionalLong id = settings.object(guild.getIdLong(), key);
         Role role = id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
-        return role == null || !DiscordSetup.harmless(role, settings) ? "Diese Rolle steht nicht mehr zur Wahl." : flip(guild, member, role, "sep:pings",
-                List.of(DiscordSetup.PING_NEWS, DiscordSetup.PING_UPDATES));
+        return role == null || !DiscordSetup.harmless(role, settings) ? "Diese Rolle steht nicht mehr zur Wahl." : flip(guild, member, role, "sep:pings", DiscordSetup.PINGS);
     }
 
     /**
@@ -728,7 +735,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private String toggle(Guild guild, Member member, Options options, String name) {
-        if (name.equals(DiscordSetup.PING_NEWS) || name.equals(DiscordSetup.PING_UPDATES)) {
+        if (DiscordSetup.PINGS.contains(name)) {
             return ping(guild, member, name);
         }
         String key = DiscordLayout.plain(name);
@@ -888,17 +895,129 @@ public class DiscordBot extends ListenerAdapter {
         if (guild.isEmpty()) {
             return;
         }
+        Config config = settings.current();
+        Options options = config.options();
+        post(options.news(), guild.get(), DiscordSetup.NEWS, channel -> news(channel, config));
+        post(options.releases(), guild.get(), DiscordSetup.UPDATES, this::release);
+        // Wer nach dem Update noch keinen eigenen Kanal hat, liest es bei den Ankündigungen.
+        post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
+        post(options.globals(), guild.get(), present(guild.get(), DiscordSetup.GLOBALS), this::globals);
+        post(options.ads(), guild.get(), DiscordSetup.ADS, this::ads);
+    }
+
+    /** Scheitert eine Art von Meldung, kommen die anderen trotzdem an. */
+    private void post(boolean on, Guild guild, String key, Consumer<StandardGuildMessageChannel> action) {
         try {
-            Config config = settings.current();
-            if (config.options().news()) {
-                target(guild.get(), DiscordSetup.NEWS).ifPresent(channel -> news(channel, config));
-            }
-            if (config.options().releases()) {
-                target(guild.get(), DiscordSetup.UPDATES).ifPresent(this::release);
+            if (on) {
+                target(guild, key).ifPresent(action);
             }
         } catch (RuntimeException e) {
             LOG.warn("Meldung an Discord fehlgeschlagen: {}", e.getMessage());
         }
+    }
+
+    private String present(Guild guild, String key) {
+        return target(guild, key).isPresent() ? key : DiscordSetup.NEWS;
+    }
+
+    /** Kann ein Verbund gerade Werbung schalten? */
+    boolean takesAds() {
+        return ads.enabled() && online() && settings.options().ads()
+                && guild().flatMap(g -> target(g, DiscordSetup.ADS)).filter(StandardGuildMessageChannel::canTalk).isPresent();
+    }
+
+    /** Die erste Nachricht soll nicht erst mit der nächsten Runde kommen. */
+    void adsChanged() {
+        worker.execute(() -> guild().ifPresent(g -> post(settings.options().ads(), g, DiscordSetup.ADS, this::ads)));
+    }
+
+    private void ads(StandardGuildMessageChannel channel) {
+        for (AllianceAds.Ad ad : ads.due()) {
+            send(channel, "📣 " + ad.alliance() + " [" + ad.tag() + "]", ad.text() + "\n\n👥 **" + ad.members()
+                    + (ad.members() == 1 ? " Mitglied" : " Mitglieder") + "** · Beitreten: im Spiel unter „Verbund“ nach **"
+                    + ad.tag() + "** suchen", null);
+            ads.sent(ad);
+        }
+    }
+
+    private void events(StandardGuildMessageChannel channel) {
+        record Event(long id, String name, String description, Instant start, Instant end, int credits, int discount, int rate,
+                     int goal, long reward) {
+        }
+        db.sql("SELECT * FROM events e WHERE start_at <= now() AND end_at > now() AND NOT EXISTS (SELECT 1 FROM discord_posts p "
+                        + "WHERE p.kind = 'event-start' AND p.ref = e.id::text) ORDER BY start_at LIMIT 5")
+                .query((rs, i) -> new Event(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
+                        Sql.instant(rs, "start_at"), Sql.instant(rs, "end_at"), rs.getInt("credits_percent"),
+                        rs.getInt("discount_percent"), rs.getInt("rate_percent"), rs.getInt("goal"), rs.getLong("reward_credits")))
+                .list().forEach(e -> {
+                    List<String> facts = new ArrayList<>();
+                    if (e.credits > 0) {
+                        facts.add("💰 " + e.credits + " % mehr Credits für Einsätze");
+                    }
+                    if (e.discount > 0) {
+                        facts.add("🏷️ " + e.discount + " % Rabatt");
+                    }
+                    if (e.rate > 0) {
+                        facts.add("🚨 " + e.rate + " % mehr Einsätze");
+                    }
+                    if (e.goal > 0) {
+                        facts.add("🎯 Ziel: " + e.goal + " Einsätze, Belohnung " + number(e.reward) + " Credits");
+                    }
+                    facts.add("⏳ Endet " + stamp(e.end));
+                    send(channel, "🎉 " + e.name + " hat begonnen", (e.description + "\n\n" + String.join("\n", facts)).strip(),
+                            DiscordSetup.PING_EVENTS);
+                    posted("event-start", String.valueOf(e.id));
+                });
+        // Nur was der Bot auch angekündigt hat, sonst meldete er nach einem Ausfall längst Vergangenes.
+        db.sql("SELECT id, name FROM events e WHERE end_at <= now() AND EXISTS (SELECT 1 FROM discord_posts p WHERE "
+                        + "p.kind = 'event-start' AND p.ref = e.id::text) AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE "
+                        + "p.kind = 'event-end' AND p.ref = e.id::text) ORDER BY end_at LIMIT 5")
+                .query((rs, i) -> Map.entry(rs.getLong(1), rs.getString(2))).list().forEach(e -> {
+                    send(channel, "🏁 " + e.getValue() + " ist vorbei", "Danke an alle, die mitgemacht haben!", null);
+                    posted("event-end", String.valueOf(e.getKey()));
+                });
+    }
+
+    private void globals(StandardGuildMessageChannel channel) {
+        record Global(long id, String keyword, String description, String address, long credits, Instant expires, boolean success,
+                      long players, long units, Instant created, Instant finished) {
+        }
+        String select = """
+                SELECT m.*, (SELECT count(DISTINCT v.user_id) FROM mission_vehicles a JOIN vehicles v ON v.id = a.vehicle_id
+                    WHERE a.mission_id = m.id) AS players, (SELECT count(*) FROM mission_vehicles a WHERE a.mission_id = m.id) AS units
+                FROM missions m WHERE m.global AND m.special IS DISTINCT FROM 'TEST'
+                """;
+        RowMapper<Global> row = (rs, i) -> new Global(rs.getLong("id"), rs.getString("keyword"), rs.getString("description"),
+                rs.getString("address"), rs.getLong("credits"), Sql.instant(rs, "expires_at"), "DONE".equals(rs.getString("state")),
+                rs.getLong("players"), rs.getLong("units"), Sql.instant(rs, "created_at"), Sql.instant(rs, "finished_at"));
+        db.sql(select + "AND m.state = 'OPEN' AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'global-start' "
+                + "AND p.ref = m.id::text) ORDER BY m.id LIMIT 5").query(row).list().forEach(m -> {
+                    send(channel, "🌍 Großschadenslage: " + m.keyword, m.description + "\n\n📍 " + m.address
+                            + "\n💰 Zusammen rund " + number(m.credits) + " Credits, geteilt nach eingesetzten Fahrzeugen"
+                            + "\n⏳ Spätestens vorbei " + stamp(m.expires)
+                            + "\n\nAlle Spieler können jetzt gemeinsam alarmieren, egal aus welchem Verbund.", DiscordSetup.PING_GLOBALS);
+                    posted("global-start", String.valueOf(m.id));
+                });
+        db.sql(select + "AND m.state <> 'OPEN' AND EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'global-start' "
+                + "AND p.ref = m.id::text) AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'global-end' "
+                + "AND p.ref = m.id::text) ORDER BY m.id LIMIT 5").query(row).list().forEach(m -> {
+                    long minutes = Math.max(1, Duration.between(m.created, m.finished).toMinutes());
+                    send(channel, (m.success ? "✅ Geschafft: " : "⛔ Beendet: ") + m.keyword, m.success
+                            ? "Die Lage ist nach " + (minutes < 60 ? minutes + " min" : minutes / 60 + " h " + minutes % 60 + " min")
+                            + " abgearbeitet.\n\n👥 " + number(m.players) + " Spieler mit " + number(m.units)
+                            + " Fahrzeugen\n💰 " + number(m.credits) + " Credits verteilt\n\nDanke an alle Beteiligten!"
+                            : "Diesmal kam nicht genug Hilfe zusammen. Bei der nächsten Lage zählt jedes Fahrzeug.", null);
+                    posted("global-end", String.valueOf(m.id));
+                });
+    }
+
+    private static String number(long value) {
+        return NumberFormat.getIntegerInstance(Locale.GERMANY).format(value);
+    }
+
+    /** Zeigt jedem die Zeit in seiner Zeitzone. */
+    private static String stamp(Instant at) {
+        return "<t:" + at.getEpochSecond() + ":R>, <t:" + at.getEpochSecond() + ":f>";
     }
 
     private Optional<StandardGuildMessageChannel> target(Guild guild, String key) {
