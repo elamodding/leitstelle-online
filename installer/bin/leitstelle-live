@@ -40,7 +40,7 @@ Aufruf: leitstelle-live <befehl>
   unlock                 Sperre nach zu vielen Anmeldeversuchen sofort aufheben
   reset                  Hard-Reset: ausgewählte Teile des Spielstands löschen, vorher mit Backup
   maintenance on|off     Wartungsmodus
-  ai                     kostenlose KI für die Bewertung der Öffentlichkeitsarbeit einrichten
+  ai                     KI für die Bewertung der Öffentlichkeitsarbeit einrichten
   ai off                 KI abschalten, dann bewerten feste Regeln
   update <installer.run> Update aus einer Installer-Datei
   update --latest        neueste Version vom GitHub-Release laden und installieren
@@ -523,7 +523,7 @@ cmd_maintenance() {
 # Dasselbe wie im Admin-Bereich unter „KI“. Schlüssel und Modell landen in der Datenbank und gelten ohne Neustart.
 cmd_ai() {
   need_root
-  local key url models choice model=openai/gpt-oss-120b
+  local key url models choice model="^$"
   case ${1:-} in
     off)
       run_app --ai-off
@@ -533,21 +533,33 @@ cmd_ai() {
     *) die "Aufruf: leitstelle-live ai oder ai off" ;;
   esac
   cat <<'HILFE'
-Eine KI kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist. Voreingestellt ist der Anbieter Groq
-(mit q, nicht das kostenpflichtige Grok von xAI). Sein kostenloser Tarif reicht dafür. Lege unter https://console.groq.com/keys ein Konto und einen API-Schlüssel an und
-hinterlege dort keine Zahlungsdaten, dann entstehen keine Kosten.
-Ist das Gratis-Kontingent aufgebraucht, bewerten feste Regeln weiter.
+Eine KI kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist. Ohne sie bewerten feste Regeln.
 Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt.
+
+  1  Google Gemini   Schlüssel: https://aistudio.google.com/apikey
+                     Für Spieler in der EU verlangt Google ein Projekt mit Zahlungsart, der Verbrauch ist klein.
+  2  Mistral (EU)    Schlüssel: https://console.mistral.ai/api-keys
+  3  Groq            Schlüssel: https://console.groq.com/keys
+                     Gratis-Tarif mit Tagesgrenze. Groq mit q, nicht das kostenpflichtige Grok von xAI.
+  4  Eigene Adresse  zum Beispiel Ollama auf diesem Server: http://127.0.0.1:11434/v1
 HILFE
-  url=$(env_value AI_URL)
-  [[ -z $url ]] || echo "In der .env steht mit AI_URL ein eigener Anbieter. Der Schlüssel geht deshalb an: $url"
+  read -rp "Anbieter [1]: " choice
+  case ${choice:-1} in
+    1) url=https://generativelanguage.googleapis.com/v1beta/openai model='^gemini-(flash-lite-latest|[0-9.]+-flash-lite)$' ;;
+    2) url=https://api.mistral.ai/v1 model='^mistral-small-latest$' ;;
+    3) url=https://api.groq.com/openai/v1 model='^openai/gpt-oss-120b$' ;;
+    4) read -rp "Adresse: " url
+       [[ $url =~ ^https?://[^[:space:]]+$ ]] || die "Die Adresse beginnt mit https:// oder http://." ;;
+    *) die "Bitte gib eine Zahl von 1 bis 4 ein." ;;
+  esac
   read -rsp "API-Schlüssel (Eingabe bleibt unsichtbar): " key; echo
   [[ $key =~ ^[A-Za-z0-9._-]{8,300}$ ]] || die "Das sieht nicht nach einem API-Schlüssel aus."
   echo "Prüfe den Schlüssel ..."
-  models=$(run_app --ai-models <<< "$key" | grep -E '^[A-Za-z0-9._:/-]+$' || true)
+  models=$(printf '%s\n%s\n' "$key" "$url" | run_app --ai-models | grep -E '^[A-Za-z0-9._:/-]+$' || true)
   [[ -n $models ]] || die "Mit diesem Schlüssel lässt sich kein Modell abrufen. Die Ursache steht oben."
   # Sonst wählt der Betreiber selbst, denn Anbieter tauschen ihre Modelle aus.
-  if ! grep -qxF "$model" <<< "$models"; then
+  model=$(grep -E "$model" <<< "$models" | sort -V | tail -1 || true)
+  if [[ -z $model ]]; then
     echo "Verfügbare Modelle (nimm ein Sprachmodell, keines für Audio):"
     awk '{ printf "%3d  %s\n", NR, $0 }' <<< "$models"
     read -rp "Nummer des Modells: " choice
@@ -555,7 +567,7 @@ HILFE
     model=$(sed -n "$((10#$choice))p" <<< "$models")
     [[ -n $model ]] || die "Diese Nummer steht nicht in der Liste."
   fi
-  printf '%s\n%s\n' "$key" "$model" | run_app --ai-save
+  printf '%s\n%s\n%s\n' "$key" "$model" "$url" | run_app --ai-save
   forget_ai_env
   echo "Modell: $model"
 }

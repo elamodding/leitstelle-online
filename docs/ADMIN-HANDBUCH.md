@@ -519,9 +519,10 @@ Spiel dabei neu, meldet die Seite das und verbindet sich von selbst wieder.
 
 ### KI einrichten
 
-1. Beim Anbieter Groq ein Konto ohne Zahlungsdaten und unter „API Keys“ einen Schlüssel anlegen
-2. Reiter „KI“: Schlüssel eintragen, „Schlüssel prüfen und Modelle laden“
-3. Modell wählen (`openai/gpt-oss-120b` ist vorausgewählt, wenn es das gibt), „Speichern und einschalten“
+1. Reiter „KI“: Anbieter wählen (Google Gemini, Mistral, Groq, eigene KI auf dem Server oder ein anderer). Darunter steht, was er
+   kostet und wo es den Schlüssel gibt
+2. Schlüssel eintragen, „Schlüssel prüfen und Modelle laden“
+3. Modell wählen, ein passendes ist meist vorgewählt, „Speichern und einschalten“
 4. Mit „Bewerten lassen“ einen Text ausprobieren
 
 Der Reiter zeigt auch Verbrauch und letzten Fehler. Die Tagesgrenze steht unter „Wirtschaft“. „KI abschalten“ löscht den

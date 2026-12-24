@@ -750,5 +750,5 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
 | Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |
-| Groq statt Gemini | Googles Bedingungen erlauben für Nutzer in der EU nur bezahlte Gemini-Dienste. |
+| Anbieter der KI zur Wahl, Gemini zuerst | So gewünscht. Googles Bedingungen verlangen für Nutzer in der EU ein Projekt mit Zahlungsart, das steht im Adminbereich dabei. Mistral, Groq und eine eigene KI bleiben als Alternativen. |
 | Nach der Frist gibt es beim Abriss keine Erstattung | Sonst ließe sich Geld in Gebäuden parken; so war es gewünscht. |

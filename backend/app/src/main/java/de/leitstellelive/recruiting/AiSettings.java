@@ -122,6 +122,9 @@ public class AiSettings {
                     ? "Der Anbieter antwortet anders als erwartet. Stimmt die Adresse?" : "Der Anbieter ist nicht erreichbar.";
         }
         return switch (answer.status) {
+            // Google meldet einen falschen Schlüssel mit 400.
+            case 400 -> "Der Anbieter lehnt die Anfrage ab. Stimmen Schlüssel und Modell?";
+            case 402 -> "Dein Konto beim Anbieter enthält keine Anfragen. Hinterlege dort eine Zahlungsart oder wähle einen anderen Anbieter.";
             case 401, 403 -> "Der Anbieter lehnt den API-Schlüssel ab.";
             case 404 -> "Der Anbieter kennt die Adresse oder das Modell nicht.";
             case 429 -> "Das Kontingent beim Anbieter ist aufgebraucht.";
