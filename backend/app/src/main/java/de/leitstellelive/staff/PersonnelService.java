@@ -162,6 +162,19 @@ public class PersonnelService implements ApplicationRunner {
         events.publishEvent(new BuildingChanged(building.userId(), buildingId));
     }
 
+    /** Das Grundpersonal einer neuen Wache kann ihr erstes Fahrzeug bedienen, auch wenn es Fachkräfte braucht. */
+    public void qualify(long buildingId, VehicleType type) {
+        for (Catalog.TrainingNeed need : type.requiredTrainings()) {
+            List<Member> staff = personnel.ofBuilding(buildingId);
+            long trained = staff.stream().filter(m -> m.trainings().contains(need.key())).count();
+            List<Long> chosen = staff.stream().filter(m -> !m.trainings().contains(need.key())).map(Member::id)
+                    .limit(Math.max(0, need.count() - trained)).toList();
+            if (!chosen.isEmpty()) {
+                personnel.addTraining(chosen, need.key());
+            }
+        }
+    }
+
     private void hireOne(Building building, Long vehicleId, List<String> trainings) {
         personnel.insert(building.userId(), building.id(), vehicleId, settings.randomName(), trainings);
     }

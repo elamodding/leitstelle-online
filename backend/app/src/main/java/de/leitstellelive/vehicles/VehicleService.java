@@ -2,6 +2,7 @@ package de.leitstellelive.vehicles;
 
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.ConstructionService;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
@@ -89,18 +90,40 @@ public class VehicleService implements JobHandler {
         return add(userId, buildingId, type, Source.PURCHASE);
     }
 
-    /** Prüft das erste Fahrzeug einer neuen Wache. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. */
-    public VehicleType requireStarter(long userId, Catalog.BuildingType station, String typeKey) {
+    /**
+     * Prüft das erste Fahrzeug einer neuen Wache. Zur Wahl stehen nur Typen, die dafür vorgesehen sind. Hat die Wache
+     * Fachbereiche, bestimmt der gewählte die Auswahl. Seine Erweiterung gibt es nur im ersten Gebäude dieser Art
+     * geschenkt, sonst wäre ein Neubau billiger als die Erweiterung.
+     */
+    public ConstructionService.Start requireStarter(long userId, Catalog.BuildingType station, String areaKey,
+                                                    String typeKey) {
         VehicleType type = type(typeKey);
-        if (!type.isStarter() || !type.active() || !type.allowedBuildings().contains(station.key())) {
+        List<Catalog.StartArea> areas = station.capacity().startAreas();
+        Catalog.StartArea area = areas.stream().filter(a -> a.key().equals(areaKey)).findFirst().orElse(null);
+        if (area == null && (areaKey != null || !areas.isEmpty())) {
+            throw ApiException.badRequest("Bitte wähle einen Fachbereich.");
+        }
+        String extension = area == null ? null : area.extension();
+        boolean offered = area == null ? station.unlocking(typeKey).isEmpty() : area.vehicles().contains(typeKey);
+        if (!offered || !type.isStarter() || !type.active() || !type.allowedBuildings().contains(station.key())) {
             throw ApiException.badRequest("Dieses Fahrzeug gibt es nicht als erstes Fahrzeug dieser Wache.");
         }
+        if (extension != null) {
+            if (station.extensions().stream().noneMatch(e -> e.key().equals(extension))) {
+                throw ApiException.badRequest("Diesen Fachbereich gibt es nicht mehr.");
+            }
+            if (buildings.ofUser(userId).stream().anyMatch(b -> b.typeId() == station.id())) {
+                throw ApiException.conflict("Diesen Fachbereich gibt es nur im ersten Gebäude dieser Art dazu. "
+                        + "Baue ihn hier später als Erweiterung.");
+            }
+        }
         requireBasicVehicleFirst(userId, type);
-        return type;
+        return new ConstructionService.Start(type, extension);
     }
 
     @EventListener
     void onOrdered(VehicleOrdered event) {
+        personnel.qualify(event.buildingId(), type(event.type()));
         Vehicle vehicle = add(event.userId(), event.buildingId(), type(event.type()), Source.ORDER);
         // Bezahlt ist es seit Baubeginn. Ab jetzt gehört die Buchung zum Fahrzeug.
         db.sql("UPDATE transactions SET ref_type = 'vehicle', ref_id = :vehicle WHERE user_id = :user "
@@ -154,12 +177,14 @@ public class VehicleService implements JobHandler {
     /**
      * Fast jeder Einsatz einer Organisation braucht ihr Grundfahrzeug, und Fahrzeuge lassen sich nicht verkaufen.
      * Ohne diese Regel könnte ein neuer Spieler alle Credits verbrauchen und käme nie zu einem lösbaren Einsatz.
+     * Zum Katastrophenschutz gehört auch der SEG-Standort, dessen Einsätze ohne GKW auskommen. Dort genügt das
+     * Grundfahrzeug irgendeiner Organisation.
      */
     private void requireBasicVehicleFirst(long userId, VehicleType type) {
         String basic = Catalog.BASIC_ROLES.get(type.org());
         if (basic != null && !type.isBasic() && vehicles.ofUser(userId).stream()
-                .noneMatch(v -> catalog.vehicleType(v.typeId()).org().equals(type.org())
-                        && catalog.vehicleType(v.typeId()).isBasic())) {
+                .map(v -> catalog.vehicleType(v.typeId()))
+                .noneMatch(v -> v.isBasic() && (v.org().equals(type.org()) || type.org().equals("thw")))) {
             throw ApiException.conflict("Kaufe zuerst: " + catalog.role(basic).label()
                     + ". Ohne kannst du diese Einsätze nicht abschließen.");
         }

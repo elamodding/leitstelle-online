@@ -70,11 +70,11 @@ class OrganisationTest extends StaffFixtures {
     @Test
     void specialStationsNeedEarlierBuildings() {
         Client player = experienced(2);
-        Response early = build(player, "thw-ortsverband", BERLIN);
+        Response early = build(player, "seg-standort", BERLIN);
         assertThat(early.status()).isEqualTo(409);
         assertThat(early.body().toString()).contains("fehlen noch 1");
         building(player, "feuerwache", "Dritte");
-        assertThat(build(player, "thw-ortsverband", BERLIN).status()).isEqualTo(200);
+        assertThat(build(player, "seg-standort", BERLIN).status()).isEqualTo(200);
     }
 
     @Test

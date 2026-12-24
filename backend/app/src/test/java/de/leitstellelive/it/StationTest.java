@@ -26,6 +26,9 @@ class StationTest extends StaffFixtures {
     @Autowired
     MissionService operations;
 
+    @Autowired
+    de.leitstellelive.missions.MissionGenerator generator;
+
     @AfterEach
     void restoreTurnout() {
         settings.set("volunteer.turnoutMinSeconds", 45);
@@ -471,11 +474,70 @@ class StationTest extends StaffFixtures {
     }
 
     @Test
-    void everyStarterIsAFireEngine() {
-        List<String> starters = catalog.vehicleTypes().stream().filter(t -> t.isStarter())
+    void everyStarterIsABasicVehicle() {
+        List<String> starters = catalog.vehicleTypes().stream().filter(t -> t.isStarter() && t.org().equals("fire"))
                 .map(t -> t.shortName()).toList();
         assertThat(starters).contains("TSF", "TSF-W", "KLF", "MLF", "LF 10", "LF 20", "HLF 10", "HLF 20", "TLF 3000")
                 .hasSize(18);
         assertThat(catalog.vehicleTypes().stream().filter(t -> t.isStarter())).allMatch(t -> t.isBasic());
+        assertThat(catalog.vehicleTypes().stream().filter(t -> t.isStarter() && List.of("ems", "police")
+                .contains(t.org()))).extracting(t -> t.key()).containsExactlyInAnyOrder("rtw", "fustw");
+    }
+
+    private Response thw(Client client, String area, String vehicle) {
+        Map<String, Object> body = new HashMap<>(Map.of("type", "thw-ortsverband", "name", "OV", "lat", BERLIN.lat(),
+                "lon", BERLIN.lon()));
+        body.put("area", area);
+        body.put("vehicle", vehicle);
+        return client.post("/api/v1/buildings", body);
+    }
+
+    @Test
+    void rescueAndPoliceStationsStartWithTheirOnlyVehicle() {
+        for (var start : Map.of("rettungswache", "rtw", "polizeirevier", "fustw").entrySet()) {
+            Client player = player();
+            Response response = build(player, start.getKey(), start.getValue(), false);
+            assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+            assertThat(status(only(response.body().get("id").asLong()))).isEqualTo(2);
+        }
+        // Den RTW gibt es in der Feuerwache erst mit der Erweiterung.
+        assertThat(build(player(), "feuerwache", "rtw", false).status()).isEqualTo(400);
+        assertThat(build(player(), "notarztstandort", "nef", false).status()).isEqualTo(400);
+    }
+
+    /** Jeder Fachbereich muss einen neuen Spieler tragen: Fahrzeug einsatzbereit, bezahlbar und mit eigenen Einsätzen. */
+    @Test
+    void everyAreaOfTheThwIsAPlayableStart() {
+        var station = catalog.buildingTypes().stream().filter(t -> t.key().equals("thw-ortsverband")).findFirst()
+                .orElseThrow();
+        assertThat(station.capacity().startAreas()).hasSize(7);
+        for (var area : station.capacity().startAreas()) {
+            for (String vehicle : area.vehicles()) {
+                Client player = player();
+                Response response = thw(player, area.key(), vehicle);
+                assertThat(response.status()).as("%s %s", vehicle, response.body()).isEqualTo(200);
+                assertThat(response.body().get("extensions").findValuesAsText("key").size()
+                        + response.body().get("extensions").size()).isEqualTo(area.extension() == null ? 0 : 1);
+                assertThat(status(only(response.body().get("id").asLong()))).as(vehicle).isEqualTo(2);
+                assertThat(generator.possible(player.id)).as(vehicle).hasSizeGreaterThanOrEqualTo(7);
+                assertThat(credits(player)).isGreaterThan(40_000);
+            }
+        }
+    }
+
+    @Test
+    void theAreaIsCheckedAndOnlyFreeOnce() {
+        Client player = player();
+        assertThat(thw(player, null, "gkw").status()).isEqualTo(400);
+        assertThat(thw(player, "gibt-es-nicht", "gkw").status()).isEqualTo(400);
+        assertThat(thw(player, "bergung", "mzgw-sb").status()).isEqualTo(400);
+        assertThat(thw(player, "schwere-bergung", "gkw").status()).isEqualTo(400);
+        assertThat(build(player, "feuerwache", "gkw", false).status()).isEqualTo(400);
+        assertThat(thw(player, "schwere-bergung", "mzgw-sb").status()).isEqualTo(200);
+
+        db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+        assertThat(thw(player, "elektro", "lkw-7-lbw-e").status()).isEqualTo(409);
+        assertThat(credits(player)).isEqualTo(1_000_000);
+        assertThat(thw(player, "bergung", "gkw").status()).isEqualTo(200);
     }
 }

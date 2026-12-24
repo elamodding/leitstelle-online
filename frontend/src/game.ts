@@ -57,6 +57,10 @@ type Dialog =
   | { kind: 'account' }
   | { kind: 'inbox' }
   | { kind: 'help'; tab?: HelpTab }
+  /** Auswahl der Organisation für die erste Wache. */
+  | { kind: 'start' }
+  /** Rundgang, `finished` direkt nach dem ersten Einsatz. */
+  | { kind: 'tour'; finished?: boolean }
   | { kind: 'events' }
   | { kind: 'settings' }
   | { kind: 'statistics' }
@@ -457,7 +461,9 @@ export const useGame = defineStore('game', () => {
           }
           if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
             void setTutorial(false)
-            notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Baue mit den Credits deine Leitstelle aus. Alles Weitere steht unter „Hilfe“.'
+            // Wer gerade etwas anderes offen hat, wird nicht unterbrochen.
+            if (!dialog.value || (dialog.value.kind === 'mission' && dialog.value.id === id)) dialog.value = { kind: 'tour', finished: true }
+            else notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Was noch alles geht, zeigt dir der Rundgang unter „Hilfe“, „Anleitung“.'
           }
         }
         if (dialog.value?.kind === 'mission' && dialog.value.id === id) dialog.value = null

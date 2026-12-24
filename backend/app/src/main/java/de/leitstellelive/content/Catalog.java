@@ -59,21 +59,36 @@ public class Catalog {
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
      * @param volunteerOption der Spieler wählt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr
+     * @param startAreas Fachbereiche, von denen der Spieler beim Bau einen wählt, leer = keine Auswahl
      * @param buildMinutes Bauzeit eines neuen Gebäudes
      * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar
      * @param bonus      Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in {@code departments}
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
-                           boolean volunteerOption, int buildMinutes, Levels levels, int bonus) {
+                           boolean volunteerOption, List<StartArea> startAreas, int buildMinutes, Levels levels,
+                           int bonus) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
             staff = staff == null ? List.of() : staff;
+            startAreas = startAreas == null ? List.of() : startAreas;
         }
 
         public boolean buildableBy(boolean alliance) {
             return "BOTH".equals(owner) || (alliance ? "ALLIANCE" : "PLAYER").equals(owner);
+        }
+    }
+
+    /**
+     * Fachbereich, mit dem eine Wache beginnt.
+     *
+     * @param extension Erweiterung, die im ersten Gebäude dieser Art damit schon gebaut ist, {@code null} = keine
+     * @param vehicles  Schlüssel der Fahrzeuge, von denen eines gleich mitgekauft wird
+     */
+    public record StartArea(String key, String name, String text, String extension, List<String> vehicles) {
+        public StartArea {
+            vehicles = vehicles == null ? List.of() : vehicles;
         }
     }
 
@@ -233,9 +248,12 @@ public class Catalog {
                     .anyMatch(r -> r.asText().equals(role));
         }
 
-        /** Grundfahrzeug seiner Organisation: Damit lassen sich allein und ohne Lehrgang schon Einsätze abschließen. */
+        /**
+         * Grundfahrzeug seiner Organisation: Damit lassen sich allein schon Einsätze abschließen. Fachkräfte, die ein
+         * erstes Fahrzeug braucht, bringt das Grundpersonal mit.
+         */
         public boolean isBasic() {
-            return requiredTrainings.isEmpty() && BASIC_ROLES.containsKey(org) && hasRole(BASIC_ROLES.get(org));
+            return isStarter() || requiredTrainings.isEmpty() && BASIC_ROLES.containsKey(org) && hasRole(BASIC_ROLES.get(org));
         }
     }
 
@@ -243,7 +261,8 @@ public class Catalog {
     public static final String BREATHING_APPARATUS = "agt";
 
     /** Funktion des Grundfahrzeugs je Organisation, mit der ein Spieler anfangen kann. Die übrigen kommen später dazu. */
-    public static final Map<String, String> BASIC_ROLES = Map.of("fire", "LF", "ems", "RTW", "police", "FUSTW");
+    public static final Map<String, String> BASIC_ROLES = Map.of("fire", "LF", "ems", "RTW", "police", "FUSTW",
+            "thw", "GKW");
     private static final double DEFAULT_AIR_SPEED = 220;
     /** Zahlen, die nichts über die Leistung aussagen und sich deshalb nicht addieren. */
     private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons");

@@ -472,7 +472,7 @@ public class BuildingService {
                     + "Fahrzeug, und du könntest nicht weiterspielen.");
         }
         throw ApiException.conflict("Dann könntest du dir kein erstes Fahrzeug mehr leisten. Baue zuerst eine "
-                + "Feuerwache, eine Rettungswache oder ein Polizeirevier und kaufe dort ein Fahrzeug.");
+                + "Feuerwache, eine Rettungswache, ein Polizeirevier oder einen THW-Ortsverband und kaufe dort ein Fahrzeug.");
     }
 
     /** So hoch, dass es niemand zahlen kann, wenn auf keine dieser Wachen ein Grundfahrzeug passt. */

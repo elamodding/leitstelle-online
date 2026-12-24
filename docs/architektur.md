@@ -598,7 +598,11 @@ Wache mal 2,5, mindestens 10 km, höchstens 1 km von einer erreichbaren Straße.
 ## Einführung
 
 `settings.tutorial` steht bei neuen Konten auf `true`. Der Schritt wird nicht gespeichert, sondern aus Wachen,
-Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie.
+Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie und öffnet
+den Rundgang (`lib/tour.ts`). Dieselbe Datei beschreibt die vier Organisationen zum Start; angeboten wird nur, was laut
+Katalog ohne andere Gebäude baubar ist. Beim THW wählt der Spieler einen Fachbereich (`capacity.startAreas`). Dessen
+Erweiterung trägt `ConstructionService.build` ohne Kosten und ohne ihre Voraussetzungen ein, aber nur im ersten Gebäude
+dieses Typs. Fehlende Pflichtausbildungen des ersten Fahrzeugs ergänzt `PersonnelService.qualify`.
 
 ## Snapshot und Deltas
 

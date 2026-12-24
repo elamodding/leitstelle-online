@@ -88,8 +88,8 @@ export const api = {
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
   places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
   /** `vehicle`: Schlüssel des ersten Fahrzeugs, das im selben Schritt gekauft wird. */
-  build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string) =>
-    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle }),
+  build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string, area?: string) =>
+    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle, area }),
   setStaffing: (id: number, volunteer: boolean) =>
     request<Building>('PUT', `/api/v1/buildings/${id}/staffing`, { volunteer }),
   advertise: (id: number, strength: number, days: number) =>
