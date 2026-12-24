@@ -142,7 +142,8 @@ public class GlobalMissions {
     public long create(long userId, int scale, MissionTemplate template, Location location) {
         db.sql("SELECT pg_advisory_xact_lock(:key)").param("key", LOCK).query((rs, i) -> 0).single();
         requireFree();
-        db.sql("UPDATE global_missions_state SET last_started = :now").param("now", Sql.ts(Sql.now())).update();
+        db.sql("INSERT INTO global_missions_state (last_started) VALUES (:now) "
+                + "ON CONFLICT (only_row) DO UPDATE SET last_started = excluded.last_started").param("now", Sql.ts(Sql.now())).update();
         return service.createGlobal(userId, scale, template, location.position(), location.address());
     }
 

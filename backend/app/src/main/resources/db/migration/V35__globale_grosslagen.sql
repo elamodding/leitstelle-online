@@ -10,9 +10,8 @@ CREATE INDEX missions_global_ix ON missions (created_at) WHERE global;
 -- Letzter Beginn einer globalen Lage. Er zählt auch, wenn das Team die Lage löscht.
 CREATE TABLE global_missions_state (
     only_row     boolean PRIMARY KEY DEFAULT true CHECK (only_row),
-    last_started timestamptz
+    last_started timestamptz NOT NULL
 );
-INSERT INTO global_missions_state DEFAULT VALUES;
 -- Schon laufende Events meldet der Bot nicht nachträglich als begonnen.
 INSERT INTO discord_posts (kind, ref) SELECT 'event-start', id::text FROM events WHERE start_at <= now();
 INSERT INTO discord_posts (kind, ref) SELECT 'event-end', id::text FROM events WHERE end_at <= now();
