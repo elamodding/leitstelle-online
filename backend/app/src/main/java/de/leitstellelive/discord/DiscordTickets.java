@@ -32,9 +32,11 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.PermissionOverride;
+import net.dv8tion.jda.api.entities.SelfUser;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.restaction.ChannelAction;
 import net.dv8tion.jda.api.utils.FileUpload;
@@ -92,7 +94,7 @@ public class DiscordTickets {
 
     /** Fragen zu einem neuen Ticket. */
     Modal form(Topic topic) {
-        return Modal.create("ticket:new:" + topic.label(), topic.label()).addComponents(
+        return Modal.create("ticket:new:" + DiscordLayout.plain(topic.label()), topic.label()).addComponents(
                 Label.of("Betreff", TextInput.create("subject", TextInputStyle.SHORT).setRequiredRange(3, 100).build()),
                 Label.of("Beschreibung", topic.hint().isBlank() ? null : topic.hint(),
                         TextInput.create("text", TextInputStyle.PARAGRAPH).setRequiredRange(5, 2000).build())).build();
@@ -147,7 +149,7 @@ public class DiscordTickets {
         TextChannel channel;
         try {
             // Ausdrücklich gesperrt, auch wenn jemand die Rechte des Bereichs geändert hat.
-            ChannelAction<TextChannel> action = guild.createTextChannel(name(id), category).setTopic(topic + ": " + subject)
+            ChannelAction<TextChannel> action = guild.createTextChannel("🎫┃" + name(id), category).setTopic(topic + ": " + subject)
                     .addPermissionOverride(guild.getPublicRole(), Set.of(), HIDDEN)
                     .addPermissionOverride(member, DiscordSetup.TALK, Set.of())
                     .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
@@ -164,15 +166,21 @@ public class DiscordTickets {
         }
         db.sql("UPDATE discord_tickets SET channel_id = :channel WHERE id = :id").param("channel", channel.getIdLong())
                 .param("id", id).update();
-        channel.sendMessage(member.getAsMention() + " " + options.ticketReply())
+        SelfUser bot = guild.getJDA().getSelfUser();
+        // Eine Erwähnung benachrichtigt nur außerhalb der Embeds.
+        channel.sendMessage(member.getAsMention())
                 .setAllowedMentions(Set.of(Message.MentionType.USER))
-                .addEmbeds(new EmbedBuilder().setTitle(cut(topic + ": " + subject, 250)).setDescription(text).setColor(0x1565C0)
-                        .setFooter("Von " + member.getEffectiveName()).build())
-                .addComponents(ActionRow.of(Button.success("ticket:claim", "Übernehmen"),
-                        Button.danger("ticket:close", "Schließen"))).complete();
-        log(guild).ifPresent(log -> log.sendMessage("Neues Ticket " + channel.getAsMention())
-                .setAllowedMentions(Set.of()).addEmbeds(new EmbedBuilder().setTitle(cut(topic + ": " + subject, 250))
-                        .setDescription("Von " + member.getAsMention()).build()).queue());
+                .addEmbeds(DiscordEmbeds.text(bot, options.rgb(), options.ticketReply()).build(),
+                        new EmbedBuilder().setColor(options.rgb()).setTitle(cut(subject, 250)).setDescription(text)
+                                .setAuthor(member.getEffectiveName(), null, member.getEffectiveAvatarUrl())
+                                .addField("Thema", topic, true).addField("Ticket", String.format("#%04d", id), true)
+                                .setTimestamp(Instant.now()).build())
+                .addComponents(ActionRow.of(Button.success("ticket:claim", "Übernehmen").withEmoji(Emoji.fromUnicode("🙋")),
+                        Button.danger("ticket:close", "Schließen").withEmoji(Emoji.fromUnicode("🔒")))).complete();
+        log(guild).ifPresent(log -> log.sendMessageEmbeds(DiscordEmbeds.of(bot, options.rgb())
+                .setTitle(cut("🎫 Neues Ticket: " + subject, 250)).addField("Thema", topic, true)
+                .addField("Von", member.getAsMention(), true).addField("Kanal", channel.getAsMention(), true)
+                .setTimestamp(Instant.now()).build()).setAllowedMentions(Set.of()).queue());
         return "Dein Ticket ist offen: " + channel.getAsMention();
     }
 
@@ -203,7 +211,8 @@ public class DiscordTickets {
                 .param("name", member.getEffectiveName()).param("id", channel.getIdLong()).update() == 0) {
             return "Hier ist kein offenes Ticket.";
         }
-        channel.sendMessage(member.getAsMention() + " kümmert sich um dieses Ticket.").setAllowedMentions(Set.of()).queue();
+        channel.sendMessageEmbeds(new EmbedBuilder().setColor(DiscordEmbeds.GOOD)
+                .setDescription("🙋 " + member.getAsMention() + " kümmert sich um dieses Ticket.").build()).setAllowedMentions(Set.of()).queue();
         return "Du hast das Ticket übernommen.";
     }
 
@@ -287,7 +296,8 @@ public class DiscordTickets {
             throws Exception {
         List<Message> messages = new ArrayList<>(channel.getIterableHistory().takeAsync(MAX_MESSAGES).get());
         Collections.reverse(messages);
-        EmbedBuilder summary = new EmbedBuilder().setTitle(cut("Ticket " + ticket.id + " geschlossen: " + ticket.subject, 250))
+        EmbedBuilder summary = DiscordEmbeds.of(channel.getJDA().getSelfUser(), DiscordEmbeds.CLOSED)
+                .setTitle(cut("🔒 Ticket " + ticket.id + " geschlossen: " + ticket.subject, 250)).setTimestamp(Instant.now())
                 .addField("Thema", ticket.topic, true).addField("Von", "<@" + ticket.userId + "> (" + ticket.user + ")", true)
                 .addField("Geschlossen von", member.getAsMention(), true);
         if (!reason.isBlank()) {
@@ -314,7 +324,9 @@ public class DiscordTickets {
         try {
             String text = "Dein Ticket „" + ticket.subject + "“ auf " + channel.getGuild().getName() + " ist geschlossen.";
             channel.getJDA().openPrivateChannelById(ticket.userId).complete()
-                    .sendMessage(reason.isBlank() ? text : text + "\n\n" + reason).setAllowedMentions(Set.of()).complete();
+                    .sendMessageEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), DiscordEmbeds.CLOSED)
+                            .setTitle("🔒 Ticket geschlossen").setDescription(reason.isBlank() ? text : text + "\n\n" + reason)
+                            .build()).setAllowedMentions(Set.of()).complete();
         } catch (RuntimeException e) {
             LOG.debug("Keine Direktnachricht möglich");
         }

@@ -15,6 +15,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -32,6 +33,7 @@ import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -264,8 +266,12 @@ public class DiscordBot extends ListenerAdapter {
         worker.execute(() -> welcome(guild));
     }
 
-    /** Legt Rollen, Kanäle und Texte an. */
-    public void setup() {
+    /**
+     * Legt Rollen, Kanäle und Texte an.
+     *
+     * @param reset vorher alle Kanäle und Rollen des Servers löschen
+     */
+    public void setup(boolean reset) {
         Guild guild = guild().orElseThrow(() -> ApiException.conflict(status == Status.ONLINE
                 ? "Lade den Bot auf deinen Server ein oder wähle einen Server." : "Der Bot ist nicht verbunden."));
         if (!running.compareAndSet(false, true)) {
@@ -276,7 +282,7 @@ public class DiscordBot extends ListenerAdapter {
         settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
-                new DiscordSetup(guild, settings, settings.current().options(), progress::add).run();
+                new DiscordSetup(guild, settings, settings.current().options(), reset, progress::add).run();
             } catch (IllegalStateException e) {
                 progress.add(e.getMessage());
             } catch (RuntimeException e) {
@@ -349,7 +355,7 @@ public class DiscordBot extends ListenerAdapter {
             Optional<String> refusal = topic.isEmpty() ? Optional.of("Dieses Thema gibt es nicht mehr.")
                     : tickets.refusal(event.getGuild(), event.getUser(), options);
             if (refusal.isPresent()) {
-                event.reply(refusal.get()).setEphemeral(true).queue();
+                event.replyEmbeds(note(refusal.get())).setEphemeral(true).queue();
             } else {
                 event.replyModal(tickets.form(topic.get())).queue();
             }
@@ -366,13 +372,13 @@ public class DiscordBot extends ListenerAdapter {
         if (tickets.mayClose(member, event.getChannel().getIdLong())) {
             event.replyModal(tickets.closing()).queue();
         } else {
-            event.reply("Das können nur das Team und wer das Ticket eröffnet hat.").setEphemeral(true).queue();
+            event.replyEmbeds(note("Das können nur das Team und wer das Ticket eröffnet hat.")).setEphemeral(true).queue();
         }
     }
 
     private String toggle(Guild guild, Member member, Options options, String name) {
         OptionalLong id = settings.object(guild.getIdLong(), "role:" + name);
-        Role role = options.roles().contains(name) && id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
+        Role role = options.picks().stream().anyMatch(p -> p.key().equals(name)) && id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
         // Hat jemand der Rolle inzwischen Rechte gegeben, darf sie sich niemand mehr selbst nehmen.
         if (role == null || !DiscordSetup.harmless(role, settings)) {
             return "Diese Rolle steht nicht mehr zur Wahl.";
@@ -425,14 +431,14 @@ public class DiscordBot extends ListenerAdapter {
         }
         if (event.getName().equals("status")) {
             long missions = db.sql("SELECT count(*) FROM missions WHERE state = 'OPEN'").query(Long.class).single();
-            event.replyEmbeds(new EmbedBuilder().setTitle("Leitstelle-Live").setColor(0xE3141B)
-                    .addField("Online", String.valueOf(presence.onlineCount()), true)
-                    .addField("Laufende Einsätze", String.valueOf(missions), true)
-                    .addField("Version", version, true).build()).queue();
+            event.replyEmbeds(DiscordEmbeds.of(event.getJDA().getSelfUser(), settings.options().rgb())
+                    .setTitle("🚨 Lage in der Leitstelle").addField("👥 Online", String.valueOf(presence.onlineCount()), true)
+                    .addField("🚒 Laufende Einsätze", String.valueOf(missions), true)
+                    .addField("🚀 Version", version, true).build()).queue();
             return;
         }
         if (event.getChannelType() != ChannelType.TEXT) {
-            event.reply("Das geht nur in einem Ticket.").setEphemeral(true).queue();
+            event.replyEmbeds(note("Das geht nur in einem Ticket.")).setEphemeral(true).queue();
             return;
         }
         TextChannel channel = event.getChannel().asTextChannel();
@@ -445,11 +451,15 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private static Optional<Topic> topic(Options options, String label) {
-        return options.topics().stream().filter(t -> t.label().equals(label)).findFirst();
+        return options.topics().stream().filter(t -> DiscordLayout.plain(t.label()).equals(label)).findFirst();
+    }
+
+    private MessageEmbed note(String text) {
+        return new EmbedBuilder().setColor(settings.options().rgb()).setDescription(text).build();
     }
 
     /** Bestätigt sofort, denn Discord wartet nur drei Sekunden. {@code null} braucht keine Antwort mehr. */
-    private static void answer(IReplyCallback event, Supplier<String> work) {
+    private void answer(IReplyCallback event, Supplier<String> work) {
         event.deferReply(true).queue();
         String text;
         try {
@@ -459,7 +469,7 @@ public class DiscordBot extends ListenerAdapter {
             text = "Das hat nicht geklappt. Bitte sag dem Team Bescheid.";
         }
         if (text != null) {
-            event.getHook().sendMessage(text).setAllowedMentions(Set.of()).queue(null, e -> LOG.warn("Discord-Antwort nicht zugestellt: {}", e.getMessage()));
+            event.getHook().sendMessageEmbeds(note(text)).setAllowedMentions(Set.of()).queue(null, e -> LOG.warn("Discord-Antwort nicht zugestellt: {}", e.getMessage()));
         }
     }
 
@@ -510,7 +520,7 @@ public class DiscordBot extends ListenerAdapter {
                         + "WHERE p.kind = 'news' AND p.ref = n.id::text) ORDER BY published_at LIMIT 5")
                 .param("since", java.sql.Timestamp.from(config.postsSince()))
                 .query((rs, i) -> new Article(rs.getLong(1), rs.getString(2), rs.getString(3))).list().forEach(a -> {
-                    send(channel, a.title, a.text);
+                    send(channel, "📢 " + a.title, a.text);
                     posted("news", String.valueOf(a.id));
                 });
     }
@@ -522,7 +532,7 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         if (!known.isEmpty()) {
-            send(channel, "Version " + version + " ist da", notes());
+            send(channel, "🚀 Version " + version + " ist da", notes());
         }
         posted("release", version);
     }
@@ -539,9 +549,10 @@ public class DiscordBot extends ListenerAdapter {
         return "Der Server wurde aktualisiert.";
     }
 
-    private static void send(StandardGuildMessageChannel channel, String title, String text) {
-        channel.sendMessageEmbeds(new EmbedBuilder().setTitle(DiscordTickets.cut(title, 250))
-                .setDescription(DiscordTickets.cut(text, 4000)).setColor(0xE3141B).build()).setAllowedMentions(Set.of()).complete();
+    private void send(StandardGuildMessageChannel channel, String title, String text) {
+        channel.sendMessageEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
+                .setTitle(DiscordTickets.cut(title, 250)).setTimestamp(Instant.now())
+                .setDescription(DiscordTickets.cut(text, 4000)).build()).setAllowedMentions(Set.of()).complete();
     }
 
     private void posted(String kind, String ref) {

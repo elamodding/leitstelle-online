@@ -36,6 +36,10 @@ class DiscordController {
         }
     }
 
+    /** @param reset vorher alle Kanäle und Rollen löschen */
+    record SetupRequest(boolean reset) {
+    }
+
     record ServerRequest(String server) {
     }
 
@@ -109,9 +113,10 @@ class DiscordController {
     }
 
     @PostMapping("/setup")
-    State setup(@AuthenticationPrincipal SessionUser admin) {
-        bot.setup();
-        tx.executeWithoutResult(s -> audit.log(admin, "Discord-Server eingerichtet", TARGET, null, null, null));
+    State setup(@AuthenticationPrincipal SessionUser admin, @RequestBody SetupRequest body) {
+        bot.setup(body.reset);
+        tx.executeWithoutResult(s -> audit.log(admin, body.reset
+                ? "Discord-Server geleert und neu aufgebaut" : "Discord-Server eingerichtet", TARGET, null, null, null));
         return state();
     }
 }

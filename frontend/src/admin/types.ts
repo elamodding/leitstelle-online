@@ -637,6 +637,8 @@ export interface DiscordOptions {
   roleText: string
   ticketIntro: string
   ticketReply: string
+  /** Farbe der Nachrichten, zum Beispiel „#E3141B“. */
+  color: string
 }
 
 export interface DiscordState {

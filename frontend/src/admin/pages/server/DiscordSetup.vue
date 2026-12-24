@@ -25,6 +25,13 @@ const token = ref('')
 const busy = ref(false)
 const bot = computed(() => state.value?.bot)
 const active = computed(() => bot.value !== undefined && bot.value.status !== 'OFF')
+const resetText = computed(() => {
+  const name = bot.value?.servers.find((s) => s.id === bot.value?.server)?.name ?? ''
+  const open = state.value?.tickets.length ?? 0
+  return `Auf dem Discord-Server „${name}“ werden alle Kanäle samt Nachrichten und alle Rollen gelöscht, auch die von anderen angelegten.`
+    + `${open ? ` ${open === 1 ? 'Ein offenes Ticket geht' : `${open} offene Tickets gehen`} dabei ohne Verlauf verloren.` : ''}`
+    + ' Einladungslinks gelten danach nicht mehr, die Mitglieder bleiben. Das lässt sich nicht rückgängig machen.'
+})
 const changed = computed(() => JSON.stringify(entered()) !== JSON.stringify(state.value?.options))
 let timer: ReturnType<typeof setTimeout> | undefined
 let closed = false
@@ -130,13 +137,15 @@ function choose(event: Event) {
 
     <section v-if="bot.server" class="box">
       <h2>Server einrichten</h2>
-      <p>Legt fehlende Rollen, Kanäle und Texte an und bringt die Texte des Bots auf den neuen Stand. Vorhandenes bleibt, gelöscht wird nichts. Umbenennen und Verschieben in Discord ist erlaubt.</p>
+      <p><strong>Leeren und neu aufbauen</strong> löscht zuerst alle Kanäle und Rollen und gestaltet den Server dann von Grund auf neu.</p>
+      <p><strong>Nur ergänzen</strong> löscht nichts, legt Fehlendes an und bringt die Nachrichten des Bots auf den neuen Stand.</p>
       <div class="actions">
-        <button type="button" class="btn btn-primary" :disabled="busy || bot.running || changed" @click="act(adminApi.discordSetup)">{{ bot.running ? 'Läuft' : bot.ready ? 'Noch einmal einrichten' : 'Jetzt einrichten' }}</button>
+        <ConfirmButton title="Leeren und neu aufbauen" :text="resetText" word="LÖSCHEN" :disabled="busy || bot.running || changed" @confirm="act(() => adminApi.discordSetup(true))">{{ bot.running ? 'Läuft' : 'Leeren und neu aufbauen' }}</ConfirmButton>
+        <button type="button" class="btn" :disabled="busy || bot.running || changed" @click="act(() => adminApi.discordSetup(false))">Nur ergänzen</button>
       </div>
       <p v-if="changed" class="muted">Speichere zuerst deine Änderungen.</p>
       <ul v-if="bot.progress.length" class="progress" aria-live="polite"><li v-for="(line, i) in bot.progress" :key="i">{{ line }}</li></ul>
-      <p v-if="bot.ready" class="muted">Gib dir und deinem Team in Discord die Rolle „Leitung“ oder „Moderation“. Nur diese Rollen sehen Tickets.</p>
+      <p v-if="bot.ready" class="muted">Gib deinem Team in Discord die Rolle „Leitung“ oder „Moderation“. Nur diese Rollen sehen Tickets.</p>
     </section>
 
     <section v-if="active" class="box">
@@ -162,6 +171,8 @@ function choose(event: Event) {
       <label class="check"><input v-model="form.tickets" type="checkbox" /> Tickets annehmen</label>
       <label class="field">Offene Tickets je Mitglied <input v-model.number="form.maxOpen" class="input" type="number" min="1" max="10" required /></label>
 
+      <label class="field">Farbe der Nachrichten <input v-model="form.color" class="input color" type="color" /></label>
+
       <h3>Themen für Tickets</h3>
       <div v-for="(topic, i) in form.topics" :key="i" class="topic">
         <label class="field">Thema <input v-model="topic.label" class="input" maxlength="40" required /></label>
@@ -170,11 +181,12 @@ function choose(event: Event) {
       </div>
       <div class="actions"><button type="button" class="btn btn-small" :disabled="form.topics.length >= MAX_TOPICS" @click="form.topics.push({ label: '', hint: '' })">Thema hinzufügen</button></div>
 
-      <label class="field">Rollen, die sich jeder selbst geben kann, eine je Zeile <textarea v-model="roles" class="input" rows="6" /></label>
+      <label class="field">Rollen, die sich jeder selbst geben kann, eine je Zeile, dahinter auf Wunsch eine Farbe wie #E53935 <textarea v-model="roles" class="input" rows="6" /></label>
       <label class="field">Kanäle <textarea v-model="form.layout" class="input code" rows="16" maxlength="20000" spellcheck="false" /></label>
-      <p class="muted">„# Name“ beginnt einen Bereich. Mit „(lesen)“ dahinter schreibt dort nur das Team, mit „(team)“ sieht ihn auch nur das Team. „name: Thema“ ist ein Textkanal, „+ Name“ ein Sprachkanal. Die Kanäle für Regeln, Ankündigungen und Tickets legt der Bot immer selbst an.</p>
+      <p class="muted">„# Name“ beginnt einen Bereich. Mit „(lesen)“ dahinter schreibt dort nur das Team, mit „(team)“ sieht ihn auch nur das Team. „name: Thema“ ist ein Textkanal, „+ Name“ ein Sprachkanal. Die Emojis in Namen sind erlaubt. Die Kanäle für Regeln, Ankündigungen und Tickets legt der Bot immer selbst an.</p>
       <label v-for="t in TEXTS" :key="t.key" class="field">{{ t.label }} <textarea v-model="form[t.key]" class="input" rows="5" :maxlength="t.max" required /></label>
-      <p class="muted">Texte, Rollen, Themen und Kanäle kommen erst mit „Noch einmal einrichten“ in Discord an.</p>
+      <p class="muted">Der Bot schreibt alle Texte als farbige Karten. „# Titel“ in der ersten Zeile wird zur Überschrift, „### Abschnitt“ gliedert, **Text** ist fett.</p>
+      <p class="muted">Texte, Rollen, Themen und Kanäle kommen erst mit „Leeren und neu aufbauen“ oder „Nur ergänzen“ in Discord an.</p>
       <div class="actions">
         <button class="btn btn-primary" :disabled="busy || !changed">Speichern</button>
         <button type="button" class="btn" :disabled="busy" @click="fill(state.defaults)">Vorgaben eintragen</button>
@@ -187,5 +199,6 @@ function choose(event: Event) {
 .wide { grid-column: 1 / -1; }
 .topic { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; align-items: end; margin-bottom: 0.75rem; }
 .progress { max-height: 14rem; overflow: auto; }
+.color { width: 4rem; padding: 2px; }
 .code { font-family: ui-monospace, monospace; }
 </style>

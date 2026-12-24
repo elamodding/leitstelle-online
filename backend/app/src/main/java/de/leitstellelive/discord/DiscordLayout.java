@@ -48,7 +48,7 @@ record DiscordLayout(List<Section> sections) {
                 }
                 name = access == Access.OPEN ? name : name.substring(0, name.lastIndexOf('(')).strip();
                 check(name, number);
-                require(seen.add("#" + name.toLowerCase(Locale.ROOT)), number, "Diesen Bereich gibt es schon.");
+                require(seen.add("#" + plain(name).toLowerCase(Locale.ROOT)), number, "Diesen Bereich gibt es schon.");
                 sections.add(new Section(name, access, new ArrayList<>()));
                 continue;
             }
@@ -64,7 +64,8 @@ record DiscordLayout(List<Section> sections) {
                 require(channel.topic.length() <= 1000, number, "Das Thema ist zu lang.");
             }
             check(channel.name, number);
-            require(seen.add(section.name.toLowerCase(Locale.ROOT) + "/" + channel.voice() + normal(channel.name)), number,
+            require(seen.add(plain(section.name).toLowerCase(Locale.ROOT) + "/" + channel.voice()
+                            + normal(plain(channel.name))), number,
                     "Diesen Kanal gibt es in dem Bereich schon.");
             // Discord erlaubt 50 Kanäle je Kategorie.
             require(section.channels.size() < 50, number, "Mehr als 50 Kanäle passen nicht in einen Bereich.");
@@ -78,6 +79,12 @@ record DiscordLayout(List<Section> sections) {
     /** So schreibt Discord die Namen von Textkanälen. */
     static String normal(String name) {
         return name.toLowerCase(Locale.ROOT).strip().replaceAll("\\s+", "-");
+    }
+
+    /** Ohne Emojis und Zierzeichen am Anfang. Daran erkennt der Bot Angelegtes auch nach einer neuen Gestaltung. */
+    static String plain(String name) {
+        String plain = name.replaceFirst("^[^\\p{L}\\p{N}]+", "").strip();
+        return plain.isEmpty() ? name.strip() : plain;
     }
 
     private static void check(String name, int line) {
