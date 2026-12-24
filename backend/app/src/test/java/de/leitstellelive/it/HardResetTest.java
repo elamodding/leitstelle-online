@@ -104,7 +104,7 @@ class HardResetTest extends AdminFixtures {
         player.alarm(mission(player, 600, 100), vehicle(player, station(player)));
         hardReset.reset(HardReset.parse(HardReset.choices().stream().map(HardReset.Choice::key).toList()));
         List<String> kept = List.of("places", "addresses", "terrain", "role_permissions", "flyway_schema_history",
-                "spatial_ref_sys", "jobs", "admin_audit_log");
+                "spatial_ref_sys", "jobs", "admin_audit_log", "ai_settings");
         for (String table : db.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'").query(String.class)
                 .list()) {
             if (!kept.contains(table)) {
@@ -113,6 +113,8 @@ class HardResetTest extends AdminFixtures {
         }
         assertThat(db.sql("SELECT action FROM admin_audit_log").query(String.class).list())
                 .containsExactly("Hard-Reset ausgeführt");
+        assertThat(db.sql("SELECT api_key || model FROM ai_settings").query(String.class).single())
+                .as("KI abgeschaltet, auch wenn in der Serverkonfiguration noch ein Schlüssel steht").isEmpty();
         seeds.run(null);
         prepare();
         assertThat(station(player())).isPositive();

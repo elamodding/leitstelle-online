@@ -2,6 +2,7 @@ package de.leitstellelive.system;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.recruiting.AiSettings;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -55,10 +56,12 @@ public class HardReset implements ApplicationRunner {
 
     private final JdbcClient db;
     private final GameSettings settings;
+    private final AiSettings ai;
 
-    HardReset(JdbcClient db, GameSettings settings) {
+    HardReset(JdbcClient db, GameSettings settings, AiSettings ai) {
         this.db = db;
         this.settings = settings;
+        this.ai = ai;
     }
 
     public static List<Choice> choices() {
@@ -110,7 +113,11 @@ public class HardReset implements ApplicationRunner {
                 case CONTENT -> clear("aao_presets", "mission_templates", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
-                case SETTINGS -> clear("events", "ip_blocks", "game_settings", "ai_settings");
+                case SETTINGS -> {
+                    clear("events", "ip_blocks", "game_settings");
+                    // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
+                    ai.off();
+                }
                 case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "bulk_actions");
             }
         }

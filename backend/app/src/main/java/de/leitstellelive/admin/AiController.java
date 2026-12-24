@@ -41,6 +41,10 @@ class AiController {
 
     /** @param key leer, um den gespeicherten Schlüssel zu verwenden */
     record ModelsRequest(String key, String url) {
+        @Override
+        public String toString() {
+            return "ModelsRequest[" + url + "]";
+        }
     }
 
     record SaveRequest(String key, String url, String model) {

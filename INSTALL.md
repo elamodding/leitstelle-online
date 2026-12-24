@@ -281,7 +281,8 @@ Die Vorgaben stehen in `seed/settings.json`. Updates überschreiben geänderte W
 
 Das Spiel läuft ohne Systemrechte. Für alles, was sie braucht, legt es nur eine Auftragsdatei ab.
 `leitstelle-live-task.path` bemerkt sie und startet `leitstelle-live-task.service`, der als root nur die folgenden
-Aufgaben ausführt und den Stand für den Admin-Bereich schreibt. Bis auf das Backup darf sie nur der Owner auslösen.
+Aufgaben ausführt und den Stand für den Admin-Bereich schreibt. Backup und Wartungsmodus dürfen alle mit dem Recht
+„System“ auslösen, ein neues Passwort alle mit dem passenden Recht an Konten, den Rest nur der Owner.
 
 | Im Admin-Bereich | entspricht |
 |---|---|

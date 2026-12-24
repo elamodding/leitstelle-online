@@ -504,7 +504,7 @@ Befehl in [INSTALL.md](../INSTALL.md#aufträge-aus-dem-admin-bereich).
 
 ### Speicher und Straßendaten
 
-Startet das Spiel mit den neuen Speicherwerten nicht, stellt der Server die alten wieder her. Außerhalb eines neu gewählten
+Starten Spiel oder Routing mit den neuen Speicherwerten nicht, stellt der Server die alten wieder her. Außerhalb eines neu gewählten
 Gebiets fahren keine Fahrzeuge mehr.
 
 ### Neues Teamkonto

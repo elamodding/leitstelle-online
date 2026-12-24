@@ -34,7 +34,11 @@ let closed = false
 async function load() {
   clearTimeout(timer)
   try {
-    if (!document.hidden) state.value = await adminApi.server()
+    if (!document.hidden) {
+      const answer = await adminApi.server()
+      // Bleibt eine Auskunft aus, gilt die letzte weiter. Sonst verschwänden halb ausgefüllte Formulare.
+      state.value = { ...answer, server: answer.server ?? state.value?.server }
+    }
     offline.value = false
     opened.value ??= state.value?.version
   } catch (e) {

@@ -85,10 +85,11 @@ cmd_restart() {
   echo "Das Spiel läuft wieder."
 }
 
+# /api/health meldet auch ein ausgefallenes Routing, etwa bei zu wenig Speicher für den Graphen.
 wait_ready() {
   local i
   for ((i = 0; i < 90; i++)); do
-    if internal GET status > /dev/null 2>&1; then return 0; fi
+    if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/api/health 2> /dev/null; then return 0; fi
     sleep 2
   done
   return 1
@@ -111,7 +112,7 @@ cmd_memory() {
     write_env APP_HEAP "$old_app"
     write_env ROUTING_HEAP "$old_routing"
     systemctl restart leitstelle-live-routing leitstelle-live || true
-    die "Mit diesen Werten startet das Spiel nicht. Es gelten wieder $old_app und $old_routing."
+    die "Mit diesen Werten starten Spiel und Routing nicht. Es gelten wieder $old_app und $old_routing."
   fi
   echo "Das Spiel nutzt jetzt $app GB, das Routing $routing GB."
 }
@@ -193,7 +194,7 @@ RESET_LABELS=(
   'Konten aller Spieler (auch Verbände und Einsätze)'
   'Konten des Teams, auch dein eigenes (auch Verbände und Einsätze)'
   'Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole (auch Gebäude und Einsätze)'
-  'Einstellungen, Events und gesperrte Adressen'
+  'Einstellungen, Events, gesperrte Adressen und der Zugang zur KI'
   'Protokolle, Anmeldungen und Verlauf der Kennzahlen')
 
 # Löscht Teile des Spielstands. Ohne Angabe fragt ein Menü ab, was gelöscht wird.
@@ -369,6 +370,8 @@ run_task() { # NAME BEFEHL...
   write_task_status "$task" RUNNING ''
   # Sperre 8 nicht vererben, sonst hielte sie ein vom Befehl gestarteter Dienst.
   LEITSTELLE_TASK=1 "$@" < /dev/null > "$log" 2>&1 8>&- || state=FAILED
+  # Der Installer schreibt über ein tee, dessen letzte Zeilen erst kurz nach seinem Ende ankommen.
+  sleep 1
   cat "$log"
   if [[ $state == DONE ]]; then message=$(plain "$log" | sed -n 's/^  ! //p' | tail -3 | paste -sd' ' || true)
   else
@@ -494,7 +497,7 @@ cmd_maintenance() {
 # Dasselbe wie im Admin-Bereich unter „KI“. Schlüssel und Modell landen in der Datenbank und gelten ohne Neustart.
 cmd_ai() {
   need_root
-  local key models choice model=openai/gpt-oss-120b
+  local key url models choice model=openai/gpt-oss-120b
   case ${1:-} in
     off)
       run_app --ai-off
@@ -510,6 +513,8 @@ hinterlege dort keine Zahlungsdaten, dann entstehen keine Kosten.
 Ist das Gratis-Kontingent aufgebraucht, bewerten feste Regeln weiter.
 Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt.
 HILFE
+  url=$(env_value AI_URL)
+  [[ -z $url ]] || echo "In der .env steht mit AI_URL ein eigener Anbieter. Der Schlüssel geht deshalb an: $url"
   read -rsp "API-Schlüssel (Eingabe bleibt unsichtbar): " key; echo
   [[ $key =~ ^[A-Za-z0-9._-]{8,300}$ ]] || die "Das sieht nicht nach einem API-Schlüssel aus."
   echo "Prüfe den Schlüssel ..."

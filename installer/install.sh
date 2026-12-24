@@ -43,6 +43,7 @@ OSM_URL=
 # Leer oder 80: Nginx bedient 80 und 443 selbst. Sonst läuft das Spiel auf diesem Port hinter einem vorhandenen Proxy.
 HTTP_PORT=
 SAVED_PORT=80
+SAVED_URL=
 PORT_GIVEN=false
 WARNINGS=()
 RESULT=0
@@ -237,7 +238,7 @@ load_conf() {
   HTTP_PORT=
   # shellcheck source=/dev/null
   . "$CONF_FILE"
-  SAVED_PORT=${HTTP_PORT:-80}
+  SAVED_PORT=${HTTP_PORT:-80} SAVED_URL=$OSM_URL
   DOMAIN=${domain:-$DOMAIN} LE_EMAIL=${email:-$LE_EMAIL} OSM_URL=${url:-$OSM_URL} HTTP_PORT=${port:-$HTTP_PORT}
 }
 
@@ -1012,6 +1013,10 @@ run_routing() {
   TOTAL=3
   [[ $OSM_URL != "$GERMANY_URL" ]] || (($(ram_gb) >= 15)) ||
     die "Für die Routing-Daten ganz Deutschlands sind mindestens 16 GB RAM nötig, vorhanden: $(ram_gb) GB. Wähle ein einzelnes Bundesland."
+  local disk
+  disk=$(df --output=avail -BG "$DATA" | tail -1 | tr -dc 0-9)
+  [[ $OSM_URL != "$GERMANY_URL" || $SAVED_URL == "$GERMANY_URL" ]] || ((disk >= 40)) ||
+    die "Für die Routing-Daten ganz Deutschlands sind mindestens 40 GB freier Speicher nötig, vorhanden: $disk GB."
   trap : INT TERM HUP
   guarded rebuild_routing
   if ((RESULT != 0)); then

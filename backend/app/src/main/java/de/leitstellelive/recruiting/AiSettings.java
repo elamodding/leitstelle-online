@@ -47,6 +47,11 @@ public class AiSettings {
         return cache.get();
     }
 
+    /** Adresse des Anbieters laut Serverkonfiguration, ohne eigene Angabe Groq. */
+    String serverUrl() {
+        return server.url;
+    }
+
     private Config load() {
         return db.sql("SELECT api_key, model, url FROM ai_settings")
                 .query((rs, i) -> new Config(rs.getString(1), rs.getString(2), rs.getString(3))).optional().orElse(server);
@@ -80,7 +85,7 @@ public class AiSettings {
 
     /** Löscht den Schlüssel. Danach bewerten feste Regeln, auch wenn in der Serverkonfiguration noch einer steht. */
     public void off() {
-        write("", "", current().url);
+        write("", "", server.url);
     }
 
     private void write(String key, String model, String url) {

@@ -292,7 +292,7 @@ public class MissionService {
 
     /** Gilt noch, wovon die Berechnung der Route ausging? Ein abbestellter Folgeeinsatz alarmiert nicht mehr. */
     private static boolean sameSituation(Vehicle before, Vehicle now, long missionId) {
-        return before.status() == now.status() && Objects.equals(before.missionId(), now.missionId())
+        return before.status() == now.status() && (now.status() != 2 || before.position().equals(now.position())) && Objects.equals(before.missionId(), now.missionId())
                 && (!Objects.equals(before.nextMissionId(), missionId) || Objects.equals(now.nextMissionId(), missionId));
     }
 
