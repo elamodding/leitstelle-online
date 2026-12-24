@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
 import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { dutyText } from '@/lib/duty'
+import { imageUrl } from '@/lib/graphics'
 import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
@@ -13,10 +14,12 @@ import BaseDialog from './BaseDialog.vue'
 import ConstructionList from './ConstructionList.vue'
 import CourseSection from './CourseSection.vue'
 import DemolitionSection from './DemolitionSection.vue'
+import DesignSection from './DesignSection.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import MusterLine from './MusterLine.vue'
+import PackPicture from './PackPicture.vue'
 import StaffSection from './StaffSection.vue'
 import { staffingNames } from '@/lib/volunteers'
 
@@ -40,7 +43,7 @@ const equippable = computed(() => !!building.value?.equipment.length
 const editable = computed(() => !building.value?.allianceId || game.canBuild(type.value))
 const unfinished = computed(() => !!building.value && isUnfinished(building.value))
 
-type Tab = 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'overview'
+type Tab = 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview'
 const tabs = computed(() => {
   const b = building.value
   if (!b || unfinished.value) return []
@@ -51,6 +54,7 @@ const tabs = computed(() => {
     b.personnelCapacity > 0 && { key: 'staff', label: `Personal (${b.personnel}/${b.personnelCapacity})` },
     b.classrooms > 0 && { key: 'courses', label: `Lehrgänge (${b.courses.length}/${b.classrooms})` },
     (type.value?.capacity.levels || type.value?.extensions.length) && { key: 'expansion', label: 'Ausbau' },
+    b.userId === game.me?.id && game.has('graphicPacks') && !viewedPlayer && { key: 'design', label: 'Gestaltung' },
   ] as (false | undefined | 0 | { key: Tab; label: string })[]).filter((t) => !!t)
 })
 const chosen = ref<Tab>()
@@ -75,6 +79,8 @@ async function switchStaffing() {
   busy.value = false
 }
 
+const banner = computed(() => building.value && game.looks.banner(building.value.userId, props.id, type.value?.key))
+const pictureOf = (vehicle: Vehicle) => game.looks.vehicle(vehicle.userId, props.id, typeOf(vehicle)?.key)?.side
 const typeOf = (vehicle: Vehicle) => game.vehicleType.get(vehicle.typeId)
 const reason = (vehicle: Vehicle) => notReadyReason(vehicle, typeOf(vehicle), game.trainings, building.value?.volunteer ? game.limits.minBreathing : 0)
   || (wantsCrew(vehicle, typeOf(vehicle)) && understaffed(vehicle.crew, typeOf(vehicle)!)) || ''
@@ -92,6 +98,7 @@ const departments = computed(() => building.value?.departments
 
 <template>
   <BaseDialog v-if="building" :title="building.name" wide @close="emit('close')">
+    <img v-if="banner" class="banner" :src="imageUrl(banner)" alt="" />
     <dl class="facts-bar">
       <div><dt>Gebäude</dt><dd>{{ type?.name }}</dd></div>
       <div v-if="building.place"><dt>Ort</dt><dd>{{ building.place }}</dd></div>
@@ -145,7 +152,7 @@ const departments = computed(() => building.value?.departments
           <tr v-for="vehicle in vehicles" :key="vehicle.id">
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
             <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
-            <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
+            <td><PackPicture v-if="pictureOf(vehicle)" class="thumb" :picture="pictureOf(vehicle)!" />{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
             <td class="num" data-label="Besatzung"><template v-if="building.volunteer && (vehicle.status === 2 || vehicle.status === 6)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">
               <button v-if="!building.volunteer && wantsCrew(vehicle, typeOf(vehicle))" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
@@ -164,6 +171,7 @@ const departments = computed(() => building.value?.departments
     </div>
     <StaffSection v-else-if="tab === 'staff'" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
     <CourseSection v-else-if="tab === 'courses'" :school="building" :members="members" :loaded="loaded" @changed="reload" />
+    <DesignSection v-else-if="tab === 'design'" class="pad" :building="building" :type="type" />
     <ExpansionSection v-else-if="tab === 'expansion' && type" class="pad" :building="building" :type="type" :editable="editable" />
   </BaseDialog>
 </template>
@@ -191,5 +199,7 @@ dd { margin: 0; font-weight: 600; }
 .overview { display: grid; gap: 22px; padding: 14px; }
 .overview h3 { padding: 0 0 6px; }
 .overview .text { padding: 0; }
+.banner { display: block; width: 100%; max-height: min(26vh, 240px); object-fit: cover; }
+.thumb { width: 84px; margin-bottom: 3px; }
 .pad { padding: 14px; }
 </style>

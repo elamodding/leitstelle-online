@@ -1,0 +1,182 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useGame } from '@/game'
+import { useGraphics } from '@/graphics'
+import { api } from '@/lib/api'
+import { imageUrl } from '@/lib/graphics'
+import { ORG_NAMES } from '@/lib/orgs'
+import type { ImageKind, OwnPack, PackContent, Picture, VehicleLook } from '@/lib/types'
+import ImagePicker from './ImagePicker.vue'
+import LightEditor from './LightEditor.vue'
+
+/** Bearbeitet ein eigenes Grafikpack: Fahrzeuge mit Blaulicht, Symbole und Banner. */
+const props = defineProps<{ pack: OwnPack }>()
+const emit = defineEmits<{ back: [] }>()
+const dirty = defineModel<boolean>('dirty', { required: true })
+type Area = 'vehicles' | 'icons' | 'banners'
+type View = keyof VehicleLook
+const AREAS: { key: Area; label: string }[] = [
+  { key: 'vehicles', label: 'Fahrzeuge' }, { key: 'icons', label: 'Symbole auf der Karte' }, { key: 'banners', label: 'Banner der Wachen' },
+]
+const VIEWS: { key: View; label: string; hint: string }[] = [
+  { key: 'side', label: 'Von der Seite', hint: 'Steht im Fahrzeugfenster und beim Kauf. Auf der Karte steht das Fahrzeug aufrecht und schaut in Fahrtrichtung.' },
+  { key: 'top', label: 'Von oben', hint: 'Dreht sich auf der Karte mit der Straße. Die Front zeigt auf dem Bild nach oben.' },
+]
+
+const game = useGame()
+const { overview, busy, run } = useGraphics()
+const name = ref(props.pack.name)
+const description = ref(props.pack.description)
+const content = ref<PackContent>(JSON.parse(JSON.stringify(props.pack.content)) as PackContent)
+const area = ref<Area>('vehicles')
+const query = ref('')
+const onlyDesigned = ref(false)
+const vehicleKey = ref(Object.keys(props.pack.content.vehicles)[0] ?? '')
+const view = ref<View>('side')
+const picking = ref<{ kind: ImageKind; title: string; use: (id: string) => void }>()
+
+const without = <T,>(entries: Record<string, T>, key: string) => Object.fromEntries(Object.entries(entries).filter(([k]) => k !== key)) as Record<string, T>
+const matches = (text: string) => text.toLowerCase().includes(query.value.trim().toLowerCase())
+const vehicles = computed(() => game.vehicleTypes.filter((t) => (t.active || content.value.vehicles[t.key])
+  && matches(`${t.shortName} ${t.name}`) && (!onlyDesigned.value || content.value.vehicles[t.key])))
+const groups = computed(() => Object.entries(ORG_NAMES).map(([org, label]) => ({ label, types: vehicles.value.filter((t) => t.org === org) })).filter((g) => g.types.length))
+const buildings = computed(() => game.buildingTypes.filter((t) => matches(t.name)))
+const vehicle = computed(() => game.vehicleTypes.find((t) => t.key === vehicleKey.value))
+const look = computed<VehicleLook>(() => content.value.vehicles[vehicleKey.value] ?? {})
+const picture = computed(() => look.value[view.value])
+/** Andere Bilder derselben Ansicht, deren Blaulicht sich übernehmen lässt. */
+const others = computed(() => Object.entries(content.value.vehicles).flatMap(([key, l]) => {
+  const other = l[view.value]
+  return key !== vehicleKey.value && other?.lights.length ? [{ name: game.vehicleTypes.find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
+}))
+
+function setPicture(next: Picture | undefined) {
+  dirty.value = true
+  const rest = without(content.value.vehicles, vehicleKey.value)
+  const changed = { ...look.value, [view.value]: next }
+  content.value = { ...content.value, vehicles: changed.side || changed.top ? { ...rest, [vehicleKey.value]: changed } : rest }
+}
+function pickVehicle() {
+  picking.value = {
+    kind: 'VEHICLE', title: `${vehicle.value?.shortName}: ${view.value === 'side' ? 'von der Seite' : 'von oben'}`,
+    use: (id) => {
+      const image = overview.value?.images.find((i) => i.id === id)
+      const ratio = image ? Math.round((image.height / image.width) * 10_000) / 10_000 : 0.5
+      setPicture({ right: false, size: 1, cycle: 1200, lights: [], ...picture.value, image: id, ratio })
+    },
+  }
+}
+function setSymbol(kind: 'icons' | 'banners', key: string, id: string | undefined) {
+  dirty.value = true
+  const rest = without(content.value[kind], key)
+  content.value = { ...content.value, [kind]: id ? { ...rest, [key]: id } : rest }
+}
+const pickSymbol = (kind: 'icons' | 'banners', key: string, title: string) =>
+  (picking.value = { kind: kind === 'icons' ? 'ICON' : 'BANNER', title, use: (id) => setSymbol(kind, key, id) })
+function picked(id: string) {
+  picking.value?.use(id)
+  picking.value = undefined
+}
+async function save() {
+  if (!await run(() => api.savePack(props.pack.id, { name: name.value.trim(), description: description.value.trim(), content: content.value }))) return
+  dirty.value = false
+  game.toast('Grafikpack gespeichert', 'success')
+}
+</script>
+
+<template>
+  <div class="editor">
+    <form class="head" @submit.prevent="save" @input="dirty = true">
+      <button type="button" class="btn" @click="emit('back')">Zurück</button>
+      <label>Name <input v-model="name" class="input" maxlength="40" required /></label>
+      <label class="long">Beschreibung <input v-model="description" class="input" maxlength="300" placeholder="Steht in der Galerie, falls du das Pack teilst" /></label>
+      <button class="btn btn-primary" :disabled="busy || !dirty || !name.trim()">Speichern</button>
+    </form>
+    <nav class="tabs" aria-label="Bereiche des Packs">
+      <button v-for="a in AREAS" :key="a.key" :aria-current="area === a.key" @click="area = a.key">{{ a.label }} ({{ Object.keys(content[a.key]).length }})</button>
+    </nav>
+
+    <div v-if="area === 'vehicles'" class="vehicles">
+      <aside>
+        <input v-model="query" class="input" type="search" placeholder="Fahrzeug suchen" aria-label="Fahrzeug suchen" />
+        <label class="check"><input v-model="onlyDesigned" type="checkbox" /> nur gestaltete</label>
+        <div class="list">
+          <template v-for="g in groups" :key="g.label">
+            <h4>{{ g.label }}</h4>
+            <button v-for="t in g.types" :key="t.key" :aria-current="t.key === vehicleKey" :title="t.name" @click="vehicleKey = t.key">
+              {{ t.shortName }}<span v-if="content.vehicles[t.key]" class="mark">gestaltet</span>
+            </button>
+          </template>
+          <p v-if="!groups.length" class="empty">Nichts gefunden.</p>
+        </div>
+      </aside>
+      <section v-if="vehicle">
+        <h3>{{ vehicle.shortName }} <span class="muted">{{ vehicle.name }}</span></h3>
+        <div class="views" role="group" aria-label="Ansicht">
+          <button v-for="v in VIEWS" :key="v.key" class="btn" :class="{ 'btn-primary': view === v.key }" :aria-pressed="view === v.key" @click="view = v.key">{{ v.label }}{{ look[v.key] ? '' : ' (leer)' }}</button>
+          <template v-if="picture">
+            <button class="btn" @click="pickVehicle">Bild tauschen</button>
+            <button class="btn" @click="setPicture(undefined)">Ansicht entfernen</button>
+          </template>
+        </div>
+        <p class="muted">{{ VIEWS.find((v) => v.key === view)!.hint }}</p>
+        <LightEditor v-if="picture" :key="vehicleKey + view" :model-value="picture" :view="view" :others="others" @update:model-value="setPicture" />
+        <div v-else class="blank"><button class="btn btn-primary" @click="pickVehicle">Bild auswählen</button></div>
+      </section>
+      <p v-else class="empty">Wähle links ein Fahrzeug, das du gestalten möchtest.</p>
+    </div>
+    <div v-else class="symbols">
+      <input v-model="query" class="input" type="search" placeholder="Gebäude suchen" aria-label="Gebäude suchen" />
+      <p class="muted">{{ area === 'icons' ? 'Gilt für alle deine Gebäude dieser Art. Ein Symbol für eine einzelne Wache stellst du in ihrem Fenster unter „Gestaltung“ ein.' : 'Das Banner steht oben im Fenster aller Gebäude dieser Art. Einzelne Wachen bekommen ihr eigenes unter „Gestaltung“.' }}</p>
+      <ul :class="area">
+        <li v-for="t in buildings" :key="t.key">
+          <strong>{{ t.name }}</strong>
+          <img v-if="content[area][t.key]" :src="imageUrl(content[area][t.key]!)" alt="" />
+          <span v-else class="muted none">wie mitgeliefert</span>
+          <div class="views">
+            <button class="btn btn-small" @click="pickSymbol(area, t.key, t.name)">Auswählen</button>
+            <button v-if="content[area][t.key]" class="btn btn-small" @click="setSymbol(area, t.key, undefined)">Entfernen</button>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <ImagePicker v-if="picking" :kind="picking.kind" :title="picking.title" @close="picking = undefined" @pick="picked" />
+  </div>
+</template>
+
+<style scoped>
+.editor { display: flex; flex-direction: column; height: 100%; }
+.head { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 14px; }
+.head label { display: grid; gap: 3px; }
+.head .long { flex: 1 1 220px; }
+.tabs { display: flex; padding: 0 14px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tabs button { flex: none; padding: 9px 12px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); }
+.tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.vehicles { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+aside { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px; border-right: 1px solid var(--line); }
+.list { flex: 1; min-height: 0; overflow: auto; }
+.list button { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: 3px; text-align: left; }
+.list button:hover { background: var(--surface-3); }
+.list button[aria-current='true'] { background: var(--surface-3); color: #fff; font-weight: 600; }
+h4 { margin: 10px 0 4px; color: var(--text-muted); }
+.mark { color: #69db7c; font-size: 11px; font-weight: 400; }
+.check { display: flex; align-items: center; gap: 6px; }
+section { display: grid; gap: 10px; align-content: start; padding: 14px; overflow: auto; }
+h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; }
+.blank { display: grid; place-items: center; min-height: 220px; border: 2px dashed var(--line); border-radius: var(--radius); }
+.symbols { display: grid; gap: 12px; padding: 14px; overflow: auto; }
+.symbols > .input { max-width: 320px; }
+ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+ul.banners { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+li { display: grid; gap: 8px; align-content: space-between; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+li img, .none { height: 56px; }
+li img { max-width: 100%; object-fit: contain; }
+.banners li img { width: 100%; object-fit: cover; }
+@media (max-width: 900px) {
+  .editor { height: auto; }
+  .vehicles { grid-template-columns: minmax(0, 1fr); }
+  aside { border: 0; border-bottom: 1px solid var(--line); }
+  .list { max-height: 30vh; }
+}
+</style>

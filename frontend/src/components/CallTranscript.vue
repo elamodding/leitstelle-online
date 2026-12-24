@@ -7,19 +7,19 @@ import type { CallQuestion, EmergencyCall } from '@/lib/types'
 defineOptions({ inheritAttrs: false })
 defineProps<{ call: EmergencyCall }>()
 const attrs = useAttrs()
-const adopt = (question: CallQuestion, text: string) => (attrs.onAdopt as (q: CallQuestion, t: string) => void)(question, text)
+const adopt = (topics: CallQuestion[], text: string) => (attrs.onAdopt as (q: CallQuestion[], t: string) => void)(topics, text)
 </script>
 
 <template>
   <dl class="transcript" aria-live="polite">
     <dt>Leitstelle</dt><dd>Notruf Feuerwehr, Rettungsdienst und Polizei, bitte sprechen.</dd>
     <dt class="caller">Anrufer</dt><dd class="caller">{{ call.opening }}</dd>
-    <template v-for="answer in call.answers" :key="answer.question">
-      <dt>Leitstelle</dt><dd>{{ questionLabel(answer.question) }}</dd>
+    <template v-for="(answer, i) in call.answers" :key="i">
+      <dt>Leitstelle</dt><dd>{{ answer.said ?? questionLabel(answer.topics[0]!) }}</dd>
       <dt class="caller">Anrufer</dt>
       <dd class="caller">
         {{ answer.text }}
-        <button v-if="$attrs.onAdopt" class="btn btn-small" title="Ins Protokoll übernehmen" :aria-label="`Ins Protokoll übernehmen: ${questionLabel(answer.question)}`" @click="adopt(answer.question, answer.text)">+</button>
+        <button v-if="$attrs.onAdopt" class="btn btn-small" title="Ins Protokoll übernehmen" :aria-label="`Ins Protokoll übernehmen: ${answer.said ?? questionLabel(answer.topics[0]!)}`" @click="adopt(answer.topics, answer.text)">+</button>
       </dd>
     </template>
   </dl>

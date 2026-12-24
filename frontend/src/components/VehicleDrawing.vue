@@ -2,10 +2,11 @@
 import { computed } from 'vue'
 import { uploadedIcon } from '@/lib/icons'
 import { pumpOf, waterOf } from '@/lib/shop'
-import type { VehicleType } from '@/lib/types'
+import type { Picture, VehicleType } from '@/lib/types'
+import PackPicture from './PackPicture.vue'
 
 /** Eigene Seitenansicht je Fahrzeugart. Der Tank zeigt den Wasservorrat im Verhältnis zu `maxWater`. */
-const props = defineProps<{ type: VehicleType; maxWater: number }>()
+const props = defineProps<{ type: VehicleType; maxWater: number; picture?: Picture }>()
 
 const upload = computed(() => uploadedIcon(props.type.icon))
 const KNOWN = ['truck', 'ladder', 'command', 'ambulance', 'car', 'bus', 'helicopter', 'boat', 'crane', 'swap']
@@ -17,7 +18,8 @@ const fill = computed(() => (waterOf(props.type) && props.maxWater ? Math.max(0.
 </script>
 
 <template>
-  <img v-if="upload" class="upload" :src="upload" alt="" />
+  <PackPicture v-if="picture" :picture="picture" />
+  <img v-else-if="upload" class="upload" :src="upload" alt="" />
   <svg v-else :class="`org-${type.org}`" viewBox="0 0 240 110" aria-hidden="true">
     <ellipse cx="120" cy="99" rx="104" ry="5" class="shadow" />
     <template v-if="shape === 'helicopter'">

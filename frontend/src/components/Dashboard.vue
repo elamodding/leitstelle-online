@@ -13,6 +13,8 @@ import CallAlert from './CallAlert.vue'
 import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
 import EventDialog from './EventDialog.vue'
+import GraphicsDialog from './GraphicsDialog.vue'
+import GraphicsReport from './GraphicsReport.vue'
 import HelpDialog from './HelpDialog.vue'
 import InboxDialog from './InboxDialog.vue'
 import MajorDialog from './MajorDialog.vue'
@@ -118,6 +120,8 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" @close="game.dialog = null" />
+    <GraphicsDialog v-else-if="game.dialog?.kind === 'graphics'" @close="game.dialog = null" />
+    <GraphicsReport v-else-if="game.dialog?.kind === 'graphicsReport'" :target="{ userId: game.dialog.id }" :name="`Gestaltung von ${game.dialog.name}`" @close="game.dialog = null" />
     <ReportDialog v-else-if="game.dialog?.kind === 'report'" :id="game.dialog.id" :name="game.dialog.name" @close="game.dialog = null" />
     <InboxDialog v-else-if="game.dialog?.kind === 'inbox'" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />

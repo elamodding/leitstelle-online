@@ -58,7 +58,8 @@ public record MissionView(long id, long version, String org, String keyword, Str
                            List<Choice> options) {
     }
 
-    public record Answer(EmergencyCalls.Question question, String text) {
+    /** @param topics worüber die Antwort Auskunft gibt @param said eigene Worte des Spielers statt einer vorgegebenen Frage */
+    public record Answer(List<EmergencyCalls.Question> topics, String said, String text) {
     }
 
     public record Choice(String key, String keyword, String org) {

@@ -108,7 +108,7 @@ public class WorldService {
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery")) {
+                "graphicPacks", "graphicGallery", "callTalk")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

@@ -12,6 +12,7 @@ import BaseDialog from './BaseDialog.vue'
 import DutyFields from './DutyFields.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
+import PackPicture from './PackPicture.vue'
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
@@ -27,6 +28,7 @@ const vehicle = computed(() => game.vehicles.get(props.id))
 const callsign = ref(vehicle.value?.callsign ?? '')
 const type = computed(() => game.vehicleType.get(vehicle.value?.typeId ?? 0))
 const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0))
+const picture = computed(() => vehicle.value && game.looks.vehicle(vehicle.value.userId, vehicle.value.buildingId, type.value?.key)?.side)
 const home = computed(() => vehicle.value?.status === 2 || vehicle.value?.status === 6)
 const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
 
@@ -111,6 +113,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 
 <template>
   <BaseDialog v-if="vehicle && type" :title="vehicle.callsign" @close="emit('close')">
+    <div v-if="picture" class="picture"><PackPicture :picture="picture" :lit="vehicle.status === 3" /></div>
     <p class="text lead">
       <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
@@ -224,6 +227,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 </template>
 
 <style scoped>
+.picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(#26313a 0 78%, #1b1b1b 78%); }
+.picture > * { width: min(340px, 100%); }
 h3 { padding: 14px 10px 8px; font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .text { padding: 0 10px 8px; }

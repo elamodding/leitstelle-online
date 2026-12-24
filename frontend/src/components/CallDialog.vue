@@ -9,7 +9,7 @@ const drafts = new Map<number, Protocol>()
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { FIELD_LENGTH, fieldOf, noteDown, PATIENT_QUESTIONS, PROTOCOL_FIELDS, QUESTIONS } from '@/lib/call'
+import { FIELD_LENGTH, fieldsOf, noteDown, PATIENT_QUESTIONS, PROTOCOL_FIELDS, QUESTIONS } from '@/lib/call'
 import { formatDuration } from '@/lib/format'
 import type { CallQuestion, Mission } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
@@ -27,7 +27,7 @@ const busy = ref(false)
 const questions = useTemplateRef<HTMLElement>('questions')
 const choices = useTemplateRef<HTMLElement>('choices')
 const call = computed(() => props.mission.call!)
-const asked = computed(() => new Set(call.value.answers.map((a) => a.question)))
+const asked = computed(() => new Set(call.value.answers.flatMap((a) => a.topics)))
 const located = computed(() => asked.value.has('LOCATION'))
 const ringingFor = computed(() => Math.max(0, (game.now - new Date(props.mission.createdAt).getTime()) / 1000))
 
@@ -66,7 +66,8 @@ onUnmounted(() => {
   void save()
 })
 
-const adopt = (question: CallQuestion, text: string) => (protocol.value = noteDown(protocol.value, fieldOf(question), text))
+const adopt = (topics: CallQuestion[], text: string) =>
+  (protocol.value = fieldsOf(topics).reduce((notes, field) => noteDown(notes, field, text), protocol.value))
 
 async function run(action: () => Promise<unknown>) {
   if (busy.value) return
@@ -82,6 +83,23 @@ async function run(action: () => Promise<unknown>) {
 }
 const answer = () => run(() => api.answerCall(props.mission.id))
 const ask = (question: CallQuestion) => run(() => api.askCaller(props.mission.id, question))
+const TALK_LENGTH = 200
+const words = ref('')
+/** Gerade Gesagtes steht schon im Gespräch, während der Anrufer noch überlegt. */
+const pending = ref('')
+const talk = useTemplateRef<HTMLInputElement>('talk')
+async function say() {
+  const text = words.value.trim()
+  if (!text || busy.value) return
+  busy.value = true
+  pending.value = text
+  words.value = ''
+  if (!await game.attempt(() => api.tellCaller(props.mission.id, text).then(() => true))) words.value = text
+  pending.value = ''
+  busy.value = false
+  await nextTick()
+  talk.value?.focus()
+}
 const classify = (key: string) => run(async () => {
   await save()
   await api.classifyCall(props.mission.id, key)
@@ -100,6 +118,11 @@ const classify = (key: string) => run(async () => {
       <section>
         <h3>Gespräch</h3>
         <CallTranscript :call="call" @adopt="adopt" />
+        <p v-if="pending" class="pending" role="status"><span class="muted">Leitstelle</span> {{ pending }} <span class="muted">Der Anrufer antwortet …</span></p>
+        <form v-if="game.has('callTalk')" class="talk" @submit.prevent="say">
+          <input ref="talk" v-model="words" class="input" :maxlength="TALK_LENGTH" :readonly="busy" autocomplete="off" aria-label="Eigene Worte an den Anrufer" placeholder="Sprich mit dem Anrufer, z. B. „Können Sie die Person ansprechen?“" />
+          <button class="btn" :disabled="busy || !words.trim()">Sagen</button>
+        </form>
         <div ref="questions">
           <h3>Fragen</h3>
           <div class="buttons">
@@ -144,6 +167,8 @@ const classify = (key: string) => run(async () => {
 section { min-width: 0; }
 section h3 { margin: 16px 0 8px; font-size: 15px; }
 section > h3:first-child { margin-top: 0; }
+.talk { display: flex; gap: 6px; margin-top: 12px; }
+.pending { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .protocol { display: grid; gap: 8px; margin-top: 10px; }
 label { display: grid; gap: 3px; font-size: 12px; }
