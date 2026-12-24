@@ -563,7 +563,8 @@ Beim Kauf vergibt der Server den Namen nach dem Schema des Bundeslands der Wache
 
 ### PUT /api/v1/vehicles/{id}/station
 
-Verlegt ein Fahrzeug samt Besatzung auf eine andere eigene Wache. Antwort: Fahrzeug.
+Verlegt ein Fahrzeug auf eine andere eigene Wache. Bei einer Berufsfeuerwehr zieht die Besatzung mit um, bei
+Freiwilligen bleiben die Leute auf der alten Wache. Dann lässt es sich erst nach der Ankunft alarmieren. Antwort: Fahrzeug.
 
 ```json
 { "buildingId": 5 }

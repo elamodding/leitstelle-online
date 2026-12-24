@@ -177,8 +177,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-vehicle.braking .brake-lights { opacity: 1; }
 @keyframes beacon { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes blue-light { 0% { opacity: 1; } 50% { opacity: 0.15; } }
-@media (prefers-reduced-motion: reduce) { .marker-vehicle.emergency .lamps circle, .marker-vehicle.emergency .beacon { display: block; animation: beacon 0.9s steps(1) infinite; }
-.marker-vehicle.emergency .beacon + .beacon { animation-delay: -0.45s; }
+@media (prefers-reduced-motion: reduce) {
+  .marker-vehicle.emergency .lamps circle, .marker-vehicle.emergency .beacon { animation: none; }
+  .marker-vehicle.emergency .beacon { opacity: 0.6; }
+}
 .marker-call { background: var(--org); color: #fff; animation: ring 1.2s ease-in-out infinite; }
 @keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(103 65 217 / 45%); } }
 @media (prefers-reduced-motion: reduce) { .marker-call { animation: none; } }

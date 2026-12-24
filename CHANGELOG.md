@@ -24,8 +24,8 @@ Stand 2026-12-24.
 - 14 neue Einsätze, in denen die neuen Fahrzeuge gebraucht werden
 - Die Kaufübersicht ist nach Kategorien geordnet: Löschfahrzeuge, Tanklöschfahrzeuge, Hubrettung, Rüst- und
   Kranfahrzeuge, Gerätewagen, Logistik, Wechsellader, Führung. Eine einzelne Kategorie lässt sich auswählen
-- Einsätze liegen näher an der Wache, im Umkreis von 3 statt 6 km. Wasser-, Berg- und Seenotrettung behalten ihr
-  größeres Gebiet
+- Einsätze liegen näher an der Wache, im Umkreis von 3 statt 6 km. Wasser-, Berg- und Seenotrettung decken weiter
+  ein größeres Gebiet ab, jetzt 10 statt 15 km
 - Beim Bauen zeigt ein Kreis auf der Karte den Einsatzradius der neuen Wache, dazu die Kreise der vorhandenen Wachen
   derselben Organisation. Am Handy erscheint er beim Antippen, „Hier bauen“ bestätigt die Stelle
 

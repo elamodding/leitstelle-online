@@ -542,7 +542,7 @@ watch(visible, () => {
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
     </div></Transition>
     <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
-      <template v-if="spot">Der Kreis zeigt, wo die Einsätze dieser Wache liegen. Tippe woanders hin, um sie zu verschieben.
+      <template v-if="spot">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. Tippe woanders hin, um sie zu verschieben.
         <button class="btn btn-small btn-primary" @click="emit('place', spot)">Hier bauen</button></template>
       <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>

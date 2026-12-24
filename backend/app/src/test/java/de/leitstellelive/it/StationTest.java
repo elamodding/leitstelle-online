@@ -211,7 +211,7 @@ class StationTest extends StaffFixtures {
     }
 
     @Test
-    void relocatingDoesNotSkipTheWait() {
+    void aRelocatedVehicleCannotBeAlarmedBeforeItArrives() {
         settings.set("volunteer.turnoutMinSeconds", 60);
         settings.set("volunteer.turnoutMaxSeconds", 60);
         travelMillis = 60_000;
@@ -219,15 +219,42 @@ class StationTest extends StaffFixtures {
         db.sql("UPDATE users SET credits = 500000 WHERE id = :id").param("id", player.id).update();
         long vehicle = only(volunteers(player, "lf-20"));
         long target = build(player, "feuerwache", null, true).body().get("id").asLong();
-        Instant before = Instant.now();
 
         assertThat(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/station", Map.of("buildingId", target), true)
                 .status()).isLessThan(300);
         assertThat(status(vehicle)).isEqualTo(1);
-        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).hasSize(1);
+        // Es wird ohne Leute überführt, die neue Wache kann noch nicht einsteigen.
+        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).isEmpty();
+        assertThat(status(vehicle)).isEqualTo(1);
+    }
 
-        assertThat(status(vehicle)).isEqualTo(3);
-        assertThat(departAt(vehicle)).isAfter(before.plusSeconds(55));
+    /** Sonst ließe sich so lange abbrechen und neu alarmieren, bis genug Leute kommen. */
+    @Test
+    void recallingACrewThatCannotLeaveKeepsThePause() {
+        settings.set("volunteer.turnoutMinSeconds", 2);
+        settings.set("volunteer.turnoutMaxSeconds", 2);
+        travelMillis = 1_000;
+        Client player = player();
+        long vehicle = only(volunteers(player, "lf-20"));
+        long mission = mission(player, 30, 100);
+        player.alarm(mission, vehicle);
+        db.sql("UPDATE vehicles SET crew_trainings_json = '{\"agt\": 1}' WHERE id = :id").param("id", vehicle).update();
+
+        assertThat(player.recall(mission, vehicle).status()).isLessThan(300);
+        assertThat(radio(vehicle, 5, "%icht ausrückefähig%")).isEqualTo(1);
+        eventually().until(() -> status(vehicle) == 6);
+        assertThat(player.alarm(mission, vehicle).body().get("alarmed")).isEmpty();
+    }
+
+    /** Vor dem Update unbesetzte Fahrzeuge sind danach einsatzbereit, ohne dass jemand zugeteilt war. */
+    @Test
+    void settlingCoversVehiclesWithoutACrew() {
+        Client player = player();
+        long vehicle = only(volunteers(player, "lf-20"));
+        db.sql("UPDATE vehicles SET status = 6, crew = 0, crew_trainings_json = '{}' WHERE id = :id").param("id", vehicle).update();
+        personnel.settleVolunteers();
+        assertThat(status(vehicle)).isEqualTo(2);
+        assertThat(crew(vehicle)).isEqualTo(9);
     }
 
     /** Wer mitfährt, entscheidet sich beim Alarm. Zurück auf der Wache gehört niemand mehr zum Fahrzeug. */

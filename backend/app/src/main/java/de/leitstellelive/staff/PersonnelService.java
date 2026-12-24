@@ -81,8 +81,13 @@ public class PersonnelService implements ApplicationRunner {
 
     /** Auf der Wache gehört bei Freiwilligen niemand zu einem Fahrzeug, etwa nach einem Update oder Hard-Reset. */
     public void settleVolunteers() {
-        db.sql("SELECT DISTINCT b.id FROM buildings b JOIN personnel p ON p.building_id = b.id "
-                        + "JOIN vehicles v ON v.id = p.vehicle_id WHERE b.volunteer AND v.status IN (2, 6) ORDER BY b.id")
+        db.sql("""
+                SELECT b.id FROM buildings b WHERE b.volunteer AND EXISTS (SELECT 1 FROM vehicles v
+                    WHERE v.building_id = b.id AND (
+                        v.status = 6 AND NOT v.out_of_service AND v.unavailable_until IS NULL
+                        OR v.status = 2 AND v.crew = 0
+                        OR v.status IN (2, 6) AND EXISTS (SELECT 1 FROM personnel p WHERE p.vehicle_id = v.id)))
+                ORDER BY b.id""")
                 .query(Long.class).list().forEach(id -> tx.executeWithoutResult(status -> {
                     buildings.lock(id);
                     refreshVolunteers(id);
@@ -227,6 +232,8 @@ public class PersonnelService implements ApplicationRunner {
             if (members.isEmpty()) {
                 continue;
             }
+            // Erst die Fahrzeuge, dann die Leute sperren, wie bei der Rückkehr eines Fahrzeugs.
+            vehicles.ofBuilding(listed.id()).stream().map(Vehicle::id).sorted().forEach(vehicles::lock);
             personnel.addTraining(members.stream().map(Member::id).toList(), training);
             // Unterwegs bleibt die Besatzung, wie sie ist, der Abgleich folgt dann bei der Rückkehr.
             members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);

@@ -271,8 +271,8 @@ public class MissionService {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
-                if (current.crew() == 0 && !volunteers.contains(current.buildingId())) {
-                    // Wird gerade ohne Leute von einer Freiwilligen zu einer Berufsfeuerwehr überführt.
+                if (current.crew() == 0 && (current.status() != 2 || !volunteers.contains(current.buildingId()))) {
+                    // Wird gerade ohne Leute zu einer anderen Wache überführt.
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
@@ -289,8 +289,8 @@ public class MissionService {
                 }
                 missions.assign(missionId, trip.vehicle.id(), alarmedAt, arrive);
                 if (volunteers.contains(current.buildingId())) {
-                    // Umgeleitet oder zurückgerufen behält es seine Leute, nur beim Verlegen saß noch niemand darin.
-                    if (current.status() == 2 || current.missionId() == null && current.crew() == 0) {
+                    // Umgeleitet oder zurückgerufen behält es seine Leute.
+                    if (current.status() == 2) {
                         draws.computeIfAbsent(current.buildingId(), k -> new ArrayList<>()).add(current.id());
                         leaving.add(current.id());
                     }
@@ -362,19 +362,24 @@ public class MissionService {
                     || vehicle.departAt() == null || vehicle.departAt().isAfter(now) || canLeave(vehicle)) {
                 return;
             }
-            Instant until = now.plus(Duration.ofMinutes(settings.getLong("volunteer.pauseMinutes")));
             missions.setVehicleState(vehicle.missionId(), vehicleId, "RELEASED");
             dropNext(vehicle);
             vehicles.update(vehicle, 2, null, station.position(), null, null, null);
-            vehicles.setUnavailable(vehicleId, until);
+            pause(vehicle, now);
             personnel.refresh(vehicleId);
-            radio.send(vehicle.userId(), vehicleId, vehicle.missionId(), 5, settings.text("texts.radio.notReady", "agt",
-                            String.valueOf(vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0)))
-                    .replace("{rufname}", vehicle.callsign()).replace("{kräfte}", String.valueOf(vehicle.crew())));
-            jobs.schedule(READY_AGAIN_JOB, vehicleId, until);
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
             evaluate(vehicle.missionId(), now);
         });
+    }
+
+    /** Meldet das Fahrzeug über Funk ab. Bis die Pause um ist, bleibt es auf der Wache im Status 6. */
+    private void pause(Vehicle vehicle, Instant now) {
+        Instant until = now.plus(Duration.ofMinutes(settings.getLong("volunteer.pauseMinutes")));
+        vehicles.setUnavailable(vehicle.id(), until);
+        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 5, settings.text("texts.radio.notReady", "agt",
+                        String.valueOf(vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0)))
+                .replace("{rufname}", vehicle.callsign()).replace("{kräfte}", String.valueOf(vehicle.crew())));
+        jobs.schedule(READY_AGAIN_JOB, vehicle.id(), until);
     }
 
     /** Die Pause nach {@link #notReady} ist um, der nächste Alarm kann es wieder versuchen. */
@@ -504,10 +509,17 @@ public class MissionService {
     /** Lässt Fahrzeuge vor Abschluss einrücken und bestellt weiteralarmierte ab. Der Einsatz muss gesperrt sein. */
     boolean release(long missionId, Instant now, Predicate<Vehicle> filter) {
         List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
+        Set<Long> volunteers = crews.volunteers(list.stream().map(Vehicle::buildingId).toList());
         for (Vehicle vehicle : list) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
-            radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
+            if (vehicle.departAt() != null && vehicle.departAt().isAfter(now)
+                    && volunteers.contains(vehicle.buildingId()) && !canLeave(vehicle)) {
+                // Sonst ließe sich mit Abbrechen und neuem Alarm so lange würfeln, bis genug Leute kommen.
+                pause(vehicle, now);
+            } else {
+                radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
+            }
         }
         return dropFollowers(missionId, filter) || !list.isEmpty();
     }

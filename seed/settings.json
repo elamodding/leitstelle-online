@@ -71,7 +71,7 @@
   "texts.radio.turnout": ["Alarm angenommen, Kräfte sind auf dem Weg zur Wache"],
   "texts.radio.duty": ["Alarm angenommen, wir haben gerade Dienst und rücken gleich aus"],
   "texts.radio.crew": ["Hier {rufname}, wir sind besetzt mit {agt} AGT.", "{rufname} auf Anfahrt mit {kräfte} Kräften, davon {agt} AGT.", "Hier {rufname}, wir kommen mit {agt} AGT."],
-  "texts.radio.notReady": ["Nicht ausrückefähig, nur {agt} AGT auf der Wache.", "{rufname} nicht ausrückefähig, es haben sich nur {kräfte} Kräfte mit {agt} AGT gefunden."],
+  "texts.radio.notReady": ["Nicht ausrückefähig, zu wenig passende Kräfte auf der Wache, davon {agt} AGT.", "{rufname} nicht ausrückefähig, es haben sich nur {kräfte} Kräfte mit {agt} AGT gefunden."],
   "texts.radio.readyAgain": ["Wieder einsatzbereit auf der Wache"],
   "texts.radio.request": ["Sprechwunsch: Lagemeldung"],
   "texts.radio.arrived": ["Ankunft am Einsatzort"],
