@@ -100,10 +100,6 @@
               "type": "integer",
               "minimum": 0
             },
-            "premium": {
-              "type": "integer",
-              "minimum": 0
-            },
             "perBuildings": {
               "type": "integer",
               "minimum": 0

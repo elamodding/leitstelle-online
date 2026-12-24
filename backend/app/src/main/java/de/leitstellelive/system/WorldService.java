@@ -78,6 +78,7 @@ public class WorldService {
         limits.put("minBreathing", settings.getLong("volunteer.minBreathing"));
         limits.put("pauseMinutes", settings.getLong("volunteer.pauseMinutes"));
         limits.put("buildTimeFactor", settings.getDouble("construction.timeFactor"));
+        limits.put("buildMaxHours", settings.getLong("construction.maxHours"));
         limits.put("followUps", settings.getLong("missions.followUps"));
         limits.put("pumpMaxFactor", settings.getDouble("missions.pumpMaxFactor"));
         limits.put("skipPerMinute", settings.getLong("construction.skipPerMinute"));
@@ -94,8 +95,7 @@ public class WorldService {
         limits.put("terrainRadius", PlaceService.terrainReach(radius));
         limits.put("callBonus", settings.getDouble("calls.bonus"));
         Map<String, Boolean> features = new TreeMap<>();
-        for (String key : List.of("chat", "allianceBuildings", "majorMissions", "tickets", "premium",
-                "emergencyCalls")) {
+        for (String key : List.of("chat", "allianceBuildings", "majorMissions", "tickets", "emergencyCalls")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

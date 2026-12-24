@@ -67,6 +67,21 @@ class ConstructionTest extends AllianceFixtures {
         return mapper.missingNode();
     }
 
+    /** Die Obergrenze gilt auch, wenn der Faktor die Bauzeiten verlängert. */
+    @Test
+    void noConstructionTakesLongerThanTheLimit() {
+        Client player = rich();
+        long hospital = finished(player, "krankenhaus");
+        settings.set("construction.timeFactor", 10);
+        try {
+            ok(player.post("/api/v1/buildings/" + hospital + "/extensions", Map.of("key", "urologie")));
+        } finally {
+            settings.set("construction.timeFactor", 1);
+        }
+        assertThat(value("SELECT round(extract(epoch FROM ends_at - started_at) / 3600)::int FROM constructions "
+                + "WHERE building_id = :id", hospital, Integer.class)).isEqualTo(12);
+    }
+
     @Test
     void newStationIsUselessUntilFinishedAndTheFirstOneIsSkippedForFree() {
         Client player = player();
@@ -190,33 +205,6 @@ class ConstructionTest extends AllianceFixtures {
         var b = CompletableFuture.supplyAsync(() -> extend(player, second, "grosskrankenhaus").status());
         assertThat(List.of(a.join(), b.join())).containsExactlyInAnyOrder(200, 409);
         assertThat(credits(player)).isEqualTo(800_000);
-    }
-
-    @Test
-    void premiumPaysForADepartmentAndComesBackWithAnEarlyDemolition() {
-        Client player = rich();
-        long hospital = finished(player, "krankenhaus");
-        long before = credits(player);
-        Map<String, Object> order = Map.of("key", "urologie", "premium", true);
-        String path = "/api/v1/buildings/" + hospital;
-        db.sql("UPDATE users SET premium_currency = 14 WHERE id = :id").param("id", player.id).update();
-        assertThat(player.post(path + "/extensions", order).status()).isEqualTo(409);
-        db.sql("UPDATE users SET premium_currency = 20 WHERE id = :id").param("id", player.id).update();
-        assertThat(player.post(path + "/extensions", Map.of("key", "bettenhaus", "premium", true)).status())
-                .as("nur gegen Credits").isEqualTo(409);
-        settings.set("feature.premium", false);
-        assertThat(player.post(path + "/extensions", order).status()).as("abgeschaltet").isEqualTo(409);
-        settings.set("feature.premium", true);
-        ok(player.post(path + "/extensions", order));
-        assertThat(premium(player)).isEqualTo(5);
-        assertThat(credits(player)).isEqualTo(before);
-        assertThat(player.get(path + "/demolition").body().get("premium").asLong()).isEqualTo(15);
-        ok(demolish(player, hospital, 0));
-        assertThat(premium(player)).isEqualTo(20);
-    }
-
-    private long premium(Client player) {
-        return db.sql("SELECT premium_currency FROM users WHERE id = :id").param("id", player.id).query(Long.class).single();
     }
 
     @Test

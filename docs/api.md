@@ -114,7 +114,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 Profil:
 
 ```json
-{ "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "premiumCurrency": 0, "gameSpeed": 1,
+{ "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "gameSpeed": 1,
   "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false } }
 ```
@@ -224,7 +224,7 @@ Gebäudetyp (`buildingTypes`):
                 "volunteerOption": false, "buildMinutes": 60, "bonus": 15 },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 70000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0,
-                    "minutes": 10080, "requires": [], "minBeds": 0, "bonus": 50, "premium": 15,
+                    "minutes": 720, "requires": [], "minBeds": 0, "bonus": 50,
                     "perBuildings": 0 } ] }
 ```
 
@@ -234,11 +234,11 @@ Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "train
 Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`. `minBuildings` ist die Zahl eigener Gebäude, die ein Spieler
 vorher braucht (sonst 409). `terrain` (`WATER`, `MOUNTAIN`, `COAST`) steht nur bei Gebäuden, die solches Gelände im
 Umkreis von 10 km brauchen (sonst 400; 409, wenn der Server keine Geländedaten hat).
-`buildMinutes` und `minutes` sind Bauzeiten, sie gelten mal `limits.buildTimeFactor`. `requires` nennt Erweiterungen, die
+`buildMinutes` und `minutes` sind Bauzeiten, sie gelten mal `limits.buildTimeFactor`, höchstens
+`limits.buildMaxHours` Stunden. `requires` nennt Erweiterungen, die
 vorher fertig sein müssen, `minBeds` die nötigen Betten. Wachen haben `levels` (`{ "max", "cost", "minutes", "personnel" }`):
 Stufe n kostet und dauert n-mal so viel wie die erste und bringt einen Stellplatz und `personnel` Personalplätze.
-`bonus` ist der Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in `departments`. `premium` ist der
-Preis in Premiumwährung, mit der sich statt mit Credits bezahlen lässt (0: nur Credits). `perBuildings`: Die Erweiterung
+`bonus` ist der Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in `departments`. `perBuildings`: Die Erweiterung
 geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler oder Verbund (0: in jedem).
 `unlocks` nennt Fahrzeug- und Ausrüstungstypen, die es dort erst mit dieser Erweiterung gibt. `bays`
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
@@ -423,10 +423,10 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
-                "premium": true, "emergencyCalls": true, "aiRating": false },
+                "emergencyCalls": true, "aiRating": false },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ],
@@ -439,7 +439,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | Feld | Inhalt |
 |---|---|
 | `limits` | Grenzwerte und Faktoren zur Anzeige, geprüft wird auf dem Server. `buildingFactor` und `vehicleFactor` enthalten den Rabatt laufender Events |
-| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403; ohne `premium` lässt sich keine Premiumwährung ausgeben (409) |
+| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403 |
 | `snippets` | Textbausteine für Rückmeldungen |
 | `callsignSchemes` | Bundesländer mit Funkrufnamen-Schema |
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
@@ -505,11 +505,8 @@ Stunde aktiv war. Das Guthaben wird dadurch nie negativ.
 Beginnt den Bau einer Erweiterung aus `extensions` des Gebäudetyps. Jede gibt es je Gebäude einmal. Antwort: Gebäude.
 
 ```json
-{ "key": "kardiologie", "premium": false }
+{ "key": "kardiologie" }
 ```
-
-`premium: true` bezahlt mit Premiumwährung statt mit Credits. Das geht nur bei eigenen Gebäuden, bei Erweiterungen mit
-`premium` über 0 und eingeschalteter Funktion `premium`, sonst 409.
 
 Die Schlüssel stehen in `extensions` des Gebäudetyps. Braucht der Gebäudetyp aus `countsAs` ein Gelände, gilt das auch für die
 Erweiterung: Wasserrettung lässt sich nur mit einem Gewässer im Umkreis von 10 km bauen, sonst 400.
@@ -540,7 +537,7 @@ passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbeka
 |---|---|
 | `POST /api/v1/buildings/{id}/level` | Beginnt die nächste Ausbaustufe. Antwort: Gebäude. Höchste Stufe, schon eine Stufe oder zwei Arbeiten im Bau: 409 |
 | `POST /api/v1/buildings/{id}/constructions/{construction}/skip` | Stellt sofort fertig: `limits.skipPerMinute` je angefangener Minute Restzeit, der Bau des ersten eigenen Gebäudes ist frei. Antwort: Gebäude |
-| `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "premium", "fee", "freeUntil" }`, `refund` in Credits, `premium` in Premiumwährung |
+| `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "fee", "freeUntil" }`, beide Beträge in Credits |
 | `DELETE /api/v1/buildings/{id}?fee=0` | Reißt ab. `fee` ist die bestätigte Gebühr, ist sie inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind, Transporte dorthin laufen, ein Lehrgang läuft oder (vor `freeUntil`) Grundpersonal auf eine andere Wache verlegt ist |
 
 Bis `freeUntil` (`limits.refundHours`) ist der Abriss frei, alle Ausgaben für das Gebäude und dort gekaufte, noch dort stehende Fahrzeuge kommen zurück. Danach kostet er
@@ -1256,8 +1253,8 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
-| `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "currency": "CREDITS", "mode": "ADD", "amount": 1000, "reason": "..." }`; `currency` auch `PREMIUM`, `mode` auch `SUBTRACT`, `SET` |
-| `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "premiumUntil", "notes", "before" }`; `before` (optional) enthält dieselben fünf Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
+| `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "mode": "ADD", "amount": 1000, "reason": "..." }`; `mode` auch `SUBTRACT`, `SET` |
+| `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "notes", "before" }`; `before` (optional) enthält dieselben vier Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
 | `PUT /players/{id}/login` | `PLAYERS_LOGIN` | `{ "name", "email" }` |
 | `POST /players/{id}/password` | `PLAYERS_LOGIN` | Antwort `{ "password" }`, beendet die Sitzungen |
 | `POST /players/{id}/messages` | `PLAYERS_ACCOUNT` | `{ "title", "text" }` ins Postfach (100 bzw. 4000 Zeichen) |
@@ -1353,6 +1350,7 @@ Recht `ECONOMY`.
 | `economy.missionCreditsFactor` | 0,1 bis 10 |
 | `economy.patientCredits`, `economy.prisonerCredits` | 0 bis 100.000 |
 | `economy.wrongDepartmentFactor` | 0 bis 1 |
+| `construction.maxHours` | 1 bis 720 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
 | `staff.salaryPerHour` | 0 bis 100.000 |
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
@@ -1545,7 +1543,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `volunteer.minBreathing` | 0 bis 9 |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
-| `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.premium`, `feature.emergencyCalls` | `true`, `false` |
+| `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.emergencyCalls` | `true`, `false` |
 
 ### Texte, Funkrufnamen und Symbole
 

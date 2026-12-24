@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     /** Eigenes Konto, wie es der Client sieht. */
-    public record Profile(long id, String name, Role role, long credits, long premiumCurrency, int gameSpeed,
+    public record Profile(long id, String name, Role role, long credits, int gameSpeed,
                           Settings settings) {
     }
 
@@ -188,10 +188,10 @@ public class UserService {
     }
 
     public Profile profile(long id) {
-        return db.sql("SELECT id, name, role, credits, premium_currency, game_speed, settings_json FROM users WHERE id = :id")
+        return db.sql("SELECT id, name, role, credits, game_speed, settings_json FROM users WHERE id = :id")
                 .param("id", id).query((rs, i) -> new Profile(rs.getLong(1), rs.getString(2),
-                        Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getInt(6),
-                        json.read(rs.getString(7), Settings.class))).optional()
+                        Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getInt(5),
+                        json.read(rs.getString(6), Settings.class))).optional()
                 .orElseThrow(() -> ApiException.notFound("Konto nicht gefunden."));
     }
 

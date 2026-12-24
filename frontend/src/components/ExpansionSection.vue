@@ -36,10 +36,8 @@ async function run(action: () => Promise<Building>) {
   busy.value = false
 }
 const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values())
-/** Premiumwährung gehört dem Spieler, nicht dem Verbund. */
-const premium = (e: BuildingExtension) => (!props.building.allianceId && game.has('premium') ? e.premium : 0)
-const extend = (e: BuildingExtension, withPremium = false) =>
-  run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key, withPremium)))
+const extend = (e: BuildingExtension) =>
+  run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key)))
 const specialize = (e: BuildingExtension) =>
   run(() => api.specialize(props.building.id, props.building.specialization === e.key ? undefined : e.key))
 </script>
@@ -73,7 +71,7 @@ const specialize = (e: BuildingExtension) =>
               <small v-if="!building.extensions.includes(extension.key) && !inProgress(extension) && reason(extension)" class="reason">{{ reason(extension) }}</small></td>
             <td class="main">{{ benefit(extension) }}</td>
             <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes)) }}</td>
-            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}<small v-if="premium(extension)" class="premium">oder {{ formatNumber(extension.premium) }} Premium</small></td>
+            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}</td>
             <td class="num">
               <button
                 v-if="extension.specialization && building.extensions.includes(extension.key)" class="btn btn-small" :disabled="busy"
@@ -83,20 +81,12 @@ const specialize = (e: BuildingExtension) =>
               </button>
               <span v-else-if="building.extensions.includes(extension.key)" class="muted">✓ gebaut</span>
               <span v-else-if="inProgress(extension)" class="muted">im Bau</span>
-              <span v-else-if="editable" class="buy">
-                <button
-                  class="btn btn-small btn-primary" :disabled="busy || waiting || !!reason(extension) || funds < game.extensionPrice(extension)"
-                  :aria-label="`${extension.name} bauen`" @click="extend(extension)"
-                >
-                  Bauen
-                </button>
-                <button
-                  v-if="premium(extension) && (game.me?.premiumCurrency ?? 0) >= extension.premium" class="btn btn-small" :disabled="busy || waiting || !!reason(extension)"
-                  :aria-label="`${extension.name} mit ${extension.premium} Premium bauen`" @click="extend(extension, true)"
-                >
-                  Mit Premium
-                </button>
-              </span>
+              <button
+                v-else-if="editable" class="btn btn-small btn-primary" :disabled="busy || waiting || !!reason(extension) || funds < game.extensionPrice(extension)"
+                :aria-label="`${extension.name} bauen`" @click="extend(extension)"
+              >
+                Bauen
+              </button>
             </td>
           </tr>
         </tbody>
@@ -111,6 +101,4 @@ const specialize = (e: BuildingExtension) =>
 h3 { font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); }
 .reason { display: block; color: var(--fms-3); }
-.premium { display: block; color: var(--text-muted); }
-.buy { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 </style>

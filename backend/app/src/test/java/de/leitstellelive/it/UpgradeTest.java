@@ -278,6 +278,51 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V22 entfernt die Preise in der zweiten Währung und begrenzt Bauzeiten auf zwölf Stunden, auch laufende. */
+    @Test
+    void migrationRemovesTheSecondCurrencyAndShortensConstruction() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("21").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            String extensions = "[{\"key\": \"a\", \"cost\": 1, \"minutes\": 7200, \"premium\": 5}, "
+                    + "{\"key\": \"b\", \"cost\": 2, \"minutes\": 9000}, {\"key\": \"c\", \"cost\": 3, \"minutes\": 45}]";
+            old.sql("UPDATE building_types SET extensions_json = :e::jsonb WHERE key = 'krankenhaus'")
+                    .param("e", extensions).update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) VALUES ('building-types', "
+                    + "'krankenhaus', jsonb_build_object('data', jsonb_build_object('extensions', :e::jsonb)), 'x')")
+                    .param("e", extensions).update();
+            old.sql("INSERT INTO game_settings VALUES ('feature.premium', 'true')").update();
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)")
+                    .update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed) SELECT (SELECT id FROM users), id, "
+                    + "'Klinik', ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true FROM building_types "
+                    + "WHERE key = 'krankenhaus'").update();
+            old.sql("INSERT INTO constructions (building_id, kind, key, started_at, ends_at) SELECT id, 'EXTENSION', k, now(), "
+                    + "now() + h * interval '1 hour' FROM buildings, (VALUES ('a', 168), ('b', 2)) AS v (k, h)").update();
+            old.sql("INSERT INTO jobs (type, ref_id, run_at) SELECT 'building.construction', id, ends_at FROM constructions")
+                    .update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT string_agg(concat_ws(' ', e ->> 'key', e ->> 'cost', e ->> 'minutes', e ->> 'premium'), ', ') "
+                    + "FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
+                    .query(String.class).single()).isEqualTo("a 1 480, b 2 720, c 3 45");
+            assertThat(old.sql("SELECT count(*) FROM building_types WHERE jsonb_path_exists(extensions_json, "
+                    + "'$[*] ? (@.minutes > 720 || exists (@.premium))')").query(Long.class).single()).isZero();
+            assertThat(old.sql("SELECT data_json::text FROM content_versions").query(String.class).single())
+                    .contains("\"c\"").doesNotContain("premium");
+            assertThat(old.sql("SELECT round(extract(epoch FROM j.run_at - c.started_at) / 3600)::int FROM constructions c "
+                    + "JOIN jobs j ON j.ref_id = c.id AND j.run_at = c.ends_at ORDER BY c.key").query(Integer.class).list())
+                    .containsExactly(12, 2);
+            assertThat(old.sql("SELECT count(*) FROM game_settings").query(Long.class).single()).isZero();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V6 läuft auf einer Datenbank mit Spielstand. Dafür entsteht ein eigenes Schema im Stand V5. */
     @Test
     void migrationToAlliancesKeepsExistingData() {

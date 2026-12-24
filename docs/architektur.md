@@ -673,6 +673,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
 | `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |
 | `construction.timeFactor` | 1.0 | Faktor auf alle Bauzeiten, 0 = sofort fertig |
+| `construction.maxHours` | 12 | Kein Bau dauert länger, auch mit Faktor |
 | `construction.skipPerMinute` | 500 | Preis je angefangener Minute beim Überspringen |
 | `demolition.refundHours` | 24 | Frist für kostenlosen Abriss mit voller Erstattung |
 | `demolition.feePercent` | 10 | Gebühr danach in Prozent des Baupreises, je Ausbau |

@@ -8,7 +8,6 @@ export interface Profile {
   name: string
   role: string
   credits: number
-  premiumCurrency: number
   gameSpeed: number
   settings: PlayerSettings
 }
@@ -97,8 +96,6 @@ export interface BuildingExtension {
   minBeds: number
   /** Aufschlag in Prozent auf die Vergütung für Patienten ihrer Fachabteilungen. */
   bonus: number
-  /** Preis in Premiumwährung statt Credits, 0 = nicht möglich. */
-  premium: number
   /** Nur in jedem so vielten fertigen Gebäude dieses Typs möglich, 0 = in jedem. */
   perBuildings: number
   /** Schlüssel der Fahrzeuge und Ausrüstung, die es hier erst mit dieser Erweiterung gibt. */
@@ -259,8 +256,6 @@ export interface Construction {
 /** Folgen eines Abrisses. Bis `freeUntil` ist er kostenlos, und alle Ausgaben kommen zurück. */
 export interface Demolition {
   refund: number
-  /** Erstattete Premiumwährung. */
-  premium: number
   fee: number
   freeUntil: string
 }
@@ -666,6 +661,7 @@ export interface Limits {
   switchHours: number
   /** 0 = Bauten sind sofort fertig. */
   buildTimeFactor: number
+  buildMaxHours: number
   /** Credits je angefangener Minute Restzeit. */
   skipPerMinute: number
   /** So viel schneller geht Abpumpen höchstens. */
@@ -697,7 +693,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'premium' | 'emergencyCalls' | 'aiRating'
+export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'emergencyCalls' | 'aiRating'
 
 export type EventTheme = 'NONE' | 'WINTER' | 'NEW_YEAR' | 'CARNIVAL' | 'EASTER' | 'SUMMER' | 'AUTUMN' | 'HALLOWEEN' | 'STORM'
 

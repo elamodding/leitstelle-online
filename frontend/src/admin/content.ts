@@ -56,7 +56,6 @@ export interface ExtensionData {
   minBeds?: number
   requires?: string[]
   bonus?: number
-  premium?: number
   perBuildings?: number
   unlocks?: string[]
   bays?: Bay[]

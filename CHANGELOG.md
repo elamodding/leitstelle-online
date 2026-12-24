@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.15.1
+
+Kürzere Bauzeiten, und die Premiumwährung ist entfernt: Alles im Spiel kostet nur noch Credits.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Kein Bau dauert mehr länger als 12 Stunden. Erweiterungen mit bisher 7, 5, 3 und 2 Tagen brauchen jetzt 12, 8, 5 und 3
+  Stunden. Laufende Bauarbeiten enden spätestens 12 Stunden nach ihrem Beginn
+- Erweiterungen lassen sich nur noch mit Credits bauen, die Preise in Credits bleiben gleich
+
+### Für Betreiber
+
+- Premiumwährung und „Premium bis“ sind aus Spielerakte, Inhalten und Einstellungen verschwunden
+- Vorhandene Guthaben sind nicht mehr sichtbar und nicht mehr nutzbar, bleiben aber unverändert in der Datenbank
+- Neue Einstellung „Längste Bauzeit in Stunden“ unter „Wirtschaft“, „Bauen“. Sie gilt auch für selbst angepasste Gebäude
+- Schnittstelle: `currency` beim Buchen und alle Felder mit `premium` entfallen
+
 ## 0.15.0
 
 Alle Fahrzeuge und Erweiterungen der Fahrzeugtabelle für Feuerwehr, Rettungsdienst, Polizei und THW, dazu Anhänger,

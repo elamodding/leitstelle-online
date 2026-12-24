@@ -35,6 +35,8 @@ class SettingsService {
             factor("Kosten", "economy.buildingCostFactor", "Preise für Gebäude und Erweiterungen", 0, 10),
             factor("Kosten", "economy.vehicleCostFactor", "Preise für Fahrzeuge", 0, 10),
             factor("Bauen", "construction.timeFactor", "Bauzeiten, 0 = sofort fertig", 0, 10),
+            new Definition(Page.ECONOMY, "Bauen", "construction.maxHours", "Längste Bauzeit in Stunden", Kind.INTEGER, 1,
+                    720),
             number("Bauen", "construction.skipPerMinute", "Bauzeit überspringen: Credits je restlicher Minute", 1_000_000),
             number("Bauen", "demolition.refundHours", "Abriss mit voller Erstattung in den ersten Stunden", 720),
             number("Bauen", "demolition.feePercent", "Abriss danach: Prozent des Baupreises je Ausbau", 100),
@@ -105,8 +107,7 @@ class SettingsService {
             system("Funktionen", "feature.allianceBuildings", "Verbundsgebäude bauen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.majorMissions", "Großlagen starten", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
-            system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
-            system("Funktionen", "feature.premium", "Premiumwährung anzeigen und ausgeben", Kind.BOOLEAN, 0, 1));
+            system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));
 
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
