@@ -13,6 +13,8 @@ import de.leitstellelive.missions.MissionControl;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
+import de.leitstellelive.staff.ShiftService;
+import de.leitstellelive.vehicles.DutyHours;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.EquipmentService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -25,6 +27,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -99,6 +102,7 @@ public class AssetController {
     private final EquipmentService equipment;
     private final PersonnelService personnel;
     private final CourseService courses;
+    private final ShiftService shifts;
     private final MissionControl control;
     private final AuditService audit;
     private final AdminAccess access;
@@ -106,6 +110,7 @@ public class AssetController {
 
     AssetController(PlayerService players, BuildingService buildings, VehicleService vehicleService,
                     VehicleRepository vehicles, EquipmentService equipment, PersonnelService personnel, CourseService courses,
+                    ShiftService shifts,
                     MissionControl control, AuditService audit, AdminAccess access, TransactionTemplate tx) {
         this.players = players;
         this.buildings = buildings;
@@ -114,6 +119,7 @@ public class AssetController {
         this.equipment = equipment;
         this.personnel = personnel;
         this.courses = courses;
+        this.shifts = shifts;
         this.control = control;
         this.audit = audit;
         this.access = access;
@@ -201,6 +207,21 @@ public class AssetController {
         Vehicle before = vehicle(admin, id);
         Vehicle after = vehicleService.relocate(before.userId(), id, body.buildingId);
         log(admin, "Fahrzeug verlegt", after, before.buildingId(), after.buildingId());
+        return after;
+    }
+
+    /** Ohne {@code from} und {@code to} rund um die Uhr. */
+    record DutyRequest(LocalTime from, LocalTime to, List<Integer> days) {
+    }
+
+    @PutMapping("/vehicles/{id}/duty")
+    @Requires(PLAYERS_EDIT)
+    @Transactional
+    public Vehicle duty(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody DutyRequest body) {
+        Vehicle before = vehicle(admin, id);
+        DutyHours duty = body.from == null && body.to == null ? null : DutyHours.checked(body.from, body.to, body.days);
+        Vehicle after = shifts.set(before.userId(), id, duty, ShiftService.Scope.VEHICLE).get(0);
+        log(admin, "Dienstzeit geändert", after, before.duty(), after.duty());
         return after;
     }
 

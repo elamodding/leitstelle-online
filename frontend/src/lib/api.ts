@@ -1,4 +1,4 @@
-import type { AaoPreset, Alliance, AllianceSummary, Article, Building, Demolition, CallQuestion, CampaignOutcome, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, Protocol, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
+import type { AaoPreset, DutyHours, DutyScope, Alliance, AllianceSummary, Article, Building, Demolition, CallQuestion, CampaignOutcome, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, Protocol, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -126,6 +126,9 @@ export const api = {
     request<Building>('POST', `/api/v1/buildings/${schoolId}/courses`, { training, ids }),
   setCrew: (vehicleId: number, ids: number[]) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/crew`, { ids }),
   autoCrew: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/crew/auto`),
+  /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */
+  setDuty: (vehicleId: number, duty: DutyHours | undefined, scope: DutyScope) =>
+    request<Vehicle[]>('PUT', `/api/v1/vehicles/${vehicleId}/duty`, { ...duty, scope }),
   setOutOfService: (vehicleId: number, outOfService: boolean) =>
     request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/service`, { outOfService }),
   relocate: (vehicleId: number, buildingId: number) =>

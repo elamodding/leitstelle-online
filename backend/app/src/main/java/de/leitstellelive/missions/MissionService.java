@@ -218,7 +218,7 @@ public class MissionService {
         Map<Journeys.Start, Optional<Route>> routes = new HashMap<>();
         for (Vehicle vehicle : selected) {
             boolean elsewhere = isElsewhere(vehicle, missionId);
-            if (!vehicle.isAvailable() && !(elsewhere && busy != Busy.REJECT)) {
+            if (vehicle.offDuty() || !vehicle.isAvailable() && !(elsewhere && busy != Busy.REJECT)) {
                 rejected.add(vehicle.id());
                 continue;
             }
@@ -405,7 +405,7 @@ public class MissionService {
 
     /** Gilt noch, wovon die Berechnung der Route ausging? Ein abbestellter Folgeeinsatz alarmiert nicht mehr. */
     private static boolean sameSituation(Vehicle before, Vehicle now, long missionId) {
-        return before.status() == now.status() && (now.status() != 2 || before.position().equals(now.position())) && Objects.equals(before.missionId(), now.missionId())
+        return !now.offDuty() && before.status() == now.status() && (now.status() != 2 || before.position().equals(now.position())) && Objects.equals(before.missionId(), now.missionId())
                 && (!before.nextMissionIds().contains(missionId) || now.nextMissionIds().contains(missionId));
     }
 
@@ -710,7 +710,7 @@ public class MissionService {
         Mission mission = requireOpen(missions.find(missionId), userId);
         Instant now = Sql.now();
         List<Vehicle> free = vehicles.ofUser(userId).stream()
-                .filter(v -> v.isAvailable() || isElsewhere(v, missionId)).toList();
+                .filter(v -> !v.offDuty() && (v.isAvailable() || isElsewhere(v, missionId))).toList();
         List<Journeys.TravelTime> times = journeys.times(free.stream().map(v -> new Journeys.Start(
                 catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), true);
         Map<Long, Duration> delays = turnout.expected(free, now);

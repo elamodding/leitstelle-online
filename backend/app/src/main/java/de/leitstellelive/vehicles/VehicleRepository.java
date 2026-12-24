@@ -9,11 +9,14 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -32,11 +35,14 @@ public class VehicleRepository {
      * @param nextMissionIds Folgeeinsätze in der Reihenfolge, in der es sie anfährt, sobald es frei wird
      * @param unavailableUntil so lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung
      * @param equipment    Typen der verladenen Ausrüstung
+     * @param duty         Dienstzeit, {@code null} für rund um die Uhr
+     * @param offDuty      gerade außerhalb der Dienstzeit
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
-                          List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment) {
+                          List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment,
+                          DutyHours duty, boolean offDuty) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -46,7 +52,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment);
+                    equipment, duty, offDuty);
         }
 
         /** Letzter fester Standort. */
@@ -64,16 +70,16 @@ public class VehicleRepository {
             return status == 2 || status == 6;
         }
 
-        /** Status 1 oder 2 und keinem Einsatz zugeordnet. */
+        /** Status 1 oder 2, im Dienst und keinem Einsatz zugeordnet. */
         public boolean isAvailable() {
-            return (status == 1 || status == 2) && missionId == null;
+            return (status == 1 || status == 2) && missionId == null && !offDuty;
         }
     }
 
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
-                   crew_trainings_json, out_of_service, unavailable_until,
+                   crew_trainings_json, out_of_service, unavailable_until, duty_from, duty_to, duty_days,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
@@ -226,6 +232,15 @@ public class VehicleRepository {
                 .param("out", outOfService).param("id", id).update();
     }
 
+    public void setDuty(long id, DutyHours duty) {
+        db.sql("UPDATE vehicles SET duty_from = :from, duty_to = :to, duty_days = :days::int[], version = version + 1 "
+                        + "WHERE id = :id")
+                .param("from", duty == null ? null : duty.from(), Types.TIME).param("to", duty == null ? null : duty.to(), Types.TIME)
+                .param("days", duty == null ? null : duty.days().stream().map(String::valueOf)
+                        .collect(Collectors.joining(",", "{", "}")), Types.VARCHAR)
+                .param("id", id).update();
+    }
+
     /** Ohne Besatzung bis zu diesem Zeitpunkt, siehe {@code PersonnelService.refresh}. */
     public void setUnavailable(long id, Instant until) {
         db.sql("UPDATE vehicles SET unavailable_until = :until, version = version + 1 WHERE id = :id")
@@ -244,12 +259,16 @@ public class VehicleRepository {
     }
 
     private Vehicle map(ResultSet rs, int row) throws SQLException {
+        LocalTime from = rs.getObject("duty_from", LocalTime.class);
+        DutyHours duty = from == null ? null : new DutyHours(from, rs.getObject("duty_to", LocalTime.class),
+                List.of((Integer[]) rs.getArray("duty_days").getArray()));
         return new Vehicle(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getLong("type_id"),
                 rs.getString("callsign"), rs.getInt("crew"), rs.getInt("status"),
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
                 Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
                 rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
-                Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()));
+                Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
+                duty, duty != null && !duty.contains(Sql.now()));
     }
 }

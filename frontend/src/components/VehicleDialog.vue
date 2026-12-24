@@ -2,12 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { dutyText, offDutyText } from '@/lib/duty'
 import { lockedBy } from '@/lib/equipment'
 import { formatDateTime } from '@/lib/format'
 import { breathingNeed, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
-import type { Member, Vehicle, VehicleMission } from '@/lib/types'
+import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
+import DutyFields from './DutyFields.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 
@@ -81,6 +83,19 @@ async function run(action: () => Promise<Vehicle>, crewChanged = false) {
 /** Inzwischen anderweitig vergebene Kräfte fallen weg, sonst scheitert das Speichern ohne sichtbaren Grund. */
 const save = () => run(() => api.setCrew(props.id, pool.value.filter((m) => crew.value.has(m.id)).map((m) => m.id)), true)
 const fill = () => run(() => api.autoCrew(props.id), true)
+const duty = ref<DutyHours | undefined>(vehicle.value?.duty)
+const scope = ref<DutyScope>('VEHICLE')
+const dutyChanged = computed(() => scope.value !== 'VEHICLE' || JSON.stringify(duty.value) !== JSON.stringify(vehicle.value?.duty))
+async function saveDuty() {
+  busy.value = true
+  const changed = await game.attempt(() => api.setDuty(props.id, duty.value, scope.value))
+  changed?.forEach((data) => game.apply({ type: 'vehicle.status', at: '', data }))
+  if (changed) {
+    game.toast(changed.length > 1 ? `Dienstzeit für ${changed.length} Fahrzeuge gespeichert` : 'Dienstzeit gespeichert')
+    scope.value = 'VEHICLE'
+  }
+  busy.value = false
+}
 const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
 async function rename() {
   const name = callsign.value.trim()
@@ -98,7 +113,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     <p class="text lead">
       <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
-      <span v-if="reason" class="note">{{ reason }}</span>
+      <span v-if="reason || vehicle.offDuty" class="note">{{ reason || offDutyText(vehicle) }}</span>
     </p>
     <form class="bar" @submit.prevent="rename">
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
@@ -110,6 +125,21 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </button>
       <button class="btn" @click="game.locate(vehicle); game.dialog = null">Auf der Karte zeigen</button>
     </div>
+    <form @submit.prevent="saveDuty">
+      <h3>Dienstzeit <span class="muted">{{ vehicle.duty ? dutyText(vehicle.duty) : 'rund um die Uhr' }}</span></h3>
+      <DutyFields v-model="duty" class="fields" />
+      <div class="bar">
+        <label>Gilt für
+          <select v-model="scope" class="input">
+            <option value="VEHICLE">nur dieses Fahrzeug</option>
+            <option value="STATION">alle {{ type.shortName }} dieser Wache</option>
+            <option value="ALL">alle deine {{ type.shortName }}</option>
+          </select>
+        </label>
+        <button class="btn" :disabled="busy || !dutyChanged || duty?.days.length === 0">Dienstzeit speichern</button>
+      </div>
+      <p class="text muted">Außerhalb der Dienstzeit ist das Fahrzeug nicht alarmierbar (Status 6). Laufende und vorgemerkte Einsätze erledigt es noch.</p>
+    </form>
     <template v-if="vehicle.nextMissionIds.length">
       <h3>Folgeeinsätze <span class="muted">{{ vehicle.nextMissionIds.length }} von {{ game.limits.followUps }} Plätzen</span></h3>
       <ol class="next">
@@ -186,6 +216,7 @@ h3 { padding: 14px 10px 8px; font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .text { padding: 0 10px 8px; }
 .lead { padding-top: 12px; }
+.fields { padding: 0 10px 6px; }
 .note { color: var(--fms-3); }
 .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 6px 10px; }
 .bar label { display: grid; gap: 4px; min-width: 240px; }

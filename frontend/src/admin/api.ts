@@ -1,5 +1,5 @@
 import { request, upload } from '@/lib/api'
-import type { Article, Building, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { Article, Building, DutyHours, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
   Account, Address, AdminSession, AiAttempt, AiState, DiscordOptions, DiscordState, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
@@ -77,6 +77,7 @@ export const adminApi = {
   addVehicle: (buildingId: number, type: string) => post<Vehicle>('/vehicles', { buildingId, type }),
   renameVehicle: (id: number, callsign: string) => put<Vehicle>(`/vehicles/${id}/callsign`, { callsign }),
   relocateVehicle: (id: number, buildingId: number) => put<Vehicle>(`/vehicles/${id}/station`, { buildingId }),
+  setDuty: (id: number, duty: DutyHours | undefined) => put<Vehicle>(`/vehicles/${id}/duty`, { ...duty }),
   recallVehicle: (id: number) => post(`/vehicles/${id}/recall`),
   resetVehicle: (id: number) => post(`/vehicles/${id}/reset`),
   deleteVehicle: (id: number) => remove(`/vehicles/${id}`),

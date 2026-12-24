@@ -402,7 +402,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void setCrew(Vehicle vehicle, int crew, Map<String, Integer> trainings, boolean canLeave) {
-        int status = !vehicle.atStation() ? vehicle.status() : canLeave && !vehicle.outOfService() ? 2 : 6;
+        int status = !vehicle.atStation() ? vehicle.status() : canLeave && !vehicle.outOfService() && !vehicle.offDuty() ? 2 : 6;
         if (vehicle.crew() != crew || vehicle.status() != status || !vehicle.trainings().equals(trainings)) {
             vehicles.setCrew(vehicle.id(), crew, trainings, status);
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
