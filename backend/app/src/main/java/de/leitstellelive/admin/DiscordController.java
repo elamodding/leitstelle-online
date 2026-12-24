@@ -168,7 +168,7 @@ class DiscordController {
             audit.log(admin, "Discord-Verknüpfung gelöst", new Target("player", userId, link.player()), null,
                     Map.of("discord", link.discordName()), null);
         });
-        bot.unlinked(Long.parseLong(link.discordId()));
+        bot.unlinked();
         return bot.portal();
     }
 

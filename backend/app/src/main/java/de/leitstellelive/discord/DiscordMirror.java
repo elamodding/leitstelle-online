@@ -1,11 +1,16 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.admin.AuditService;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.support.TicketService.Kind;
 import de.leitstellelive.support.TicketService.State;
 import de.leitstellelive.support.TicketService.Ticket;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -54,7 +59,11 @@ class DiscordMirror {
     private static final Map<TicketService.Category, String> TOPICS = Map.of(TicketService.Category.QUESTION, "Frage",
             TicketService.Category.BUG, "Fehler", TicketService.Category.ACCOUNT, "Konto", TicketService.Category.PLAYER, "Spieler melden",
             TicketService.Category.IDEA, "Idee");
+    private static final String PREFIX = "🎮┃spiel-";
+    /** Mehr Kanäle erlaubt Discord in einem Bereich nicht. */
+    private static final int MAX_CHANNELS = 50;
     private static final int BATCH = 20;
+    private static final int HISTORY = 100;
     private static final int MAX_TEXT = 4000;
 
     private final JdbcClient db;
@@ -62,49 +71,62 @@ class DiscordMirror {
     private final DiscordTickets discordTickets;
     private final DiscordLinks links;
     private final TicketService tickets;
+    private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordMirror(JdbcClient db, DiscordSettings settings, DiscordTickets discordTickets, DiscordLinks links, TicketService tickets,
-                  TransactionTemplate tx) {
+                  AuditService audit, TransactionTemplate tx) {
         this.db = db;
         this.settings = settings;
         this.discordTickets = discordTickets;
         this.links = links;
         this.tickets = tickets;
+        this.audit = audit;
         this.tx = tx;
     }
 
     /** Holt alles nach, was seit dem letzten Mal passiert ist. Läuft immer nur einmal gleichzeitig. */
     void sync(Guild guild) {
-        if (!settings.options().link().mirror()) {
-            return;
+        if (settings.options().link().mirror()) {
+            tickets(guild);
+        } else {
+            // Sonst blieben Kanäle stehen, in denen niemand mehr eine Antwort bekommt. Der Verlauf steht im Spiel.
+            attached(guild).forEach(row -> drop(guild, row));
         }
+        tidy(guild);
+    }
+
+    private void tickets(Guild guild) {
         OptionalLong id = settings.object(guild.getIdLong(), DiscordSetup.TICKETS);
         Category category = id.isPresent() ? guild.getCategoryById(id.getAsLong()) : null;
-        if (category == null) {
-            return;
-        }
         // Auf einem anderen Server angelegte Kanäle sieht der Bot vielleicht nicht mehr.
-        db.sql("UPDATE discord_game_tickets SET guild_id = :guild, channel_id = NULL, hidden = false WHERE guild_id <> :guild")
+        db.sql("UPDATE discord_game_tickets SET guild_id = :guild, channel_id = NULL, owner_id = NULL, hidden = false WHERE guild_id <> :guild")
                 .param("guild", guild.getIdLong()).update();
-        for (long ticket : due()) {
+        // Erst vorhandene Kanäle: Erledigte machen Platz für neue.
+        update(guild, category, db.sql("""
+                SELECT t.id FROM tickets t JOIN discord_game_tickets g ON g.ticket_id = t.id
+                    LEFT JOIN discord_links l ON l.user_id = t.user_id
+                WHERE g.channel_id IS NOT NULL AND (t.state = 'DONE' OR g.owner_id IS DISTINCT FROM l.discord_id
+                    OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.id > g.last_message AND m.kind <> 'NOTE'))
+                ORDER BY t.updated_at""").query(Long.class).list());
+        int free = category == null ? 0 : MAX_CHANNELS - category.getChannels().size();
+        if (free > 0) {
+            update(guild, category, db.sql("""
+                    SELECT t.id FROM tickets t LEFT JOIN discord_game_tickets g ON g.ticket_id = t.id
+                    WHERE t.state <> 'DONE' AND g.channel_id IS NULL AND (g.ticket_id IS NULL OR NOT g.hidden
+                        OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.id > g.last_message AND m.kind <> 'NOTE'))
+                    ORDER BY t.updated_at LIMIT :limit""").param("limit", Math.min(BATCH, free)).query(Long.class).list());
+        }
+    }
+
+    private void update(Guild guild, Category category, List<Long> due) {
+        for (long ticket : due) {
             try {
                 sync(guild, category, ticket);
             } catch (RuntimeException e) {
                 LOG.warn("Ticket {} nicht mit Discord abgeglichen: {}", ticket, e.getMessage());
             }
         }
-    }
-
-    private List<Long> due() {
-        return db.sql("""
-                SELECT t.id FROM tickets t LEFT JOIN discord_game_tickets g ON g.ticket_id = t.id
-                    LEFT JOIN discord_links l ON l.user_id = t.user_id
-                WHERE t.state = 'DONE' AND g.channel_id IS NOT NULL
-                    OR t.state <> 'DONE' AND (g.ticket_id IS NULL OR g.channel_id IS NULL AND NOT g.hidden
-                        OR g.channel_id IS NOT NULL AND g.owner_id IS DISTINCT FROM l.discord_id
-                        OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.id > g.last_message AND m.kind <> 'NOTE'))
-                ORDER BY t.updated_at LIMIT :limit""").param("limit", BATCH).query(Long.class).list();
     }
 
     private void sync(Guild guild, Category category, long id) {
@@ -115,10 +137,10 @@ class DiscordMirror {
         Ticket ticket = found.get();
         Optional<Row> row = row("ticket_id", id);
         TextChannel channel = row.map(r -> r.channelId).map(guild::getTextChannelById).orElse(null);
-        List<Post> news = posts(id, row.map(r -> r.lastMessage).orElse(0L));
+        long shown = row.map(r -> r.lastMessage).orElse(0L);
         if (ticket.state() == State.DONE) {
             if (channel != null) {
-                news.stream().filter(p -> !p.fromDiscord).forEach(p -> send(channel, p));
+                posts(id, shown).forEach(p -> forward(channel, id, p));
                 close(guild, channel, ticket);
             }
             detach(id, false);
@@ -127,15 +149,21 @@ class DiscordMirror {
         Long owner = links.ofUser(ticket.userId()).map(l -> Long.valueOf(l.discordId())).orElse(null);
         TextChannel target = channel;
         if (target == null) {
-            if (category.getChannels().size() >= 50) {
+            if (category == null || category.getChannels().size() >= MAX_CHANNELS) {
                 return;
             }
-            target = open(guild, category, ticket);
+            target = create(guild, category, ticket);
+            // Sofort merken: Scheitert danach etwas, geht es im selben Kanal weiter statt in einem zweiten.
             db.sql("INSERT INTO discord_game_tickets (ticket_id, guild_id, channel_id) VALUES (:id, :guild, :channel) ON CONFLICT "
-                            + "(ticket_id) DO UPDATE SET channel_id = excluded.channel_id, hidden = false, owner_id = NULL")
+                            + "(ticket_id) DO UPDATE SET channel_id = excluded.channel_id, hidden = false, owner_id = NULL, last_message = 0")
                     .param("id", id).param("guild", guild.getIdLong()).param("channel", target.getIdLong()).update();
+            shown = 0;
+        }
+        List<Post> news = posts(id, shown);
+        if (shown == 0) {
             // Ein neuer Kanal zeigt den ganzen Verlauf.
-            news = posts(id, 0).stream().map(p -> new Post(p.id, p.kind, p.author, p.text, p.createdAt, false)).toList();
+            introduce(target, ticket);
+            news = news.stream().map(p -> new Post(p.id, p.kind, p.author, p.text, p.createdAt, false)).toList();
         }
         Long now = channel == null ? null : row.map(r -> r.ownerId).orElse(null);
         if (!Objects.equals(owner, now)) {
@@ -144,18 +172,25 @@ class DiscordMirror {
                     .param("owner", owner, java.sql.Types.BIGINT).param("id", id).update();
         }
         for (Post post : news) {
-            if (!post.fromDiscord) {
-                send(target, post);
-            }
-            db.sql("UPDATE discord_game_tickets SET last_message = greatest(last_message, :message) WHERE ticket_id = :id")
-                    .param("message", post.id).param("id", id).update();
+            forward(target, id, post);
         }
+    }
+
+    private void forward(TextChannel channel, long ticket, Post post) {
+        if (!post.fromDiscord) {
+            send(channel, post);
+        }
+        db.sql("UPDATE discord_game_tickets SET last_message = greatest(last_message, :message) WHERE ticket_id = :id")
+                .param("message", post.id).param("id", ticket).update();
     }
 
     private Optional<Row> row(String column, long value) {
         return db.sql("SELECT * FROM discord_game_tickets WHERE " + column + " = :value").param("value", value)
-                .query((rs, i) -> new Row(rs.getLong("ticket_id"), Sql.nullableLong(rs, "channel_id"), rs.getLong("last_message"),
-                        Sql.nullableLong(rs, "owner_id"))).optional();
+                .query(DiscordMirror::row).optional();
+    }
+
+    private static Row row(ResultSet rs, int i) throws SQLException {
+        return new Row(rs.getLong("ticket_id"), Sql.nullableLong(rs, "channel_id"), rs.getLong("last_message"), Sql.nullableLong(rs, "owner_id"));
     }
 
     private List<Post> posts(long ticket, long after) {
@@ -165,14 +200,17 @@ class DiscordMirror {
                 .list();
     }
 
-    private TextChannel open(Guild guild, Category category, Ticket ticket) {
-        ChannelAction<TextChannel> action = guild.createTextChannel(String.format("🎮┃spiel-%04d", ticket.id()), category)
+    private TextChannel create(Guild guild, Category category, Ticket ticket) {
+        ChannelAction<TextChannel> action = guild.createTextChannel(String.format(PREFIX + "%04d", ticket.id()), category)
                 .setTopic(DiscordTickets.cut(TOPICS.get(ticket.category()) + ": " + ticket.subject(), 1000))
                 .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordTickets.HIDDEN)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
         discordTickets.allowStaff(action, guild);
-        TextChannel channel = action.complete();
-        channel.sendMessageEmbeds(DiscordEmbeds.of(guild.getJDA().getSelfUser(), settings.options().rgb())
+        return action.complete();
+    }
+
+    private void introduce(TextChannel channel, Ticket ticket) {
+        channel.sendMessageEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                         .setTitle(DiscordTickets.cut("🎮 " + ticket.subject(), 250))
                         .setDescription("Dieses Ticket kommt aus dem Spiel. Was hier steht, erscheint auch dort, und umgekehrt.")
                         .addField("Spieler", plain(ticket.player()), true).addField("Thema", TOPICS.get(ticket.category()), true)
@@ -180,7 +218,6 @@ class DiscordMirror {
                 .addComponents(ActionRow.of(Button.primary("game:reply", "Antworten").withEmoji(Emoji.fromUnicode("💬")),
                         Button.success("game:claim", "Übernehmen").withEmoji(Emoji.fromUnicode("🙋")),
                         Button.danger("game:done", "Erledigt").withEmoji(Emoji.fromUnicode("✅")))).complete();
-        return channel;
     }
 
     private static String plain(String name) {
@@ -188,9 +225,10 @@ class DiscordMirror {
     }
 
     private void send(TextChannel channel, Post post) {
+        // Der Spieler liest mit, Namen des Teams gehen ihn wie im Spiel nichts an.
         boolean team = post.kind == Kind.STAFF;
         channel.sendMessageEmbeds(new EmbedBuilder().setColor(team ? DiscordEmbeds.GOOD : settings.options().rgb())
-                .setAuthor(DiscordTickets.cut((team ? "🎧 Team · " : "🎮 ") + post.author, 250))
+                .setAuthor(DiscordTickets.cut(team ? "🎧 Team" : "🎮 " + post.author, 250))
                 .setDescription(DiscordTickets.cut(post.text, MAX_TEXT)).setTimestamp(post.createdAt).build())
                 .setAllowedMentions(Set.of()).complete();
     }
@@ -221,21 +259,56 @@ class DiscordMirror {
 
     /** Nach dem Beitritt zum Server bekommt der Spieler Zugang zu seinen Tickets. */
     void joined(long discordId) {
-        db.sql("UPDATE discord_game_tickets SET owner_id = NULL WHERE owner_id = :id").param("id", discordId).update();
+        // Nur eigene: Bei Tickets eines früher verknüpften Kontos muss der Abgleich den Zugang erst wegnehmen.
+        db.sql("UPDATE discord_game_tickets g SET owner_id = NULL FROM tickets t, discord_links l WHERE g.owner_id = :id "
+                + "AND t.id = g.ticket_id AND l.user_id = t.user_id AND l.discord_id = :id").param("id", discordId).update();
     }
 
     private void close(Guild guild, TextChannel channel, Ticket ticket) {
         OptionalLong id = settings.object(guild.getIdLong(), DiscordSetup.LOG);
         TextChannel log = id.isPresent() ? guild.getTextChannelById(id.getAsLong()) : null;
         if (log != null) {
-            log.sendMessageEmbeds(DiscordEmbeds.of(guild.getJDA().getSelfUser(), DiscordEmbeds.CLOSED)
+            try {
+                log.sendMessageEmbeds(DiscordEmbeds.of(guild.getJDA().getSelfUser(), DiscordEmbeds.CLOSED)
                     .setTitle(DiscordTickets.cut("✅ Ticket aus dem Spiel erledigt: " + ticket.subject(), 250))
                     .setDescription("Der Verlauf steht im Admin-Bereich.").addField("Spieler", plain(ticket.player()), true)
                     .addField("Ticket", "#" + ticket.id(), true).setTimestamp(Instant.now()).build()).complete();
+            } catch (RuntimeException e) {
+                // Der Verlauf steht im Spiel, daran soll das Schließen nicht hängen bleiben.
+                LOG.warn("Erledigtes Ticket {} nicht protokolliert: {}", ticket.id(), e.getMessage());
+            }
         }
-        // Erst vergessen, dann löschen, sonst gälte der Kanal als von Hand entfernt.
-        detach(ticket.id(), false);
-        channel.delete().reason("Ticket erledigt").complete();
+        drop(guild, new Row(ticket.id(), channel.getIdLong(), 0, null));
+    }
+
+    private List<Row> attached(Guild guild) {
+        return db.sql("SELECT * FROM discord_game_tickets WHERE guild_id = :guild AND channel_id IS NOT NULL")
+                .param("guild", guild.getIdLong()).query(DiscordMirror::row).list();
+    }
+
+    /** Vergisst den Kanal und merkt ihn zum Löschen vor. Ohne das Vergessen gälte er als von Hand entfernt. */
+    private void drop(Guild guild, Row row) {
+        tx.executeWithoutResult(s -> {
+            detach(row.ticketId, false);
+            db.sql("INSERT INTO discord_leftovers (kind, discord_id, guild_id) VALUES ('CHANNEL', :id, :guild) ON CONFLICT DO NOTHING")
+                    .param("id", row.channelId).param("guild", guild.getIdLong()).update();
+        });
+    }
+
+    /** Löscht vorgemerkte Kanäle, was scheitert, kommt beim nächsten Mal wieder dran. */
+    private void tidy(Guild guild) {
+        for (long id : db.sql("SELECT discord_id FROM discord_leftovers WHERE kind = 'CHANNEL' AND guild_id = :guild")
+                .param("guild", guild.getIdLong()).query(Long.class).list()) {
+            try {
+                TextChannel channel = guild.getTextChannelById(id);
+                if (channel != null) {
+                    channel.delete().reason("Kanal zu einem Ticket aus dem Spiel nicht mehr gebraucht").complete();
+                }
+                db.sql("DELETE FROM discord_leftovers WHERE kind = 'CHANNEL' AND discord_id = :id").param("id", id).update();
+            } catch (RuntimeException e) {
+                LOG.warn("Kanal eines Tickets nicht gelöscht: {}", e.getMessage());
+            }
+        }
     }
 
     private void detach(long ticket, boolean hidden) {
@@ -249,11 +322,41 @@ class DiscordMirror {
         row("channel_id", channelId).ifPresent(r -> detach(r.ticketId, true));
     }
 
-    /** Gleicht nach einem Neustart ab, welche Kanäle es noch gibt. */
+    /** Gleicht nach einem Neustart ab, welche Kanäle es noch gibt, und holt nach, was inzwischen darin geschrieben wurde. */
     void reconcile(Guild guild) {
-        db.sql("SELECT channel_id FROM discord_game_tickets WHERE guild_id = :guild AND channel_id IS NOT NULL")
-                .param("guild", guild.getIdLong()).query(Long.class).list().stream()
-                .filter(id -> guild.getTextChannelById(id) == null).forEach(this::channelDeleted);
+        List<Row> rows = attached(guild);
+        for (Row row : rows) {
+            TextChannel channel = guild.getTextChannelById(row.channelId);
+            if (channel == null) {
+                channelDeleted(row.channelId);
+                continue;
+            }
+            try {
+                missed(channel, row.ticketId);
+            } catch (RuntimeException e) {
+                LOG.warn("Verlauf zu Ticket {} nicht nachgeholt: {}", row.ticketId, e.getMessage());
+            }
+        }
+        // Das Spiel endete zwischen Anlegen und Merken eines Kanals.
+        OptionalLong id = settings.object(guild.getIdLong(), DiscordSetup.TICKETS);
+        Category category = id.isPresent() ? guild.getCategoryById(id.getAsLong()) : null;
+        if (category != null) {
+            category.getTextChannels().stream().filter(c -> c.getName().startsWith(PREFIX)
+                    && rows.stream().noneMatch(r -> r.channelId == c.getIdLong())).forEach(c -> c.delete().reason("Ohne Ticket").complete());
+        }
+    }
+
+    private void missed(TextChannel channel, long ticket) {
+        long after = db.sql("SELECT coalesce(max(discord_message), 0) FROM ticket_messages WHERE ticket_id = :id").param("id", ticket)
+                .query(Long.class).single();
+        after = Math.max(after, channel.getIdLong());
+        List<Message> page;
+        do {
+            page = channel.getHistoryAfter(after, HISTORY).complete().getRetrievedHistory().stream()
+                    .sorted(Comparator.comparingLong(Message::getIdLong)).toList();
+            page.stream().filter(DiscordBot::person).forEach(this::received);
+            after = page.isEmpty() ? after : page.get(page.size() - 1).getIdLong();
+        } while (page.size() == HISTORY);
     }
 
     boolean mirrors(long channelId) {
@@ -266,7 +369,22 @@ class DiscordMirror {
         String files = message.getAttachments().stream().map(a -> "📎 Anhang auf Discord: " + a.getFileName()).collect(Collectors.joining("\n"));
         String all = text.isBlank() ? files : files.isEmpty() ? text : text + "\n" + files;
         if (!all.isBlank()) {
-            write(message.getChannel().getIdLong(), message.getMember(), all, message.getIdLong());
+            write(message.getChannel().getIdLong(), author(message), all, message.getIdLong());
+        }
+    }
+
+    /** Nachgeladene Nachrichten nennen das Mitglied nicht. */
+    private static Member author(Message message) {
+        if (message.getMember() != null) {
+            return message.getMember();
+        }
+        try {
+            return message.getGuild().retrieveMemberById(message.getAuthor().getIdLong()).complete();
+        } catch (ErrorResponseException e) {
+            if (e.getErrorResponse() == ErrorResponse.UNKNOWN_MEMBER || e.getErrorResponse() == ErrorResponse.UNKNOWN_USER) {
+                return null;
+            }
+            throw e;
         }
     }
 
@@ -290,9 +408,32 @@ class DiscordMirror {
         if (kind == null) {
             return false;
         }
-        tickets.fromDiscord(ticket.get().id(), link.map(DiscordLinks.Link::userId).orElse(null),
-                link.map(DiscordLinks.Link::player).orElse(member.getEffectiveName()), kind, DiscordTickets.cut(text, MAX_TEXT), message);
+        long id = ticket.get().id();
+        tx.executeWithoutResult(s -> {
+            if (tickets.fromDiscord(id, link.map(DiscordLinks.Link::userId).orElse(null), name(member, link), kind,
+                    DiscordTickets.cut(text, MAX_TEXT), message) && kind == Kind.STAFF) {
+                audit(member, link, "Ticket beantwortet", id, null, null);
+            }
+        });
         return true;
+    }
+
+    private static String name(Member member, Optional<DiscordLinks.Link> link) {
+        return link.map(DiscordLinks.Link::player).orElse(member.getEffectiveName());
+    }
+
+    private void audit(Member member, Optional<DiscordLinks.Link> link, String action, long ticket, Object before, Object after) {
+        audit.logDiscord(link.map(DiscordLinks.Link::userId).orElse(null), name(member, link), action,
+                new AuditService.Target("ticket", ticket, null), before, after);
+    }
+
+    private Map<String, Object> values(long ticket) {
+        Map<String, Object> result = new HashMap<>();
+        tickets.find(ticket).ifPresent(t -> {
+            result.put("state", t.state());
+            result.put("assignee", t.assignee());
+        });
+        return result;
     }
 
     /** Übernehmen oder Erledigen durch das Team. */
@@ -302,10 +443,16 @@ class DiscordMirror {
             return "Das kann nur das Team.";
         }
         // Zuständig im Admin-Bereich wird nur, wer dort auch ein Teamkonto hat.
-        Long assignee = state == State.DONE ? null : links.ofMember(member.getIdLong()).map(DiscordLinks.Link::userId)
-                .filter(id -> db.sql("SELECT role <> 'PLAYER' FROM users WHERE id = :id").param("id", id).query(Boolean.class).single())
+        Optional<DiscordLinks.Link> link = links.ofMember(member.getIdLong());
+        Long assignee = state == State.DONE ? null : link.map(DiscordLinks.Link::userId)
+                .filter(user -> db.sql("SELECT role <> 'PLAYER' FROM users WHERE id = :id").param("id", user).query(Boolean.class).single())
                 .orElse(null);
-        tx.executeWithoutResult(s -> tickets.update(row.get().ticketId, state, assignee));
+        long id = row.get().ticketId;
+        tx.executeWithoutResult(s -> {
+            Map<String, Object> before = values(id);
+            tickets.update(id, state, assignee);
+            audit(member, link, "Ticket geändert", id, before, values(id));
+        });
         if (state == State.DONE) {
             return null;
         }

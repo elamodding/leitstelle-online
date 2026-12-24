@@ -77,7 +77,11 @@ async function act(action: () => Promise<DiscordState>, message?: string): Promi
 }
 async function save() {
   const options = form.value
-  if (options && await act(() => adminApi.saveDiscord(options), 'Gespeichert') && state.value) form.value = copy(state.value.options)
+  const sent = JSON.stringify(options)
+  if (options && await act(() => adminApi.saveDiscord(options), 'Gespeichert') && state.value) {
+    // Was in der Zwischenzeit getippt wurde, bleibt stehen und gilt als noch nicht gespeichert.
+    if (JSON.stringify(form.value) === sent) form.value = copy(state.value.options)
+  }
 }
 </script>
 

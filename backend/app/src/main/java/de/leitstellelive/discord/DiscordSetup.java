@@ -25,6 +25,7 @@ import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Invite;
 import net.dv8tion.jda.api.entities.ISnowflake;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.PermissionOverride;
@@ -211,7 +212,7 @@ final class DiscordSetup {
             rows.addAll(ActionRow.partitionOf(options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList()));
         }
         rows.add(ActionRow.of(List.of(PING_NEWS, PING_UPDATES).stream()
-                .map(key -> Button.primary("role:" + key, options.role(key).name())).toList()));
+                .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList()));
         message("text:roles", channel, "rollen", embed(options.roleText()), rows);
         return channel;
     }
@@ -263,12 +264,25 @@ final class DiscordSetup {
         }
     }
 
-    /** Dauerhafter Link, den das Spiel den Spielern zeigt. */
-    private void invite(StandardGuildMessageChannel channel) {
-        if (!reset && !settings.invite().isEmpty()) {
-            return;
+    private boolean valid(String url) {
+        if (url.isEmpty()) {
+            return false;
         }
         try {
+            Invite.resolve(guild.getJDA(), url.substring(url.lastIndexOf('/') + 1)).complete();
+            return true;
+        } catch (ErrorResponseException e) {
+            return e.getErrorResponse() != ErrorResponse.UNKNOWN_INVITE;
+        }
+    }
+
+    /** Dauerhafter Link, den das Spiel den Spielern zeigt. */
+    private void invite(StandardGuildMessageChannel channel) {
+        try {
+            if (!reset && valid(settings.invite())) {
+                return;
+            }
+            settings.saveInvite(null);
             settings.saveInvite(channel.createInvite().setMaxAge(0).setMaxUses(0).setUnique(false).complete().getUrl());
             log.accept("Einladung für das Spiel erstellt");
         } catch (RuntimeException e) {
@@ -492,11 +506,12 @@ final class DiscordSetup {
         if (same) {
             return;
         }
-        // Erst den Zugang des Bots, sonst sperrt er sich aus.
+        // Erst den Zugang des Bots, sonst sperrt er sich aus. Beim Öffnen fällt umgekehrt zuerst die Sperre und zuletzt sein Zugang.
         wanted.forEach((holder, rights) -> channel.upsertPermissionOverride(holder)
                 .setPermissions(rights.get(0), rights.get(1)).complete());
         channel.getPermissionOverrides().stream().filter(o -> wanted.keySet().stream().noneMatch(h -> h.getIdLong() == o.getIdLong()))
-                .toList().forEach(o -> o.delete().complete());
+                .sorted(Comparator.comparingInt(o -> o.getIdLong() == guild.getPublicRole().getIdLong() ? 0
+                        : o.getIdLong() == guild.getSelfMember().getIdLong() ? 2 : 1)).toList().forEach(o -> o.delete().complete());
         log.accept("Rechte für " + name + " gesetzt");
     }
 

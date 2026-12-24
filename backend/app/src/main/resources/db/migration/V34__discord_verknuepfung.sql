@@ -24,6 +24,28 @@ CREATE TABLE discord_game_tickets (
     hidden       boolean NOT NULL DEFAULT false
 );
 
+-- Was auf Discord noch wegmuss, wenn Ticket oder Verknüpfung im Spiel schon weg sind: ein Kanal oder die Rollen eines Mitglieds.
+-- Die Auslöser greifen auch, wenn ein ganzes Konto gelöscht wird.
+CREATE TABLE discord_leftovers (
+    kind       text   NOT NULL CHECK (kind IN ('CHANNEL', 'MEMBER')),
+    discord_id bigint NOT NULL,
+    guild_id   bigint,
+    PRIMARY KEY (kind, discord_id)
+);
+CREATE FUNCTION discord_ticket_gone() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO discord_leftovers (kind, discord_id, guild_id) VALUES ('CHANNEL', OLD.channel_id, OLD.guild_id) ON CONFLICT DO NOTHING;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER discord_ticket_gone AFTER DELETE ON discord_game_tickets
+    FOR EACH ROW WHEN (OLD.channel_id IS NOT NULL) EXECUTE FUNCTION discord_ticket_gone();
+CREATE FUNCTION discord_link_gone() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO discord_leftovers (kind, discord_id) VALUES ('MEMBER', OLD.discord_id) ON CONFLICT DO NOTHING;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER discord_link_gone AFTER DELETE ON discord_links FOR EACH ROW EXECUTE FUNCTION discord_link_gone();
+
 -- Nachricht auf Discord, aus der diese Antwort stammt. Der Bot wiederholt sie dort nicht.
 ALTER TABLE ticket_messages ADD COLUMN discord_message bigint;
 CREATE UNIQUE INDEX ticket_messages_discord_ux ON ticket_messages (discord_message) WHERE discord_message IS NOT NULL;

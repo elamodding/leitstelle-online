@@ -671,7 +671,8 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 - Verknüpfung: Kennung und Name bei Discord zum Spielkonto. Gelöscht, sobald der Spieler sie löst oder das Konto gelöscht wird
 - Moderation: Name und Kennung bei Discord, Art, Grund und wer eingegriffen hat, gelöscht nach 180 Tagen oder einzeln im „Überblick“.
   Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
-- Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist
+- Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist.
+  Schaltest du es ab oder löschst das Konto, entfernt der Bot die Kanäle, sobald er verbunden ist
 
 ### Discord-Tickets
 

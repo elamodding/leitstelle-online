@@ -257,7 +257,8 @@ public class DiscordSettings {
             require(seen.add(DiscordLayout.plain(topic.label)), "Ein Thema kommt doppelt vor.");
         }
         require(o.roleNames.keySet().equals(Set.copyOf(DiscordSetup.OWN_ROLES)), "Diese Rolle gibt es nicht.");
-        o.roleNames.keySet().forEach(key -> require(text(o.roleNames.get(key), 1, 110) && text(o.role(key).name, 1, 100),
+        o.roleNames.keySet().forEach(key -> require(text(o.roleNames.get(key), 1, 110) && text(o.role(key).name, 1, 100)
+                        && !o.role(key).name.matches("#[0-9a-fA-F]{6}"),
                 "Die Namen der Rollen haben 1 bis 100 Zeichen."));
         require(o.roles.size() <= 20, "Mehr als 20 Rollen zur Wahl sind nicht möglich.");
         Set<String> roles = new HashSet<>();
@@ -368,7 +369,7 @@ public class DiscordSettings {
     }
 
     void saveInvite(String url) {
-        db.sql("UPDATE discord_settings SET invite = :url").param("url", url).update();
+        db.sql("UPDATE discord_settings SET invite = :url").param("url", url, java.sql.Types.VARCHAR).update();
     }
 
     void remember(long guild, String key, long id) {

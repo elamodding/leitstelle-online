@@ -22,8 +22,6 @@ import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.ErrorResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +43,6 @@ public class DiscordLinks {
     private record Due(long userId, long discordId, String level) {
     }
 
-    private static final Logger LOG = LoggerFactory.getLogger(DiscordLinks.class);
     /** Ohne Zeichen, die sich leicht verwechseln lassen. */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     private static final int LENGTH = 8;
@@ -144,8 +141,16 @@ public class DiscordLinks {
         return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich.";
     }
 
-    /** Vergibt die Rollen für Verknüpfte, deren Stufe sich geändert hat. */
+    /** Vergibt die Rollen für Verknüpfte, deren Stufe sich geändert hat, und nimmt sie denen, deren Verknüpfung weg ist. */
     void sync(Guild guild) {
+        for (long id : db.sql("SELECT discord_id FROM discord_leftovers WHERE kind = 'MEMBER' LIMIT :limit").param("limit", BATCH)
+                .query(Long.class).list()) {
+            // Wer inzwischen neu verknüpft ist, bekommt gleich die passenden Rollen.
+            if (ofMember(id).isEmpty()) {
+                strip(guild, id);
+            }
+            db.sql("DELETE FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = :id").param("id", id).update();
+        }
         if (role(guild, DiscordSetup.LINKED).isEmpty()) {
             return;
         }
@@ -174,12 +179,14 @@ public class DiscordLinks {
         set(guild, member, "sep:game", level != null);
     }
 
-    /** Nimmt die Rollen wieder weg. */
-    void strip(Guild guild, long discordId) {
+    private void strip(Guild guild, long discordId) {
         try {
             give(guild, guild.retrieveMemberById(discordId).complete(), null);
-        } catch (RuntimeException e) {
-            LOG.debug("Rollen nicht entfernt: {}", e.getMessage());
+        } catch (ErrorResponseException e) {
+            // Wer nicht mehr auf dem Server ist, hat auch keine Rollen.
+            if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {
+                throw e;
+            }
         }
     }
 

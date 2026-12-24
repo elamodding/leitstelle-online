@@ -173,20 +173,28 @@ public class TicketService {
      *
      * @param authorId Spielkonto dazu, {@code null} für Teammitglieder ohne verknüpftes Konto
      * @param message  Kennung der Nachricht auf Discord, {@code null} wenn sie dort noch nicht steht. Jede zählt nur einmal
+     * @return {@code false}, wenn sie schon da war
      */
     @Transactional
-    public void fromDiscord(long id, Long authorId, String author, Kind kind, String text, Long message) {
+    public boolean fromDiscord(long id, Long authorId, String author, Kind kind, String text, Long message) {
+        lock(id);
         Ticket ticket = require(id);
         if (db.sql("INSERT INTO ticket_messages (ticket_id, author_id, author, kind, text, discord_message) VALUES (:ticket, :authorId, "
                         + ":author, :kind, :text, :message) ON CONFLICT DO NOTHING").param("ticket", id)
                 .param("authorId", authorId, Types.BIGINT).param("author", author).param("kind", kind.name()).param("text", text.trim())
                 .param("message", message, Types.BIGINT).update() == 0) {
-            return;
+            return false;
         }
         boolean player = kind == Kind.PLAYER;
         db.sql("UPDATE tickets SET state = CASE WHEN :player AND state = 'DONE' THEN 'OPEN' ELSE state END, updated_at = now(), "
                 + "player_unread = player_unread OR NOT :player WHERE id = :id").param("player", player).param("id", id).update();
         events.publishEvent(new TicketChanged(ticket.userId, id));
+        return true;
+    }
+
+    /** Nachrichten eines Tickets entstehen nacheinander. Sonst könnte eine mit kleinerer Nummer später erscheinen und der Abgleich sie übersehen. */
+    private void lock(long id) {
+        db.sql("SELECT id FROM tickets WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();
     }
 
     private Ticket require(long id) {
@@ -194,6 +202,7 @@ public class TicketService {
     }
 
     private void add(long ticketId, long authorId, Kind kind, String text) {
+        lock(ticketId);
         db.sql("INSERT INTO ticket_messages (ticket_id, author_id, author, kind, text) "
                         + "VALUES (:ticket, :author, (SELECT name FROM users WHERE id = :author), :kind, :text)")
                 .param("ticket", ticketId).param("author", authorId).param("kind", kind.name())

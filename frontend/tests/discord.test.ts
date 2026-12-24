@@ -9,6 +9,8 @@ describe('Discord-Verwaltung', () => {
     expect(splitRole('🚒 Feuerwehr #E53935')).toEqual({ name: '🚒 Feuerwehr', color: '#e53935' })
     expect(splitRole('Platz #1')).toEqual({ name: 'Platz #1', color: '#000000' })
     expect(joinRole({ name: '⭐ Leitung', color: '#abcdef' })).toBe('⭐ Leitung #ABCDEF')
+    // Auch beim Tippen: Leerzeichen am Ende und ein leeres Feld.
+    for (const name of ['Team ', '', 'Team Nord']) expect(splitRole(joinRole({ name, color: '#e3141b' }))).toEqual({ name, color: '#e3141b' })
   })
   it('macht aus Text eine Liste ohne Leerzeilen', () => {
     expect(LINES.list(' eins \n\nzwei\n')).toEqual(['eins', 'zwei'])

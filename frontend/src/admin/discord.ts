@@ -4,7 +4,8 @@ export interface RoleLook { name: string; color: string }
 
 /** „🚒 Feuerwehr #E53935“ in Name und Farbe, ohne Farbe schwarz. */
 export function splitRole(line: string): RoleLook {
-  const match = /^(.*\S)\s+(#[0-9a-f]{6})\s*$/i.exec(line)
+  // Leerzeichen am Ende und ein leeres Feld bleiben, sonst ließe sich der Name nicht tippen.
+  const match = /^(.*) (#[0-9a-f]{6})\s*$/i.exec(line)
   return match ? { name: match[1]!, color: match[2]!.toLowerCase() } : { name: line, color: '#000000' }
 }
 export const joinRole = ({ name, color }: RoleLook) => `${name} ${color.toUpperCase()}`

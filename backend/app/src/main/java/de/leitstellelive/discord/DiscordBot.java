@@ -64,6 +64,7 @@ import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
+import net.dv8tion.jda.api.events.session.SessionRecreateEvent;
 import net.dv8tion.jda.api.events.session.ShutdownEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
@@ -241,11 +242,11 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /** Nach dem Lösen im Spiel oder durch das Team: nimmt Rollen und den Zugang zu Tickets weg. */
-    public void unlinked(long discordId) {
-        worker.execute(() -> guild().ifPresent(guild -> {
-            links.strip(guild, discordId);
+    public void unlinked() {
+        worker.execute(() -> {
             mirror();
-        }));
+            roles();
+        });
     }
 
     /** Übernimmt, was ohne neue Einrichtung gilt. */
@@ -497,7 +498,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private void welcome(Guild guild) {
         tickets.reconcile(guild);
-        mirror.reconcile(guild);
+        reconcile();
         guild.updateCommands().addCommands(
                 Commands.slash("status", "Zeigt, was im Spiel gerade los ist"),
                 Commands.slash("ticket-hinzufuegen", "Team: nimmt ein Mitglied in dieses Ticket auf")
@@ -523,6 +524,22 @@ public class DiscordBot extends ListenerAdapter {
                 e -> LOG.warn("Discord nimmt die Befehle nicht an: {}", e.getMessage()));
     }
 
+    /** Nach einer neuen Sitzung: Was in der Zwischenzeit geschah, meldet Discord nicht von selbst. */
+    private void reconcile() {
+        worker.execute(() -> {
+            try {
+                guild().ifPresent(mirror::reconcile);
+            } catch (RuntimeException e) {
+                LOG.warn("Tickets nach der Verbindung nicht abgeglichen: {}", e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    public void onSessionRecreate(SessionRecreateEvent event) {
+        reconcile();
+    }
+
     private static OptionData reason() {
         return new OptionData(OptionType.STRING, "grund", "Warum?", true).setMaxLength(500);
     }
@@ -544,7 +561,7 @@ public class DiscordBot extends ListenerAdapter {
 
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
-        if (!event.isFromGuild() || !person(event.getAuthor(), event.getMessage()) || !ours(event.getGuild())) {
+        if (!event.isFromGuild() || !person(event.getMessage()) || !ours(event.getGuild())) {
             return;
         }
         if (mirror.mirrors(event.getChannel().getIdLong())) {
@@ -556,12 +573,14 @@ public class DiscordBot extends ListenerAdapter {
 
     @Override
     public void onMessageUpdate(MessageUpdateEvent event) {
-        if (event.isFromGuild() && person(event.getAuthor(), event.getMessage()) && ours(event.getGuild())) {
+        // Auch eine nachgeladene Vorschau meldet Discord als Änderung.
+        if (event.getMessage().isEdited() && event.isFromGuild() && person(event.getMessage()) && ours(event.getGuild())) {
             moderation.inspect(event.getMessage(), true);
         }
     }
 
-    private static boolean person(User author, Message message) {
+    static boolean person(Message message) {
+        User author = message.getAuthor();
         return !author.isBot() && !author.isSystem() && !message.isWebhookMessage() && !message.getType().isSystem();
     }
 

@@ -53,7 +53,7 @@ class DiscordTest extends AdminFixtures {
 
     private void clearAll() {
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
-                "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets")) {
+                "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
             db.sql("DELETE FROM " + table).update();
         }
     }
@@ -577,6 +577,10 @@ class DiscordTest extends AdminFixtures {
         assertThat(seen.get(1).get("kind").asText()).isEqualTo("PLAYER");
         assertThat(seen.get(2).get("author").asText()).isEqualTo("Team");
 
+        // Der Spieler sieht auch hier keine Namen des Teams, im Protokoll steht, wer es war.
+        assertThat(discord.messages.get(channel).toString()).contains("🎧 Team").doesNotContain(owner.name);
+        assertThat(audits(ticket)).contains("Ticket beantwortet");
+
         // Fremde schreiben nichts ins Ticket und schließen es nicht.
         discord.write(channel, "330000000000000001", "Ich bin fremd");
         click("330000000000000001", List.of(), channel, "game:done");
@@ -587,10 +591,102 @@ class DiscordTest extends AdminFixtures {
         eventually().until(() -> !discord.channels.containsKey(channel));
         assertThat(client.get("/api/v1/tickets/" + ticket).body().toString()).contains("\"DONE\"").doesNotContain("Ich bin fremd");
 
+        assertThat(audits(ticket)).containsSubsequence("Ticket beantwortet", "Ticket geändert", "Ticket geändert");
+
         // Eine neue Antwort im Spiel öffnet Ticket und Kanal wieder.
         ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Doch nicht")));
         eventually().until(() -> gameChannel() != null
                 && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Doch nicht"));
+    }
+
+    private List<String> audits(long ticket) {
+        return db.sql("SELECT action FROM admin_audit_log WHERE target_type = 'ticket' AND target_id = :id AND reason = 'Über Discord' ORDER BY id")
+                .param("id", String.valueOf(ticket)).query(String.class).list();
+    }
+
+    private boolean allowed(String channel, String user) {
+        return discord.channels.get(channel).get("permission_overwrites").toString().contains(user);
+    }
+
+    private String openGameChannel(Client client, String subject) {
+        gameTicket(client, subject);
+        eventually().until(() -> gameChannel() != null
+                && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains(subject));
+        return gameChannel().get("id").asText();
+    }
+
+    @Test
+    void anotherGameAccountEndsTheAccessToOldTickets() throws Exception {
+        connect();
+        setup();
+        String channel = openGameChannel(linked(LENA), "Nur für mich");
+        eventually().until(() -> allowed(channel, LENA));
+
+        linked(LENA);
+
+        eventually().until(() -> !allowed(channel, LENA));
+    }
+
+    @Test
+    void messagesWrittenDuringARestartArriveLater() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        String channel = openGameChannel(client, "Neustart");
+        discord.offline = true;
+        discord.write(channel, LENA, "Hört mich jemand?");
+        discord.offline = false;
+
+        reconnect();
+
+        eventually().until(() -> db.sql("SELECT count(*) FROM ticket_messages WHERE text = 'Hört mich jemand?' AND kind = 'PLAYER'")
+                .query(Long.class).single() == 1);
+        ReflectionTestUtils.invokeMethod(bot, "reconcile");
+        Thread.sleep(500);
+        assertThat(db.sql("SELECT count(*) FROM ticket_messages").query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void nothingStaysBehindWhenAnAccountOrTheMirrorGoes() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        eventually().until(() -> !discord.memberRoles.getOrDefault(LENA, List.of()).isEmpty());
+        String channel = openGameChannel(client, "Lösch mich");
+        db.sql("DELETE FROM users WHERE id = :id").param("id", client.id).update();
+        ReflectionTestUtils.invokeMethod(bot, "unlinked");
+        eventually().until(() -> !discord.channels.containsKey(channel) && discord.memberRoles.get(LENA).isEmpty());
+
+        // Ohne den Abgleich verschwinden die Kanäle, mit ihm kommen sie samt Verlauf zurück.
+        String second = openGameChannel(player(), "Bleibt im Spiel");
+        ObjectNode options = (ObjectNode) state().get("options");
+        ((ObjectNode) options.get("link")).put("mirror", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().until(() -> !discord.channels.containsKey(second));
+        assertThat(gameChannel()).isNull();
+        ((ObjectNode) options.get("link")).put("mirror", true);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().until(() -> gameChannel() != null
+                && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Bleibt im Spiel"));
+    }
+
+    @Test
+    void aTicketClosesEvenWithoutTheLogAndADeadInviteIsReplaced() throws Exception {
+        connect();
+        setup();
+        String channel = openGameChannel(player(), "Ohne Protokoll");
+        discord.mute = id("ticket-protokoll");
+        db.sql("UPDATE tickets SET state = 'DONE'").update();
+        ReflectionTestUtils.invokeMethod(bot, "unlinked");
+        eventually().until(() -> !discord.channels.containsKey(channel));
+        discord.mute = null;
+
+        discord.calls.clear();
+        setup();
+        assertThat(discord.calls).noneMatch(c -> c.path().endsWith("/invites"));
+        discord.invitesGone = true;
+        setup();
+        assertThat(discord.calls).anyMatch(c -> c.method().equals("POST") && c.path().endsWith("/invites"));
     }
 
     @Test
@@ -624,6 +720,10 @@ class DiscordTest extends AdminFixtures {
         setup();
         String channel = id("allgemein");
         discord.write(channel, LENA, "Hallo zusammen");
+        String first = discord.messages.get(channel).get(discord.messages.get(channel).size() - 1).get("id").asText();
+        discord.messages.get(channel).get(discord.messages.get(channel).size() - 1).put("content", "https://fremd.example");
+        discord.preview(channel, first);
+        discord.messages.get(channel).get(discord.messages.get(channel).size() - 1).put("content", "Hallo zusammen");
         discord.write(channel, LENA, "Kommt auf discord.gg/fremd");
         eventually().until(() -> discord.messages.get(channel).stream().noneMatch(m -> m.toString().contains("discord.gg/fremd")));
         assertThat(discord.messages.get(channel)).anyMatch(m -> m.get("content").asText().equals("Hallo zusammen"));
@@ -693,6 +793,8 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/options", options, true));
         String old = roleId("Moderation");
         discord.role("Verknüpft").put("position", 80);
+        ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
+        ok(owner.send("PUT", PATH + "/options", options, true));
         reconnect();
 
         build("STYLE");

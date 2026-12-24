@@ -3,7 +3,6 @@ package de.leitstellelive.discord;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import java.time.Duration;
-import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,9 +53,8 @@ class DiscordAccountController {
 
     @DeleteMapping
     State unlink(@AuthenticationPrincipal SessionUser user) {
-        Optional<DiscordLinks.Link> link = links.ofUser(user.id());
-        if (link.isPresent() && links.unlink(user.id())) {
-            bot.unlinked(Long.parseLong(link.get().discordId()));
+        if (links.unlink(user.id())) {
+            bot.unlinked();
         }
         return state(user);
     }

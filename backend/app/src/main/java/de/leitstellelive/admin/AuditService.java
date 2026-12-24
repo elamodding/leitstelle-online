@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.users.SessionUser;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,16 @@ public class AuditService {
                 .param("id", target.id() == null ? null : target.id().toString()).param("name", target.name())
                 .param("reason", reason).param("before", before == null ? null : json.write(before))
                 .param("after", after == null ? null : json.write(after)).param("ip", ip).update();
+    }
+
+    /** @param adminId Spielkonto, {@code null} für Teammitglieder auf Discord ohne verknüpftes Konto */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void logDiscord(Long adminId, String name, String action, Target target, Object before, Object after) {
+        db.sql("INSERT INTO admin_audit_log (admin_id, admin_name, action, target_type, target_id, target_name, reason, before_json, "
+                        + "after_json) VALUES (:admin, :name, :action, :type, :id, :target, 'Über Discord', :before::jsonb, :after::jsonb)")
+                .param("admin", adminId, Types.BIGINT).param("name", name).param("action", action).param("type", target.type())
+                .param("id", target.id().toString()).param("target", target.name())
+                .param("before", before == null ? null : json.write(before)).param("after", after == null ? null : json.write(after)).update();
     }
 
     /** Entfernt persönliche Angaben eines gelöschten Kontos aus alten Einträgen. */

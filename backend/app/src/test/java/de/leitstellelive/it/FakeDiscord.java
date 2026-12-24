@@ -55,6 +55,11 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, List<String>> memberRoles = new ConcurrentHashMap<>();
     volatile boolean keepChannels;
     volatile boolean community;
+    volatile boolean invitesGone;
+    /** In diesen Kanal darf der Bot nicht schreiben. */
+    volatile String mute;
+    /** Nachrichten kommen an, ohne dass der Bot davon erfährt, wie bei einem Neustart. */
+    volatile boolean offline;
     volatile String extraBotRole;
     volatile long botPermissions = ~0L >>> 10 & ~8L;
     private volatile Socket client;
@@ -98,7 +103,7 @@ final class FakeDiscord implements AutoCloseable {
                 // Der Verlauf passt immer auf die erste Seite.
                 String query = exchange.getRequestURI().getQuery();
                 result = query != null && query.contains("before=") && !query.contains("before=0") ? mapper.createArrayNode()
-                        : answer(method, path, body);
+                        : answer(method, path, query, body);
             } catch (RuntimeException e) {
                 e.printStackTrace();
                 throw e;
@@ -114,7 +119,7 @@ final class FakeDiscord implements AutoCloseable {
         }
     }
 
-    private JsonNode answer(String method, String path, String body) throws IOException {
+    private JsonNode answer(String method, String path, String query, String body) throws IOException {
         String[] parts = path.substring(1).split("/");
         if (path.equals("/applications/@me")) {
             return mapper.readTree("{\"id\": \"" + BOT + "\", \"name\": \"Funkbot\", \"flags\": " + (1 << 19 | 1 << 15) + "}");
@@ -169,8 +174,11 @@ final class FakeDiscord implements AutoCloseable {
             dispatch("CHANNEL_UPDATE", channels.get(parts[1]));
             return null;
         }
-        if (path.endsWith("/invites")) {
-            return mapper.readTree("{\"code\": \"funk\", \"type\": 0, \"channel\": {\"id\": \"" + parts[1] + "\", \"name\": \"regeln\", \"type\": 0}, "
+        if (path.startsWith("/invites/") && invitesGone) {
+            return mapper.createObjectNode().put("message", "Unknown Invite").put("code", 10006);
+        }
+        if (path.endsWith("/invites") || path.startsWith("/invites/")) {
+            return mapper.readTree("{\"code\": \"funk\", \"type\": 0, \"channel\": {\"id\": \"" + (parts[0].equals("invites") ? GUILD : parts[1]) + "\", \"name\": \"regeln\", \"type\": 0}, "
                     + "\"guild\": {\"id\": \"" + GUILD + "\", \"name\": \"Testleitstelle\", \"verification_level\": 1, \"features\": []}, "
                     + "\"uses\": 0, \"max_uses\": 0, \"max_age\": 0, \"temporary\": false, \"created_at\": \"2026-12-24T12:00:00+00:00\"}");
         }
@@ -201,6 +209,10 @@ final class FakeDiscord implements AutoCloseable {
             List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
             if (method.equals("GET")) {
                 List<ObjectNode> newest = new ArrayList<>(list);
+                if (query != null && query.contains("after=")) {
+                    long after = Long.parseLong(query.replaceFirst(".*after=(\\d+).*", "$1"));
+                    newest.removeIf(m -> m.get("id").asLong() <= after);
+                }
                 java.util.Collections.reverse(newest);
                 return mapper.valueToTree(newest);
             }
@@ -212,6 +224,9 @@ final class FakeDiscord implements AutoCloseable {
             if (method.equals("PATCH")) {
                 return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()
                         .orElseGet(() -> mapper.createObjectNode().put("message", "Unknown Message").put("code", 10008));
+            }
+            if (parts[1].equals(mute)) {
+                return mapper.createObjectNode().put("message", "Missing Permissions").put("code", 50013);
             }
             ObjectNode message = message(parts[1], BOT, "Funkbot", body.startsWith("{") ? mapper.readTree(body).path("content").asText()
                     : "Datei");
@@ -265,8 +280,16 @@ final class FakeDiscord implements AutoCloseable {
         message.put("guild_id", GUILD).set("member", member(user));
         ((ObjectNode) message.get("member")).remove("user");
         messages.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(message);
-        dispatch("MESSAGE_CREATE", message);
+        if (!offline) {
+            dispatch("MESSAGE_CREATE", message);
+        }
         return message.get("id").asText();
+    }
+
+    /** Discord lädt zu einem Link die Vorschau nach. */
+    void preview(String channel, String id) throws IOException {
+        ObjectNode message = messages.get(channel).stream().filter(m -> m.get("id").asText().equals(id)).findFirst().orElseThrow();
+        dispatch("MESSAGE_UPDATE", message);
     }
 
     /** Jemand tritt dem Server bei. */

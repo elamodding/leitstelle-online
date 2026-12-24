@@ -165,7 +165,7 @@ Ablauf: Datenbank sichern, neue Version nach `releases/` kopieren, Symlink `curr
 systemd-Units und Nginx-Einbindung erneuern, bei geändertem Routing-Format den Graphen neu berechnen
 (das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung.
 
-Beim ersten Update auf 0.22.0 oder neuer lädt der Installer danach noch einmal die OSM-Daten und liest daraus Straßen und
+Beim ersten Update auf 0.21.0 oder neuer lädt der Installer danach noch einmal die OSM-Daten und liest daraus Straßen und
 Hausnummern für die Adresssuche und die Krankenhäuser. Das Spiel läuft schon wieder, plane für Deutschland trotzdem
 etwas Zeit und rund 10 GB freien Speicher ein (Download und Reserve). Misslingt dieser Schritt, meldet der Installer es am Ende. Das Update bleibt
 gültig; ein erneuter Aufruf derselben Installer-Datei holt den Schritt nach.
