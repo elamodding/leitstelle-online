@@ -132,16 +132,27 @@ class LiveUpdates {
         sendMission(e.missionId(), "mission.updated");
     }
 
-    /** Freigegebene Einsätze und Großlagen gehen an den ganzen Verbund, sonst nur an den Besitzer. */
+    /** Freigegebene Einsätze und Großlagen gehen an den ganzen Verbund, globale an alle, sonst nur an den Besitzer. */
     private void sendMission(long missionId, String type) {
-        missions.view(missionId).ifPresent(m -> sendAll(m.allianceId() == null ? List.of(m.ownerId())
-                : memberships.memberIds(m.allianceId()), type, m));
+        missions.view(missionId).ifPresent(m -> {
+            if (m.global()) {
+                sendGlobal(type, m);
+            } else {
+                sendAll(m.allianceId() == null ? List.of(m.ownerId()) : memberships.memberIds(m.allianceId()), type, m);
+            }
+        });
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionFinished e) {
         Set<Long> receivers = new HashSet<>(e.credits().keySet());
-        receivers.add(e.userId());
+        if (e.global()) {
+            // Wer etwas bekommt, erfährt es einzeln und überspringt die Meldung an alle.
+            sendGlobal("mission.finished", Map.of("id", e.missionId(), "success", e.success(), "credits", 0,
+                    "rewarded", e.credits().keySet()));
+        } else {
+            receivers.add(e.userId());
+        }
         if (e.allianceId() != null) {
             receivers.addAll(memberships.memberIds(e.allianceId()));
         }
@@ -154,6 +165,10 @@ class LiveUpdates {
         // Mit Route heißt das Ereignis vehicle.route, sonst vehicle.status. Der Inhalt ist gleich aufgebaut.
         vehicles.find(e.vehicleId()).ifPresent(v -> {
             send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
+            if (v.missionId() != null && vehicles.isGlobal(v.missionId())) {
+                sendGlobal("alliance.vehicle", allianceMap.forEveryone(v));
+                return;
+            }
             List<Long> partners = v.missionId() == null ? List.of() : vehicles.comradesAt(v.missionId(), e.userId());
             sendAll(partners, "alliance.vehicle", v);
             Set<Long> others = new HashSet<>(allianceMap.watchers(e.userId()));
@@ -281,7 +296,11 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionDeleted e) {
-        sendAll(e.userIds(), "mission.deleted", Map.of("id", e.missionId()));
+        if (e.userIds() == null) {
+            sendGlobal("mission.deleted", Map.of("id", e.missionId()));
+        } else {
+            sendAll(e.userIds(), "mission.deleted", Map.of("id", e.missionId()));
+        }
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -308,6 +327,11 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(TicketChanged e) {
         send(e.userId(), "ticket.updated", Map.of("id", e.ticketId(), "unread", tickets.unread(e.userId())));
+    }
+
+    /** An alle, die gerade im Spiel sind. */
+    private void sendGlobal(String type, Object data) {
+        messaging.convertAndSend("/topic/global", new Envelope(type, Sql.now(), data));
     }
 
     private void sendAll(Collection<Long> userIds, String type, Object data) {

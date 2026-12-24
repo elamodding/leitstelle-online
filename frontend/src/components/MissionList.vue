@@ -25,7 +25,7 @@ const ICON = {
 const SCOPES: { key: MissionScope; icon: string; label: string }[] = [
   { key: 'own', icon: ICON.own, label: 'Eigene Einsätze, aktiv und maximal' },
   { key: 'alliance', icon: ICON.alliance, label: 'Freigegebene Einsätze des Verbunds' },
-  { key: 'major', icon: ICON.major, label: 'Großlagen des Verbunds' },
+  { key: 'major', icon: ICON.major, label: 'Großlagen des Verbunds und für alle Spieler' },
 ]
 const PHASES: { key: MissionPhase; caption: string }[] = [
   { key: 'open', caption: 'nicht alarmiert' },

@@ -85,7 +85,7 @@ public class ChatService {
                 "„" + keyword + "“: " + text.trim());
     }
 
-    private void requireNotMuted(long userId) {
+    public void requireNotMuted(long userId) {
         db.sql("SELECT muted_until FROM users WHERE id = :id AND muted_until > now()").param("id", userId)
                 .query((rs, i) -> Sql.instant(rs, "muted_until")).optional().ifPresent(until -> {
                     throw ApiException.forbidden("Du bist im Chat stummgeschaltet"

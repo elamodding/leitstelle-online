@@ -20,7 +20,7 @@ class MajorMissionTest extends AllianceFixtures {
 
     /** Die echten Anforderungen brauchen Dutzende Fahrzeuge, für den Abschluss reichen hier drei LF. */
     private void simplify(long mission) {
-        db.sql("UPDATE missions SET requirements_json = :r::jsonb, work_remaining_ms = 1500 WHERE id = :id")
+        db.sql("UPDATE missions SET requirements_json = :r::jsonb, work_remaining_ms = 1500, reinforcement_json = NULL WHERE id = :id")
                 .param("r", THREE_LF).param("id", mission).update();
     }
 

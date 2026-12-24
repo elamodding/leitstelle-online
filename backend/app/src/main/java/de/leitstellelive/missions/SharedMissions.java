@@ -96,6 +96,10 @@ public class SharedMissions {
     /** Rückmeldung für den Einsatzverlauf, auf Wunsch auch für den Verbundschat. */
     @Transactional
     public void report(long userId, long missionId, String text, boolean toChat) {
+        if (missions.find(missionId).filter(Mission::global).isPresent()) {
+            // Diesen Verlauf lesen alle Spieler, nicht nur Bekannte aus dem Verbund.
+            chat.requireNotMuted(userId);
+        }
         service.report(userId, missionId, filter.mask(text));
         if (toChat) {
             chat.sendReport(userId, missionId, missions.find(missionId).orElseThrow().knownKeyword(), text);

@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import java.util.Set;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -69,6 +70,18 @@ public class VehicleRepository {
                     equipment.stream().filter(visible::test).toList(), null, false, false, null, false);
         }
 
+        /**
+         * Für alle Spieler an einer globalen Lage: was das Einsatzfenster zeigt, ohne Dienstzeit und eigene Folgeeinsätze.
+         * Die Fahrt kann quer durch das Land gehen und erreicht jeden, deshalb nur mit wenigen Stützpunkten.
+         *
+         * @param visible welche Ausrüstung auf der Karte zu sehen ist
+         */
+        public Vehicle forEveryone(LongPredicate visible) {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
+                    route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false);
+        }
+
         /** Letzter fester Standort. */
         public LatLon position() {
             return new LatLon(lat, lon);
@@ -99,6 +112,7 @@ public class VehicleRepository {
         }
     }
 
+    private static final int SHARED_ROUTE_POINTS = 120;
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
@@ -150,11 +164,17 @@ public class VehicleRepository {
                 + "ORDER BY id").param("id", allianceId).query(this::map).list();
     }
 
-    /** Fahrzeuge anderer Mitglieder, die gerade in Einsätzen des Verbunds sind. */
+    /** Fahrzeuge aller Spieler, die seit {@code since} im Spiel waren. */
+    public List<Vehicle> ofActive(Instant since) {
+        return db.sql(SELECT + "WHERE user_id IN (SELECT id FROM users WHERE last_seen >= :since) ORDER BY id")
+                .param("since", Sql.ts(since)).query(this::map).list();
+    }
+
+    /** Fahrzeuge anderer Spieler, die gerade in Einsätzen des Verbunds oder globalen Großlagen sind. */
     public List<Vehicle> ofComrades(long userId) {
         return db.sql(SELECT + "WHERE user_id <> :user AND current_mission_id IN (SELECT m.id FROM missions m "
-                        + "JOIN alliance_members a ON a.alliance_id = m.alliance_id "
-                        + "WHERE a.user_id = :user AND m.state = 'OPEN') ORDER BY id")
+                        + "WHERE m.state = 'OPEN' AND (m.global OR m.alliance_id = "
+                        + "(SELECT a.alliance_id FROM alliance_members a WHERE a.user_id = :user))) ORDER BY id")
                 .param("user", userId).query(this::map).list();
     }
 
@@ -171,6 +191,17 @@ public class VehicleRepository {
         return db.sql("SELECT a.user_id FROM missions m JOIN alliance_members a ON a.alliance_id = m.alliance_id "
                         + "WHERE m.id = :mission AND a.user_id <> :owner")
                 .param("mission", missionId).param("owner", ownerId).query(Long.class).list();
+    }
+
+    /** Ist das Fahrzeug in einer Großlage für alle Spieler? */
+    public boolean isGlobal(long missionId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM missions WHERE id = :id AND global)").param("id", missionId)
+                .query(Boolean.class).single();
+    }
+
+    /** Laufende globale Lagen. */
+    public Set<Long> openGlobals() {
+        return Set.copyOf(db.sql("SELECT id FROM missions WHERE global AND state = 'OPEN'").query(Long.class).list());
     }
 
     public List<Vehicle> ofMission(long missionId) {

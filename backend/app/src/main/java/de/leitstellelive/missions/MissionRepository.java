@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import java.util.stream.Collectors;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -33,6 +34,9 @@ class MissionRepository {
      * @param userId     Besitzer, bei Großlagen wer sie gestartet hat
      * @param allianceId Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
      * @param major      Großlage, sie gehört dem ganzen Verbund
+     * @param global     Großlage für alle Spieler, dann ohne Verbund
+     * @param scale      Umfang einer globalen Lage, die Werte der Vorlagen gelten mal so viel
+     * @param expiresAt  festes Ende einer globalen Lage, sonst {@code null}
      * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
      * @param workSpeed  Tempo der laufenden Abarbeitung, 2 = doppelt so schnell. {@code workRemainingMs} gilt für Tempo 1
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
@@ -41,7 +45,8 @@ class MissionRepository {
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
                    State state, long workRemainingMs, Instant workEndsAt, double workSpeed, Instant createdAt, long version,
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
-                   boolean major, String special, CallState callState, Call call) {
+                   boolean major, boolean global, int scale, Instant expiresAt, String special, CallState callState,
+                   Call call) {
 
         /** Restliche Arbeit bei Tempo 1. */
         long remainingAt(Instant now) {
@@ -70,7 +75,8 @@ class MissionRepository {
             SELECT id, user_id, org, keyword, previous_keyword, description, requirements_json, credits,
                    duration_seconds, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, address, state,
                    work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
-                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, special,
+                   (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, global, scale,
+                   expires_at, special,
                    call_state, call_json
             FROM missions
             """;
@@ -92,9 +98,9 @@ class MissionRepository {
         return db.sql(SELECT + "WHERE id = :id FOR UPDATE").param("id", id).query(this::map).optional();
     }
 
-    /** Eigene Einsätze und die des Verbunds. */
+    /** Eigene Einsätze, die des Verbunds und globale Großlagen. */
     List<Mission> openVisibleTo(long userId) {
-        return db.sql(SELECT + "WHERE state = 'OPEN' AND (user_id = :user AND NOT major OR alliance_id = "
+        return db.sql(SELECT + "WHERE state = 'OPEN' AND (user_id = :user AND NOT major OR global OR alliance_id = "
                         + "(SELECT m.alliance_id FROM alliance_members m WHERE m.user_id = :user)) ORDER BY id")
                 .param("user", userId).query(this::map).list();
     }
@@ -103,6 +109,32 @@ class MissionRepository {
         return db.sql("SELECT count(*) FROM missions WHERE alliance_id = :id AND major AND special IS NULL "
                         + "AND state = 'OPEN'")
                 .param("id", allianceId).query(Long.class).single();
+    }
+
+    long countOpenGlobals() {
+        return db.sql("SELECT count(*) FROM missions WHERE global AND state = 'OPEN'").query(Long.class).single();
+    }
+
+    /** Beginn der letzten globalen Lage, auch wenn sie schon beendet ist. */
+    Optional<Instant> lastGlobal() {
+        return Optional.ofNullable(db.sql("SELECT max(last_started) AS at FROM global_missions_state")
+                .query((rs, i) -> new Instant[] {Sql.instant(rs, "at")}).single()[0]);
+    }
+
+    /** Offene globale Lagen, in denen Fahrzeuge dieses Spielers stehen oder für die sie vorgemerkt sind. */
+    List<Long> globalsWith(long userId) {
+        return db.sql("""
+                        SELECT m.id FROM missions m WHERE m.global AND m.state = 'OPEN' AND EXISTS (
+                            SELECT 1 FROM vehicles v WHERE v.user_id = :user AND (v.current_mission_id = m.id
+                                OR EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.vehicle_id = v.id AND q.mission_id = m.id)))
+                        ORDER BY m.id""").param("user", userId).query(Long.class).list();
+    }
+
+    /** Namen der Spieler, deren Fahrzeuge an diesem Einsatz beteiligt sind. */
+    Map<Long, String> helpers(Collection<Long> userIds) {
+        return userIds.isEmpty() ? Map.of() : db.sql("SELECT id, name FROM users WHERE id IN (:ids)")
+                .param("ids", userIds).query((rs, i) -> Map.entry(rs.getLong(1), rs.getString(2))).list().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     void setAlliance(long id, Long allianceId) {
@@ -143,16 +175,20 @@ class MissionRepository {
     }
 
     long insert(long userId, MissionTemplate template, long credits, LatLon position, String address, Instant now,
-                Escalation escalation, Reinforcement reinforcement, Long majorAlliance) {
+                Escalation escalation, Reinforcement reinforcement, MajorScope major) {
         return db.sql("""
                         INSERT INTO missions (user_id, template_id, org, keyword, description, requirements_json, credits,
                             duration_seconds, geom, address, work_remaining_ms, created_at,
-                            escalates_to, reinforcement_json, alliance_id, major)
+                            escalates_to, reinforcement_json, alliance_id, major, global, scale, expires_at)
                         VALUES (:user, :template, :org, :keyword, :description, :requirements::jsonb, :credits,
                             :duration, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :address,
-                            :duration * 1000, :now, :escalates, :reinforcement::jsonb, :alliance, :alliance IS NOT NULL)
+                            :duration * 1000, :now, :escalates, :reinforcement::jsonb, :alliance, :major, :global, :scale, :expires)
                         RETURNING id""")
-                .param("alliance", majorAlliance, Types.BIGINT)
+                .param("alliance", major == null ? null : major.allianceId(), Types.BIGINT)
+                .param("major", major != null).param("global", major != null && major.global())
+                .param("scale", major == null ? 1 : major.scale())
+                .param("expires", major == null || major.expiresAt() == null ? null : ts(major.expiresAt()),
+                        Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("escalates", escalation == null ? null : escalation.template())
                 .param("reinforcement", reinforcement == null ? null : json.write(reinforcement))
                 .param("user", userId).param("template", template.id() == 0 ? null : template.id(), Types.BIGINT)
@@ -324,7 +360,8 @@ class MissionRepository {
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
                 Sql.instant(rs, "work_ends_at"), rs.getDouble("work_speed"), Sql.instant(rs, "created_at"), rs.getLong("version"),
                 rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class),
-                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"), rs.getString("special"),
+                rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"),
+                rs.getBoolean("global"), rs.getInt("scale"), Sql.instant(rs, "expires_at"), rs.getString("special"),
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
                 json.read(rs.getString("call_json"), Call.class));
     }

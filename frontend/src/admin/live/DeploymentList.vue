@@ -8,7 +8,7 @@ import type { Deployment } from '../types'
 
 const REFRESH_MS = 5000
 const STATE = { PLANNED: 'geplant', STARTED: 'gestartet', CANCELLED: 'abgesagt', FAILED: 'fehlgeschlagen' }
-const AUDIENCE = { PLAYER: 'Spieler', ALLIANCE: 'Verbund', REGION: 'Region', ALL: 'alle Spieler' }
+const AUDIENCE = { PLAYER: 'Spieler', ALLIANCE: 'Verbund', REGION: 'Region', ALL: 'alle Spieler', GLOBAL: 'alle Spieler gemeinsam' }
 
 const admin = useAdmin()
 const list = ref<Deployment[]>()

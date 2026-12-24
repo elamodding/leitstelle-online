@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.missions.GlobalMissions;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Rank;
@@ -63,6 +64,7 @@ public class PlayerService {
     private final VehicleRepository vehicles;
     private final PersonnelService personnel;
     private final MissionService missions;
+    private final GlobalMissions globals;
     private final EconomyService economy;
     private final LoginLog logins;
     private final Memberships memberships;
@@ -70,13 +72,14 @@ public class PlayerService {
     private final ApplicationEventPublisher events;
 
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
-                  MissionService missions, EconomyService economy, LoginLog logins, Memberships memberships,
+                  MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins, Memberships memberships,
                   AllianceAdminService alliances, ApplicationEventPublisher events) {
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
         this.personnel = personnel;
         this.missions = missions;
+        this.globals = globals;
         this.economy = economy;
         this.logins = logins;
         this.memberships = memberships;
@@ -196,6 +199,13 @@ public class PlayerService {
                 alliances.removeMember(id);
             }
         });
+        // Alle betroffenen Einsätze auf einmal und aufsteigend, wie beim Alarmieren. Sonst blockierten sich beide gegenseitig.
+        db.sql("""
+                        SELECT id FROM missions m WHERE state = 'OPEN' AND (user_id = :id OR global AND EXISTS (
+                            SELECT 1 FROM vehicles v WHERE v.user_id = :id AND (v.current_mission_id = m.id
+                                OR EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.vehicle_id = v.id AND q.mission_id = m.id))))
+                        ORDER BY id FOR UPDATE""").param("id", id).query(Long.class).list();
+        globals.leave(id);
         handOverMajors(id);
         // Erst sperren: Danach kann kein Transport zu diesen Gebäuden oder aus diesen Einsätzen mehr beginnen.
         List<Long> open = db.sql("SELECT id FROM missions WHERE user_id = :id AND state = 'OPEN' ORDER BY id FOR UPDATE")

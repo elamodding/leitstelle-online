@@ -348,7 +348,7 @@ Helfer nichts blockiert, darf der Besitzer eines freigegebenen Einsatzes auch fr
 - Nicht freigegeben: alles an den Besitzer.
 - Freigegeben: Der Besitzer behält `alliance.ownerShare`; der Rest geht nach der Zahl der helfenden Fahrzeuge an
   alle Beteiligten, ihn eingeschlossen.
-- Großlage: alles nach der Zahl der helfenden Fahrzeuge.
+- Großlage: alles nach der Zahl der helfenden Fahrzeuge. Hat bei einer globalen niemand geholfen, verfällt es.
 
 Als helfend gilt ein Fahrzeug, das vor Ort ist oder von dort jemanden abtransportiert hat und das, in der
 Reihenfolge der Ankunft, noch etwas zu den Anforderungen oder zur Versorgung der Personen beitrug. Sonst lohnte
@@ -356,6 +356,21 @@ es sich, überzählige mitzuschicken. Wer nach einem Abtransport den Verbund ver
 Besitzer, bei Großlagen an den Beteiligten mit der kleinsten ID (ohne helfendes Fahrzeug an den Starter).
 `TreasuryService.income` bucht die Anteile und zieht danach je Spieler die Abgabe seines Verbunds ab
 (abgerundet). Das gilt für alle Einnahmen aus Einsätzen und Transporten, auch ohne Freigabe.
+
+### Globale Großschadenslagen
+
+`missions.global` kennzeichnet Großlagen ohne Verbund: Zugriff haben alle Spieler. `GlobalMissions` legt sie an, für das Team über
+`Deployments` (`Audience.GLOBAL`), automatisch alle fünf Minuten nach den Einstellungen `global.*`. Eine Datenbanksperre sorgt dafür, dass
+nie mehr als `global.max` zugleich laufen. `missions.scale` ist der Umfang: Anforderungen, Vergütung und Patienten der Vorlage, auch nach
+einer Eskalation, mal diesem Wert, höchstens 100 Patienten. `user_id` nennt nur, in wessen Namen sie begann, und geht beim Löschen des Kontos auf ein anderes
+Teammitglied über. Spieler sehen den Namen nicht. Transporte und Gefangene gibt es nicht, denn es ist offen, wessen Betten zählen würden.
+Der letzte Beginn steht in `global_missions_state`, denn das Team kann Lagen löschen. Ihre Ereignisse gehen einmal über `/topic/global` statt einzeln an jeden Spieler. Rückmeldungen lesen alle, deshalb dürfen stummgeschaltete
+Spieler dort nicht schreiben.
+
+### Werbung auf Discord
+
+`AllianceAds` bucht den Preis aus der Kasse und legt eine Zeile in `alliance_ads` an, je Verbund höchstens eine laufende. `DiscordBot` sendet
+jede Minute, was fällig ist. War der Bot länger weg, verschieben sich die übrigen Nachrichten, keine fällt aus.
 
 ### Austritt, Rauswurf und Auflösung
 
@@ -728,6 +743,16 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `alliance.majorMinMembers` | 2 | Mindestzahl Mitglieder für eine Großlage |
 | `alliance.majorCooldownMinutes` | 240 | Abstand zwischen zwei Großlagen |
 | `alliance.majorExpireHours` | 24 | Ablauf einer unbearbeiteten Großlage |
+| `alliance.adPricePerDay` | 10000 | Preis der Werbung auf Discord je Tag |
+| `alliance.adPerDay` | 4 | Nachrichten der Werbung je Tag |
+| `alliance.adMaxDays` | 3 | höchste Laufzeit der Werbung |
+| `global.auto` | true | globale Großschadenslagen von selbst starten |
+| `global.intervalHours` | 24 | Mindestabstand zur letzten für einen automatischen Start |
+| `global.minPlayers` | 3 | aktive Spieler für einen automatischen Start |
+| `global.playersPerStep` | 5 | je so viele aktive Spieler wächst der Umfang um 1 |
+| `global.max` | 1 | gleichzeitig laufende globale Lagen |
+| `global.expireHours` | 8 | späteste Dauer |
+| `global.maxRoadKm` | 0 | größte Entfernung für Bodenfahrzeuge (Luftlinie), 0 = unbegrenzt |
 
 Auf die Transportvergütung wirkt auch `economy.missionCreditsFactor`.
 

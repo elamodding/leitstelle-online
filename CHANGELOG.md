@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.23.0
+
+Globale Großschadenslagen für alle Spieler, Werbung für deinen Verbund.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Neu: globale Großschadenslagen. Alle Spieler arbeiten gemeinsam an einem Einsatz, egal aus welchem Verbund. Die Credits werden nach
+  helfenden Fahrzeugen geteilt, deine Fahrzeuge dürfen dafür von überall kommen
+- Unter „Verbund“, „Werbung“ stellst du deinen Verbund auf dem Discord-Server vor, bezahlt aus der Verbundskasse
+- Discord meldet Beginn und Ende von Events und Großschadenslagen. Wähle in „rollen“ aus, wozu du benachrichtigt wirst
+
 ## 0.22.0
 
 Spielkonto und Discord gehören jetzt zusammen.

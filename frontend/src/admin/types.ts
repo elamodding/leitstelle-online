@@ -39,6 +39,8 @@ export interface Choices {
   roles: VehicleRole[]
   trainings: Training[]
   templates: TemplateRef[]
+  /** Umfang einer globalen Großschadenslage, der zu den gerade aktiven Spielern passt. */
+  globalScale: number
 }
 
 export interface Named {
@@ -54,6 +56,7 @@ export interface LiveMission {
   allianceId?: number
   allianceTag?: string
   major: boolean
+  global: boolean
   special?: 'ADMIN' | 'EVENT' | 'TEST'
   org: Org
   keyword: string
@@ -160,7 +163,10 @@ export interface CallScript {
 export interface DeployRequest {
   /** Als Notruf, den der Spieler erst abfragen muss. */
   asCall: boolean
-  audience: 'PLAYER' | 'ALLIANCE' | 'REGION' | 'ALL'
+  /** GLOBAL: ein einziger Einsatz, an dem alle gemeinsam arbeiten. */
+  audience: 'PLAYER' | 'ALLIANCE' | 'REGION' | 'ALL' | 'GLOBAL'
+  /** Nur bei GLOBAL: die Vorlage mal so viel, 0 = passend zu den aktiven Spielern. */
+  scale: number
   audienceId?: number
   region?: Position[]
   place: 'POINT' | 'AREA' | 'STATION'
@@ -660,6 +666,12 @@ export interface DiscordOptions {
   topics: { label: string; hint: string }[]
   news: boolean
   releases: boolean
+  /** Beginn und Ende von Events melden. */
+  events: boolean
+  /** Beginn und Ergebnis globaler Großschadenslagen melden. */
+  globals: boolean
+  /** Verbünde dürfen Werbung schalten. */
+  ads: boolean
   roles: string[]
   layout: string
   welcome: string

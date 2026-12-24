@@ -156,7 +156,7 @@ class ContentController {
         content.checkMission(body.data);
         var request = new Deployments.Request(Audience.PLAYER, admin.id(), null,
                 body.position == null ? Place.STATION : Place.POINT, body.position, null, null,
-                LiveController.complete(body.data), 1, 0, "TEST", null, false, false, null);
+                LiveController.complete(body.data), 1, 0, "TEST", null, false, false, 0, null);
         deployments.check(request);
         tx.executeWithoutResult(status -> {
             long id = deployments.create(admin.id(), request);

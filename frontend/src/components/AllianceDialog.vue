@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useGame, type AllianceTab } from '@/game'
+import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
 import AllianceMajors from './AllianceMajors.vue'
 import AllianceMembers from './AllianceMembers.vue'
@@ -21,9 +22,10 @@ const TABS: { key: AllianceTab; label: string }[] = [
   { key: 'treasury', label: 'Kasse' },
   { key: 'buildings', label: 'Gebäude' },
   { key: 'majors', label: 'Großlagen' },
+  { key: 'ads', label: 'Werbung' },
   { key: 'rules', label: 'Regeln' },
 ]
-const tabs = computed(() => TABS.filter((t) => t.key !== 'requests' || game.can('MEMBERS')))
+const tabs = computed(() => TABS.filter((t) => (t.key !== 'requests' || game.can('MEMBERS')) && (t.key !== 'ads' || game.has('allianceAds'))))
 const chosen = ref<AllianceTab>(props.initial ?? 'overview')
 /** Ohne das Recht zum gewählten Reiter bleibt die Übersicht. */
 const current = computed(() => (tabs.value.some((t) => t.key === chosen.value) ? chosen.value : 'overview'))
@@ -53,6 +55,7 @@ const title = computed(() => (game.alliance ? `${game.alliance.name} [${game.all
       <AllianceTreasury v-else-if="current === 'treasury'" />
       <AllianceBuildings v-else-if="current === 'buildings'" @close="emit('close')" />
       <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
+      <AllianceAds v-else-if="current === 'ads'" />
       <div v-else class="pane">
         <p v-if="game.alliance.rules" class="multiline">{{ game.alliance.rules }}</p>
         <p v-else class="empty">Dein Verbund hat noch keine Regeln hinterlegt.</p>

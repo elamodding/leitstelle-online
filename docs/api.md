@@ -390,6 +390,8 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 - `ownerId`, `ownerName`: Besitzer, bei Großlagen wer sie gestartet hat. `allianceId` ist gesetzt, wenn der
   Einsatz für den Verbund freigegeben ist oder eine Großlage ist (`major`). `vehicleIds` nennt die zugeordneten
   Fahrzeuge aller Beteiligten.
+- `global`: globale Großschadenslage für alle Spieler, dann ist auch `major` gesetzt, `allianceId` fehlt, `ownerId` ist 0 und `ownerName`
+  leer. `expiresAt` ist ihr spätestes Ende, `helpers` nennt die Namen der Beteiligten nach Nummer des Spielers.
 - `persons`: Patienten (`PATIENT`) und Gefangene (`PRISONER`), auch bereits abtransportierte. `role` ist die
   Fahrzeugfunktion, die die Person versorgt und transportiert. `department` und `needsDoctor` betreffen nur
   Patienten. `state`: `WAITING`, `TREATING`, `READY` (an der Einsatzstelle), `TRANSPORT`, `HANDOVER`,
@@ -1048,6 +1050,17 @@ Baubar sind Typen mit `owner` `ALLIANCE` oder `BOTH`: `krankenhaus`, `feuerwehrs
 `FINANCE`. Faktor und Event-Rabatt auf Gebäude gelten auch hier; bei abgeschalteter Funktion 403. Die
 Bauplatzregeln sind dieselben wie für eigene Gebäude. Nutzen können die Gebäude alle Mitglieder.
 
+## Werbung auf Discord
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/alliance/ads` | `available` (gerade buchbar), `pricePerDay`, `perDay`, `maxDays`, `ads` (die letzten zehn des Verbunds) |
+| `POST /api/v1/alliance/ads` | `{ "text", "days": 2, "price": 20000 }`: buchen (Recht `FINANCE`), Antwort wie `GET` |
+| `DELETE /api/v1/alliance/ads/{id}` | ohne Erstattung beenden (Recht `FINANCE`), Antwort wie `GET` |
+
+`text` hat 20 bis 1000 Zeichen ohne Links und Erwähnungen, sonst 400. `price` ist der angezeigte Preis, stimmt er nicht mehr: 409. Ebenso 409,
+wenn schon eine Werbung läuft, die Kasse nicht reicht oder der Bot nicht bereit ist. `state` einer Werbung: `RUNNING`, `DONE` oder `STOPPED`.
+
 ## Gemeinsame Einsätze
 
 ### POST /api/v1/missions/{id}/share
@@ -1284,14 +1297,15 @@ Anfrage für `POST /deployments`:
 
 | Feld | Bedeutung |
 |---|---|
-| `audience` | `PLAYER`, `ALLIANCE` (Großlage), `REGION` (Spieler mit Gebäude in `region`), `ALL` (Spieler mit Fahrzeug) |
+| `audience` | `PLAYER`, `ALLIANCE` (Großlage), `REGION` (Spieler mit Gebäude in `region`), `ALL` (Spieler mit Fahrzeug), `GLOBAL` (ein Einsatz für alle gemeinsam, `count` 1). Läuft schon eine globale Lage: 409 |
+| `scale` | nur `GLOBAL`: Umfang 1 bis 50, 0 = passend zu den aktiven Spielern. Patienten gibt es höchstens 100 |
 | `audienceId` | Spieler oder Verbund bei `PLAYER` und `ALLIANCE` |
-| `place` | `POINT` (mit `point`), `AREA` (mit `area`), `STATION` (nahe einer Wache, nicht bei `ALLIANCE`) |
+| `place` | `POINT` (mit `point`), `AREA` (mit `area`), `STATION` (nahe einer Wache, nicht bei `ALLIANCE` und `GLOBAL`) |
 | `template` oder `custom` | Vorlagenschlüssel oder freier Einsatz mit den Feldern einer Vorlage |
 | `count`, `bonus` | 1 bis 200 Einsätze je Empfänger; Zuschlag in Credits, 0 bis 10.000.000 |
 | `special` | `ADMIN` oder `EVENT` |
 | `notice` | Banner, höchstens 200 Zeichen, optional |
-| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
+| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE` und `GLOBAL`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
 | `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
 | `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
 
@@ -1349,6 +1363,8 @@ Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) ge
 | `PUT /alliances/{id}/tax` | `{ "percent": 10 }` (0 bis 50) |
 | `POST /alliances/{id}/merge` | `{ "sourceId" }` geht in `{id}` auf |
 | `DELETE /alliances/{id}` | auflösen |
+| `GET /alliance-ads` | Werbung aller Verbünde, laufende zuerst, höchstens 100 |
+| `POST /alliance-ads/{id}/stop` | `{ "refund": true, "reason" }`: beenden, mit `refund` den Rest zurück in die Kasse buchen |
 
 ### Massenaktionen
 
@@ -1556,7 +1572,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `PUT /discord/options` | alle Einstellungen in der Form von `options`, Fehlendes oder Falsches: 400 |
 | `POST /discord/setup` | `{ "mode": "RESET", "server": "…" }`: löscht vorher alle Kanäle und Rollen, `server` muss der gewählte sein, sonst 409. `STYLE` gestaltet um und setzt die Rechte, `EXTEND` ergänzt nur. Läuft im Hintergrund |
 | `GET /discord/portal` | `ping`, `members`, `linked`, `invite`, `channels` (`id`, `name`), `links`, `incidents` |
-| `POST /discord/posts` | `{ "channel", "title", "text", "ping" }`: als Bot schreiben, `ping` leer, `ping:news` oder `ping:updates` |
+| `POST /discord/posts` | `{ "channel", "title", "text", "ping" }`: als Bot schreiben, `ping` leer, `ping:news`, `ping:updates`, `ping:events` oder `ping:globals` |
 | `DELETE /discord/links/{spieler}` | Verknüpfung lösen, Antwort wie `GET /discord/portal` |
 | `DELETE /discord/incidents/{id}` | Eintrag der Moderation löschen, Antwort wie `GET /discord/portal` |
 | `GET /server/usage?days=1` | `now`, `samples` (Mittelwerte, höchstens rund 300), `tables` (`name`, `size`); 1 bis 90 Tage. Je Messung `at`, `cpu` (Prozent), `memory`, `memoryTotal`, `heap`, `heapMax`, `disk`, `diskTotal`, `database` in Byte |

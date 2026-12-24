@@ -1,4 +1,4 @@
-import type { Rank, TreasuryEntry } from './types'
+import type { AllianceAd, Rank, TreasuryEntry } from './types'
 
 /** Reihenfolge und Beschriftung wie in Rank.java. `power` entscheidet, wer über wem steht. */
 const RANK_INFO: Record<Rank, { label: string; power: number }> = {
@@ -35,3 +35,5 @@ export function refreshEntries(old: TreasuryEntry[], newest: TreasuryEntry[]) {
   const restarted = !old.length || (newest.length === TREASURY_PAGE && newest.at(-1)!.id > old[0]!.id)
   return { entries: restarted ? newest : mergeEntries(old, newest), restarted }
 }
+
+export const AD_STATE: Record<AllianceAd['state'], string> = { RUNNING: 'läuft', DONE: 'vollständig gesendet', STOPPED: 'vorzeitig beendet' }

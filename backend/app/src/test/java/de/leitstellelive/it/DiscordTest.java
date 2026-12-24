@@ -52,6 +52,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void clearAll() {
+        // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
+        db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
             db.sql("DELETE FROM " + table).update();
@@ -250,6 +252,128 @@ class DiscordTest extends AdminFixtures {
 
         assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Wartung am Abend"));
         assertThat(posts("updates")).singleElement().satisfies(m -> assertThat(m.toString()).contains("ist da"));
+    }
+
+    private void round() {
+        ReflectionTestUtils.invokeMethod(bot, "post");
+    }
+
+    @Test
+    void eventsAreAnnouncedOnceAndTheEndOnlyAfterTheStart() {
+        connect();
+        setup();
+        db.sql("INSERT INTO events (name, description, theme, start_at, end_at, credits_percent) VALUES "
+                + "('Sturmwoche', 'Es weht', 'STORM', now() - interval '1 hour', now() + interval '1 hour', 20), "
+                + "('Vorbei', 'Alt', 'NONE', now() - interval '2 days', now() - interval '1 day', 0)").update();
+        try {
+            round();
+            round();
+            assertThat(posts("events")).singleElement().satisfies(m ->
+                    assertThat(m.toString()).contains("Sturmwoche hat begonnen", "20 % mehr Credits", "<@&"));
+            db.sql("UPDATE events SET end_at = now() WHERE name = 'Sturmwoche'").update();
+            round();
+            round();
+            assertThat(posts("events")).hasSize(2);
+            assertThat(posts("events").toString()).contains("Sturmwoche ist vorbei").doesNotContain("Vorbei hat");
+        } finally {
+            db.sql("DELETE FROM events WHERE name IN ('Sturmwoche', 'Vorbei')").update();
+        }
+    }
+
+    @Test
+    void globalMissionsAreAnnouncedWithTheirResult() {
+        connect();
+        setup();
+        db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
+        Client helper = settled();
+        long vehicle = vehicle(helper, home(helper));
+        ok(owner.post(ADMIN + "/deployments", Map.of("audience", "GLOBAL", "place", "POINT", "point", SCENE, "template",
+                "gl-vegetationsbrand", "count", 1, "bonus", 0, "special", "ADMIN", "activeOnly", false, "scale", 1)));
+        long mission = eventually().until(() -> db.sql("SELECT id FROM missions WHERE global AND state = 'OPEN' "
+                + "AND special IS NOT NULL").query(Long.class).optional(), java.util.Optional::isPresent).get();
+        round();
+        round();
+        assertThat(posts("großschadenslagen")).singleElement().satisfies(m ->
+                assertThat(m.toString()).contains("Großschadenslage: ", "26.000 Credits"));
+
+        db.sql("UPDATE missions SET requirements_json = :r::jsonb, work_remaining_ms = 500, reinforcement_json = NULL WHERE id = :id")
+                .param("r", "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":1}]").param("id", mission).update();
+        travelMillis = 100;
+        ok(helper.alarm(mission, vehicle));
+        eventually().until(() -> missionState(mission).equals("DONE"));
+        round();
+        round();
+        assertThat(posts("großschadenslagen")).hasSize(2);
+        assertThat(posts("großschadenslagen").toString()).contains("Geschafft", "1 Spieler mit 1 ");
+    }
+
+    private Response book(Client client, String text, int days, long price) {
+        return client.post("/api/v1/alliance/ads", Map.of("text", text, "days", days, "price", price));
+    }
+
+    @Test
+    void allianceAdsArePaidByTheTreasuryAndSentOverTheDays() {
+        Client leader = settled();
+        long alliance = found(leader);
+        Client member = settled();
+        join(leader, member);
+        ok(donate(leader, 100_000));
+        String text = "Wir suchen Verstärkung für unseren *Verbund* im Norden.";
+        assertThat(book(leader, text, 1, 10_000).status()).as("ohne Bot").isEqualTo(409);
+        connect();
+        setup();
+
+        assertThat(book(member, text, 1, 10_000).status()).as("ohne Recht").isEqualTo(403);
+        assertThat(book(leader, text, 4, 40_000).status()).as("zu lang").isEqualTo(400);
+        assertThat(book(leader, text, 1, 1).status()).as("falscher Preis").isEqualTo(409);
+        for (String bad : List.of("Kommt alle auf https://beispiel.test vorbei", "Unser Server ist discord.gg/abcdef hier",
+                "Kommt zu <@123456789012345678> und spielt", "Alles Weitere unter bit.ly/abcdef",
+                "Hallo @everyone, kommt zu uns", "Schreibt uns <mailto:wir@beispiel>")) {
+            assertThat(book(member, bad, 1, 10_000).status()).as(bad).isEqualTo(400);
+        }
+        ok(book(leader, text, 1, 10_000));
+        assertThat(treasury(alliance)).isEqualTo(90_000);
+        assertThat(book(leader, text, 1, 10_000).status()).as("läuft schon").isEqualTo(409);
+        eventually().until(() -> posts("verbandswerbung").size() == 1);
+        assertThat(posts("verbandswerbung").toString()).contains("im Norden", "2 Mitglieder");
+        round();
+        assertThat(posts("verbandswerbung")).hasSize(1);
+        assertThat(value("SELECT extract(epoch FROM next_at - created_at)::bigint / 60 FROM alliance_ads WHERE alliance_id = :id",
+                alliance, Long.class)).isEqualTo(360);
+
+        for (int i = 0; i < 5; i++) {
+            db.sql("UPDATE alliance_ads SET next_at = now() WHERE alliance_id = :id").param("id", alliance).update();
+            round();
+        }
+        assertThat(posts("verbandswerbung")).hasSize(4);
+        assertThat(leader.get("/api/v1/alliance/ads").body().at("/ads/0/state").asText()).isEqualTo("DONE");
+    }
+
+    @Test
+    void theTeamStopsAnAdAndRefundsTheRest() {
+        connect();
+        setup();
+        Client leader = settled();
+        long alliance = found(leader);
+        ok(donate(leader, 50_000));
+        ok(book(leader, "Wir suchen Verstärkung für die Nachtschicht.", 2, 20_000));
+        eventually().until(() -> posts("verbandswerbung").size() == 1);
+        long ad = value("SELECT id FROM alliance_ads WHERE alliance_id = :id", alliance, Long.class);
+
+        assertThat(leader.post(ADMIN + "/alliance-ads/" + ad + "/stop", Map.of("refund", true, "reason", "x")).status()).isEqualTo(404);
+        ok(owner.post(ADMIN + "/alliance-ads/" + ad + "/stop", Map.of("refund", true, "reason", "Unpassend")));
+
+        assertThat(treasury(alliance)).isEqualTo(30_000 + 17_500);
+        assertThat(bookedSum(alliance)).isEqualTo(treasury(alliance));
+        assertThat(delete(leader, "/api/v1/alliance/ads/" + ad).status()).isEqualTo(404);
+        // Nach dem Ende ist wieder Platz, wer selbst beendet, bekommt nichts zurück.
+        ok(book(leader, "Wir suchen Verstärkung für die Frühschicht.", 1, 10_000));
+        // Beenden und neu buchen bringt keine zusätzliche Nachricht.
+        round();
+        assertThat(posts("verbandswerbung")).hasSize(1);
+        long second = value("SELECT max(id) FROM alliance_ads WHERE alliance_id = :id", alliance, Long.class);
+        ok(delete(leader, "/api/v1/alliance/ads/" + second));
+        assertThat(treasury(alliance)).isEqualTo(37_500);
     }
 
     private List<ObjectNode> posts(String channel) {
@@ -833,7 +957,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(13);
+        assertThat(options.get("roleNames")).hasSize(15);
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
         assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);

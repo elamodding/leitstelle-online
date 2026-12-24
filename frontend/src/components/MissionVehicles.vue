@@ -16,7 +16,7 @@ const emit = defineEmits<{ recall: [vehicles: Vehicle[]] }>()
 const game = useGame()
 
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? '–'
-const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.memberName(v.userId))
+const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.missions.get(props.missionId)?.helpers[v.userId] ?? game.memberName(v.userId))
 const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer Einsatz'
 /** Woher ein weiteralarmiertes Fahrzeug kommt: der Einsatz vor diesem in seiner Reihe. */
 const before = (v: Vehicle) => keyword([v.missionId, ...v.nextMissionIds][v.nextMissionIds.indexOf(props.missionId)])

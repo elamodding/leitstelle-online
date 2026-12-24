@@ -16,6 +16,9 @@ import java.util.Map;
  * @param ownerId         Besitzer, bei Großlagen wer sie gestartet hat
  * @param allianceId      Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
  * @param major           Großlage des Verbunds
+ * @param global          Großlage für alle Spieler, {@code ownerId} ist dann 0 und {@code ownerName} leer
+ * @param expiresAt       festes Ende einer globalen Lage, sonst {@code null}
+ * @param helpers         Namen der Beteiligten einer globalen Lage nach ihrer Nummer, sonst leer
  * @param special         vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
  * @param workSpeed       Tempo der laufenden Abarbeitung. Mehr Pumpenleistung als nötig macht das Abpumpen schneller
  * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
@@ -33,8 +36,16 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<List<Long>> helpfulTypes, List<List<Long>> helpfulEquipment,
                           List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
-                          boolean major, String special, List<Long> vehicleIds, List<Queued> queued, CallView call,
+                          boolean major, boolean global, Instant expiresAt, Map<Long, String> helpers, String special, List<Long> vehicleIds, List<Queued> queued, CallView call,
                           Map<EmergencyCalls.Field, String> protocol) {
+
+    /** Eine globale Lage gehört allen. Wer vom Team sie gestartet hat, geht die Spieler nichts an. */
+    MissionView anonymous() {
+        return new MissionView(id, version, org, keyword, previousKeyword, description, address, lat, lon, credits,
+                durationSeconds, workRemainingMs, workEndsAt, workSpeed, createdAt, vehiclesEnroute, vehiclesOnSite,
+                personnelOnSite, requirements, withEnroute, helpfulTypes, helpfulEquipment, persons, reports, 0, "",
+                allianceId, major, global, expiresAt, helpers, special, vehicleIds, queued, call, protocol);
+    }
 
     public record Queued(long id, long userId, long typeId, String callsign) {
     }

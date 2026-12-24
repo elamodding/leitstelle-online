@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import de.leitstellelive.content.Catalog.VehicleType;
 import java.util.Objects;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -96,18 +97,32 @@ class PersonCare {
                 && (!prisoners.certain() || roles.contains(prisoners.roleOr(PRISONER_ROLE)) && ability.cells());
     }
 
+    /** Fahrzeuge, ohne die sich Patienten dieser Vorlage womöglich nicht versorgen lassen, als Anforderungen. */
+    static JsonNode careNeeds(MissionTemplate template) {
+        ArrayNode needs = JsonNodeFactory.instance.arrayNode();
+        PersonGroup patients = template.patients();
+        if (patients.max() > 0) {
+            needs.addObject().put("type", "vehicle").put("role", patients.roleOr(PATIENT_ROLE)).put("count", 1);
+            if (patients.doctorProbability() > 0) {
+                needs.addObject().put("type", "vehicle").put("role", DOCTOR).put("count", 1);
+            }
+        }
+        return needs;
+    }
+
     /**
      * Würfelt Personen aus. Verlangt wird nur, was der Spieler leisten kann: ohne RTW keine Patienten, ohne NEF
      * keine Notarztpflicht, ohne Krankenhaus kein Transport und ohne Zellen keine Gefangenen. Bei Großlagen zählen
-     * statt des Fuhrparks eines Spielers nur die Verbundsgebäude.
+     * statt des Fuhrparks eines Spielers nur die Verbundsgebäude. Bei globalen Lagen hat nicht jeder Helfer ein
+     * Krankenhaus oder Zellen, deshalb werden Patienten vor Ort versorgt und Gefangene gibt es keine.
      *
-     * @param majorAlliance Verbund einer Großlage, sonst {@code null}
+     * @param major Großlage, sonst {@code null}
      */
-    void create(long userId, Long majorAlliance, long missionId, MissionTemplate template) {
-        Set<String> roles = majorAlliance == null ? fleetRoles(userId) : catalog.roles().stream()
+    void create(long userId, MajorScope major, long missionId, MissionTemplate template) {
+        Set<String> roles = major == null ? fleetRoles(userId) : catalog.roles().stream()
                 .map(Catalog.VehicleRole::key).collect(Collectors.toSet());
-        List<Building> places = majorAlliance == null ? buildings.usableBy(userId)
-                : buildings.ofAlliance(majorAlliance);
+        List<Building> places = major == null ? buildings.usableBy(userId)
+                : major.global() ? List.of() : buildings.ofAlliance(major.allianceId());
         List<Person> existing = persons.ofMission(missionId);
         PersonGroup patients = template.patients();
         String role = patients.roleOr(PATIENT_ROLE);

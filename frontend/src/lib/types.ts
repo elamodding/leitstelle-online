@@ -516,8 +516,14 @@ export interface Mission {
   ownerName: string
   /** Gesetzt, wenn der Einsatz für den Verbund freigegeben ist. */
   allianceId?: number
-  /** Großlage, sie gehört dem ganzen Verbund. */
+  /** Großlage, sie gehört dem ganzen Verbund oder allen Spielern. */
   major: boolean
+  /** Großlage für alle Spieler, unabhängig vom Verbund. */
+  global: boolean
+  /** Spätestens dann endet eine globale Großlage. */
+  expiresAt?: string
+  /** Namen der Beteiligten einer globalen Großlage nach Nummer des Spielers. */
+  helpers: Record<string, string>
   /** Vom Team erzeugt. */
   special?: 'ADMIN' | 'EVENT' | 'TEST'
   /** Notruf, solange die Lage nicht vor Ort bestätigt ist. */
@@ -694,6 +700,8 @@ export interface Limits {
   doctorCost: number
   /** Bodenfahrzeuge lassen sich höchstens so weit alarmieren (Luftlinie), Luftfahrzeuge unbegrenzt. */
   maxRoadKm: number
+  /** Dasselbe für globale Großlagen, 0 = unbegrenzt. */
+  globalMaxRoadKm: number
   /** So lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf. */
   containerSeconds: number
   /** Neue Leute je Tag und Stärke im Mittel. */
@@ -754,7 +762,35 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'tickets' | 'emergencyCalls' | 'aiRating'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'aiRating'
+
+/** Werbung des Verbunds auf dem Discord-Server. */
+export interface AllianceAd {
+  id: number
+  allianceId: number
+  alliance: string
+  tag: string
+  members: number
+  author?: string
+  text: string
+  days: number
+  price: number
+  /** Gebuchte Nachrichten. */
+  total: number
+  sent: number
+  nextAt: string
+  state: 'RUNNING' | 'DONE' | 'STOPPED'
+  createdAt: string
+}
+
+export interface AdOffer {
+  /** Der Bot läuft und der Kanal für Werbung steht. */
+  available: boolean
+  pricePerDay: number
+  perDay: number
+  maxDays: number
+  ads: AllianceAd[]
+}
 
 export type EventTheme = 'NONE' | 'WINTER' | 'NEW_YEAR' | 'CARNIVAL' | 'EASTER' | 'SUMMER' | 'AUTUMN' | 'HALLOWEEN' | 'STORM'
 
@@ -875,7 +911,7 @@ export type LiveEvent =
   | { type: 'construction.finished'; at: string; data: { buildingId: number; building: string; work?: string } }
   | { type: 'campaign.finished'; at: string; data: { buildingId: number; building: string; joined: number; noSpace: boolean } }
   | { type: 'mission.created' | 'mission.updated' | 'mission.shared'; at: string; data: Mission }
-  | { type: 'mission.finished'; at: string; data: { id: number; success: boolean; credits: number } }
+  | { type: 'mission.finished'; at: string; data: { id: number; success: boolean; credits: number; rewarded?: number[] } }
   | { type: 'mission.withdrawn'; at: string; data: { id: number } }
   | { type: 'alliance.updated'; at: string; data: Alliance }
   | { type: 'alliance.treasury'; at: string; data: { version: number; treasury: number } }

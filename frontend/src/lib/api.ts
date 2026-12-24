@@ -1,4 +1,5 @@
 import type {
+  AdOffer,
   AaoPreset,
   Alliance,
   AllianceSummary,
@@ -225,6 +226,10 @@ export const api = {
   donate: (amount: number) => request<Alliance>('POST', '/api/v1/alliance/donations', { amount }),
   treasuryEntries: (before?: number) =>
     request<TreasuryEntry[]>('GET', `/api/v1/alliance/transactions${before ? `?before=${before}` : ''}`),
+  allianceAds: () => request<AdOffer>('GET', '/api/v1/alliance/ads'),
+  /** `price`: der angezeigte Preis, hat er sich geändert, lehnt der Server ab. */
+  bookAd: (text: string, days: number, price: number) => request<AdOffer>('POST', '/api/v1/alliance/ads', { text, days, price }),
+  stopAd: (id: number) => request<AdOffer>('DELETE', `/api/v1/alliance/ads/${id}`),
   buildForAlliance: (type: string, name: string, lat: number, lon: number) =>
     request<Building>('POST', '/api/v1/alliance/buildings', { type, name, lat, lon }),
   extendAllianceBuilding: (id: number, key: string) =>

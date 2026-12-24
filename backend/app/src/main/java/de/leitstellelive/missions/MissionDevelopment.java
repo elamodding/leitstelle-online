@@ -113,6 +113,7 @@ public class MissionDevelopment {
             return;
         }
         MissionTemplate target = catalog.missionTemplate(mission.escalatesTo())
+                .map(t -> GlobalMissions.scaled(t, mission.scale()))
                 .filter(t -> isUnlocked(mission, t)
                         && canFulfil(mission, json.read(t.requirementsJson(), JsonNode.class))).orElse(null);
         if (target == null || mission.workEndsAt() != null || MissionService.isWorkDone(mission)) {
@@ -128,9 +129,10 @@ public class MissionDevelopment {
         missions.find(missionId).filter(m -> !m.major()).ifPresent(m -> memberships.hold(m.userId()));
         Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN)
                 .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
+        int scale = mission.scale();
         MissionTemplate target = Stream.concat(catalog.missionTemplates().stream(), catalog.majorTemplates().stream())
                 .filter(t -> t.key().equals(key)).findFirst()
-                .orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht."));
+                .map(t -> GlobalMissions.scaled(t, scale)).orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht."));
         Instant now = Sql.now();
         if (mission.workEndsAt() != null) {
             missions.pauseWork(missionId, mission.remainingAt(now));
@@ -150,7 +152,7 @@ public class MissionDevelopment {
         long remaining = Math.round(1000 * target.durationSeconds() * open);
         missions.escalate(missionId, target, service.reward(target.credits()), remaining,
                 next, rollReinforcement(target));
-        care.create(mission.userId(), mission.major() ? mission.allianceId() : null, missionId, target);
+        care.create(mission.userId(), MajorScope.of(mission), missionId, target);
         // Der Zeitpunkt einer alten Nachforderung gilt nicht für die neue Lage.
         jobs.cancelUnique(REINFORCE_JOB, missionId);
         scheduleEscalation(jobs, missionId, next, now);
@@ -175,6 +177,11 @@ public class MissionDevelopment {
             return now.plusSeconds(RETRY_SECONDS);
         }
         if (!mission.workEndsAt().isAfter(now)) {
+            return null;
+        }
+        if (mission.expiresAt() != null && !mission.expiresAt().isAfter(now)) {
+            // Nach dem Ende der Frist hielte jede Pause die Lage endgültig an.
+            missions.cancelReinforcement(missionId);
             return null;
         }
         Reinforcement extra = mission.reinforcement();
@@ -228,8 +235,11 @@ public class MissionDevelopment {
         return vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
     }
 
-    /** Bei Großlagen zählen die Fahrzeuge aller Mitglieder, sonst nur die des Besitzers. */
+    /** Bei Großlagen zählen die Fahrzeuge aller Mitglieder, bei globalen die aller aktiven Spieler, sonst nur die des Besitzers. */
     private List<Vehicle> fleet(Mission mission) {
+        if (mission.global()) {
+            return vehicles.ofActive(Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes")));
+        }
         return mission.major() ? vehicles.ofAlliance(mission.allianceId()) : vehicles.ofUser(mission.userId());
     }
 
@@ -239,6 +249,9 @@ public class MissionDevelopment {
     }
 
     private boolean isUnlocked(Mission mission, MissionTemplate template) {
+        if (mission.global()) {
+            return true;
+        }
         List<StationProfile> usable = buildings.usableBy(mission.userId()).stream()
                 .map(b -> StationProfile.of(b, catalog)).toList();
         return StationProfile.isUnlocked(template.unlock(), usable, (int) fleet(mission).stream()

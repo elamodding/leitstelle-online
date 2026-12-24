@@ -42,16 +42,18 @@ public class AllianceAdminService {
     private final AllianceService alliances;
     private final Memberships memberships;
     private final TreasuryService treasury;
+    private final AllianceAds ads;
     private final BuildingService buildings;
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
 
-    AllianceAdminService(JdbcClient db, AllianceService alliances, Memberships memberships, TreasuryService treasury,
+    AllianceAdminService(JdbcClient db, AllianceService alliances, Memberships memberships, TreasuryService treasury, AllianceAds ads,
                          BuildingService buildings, GameSettings settings, ApplicationEventPublisher events) {
         this.db = db;
         this.alliances = alliances;
         this.memberships = memberships;
         this.treasury = treasury;
+        this.ads = ads;
         this.buildings = buildings;
         this.settings = settings;
         this.events = events;
@@ -216,7 +218,7 @@ public class AllianceAdminService {
         String name = db.sql("SELECT name FROM alliances WHERE id = :id").param("id", source).query(String.class)
                 .single();
         // Erst auflösen, denn dabei folgen die Einsatzsperren. Die Kassen kommen wie überall zuletzt.
-        long amount = alliances.dissolveLocked(source);
+        long amount = ads.close(source) + alliances.dissolveLocked(source);
         moving.forEach(userId -> alliances.addMember(target, userId, Rank.MEMBER));
         if (amount > 0) {
             treasury.bookByTeam(target, amount, "Zusammenlegung mit " + name);

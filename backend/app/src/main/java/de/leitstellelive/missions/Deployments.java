@@ -32,14 +32,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Vom Team erzeugte Einsätze: für einen Spieler, einen Verbund, eine Region oder alle, sofort oder geplant. Ein Job
+ * Vom Team erzeugte Einsätze: für einen Spieler, einen Verbund, eine Region, alle je für sich oder alle gemeinsam, sofort oder geplant. Ein Job
  * bestimmt zum Startzeitpunkt die Empfänger, je Einsatz folgt ein eigener Job. So übersteht auch eine große Lage
  * einen Neustart.
  */
 @Service
 public class Deployments {
 
-    public enum Audience { PLAYER, ALLIANCE, REGION, ALL }
+    public enum Audience { PLAYER, ALLIANCE, REGION, ALL, GLOBAL }
 
     /** Ort: ein Punkt, zufällig in einem Vieleck oder nahe einer Wache des Empfängers. */
     public enum Place { POINT, AREA, STATION }
@@ -56,10 +56,11 @@ public class Deployments {
      * @param notice     Text des Banners mit Ton, leer für keinen
      * @param asCall     als Notruf, den der Empfänger erst abfragen muss. Nur mit einer Vorlage, die ein Meldebild hat
      * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
+     * @param scale      Umfang einer globalen Großschadenslage (nur GLOBAL), 0 = passend zu den aktiven Spielern
      */
     public record Request(Audience audience, Long audienceId, List<LatLon> region, Place place, LatLon point,
                           List<LatLon> area, String template, JsonNode custom, int count, long bonus, String special,
-                          String notice, boolean asCall, boolean activeOnly, Instant at) {
+                          String notice, boolean asCall, boolean activeOnly, int scale, Instant at) {
     }
 
     /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
@@ -73,6 +74,8 @@ public class Deployments {
     private static final String START_JOB = "deployment.start";
     private static final String ITEM_JOB = "deployment.item";
     private static final int MAX_ITEMS = 2000;
+    /** Hinweis zu einer globalen Lage: alle, die gerade im Spiel sind. */
+    private static final String PRESENT = "SELECT id FROM users WHERE last_seen >= :since ORDER BY id";
     private static final int AREA_ATTEMPTS = 25;
 
     private final JdbcClient db;
@@ -81,6 +84,7 @@ public class Deployments {
     private final MissionService service;
     private final MissionGenerator generator;
     private final MissionRepository missions;
+    private final GlobalMissions globals;
     private final Memberships memberships;
     private final BuildingService buildings;
     private final LocationFinder locations;
@@ -90,7 +94,7 @@ public class Deployments {
     private final TransactionTemplate tx;
 
     Deployments(JdbcClient db, Json json, Catalog catalog, MissionService service, MissionGenerator generator,
-                MissionRepository missions, Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
+                MissionRepository missions, GlobalMissions globals, Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
                 JobService jobs, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
@@ -98,6 +102,7 @@ public class Deployments {
         this.service = service;
         this.generator = generator;
         this.missions = missions;
+        this.globals = globals;
         this.memberships = memberships;
         this.buildings = buildings;
         this.locations = locations;
@@ -116,11 +121,12 @@ public class Deployments {
             throw ApiException.conflict("Die Notrufabfrage ist abgeschaltet.");
         }
         template(r);
-        if (r.asCall && r.audience == Audience.ALLIANCE) {
-            throw ApiException.badRequest("Ein Verbundseinsatz kann nicht als Notruf eingehen.");
+        boolean major = r.audience == Audience.ALLIANCE || r.audience == Audience.GLOBAL;
+        if (r.asCall && major) {
+            throw ApiException.badRequest("Eine Großlage kann nicht als Notruf eingehen.");
         }
-        if (r.audience == Audience.ALLIANCE && r.place == Place.STATION) {
-            throw ApiException.badRequest("Ein Verbundseinsatz braucht einen Ort oder ein Gebiet auf der Karte.");
+        if (major && r.place == Place.STATION) {
+            throw ApiException.badRequest("Eine Großlage braucht einen Ort oder ein Gebiet auf der Karte.");
         }
         if (r.place == Place.POINT && (r.point == null || locations.at(r.point).isEmpty())) {
             throw ApiException.badRequest("Hier gibt es keine befahrbare Straße in der Nähe. "
@@ -128,6 +134,15 @@ public class Deployments {
         }
         if (r.place == Place.AREA && !isPolygon(r.area) || r.audience == Audience.REGION && !isPolygon(r.region)) {
             throw ApiException.badRequest("Ein Gebiet braucht mindestens drei Punkte.");
+        }
+        if (r.audience == Audience.GLOBAL) {
+            if (r.count != 1) {
+                throw ApiException.badRequest("Globale Großschadenslagen gehen nur einzeln.");
+            }
+            if (r.at == null) {
+                globals.requireFree();
+            }
+            return;
         }
         int recipients = recipients(r).size();
         if (recipients == 0) {
@@ -217,6 +232,8 @@ public class Deployments {
                     Map.of("region", geoJson(r.region), "since", activeSince()));
             case ALL -> ids("SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM vehicles v WHERE v.user_id = u.id)"
                     + stationFilter(r) + activeFilter(r) + " ORDER BY u.id", Map.of("since", activeSince()));
+            // Ein einziger Einsatz ohne eigenen Empfänger
+            case GLOBAL -> List.of(0L);
         };
     }
 
@@ -275,16 +292,18 @@ public class Deployments {
             }
             Instant now = Sql.now();
             boolean alliance = r.audience == Audience.ALLIANCE;
+            boolean global = r.audience == Audience.GLOBAL;
             for (long recipient : recipients) {
                 for (int i = 0; i < r.count; i++) {
                     long item = db.sql("INSERT INTO deployment_items (deployment_id, user_id, alliance_id) "
                                     + "VALUES (:deployment, :user, :alliance) RETURNING id")
-                            .param("deployment", id).param("user", alliance ? null : recipient, Types.BIGINT)
+                            .param("deployment", id).param("user", alliance || global ? null : recipient, Types.BIGINT)
                             .param("alliance", alliance ? recipient : null, Types.BIGINT).query(Long.class).single();
                     jobs.schedule(ITEM_JOB, item, now);
                 }
             }
-            if (r.notice != null && !r.notice.isBlank()) {
+            // Bei einer globalen Lage steht erst nach dem Anlegen fest, dass sie wirklich beginnt.
+            if (!global && r.notice != null && !r.notice.isBlank()) {
                 (alliance ? recipients.stream().flatMap(a -> memberships.memberIds(a).stream())
                         : recipients.stream()).forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
             }
@@ -313,8 +332,18 @@ public class Deployments {
             fail(item, "Es wurde kein passender Ort gefunden.");
             return;
         }
-        List<MissionTemplate> options = r.asCall && item.allianceId == null && generator.takesCalls(item.userId)
+        boolean global = r.audience == Audience.GLOBAL;
+        List<MissionTemplate> options = r.asCall && item.allianceId == null && !global && generator.takesCalls(item.userId)
                 ? callOptions(template, item.userId) : List.of();
+        try {
+            create(item, r, template, location, options);
+        } catch (ApiException e) {
+            // Etwa wenn inzwischen eine andere globale Lage begonnen hat.
+            fail(item, e.getMessage());
+        }
+    }
+
+    private void create(Item item, Request r, MissionTemplate template, Location location, List<MissionTemplate> options) {
         tx.executeWithoutResult(status -> {
             // Sperrt den Eintrag, damit ein doppelt ausgeführter Job keinen zweiten Einsatz erzeugt.
             if (db.sql("UPDATE deployment_items SET state = 'DONE' WHERE id = :id AND state = 'PENDING'")
@@ -322,7 +351,18 @@ public class Deployments {
                 return;
             }
             long missionId;
-            if (item.allianceId == null) {
+            if (r.audience == Audience.GLOBAL) {
+                Long starter = db.sql("SELECT created_by FROM deployments WHERE id = :id").param("id", item.deploymentId)
+                        .query(Long.class).optional().orElse(null);
+                if (starter == null) {
+                    throw ApiException.conflict("Das Konto, das die Lage geplant hat, gibt es nicht mehr.");
+                }
+                missionId = globals.create(starter, r.scale == 0 ? globals.suggestedScale() : r.scale, template, location);
+                if (r.notice != null && !r.notice.isBlank()) {
+                    ids(PRESENT, Map.of("since", activeSince()))
+                            .forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
+                }
+            } else if (item.allianceId == null) {
                 missionId = service.create(item.userId, template, location.position(), location.address(),
                         options);
             } else {

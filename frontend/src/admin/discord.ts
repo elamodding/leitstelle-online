@@ -27,5 +27,6 @@ export const ROLE_GROUPS = [
   { label: 'Interessen und Benachrichtigungen', roles: [
     { key: 'sep:picks', label: 'Überschrift der Rollen zur Wahl' }, { key: 'sep:pings', label: 'Überschrift der Benachrichtigungen' },
     { key: 'ping:news', label: 'Neuigkeiten' }, { key: 'ping:updates', label: 'Updates' },
+    { key: 'ping:events', label: 'Events' }, { key: 'ping:globals', label: 'Großschadenslagen' },
   ] },
 ]

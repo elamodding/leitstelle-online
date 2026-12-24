@@ -113,7 +113,11 @@ public class MissionControl {
         Mission mission = lock(missionId);
         boolean patients = add.kind() == Kind.PATIENT;
         boolean transport = !patients || add.needsTransport();
-        var places = mission.major() ? buildings.ofAlliance(mission.allianceId())
+        if (mission.global() && transport) {
+            throw ApiException.badRequest(patients ? "In einer globalen Großschadenslage werden Patienten vor Ort versorgt. Wähle sie ohne Transport."
+                    : "In einer globalen Großschadenslage gibt es keine Gefangenen.");
+        }
+        var places = mission.global() ? List.<BuildingService.Building>of() : mission.major() ? buildings.ofAlliance(mission.allianceId())
                 : buildings.usableBy(mission.userId());
         if (transport && places.stream().noneMatch(b -> (patients ? b.beds() : b.cells()) > 0)) {
             throw ApiException.conflict(patients ? "Der Empfänger hat kein Krankenhaus für den Transport."
@@ -164,7 +168,7 @@ public class MissionControl {
             service.release(missionId, Sql.now(), v -> true);
         }
         missions.delete(missionId);
-        events.publishEvent(new MissionDeleted(viewers, missionId));
+        events.publishEvent(new MissionDeleted(mission.global() ? null : viewers, missionId));
     }
 
     /** Lässt ein Fahrzeug über die Straße einrücken. Eine Person an Bord wird dabei übergeben. */

@@ -102,6 +102,7 @@ class HardResetTest extends AdminFixtures {
     void everythingLeavesAFreshGame() throws IOException {
         Client player = alliance(1).get(0);
         player.alarm(mission(player, 600, 100), vehicle(player, station(player)));
+        db.sql("INSERT INTO global_missions_state (last_started) VALUES (now()) ON CONFLICT DO NOTHING").update();
         hardReset.reset(HardReset.parse(HardReset.choices().stream().map(HardReset.Choice::key).toList()));
         List<String> kept = List.of("places", "addresses", "streets", "terrain", "role_permissions", "flyway_schema_history",
                 "spatial_ref_sys", "jobs", "admin_audit_log", "ai_settings");

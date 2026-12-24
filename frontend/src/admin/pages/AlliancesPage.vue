@@ -4,6 +4,7 @@ import { formatDate, formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
 import { useAdmin } from '../store'
 import type { AllianceRow } from '../types'
+import AdList from './alliances/AdList.vue'
 import AllianceDetail from './alliances/AllianceDetail.vue'
 import CreateAlliance from './alliances/CreateAlliance.vue'
 
@@ -71,6 +72,7 @@ watch(() => admin.id, (id) => id === undefined && load())
       <span class="muted">Seite {{ page + 1 }}</span>
       <button type="button" class="btn" :disabled="(rows?.length ?? 0) < PAGE_SIZE" @click="load(page + 1)">Nächste Seite</button>
     </div>
+    <AdList />
     <CreateAlliance v-if="creating" @close="creating = false" />
   </section>
 </template>

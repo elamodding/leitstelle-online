@@ -1,5 +1,6 @@
 package de.leitstellelive.system;
 
+import java.util.Set;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService.MemberBuilding;
 import de.leitstellelive.buildings.BuildingService;
@@ -37,7 +38,9 @@ public class AllianceMap {
     }
 
     public View of(long userId) {
-        List<Vehicle> shared = vehicles.ofComrades(userId);
+        Set<Long> globals = vehicles.openGlobals();
+        List<Vehicle> shared = vehicles.ofComrades(userId).stream()
+                .map(v -> globals.contains(v.missionId()) ? forEveryone(v) : v).toList();
         if (!active()) {
             return new View(List.of(), shared);
         }
@@ -48,7 +51,16 @@ public class AllianceMap {
 
     /** Von der Ausrüstung sind nur Anhänger auf der Karte zu sehen. */
     public Vehicle onMap(Vehicle vehicle) {
-        return vehicle.forMembers(type -> catalog.equipmentType(type).kind() == EquipmentKind.TRAILER);
+        return vehicle.forMembers(this::isTrailer);
+    }
+
+    /** Fahrzeug an einer globalen Lage, wie es alle Spieler sehen. */
+    public Vehicle forEveryone(Vehicle vehicle) {
+        return vehicle.forEveryone(this::isTrailer);
+    }
+
+    private boolean isTrailer(long type) {
+        return catalog.equipmentType(type).kind() == EquipmentKind.TRAILER;
     }
 
     /** Die anderen Mitglieder, die Gebäude und Fahrzeuge dieses Spielers sehen. Leer, wenn die Funktion aus ist. */

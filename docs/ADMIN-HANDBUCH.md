@@ -160,6 +160,21 @@ Fehlschläge. Geplante Aufträge lassen sich absagen, gestartete nicht.
 - Alle Mitglieder können Fahrzeuge schicken, die Vergütung wird nach helfenden Fahrzeugen geteilt
 - Höchstzahl, Wartezeit und Mindestmitgliederzahl für Großlagen der Spieler gelten hier nicht
 
+### Globale Großschadenslage
+
+Ein einziger Einsatz, den alle Spieler gemeinsam abarbeiten, unabhängig vom Verbund.
+
+- Empfänger „Alle gemeinsam (globale Großschadenslage)“, Vorlage und Ort (Punkt oder Gebiet) wählen
+- Umfang: Anforderungen, Patienten (höchstens 100) und Credits der Vorlage mal diesem Wert. Mit 0 richtet er sich nach den gerade aktiven Spielern
+- Vergütung: geteilt nach helfenden Fahrzeugen. Patienten werden vor Ort versorgt, Transporte und Gefangene gibt es nicht
+- Die Lage endet spätestens nach 8 Stunden. Wird gerade gearbeitet, wartet sie das Ende der Arbeit ab. Ist die Arbeit
+  getan und nur noch jemand zu versorgen, gibt es trotzdem die volle Vergütung
+- Beenden oder ändern wie jeden anderen Einsatz im Live-Leitstand
+
+Ohne Zutun des Teams startet eine Lage von selbst, wenn die letzte mindestens 24 Stunden her ist und drei Spieler mit Fahrzeugen aktiv
+sind. Hat das Team für die nächsten 8 Stunden selbst eine geplant, wartet die Automatik. Sie liegt nahe der Wache eines aktiven Spielers und verlangt nur, was die aktiven Spieler zusammen haben. Alle Werte und der
+Schalter dafür stehen unter Einstellungen, „Globale Großschadenslagen“, ganz abschalten lässt es sich unter „Funktionen“.
+
 ### Laufende Einsätze steuern
 
 Einsatz in der Liste oder auf der Karte öffnen:
@@ -239,8 +254,10 @@ Verbundsakte:
 - Kasse: gutschreiben, abziehen oder Stand setzen mit Begründung, Abgabe 0 bis 50 %
 - Verbundsgebäude: anlegen und ändern wie bei Spielern
 - Zusammenlegen: Mitglieder, Kasse und Gebäude eines zweiten Verbunds gehen über, dieser wird aufgelöst,
-  seine Großlagen enden. Die Höchstzahl der Mitglieder gilt
-- Auflösen: endgültig, Bestätigung durch Eingabe des Kürzels
+  seine Großlagen enden, noch nicht gesendete Werbung wird erstattet. Die Höchstzahl der Mitglieder gilt
+- Auflösen: endgültig, Bestätigung durch Eingabe des Kürzels, eine laufende Werbung endet
+- Werbung auf Discord: Liste unter den Verbünden. „Beenden“ verlangt eine Begründung und bucht auf Wunsch den Anteil für noch nicht
+  gesendete Nachrichten in die Kasse zurück
 
 ## Massenaktionen
 
@@ -598,6 +615,8 @@ der Bot nie.
 | Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
+| Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |
+| Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt |
 | Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
 
 | Befehl | Für wen |

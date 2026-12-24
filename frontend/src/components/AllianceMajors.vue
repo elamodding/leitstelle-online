@@ -7,7 +7,7 @@ import OrgIcon from './OrgIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const running = computed(() => [...game.missions.values()].filter((m) => m.major))
+const running = computed(() => [...game.missions.values()].filter((m) => m.major && !m.global))
 /** Sekunden bis zur nächsten erlaubten Großlage. */
 const wait = computed(() => {
   const at = game.alliance?.majorAvailableAt

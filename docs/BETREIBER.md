@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.23.0
+
+### Für Betreiber
+
+- **Discord, einmalig:** im Reiter „Discord“ „Nur ergänzen“ wählen. Der Bot legt dann „events“, „großschadenslagen“, „verbandswerbung“ und
+  zwei Rollen für Benachrichtigungen an. Bis dahin erscheinen Events und Großschadenslagen bei den Ankündigungen, Werbung ist noch nicht buchbar
+- Globale Großschadenslagen: im Live-Leitstand starten, Empfänger „Alle gemeinsam“. Dazu startet höchstens alle 24 Stunden von selbst
+  eine, wenn mindestens drei Spieler aktiv sind. Abschaltbar unter Einstellungen, „Globale Großschadenslagen“
+- Verbandswerbung kostet 10.000 Credits je Tag aus der Verbundskasse, viermal täglich, höchstens drei Tage. Alles einstellbar unter
+  „Verbünde“. Laufende Werbung beendet das Team auf der Seite „Verbünde“
+- Die Datenbankmigration V35 läuft automatisch
+
 ## 0.22.0
 
 ### Für Betreiber

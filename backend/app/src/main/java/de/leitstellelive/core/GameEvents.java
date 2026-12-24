@@ -98,9 +98,10 @@ public final class GameEvents {
      * Einsatz beendet. {@code success=false} bedeutet: ohne Bearbeitung abgelaufen oder abgebrochen.
      *
      * @param allianceId Verbund bei freigegebenen Einsätzen und Großlagen, sonst {@code null}
+     * @param global     Großlage für alle Spieler
      * @param credits    Anteil je beteiligtem Spieler, vor Abzug der Verbundsabgabe
      */
-    public record MissionFinished(long userId, Long allianceId, long missionId, boolean success,
+    public record MissionFinished(long userId, Long allianceId, boolean global, long missionId, boolean success,
                                   Map<Long, Long> credits) {
     }
 
@@ -165,7 +166,11 @@ public final class GameEvents {
     public record TicketChanged(long userId, long ticketId) {
     }
 
-    /** Der Einsatz wurde vom Team gelöscht. */
+    /**
+     * Der Einsatz wurde vom Team gelöscht.
+     *
+     * @param userIds wer ihn gesehen hat, {@code null} für alle Spieler
+     */
     public record MissionDeleted(Set<Long> userIds, long missionId) {
     }
 }
