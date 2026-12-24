@@ -164,7 +164,10 @@ class RouteEngineTest {
         try (var in = new GZIPInputStream(Files.newInputStream(target))) {
             String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             assertThat(text).contains("P\ttown\tMusterstadt\t95444\t12000\t50.0\t11.01")
-                    .contains("A\tTeststraße\t7a\t95444\tMusterstadt\t50.005\t11.0049");
+                    .contains("A\tTeststraße\t7a\t95444\tMusterstadt\t50.005\t11.0049")
+                    .contains("H\tTeststraße\t7a\t95444\tMusterstadt\t50.005\t11.0049")
+                    // Hausnummern hängen meist am Umriss des Gebäudes.
+                    .contains("H\tTeststraße\t9\t95444\t\t50.0\t11.0\n");
         }
     }
 

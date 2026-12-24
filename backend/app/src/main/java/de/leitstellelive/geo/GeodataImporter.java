@@ -32,7 +32,7 @@ class GeodataImporter implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
         if (args.containsOption("import-geodata")) {
             Path file = Path.of(args.getOptionValues("file").get(0));
-            System.out.println(importFile(file) + " Orte, Adressen und Geländepunkte importiert.");
+            System.out.println(importFile(file) + " Orte, Straßen, Einsatzorte und Geländepunkte importiert.");
         }
     }
 
@@ -57,7 +57,7 @@ class GeodataImporter implements ApplicationRunner {
                 }
             }
             // Kein TRUNCATE: Das würde Ortssuche, Bauen und neue Einsätze bis zum Ende des Imports sperren.
-            for (String table : List.of("places", "addresses", "terrain")) {
+            for (String table : List.of("places", "addresses", "terrain", "streets")) {
                 sql.executeUpdate("DELETE FROM " + table);
             }
             long places = sql.executeUpdate("INSERT INTO places (kind, name, postcode, population, geom) "
@@ -69,10 +69,18 @@ class GeodataImporter implements ApplicationRunner {
             long terrain = sql.executeUpdate("INSERT INTO terrain (kind, name, geom) "
                     + "SELECT a, b, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'T'");
+            // Sortiert viele Millionen Zeilen, mit mehr Speicher geht das deutlich schneller.
+            sql.execute("SET LOCAL work_mem = '256MB'");
+            long streets = sql.executeUpdate("INSERT INTO streets (key, name, postcode, city, geom, houses) "
+                    + "SELECT street_key(a), min(a), c, d, "
+                    + "ST_SetSRID(ST_MakePoint((array_agg(lon))[1], (array_agg(lat))[1]), 4326)::geography, "
+                    + "string_agg(replace(translate(b, ';,', '//'), ' ', '') || ',' || round(lat * 100000)::int || ',' "
+                    + "|| round(lon * 100000)::int, ';') "
+                    + "FROM geo_import WHERE k = 'H' AND street_key(a) <> '' GROUP BY street_key(a), c, d");
             connection.commit();
-            sql.execute("ANALYZE places, addresses, terrain");
+            sql.execute("ANALYZE places, addresses, terrain, streets");
             connection.commit();
-            return places + addresses + terrain;
+            return places + addresses + terrain + streets;
         }
     }
 }

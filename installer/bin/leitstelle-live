@@ -124,8 +124,9 @@ cmd_backup() {
   stamp=$(date +%Y-%m-%d_%H%M%S)
   target="$BACKUPS/db-$stamp.dump"
   install -d -m 700 "$BACKUPS"
+  # Das Straßenverzeichnis ist groß, ändert sich nicht und lässt sich jederzeit neu laden, deshalb bleibt es draußen.
   # Erst unter anderem Namen schreiben, damit nie ein halbes Backup als fertig gilt.
-  (umask 077; as_postgres pg_dump -Fc "$DB" > "$target.part")
+  (umask 077; as_postgres pg_dump -Fc --exclude-table-data=streets "$DB" > "$target.part")
   mv "$target.part" "$target"
   (umask 077; tar -C /etc -czf "$BACKUPS/config-$stamp.tar.gz" leitstelle-live)
   [[ ${1:-} != --prune ]] || prune_backups
@@ -169,6 +170,7 @@ cmd_restore() {
     die "Wiederherstellung fehlgeschlagen. Der bisherige Spielstand ist unverändert."
   fi
   rm -f "$list"
+  keep_streets "$fresh"
   systemctl stop leitstelle-live
   clear_sessions
   as_postgres dropdb --if-exists --force "$old"
@@ -182,6 +184,14 @@ cmd_restore() {
   as_postgres dropdb "$old"
   systemctl start leitstelle-live
   echo "Wiederherstellung abgeschlossen."
+}
+
+# Das Straßenverzeichnis der Adresssuche steht in keinem Backup und wandert deshalb aus der laufenden Datenbank mit.
+keep_streets() { # ZIEL
+  local has="SELECT to_regclass('public.streets') IS NOT NULL"
+  [[ $(as_postgres psql -qAtd "$DB" -c "$has") == t && $(as_postgres psql -qAtd "$1" -c "$has") == t ]] || return 0
+  as_postgres pg_dump --data-only -t streets "$DB" | as_postgres psql -qv ON_ERROR_STOP=1 -1 -d "$1" > /dev/null ||
+    echo "  ! Die Adresssuche ist leer, bis die Kartendaten neu geladen sind."
 }
 
 RESET_PARTS=(missions buildings alliances credits chats support players team content settings logs)

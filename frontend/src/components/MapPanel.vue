@@ -118,6 +118,10 @@ onMounted(async () => {
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
   map.on('dragstart', () => (followed.value = undefined))
   map.on('zoomend', scaleVehicles)
+  map.on('moveend', () => {
+    const { lat, lng } = map.getCenter()
+    game.mapCenter = { lat, lon: lng }
+  })
   scaleVehicles()
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container.value!)
@@ -556,10 +560,23 @@ watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMe
 watch(() => [...game.missions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
+/** Gefundene Adresse */
+let pin: L.Marker | undefined
 watch(() => game.focus, (f) => {
   if (!f) return
   followed.value = undefined
   map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom()))
+  pin?.remove()
+  pin = undefined
+  if (!f.pin) return
+  const label = document.createElement('span')
+  label.textContent = f.pin
+  pin = L.marker([f.lat, f.lon], { icon: L.divIcon({ className: 'found', html: '<span></span>', iconSize: [28, 38], iconAnchor: [14, 38] }), interactive: false, zIndexOffset: 2000 })
+    .bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -38] }).addTo(map)
+  if (game.placing) {
+    showReach(L.latLng(f.lat, f.lon))
+    spot.value = { lat: f.lat, lon: f.lon }
+  }
 })
 function showLayers() {
   for (const key of LAYER_KEYS) {
@@ -611,9 +628,9 @@ watch(visible, () => {
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
     </div></Transition>
     <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
-      <template v-if="spot">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. Tippe woanders hin, um sie zu verschieben.
+      <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
         <button class="btn btn-small btn-primary" @click="emit('place', spot)">Hier bauen</button></template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>
@@ -623,6 +640,7 @@ watch(visible, () => {
 .map { position: relative; height: 100%; min-height: 0; isolation: isolate; }
 .canvas { height: 100%; }
 .placing .canvas { cursor: crosshair; }
+.canvas :deep(.found span) { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; background: var(--brand-red); border: 3px solid #fff; border-radius: 50% 50% 50% 0; rotate: -45deg; box-shadow: 0 1px 5px #0009; }
 .control { position: absolute; z-index: 1000; }
 .fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .layers { right: 10px; top: 10px; text-align: right; }

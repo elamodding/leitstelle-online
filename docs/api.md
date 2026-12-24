@@ -454,12 +454,15 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 
 ## Orte
 
-### GET /api/v1/places?q={text}
+### GET /api/v1/places?q={text}&lat={lat}&lon={lon}
 
-Orte, deren Name mit der Eingabe beginnt (mindestens 2 Zeichen, höchstens 8 Treffer).
+Orte, Straßen und Adressen (mindestens 2 Zeichen, höchstens 8 Treffer): „Bremen“, „Hauptstr.“, „Goethestraße 5a, 95444
+Bayreuth“ oder „Am Markt Celle“. `lat` und `lon` sind freiwillig, gleichnamige Straßen in der Nähe kommen dann zuerst.
+`kind` ist die Art des Orts, `street` oder `address`. Hat eine Straße die gesuchte Hausnummer nicht, kommt sie als
+`street`. `city` steht nur bei Straßen und Adressen.
 
 ```json
-[ { "name": "Bremen", "kind": "city", "postcode": "", "lat": 53.08, "lon": 8.80 } ]
+[ { "name": "Bremen", "kind": "city", "postcode": "", "city": null, "lat": 53.08, "lon": 8.80 } ]
 ```
 
 ## Gebäude und Fahrzeuge

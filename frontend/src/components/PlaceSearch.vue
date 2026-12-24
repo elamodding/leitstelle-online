@@ -20,7 +20,7 @@ watch(query, (text) => {
     return
   }
   timer = setTimeout(async () => {
-    const result = await api.places(text).catch(() => [])
+    const result = await api.places(text, game.mapCenter).catch(() => [])
     if (query.value !== text) return
     places.value = result
     searched.value = text
@@ -30,7 +30,9 @@ watch(query, (text) => {
 
 function select(place?: Place) {
   if (!place) return
-  game.focusOn(place.lat, place.lon, 13)
+  if (place.kind === 'address') game.focusOn(place.lat, place.lon, 18, place.name)
+  else if (place.kind === 'street') game.focusOn(place.lat, place.lon, 16, place.name)
+  else game.focusOn(place.lat, place.lon, 13)
   open.value = false
 }
 
@@ -42,7 +44,7 @@ function move(step: number) {
 <template>
   <div class="search" @focusout="open = false">
     <input
-      v-model="query" class="input" type="search" placeholder="Ort suchen" aria-label="Ort suchen" role="combobox"
+      v-model="query" class="input" type="search" placeholder="Ort oder Adresse suchen" aria-label="Ort oder Adresse suchen" role="combobox"
       aria-controls="place-list" :aria-expanded="open && places.length > 0"
       :aria-activedescendant="open && places.length ? `place-${active}` : undefined"
       @focus="open = true" @input="open = true" @keydown.enter.prevent="select(places[active])"
@@ -53,9 +55,9 @@ function move(step: number) {
         v-for="(place, i) in places" :id="`place-${i}`" :key="i" role="option" :aria-selected="i === active"
         @mousedown.prevent="select(place)" @mousemove="active = i"
       >
-        {{ place.name }} <span class="muted">{{ place.postcode }}</span>
+        {{ place.name }} <span class="muted">{{ [place.postcode, place.city].filter(Boolean).join(' ') }}</span>
       </li>
-      <li v-if="!places.length" class="muted">Kein Ort gefunden</li>
+      <li v-if="!places.length" class="muted">Nichts gefunden. Versuche es mit „Straße Hausnummer, Ort“.</li>
     </ul>
   </div>
 </template>

@@ -130,7 +130,10 @@ export const useGame = defineStore('game', () => {
   const dialog = ref<Dialog>(null)
   const placing = ref<Placing | null>(null)
   /** Kartenmittelpunkt anfordern. `key` erlaubt wiederholtes Zentrieren auf dieselbe Stelle. */
-  const focus = ref<{ lat: number; lon: number; zoom: number; key: number }>()
+  /** `pin` markiert die Stelle, beim Platzieren wird sie zum Bauplatz vorgeschlagen. */
+  const focus = ref<{ lat: number; lon: number; zoom: number; key: number; pin?: string }>()
+  /** Mitte der sichtbaren Karte */
+  const mapCenter = ref<{ lat: number; lon: number }>()
   const selectedVehicleId = ref<number>()
   const sound = ref(localStorage.getItem('sound') !== 'off')
   const chatSound = ref(localStorage.getItem('chatSound') === 'on')
@@ -694,13 +697,13 @@ export const useGame = defineStore('game', () => {
     focusOn(position.lat, position.lon)
   }
 
-  function focusOn(lat: number, lon: number, zoom = 15) {
-    focus.value = { lat, lon, zoom, key: Date.now() }
+  function focusOn(lat: number, lon: number, zoom = 15, pin?: string) {
+    focus.value = { lat, lon, zoom, key: Date.now(), pin }
   }
 
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
-    placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
+    placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comrades, memberBuildings, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,

@@ -4,6 +4,7 @@ import java.util.function.Consumer;
 import de.leitstellelive.routing.ImportProgress.Phase;
 import com.graphhopper.reader.ReaderElement;
 import com.graphhopper.reader.ReaderNode;
+import com.graphhopper.reader.ReaderWay;
 import com.graphhopper.reader.osm.OSMInputFile;
 import com.graphhopper.reader.osm.SkipOptions;
 import java.io.BufferedWriter;
@@ -22,7 +23,8 @@ import java.util.zip.GZIPOutputStream;
  * Das Spiel braucht dadurch keinen externen Geocoding-Dienst.
  *
  * <p>Zeilenformat (Tabulator-getrennt): {@code P  Art  Name  PLZ  Einwohner  lat  lon} für Orte und
- * {@code A  Straße  Hausnummer  PLZ  Ort  lat  lon} für Adressen, dazu die Zeilen aus {@link TerrainScan}.
+ * {@code A  Straße  Hausnummer  PLZ  Ort  lat  lon} für Einsatzorte, dazu die Zeilen aus {@link TerrainScan} und
+ * {@link AddressScan}.
  */
 final class GeodataExtractor {
 
@@ -35,7 +37,9 @@ final class GeodataExtractor {
     }
 
     static void extract(Path osmFile, Path target, Consumer<Phase> progress) throws Exception {
-        TerrainScan terrain = TerrainScan.of(osmFile, progress);
+        AddressScan houses = new AddressScan();
+        TerrainScan terrain = TerrainScan.of(osmFile, progress, houses::note);
+        houses.sort();
         progress.accept(Phase.PLACES);
         long places = 0;
         long addresses = 0;
@@ -44,21 +48,27 @@ final class GeodataExtractor {
             Files.createDirectories(target.toAbsolutePath().getParent());
         }
         try (OSMInputFile in = new OSMInputFile(osmFile.toFile())
-                .setWorkerThreads(2).setSkipOptions(new SkipOptions(false, true, true)).open();
+                .setWorkerThreads(2).setSkipOptions(new SkipOptions(false, false, true)).open();
              BufferedWriter out = new BufferedWriter(new OutputStreamWriter(
                      new GZIPOutputStream(Files.newOutputStream(target)), StandardCharsets.UTF_8))) {
             ReaderElement element;
             while ((element = in.getNext()) != null) {
+                if (element instanceof ReaderWay way) {
+                    houses.write(way, out);
+                    continue;
+                }
                 if (!(element instanceof ReaderNode node)) {
                     continue;
                 }
                 terrain.write(node, out);
+                houses.write(node, out);
                 if (!node.hasTags()) {
                     continue;
                 }
                 String place = node.getTag("place");
                 if (place != null && PLACES.contains(place) && node.getTag("name") != null) {
-                    write(out, "P", place, node.getTag("name"), plz(node), population(node), node);
+                    write(out, "P", place, node.getTag("name"), plz(node), population(node), node.getLat(),
+                            node.getLon());
                     places++;
                 }
                 String street = node.getTag("addr:street");
@@ -67,17 +77,17 @@ final class GeodataExtractor {
                 if (street != null && number != null && city != null) {
                     long cell = Math.round(node.getLat() * 100) * 100_000L + Math.round(node.getLon() * 66);
                     if (perCell.merge(cell, 1, Integer::sum) <= MAX_PER_CELL) {
-                        write(out, "A", street, number, plz(node), city, node);
+                        write(out, "A", street, number, plz(node), city, node.getLat(), node.getLon());
                         addresses++;
                     }
                 }
             }
         }
-        System.out.printf("Geodaten: %d Orte, %d Adressen und %d Geländepunkte nach %s geschrieben.%n", places,
-                addresses, terrain.written(), target);
+        System.out.printf("Geodaten: %d Orte, %d Einsatzorte, %d Adressen und %d Geländepunkte nach %s geschrieben.%n", places,
+                addresses, houses.written(), terrain.written(), target);
     }
 
-    private static String plz(ReaderNode node) {
+    static String plz(ReaderElement node) {
         String value = node.getTag("addr:postcode", node.getTag("postal_code", ""));
         return value.matches("\\d{5}") ? value : "";
     }
@@ -87,11 +97,17 @@ final class GeodataExtractor {
         return value.isEmpty() || value.length() > 8 ? "0" : value;
     }
 
-    static void write(BufferedWriter out, String kind, String a, String b, String c, String d, ReaderNode n)
+    static void write(BufferedWriter out, String kind, String a, String b, String c, String d,
+                      double lat, double lon)
             throws IOException {
         out.write(String.join("\t", kind, clean(a), clean(b), clean(c), clean(d),
-                Double.toString(n.getLat()), Double.toString(n.getLon())));
+                number(lat), number(lon)));
         out.write('\n');
+    }
+
+    /** Fünf Nachkommastellen sind gut ein Meter. */
+    private static String number(double degrees) {
+        return Double.toString(Math.round(degrees * 100_000) / 100_000.0);
     }
 
     private static String clean(String value) {

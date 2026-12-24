@@ -122,7 +122,7 @@ export const api = {
   saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),
   transactions: (before?: number) =>
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
-  places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
+  places: (query: string, near?: { lat: number; lon: number }) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`),
   /** `vehicle`: Schlüssel des ersten Fahrzeugs, das im selben Schritt gekauft wird. */
   build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string, area?: string) =>
     request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle, area }),

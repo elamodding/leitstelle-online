@@ -28,6 +28,7 @@
   <way id="120"><nd ref="3"/><nd ref="30"/><nd ref="33"/><tag k="highway" v="residential"/></way>
   <way id="121"><nd ref="31"/><nd ref="30"/><nd ref="32"/><tag k="highway" v="residential"/></way>
   <way id="122"><nd ref="34"/><nd ref="33"/><nd ref="35"/><tag k="highway" v="residential"/></way>
+  <way id="130"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="1"/><tag k="building" v="house"/><tag k="addr:street" v="Teststraße"/><tag k="addr:housenumber" v="9"/><tag k="addr:postcode" v="95444"/></way>
   <way id="110"><nd ref="20"/><nd ref="21"/><tag k="natural" v="coastline"/></way>
   <way id="111"><nd ref="22"/><nd ref="23"/></way>
   <way id="112"><nd ref="24"/><nd ref="25"/></way>

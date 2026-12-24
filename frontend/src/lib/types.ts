@@ -834,8 +834,11 @@ export interface Transaction {
 
 export interface Place {
   name: string
+  /** Art des Orts, `street` für eine Straße oder `address` für ein Haus */
   kind: string
   postcode: string
+  /** Ort einer Straße oder Adresse */
+  city: string | null
   lat: number
   lon: number
 }
