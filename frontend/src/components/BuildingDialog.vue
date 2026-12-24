@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
 import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
+import { dutyText } from '@/lib/duty'
 import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
@@ -53,7 +54,7 @@ const tabs = computed(() => {
 })
 const chosen = ref<Tab>()
 const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : 'overview'))
-const ready = computed(() => vehicles.value.filter((v) => v.status === 2 || v.status === 1).length)
+const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
 /** Wechsel zwischen Freiwilliger und Berufsfeuerwehr. */
 const type = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
@@ -141,7 +142,7 @@ const departments = computed(() => building.value?.departments
         <tbody>
           <tr v-for="vehicle in vehicles" :key="vehicle.id">
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
-            <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small></td>
+            <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
             <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
             <td class="num" data-label="Besatzung"><template v-if="building.volunteer && (vehicle.status === 2 || vehicle.status === 6)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">

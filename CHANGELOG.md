@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.18.0
+
+Fahrzeuge können feste Dienstzeiten haben, zum Beispiel ein KTW von 06:00 bis 16:45 Uhr.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- In den Fahrzeugdetails legst du Beginn, Ende und Wochentage fest, auch über Mitternacht. Auf Wunsch gilt das gleich für alle
+  Fahrzeuge desselben Typs auf der Wache oder in deinem ganzen Fuhrpark
+- Außerhalb der Dienstzeit steht das Fahrzeug im Status 6 und lässt sich nicht alarmieren. Ist es bei Dienstschluss noch
+  unterwegs, erledigt es seine laufenden und vorgemerkten Einsätze
+- Ohne Dienstzeit bleibt ein Fahrzeug wie bisher rund um die Uhr im Dienst
+
+### Für Betreiber
+
+- Dienstzeiten lassen sich auch im Admin-Bereich beim Fahrzeug eines Spielers ändern
+- Schnittstelle: `PUT /api/v1/vehicles/{id}/duty`, Fahrzeuge kennen `duty` und `offDuty`
+
 ## 0.17.0
 
 Ein Discord-Bot richtet einen Discord-Server für das Spiel ein und verwaltet dort Tickets.

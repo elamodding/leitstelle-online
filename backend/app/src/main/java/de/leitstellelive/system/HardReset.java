@@ -4,6 +4,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.recruiting.AiSettings;
 import de.leitstellelive.staff.PersonnelService;
+import de.leitstellelive.staff.ShiftService;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -59,12 +60,14 @@ public class HardReset implements ApplicationRunner {
     private final GameSettings settings;
     private final AiSettings ai;
     private final PersonnelService personnel;
+    private final ShiftService shifts;
 
-    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, PersonnelService personnel) {
+    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, PersonnelService personnel, ShiftService shifts) {
         this.db = db;
         this.settings = settings;
         this.ai = ai;
         this.personnel = personnel;
+        this.shifts = shifts;
     }
 
     public static List<Choice> choices() {
@@ -143,6 +146,7 @@ public class HardReset implements ApplicationRunner {
                 + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
         db.sql("UPDATE buildings SET muster_json = NULL WHERE muster_json IS NOT NULL").update();
         personnel.settleVolunteers();
+        shifts.settle();
     }
 
     /** Wer danach zu wenig für einen neuen Anfang hätte, bekommt wieder das Startkapital. */

@@ -26,7 +26,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen, Rettungs- und Polizeihubschrauber), Kauf in einem großen Fenster mit Zeichnung, Wassertank, Pumpenleistung, Filtern und Vergleich;
   Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
 - Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst
-  nehmen (Status 6 bei „außer Dienst“, ohne Besatzung oder bei fehlender Pflichtausbildung), Atemschutzgeräteträger
+  oder nur zu festen Zeiten in Dienst nehmen (Status 6 bei „außer Dienst“, ohne Besatzung oder bei fehlender Pflichtausbildung), Atemschutzgeräteträger
 - Weiteralarmieren: bis zu fünf Folgeeinsätze je Fahrzeug
 - Es entstehen nur Einsätze, die der eigene Fuhrpark mit Fahrzeugen, Personal, Wasser und Pumpen schaffen kann
 - 50 Lehrgänge in sieben Schulen, Dauer in Echtzeit

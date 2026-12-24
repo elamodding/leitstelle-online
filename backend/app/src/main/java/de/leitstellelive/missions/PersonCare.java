@@ -330,9 +330,9 @@ class PersonCare {
         return result;
     }
 
-    /** Fahrzeuge ohne Besatzung oder außer Dienst (Status 6) können nichts beitragen. */
+    /** Fahrzeuge ohne Besatzung oder außer Dienst (Status 6, auch bald nach der Rückkehr) können nichts beitragen. */
     private List<Vehicle> staffed(long userId) {
-        return vehicles.ofUser(userId).stream().filter(v -> v.status() != 6).toList();
+        return vehicles.ofUser(userId).stream().filter(v -> v.status() != 6 && !v.offDuty()).toList();
     }
 
     private static boolean hasCells(List<Building> places) {

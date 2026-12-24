@@ -346,6 +346,17 @@ export interface Route {
   emergency?: boolean
 }
 
+/** Dienstzeit in deutscher Ortszeit, Uhrzeiten wie „06:00“. */
+export interface DutyHours {
+  from: string
+  to: string
+  /** Tage, an denen der Dienst beginnt, 1 = Montag bis 7 = Sonntag. */
+  days: number[]
+}
+
+/** Nur dieses Fahrzeug, alle desselben Typs auf der Wache oder alle desselben Typs. */
+export type DutyScope = 'VEHICLE' | 'STATION' | 'ALL'
+
 export interface Vehicle {
   id: number
   userId: number
@@ -368,6 +379,9 @@ export interface Vehicle {
   unavailableUntil?: string
   /** Typen der verladenen Ausrüstung. */
   equipment: number[]
+  /** Fehlt bei Fahrzeugen, die rund um die Uhr im Dienst sind. */
+  duty?: DutyHours
+  offDuty: boolean
   lat: number
   lon: number
   version: number

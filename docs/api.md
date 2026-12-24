@@ -673,9 +673,23 @@ Füllt die Besatzung mit freien Kräften der Wache auf, zuerst für die Pflichta
 Personen mit wenigen Ausbildungen kommen zuerst. Ohne Anfragekörper, Antwort: Fahrzeug. Reicht es nicht zum
 Ausrücken, bleibt alles unverändert: 409.
 
+### PUT /api/v1/vehicles/{id}/duty
+
+```json
+{ "from": "06:00", "to": "16:45", "days": [1, 2, 3, 4, 5], "scope": "STATION" }
+```
+
+Dienstzeit in deutscher Ortszeit. `days`: Tage, an denen der Dienst beginnt (1 = Montag bis 7 = Sonntag). Liegt `to` vor `from`,
+endet er am nächsten Tag. Ohne `from` und `to` gilt wieder rund um die Uhr. `scope`: `VEHICLE` (Vorgabe), `STATION` (alle
+desselben Typs auf der Wache) oder `ALL` (alle eigenen desselben Typs). Antwort: Liste der geänderten Fahrzeuge.
+
+Fahrzeuge haben dann `duty` (`from`, `to`, `days`), dazu immer `offDuty`. Außerhalb der Dienstzeit stehen sie im Status 6, und eine
+Alarmierung landet in `rejected`. Laufende und vorgemerkte Einsätze erledigen sie noch. Beginn und Ende meldet `vehicle.status`.
+Gleiche oder fehlende Zeiten und keine Tage: 400. Geht auch unterwegs.
+
 ### PUT /api/v1/vehicles/{id}/service
 
-Nimmt ein Fahrzeug außer Dienst (Status 6) oder wieder in Dienst. Antwort: Fahrzeug.
+Nimmt ein Fahrzeug außer Dienst (Status 6) oder wieder in Dienst. Zeiten: siehe [Dienstzeit](#put-apiv1vehiclesidduty). Antwort: Fahrzeug.
 
 ```json
 { "outOfService": true }
@@ -1278,6 +1292,7 @@ Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES` statt `PLAYERS_EDIT`.
 | `DELETE /buildings/{id}` | 409, solange Fahrzeuge unterwegs sind oder Transporte dorthin laufen |
 | `POST /vehicles` | `{ "buildingId", "type" }` |
 | `PUT /vehicles/{id}/callsign` | `{ "callsign" }` |
+| `PUT /vehicles/{id}/duty` | `{ "from", "to", "days" }`, leer für rund um die Uhr |
 | `PUT /vehicles/{id}/station` | `{ "buildingId" }` |
 | `DELETE /vehicles/{id}` | nur auf der Wache |
 | `POST /personnel` | `{ "buildingId", "count": 1, "trainings": [ ] }` (1 bis 50) |

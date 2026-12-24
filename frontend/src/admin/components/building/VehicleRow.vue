@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import FmsBadge from '@/components/FmsBadge.vue'
-import type { Building, Vehicle } from '@/lib/types'
+import DutyFields from '@/components/DutyFields.vue'
+import { dutyText } from '@/lib/duty'
+import type { Building, DutyHours, Vehicle } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
 import ConfirmButton from '../ConfirmButton.vue'
@@ -23,6 +25,9 @@ async function change(success: string, action: () => Promise<unknown>) {
 }
 const rename = () => renamed.value && change('Funkrufname gespeichert', () => adminApi.renameVehicle(props.vehicle.id, callsign.value.trim()))
 const relocate = () => change('Fahrzeug versetzt', () => adminApi.relocateVehicle(props.vehicle.id, station.value))
+const duty = ref<DutyHours>()
+watch(() => JSON.stringify(props.vehicle.duty), () => (duty.value = props.vehicle.duty), { immediate: true })
+const saveDuty = () => change('Dienstzeit gespeichert', () => adminApi.setDuty(props.vehicle.id, duty.value))
 const recall = () => change('Fahrzeug zurückgerufen', () => adminApi.recallVehicle(props.vehicle.id))
 const reset = () => change('Fahrzeug zurückgesetzt', () => adminApi.resetVehicle(props.vehicle.id))
 const remove = () => change('Fahrzeug gelöscht', () => adminApi.deleteVehicle(props.vehicle.id))
@@ -37,6 +42,14 @@ const remove = () => change('Fahrzeug gelöscht', () => adminApi.deleteVehicle(p
         <button v-if="renamed" class="btn btn-small" :disabled="busy">Speichern</button>
       </form>
       <template v-else>{{ vehicle.callsign }}</template>
+      <details v-if="editable">
+        <summary>Dienst: {{ vehicle.duty ? dutyText(vehicle.duty) : 'rund um die Uhr' }}</summary>
+        <form @submit.prevent="saveDuty">
+          <DutyFields v-model="duty" />
+          <button class="btn btn-small" :disabled="busy || duty?.days.length === 0">Dienstzeit speichern</button>
+        </form>
+      </details>
+      <small v-else-if="vehicle.duty" class="muted">Dienst {{ dutyText(vehicle.duty) }}</small>
     </td>
     <td>{{ admin.vehicleType.get(vehicle.typeId)?.shortName ?? vehicle.typeId }}</td>
     <td class="num">{{ vehicle.crew }}</td>

@@ -210,7 +210,7 @@ sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen
 | Anmeldung | Name und E-Mail-Adresse ändern, neues Passwort erzeugen (nur einmal sichtbar, selbst weitergeben) |
 | Nachricht | Betreff und Text ins Postfach |
 | Gebäude | anlegen, Name, Ausbaustufe (0 bis 20) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
-| Fahrzeuge | hinzufügen, umbenennen, versetzen (nur Status 2), zurückrufen, zurücksetzen, löschen |
+| Fahrzeuge | hinzufügen, umbenennen, Dienstzeit festlegen (unter „Dienst: …“), versetzen (nur Status 2), zurückrufen, zurücksetzen, löschen |
 | Ausrüstung | Anhänger, Abrollbehälter und Rollcontainer hinzufügen, verladen, entfernen, alles ohne Kosten |
 | Personal | Personal ohne Werbung einstellen, Ausbildungen ohne Lehrgang vergeben, laufende Lehrgänge sofort beenden |
 | Konto löschen | endgültig, Bestätigung durch Eingabe des Namens |

@@ -200,7 +200,8 @@ public class PersonnelService implements ApplicationRunner {
             buildings.changed(building);
         } else if (joined > 0) {
             vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
-                            && (v.status() == 6 || v.crew() < catalog.vehicleType(v.typeId()).minCrew()))
+                            && (v.status() == 6 && !v.offDuty() || v.crew() < catalog.vehicleType(v.typeId()).minCrew()
+                            || !catalog.vehicleType(v.typeId()).canRespond(v.crew(), v.trainings())))
                     .forEach(v -> crewNew(v.id()));
             buildings.changed(building);
         }
@@ -402,7 +403,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void setCrew(Vehicle vehicle, int crew, Map<String, Integer> trainings, boolean canLeave) {
-        int status = !vehicle.atStation() ? vehicle.status() : canLeave && !vehicle.outOfService() ? 2 : 6;
+        int status = !vehicle.atStation() ? vehicle.status() : canLeave && !vehicle.outOfService() && !vehicle.offDuty() ? 2 : 6;
         if (vehicle.crew() != crew || vehicle.status() != status || !vehicle.trainings().equals(trainings)) {
             vehicles.setCrew(vehicle.id(), crew, trainings, status);
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));

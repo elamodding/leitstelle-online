@@ -1,3 +1,4 @@
+import { offDutyText } from './duty'
 import { formatClock } from './format'
 import type { BuildingType, Member, Training, Vehicle, VehicleType } from './types'
 
@@ -29,7 +30,8 @@ export const crewText = (vehicle: Vehicle) =>
 
 /** Steht auf der Wache und könnte noch Leute gebrauchen. */
 export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
-  !vehicle.outOfService && (vehicle.status === 6 || (vehicle.status === 2 && vehicle.crew < (type?.minCrew ?? 0)))
+  !vehicle.outOfService && ((vehicle.status === 6 && !vehicle.offDuty)
+    || ((vehicle.status === 2 || vehicle.status === 6) && vehicle.crew < (type?.minCrew ?? 0)))
 
 /** Mindestzahl an AGT bei Freiwilligen. Fahrzeuge mit weniger Plätzen brauchen entsprechend weniger. */
 export const breathingNeed = (type: VehicleType, minimum: number) =>
@@ -39,6 +41,7 @@ export const breathingNeed = (type: VehicleType, minimum: number) =>
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[], minimum = 0): string {
   if (vehicle.status !== 6 || !type) return ''
   if (vehicle.outOfService) return 'Außer Dienst'
+  if (vehicle.offDuty) return offDutyText(vehicle)
   const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings)
   if (problem) return problem
   if ((vehicle.trainings[BREATHING] ?? 0) < breathingNeed(type, minimum)) {
