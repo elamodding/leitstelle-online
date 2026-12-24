@@ -380,6 +380,7 @@ public class BuildingService {
                         + "WHERE b.id = :id AND v.building_id = b.id AND v.status IN (2, 6)").param("id", id).update();
         Building after = find(id).orElseThrow();
         reset(after);
+        changed(after);
         return after;
     }
 

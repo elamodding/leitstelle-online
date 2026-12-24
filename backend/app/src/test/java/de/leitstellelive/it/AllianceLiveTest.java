@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -146,7 +147,16 @@ class AllianceLiveTest extends AllianceFixtures {
         long built = building(owner, "rettungswache", "Neubau");
 
         memberInbox.drain();
-        assertThat(memberInbox.of("alliance.vehicle")).anyMatch(d -> d.get("id").asLong() == own);
+        List<JsonNode> seen = new ArrayList<>(memberInbox.of("alliance.vehicle"));
+        assertThat(seen).anyMatch(d -> d.get("id").asLong() == own && d.hasNonNull("route"));
+        member.get("/api/v1/alliance/map").body().get("vehicles").forEach(seen::add);
+        // Besatzung und Einsatz gehen andere nichts an, solange der Einsatz nicht freigegeben ist.
+        assertThat(seen).allSatisfy(d -> {
+            assertThat(d.get("crew").asInt()).isZero();
+            assertThat(d.hasNonNull("missionId")).isFalse();
+            assertThat(d.get("trainings")).isEmpty();
+            assertThat(d.get("equipment")).isEmpty();
+        });
         assertThat(memberInbox.of("alliance.building")).anySatisfy(d -> {
             assertThat(d.get("id").asLong()).isEqualTo(built);
             assertThat(d.get("userId").asLong()).isEqualTo(owner.id);

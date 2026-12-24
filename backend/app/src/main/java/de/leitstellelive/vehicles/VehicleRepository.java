@@ -55,6 +55,12 @@ public class VehicleRepository {
                     equipment, duty, offDuty);
         }
 
+        /** Für andere Mitglieder: nur, was die Karte zeigt, ohne Besatzung, Dienstzeit und eigene Einsätze. */
+        public Vehicle forMembers() {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
+                    lat, lon, version, Map.of(), false, List.of(), null, List.of(), null, false);
+        }
+
         /** Letzter fester Standort. */
         public LatLon position() {
             return new LatLon(lat, lon);

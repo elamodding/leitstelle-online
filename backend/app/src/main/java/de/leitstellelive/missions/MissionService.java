@@ -48,6 +48,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -259,8 +260,9 @@ public class MissionService {
             Set<Long> left = new TreeSet<>();
             Instant alarmedAt = Sql.now();
             // Unter der Sperre der Wache, sonst stiege jemand in zwei Fahrzeuge zugleich.
-            Set<Long> volunteers = new TreeSet<>(crews.volunteers(trips.stream().map(t -> t.vehicle.buildingId()).toList()));
-            volunteers.forEach(buildings::lock);
+            Set<Long> stations = trips.stream().map(t -> t.vehicle.buildingId()).collect(Collectors.toCollection(TreeSet::new));
+            stations.forEach(buildings::lock);
+            Set<Long> volunteers = new TreeSet<>(crews.volunteers(stations));
             Map<Long, List<Long>> draws = new TreeMap<>();
             Set<Long> leaving = new HashSet<>();
             Map<Long, Turnout.Delay> delays = turnout.roll(trips.stream().map(Trip::vehicle).toList(), alarmedAt);

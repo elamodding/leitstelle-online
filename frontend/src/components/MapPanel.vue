@@ -27,6 +27,8 @@ const layerMenu = ref(false)
 type MemberMode = 'always' | 'shared' | 'off'
 const storedMode = localStorage.getItem('memberVehicles')
 const memberMode = ref<MemberMode>(storedMode === 'shared' || storedMode === 'off' ? storedMode : 'always')
+/** Ohne die gemeinsame Karte meldet der Server andere Fahrzeuge nur zu freigegebenen Einsätzen. */
+const onlyShared = computed(() => memberMode.value === 'shared' || !game.has('allianceMap'))
 /** Ausgeschaltete Ebenen bleiben auch beim nächsten Besuch aus. */
 const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'memberBuildings', 'memberVehicles'] as const
 const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
@@ -268,7 +270,7 @@ function syncMissions() {
 const isMoving = (v: Vehicle) => [1, 3, 7, 8].includes(v.status) && !!v.route
 
 function syncVehicles() {
-  const outside = new Map([...game.vehicles, ...(memberMode.value === 'shared' ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
+  const outside = new Map([...game.vehicles, ...(onlyShared.value ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
   for (const [id, marker] of vehicleMarkers) {
     if (outside.has(id)) continue
     layers.vehicles.removeLayer(marker)
@@ -552,7 +554,7 @@ watch(() => [...game.buildings.values()], () => {
 })
 watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
 watch(() => [...game.missions.values()], syncMissions)
-watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(memberMode.value === 'shared' ? game.comradeVehicles.keys() : [])], syncVehicles)
+watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
 watch(() => game.focus, (f) => {
   if (!f) return
@@ -591,7 +593,7 @@ watch(visible, () => {
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
         <label v-if="game.alliance && game.has('allianceMap')"><input v-model="visible.memberBuildings" type="checkbox" /> Gebäude der Mitglieder</label>
         <label v-if="game.alliance" class="members">Fahrzeuge der Mitglieder
-          <select v-model="memberMode" class="input">
+          <select :value="onlyShared && memberMode === 'always' ? 'shared' : memberMode" class="input" @change="memberMode = ($event.target as HTMLSelectElement).value as MemberMode">
             <option v-if="game.has('allianceMap')" value="always">Immer anzeigen</option>
             <option value="shared">Nur in freigegebenen Einsätzen</option>
             <option value="off">Nicht anzeigen</option>

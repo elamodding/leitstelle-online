@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AllianceMap {
 
-    /** @param vehicles unterwegs oder in einem Einsatz des Verbunds */
+    /** @param vehicles unterwegs oder in einem Einsatz des Verbunds, außerhalb davon nur mit dem, was die Karte zeigt */
     public record View(List<MemberBuilding> buildings, List<Vehicle> vehicles) {
     }
 
@@ -37,7 +37,7 @@ public class AllianceMap {
             return new View(List.of(), shared);
         }
         return new View(buildings.ofComrades(userId), Stream.concat(shared.stream(),
-                vehicles.movingOfComrades(userId).stream()).collect(Collectors.toMap(Vehicle::id, v -> v, (a, b) -> a))
+                vehicles.movingOfComrades(userId).stream().map(Vehicle::forMembers)).collect(Collectors.toMap(Vehicle::id, v -> v, (a, b) -> a))
                 .values().stream().toList());
     }
 

@@ -200,7 +200,7 @@ Verlegen. Hauptamtliche Kräfte brauchen eine kurze, je Organisation einstellbar
 gewürfelt. Ehrenamtlich besetzt sind Freiwillige Feuerwehren und THW-Ortsverbände, wenn der Spieler das beim Bau gewählt
 hat (`capacity.volunteerOption`). Dort kommen die Leute erst zur Wache.
 
- Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu acht Wohnorte mit echter Straßenroute zur Wache, einmal
+Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu 30 Wohnorte mit echter Straßenroute zur Wache, einmal
 berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim ersten Alarm wird die Ausrückzeit gewürfelt, und die
 Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Fahrzeuge desselben Alarms teilen
 sich die Anfahrt. Jeder weitere Alarm bringt eigene Einsatzkräfte dazu, höchstens 80 sind je Wache zugleich unterwegs.

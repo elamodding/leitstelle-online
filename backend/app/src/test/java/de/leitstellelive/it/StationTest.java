@@ -201,6 +201,16 @@ class StationTest extends StaffFixtures {
         assertThat(Duration.between(before, departAt(only(station))).toMillis()).isBetween(19_900L, 43_000L);
         assertThat(Duration.between(before, departAt(ambulance)).toMillis()).isBetween(4_900L, 8_000L);
         assertThat(building(player, station).has("muster")).isFalse();
+
+        // Verlegen und gleich alarmieren spart die Ausrückzeit nicht.
+        long other = build(player, "feuerwache", "lf-20", false).body().get("id").asLong();
+        long moved = only(other);
+        db.sql("UPDATE buildings SET bonus_slots = 3 WHERE id = :id").param("id", station).update();
+        Instant start = Instant.now();
+        Response relocated = player.send("PUT", "/api/v1/vehicles/" + moved + "/station", Map.of("buildingId", station), true);
+        assertThat(relocated.status()).as("%s", relocated.body()).isEqualTo(200);
+        player.alarm(mission(player, 30, 100), moved);
+        assertThat(Duration.between(start, departAt(moved)).toMillis()).isBetween(19_900L, 43_000L);
     }
 
     @Test

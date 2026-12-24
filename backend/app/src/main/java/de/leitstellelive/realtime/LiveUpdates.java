@@ -154,11 +154,11 @@ class LiveUpdates {
         // Mit Route heißt das Ereignis vehicle.route, sonst vehicle.status. Der Inhalt ist gleich aufgebaut.
         vehicles.find(e.vehicleId()).ifPresent(v -> {
             send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
+            List<Long> partners = v.missionId() == null ? List.of() : vehicles.comradesAt(v.missionId(), e.userId());
+            sendAll(partners, "alliance.vehicle", v);
             Set<Long> others = new HashSet<>(allianceMap.watchers(e.userId()));
-            if (v.missionId() != null) {
-                others.addAll(vehicles.comradesAt(v.missionId(), e.userId()));
-            }
-            sendAll(others, "alliance.vehicle", v);
+            partners.forEach(others::remove);
+            sendAll(others, "alliance.vehicle", v.forMembers());
         });
     }
 
