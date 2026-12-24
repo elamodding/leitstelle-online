@@ -15,6 +15,7 @@ const days = ref(3)
 const text = ref('')
 const busy = ref(false)
 const outcome = ref<CampaignOutcome>()
+const answers = ref<string[]>([])
 
 const campaign = computed(() => props.building.campaign)
 const full = computed(() => props.building.personnel >= props.building.personnelCapacity)
@@ -29,12 +30,17 @@ async function advertise() {
   if (building) game.apply({ type: 'building.updated', at: '', data: building })
   busy.value = false
 }
-async function submit() {
-  busy.value = true
+function submit() {
   outcome.value = undefined
-  const result = await game.attempt(() => api.publicRelations(props.building.id, text.value, days.value))
+  return rate(() => api.publicRelations(props.building.id, text.value, days.value))
+}
+const answer = () => rate(() => api.answerRelations(props.building.id, answers.value))
+async function rate(call: () => Promise<CampaignOutcome>) {
+  busy.value = true
+  const result = await game.attempt(call)
   busy.value = false
   if (!result) return
+  answers.value = result.questions.map(() => '')
   outcome.value = result
   if (result.started) text.value = ''
   game.apply({ type: 'building.updated', at: '', data: result.building })
@@ -51,6 +57,18 @@ async function submit() {
       <p v-if="campaign.reason" class="muted">{{ raterName(campaign.ratedBy) }}: {{ campaign.reason }}</p>
     </template>
     <p v-else-if="full" class="muted">Alle Plätze sind besetzt. Mit einer Erweiterung ist wieder Raum für neue Leute.</p>
+    <form v-else-if="building.volunteer && outcome?.questions.length" @submit.prevent="answer">
+      <p role="status"><strong>{{ outcome.ratedBy === 'AI' ? 'Die KI hat Rückfragen' : 'Es gibt noch Rückfragen' }}</strong></p>
+      <blockquote>{{ text }}</blockquote>
+      <label v-for="(question, i) in outcome.questions" :key="question" class="question">{{ question }}
+        <textarea v-model="answers[i]" class="input" rows="2" maxlength="400" />
+      </label>
+      <div class="bar">
+        <button type="button" class="btn" :disabled="busy" @click="outcome = undefined">Text ändern</button>
+        <button class="btn btn-primary" :disabled="busy">{{ busy ? 'Wird bewertet …' : answers.some((a) => a.trim()) ? 'Antworten und starten' : 'Ohne Antwort starten' }}</button>
+      </div>
+      <p class="muted">Gute Antworten machen die Aktion stärker. Danach folgt die Bewertung.</p>
+    </form>
     <form v-else-if="building.volunteer" @submit.prevent="submit">
       <label :for="`pr-${building.id}`">Wie gewinnst du neue Mitglieder?</label>
       <textarea :id="`pr-${building.id}`" v-model="text" class="input" rows="4" :minlength="MIN_LENGTH" maxlength="800" required placeholder="Beschreibe deine Aktion: Was macht ihr, wo, wann und für wen? Zum Beispiel ein Tag der offenen Tür, Besuche in Schulen oder ein Infostand." />
@@ -84,4 +102,6 @@ async function submit() {
 .bar .btn { margin-left: auto; }
 .rejected { color: var(--fms-3); }
 textarea { font: inherit; }
+.question { display: grid; gap: 4px; }
+blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; }
 </style>

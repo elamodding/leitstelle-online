@@ -289,8 +289,11 @@ export interface Campaign {
 export interface CampaignOutcome {
   started: boolean
   strength: number
-  reason: string
+  /** Fehlt, solange Rückfragen offen sind. */
+  reason?: string
   ratedBy: 'AI' | 'RULES'
+  /** Rückfragen, bevor es eine Bewertung gibt, sonst leer. */
+  questions: string[]
   building: Building
 }
 

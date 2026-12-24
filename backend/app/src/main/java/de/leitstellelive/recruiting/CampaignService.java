@@ -14,6 +14,7 @@ import de.leitstellelive.recruiting.Rating.Source;
 import de.leitstellelive.staff.PersonnelService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
@@ -36,8 +37,11 @@ public class CampaignService implements JobHandler {
     /** So viele frühere Beschreibungen eines Spielers dürfen sich nicht wiederholen. */
     private static final int REMEMBERED = 20;
 
-    /** @param building Stand der Wache, mit der Aktion, falls sie begonnen hat */
-    public record Outcome(boolean started, int strength, String reason, Source ratedBy, Building building) {
+    /**
+     * @param questions Rückfragen, bevor es eine Bewertung gibt, sonst leer
+     * @param building  Stand der Wache, mit der Aktion, falls sie begonnen hat
+     */
+    public record Outcome(boolean started, int strength, String reason, Source ratedBy, List<String> questions, Building building) {
     }
 
     private record Running(long id, long userId, long buildingId, int planned, int reported, int joined,
@@ -102,22 +106,70 @@ public class CampaignService implements JobHandler {
         return buildings.find(buildingId).orElseThrow();
     }
 
-    /** Bewertet die beschriebene Aktion und startet sie, wenn sie etwas taugt. */
+    /** Eine Beschreibung, zu der noch Antworten fehlen. */
+    private record Asked(long id, String text, int days, Rating rating) {
+    }
+
+    /** Bewertet die beschriebene Aktion und startet sie, wenn sie etwas taugt. Fehlen Angaben, gibt es zuerst Rückfragen. */
     public Outcome publicRelations(long userId, long buildingId, String text, int days) {
         requireReady(buildings.find(buildingId).orElse(null), userId, true);
         requireNew(userId, text);
         // Die Bewertung kann einige Sekunden dauern und gehört deshalb nicht in die Transaktion.
         Rating rating = rate(text);
+        if (rating.questions().isEmpty() || !settings.getBoolean("campaigns.questions")) {
+            return decide(userId, buildingId, text, days, rating, null);
+        }
+        return tx.execute(status -> {
+            requireReady(buildings.lock(buildingId).orElse(null), userId, true);
+            requireNew(userId, text);
+            db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE building_id = :id AND state = 'ASKED'").param("id", buildingId)
+                    .update();
+            long id = insert(userId, buildingId, "PUBLIC", "ASKED", rating.strength(), days, text, rating.reason(), rating.source());
+            db.sql("UPDATE campaigns SET questions = :questions WHERE id = :id")
+                    .param("questions", rating.questions().toArray(String[]::new)).param("id", id).update();
+            return new Outcome(false, 0, null, rating.source(), rating.questions(), buildings.find(buildingId).orElseThrow());
+        });
+    }
+
+    /**
+     * Ergänzt die Antworten auf die Rückfragen und bewertet dann endgültig.
+     *
+     * @param answers je Rückfrage eine, leere sind erlaubt. Ohne jede Antwort gilt die erste Einschätzung
+     */
+    public Outcome answer(long userId, long buildingId, List<String> answers) {
+        requireReady(buildings.find(buildingId).orElse(null), userId, true);
+        Asked asked = db.sql("SELECT * FROM campaigns WHERE building_id = :id AND user_id = :user AND state = 'ASKED'")
+                .param("id", buildingId).param("user", userId).query((rs, i) -> new Asked(rs.getLong("id"), rs.getString("description"),
+                        rs.getInt("days"), new Rating(rs.getInt("strength"), rs.getString("reason"), Source.valueOf(rs.getString("rated_by")),
+                        List.of((String[]) rs.getArray("questions").getArray())))).optional()
+                .orElseThrow(() -> ApiException.conflict("Zu dieser Aktion gibt es keine offenen Rückfragen mehr."));
+        StringBuilder text = new StringBuilder(asked.text);
+        for (int i = 0; i < Math.min(answers.size(), asked.rating.questions().size()); i++) {
+            if (!answers.get(i).isBlank()) {
+                text.append("\n\nRückfrage: ").append(asked.rating.questions().get(i)).append("\nAntwort: ").append(answers.get(i).strip());
+            }
+        }
+        boolean silent = text.length() == asked.text.length();
+        return decide(userId, buildingId, text.toString(), asked.days, silent ? asked.rating : rate(text.toString()), asked.id);
+    }
+
+    /** @param askedId die Beschreibung mit den Rückfragen, zu der diese Bewertung gehört, oder {@code null} */
+    private Outcome decide(long userId, long buildingId, String text, int days, Rating rating, Long askedId) {
         boolean started = rating.strength() > 0;
         return tx.execute(status -> {
             requireReady(buildings.lock(buildingId).orElse(null), userId, true);
             requireNew(userId, text);
+            if (db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE building_id = :id AND state = 'ASKED' AND "
+                            + "(CAST(:asked AS bigint) IS NULL OR id = :asked)").param("id", buildingId)
+                    .param("asked", askedId, java.sql.Types.BIGINT).update() == 0 && askedId != null) {
+                throw ApiException.conflict("Zu dieser Aktion gibt es keine offenen Rückfragen mehr.");
+            }
             insert(userId, buildingId, "PUBLIC", started ? "RUNNING" : "REJECTED", rating.strength(), days, text,
                     rating.reason(), rating.source());
             if (started) {
                 events.publishEvent(new BuildingChanged(userId, buildingId));
             }
-            return new Outcome(started, rating.strength(), rating.reason(), rating.source(),
+            return new Outcome(started, rating.strength(), rating.reason(), rating.source(), List.of(),
                     buildings.find(buildingId).orElseThrow());
         });
     }
@@ -157,6 +209,7 @@ public class CampaignService implements JobHandler {
 
     private void requireNew(long userId, String text) {
         boolean known = db.sql("SELECT description FROM campaigns WHERE user_id = :user AND kind = 'PUBLIC' "
+                        + "AND state NOT IN ('ASKED', 'ANSWERED') "
                         + "ORDER BY started_at DESC, id DESC LIMIT " + REMEMBERED).param("user", userId)
                 .query(String.class).list().stream().anyMatch(t -> normalized(t).equals(normalized(text)));
         if (known) {
@@ -168,7 +221,7 @@ public class CampaignService implements JobHandler {
         return text.toLowerCase(Locale.GERMAN).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
 
-    private void insert(long userId, long buildingId, String kind, String state, int strength, int days, String text,
+    private long insert(long userId, long buildingId, String kind, String state, int strength, int days, String text,
                         String reason, Source source) {
         Instant now = Sql.now();
         Instant endsAt = now.plus(Duration.ofDays(days));
@@ -183,9 +236,10 @@ public class CampaignService implements JobHandler {
                 .param("strength", strength).param("days", days).param("text", text).param("reason", reason)
                 .param("source", source == null ? null : source.name()).param("planned", planned)
                 .param("start", Sql.ts(now)).param("end", Sql.ts(endsAt)).query(Long.class).single();
-        if (strength > 0) {
+        if (state.equals("RUNNING")) {
             jobs.schedule(STEP_JOB, id, new Running(id, userId, buildingId, planned, 0, 0, now, endsAt).next(0));
         }
+        return id;
     }
 
     @Override

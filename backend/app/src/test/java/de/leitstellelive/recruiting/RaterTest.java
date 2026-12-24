@@ -77,6 +77,14 @@ class RaterTest {
     }
 
     @Test
+    void aiMayAskUpToThreeQuestions() throws IOException {
+        answer("{\"strength\": 1, \"reason\": \"Vage.\", \"questions\": [\"Wo?\", \" \", 5, \"Wann?\", \"Wo?\", \"Für wen?\", \"Wie?\"]}", "stop");
+        assertThat(ai().rate("Test").orElseThrow().questions()).containsExactly("Wo?", "Wann?", "Für wen?");
+        answer("{\"strength\": 1, \"reason\": \"Vage.\", \"questions\": \"keine\"}", "stop");
+        assertThat(ai().rate("Test").orElseThrow().questions()).isEmpty();
+    }
+
+    @Test
     void unusableAnswersFallBackToTheRules() throws IOException {
         answer("{\"strength\": 4, \"reason\": \"Gut\"}", "content_filter");
         assertThat(ai().rate("Test")).isEmpty();

@@ -637,13 +637,17 @@ Läuft schon eine, oder ist die Wache voll: 409.
 |---|---|
 | `POST /api/v1/buildings/{id}/advertising` | `{ "strength": 2, "days": 3 }`: bezahlte Werbung, Stärke 1 bis 5, 1 bis 3 Tage, `limits.campaignCost` × Stärke × Tage Credits. Antwort: Gebäude. Nicht bei Freiwilligen Feuerwehren (409) |
 | `POST /api/v1/buildings/{id}/public-relations` | `{ "description": "...", "days": 3 }`: kostenlose Öffentlichkeitsarbeit einer Freiwilligen Feuerwehr, 20 bis 800 Zeichen. Eine frühere Beschreibung noch einmal: 409. Höchstens 10 je Stunde |
+| `POST /api/v1/buildings/{id}/public-relations/answers` | `{ "answers": ["...", ""] }`: Antworten auf die Rückfragen in deren Reihenfolge, je höchstens 400 Zeichen, leer ist erlaubt. Danach steht die Bewertung fest. Ohne offene Rückfragen: 409 |
 
 Die Antwort der Öffentlichkeitsarbeit nennt die Bewertung. Bei `started: false` war die Aktion nicht sinnvoll genug,
 es beginnt nichts, und man kann es gleich noch einmal versuchen.
 
 ```json
-{ "started": true, "strength": 4, "reason": "Eine starke Aktion mit klarem Plan.", "ratedBy": "RULES", "building": { } }
+{ "started": true, "strength": 4, "reason": "Eine starke Aktion mit klarem Plan.", "ratedBy": "RULES", "questions": [], "building": { } }
 ```
+
+Reicht die Beschreibung nicht aus, enthält `questions` ein bis drei Rückfragen, `reason` fehlt, und es beginnt noch nichts. Eine neue
+Beschreibung ersetzt offene Rückfragen. `campaigns.questions` schaltet sie ab.
 
 Bewertet wird durch eine KI (`features.aiRating`) oder nach festen Regeln, auch wenn die KI ausfällt.
 
@@ -1379,6 +1383,7 @@ Recht `ECONOMY`.
 | `construction.maxHours` | 1 bis 720 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
 | `staff.salaryPerHour` | 0 bis 100.000 |
+| `campaigns.questions` | Wahrheitswert |
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |

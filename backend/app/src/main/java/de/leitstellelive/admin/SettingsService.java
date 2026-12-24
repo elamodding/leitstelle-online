@@ -44,6 +44,8 @@ class SettingsService {
             number("Personalwerbung", "campaigns.costPerDay", "Credits je Tag und Stärke", 1_000_000),
             factor("Personalwerbung", "campaigns.membersPerDay", "Neue Personen je Tag und Stärke", 0.1, 20),
             number("Personalwerbung", "campaigns.aiPerDay", "Bewertungen durch die KI in 24 Stunden", 100_000),
+            new Definition(Page.ECONOMY, "Personalwerbung", "campaigns.questions",
+                    "Rückfragen, wenn eine Aktion zu knapp beschrieben ist", Kind.BOOLEAN, 0, 1),
             number("Kosten", "alliance.foundingCost", "Credits für die Gründung eines Verbunds", 100_000_000),
             factor("Ausbildung", "trainings.durationFactor", "Dauer von Lehrgängen", 0.01, 10),
             new Definition(Page.ECONOMY, "Einsätze", "missions.intervalSeconds",

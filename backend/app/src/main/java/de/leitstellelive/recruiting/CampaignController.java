@@ -8,8 +8,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,6 +38,12 @@ class CampaignController {
                          @Max(value = 3, message = "Eine Aktion dauert 1 bis 3 Tage.") int days) {
     }
 
+    /** @param answers in der Reihenfolge der Rückfragen, leer für „ohne Antwort“ */
+    record AnswerRequest(@NotNull(message = "Es fehlen Angaben.") @Size(max = Rating.MAX_QUESTIONS, message = "Das sind zu viele Antworten.")
+                         List<@NotNull(message = "Es fehlen Angaben.")
+                         @Size(max = 400, message = "Eine Antwort darf höchstens 400 Zeichen haben.") String> answers) {
+    }
+
     private final CampaignService campaigns;
     private final TextFilter filter;
     private final RateLimiter limiter;
@@ -58,5 +66,13 @@ class CampaignController {
         filter.requireClean(body.description);
         limiter.check("campaign:" + user.id(), RATINGS_PER_HOUR, Duration.ofHours(1));
         return campaigns.publicRelations(user.id(), id, body.description.strip(), body.days);
+    }
+
+    /** Ohne eigene Grenze, denn auf jede Beschreibung folgt höchstens eine Antwort. */
+    @PostMapping("/public-relations/answers")
+    CampaignService.Outcome answer(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                   @Valid @RequestBody AnswerRequest body) {
+        filter.requireClean(body.answers.toArray(String[]::new));
+        return campaigns.answer(user.id(), id, body.answers);
     }
 }

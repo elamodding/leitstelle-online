@@ -7,6 +7,7 @@
   "campaigns.costPerDay": 400,
   "campaigns.membersPerDay": 1.0,
   "campaigns.aiPerDay": 200,
+  "campaigns.questions": true,
   "staff.salaryPerHour": 10,
   "turnout.fireMinSeconds": 20,
   "turnout.fireMaxSeconds": 40,

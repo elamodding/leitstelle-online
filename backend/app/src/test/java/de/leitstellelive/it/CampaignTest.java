@@ -186,6 +186,48 @@ class CampaignTest extends StaffFixtures {
         assertThat(present(player, station(player), GOOD, 1).status()).isEqualTo(409);
     }
 
+    private Response answer(Client client, long station, String... answers) {
+        return client.post("/api/v1/buildings/" + station + "/public-relations/answers", Map.of("answers", List.of(answers)));
+    }
+
+    @Test
+    void shortIdeasLeadToQuestionsFirst() {
+        Client player = rich();
+        long station = volunteerStation(player);
+        String idea = "Wir verteilen Flyer und Plakate im ganzen Ort";
+        assertThat(answer(player, station, "Zu früh").status()).isEqualTo(409);
+
+        Response asked = present(player, station, idea, 2);
+        assertThat(asked.status()).as("%s", asked.body()).isEqualTo(200);
+        assertThat(asked.body().get("started").asBoolean()).isFalse();
+        assertThat(asked.body().get("questions")).hasSizeBetween(1, 3);
+        assertThat(asked.body().at("/building/campaign").isMissingNode()).isTrue();
+        assertThat(answer(rich(), station, "Fremd").status()).isEqualTo(404);
+        assertThat(answer(player, station, "x".repeat(401)).status()).isEqualTo(400);
+        assertThat(answer(player, station, "1", "2", "3", "4").status()).isEqualTo(400);
+
+        // Noch einmal abschicken ersetzt die offenen Rückfragen.
+        assertThat(present(player, station, idea, 2).body().get("questions")).isNotEmpty();
+        Response rated = answer(player, station, "Am Samstag auf dem Marktplatz beim Stadtfest", "Von 10 bis 16 Uhr",
+                "Familien und Zugezogene, dazu ein Probetraining");
+        assertThat(rated.status()).as("%s", rated.body()).isEqualTo(200);
+        assertThat(rated.body().get("started").asBoolean()).isTrue();
+        assertThat(rated.body().get("questions")).isEmpty();
+        assertThat(rated.body().get("strength").asInt()).isGreaterThan(2);
+        assertThat(answer(player, station, "Noch einmal").status()).isEqualTo(409);
+        assertThat(value("SELECT days FROM campaigns WHERE id = :id", campaign(station), Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void questionsMayStayUnanswered() {
+        Client player = rich();
+        long station = volunteerStation(player);
+        present(player, station, "Wir verteilen Flyer und Plakate im ganzen Ort", 1);
+        Response silent = answer(player, station, "", "");
+        assertThat(silent.body().get("started").asBoolean()).as("%s", silent.body()).isTrue();
+        assertThat(silent.body().get("strength").asInt()).isEqualTo(1);
+    }
+
     @Test
     void ratingsAreLimitedPerHour() {
         Client player = rich();
