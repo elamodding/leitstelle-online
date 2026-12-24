@@ -207,11 +207,12 @@ public class BuildingService {
         if (road.isEmpty() || road.get().distance() > MAX_ROAD_DISTANCE) {
             throw ApiException.badRequest("Hier gibt es keine befahrbare Straße in der Nähe.");
         }
-        requireTerrain(type, position);
+        requireTerrain(type, type.name(), position);
         return new Plan(type, position, places.nearestPlace(position).orElse(""));
     }
 
-    private void requireTerrain(Catalog.BuildingType type, LatLon position) {
+    /** @param name was gebaut werden soll: das Gebäude selbst oder eine Erweiterung, mit der eine Wache wie {@code type} zählt */
+    void requireTerrain(Catalog.BuildingType type, String name, LatLon position) {
         String terrain = type.capacity().terrain();
         if (terrain == null || !places.terrainNear(terrain, position, PlaceService.TERRAIN_DISTANCE, 1).isEmpty()) {
             return;
@@ -220,7 +221,7 @@ public class BuildingService {
             throw ApiException.conflict("Auf diesem Server fehlen noch die Geländedaten für dieses Gebäude. "
                     + "Bitte wende dich an das Team.");
         }
-        throw ApiException.badRequest(type.name() + ": Im Umkreis von " + PlaceService.TERRAIN_DISTANCE / 1000 + " km "
+        throw ApiException.badRequest(name + ": Im Umkreis von " + PlaceService.TERRAIN_DISTANCE / 1000 + " km "
                 + switch (terrain) {
                     case "WATER" -> "gibt es kein größeres Gewässer.";
                     case "MOUNTAIN" -> "gibt es keine Berge oder Felsen.";

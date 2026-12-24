@@ -224,6 +224,9 @@ public class ConstructionService implements JobHandler {
             throw ApiException.conflict(extension.name() + ": Dafür braucht das Haus mindestens " + extension.minBeds()
                     + " Betten.");
         }
+        // Ohne Gewässer in der Nähe bekäme eine Feuerwache mit Wasserrettung keine Einsätze dafür.
+        catalog.buildingTypes().stream().filter(t -> t.key().equals(extension.countsAs()))
+                .forEach(t -> buildings.requireTerrain(t, extension.name(), building.position()));
         String reason = "Erweiterung: " + extension.name() + ", " + building.name();
         if (account == null) {
             payPremium(building, extension.premium(), reason);

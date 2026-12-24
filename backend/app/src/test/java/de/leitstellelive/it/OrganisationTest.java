@@ -85,6 +85,17 @@ class OrganisationTest extends StaffFixtures {
         assertThat(build(player, "wasserrettungswache", LAKE).status()).isEqualTo(200);
     }
 
+    /** Eine Feuerwache fern vom Wasser bekäme mit der Wasserrettung nur Einsätze, für die es keinen Ort gibt. */
+    @Test
+    void waterRescueExtensionNeedsWaterNearby() {
+        Client player = experienced(3);
+        for (var place : Map.of(BERLIN, 400, LAKE, 200).entrySet()) {
+            long station = build(player, "feuerwache", place.getKey()).body().get("id").asLong();
+            assertThat(player.post("/api/v1/buildings/" + station + "/extensions", Map.of("key", "wasserrettung")).status())
+                    .isEqualTo(place.getValue());
+        }
+    }
+
     @Test
     void missingTerrainDataIsExplained() {
         db.sql("DELETE FROM terrain").update();

@@ -254,6 +254,30 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V21 gibt dem alten GW-L2 einen neuen Schlüssel, auch in seinen früheren Versionen. */
+    @Test
+    void migrationRenamesTheOldLogisticsVehicle() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("20").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("DELETE FROM vehicle_types WHERE key = 'gw-l2-wasser'").update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) VALUES ('vehicle-types', 'gw-l2', "
+                    + "'{\"active\": true, \"data\": {\"key\": \"gw-l2\", \"cost\": 5}}', 'x')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT key FROM vehicle_types WHERE key LIKE 'gw-l2%'").query(String.class).list())
+                    .containsExactly("gw-l2-wasser");
+            assertThat(old.sql("SELECT key || ' ' || (data_json -> 'data' ->> 'key') || ' ' || (data_json -> 'data' ->> 'cost') "
+                    + "FROM content_versions").query(String.class).list()).containsExactly("gw-l2-wasser gw-l2-wasser 5");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V6 läuft auf einer Datenbank mit Spielstand. Dafür entsteht ein eigenes Schema im Stand V5. */
     @Test
     void migrationToAlliancesKeepsExistingData() {

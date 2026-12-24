@@ -36,7 +36,8 @@ ALTER TABLE buildings ADD COLUMN specialization text;
 UPDATE vehicle_types SET key = 'gw-l2-wasser',
     short_name = CASE WHEN short_name = 'GW-L2' THEN 'GW-L2-Wasser' ELSE short_name END
 WHERE key = 'gw-l2' AND NOT EXISTS (SELECT 1 FROM vehicle_types WHERE key = 'gw-l2-wasser');
-UPDATE content_versions SET key = 'gw-l2-wasser' WHERE kind = 'vehicle-types' AND key = 'gw-l2';
+UPDATE content_versions SET key = 'gw-l2-wasser', data_json = jsonb_set(data_json, '{data,key}', '"gw-l2-wasser"')
+WHERE kind = 'vehicle-types' AND key = 'gw-l2' AND NOT EXISTS (SELECT 1 FROM vehicle_types WHERE key = 'gw-l2');
 UPDATE aao_presets SET requirements_json = (
     SELECT jsonb_agg(CASE WHEN i.item ->> 'kind' = 'type' AND i.item ->> 'key' = 'gw-l2'
                           THEN jsonb_set(i.item, '{key}', '"gw-l2-wasser"') ELSE i.item END ORDER BY i.n)

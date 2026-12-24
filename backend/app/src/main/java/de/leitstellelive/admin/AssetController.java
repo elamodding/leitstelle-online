@@ -250,9 +250,10 @@ public class AssetController {
     public Building loadEquipment(@AuthenticationPrincipal SessionUser admin, @PathVariable("building") long buildingId,
                                   @PathVariable long id, @RequestBody LoadRequest body) {
         Building building = playerBuilding(admin, buildingId);
+        Object before = item(building, id);
         Building after = equipment.load(building.userId(), id, body.vehicleId);
         log(admin, body.vehicleId == null ? "Ausrüstung abgeladen" : "Ausrüstung verladen", building,
-                item(building, id), item(after, id));
+                before, item(after, id));
         return after;
     }
 
@@ -262,13 +263,14 @@ public class AssetController {
     public Building removeEquipment(@AuthenticationPrincipal SessionUser admin,
                                     @PathVariable("building") long buildingId, @PathVariable long id) {
         Building building = playerBuilding(admin, buildingId);
+        Object before = item(building, id);
         Building after = equipment.remove(building.userId(), id);
-        log(admin, "Ausrüstung entfernt", building, item(building, id), null);
+        log(admin, "Ausrüstung entfernt", building, before, null);
         return after;
     }
 
     private static Object item(Building building, long id) {
-        return building.equipment().stream().filter(e -> e.id() == id).findFirst().orElse(null);
+        return building.equipment().stream().filter(e -> e.id() == id).findFirst().orElseThrow(EquipmentService::notFound);
     }
 
     @PostMapping("/personnel")

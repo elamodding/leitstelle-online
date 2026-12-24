@@ -1,5 +1,7 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.content.Catalog.VehicleType;
+import java.util.Objects;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import de.leitstellelive.buildings.BuildingService.Building;
@@ -254,16 +256,29 @@ class PersonCare {
         return result;
     }
 
-    /** Anforderungen samt aller Fahrzeuge, die für die Personen des Einsatzes insgesamt nötig waren. */
-    static JsonNode withAllNeeds(JsonNode requirements, List<Person> all) {
-        Map<String, Integer> needs = needs(all);
+    /** Fahrzeugfunktionen, die für alle Personen des Einsatzes nötig waren, auch für schon versorgte. */
+    static Map<String, Integer> allNeeds(List<Person> all) {
+        Map<String, Integer> result = needs(all);
         if (all.stream().anyMatch(Person::needsDoctor)) {
-            needs.put(DOCTOR, 1);
+            result.put(DOCTOR, 1);
         }
-        ArrayNode result = requirements.deepCopy();
-        needs.forEach((role, count) ->
-                result.addObject().put("type", "vehicle").put("role", role).put("count", count));
         return result;
+    }
+
+    /** Wie viel dieses Bedarfs die Fahrzeuge decken. Großraumfahrzeuge zählen für so viele Personen, wie sie aufnehmen. */
+    static long covered(Map<String, Integer> needs, List<VehicleType> types) {
+        return needs.entrySet().stream().mapToLong(e -> Math.min(e.getValue(), types.stream()
+                .filter(t -> t.hasRole(e.getKey())).mapToLong(t -> e.getKey().equals(DOCTOR) ? 1 : t.persons()).sum())).sum();
+    }
+
+    /** Fahrzeug, das sich um höchstens {@code persons} der Personen vor Ort kümmern kann. */
+    record Carrier(VehicleType type, int persons) {
+    }
+
+    /** Mit Sprechwunsch nimmt ein Fahrzeug niemanden mehr auf, dann zählt nur noch, wer schon darin ist. */
+    static Carrier carrier(Vehicle vehicle, VehicleType type, List<Person> atScene) {
+        return new Carrier(type, vehicle.status() != 5 ? type.persons()
+                : (int) atScene.stream().filter(p -> Objects.equals(p.vehicleId(), vehicle.id())).count());
     }
 
     /**
@@ -276,13 +291,13 @@ class PersonCare {
      * @param here     Fahrzeuge, die sich um Personen kümmern können
      */
     static List<Status> addNeeds(int template, JsonNode requirements, List<Status> statuses, Map<String, Integer> needs,
-                                 List<RequirementRule.Unit> here, Catalog catalog) {
+                                 List<Carrier> here, Catalog catalog) {
         List<Status> result = new ArrayList<>(statuses);
         needs.forEach((role, count) -> {
             int i = indexOf(requirements, role);
             Status s = result.get(i);
             long places = here.stream().filter(u -> u.type().hasRole(role))
-                    .mapToLong(u -> role.equals(DOCTOR) ? 1 : u.type().persons()).sum();
+                    .mapToLong(u -> role.equals(DOCTOR) ? 1 : u.persons()).sum();
             long missing = Math.max(0, count - places);
             if (i >= template ? missing != s.missing() : missing > s.missing()) {
                 result.set(i, new Status(s.category(), catalog.role(role).labelFor(missing == 0 ? count : missing),

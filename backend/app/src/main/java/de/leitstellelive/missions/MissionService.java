@@ -648,14 +648,15 @@ public class MissionService {
         present.addAll(without(vehicles.transportedFrom(mission.id()), present));
         List<Long> order = missions.arrivalOrder(mission.id());
         present.sort(Comparator.comparingInt(v -> order.indexOf(v.id())));
-        JsonNode requirements = PersonCare.withAllNeeds(mission.requirements(), persons.ofMission(mission.id()));
+        Map<String, Integer> needs = PersonCare.allNeeds(persons.ofMission(mission.id()));
         Map<Long, Integer> counts = new TreeMap<>();
         List<Unit> used = new ArrayList<>();
         long before = 0;
         for (Vehicle vehicle : present) {
             used.addAll(units(List.of(vehicle)));
-            long after = rules.evaluate(requirements, used).stream()
-                    .mapToLong(s -> Math.min(s.present(), s.required())).sum();
+            long after = rules.evaluate(mission.requirements(), used).stream()
+                    .mapToLong(s -> Math.min(s.present(), s.required())).sum()
+                    + PersonCare.covered(needs, used.stream().map(Unit::type).toList());
             if (after > before) {
                 counts.merge(vehicle.userId(), 1, Integer::sum);
                 before = after;
@@ -755,8 +756,8 @@ public class MissionService {
         return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
                 EmergencyCalls.opening(m.call()), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, 1, m.createdAt(), assigned.size(), 0, Map.of(),
-                status(requirements.size(), requirements, Map.of(), List.of(), List.of()),
-                status(requirements.size(), requirements, Map.of(), join(assigned, followers), List.of()),
+                status(requirements.size(), requirements, Map.of(), List.of(), List.of(), List.of()),
+                status(requirements.size(), requirements, Map.of(), List.of(), join(assigned, followers), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
@@ -771,18 +772,20 @@ public class MissionService {
         List<PersonRepository.Person> people = persons.ofMission(m.id());
         // Ohne Personen kann auch niemand abtransportiert worden sein.
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(m.id());
-        Map<String, Integer> needs = PersonCare.needs(people.stream().filter(p -> switch (p.state()) {
+        List<PersonRepository.Person> atScene = people.stream().filter(p -> switch (p.state()) {
             case WAITING, TREATING, READY -> true;
             default -> false;
-        }).toList());
+        }).toList();
+        Map<String, Integer> needs = PersonCare.needs(atScene);
         JsonNode requirements = PersonCare.withNeeds(m.requirements(), needs);
         Map<String, Integer> personnel = new TreeMap<>();
         units(onSite).forEach(u -> personnel.merge(u.type().org(), u.crew(), Integer::sum));
         return new MissionView(m.id(), m.version(), m.org(), m.keyword(), m.previousKeyword(), m.description(),
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.workSpeed(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
-                personnel, status(m.requirements().size(), requirements, needs, onSite, transported),
-                status(m.requirements().size(), requirements, needs, join(assigned, followers), transported),
+                personnel, status(m.requirements().size(), requirements, needs, atScene, onSite, transported),
+                status(m.requirements().size(), requirements, needs, atScene,
+                        join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), people, missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
@@ -792,10 +795,11 @@ public class MissionService {
 
     /** @param template so viele der Anforderungen stehen in der Vorlage */
     private List<RequirementRule.Status> status(int template, JsonNode requirements, Map<String, Integer> needs,
-                                                List<Vehicle> here, List<Vehicle> transported) {
+                                                List<PersonRepository.Person> atScene, List<Vehicle> here, List<Vehicle> transported) {
         List<Unit> counting = new ArrayList<>(units(here));
         counting.addAll(units(without(transported, here)));
-        return PersonCare.addNeeds(template, requirements, rules.evaluate(requirements, counting), needs, units(here), catalog);
+        return PersonCare.addNeeds(template, requirements, rules.evaluate(requirements, counting), needs,
+                here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene)).toList(), catalog);
     }
 
     /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */
@@ -825,8 +829,11 @@ public class MissionService {
     }
 
     List<Unit> units(List<Vehicle> list) {
-        return list.stream().map(v -> new Unit(catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings()),
-                v.crew(), v.trainings())).toList();
+        return list.stream().map(v -> new Unit(equipped(v), v.crew(), v.trainings())).toList();
+    }
+
+    private Catalog.VehicleType equipped(Vehicle v) {
+        return catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings());
     }
 
     /** Zugriff haben der Besitzer und bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds. */

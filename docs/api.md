@@ -511,7 +511,8 @@ Beginnt den Bau einer Erweiterung aus `extensions` des Gebäudetyps. Jede gibt e
 `premium: true` bezahlt mit Premiumwährung statt mit Credits. Das geht nur bei eigenen Gebäuden, bei Erweiterungen mit
 `premium` über 0 und eingeschalteter Funktion `premium`, sonst 409.
 
-Die Schlüssel stehen in `extensions` des Gebäudetyps.
+Die Schlüssel stehen in `extensions` des Gebäudetyps. Braucht der Gebäudetyp aus `countsAs` ein Gelände, gilt das auch für die
+Erweiterung: Wasserrettung lässt sich nur mit einem Gewässer im Umkreis von 10 km bauen, sonst 400.
 
 Fremdes oder unbekanntes Gebäude: 404. Gibt es die Erweiterung dort nicht: 400. Schon gebaut, Anforderung
 fehlt, zwei Bauarbeiten laufen schon, zu wenige Gebäude dieses Typs oder das Geld reicht nicht: 409.

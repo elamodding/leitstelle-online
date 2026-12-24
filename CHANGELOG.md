@@ -17,6 +17,7 @@ Stand 2026-12-24.
   erweitern
 - Das Polizeirevier bekommt weitere Zellen, Diensthundestaffel, Kriminalpolizei, Dienstgruppenleitung, Motorradstaffel,
   Autobahnpolizei und Gefangenenkraftwagen, der THW-Ortsverband zwei Technische Züge und seine Fachgruppen
+- Die Erweiterung Wasserrettung braucht wie die Wasserrettungswache ein Gewässer im Umkreis von 10 km
 - Viele Erweiterungen bringen eigene Plätze für ihre Fahrzeuge, die keinen allgemeinen Stellplatz belegen
 - Spezialisierungen: Eine Wache bekommt auf Wunsch nur noch Einsätze für Flughafen, Wasserrettung, Werk oder Autobahn. Das
   lässt sich unter „Ausbau“ jederzeit umschalten

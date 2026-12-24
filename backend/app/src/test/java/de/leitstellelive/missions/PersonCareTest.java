@@ -126,13 +126,34 @@ class PersonCareTest {
         assertThat(none.required()).isEqualTo(3);
         assertThat(none.present()).isEqualTo(1);
 
-        Status one = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 2), List.of(unit("RTW")), catalog)
+        Status one = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 2), List.of(new PersonCare.Carrier(unit("RTW").type(), 1)), catalog)
                 .get(0);
         assertThat(one.required()).isEqualTo(2);
 
-        Status enough = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 1), List.of(unit("RTW")), catalog)
+        Status enough = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 1), List.of(new PersonCare.Carrier(unit("RTW").type(), 1)), catalog)
                 .get(0);
         assertThat(enough).isEqualTo(fulfilled.get(0));
+    }
+
+    @Test
+    void waitingLargeVehicleOffersNoMoreFreePlaces() {
+        VehicleType type = mock(VehicleType.class);
+        when(type.persons()).thenReturn(7);
+        Vehicle vehicle = mock(Vehicle.class);
+        when(vehicle.status()).thenReturn(4, 5);
+        List<Person> waiting = List.of(person("RTW", false));
+        assertThat(PersonCare.carrier(vehicle, type, waiting).persons()).isEqualTo(7);
+        assertThat(PersonCare.carrier(vehicle, type, waiting).persons()).isZero();
+    }
+
+    @Test
+    void largeVehicleCoversTheNeedsOfSeveralPersons() {
+        VehicleType large = mock(VehicleType.class);
+        when(large.hasRole("RTW")).thenReturn(true);
+        when(large.persons()).thenReturn(7);
+        // Weitere Rettungswagen nach dem großen tragen nichts mehr bei.
+        assertThat(PersonCare.covered(Map.of("RTW", 6), List.of(large))).isEqualTo(6);
+        assertThat(PersonCare.covered(Map.of("RTW", 6), List.of(large, large))).isEqualTo(6);
     }
 
     private void fleet(String... roles) {

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { KIND_NAMES, loadProblem, storageOf } from '@/lib/equipment'
+import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
 import { requiredText } from '@/lib/staff'
 import type { Building, BuildingType, Equipment, EquipmentType, Vehicle } from '@/lib/types'
 
@@ -23,6 +23,7 @@ const problem = (item: Equipment, vehicle: Vehicle) => {
 }
 const stationed = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.building.id))
 const carrierOf = (item: Equipment) => stationed.value.find((v) => v.id === item.vehicleId)
+const idle = (item: Equipment) => !!carrierOf(item) && !usable(typeOf(item)!, carrierOf(item)!)
 /** Ein Fahrzeug unterwegs behält seine Ausrüstung. */
 const away = (item: Equipment) => !!carrierOf(item) && !home(carrierOf(item)!)
 const choices = (item: Equipment) => stationed.value.filter((v) => v.id === item.vehicleId || (home(v) && problem(item, v) !== 'passt nicht'))
@@ -59,7 +60,8 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
     <ul v-if="items.length">
       <li v-for="item in items" :key="item.id">
         <span class="name"><strong>{{ typeOf(item)!.shortName }}</strong>
-          <small class="muted">{{ KIND_NAMES[typeOf(item)!.kind] }}<template v-if="hint(typeOf(item)!)">, wirkt {{ hint(typeOf(item)!) }}</template></small></span>
+          <small class="muted">{{ KIND_NAMES[typeOf(item)!.kind] }}<template v-if="hint(typeOf(item)!)">, wirkt {{ hint(typeOf(item)!) }}</template></small>
+          <small v-if="idle(item)" class="warn">Wirkt gerade nicht, der Besatzung fehlen Kräfte oder Ausbildungen.</small></span>
         <button v-if="vehicle" class="btn btn-small" :disabled="busy || !home(vehicle)" @click="load(item, item.vehicleId ? undefined : vehicle.id)">
           {{ item.vehicleId ? 'Abladen' : 'Verladen' }}
         </button>
@@ -85,5 +87,6 @@ ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; }
 .name { flex: 1 1 200px; }
 .name small { display: block; }
+.warn { color: var(--fms-3); }
 .input { width: auto; min-width: 220px; max-width: 100%; }
 </style>

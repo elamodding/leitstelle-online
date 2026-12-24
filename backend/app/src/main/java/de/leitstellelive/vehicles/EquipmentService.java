@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import java.util.stream.Stream;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Equipment;
 import de.leitstellelive.buildings.BuildingService;
@@ -128,6 +129,9 @@ public class EquipmentService {
         if (Objects.equals(item.vehicleId(), vehicleId)) {
             return building;
         }
+        // Der Alarm sperrt aufsteigend, in anderer Reihenfolge könnten sich beide gegenseitig blockieren.
+        Stream.of(item.vehicleId(), vehicleId).filter(Objects::nonNull).sorted()
+                .forEach(id -> lockAtStation(id, building));
         if (item.vehicleId() != null) {
             unload(building, item, lockAtStation(item.vehicleId(), building));
         }
@@ -153,7 +157,7 @@ public class EquipmentService {
                 .orElseThrow(EquipmentService::notFound);
     }
 
-    private static ApiException notFound() {
+    public static ApiException notFound() {
         return ApiException.notFound("Ausrüstung nicht gefunden.");
     }
 

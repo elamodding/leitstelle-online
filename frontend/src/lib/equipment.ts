@@ -38,7 +38,8 @@ export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: s
   return vehicles.filter((key) => !place(key, new Set())).length
 }
 
-const usable = (type: EquipmentType, vehicle: Vehicle) =>
+/** Reichen Kräfte und Ausbildungen im Fahrzeug, damit die Ausrüstung etwas bringt? */
+export const usable = (type: EquipmentType, vehicle: Vehicle) =>
   vehicle.crew >= type.minCrew && type.requiredTrainings.every((n) => (vehicle.trainings[n.key] ?? 0) >= n.count)
 
 /** Fahrzeugtyp samt den Funktionen der verladenen Ausrüstung, die seine Besatzung bedienen kann. */
