@@ -183,7 +183,7 @@ Vollständiger Zustand für Start und Wiederverbindung.
   "buildingTypes": [ ], "vehicleTypes": [ ], "vehicleRoles": [ ], "trainings": [ ], "aao": [ ],
   "buildings": [ ], "vehicles": [ ], "missions": [ ], "radio": [ ],
   "world": { },
-  "alliance": { }, "allianceRequests": [ ], "allianceVehicles": [ ], "allianceRadio": [ ],
+  "alliance": { }, "allianceRequests": [ ], "allianceVehicles": [ ], "allianceBuildings": [ ], "allianceRadio": [ ],
   "chat": [ ], "inboxUnread": 0
 }
 ```
@@ -202,7 +202,8 @@ freigegebenen Einsätze und Großlagen des Verbunds. `vehicles` bleiben die eige
 |---|---|
 | `alliance` | der eigene Verbund wie bei `GET /api/v1/alliance`; fehlt ohne Verbund |
 | `allianceRequests` | eigene Bewerbungen und erhaltene Einladungen |
-| `allianceVehicles` | Fahrzeuge anderer Mitglieder, die Einsätzen des Verbunds zugeordnet sind |
+| `allianceVehicles` | Fahrzeuge anderer Mitglieder, die unterwegs sind oder zu Einsätzen des Verbunds gehören. Ohne `feature.allianceMap` nur die aus Einsätzen |
+| `allianceBuildings` | fertige Gebäude anderer Mitglieder: `{ id, userId, typeId, name, lat, lon }`; leer ohne `feature.allianceMap` |
 | `allianceRadio` | die neuesten 50 unerledigten Funkmeldungen der anderen Mitglieder; leer bei abgeschaltetem Verbundsfunk |
 | `chat` | die neuesten 100 sichtbaren [Chatnachrichten](#chat), älteste zuerst, ohne gelöschte |
 
@@ -425,9 +426,9 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
-  "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
+  "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
                 "emergencyCalls": true, "aiRating": false },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
@@ -975,6 +976,7 @@ Verstöße: 409.
 
 | Aufruf | Recht | Wirkung |
 |---|---|---|
+| `GET /api/v1/alliance/map` | keines | Karte: `{ "buildings", "vehicles" }` wie `allianceBuildings` und `allianceVehicles` im Snapshot |
 | `PUT /api/v1/alliance/profile` | `PROFILE` | `{ "name", "tag", "description", "rules" }` |
 | `PUT /api/v1/alliance/notice` | `NOTICE` | `{ "text": "..." }`, höchstens 500 Zeichen |
 | `POST /api/v1/alliance/invitations` | `MEMBERS` | einladen: `{ "name": "Spielername" }` |
@@ -1570,11 +1572,12 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `night.from`, `night.to` | 0 bis 23, gleiche Werte = keine Nacht |
 | `night.speedFactor` / `night.missionsFactor` | 0,5 bis 2 / 0,1 bis 3 |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds`, `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 0 bis 900 |
+| `turnout.fireMinSeconds`, `turnout.fireMaxSeconds`, ebenso `ems`, `police`, `other` | 0 bis 900 |
 | `volunteer.available` | 0 bis 1 |
 | `volunteer.minBreathing` | 0 bis 9 |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
-| `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.emergencyCalls` | `true`, `false` |
+| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.tickets`, `feature.emergencyCalls` | `true`, `false` |
 
 ### Texte, Funkrufnamen und Symbole
 

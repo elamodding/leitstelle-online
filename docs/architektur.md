@@ -193,13 +193,17 @@ aktuellen Stand. Das Fahrzeug bleibt in Status 4: Status 5 ist in der Datenbank 
 Fahrzeug aus der Arbeit nehmen. Die 5 zeigt nur der Client (`statusOf`). Verlässt das Fahrzeug die Stelle, verfällt der
 Sprechwunsch.
 
-## Freiwillige Feuerwehr
+## Ausrückzeit und ehrenamtliche Wachen
 
-`Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf einer freiwilligen Wache steht,
-auch beim Verlegen. Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu acht Wohnorte mit echter Straßenroute zur Wache, einmal
-berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim Alarm wird die Ausrückzeit gewürfelt, und die
-Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Weitere Fahrzeuge desselben Alarms oder eines späteren teilen
-sich die laufende Anfahrt.
+`Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf der Wache steht, auch beim
+Verlegen. Hauptamtliche Kräfte brauchen eine kurze, je Organisation einstellbare Zeit (`turnout.*`), je Fahrzeug neu
+gewürfelt. Ehrenamtlich besetzt sind Freiwillige Feuerwehren und THW-Ortsverbände, wenn der Spieler das beim Bau gewählt
+hat (`capacity.volunteerOption`). Dort kommen die Leute erst zur Wache.
+
+ Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu acht Wohnorte mit echter Straßenroute zur Wache, einmal
+berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim ersten Alarm wird die Ausrückzeit gewürfelt, und die
+Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Fahrzeuge desselben Alarms teilen
+sich die Anfahrt. Jeder weitere Alarm bringt eigene Einsatzkräfte dazu, höchstens 80 sind je Wache zugleich unterwegs.
 
 Eine feste Besatzung gibt es nicht. `VolunteerCrews.draw` lost beim Alarm unter der Sperre der Wache aus, wer kommt: ein
 zufälliger Teil der freien Leute, mindestens der Anteil `volunteer.available`, während eines Dienstes alle. Fahrzeuge
@@ -215,6 +219,13 @@ verlässt den Einsatz und bleibt bis `unavailable_until` im Status 6. `vehicle.r
 Dienste ergeben sich aus einem geheimen Zufallswert je Wache (`duty_seed`): ein- bis zweimal die Woche, abends oder am
 Samstag. Spieler bekommen den Plan nie, sichtbar ist nur der laufende Dienst. So kann ihn niemand vorhersehen oder
 ausnutzen.
+
+## Karte des Verbunds
+
+`AllianceMap` liefert fertige Gebäude der anderen Mitglieder und ihre Fahrzeuge, die gerade unterwegs sind. Beides steht im
+Snapshot und kommt danach live (`alliance.building`, `alliance.vehicle`). Bei abgeschaltetem `feature.allianceMap` gehen
+Fahrzeuge nur noch an Mitglieder, die denselben freigegebenen Einsatz sehen. Ob ein Spieler sie immer oder nur in
+freigegebenen Einsätzen sehen will, wählt er im Browser unter „Ebenen“ (`localStorage`).
 
 ## Hilfsfrist und Abdeckung
 
@@ -671,7 +682,12 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `campaigns.costPerDay` | 400 | Preis der Werbung je Tag und Stärke |
 | `campaigns.membersPerDay` | 1.0 | neue Personen je Tag und Stärke im Mittel (± 30 %) |
 | `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |
-| `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer Freiwilligen Feuerwehr |
+| `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer ehrenamtlichen Wache |
+| `turnout.fireMinSeconds`, `turnout.fireMaxSeconds` | 20, 40 | Ausrückzeit einer Berufsfeuerwehr |
+| `turnout.emsMinSeconds`, `turnout.emsMaxSeconds` | 10, 30 | Ausrückzeit im Rettungsdienst |
+| `turnout.policeMinSeconds`, `turnout.policeMaxSeconds` | 5, 15 | Ausrückzeit der Polizei |
+| `turnout.otherMinSeconds`, `turnout.otherMaxSeconds` | 15, 35 | Ausrückzeit aller übrigen Organisationen |
+| `feature.allianceMap` | `true` | Gebäude und Fahrzeuge der Verbandsmitglieder auf der Karte |
 | `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
 | `volunteer.minBreathing` | 2 | AGT, die ein Fahrzeug der Freiwilligen zum Ausrücken braucht |
 | `volunteer.pauseMinutes` | 5 | Minuten im Status 6, wenn sich keine Besatzung findet |
