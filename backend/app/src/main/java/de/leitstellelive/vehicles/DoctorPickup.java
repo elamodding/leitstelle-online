@@ -8,6 +8,7 @@ import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
@@ -106,9 +107,15 @@ public class DoctorPickup {
         return settings.getLong("economy.doctorCost");
     }
 
-    /** Hat der Spieler genug Credits für so viele Abholungen? */
-    public boolean affordable(long userId, long pickups) {
-        return db.sql("SELECT credits FROM users WHERE id = :id").param("id", userId).query(Long.class).single() >= cost() * pickups;
+    /**
+     * Reichen die Credits für diese Abholungen und die, die schon unterwegs sind? Sperrt das Konto bis zum Ende einer
+     * laufenden Transaktion.
+     */
+    public boolean affordable(long userId, Collection<Long> vehicleIds) {
+        long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Long.class).single();
+        long others = db.sql("SELECT count(*) FROM vehicles WHERE user_id = :id AND doctor_due IS NOT NULL AND id NOT IN (:ids)")
+                .param("id", userId).param("ids", vehicleIds).query(Long.class).single();
+        return credits >= cost() * (vehicleIds.size() + others);
     }
 
     /** Bezahlt den Notarzt. Wer inzwischen weniger hat, zahlt nur das, denn das Fahrzeug steht schon am Krankenhaus. */

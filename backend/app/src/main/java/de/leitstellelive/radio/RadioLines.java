@@ -1,5 +1,7 @@
 package de.leitstellelive.radio;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import de.leitstellelive.core.ApiException;
 import java.util.HashMap;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.GameSettings;
@@ -118,6 +120,7 @@ public class RadioLines {
         thread.setDaemon(true);
         return thread;
     });
+    private final AtomicBoolean writing = new AtomicBoolean();
     private volatile Run last;
 
     RadioLines(JdbcClient db, GameSettings settings, AiSettings ai, TextFilter filter, Json json) {
@@ -170,7 +173,7 @@ public class RadioLines {
     /** Schreibt nur, wenn gerade gespielt wird, sonst kostete es Kontingent für nichts. */
     @Scheduled(fixedDelay = 300_000, initialDelay = 120_000)
     void writeWhenDue() {
-        if (due(Sql.now())) {
+        if (!writing.get() && due(Sql.now())) {
             worker.execute(this::write);
         }
     }
@@ -192,7 +195,18 @@ public class RadioLines {
     }
 
     /** Lässt für die Anlässe mit den wenigsten eigenen Funksprüchen neue schreiben. Nur mit eingerichteter KI sinnvoll. */
-    public synchronized Run write() {
+    public Run write() {
+        if (!writing.compareAndSet(false, true)) {
+            throw ApiException.conflict("Die KI schreibt gerade schon neue Funksprüche. Sieh gleich noch einmal nach.");
+        }
+        try {
+            return ask();
+        } finally {
+            writing.set(false);
+        }
+    }
+
+    private Run ask() {
         Run run;
         try {
             Map<String, List<Line>> written = load();

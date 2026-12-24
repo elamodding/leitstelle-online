@@ -1402,7 +1402,7 @@ Recht `ECONOMY`.
 | `economy.wrongDepartmentFactor` | 0 bis 1 |
 | `construction.maxHours` | 1 bis 720 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
-| `staff.salaryPerHour` | 0 bis 100.000 |
+| `staff.salaryPerHour`, `economy.doctorCost` | 0 bis 100.000 |
 | `campaigns.questions` | Wahrheitswert |
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
@@ -1542,9 +1542,9 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
 | `DELETE /ai` | KI abschalten und Schlüssel löschen |
 | `GET /ai/radio` | Funksprüche der KI: `lines` (`id`, `key` der festen Texte zum selben Anlass, `text`, `createdAt`) und `last` (`at`, `added`, `error`) |
-| `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI 409 |
+| `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI oder während eines anderen Laufs 409 |
 | `DELETE /ai/radio/{id}` | einen Funkspruch löschen |
-| `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source" } }` oder `{ "at", "error" }` |
+| `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source", "questions" } }` oder `{ "at", "error" }` |
 | `GET /discord` | `bot`, `options`, `defaults`, `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
 | `DELETE /discord` | Bot abschalten und Token löschen, die Einstellungen bleiben |
@@ -1596,6 +1596,9 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |
 | `missions.maxRoadKm` | 10 bis 250 |
 | `turnout.containerSeconds` | 0 bis 300 |
+| `transport.doctorSeconds` / `transport.handoverSeconds` | 0 bis 600 / 1 bis 3600 |
+| `transport.bedMinutes`, `transport.cellMinutes` | 1 bis 10.000 |
+| `transport.escort` | Wahrheitswert |
 | `radio.ai` / `radio.aiHours` / `radio.aiShare` / `radio.aiKeep` | Schalter / 1 bis 168 / 0 bis 100 / 5 bis 200 |
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |

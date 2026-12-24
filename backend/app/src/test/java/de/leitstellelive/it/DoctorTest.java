@@ -110,6 +110,43 @@ class DoctorTest extends StaffFixtures {
     }
 
     @Test
+    void creditsMustCoverEveryPickupUnderWay() {
+        Client player = rich();
+        long first = withoutDoctor(player);
+        long second = withoutDoctor(player);
+        pickup(player, first, true);
+        pickup(player, second, true);
+        db.sql("UPDATE users SET credits = 900 WHERE id = :id").param("id", player.id).update();
+        travelMillis = 60_000;
+        long mission = mission(player, NONE_REQUIRED, 600, 100, PersonGroup.NONE, PersonGroup.NONE);
+        assertThat(player.alarm(mission, first).body().get("alarmed")).hasSize(1);
+        assertThat(player.alarm(mission, second).status()).isEqualTo(409);
+        assertThat(status(second)).isEqualTo(2);
+    }
+
+    @Test
+    void volunteersFetchADoctorWhileTheirOwnIsAway() {
+        Client player = rich();
+        long nef = withoutDoctor(player);
+        long station = value("SELECT building_id FROM vehicles WHERE id = :id", nef, Long.class);
+        long rtw = value("SELECT id FROM vehicles WHERE building_id = :id AND id <> " + nef, station, Long.class);
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        train(staffOf(station), "notfallsanitaeter");
+        long doctor = staffOf(station).get(0);
+        train(java.util.List.of(doctor), "notarzt");
+        pickup(player, nef, true);
+        assertThat(trained(nef, "notarzt")).isEqualTo(1);
+        db.sql("UPDATE vehicles SET status = 4 WHERE id = :id").param("id", rtw).update();
+        db.sql("UPDATE personnel SET vehicle_id = " + rtw + " WHERE id = :id").param("id", doctor).update();
+
+        travelMillis = 60_000;
+        long mission = mission(player, NONE_REQUIRED, 600, 100, PersonGroup.NONE, PersonGroup.NONE);
+        assertThat(player.alarm(mission, nef).body().get("alarmed")).hasSize(1);
+        assertThat(value("SELECT doctor_due IS NOT NULL FROM vehicles WHERE id = :id", nef, Boolean.class)).isTrue();
+        assertThat(trained(nef, "notarzt")).isZero();
+    }
+
+    @Test
     void onlyVehiclesThatNeedADoctorCanFetchOne() {
         Client player = rich();
         long rtw = vehicle(player, building(player, "rettungswache", "Wache"), "rtw");

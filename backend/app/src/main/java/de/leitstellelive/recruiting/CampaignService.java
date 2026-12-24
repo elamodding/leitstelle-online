@@ -117,7 +117,7 @@ public class CampaignService implements JobHandler {
         // Die Bewertung kann einige Sekunden dauern und gehört deshalb nicht in die Transaktion.
         Rating rating = rate(text);
         if (rating.questions().isEmpty() || !settings.getBoolean("campaigns.questions")) {
-            return decide(userId, buildingId, text, days, rating, null);
+            return decide(userId, buildingId, text, days, rating);
         }
         return tx.execute(status -> {
             requireReady(buildings.lock(buildingId).orElse(null), userId, true);
@@ -142,7 +142,7 @@ public class CampaignService implements JobHandler {
                 .param("id", buildingId).param("user", userId).query((rs, i) -> new Asked(rs.getLong("id"), rs.getString("description"),
                         rs.getInt("days"), new Rating(rs.getInt("strength"), rs.getString("reason"), Source.valueOf(rs.getString("rated_by")),
                         List.of((String[]) rs.getArray("questions").getArray())))).optional()
-                .orElseThrow(() -> ApiException.conflict("Zu dieser Aktion gibt es keine offenen Rückfragen mehr."));
+                .orElseThrow(CampaignService::nothingAsked);
         StringBuilder text = new StringBuilder(asked.text);
         for (int i = 0; i < Math.min(answers.size(), asked.rating.questions().size()); i++) {
             if (!answers.get(i).isBlank()) {
@@ -150,20 +150,31 @@ public class CampaignService implements JobHandler {
             }
         }
         boolean silent = text.length() == asked.text.length();
-        return decide(userId, buildingId, text.toString(), asked.days, silent ? asked.rating : rate(text.toString()), asked.id);
+        // Vor der Bewertung beansprucht, sonst fragten gleichzeitige Antworten die KI beliebig oft.
+        if (db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE id = :id AND state = 'ASKED'").param("id", asked.id).update() == 0) {
+            throw nothingAsked();
+        }
+        try {
+            return decide(userId, buildingId, text.toString(), asked.days, silent ? asked.rating : rate(text.toString()));
+        } catch (RuntimeException e) {
+            db.sql("UPDATE campaigns SET state = 'ASKED' WHERE id = :id AND NOT EXISTS (SELECT 1 FROM campaigns c "
+                    + "WHERE c.building_id = :building AND c.state IN ('ASKED', 'RUNNING'))").param("id", asked.id)
+                    .param("building", buildingId).update();
+            throw e;
+        }
     }
 
-    /** @param askedId die Beschreibung mit den Rückfragen, zu der diese Bewertung gehört, oder {@code null} */
-    private Outcome decide(long userId, long buildingId, String text, int days, Rating rating, Long askedId) {
+    private static ApiException nothingAsked() {
+        return ApiException.conflict("Zu dieser Aktion gibt es keine offenen Rückfragen mehr.");
+    }
+
+    private Outcome decide(long userId, long buildingId, String text, int days, Rating rating) {
         boolean started = rating.strength() > 0;
         return tx.execute(status -> {
             requireReady(buildings.lock(buildingId).orElse(null), userId, true);
             requireNew(userId, text);
-            if (db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE building_id = :id AND state = 'ASKED' AND "
-                            + "(CAST(:asked AS bigint) IS NULL OR id = :asked)").param("id", buildingId)
-                    .param("asked", askedId, java.sql.Types.BIGINT).update() == 0 && askedId != null) {
-                throw ApiException.conflict("Zu dieser Aktion gibt es keine offenen Rückfragen mehr.");
-            }
+            db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE building_id = :id AND state = 'ASKED'").param("id", buildingId)
+                    .update();
             insert(userId, buildingId, "PUBLIC", started ? "RUNNING" : "REJECTED", rating.strength(), days, text,
                     rating.reason(), rating.source());
             if (started) {

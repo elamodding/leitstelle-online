@@ -222,6 +222,7 @@ public class MissionService {
         List<Trip> trips = new ArrayList<>();
         List<Vehicle> followers = new ArrayList<>();
         Map<Journeys.Start, Optional<Route>> routes = new HashMap<>();
+        Map<Journeys.Start, Optional<DoctorPickup.Detour>> detours = new HashMap<>();
         for (Vehicle vehicle : selected) {
             boolean elsewhere = isElsewhere(vehicle, missionId);
             if (!vehicle.isAvailableFor(missionId)
@@ -237,8 +238,8 @@ public class MissionService {
                 rejected.add(vehicle.id());
                 continue;
             }
-            if (!follows && doctors.needed(vehicle)) {
-                doctors.route(vehicle, start, mission.position()).ifPresentOrElse(
+            if (!follows && fetchesDoctor(vehicle)) {
+                detour(detours, vehicle, start, mission).ifPresentOrElse(
                         d -> trips.add(new Trip(vehicle, start, d.route(), d.doctor())), () -> rejected.add(vehicle.id()));
                 continue;
             }
@@ -254,10 +255,9 @@ public class MissionService {
             }
         }
         List<Trip> pickups = trips.stream().filter(t -> t.doctor != null).toList();
-        if (!pickups.isEmpty() && !doctors.affordable(userId, pickups.size())) {
+        if (!pickups.isEmpty() && !doctors.affordable(userId, pickups.stream().map(t -> t.vehicle.id()).toList())) {
             if (pickups.size() == trips.size() && followers.isEmpty()) {
-                throw ApiException.conflict("Der Notarzt vom Krankenhaus kostet " + doctors.cost()
-                        + " Credits je Fahrzeug, dafür reicht dein Guthaben nicht.");
+                throw tooExpensive();
             }
             trips.removeAll(pickups);
             pickups.forEach(t -> rejected.add(t.vehicle.id()));
@@ -294,7 +294,7 @@ public class MissionService {
                 // dem Abruf die Rückfahrt begann, ist kein Hindernis.
                 Vehicle current = vehicles.lock(trip.vehicle.id()).orElse(null);
                 if (current == null || !sameSituation(trip.vehicle, current, missionId)
-                        || doctors.needed(current) != (trip.doctor != null)) {
+                        || fetchesDoctor(current) != (trip.doctor != null)) {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
@@ -366,12 +366,34 @@ public class MissionService {
                 queued.add(vehicle.id());
             }
             left.forEach(id -> evaluate(id, alarmedAt));
+            // Das Konto zuletzt sperren. Gleichzeitige Alarme sehen sonst alle dasselbe Guthaben.
+            List<Long> paid = pickups.stream().map(t -> t.vehicle.id()).filter(alarmed::contains).toList();
+            if (!paid.isEmpty() && !doctors.affordable(userId, paid)) {
+                throw tooExpensive();
+            }
             if (!alarmed.isEmpty() || !queued.isEmpty()) {
                 missions.touch(missionId);
                 events.publishEvent(new MissionUpdated(userId, missionId));
             }
         });
         return new AlarmResult(alarmed, queued, rejected);
+    }
+
+    private ApiException tooExpensive() {
+        return ApiException.conflict("Der Notarzt vom Krankenhaus kostet " + doctors.cost()
+                + " Credits je Fahrzeug, dafür reicht dein Guthaben nicht.");
+    }
+
+    /** Auch wenn der Notarzt einer ehrenamtlichen Wache gerade mit einem anderen Fahrzeug unterwegs ist. */
+    private boolean fetchesDoctor(Vehicle vehicle) {
+        return doctors.needed(crews.withoutAbsentDoctor(vehicle));
+    }
+
+    /** Fahrzeuge derselben Wache fahren denselben Umweg. */
+    private Optional<DoctorPickup.Detour> detour(Map<Journeys.Start, Optional<DoctorPickup.Detour>> known, Vehicle vehicle, LatLon start,
+                                                 Mission mission) {
+        return known.computeIfAbsent(new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
+                s -> doctors.route(vehicle, start, mission.position()));
     }
 
     private boolean canLeave(Vehicle vehicle) {
@@ -778,12 +800,13 @@ public class MissionService {
         List<Journeys.TravelTime> times = journeys.times(free.stream().map(v -> new Journeys.Start(
                 catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), true);
         Map<Long, Duration> delays = turnout.expected(free, now);
+        Map<Journeys.Start, Optional<DoctorPickup.Detour>> detours = new HashMap<>();
         List<TravelTime> result = new ArrayList<>();
         for (int i = 0; i < free.size(); i++) {
             Vehicle vehicle = free.get(i);
             Journeys.TravelTime time = times.get(i);
-            if (time != null && doctors.needed(vehicle)) {
-                time = doctors.route(vehicle, vehicle.positionAt(now), mission.position())
+            if (time != null && fetchesDoctor(vehicle)) {
+                time = detour(detours, vehicle, vehicle.positionAt(now), mission)
                         .map(d -> new Journeys.TravelTime(d.route().timeMs() / 1000, Math.round(d.route().distance()))).orElse(null);
             }
             if (time != null) {

@@ -76,10 +76,22 @@ public class VolunteerCrews {
         return result;
     }
 
+    /** Ist der Notarzt der Wache im Lehrgang oder mit einem anderen Fahrzeug unterwegs, kann dieses einen abholen. */
+    public Vehicle withoutAbsentDoctor(Vehicle vehicle) {
+        if (!vehicle.atStation() || !vehicle.doctorPickup() || vehicle.trainings().getOrDefault(DoctorPickup.DOCTOR, 0) == 0
+                || !isVolunteer(vehicle.buildingId())
+                || present(vehicle.buildingId(), List.of()).stream().anyMatch(m -> m.trainings().contains(DoctorPickup.DOCTOR))) {
+            return vehicle;
+        }
+        Map<String, Integer> trainings = new HashMap<>(vehicle.trainings());
+        trainings.remove(DoctorPickup.DOCTOR);
+        return vehicle.withCrew(Math.min(vehicle.crew(), type(vehicle).maxCrew() - 1), trainings);
+    }
+
     /** Die Wache hat keinen Notarzt, das Fahrzeug nimmt unterwegs einen auf. */
     private boolean fetchesDoctor(Vehicle vehicle) {
         return vehicle.doctorPickup() && DoctorPickup.suits(type(vehicle))
-                && vehicle.trainings().getOrDefault(DoctorPickup.DOCTOR, 0) == 0;
+                && (vehicle.doctorDue() != null || vehicle.trainings().getOrDefault(DoctorPickup.DOCTOR, 0) == 0);
     }
 
     /** Plätze für die Leute der Wache. Einer bleibt frei, wenn unterwegs ein Notarzt zusteigt. */
