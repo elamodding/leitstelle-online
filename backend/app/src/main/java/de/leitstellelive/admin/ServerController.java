@@ -1,5 +1,7 @@
 package de.leitstellelive.admin;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import de.leitstellelive.system.ServerUsage;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.realtime.Presence;
@@ -50,15 +52,22 @@ class ServerController {
     private final ServerTasks tasks;
     private final ServerOrders orders;
     private final ReleaseCheck releases;
+    private final ServerUsage usage;
+    private final AuditService audit;
+    private final TransactionTemplate tx;
     private final Presence presence;
     private final String version;
 
-    ServerController(ServerInfo info, ServerTasks tasks, ServerOrders orders, ReleaseCheck releases, Presence presence,
+    ServerController(ServerInfo info, ServerTasks tasks, ServerOrders orders, ReleaseCheck releases, ServerUsage usage,
+                     AuditService audit, TransactionTemplate tx, Presence presence,
                      @Value("${app.version}") String version) {
         this.info = info;
         this.tasks = tasks;
         this.orders = orders;
         this.releases = releases;
+        this.usage = usage;
+        this.audit = audit;
+        this.tx = tx;
         this.presence = presence;
         this.version = version;
     }
@@ -73,6 +82,19 @@ class ServerController {
         }
         return new State(version, Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()),
                 presence.onlineCount(), tasks.overview(), server);
+    }
+
+    /** Verlauf von Prozessor, Speicher, Festplatte und Datenbank. */
+    @GetMapping("/usage")
+    ServerUsage.Usage usage(@RequestParam(defaultValue = "1") @Min(1) @Max(90) int days) {
+        return usage.usage(days);
+    }
+
+    /** Räumt den Speicher des Spiels auf, ohne es neu zu starten. */
+    @PostMapping("/clean")
+    ServerUsage.Sample clean(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> audit.log(admin, "Speicher des Spiels aufgeräumt", new AuditService.Target("system", "memory", null), null));
+        return usage.clean();
     }
 
     @GetMapping("/logs/{source}")

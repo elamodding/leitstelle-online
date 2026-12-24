@@ -29,10 +29,122 @@
     "🤝 Verbundssuche #8E24AA"
   ],
   "layout": "# 💬 Gemeinschaft\n💬┃allgemein: Alles rund um das Spiel\n🙋┃vorstellung: Wer du bist und wo deine erste Wache steht\n📸┃bilder: Bildschirmfotos aus deiner Leitstelle\n🎲┃off-topic: Alles andere\n\n# 🧯 Einsatzwissen\n🚒┃feuerwehr: Löschfahrzeuge, Erweiterungen, Lehrgänge\n🚑┃rettungsdienst: Rettungswagen, Notarzt, Krankenhäuser\n🚓┃polizei: Streife, Zellen, Bereitschaftspolizei\n🔧┃thw: Fachgruppen und Technische Züge\n📋┃aao-und-taktik: Alarmvorlagen und Tipps\n\n# 🤝 Verbünde\n🔎┃verbund-suche: Verbund sucht Mitglieder, Spieler sucht Verbund\n🔥┃großlagen: Gemeinsame Großlagen absprechen\n\n# 💡 Hilfe\n❓┃fragen: Hilfe von Spielern für Spieler\n💡┃vorschläge: Ideen für das Spiel, ein Vorschlag je Nachricht\n\n# 📻 Funkkreise\n+ 📻 Funkkreis 1\n+ 📻 Funkkreis 2\n+ 🔥 Großlage\n\n# 🔒 Team (team)\n🔒┃team-chat: Interne Absprachen\n+ 🎧 Besprechung",
-  "welcome": "# 🚨 Willkommen in der Leitstelle!\nIn **Leitstelle-Live** baust du Wachen, kaufst Fahrzeuge und schickst sie auf echten Straßen zu Einsätzen. Du fängst mit Feuerwehr, Polizei, THW oder Rettungsdienst an.\n\n### 🧭 So geht es los\n📜 Lies zuerst die **Regeln**\n🎭 Wähle deine **Rollen**, damit andere sehen, was dich interessiert\n🎫 Hilfe vom Team bekommst du über ein **Ticket**\n\n### ⚠️ Wichtig\nDas hier ist ein Spiel. Bei einem echten Notfall wähle **112** oder **110**.",
+  "welcome": "# 🚨 Willkommen in der Leitstelle!\nIn **Leitstelle-Live** baust du Wachen, kaufst Fahrzeuge und schickst sie auf echten Straßen zu Einsätzen. Du fängst mit Feuerwehr, Polizei, THW oder Rettungsdienst an.\n\n### 🧭 So geht es los\n📜 Lies zuerst die **Regeln**\n🎭 Wähle deine **Rollen**, damit andere sehen, was dich interessiert\n🔗 **Verknüpfe** dein Spielkonto und bekomm die Rolle deiner Stufe\n🎫 Hilfe vom Team bekommst du über ein **Ticket**\n\n### ⚠️ Wichtig\nDas hier ist ein Spiel. Bei einem echten Notfall wähle **112** oder **110**.",
   "rules": "# 📜 Regeln\n**1. Freundlich bleiben**\nBeleidigungen, Hetze und Belästigung haben hier keinen Platz.\n\n**2. Keine Werbung, kein Spam**\nAuch nicht per Direktnachricht.\n\n**3. Keine privaten Daten**\nWeder eigene noch fremde.\n\n**4. Vorsicht mit echten Einsätzen**\nKeine Bilder oder Details, auf denen Personen erkennbar sind.\n\n**5. Keine verbotenen Inhalte**\nNichts Gewaltverherrlichendes und nichts, was nicht jugendfrei ist.\n\n**6. Der passende Kanal**\nSo finden alle schnell, was sie suchen.\n\n**7. Fehler melden statt ausnutzen**\nAm besten über ein Ticket.\n\nDas Team darf Nachrichten entfernen und Mitglieder ausschließen.",
-  "roleText": "# 🎭 Deine Rollen\nWähle, was dich interessiert. Ein zweiter Klick nimmt die Rolle wieder weg.",
+  "roleText": "# 🎭 Deine Rollen\nWähle, was dich interessiert, dann sehen andere es an deiner Farbe. Ein zweiter Klick nimmt die Rolle wieder weg.\n\n**🔔 Benachrichtigungen**\nMit den unteren Knöpfen bekommst du eine Meldung, wenn es Neues gibt.",
   "ticketIntro": "# 🎫 Hilfe vom Team\nWähle unten, worum es geht. Danach öffnet sich ein eigener Kanal, den nur du und das Team sehen.\n\nBeim Schließen speichert das Team den Verlauf in einem internen Kanal.",
   "ticketReply": "# 👋 Danke für dein Ticket!\nDas Team meldet sich hier. Bilder und weitere Angaben kannst du einfach anhängen.",
-  "color": "#E3141B"
+  "color": "#E3141B",
+  "images": true,
+  "categoryStyle": "━━ {name} ━━",
+  "rights": {
+    "everyone": [
+      "VIEW_CHANNEL",
+      "MESSAGE_SEND",
+      "MESSAGE_HISTORY",
+      "MESSAGE_ATTACH_FILES",
+      "MESSAGE_EMBED_LINKS",
+      "MESSAGE_ADD_REACTION",
+      "MESSAGE_EXT_EMOJI",
+      "CREATE_PUBLIC_THREADS",
+      "MESSAGE_SEND_IN_THREADS",
+      "USE_APPLICATION_COMMANDS",
+      "CREATE_INSTANT_INVITE",
+      "NICKNAME_CHANGE",
+      "VOICE_CONNECT",
+      "VOICE_SPEAK",
+      "VOICE_USE_VAD",
+      "VOICE_STREAM"
+    ],
+    "support": [
+      "MANAGE_THREADS",
+      "VOICE_MOVE_OTHERS"
+    ],
+    "mod": [
+      "MESSAGE_MANAGE",
+      "NICKNAME_MANAGE",
+      "MODERATE_MEMBERS",
+      "KICK_MEMBERS",
+      "VOICE_MUTE_OTHERS",
+      "VIEW_AUDIT_LOGS",
+      "MANAGE_THREADS",
+      "VOICE_MOVE_OTHERS"
+    ],
+    "lead": [
+      "MESSAGE_MENTION_EVERYONE",
+      "BAN_MEMBERS",
+      "VOICE_DEAF_OTHERS",
+      "MANAGE_EVENTS",
+      "MESSAGE_MANAGE",
+      "NICKNAME_MANAGE",
+      "MODERATE_MEMBERS",
+      "KICK_MEMBERS",
+      "VOICE_MUTE_OTHERS",
+      "VIEW_AUDIT_LOGS",
+      "MANAGE_THREADS",
+      "VOICE_MOVE_OTHERS"
+    ]
+  },
+  "look": {
+    "on": true,
+    "name": "",
+    "description": "Browserspiel rund um Feuerwehr, Rettungsdienst, Polizei und THW. Baue Wachen und fahre Einsätze auf echten Straßen.",
+    "icon": true,
+    "banner": true,
+    "verification": "MEDIUM",
+    "notifications": "MENTIONS_ONLY",
+    "filter": "ALL",
+    "afkMinutes": 15,
+    "botName": "Leitstelle",
+    "botText": "🚨 Der Funkbot der Leitstelle. Tickets, Moderation und alles Neue aus dem Spiel.",
+    "activity": "den Funk"
+  },
+  "link": {
+    "on": true,
+    "mirror": true,
+    "text": "# 🔗 Spielkonto verknüpfen\nDann bekommst du die Rolle deiner Stufe im Spiel, und deine Tickets aus dem Spiel erscheinen auch hier.\n\n### So geht es\n**1.** Öffne im Spiel mit einem Klick auf deinen Namen die Einstellungen\n**2.** Hole dir unter „Discord“ einen Code\n**3.** Drücke hier auf „Code eingeben“\n\nGib den Code niemandem. Das Team fragt dich nie danach."
+  },
+  "join": {
+    "on": true,
+    "text": "# 👋 Willkommen, {name}!\nSchön, dass du da bist, {mention}. Du bist Mitglied Nummer **{anzahl}** auf {server}.\n\nLies kurz die Regeln, wähle deine Rollen und dann ab auf die Wache.",
+    "dm": false,
+    "dmText": "# 🚨 Willkommen auf {server}!\nHallo {name}, hier findest du andere Spieler, Neuigkeiten und Hilfe vom Team.",
+    "leave": false,
+    "leaveText": "**{name}** hat den Server verlassen."
+  },
+  "guard": {
+    "on": true,
+    "messages": 6,
+    "seconds": 8,
+    "repeats": 3,
+    "mentions": 6,
+    "caps": 80,
+    "invites": true,
+    "links": false,
+    "domains": [
+      "youtube.com",
+      "youtu.be",
+      "tenor.com",
+      "openstreetmap.org"
+    ],
+    "gameWords": true,
+    "words": [],
+    "strikes": 3,
+    "timeoutMinutes": 30
+  },
+  "roleNames": {
+    "sep:team": "━━━━ 👑 TEAM ━━━━ #2B2D31",
+    "staff:lead": "👑 Leitung #E3141B",
+    "staff:mod": "🛡️ Moderation #F2C311",
+    "staff:support": "🎧 Support #26A69A",
+    "sep:game": "━━━━ 🚨 LEITSTELLE ━━━━ #2B2D31",
+    "level:EXPERT": "🏅 Profi #FFB300",
+    "level:ADVANCED": "📈 Fortgeschritten #64B5F6",
+    "level:BEGINNER": "🌱 Einsteiger #81C784",
+    "linked": "🔗 Verknüpft #B0BEC5",
+    "sep:picks": "━━━━ 🎭 INTERESSEN ━━━━ #2B2D31",
+    "sep:pings": "━━━━ 🔔 BENACHRICHTIGUNGEN ━━━━ #2B2D31",
+    "ping:news": "📢 Neuigkeiten #90A4AE",
+    "ping:updates": "🚀 Updates #90A4AE"
+  }
 }

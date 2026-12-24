@@ -1,9 +1,16 @@
 package de.leitstellelive.discord;
 
+import net.dv8tion.jda.api.utils.FileUpload;
+import net.dv8tion.jda.api.entities.IPermissionHolder;
+import java.util.Optional;
+import java.util.Objects;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.discord.DiscordLayout.Access;
 import de.leitstellelive.discord.DiscordLayout.Section;
 import de.leitstellelive.discord.DiscordSettings.Options;
+import de.leitstellelive.discord.DiscordSettings.Pick;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -18,6 +25,7 @@ import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Invite;
 import net.dv8tion.jda.api.entities.ISnowflake;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.PermissionOverride;
@@ -39,23 +47,30 @@ import net.dv8tion.jda.api.utils.messages.MessageEditBuilder;
 
 /**
  * Legt Rollen, Kanäle und Texte an. Vorhandenes bleibt, ein weiterer Lauf ergänzt nur und bringt die Texte des Bots
- * auf den neuen Stand. Nur auf ausdrücklichen Wunsch löscht er vorher alle Kanäle und Rollen.
+ * auf den neuen Stand. Nur auf ausdrücklichen Wunsch löscht er vorher alles oder stellt Aussehen und Rechte neu ein.
  */
 final class DiscordSetup {
 
-    record StaffRole(String key, String name, int color, Set<Permission> permissions) {
-    }
+    /** {@code EXTEND} ergänzt Fehlendes, {@code STYLE} setzt dazu Namen, Farben, Reihenfolge und Rechte, {@code RESET} löscht vorher alles. */
+    enum Mode { EXTEND, STYLE, RESET }
 
-    static final List<StaffRole> STAFF = List.of(
-            new StaffRole("staff:lead", "👑 Leitung", 0xE3141B, EnumSet.of(Permission.KICK_MEMBERS, Permission.BAN_MEMBERS,
-                    Permission.MODERATE_MEMBERS, Permission.MESSAGE_MANAGE)),
-            new StaffRole("staff:mod", "🛡️ Moderation", 0xF2C311, EnumSet.of(Permission.KICK_MEMBERS, Permission.MODERATE_MEMBERS,
-                    Permission.MESSAGE_MANAGE)));
+    static final String EVERYONE = "everyone";
+    static final List<String> STAFF = List.of("staff:lead", "staff:mod", "staff:support");
+    static final String LINKED = "linked";
+    static final String LEVEL = "level:";
+    static final String PING_NEWS = "ping:news";
+    static final String PING_UPDATES = "ping:updates";
+    /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}. */
+    static final List<String> OWN_ROLES = List.of("sep:team", "staff:lead", "staff:mod", "staff:support", "sep:game",
+            LEVEL + "EXPERT", LEVEL + "ADVANCED", LEVEL + "BEGINNER", LINKED, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES);
 
     static final String NEWS = "channel:news";
     static final String UPDATES = "channel:updates";
     static final String TICKETS = "category:tickets";
     static final String LOG = "channel:log";
+    static final String MOD_LOG = "channel:modlog";
+    static final String JOINS = "channel:joins";
+    static final String LINK = "channel:link";
 
     /** Rechte für Mitglieder eines Tickets und das Team. */
     static final Set<Permission> TALK = EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY,
@@ -64,24 +79,17 @@ final class DiscordSetup {
             Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
     private static final Set<Permission> SEE = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
 
-    /** Was der Bot auf dem Server dürfen muss. Rechte kann er nur vergeben, wenn er sie selbst hat. */
+    /** Ohne diese Rechte richtet der Bot nichts ein. Rechte kann er nur vergeben, wenn er sie selbst hat. */
     static final Set<Permission> NEEDED = EnumSet.of(Permission.MANAGE_ROLES, Permission.MANAGE_CHANNEL,
             Permission.VOICE_CONNECT, Permission.CREATE_PUBLIC_THREADS, Permission.CREATE_PRIVATE_THREADS,
             Permission.MESSAGE_SEND_IN_THREADS);
-
-    /** Was nach dem Leeren jeder darf. Sonst sähe niemand etwas, wenn das bisher eine gelöschte Rolle erlaubte. */
-    private static final Set<Permission> EVERYONE = EnumSet.of(Permission.VIEW_CHANNEL, Permission.CREATE_INSTANT_INVITE,
-            Permission.NICKNAME_CHANGE, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY, Permission.MESSAGE_ATTACH_FILES,
-            Permission.MESSAGE_EMBED_LINKS, Permission.MESSAGE_ADD_REACTION, Permission.MESSAGE_SEND_IN_THREADS,
-            Permission.CREATE_PUBLIC_THREADS, Permission.USE_APPLICATION_COMMANDS, Permission.VOICE_CONNECT,
-            Permission.VOICE_SPEAK, Permission.VOICE_USE_VAD, Permission.VOICE_STREAM);
-    /** Für den Einladungslink. */
-    static final Set<Permission> INVITED = EnumSet.copyOf(EVERYONE);
+    /** Für den Einladungslink. Fehlt davon etwas, lässt der Bot das Betroffene aus. */
+    static final Set<Permission> INVITED = DiscordRights.permissions();
 
     static {
-        STAFF.forEach(s -> NEEDED.addAll(s.permissions));
         NEEDED.addAll(TALK);
         INVITED.addAll(NEEDED);
+        INVITED.add(Permission.MANAGE_SERVER);
     }
 
     private final Guild guild;
@@ -90,14 +98,25 @@ final class DiscordSetup {
     private final Consumer<String> log;
     /** Vorher alles löschen. */
     private final boolean reset;
+    /** Aussehen und Rechte auch bei Vorhandenem neu setzen. */
+    private final boolean style;
+    private final DiscordLook look;
     private final List<Role> staff = new ArrayList<>();
+    private final List<Role> roles = new ArrayList<>();
+    private final List<Category> categories = new ArrayList<>();
+    /** Rechte, die der Bot nicht vergeben kann, weil sie ihm selbst fehlen. */
+    private final Set<Permission> skipped = EnumSet.noneOf(Permission.class);
+    /** Nach dem Leeren kennt die Bibliothek gelöschte Rollen des Bots noch kurz, deshalb zählen die vorher bestimmten Rechte. */
+    private Set<Permission> own;
 
-    DiscordSetup(Guild guild, DiscordSettings settings, Options options, boolean reset, Consumer<String> log) {
+    DiscordSetup(Guild guild, DiscordSettings settings, Options options, Mode mode, DiscordLook look, Consumer<String> log) {
         this.guild = guild;
         this.settings = settings;
         this.options = options;
         this.log = log;
-        this.reset = reset;
+        this.look = look;
+        this.reset = mode == Mode.RESET;
+        this.style = mode != Mode.EXTEND;
     }
 
     void run() {
@@ -114,59 +133,189 @@ final class DiscordSetup {
             throw new IllegalStateException("Es wurde nichts geändert. Die Einstellungen passen nicht: " + e.getMessage()
                     + " Ändere und speichere sie zuerst.");
         }
+        own = lasting(false);
         if (reset) {
             clear();
         } else {
             renameKeys();
         }
-        STAFF.forEach(s -> staff.add(role(s.key, s.name, s.color, s.permissions)));
-        options.picks().forEach(p -> role("role:" + p.key(), p.name(), p.color(), Set.of()));
+        if (style) {
+            everyone();
+        }
+        roles();
         crown();
 
         Category start = category("category:start", "🚨 Leitstelle", Access.READ, true);
         StandardGuildMessageChannel welcome = channel("channel:welcome", start, "👋┃willkommen", "Start hier", Access.READ, true);
         StandardGuildMessageChannel rules = channel("channel:rules", start, "📜┃regeln", "Was hier gilt", Access.READ, true);
-        message("text:rules", rules, embed(options.rules()), List.of());
+        message("text:rules", rules, "regeln", embed(options.rules()), List.of());
         List<Button> links = new ArrayList<>(List.of(link("📜", "Regeln", rules)));
         channel(NEWS, start, "📢┃ankündigungen", "Neuigkeiten, Events und Wartungen", Access.READ, true);
         channel(UPDATES, start, "🚀┃updates", "Neue Versionen und Änderungen", Access.READ, true);
-        if (!options.roles().isEmpty()) {
-            StandardGuildMessageChannel roles =
-                    channel("channel:roles", start, "🎭┃rollen", "Zeig, was dich interessiert", Access.READ, true);
-            message("text:roles", roles, embed(options.roleText()),
-                    options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList());
-            links.add(link("🎭", "Rollen", roles));
+        if (options.join().on()) {
+            channel(JOINS, start, "🛬┃neu-dabei", "Wer gerade dazugekommen ist", Access.READ, true);
+        }
+        links.add(link("🎭", "Rollen", picks(start)));
+        if (options.link().on()) {
+            StandardGuildMessageChannel link =
+                    channel(LINK, start, "🔗┃konto-verknüpfen", "Verbinde Discord mit deinem Spielkonto", Access.READ, true);
+            message("text:link", link, "konto", embed(options.link().text()), List.of(ActionRow.of(
+                    Button.success("link:enter", "Code eingeben").withEmoji(Emoji.fromUnicode("🔗")),
+                    Button.secondary("link:profile", "Mein Profil").withEmoji(Emoji.fromUnicode("🪪")))));
+            links.add(link("🔗", "Verknüpfen", link));
         }
         if (options.tickets()) {
-            // Beides nur für das Team. Einen gleichnamigen Kanal übernimmt der Bot hier nie, er könnte offen sein.
-            category(TICKETS, "🎫 Tickets", Access.TEAM, false);
-            channel(LOG, category("category:log", "🗄️ Ticket-Archiv", Access.TEAM, false), "📁┃ticket-protokoll",
-                    "Neue und geschlossene Tickets mit Verlauf", Access.TEAM, false);
             StandardGuildMessageChannel tickets =
                     channel("channel:tickets", start, "🎫┃ticket-eröffnen", "Hilfe vom Team", Access.READ, true);
             EmbedBuilder intro = embed(options.ticketIntro());
             options.topics().stream().filter(t -> !t.hint().isBlank()).forEach(t -> intro.addField(t.label(), t.hint(), true));
-            message("text:tickets", tickets, intro, options.topics().stream()
-                    .map(t -> Button.primary("ticket:open:" + DiscordLayout.plain(t.label()), t.label())).toList());
+            message("text:tickets", tickets, "tickets", intro, ActionRow.partitionOf(options.topics().stream()
+                    .map(t -> Button.primary("ticket:open:" + DiscordLayout.plain(t.label()), t.label())).toList()));
             links.add(link("🎫", "Ticket", tickets));
         }
+        Optional<VoiceChannel> afk = areas();
+        teamOnly();
+        // Zuletzt, denn die Knöpfe führen in die anderen Kanäle.
+        message("text:welcome", welcome, "willkommen", embed(options.welcome()), ActionRow.partitionOf(links));
+        if (style) {
+            arrange();
+            look.apply(guild, options, afk.orElse(null), log);
+        }
+        invite(rules);
+        if (!skipped.isEmpty()) {
+            log.accept("Diese Rechte hat der Bot selbst nicht, deshalb fehlen sie auch den Rollen: "
+                    + String.join(", ", skipped.stream().map(DiscordRights::label).toList())
+                    + ". Lade ihn über den Einladungslink noch einmal ein und starte „Gestaltung und Rechte anwenden“.");
+        }
+        log.accept("Fertig.");
+    }
+
+    private void roles() {
+        for (String key : OWN_ROLES) {
+            Role role = role(key, options.role(key), STAFF.contains(key)
+                    ? rights(options.rights().getOrDefault(key.substring("staff:".length()), List.of())) : Set.of());
+            roles.add(role);
+            if (STAFF.contains(key)) {
+                staff.add(role);
+            }
+            if (key.equals("sep:picks")) {
+                options.picks().forEach(p -> roles.add(role("role:" + p.key(), p, Set.of())));
+            }
+        }
+    }
+
+    private StandardGuildMessageChannel picks(Category start) {
+        StandardGuildMessageChannel channel =
+                channel("channel:roles", start, "🎭┃rollen", "Zeig, was dich interessiert", Access.READ, true);
+        List<ActionRow> rows = new ArrayList<>();
+        if (!options.roles().isEmpty()) {
+            rows.addAll(ActionRow.partitionOf(options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList()));
+        }
+        rows.add(ActionRow.of(List.of(PING_NEWS, PING_UPDATES).stream()
+                .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList()));
+        message("text:roles", channel, "rollen", embed(options.roleText()), rows);
+        return channel;
+    }
+
+    /** @return der Sprachkanal für Abwesende */
+    private Optional<VoiceChannel> areas() {
+        Category talk = null;
         for (Section section : DiscordLayout.parse(options.layout()).sections()) {
             String area = DiscordLayout.plain(section.name());
-            Category category = category("section:" + area, section.name(), section.access(),
-                    section.access() != Access.TEAM);
+            Category category = category("section:" + area, section.name(), section.access(), section.access() != Access.TEAM);
             for (DiscordLayout.Channel c : section.channels()) {
                 String key = "free:" + area + "/" + DiscordLayout.plain(c.name());
                 if (c.voice()) {
-                    voice(key + "/voice", category, c.name(), section.access());
+                    voice(key + "/voice", category, c.name(), c.access());
+                    talk = section.access() == Access.OPEN ? category : talk;
                 } else {
-                    channel(key, category, c.name(), c.topic(), section.access(), section.access() != Access.TEAM);
+                    channel(key, category, c.name(), c.topic(), c.access(), c.access() != Access.TEAM);
                 }
             }
         }
-        // Zuletzt, denn die Knöpfe führen in die anderen Kanäle.
-        message("text:welcome", welcome, embed(options.welcome())
-                .setThumbnail(guild.getSelfMember().getUser().getEffectiveAvatarUrl()), links);
-        log.accept("Fertig.");
+        return talk == null || !options.look().on() || options.look().afkMinutes() == 0 ? Optional.empty()
+                : Optional.of(voice("voice:afk", talk, "💤 Abwesend", Access.OPEN));
+    }
+
+    /** Nur für das Team. Einen gleichnamigen Kanal übernimmt der Bot hier nie, er könnte offen sein. */
+    private void teamOnly() {
+        if (options.tickets() || options.link().mirror()) {
+            category(TICKETS, "🎫 Tickets", Access.TEAM, false);
+        }
+        Category logs = category("category:log", "🗄️ Protokolle", Access.TEAM, false);
+        channel(LOG, logs, "📁┃ticket-protokoll", "Neue und geschlossene Tickets mit Verlauf", Access.TEAM, false);
+        channel(MOD_LOG, logs, "🛡️┃moderation", "Was die automatische Moderation und das Team getan haben", Access.TEAM, false);
+    }
+
+    private Set<Permission> rights(Collection<String> keys) {
+        Set<Permission> wanted = DiscordRights.of(keys);
+        Set<Permission> missing = EnumSet.copyOf(wanted);
+        missing.removeAll(own);
+        skipped.addAll(missing);
+        wanted.removeAll(missing);
+        return wanted;
+    }
+
+    private void everyone() {
+        Set<Permission> wanted = rights(options.rights().getOrDefault(EVERYONE, List.of()));
+        if (reset || !wanted.equals(guild.getPublicRole().getPermissions())) {
+            guild.getPublicRole().getManager().setPermissions(wanted).complete();
+            log.accept("Rechte für alle Mitglieder gesetzt");
+        }
+    }
+
+    private boolean valid(String url) {
+        if (url.isEmpty()) {
+            return false;
+        }
+        try {
+            Invite.resolve(guild.getJDA(), url.substring(url.lastIndexOf('/') + 1)).complete();
+            return true;
+        } catch (ErrorResponseException e) {
+            return e.getErrorResponse() != ErrorResponse.UNKNOWN_INVITE;
+        }
+    }
+
+    /** Dauerhafter Link, den das Spiel den Spielern zeigt. */
+    private void invite(StandardGuildMessageChannel channel) {
+        try {
+            if (!reset && valid(settings.invite())) {
+                return;
+            }
+            settings.saveInvite(null);
+            settings.saveInvite(channel.createInvite().setMaxAge(0).setMaxUses(0).setUnique(false).complete().getUrl());
+            log.accept("Einladung für das Spiel erstellt");
+        } catch (RuntimeException e) {
+            log.accept("Der Bot kann keine Einladung erstellen, im Spiel fehlt deshalb der Link zum Server");
+        }
+    }
+
+    /** Neu Angelegtes steht schon richtig, nur Älteres muss umziehen. */
+    private void arrange() {
+        if (reset) {
+            return;
+        }
+        try {
+            List<Role> below = guild.getRoles().stream().filter(r -> !r.isPublicRole() && guild.getSelfMember().canInteract(r)).toList();
+            List<Role> above = guild.getRoles().stream().filter(r -> !r.isPublicRole() && !below.contains(r)).toList();
+            List<Role> wanted = new ArrayList<>(above);
+            roles.stream().filter(r -> !above.contains(r)).forEach(wanted::add);
+            below.stream().filter(r -> !wanted.contains(r)).forEach(wanted::add);
+            if (!wanted.equals(guild.getRoles().stream().filter(r -> !r.isPublicRole()).toList())) {
+                // Mit false beginnt die Liste bei der höchsten Rolle.
+                guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(wanted::indexOf)).complete();
+                log.accept("Rollen sortiert");
+            }
+            List<Category> now = guild.getCategories();
+            List<Category> order = new ArrayList<>(categories);
+            now.stream().filter(c -> !order.contains(c)).forEach(order::add);
+            if (!order.equals(now)) {
+                guild.modifyCategoryPositions().sortOrder(Comparator.comparingInt(order::indexOf)).complete();
+                log.accept("Bereiche sortiert");
+            }
+        } catch (RuntimeException e) {
+            log.accept("Die Reihenfolge ließ sich nicht ändern: " + e.getMessage());
+        }
     }
 
     private void renameKeys() {
@@ -181,10 +330,10 @@ final class DiscordSetup {
     }
 
     /** Die Rechte, die dem Bot bleiben, wenn alle löschbaren Rollen weg sind. */
-    private Set<Permission> lasting() {
+    private Set<Permission> lasting(boolean managedOnly) {
         long raw = guild.getPublicRole().getPermissionsRaw();
         for (Role role : guild.getSelfMember().getUnsortedRoles()) {
-            raw |= role.isManaged() ? role.getPermissionsRaw() : 0;
+            raw |= role.isManaged() || !managedOnly ? role.getPermissionsRaw() : 0;
         }
         Set<Permission> rights = Permission.getPermissions(raw);
         return rights.contains(Permission.ADMINISTRATOR) ? EnumSet.allOf(Permission.class) : rights;
@@ -196,7 +345,7 @@ final class DiscordSetup {
             throw new IllegalStateException("Es wurde nichts gelöscht. Auf Community-Servern schützt Discord einzelne Kanäle. Schalte in "
                     + "den Servereinstellungen die Community-Funktion ab und starte noch einmal.");
         }
-        Set<Permission> lasting = lasting();
+        Set<Permission> lasting = lasting(true);
         if (!lasting.containsAll(NEEDED)) {
             throw new IllegalStateException("Es wurde nichts gelöscht. Der Bot hat einen Teil seiner Rechte aus Rollen, die er dabei löscht. "
                     + "Lade ihn über den Einladungslink noch einmal ein und starte dann neu.");
@@ -224,16 +373,13 @@ final class DiscordSetup {
                     .forEach(c -> delete(c.delete(), c, deleted));
             log.accept("Lösche " + roles.size() + " Rollen");
             roles.forEach(r -> delete(r.delete(), r, deleted));
-            // Die Bibliothek kennt Gelöschtes noch kurz, deshalb zählen die vorher bestimmten Rechte.
-            Set<Permission> everyone = EnumSet.copyOf(EVERYONE);
-            everyone.retainAll(lasting);
-            guild.getPublicRole().getManager().setPermissions(everyone).complete();
         } catch (ErrorResponseException e) {
             throw new IllegalStateException("Discord hat abgebrochen: " + e.getMeaning() + ". Gelöscht sind bisher " + deleted.size()
                     + " Kanäle und Rollen, starte einfach noch einmal."
                     + (guild.getRequiredMFALevel() == Guild.MFALevel.TWO_FACTOR_AUTH ? " Der Server verlangt für die Moderation die "
                     + "Zwei-Faktor-Anmeldung, sie muss am Discord-Konto eingeschaltet sein, dem der Bot gehört." : ""));
         }
+        own = lasting;
         settings.forget(guild.getIdLong());
         log.accept("Der Server ist leer, jetzt beginnt der Aufbau");
     }
@@ -277,34 +423,50 @@ final class DiscordSetup {
                 .withEmoji(Emoji.fromUnicode(emoji));
     }
 
-    private Role role(String key, String name, int color, Collection<Permission> permissions) {
+    private Role role(String key, Pick look, Set<Permission> permissions) {
         OptionalLong known = settings.object(guild.getIdLong(), key);
         Role role = known.isPresent() ? guild.getRoleById(known.getAsLong()) : null;
         // Nach dem Leeren kennt die Bibliothek Gelöschtes noch kurz, deshalb übernimmt der Bot dann nichts.
         if (role == null && !reset) {
-            List<Role> same = guild.getRolesByName(name, true);
-            if (permissions.isEmpty()) {
+            List<Role> same = guild.getRolesByName(look.name(), true);
+            if (!STAFF.contains(key)) {
                 role = same.stream().filter(r -> !r.isManaged() && guild.getSelfMember().canInteract(r) && harmless(r, settings))
                         .findFirst().orElse(null);
             } else if (!same.isEmpty()) {
                 // Wer sie hat, sähe sonst ungefragt alle Tickets.
-                log.accept("Eine Rolle „" + name + "“ gab es schon, sie bleibt unberührt. Tickets sieht nur die neue");
+                log.accept("Eine Rolle „" + look.name() + "“ gab es schon, sie bleibt unberührt. Tickets sieht nur die neue");
             }
         }
+        boolean hoisted = STAFF.contains(key) || key.startsWith(LEVEL);
         if (role == null) {
-            role = guild.createRole().setName(name).setColor(color).setHoisted(!permissions.isEmpty())
+            role = guild.createRole().setName(look.name()).setColor(look.color()).setHoisted(hoisted)
                     .setPermissions(permissions).complete();
-            log.accept("Rolle " + name + " angelegt");
+            log.accept("Rolle " + look.name() + " angelegt");
+        } else if (style && !reset) {
+            restyle(role, look, hoisted, permissions);
         }
         settings.remember(guild.getIdLong(), key, role.getIdLong());
         return role;
+    }
+
+    private void restyle(Role role, Pick look, boolean hoisted, Set<Permission> permissions) {
+        if (role.getName().equals(look.name()) && (role.getColors().getPrimaryRaw() & 0xFFFFFF) == look.color()
+                && role.isHoisted() == hoisted && role.getPermissions().equals(permissions)) {
+            return;
+        }
+        if (!guild.getSelfMember().canInteract(role)) {
+            log.accept("Die Rolle " + role.getName() + " steht über der des Bots und bleibt, wie sie ist");
+            return;
+        }
+        role.getManager().setName(look.name()).setColor(look.color()).setHoisted(hoisted).setPermissions(permissions).complete();
+        log.accept("Rolle " + look.name() + " angepasst");
     }
 
     /** Ohne Rechte auf dem Server und in Kanälen, also gefahrlos für jeden. */
     static boolean harmless(Role role, DiscordSettings settings) {
         Guild guild = role.getGuild();
         return role.getPermissionsRaw() == 0
-                && STAFF.stream().noneMatch(s -> settings.object(guild.getIdLong(), s.key).orElse(0) == role.getIdLong())
+                && STAFF.stream().noneMatch(key -> settings.object(guild.getIdLong(), key).orElse(0) == role.getIdLong())
                 && guild.getChannels().stream().filter(IPermissionContainer.class::isInstance)
                         .map(c -> ((IPermissionContainer) c).getPermissionOverride(role))
                         .noneMatch(o -> o != null && o.getAllowedRaw() != 0);
@@ -312,6 +474,10 @@ final class DiscordSetup {
 
     /** Zieht die Rechte vorhandener Kanäle nach, zum Beispiel wenn ein Bereich nachträglich nur dem Team gehören soll. */
     private void protect(IPermissionContainer channel, String name, Access access) {
+        if (style) {
+            enforce(channel, name, access);
+            return;
+        }
         PermissionOverride everyone = channel.getPermissionOverride(guild.getPublicRole());
         Set<Permission> denied = everyone == null ? Set.of() : everyone.getDenied();
         if (access == Access.OPEN) {
@@ -330,18 +496,51 @@ final class DiscordSetup {
         log.accept(name + (access == Access.TEAM ? " ist jetzt nur für das Team sichtbar" : " kann jetzt nur das Team beschreiben"));
     }
 
-    private Category category(String key, String name, Access access, boolean adopt) {
+    /** Setzt die Rechte eines Kanals genau so, wie der Bot ihn neu anlegen würde. */
+    private void enforce(IPermissionContainer channel, String name, Access access) {
+        Map<IPermissionHolder, List<Set<Permission>>> wanted = access == Access.OPEN ? Map.of() : overrides(access);
+        boolean same = channel.getPermissionOverrides().size() == wanted.size() && wanted.entrySet().stream().allMatch(e -> {
+            PermissionOverride now = channel.getPermissionOverride(e.getKey());
+            return now != null && now.getAllowed().equals(e.getValue().get(0)) && now.getDenied().equals(e.getValue().get(1));
+        });
+        if (same) {
+            return;
+        }
+        // Erst den Zugang des Bots, sonst sperrt er sich aus. Beim Öffnen fällt umgekehrt zuerst die Sperre und zuletzt sein Zugang.
+        wanted.forEach((holder, rights) -> channel.upsertPermissionOverride(holder)
+                .setPermissions(rights.get(0), rights.get(1)).complete());
+        channel.getPermissionOverrides().stream().filter(o -> wanted.keySet().stream().noneMatch(h -> h.getIdLong() == o.getIdLong()))
+                .sorted(Comparator.comparingInt(o -> o.getIdLong() == guild.getPublicRole().getIdLong() ? 0
+                        : o.getIdLong() == guild.getSelfMember().getIdLong() ? 2 : 1)).toList().forEach(o -> o.delete().complete());
+        log.accept("Rechte für " + name + " gesetzt");
+    }
+
+    private Map<IPermissionHolder, List<Set<Permission>>> overrides(Access access) {
+        Map<IPermissionHolder, List<Set<Permission>>> result = new LinkedHashMap<>();
+        result.put(guild.getSelfMember(), List.of(allowed(), Set.of()));
+        staff.forEach(role -> result.put(role, List.of(allowed(), Set.of())));
+        result.put(guild.getPublicRole(), List.of(Set.of(), access == Access.TEAM ? SEE : WRITE));
+        return result;
+    }
+
+    private Category category(String key, String plain, Access access, boolean adopt) {
+        String name = options.category(plain);
         OptionalLong known = settings.object(guild.getIdLong(), key);
         Category category = known.isPresent() ? guild.getCategoryById(known.getAsLong()) : null;
         if (category == null && adopt && !reset) {
-            category = guild.getCategoriesByName(name, true).stream().findFirst().orElse(null);
+            category = guild.getCategories().stream().filter(c -> DiscordLayout.alike(c.getName(), plain)).findFirst().orElse(null);
         }
         if (category == null) {
             category = restrict(guild.createCategory(name), access).complete();
             log.accept("Bereich " + name + " angelegt");
         } else {
+            if (style && !category.getName().equals(name)) {
+                category.getManager().setName(name).complete();
+                log.accept("Bereich " + name + " umbenannt");
+            }
             protect(category, "Bereich " + name, access);
         }
+        categories.add(category);
         settings.remember(guild.getIdLong(), key, category.getIdLong());
         return category;
     }
@@ -357,13 +556,26 @@ final class DiscordSetup {
             channel = restrict(guild.createTextChannel(name, category).setTopic(topic), access).complete();
             log.accept("Kanal " + name + " angelegt");
         } else {
+            if (style) {
+                restyle(channel, category, name, topic);
+            }
             protect(channel, "Kanal " + name, access);
         }
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
         return channel;
     }
 
-    private void voice(String key, Category category, String name, Access access) {
+    private void restyle(StandardGuildMessageChannel channel, Category category, String name, String topic) {
+        String wanted = DiscordLayout.normal(name);
+        boolean moved = channel.getParentCategoryIdLong() != category.getIdLong();
+        if (channel.getName().equals(wanted) && topic.equals(Objects.requireNonNullElse(channel.getTopic(), "")) && !moved) {
+            return;
+        }
+        channel.getManager().setName(wanted).setTopic(topic).setParent(category).complete();
+        log.accept("Kanal " + name + " angepasst");
+    }
+
+    private VoiceChannel voice(String key, Category category, String name, Access access) {
         OptionalLong known = settings.object(guild.getIdLong(), key);
         VoiceChannel channel = known.isPresent() ? guild.getVoiceChannelById(known.getAsLong()) : null;
         if (channel == null && access != Access.TEAM && !reset) {
@@ -373,9 +585,13 @@ final class DiscordSetup {
             channel = restrict(guild.createVoiceChannel(name, category), access).complete();
             log.accept("Sprachkanal " + name + " angelegt");
         } else {
+            if (style && !channel.getName().equals(name)) {
+                channel.getManager().setName(name).complete();
+            }
             protect(channel, "Sprachkanal " + name, access);
         }
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
+        return channel;
     }
 
     private static boolean same(GuildChannel channel, String name) {
@@ -386,9 +602,8 @@ final class DiscordSetup {
         if (access == Access.OPEN) {
             return action;
         }
-        action.addPermissionOverride(guild.getPublicRole(), Set.of(), access == Access.TEAM ? SEE : WRITE);
-        staff.forEach(role -> action.addPermissionOverride(role, allowed(), Set.of()));
-        return action.addPermissionOverride(guild.getSelfMember(), allowed(), Set.of());
+        overrides(access).forEach((holder, rights) -> action.addPermissionOverride(holder, rights.get(0), rights.get(1)));
+        return action;
     }
 
     private static Set<Permission> allowed() {
@@ -398,9 +613,13 @@ final class DiscordSetup {
     }
 
     /** Schreibt den Text oder ändert die eigene frühere Nachricht. */
-    private void message(String key, StandardGuildMessageChannel channel, EmbedBuilder embed, List<Button> buttons) {
-        MessageCreateData data = new MessageCreateBuilder().setEmbeds(embed.build()).setAllowedMentions(Set.of())
-                .setComponents(buttons.isEmpty() ? List.of() : ActionRow.partitionOf(buttons)).build();
+    private void message(String key, StandardGuildMessageChannel channel, String image, EmbedBuilder embed, List<ActionRow> rows) {
+        MessageCreateBuilder builder = new MessageCreateBuilder().setAllowedMentions(Set.of()).setComponents(rows);
+        if (options.images()) {
+            builder.setFiles(FileUpload.fromData(DiscordLook.image(image), image + ".png"));
+            builder.addEmbeds(new EmbedBuilder().setColor(options.rgb()).setImage("attachment://" + image + ".png").build());
+        }
+        MessageCreateData data = builder.addEmbeds(embed.build()).build();
         OptionalLong known = settings.object(guild.getIdLong(), key);
         if (known.isPresent()) {
             try {

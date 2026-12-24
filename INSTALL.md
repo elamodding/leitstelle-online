@@ -23,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.21.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.22.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.21.0.run
+sudo bash /root/leitstelle-live-installer-0.22.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.21.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.22.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -114,7 +114,7 @@ Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel
 oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
 
 ```bash
-sudo bash leitstelle-live-installer-0.21.0.run --port 8090 --domain spiel.example.de --email admin@example.de
+sudo bash leitstelle-live-installer-0.22.0.run --port 8090 --domain spiel.example.de --email admin@example.de
 ```
 
 Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
@@ -240,11 +240,12 @@ des Löschens ist das Spiel kurz gestoppt. Danach müssen sich alle neu anmelden
 
 ### Discord-Bot
 
-Auf Wunsch richtet das Spiel einen Discord-Server ein und verwaltet dort Tickets, Schritt für Schritt im
+Auf Wunsch richtet das Spiel einen Discord-Server ein, verwaltet dort Tickets, verbindet Spielkonten und moderiert, Schritt für Schritt im
 [Admin-Handbuch](docs/ADMIN-HANDBUCH.md#discord-bot). Der Server braucht dafür ausgehend `discord.com`, `gateway.discord.gg` und
 weitere Adressen unter `discord.gg` auf Port 443. Der Token steht in der Datenbank und damit auch in deren Backups. Von einem Ticket speichert
 das Spiel Name und Kennung bei Discord, Thema und Betreff und löscht sie 90 Tage nach dem Schließen; der Verlauf bleibt in Discord.
-Nenne das in deiner Datenschutzerklärung.
+Verknüpfte
+Spieler speichert es mit Name und Kennung, bis sie die Verknüpfung lösen, Eingriffe der Moderation 180 Tage. Nenne das in deiner Datenschutzerklärung.
 
 ### KI für die Öffentlichkeitsarbeit
 
@@ -416,7 +417,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.21.0.run --repair
+sudo bash leitstelle-live-installer-0.22.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -424,7 +425,7 @@ sudo bash leitstelle-live-installer-0.21.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.21.0.run \
+sudo bash leitstelle-live-installer-0.22.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -488,8 +489,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.21.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.21.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.22.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.22.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

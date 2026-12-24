@@ -1150,6 +1150,9 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
+| `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
+| `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
 ```json
 { "ticket": { "id": 8, "userId": 7, "player": "Florian_1", "subject": "...", "category": "BUG",
@@ -1545,21 +1548,28 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI oder während eines anderen Laufs 409 |
 | `DELETE /ai/radio/{id}` | einen Funkspruch löschen |
 | `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source", "questions" } }` oder `{ "at", "error" }` |
-| `GET /discord` | `bot`, `options`, `defaults`, `tickets` (offene) |
+| `GET /discord` | `bot`, `options`, `defaults`, `rights` (vergebbare Rechte: `key`, `label`, `team`), `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
 | `DELETE /discord` | Bot abschalten und Token löschen, die Einstellungen bleiben |
 | `POST /discord/reconnect` | neu verbinden |
 | `PUT /discord/server` | `{ "server": "…" }`: Server wählen, Kennung aus `bot.servers` |
-| `PUT /discord/options` | `tickets`, `maxOpen`, `topics` (`label`, `hint`), `news`, `releases`, `roles`, `layout`, `welcome`, `rules`, `roleText`, `ticketIntro`, `ticketReply`, `color` (`#RRGGBB`), alle Pflicht. Rollen dürfen auf eine Farbe enden: `🚒 Feuerwehr #E53935` |
-| `POST /discord/setup` | `{ "reset": true, "server": "…" }`: löscht vorher alle Kanäle und Rollen, `server` muss der gewählte sein, sonst 409. `false` ergänzt nur. Läuft im Hintergrund |
+| `PUT /discord/options` | alle Einstellungen in der Form von `options`, Fehlendes oder Falsches: 400 |
+| `POST /discord/setup` | `{ "mode": "RESET", "server": "…" }`: löscht vorher alle Kanäle und Rollen, `server` muss der gewählte sein, sonst 409. `STYLE` gestaltet um und setzt die Rechte, `EXTEND` ergänzt nur. Läuft im Hintergrund |
+| `GET /discord/portal` | `ping`, `members`, `linked`, `invite`, `channels` (`id`, `name`), `links`, `incidents` |
+| `POST /discord/posts` | `{ "channel", "title", "text", "ping" }`: als Bot schreiben, `ping` leer, `ping:news` oder `ping:updates` |
+| `DELETE /discord/links/{spieler}` | Verknüpfung lösen, Antwort wie `GET /discord/portal` |
+| `DELETE /discord/incidents/{id}` | Eintrag der Moderation löschen, Antwort wie `GET /discord/portal` |
+| `GET /server/usage?days=1` | `now`, `samples` (Mittelwerte, höchstens rund 300), `tables` (`name`, `size`); 1 bis 90 Tage. Je Messung `at`, `cpu` (Prozent), `memory`, `memoryTotal`, `heap`, `heapMax`, `disk`, `diskTotal`, `database` in Byte |
+| `POST /server/clean` | Speicher des Spiels aufräumen, Antwort: neue Messung |
 
 - `server`: `services` (Zustand laut systemd), `domain`, `email`, `port`, `tls`, `certificateUntil`, `osmUrl`, `ramGb`,
-  `appHeap`, `routingHeap`, `diskFree`, `diskTotal`. Fehlt, wenn der Server keine Auskunft gibt.
+  `appHeap`, `routingHeap`, `memory` (Byte je Dienst), `diskFree`, `diskTotal`. Fehlt, wenn der Server keine Auskunft gibt.
 - `key` leer: der gespeicherte Schlüssel, nur bei unveränderter `url` (sonst 400). Keine Antwort enthält ihn. Lehnt der
   Anbieter ab oder ist er nicht erreichbar: 409.
 - `bot`: `status` (`OFF`, `CONNECTING`, `ONLINE`, `ERROR`), `error`, `name`, `invite` (Link), `content` (darf Texte lesen),
+  `members` (erfährt von Beitritten), `missing` (fehlende Rechte),
   `servers`, `server`, `ready` (eingerichtet), `running` und `progress` der Einrichtung. Keine Antwort enthält den Token.
-  Lehnt Discord ihn ab: 400, nicht erreichbar: 409. Alle Aufrufe unter `/discord` antworten wie `GET /discord`.
+  Lehnt Discord ihn ab: 400, nicht erreichbar: 409. Wo nichts anderes steht, antworten die Aufrufe unter `/discord` wie `GET /discord`.
 
 ### System
 

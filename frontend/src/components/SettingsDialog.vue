@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import BaseDialog from './BaseDialog.vue'
+import DiscordLink from './DiscordLink.vue'
 import PlayStyleFields from './PlayStyleFields.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -46,6 +47,7 @@ async function save() {
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
     </form>
+    <DiscordLink />
     <template #footer><button class="btn btn-primary" form="settings" :disabled="busy">Speichern</button></template>
   </BaseDialog>
 </template>

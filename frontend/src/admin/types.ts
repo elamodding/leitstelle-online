@@ -580,6 +580,8 @@ export interface ServerFacts {
   osmUrl: string
   ramGb: number
   /** Wie in der Konfiguration, zum Beispiel `4g`. */
+  /** Belegter Speicher je Dienst in Byte, fehlt bei älteren Installationen. */
+  memory?: Record<string, number>
   appHeap: string
   routingHeap: string
   diskFree: number
@@ -593,6 +595,25 @@ export interface ServerState {
   tasks: SystemOverview['tasks']
   /** Fehlt, wenn der Server keine Auskunft gibt. */
   server?: ServerFacts
+}
+
+export interface UsageSample {
+  at: string
+  cpu?: number
+  memory: number
+  memoryTotal: number
+  heap: number
+  heapMax: number
+  disk: number
+  diskTotal: number
+  database: number
+}
+
+export interface ServerUsage {
+  now: UsageSample
+  samples: UsageSample[]
+  /** Die größten Tabellen der Datenbank. */
+  tables: { name: string; size: number }[]
 }
 
 export interface Release {
@@ -648,6 +669,37 @@ export interface DiscordOptions {
   ticketReply: string
   /** Farbe der Nachrichten, zum Beispiel „#E3141B“. */
   color: string
+  images: boolean
+  /** Muster für die Namen der Bereiche, {name} ist der Name. */
+  categoryStyle: string
+  /** Feste Rollen als „Name #Farbe“. */
+  roleNames: Record<string, string>
+  /** Rechte für everyone, support, mod und lead. */
+  rights: Record<string, string[]>
+  look: {
+    on: boolean; name: string; description: string; icon: boolean; banner: boolean; verification: string; notifications: string
+    filter: string; afkMinutes: number; botName: string; botText: string; activity: string
+  }
+  link: { on: boolean; mirror: boolean; text: string }
+  join: { on: boolean; text: string; dm: boolean; dmText: string; leave: boolean; leaveText: string }
+  /** Automatische Moderation, 0 schaltet eine Zahl ab. */
+  guard: {
+    on: boolean; messages: number; seconds: number; repeats: number; mentions: number; caps: number; invites: boolean; links: boolean
+    domains: string[]; gameWords: boolean; words: string[]; strikes: number; timeoutMinutes: number
+  }
+}
+
+export type DiscordMode = 'EXTEND' | 'STYLE' | 'RESET'
+
+export interface DiscordPortal {
+  /** Verzögerung in Millisekunden, negativ ohne Verbindung. */
+  ping: number
+  members: number
+  linked: number
+  invite: string
+  channels: { id: string; name: string }[]
+  links: { userId: number; player: string; discordId: string; discordName: string; level: string; linkedAt: string }[]
+  incidents: { id: number; userId: string; user: string; kind: 'AUTO' | 'WARN' | 'MUTE' | 'PURGE'; detail: string; by: string; createdAt: string }[]
 }
 
 export interface DiscordState {
@@ -658,6 +710,10 @@ export interface DiscordState {
     invite?: string
     /** Darf der Bot Texte lesen? */
     content: boolean
+    /** Erfährt der Bot, wer beitritt und geht? */
+    members: boolean
+    /** Rechte, die dem Bot auf dem Server fehlen. */
+    missing: string[]
     servers: { id: string; name: string }[]
     server?: string
     ready: boolean
@@ -666,6 +722,8 @@ export interface DiscordState {
   }
   options: DiscordOptions
   defaults: DiscordOptions
+  /** Vergebbare Rechte, team nur für Rollen des Teams. */
+  rights: { key: string; label: string; team: boolean }[]
   tickets: {
     id: number
     guildId: string

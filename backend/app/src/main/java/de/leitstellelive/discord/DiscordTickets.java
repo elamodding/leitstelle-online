@@ -62,7 +62,7 @@ public class DiscordTickets {
             DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"));
     private static final int MAX_MESSAGES = 5000;
     /** Keine Threads, denn sie verschwänden mit dem Kanal, ohne im Verlauf zu stehen. */
-    private static final Set<Permission> HIDDEN = EnumSet.of(Permission.VIEW_CHANNEL, Permission.CREATE_PUBLIC_THREADS,
+    static final Set<Permission> HIDDEN = EnumSet.of(Permission.VIEW_CHANNEL, Permission.CREATE_PUBLIC_THREADS,
             Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
 
     private final JdbcClient db;
@@ -88,7 +88,7 @@ public class DiscordTickets {
         }
         long guild = member.getGuild().getIdLong();
         return member.hasPermission(Permission.MANAGE_CHANNEL) || DiscordSetup.STAFF.stream()
-                .map(s -> settings.object(guild, s.key())).filter(OptionalLong::isPresent)
+                .map(key -> settings.object(guild, key)).filter(OptionalLong::isPresent)
                 .anyMatch(id -> member.getUnsortedRoles().stream().anyMatch(r -> r.getIdLong() == id.getAsLong()));
     }
 
@@ -153,12 +153,7 @@ public class DiscordTickets {
                     .addPermissionOverride(guild.getPublicRole(), Set.of(), HIDDEN)
                     .addPermissionOverride(member, DiscordSetup.TALK, Set.of())
                     .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
-            for (DiscordSetup.StaffRole staff : DiscordSetup.STAFF) {
-                OptionalLong role = settings.object(guild.getIdLong(), staff.key());
-                if (role.isPresent() && guild.getRoleById(role.getAsLong()) != null) {
-                    action.addRolePermissionOverride(role.getAsLong(), DiscordSetup.TALK, Set.of());
-                }
-            }
+            allowStaff(action, guild);
             channel = action.complete();
         } catch (RuntimeException e) {
             db.sql("DELETE FROM discord_tickets WHERE id = :id").param("id", id).update();
@@ -184,6 +179,15 @@ public class DiscordTickets {
         return "Dein Ticket ist offen: " + channel.getAsMention();
     }
 
+    void allowStaff(ChannelAction<TextChannel> action, Guild guild) {
+        for (String staff : DiscordSetup.STAFF) {
+            OptionalLong role = settings.object(guild.getIdLong(), staff);
+            if (role.isPresent() && guild.getRoleById(role.getAsLong()) != null) {
+                action.addRolePermissionOverride(role.getAsLong(), DiscordSetup.TALK, Set.of());
+            }
+        }
+    }
+
     private Optional<Row> at(long channelId) {
         return find(channelId).filter(t -> !t.closed);
     }
@@ -197,6 +201,12 @@ public class DiscordTickets {
     private static Row row(ResultSet rs, int i) throws SQLException {
         return new Row(rs.getLong("id"), rs.getLong("user_id"), rs.getString("user_name"), rs.getString("topic"),
                 rs.getString("subject"), rs.getObject("closed_at") != null);
+    }
+
+    /** Auch Kanäle zu Tickets aus dem Spiel. */
+    boolean isTicket(long channelId) {
+        return find(channelId).isPresent() || db.sql("SELECT EXISTS (SELECT 1 FROM discord_game_tickets WHERE channel_id = :id)")
+                .param("id", channelId).query(Boolean.class).single();
     }
 
     boolean mayClose(Member member, long channelId) {

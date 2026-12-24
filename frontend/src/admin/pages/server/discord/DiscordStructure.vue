@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import type { DiscordOptions } from '../../../types'
+
+/** Kanäle, Themen für Tickets und die Texte des Bots. */
+const form = defineModel<DiscordOptions>({ required: true })
+const TEXTS = [
+  { key: 'welcome', label: 'Willkommen', max: 2000 }, { key: 'rules', label: 'Regeln', max: 2000 },
+  { key: 'roleText', label: 'Über den Rollen zur Wahl', max: 2000 },
+  { key: 'ticketIntro', label: 'Über den Knöpfen für Tickets', max: 2000 },
+  { key: 'ticketReply', label: 'Begrüßung im neuen Ticket', max: 1500 },
+] as const
+const MAX_TOPICS = 10
+</script>
+
+<template>
+  <div class="boxes">
+    <section class="box wide">
+      <h2>Kanäle</h2>
+      <label class="field">Bereiche und Kanäle <textarea v-model="form.layout" class="input code" rows="18" maxlength="20000" spellcheck="false" /></label>
+      <p class="muted">„# Name“ beginnt einen Bereich, „name: Thema“ ist ein Textkanal, „+ Name“ ein Sprachkanal. Mit „(lesen)“ hinter dem Namen schreibt dort nur das Team, mit „(team)“ sieht ihn auch nur das Team. Das geht bei Bereichen und bei einzelnen Kanälen. Die Kanäle für Regeln, Ankündigungen, Verknüpfen und Tickets legt der Bot immer selbst an.</p>
+      <label class="field">Muster für die Namen der Bereiche <input v-model="form.categoryStyle" class="input" maxlength="40" required /></label>
+      <p class="muted">{name} steht für den Namen. Ein Bereich „💡 Hilfe“ heißt so: {{ form.categoryStyle.replace('{name}', '💡 Hilfe') }}</p>
+    </section>
+    <section class="box">
+      <h2>Tickets und Meldungen</h2>
+      <label class="check"><input v-model="form.news" type="checkbox" /> Neuigkeiten des Spiels in „ankündigungen“ übernehmen</label>
+      <label class="check"><input v-model="form.releases" type="checkbox" /> Neue Versionen in „updates“ melden</label>
+      <label class="check"><input v-model="form.tickets" type="checkbox" /> Tickets auf Discord annehmen</label>
+      <label class="field">Offene Tickets je Mitglied <input v-model.number="form.maxOpen" class="input" type="number" min="1" max="10" required /></label>
+      <h3>Themen für Tickets</h3>
+      <div v-for="(topic, i) in form.topics" :key="i" class="topic">
+        <label class="field">Thema <input v-model="topic.label" class="input" maxlength="40" required /></label>
+        <label class="field">Frage dazu <input v-model="topic.hint" class="input" maxlength="100" /></label>
+        <button type="button" class="btn btn-small" :disabled="form.topics.length === 1" :aria-label="`Thema ${topic.label} entfernen`" @click="form.topics.splice(i, 1)">Entfernen</button>
+      </div>
+      <div class="actions"><button type="button" class="btn btn-small" :disabled="form.topics.length >= MAX_TOPICS" @click="form.topics.push({ label: '', hint: '' })">Thema hinzufügen</button></div>
+    </section>
+    <section class="box">
+      <h2>Texte</h2>
+      <label v-for="t in TEXTS" :key="t.key" class="field">{{ t.label }} <textarea v-model="form[t.key]" class="input" rows="6" :maxlength="t.max" required /></label>
+      <p class="muted">Der Bot schreibt alle Texte als farbige Karten. „# Titel“ in der ersten Zeile wird zur Überschrift, „### Abschnitt“ gliedert, **Text** ist fett.</p>
+    </section>
+  </div>
+  <p class="muted">Texte, Themen und Kanäle kommen erst über „Bot und Aufbau“ in Discord an.</p>
+</template>
+
+<style scoped>
+.wide { grid-column: 1 / -1; }
+.topic { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; align-items: end; margin-bottom: 0.75rem; }
+.code { font-family: ui-monospace, monospace; }
+</style>

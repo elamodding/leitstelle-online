@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.22.0
+
+Spielkonto und Discord gehören jetzt zusammen.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- In den Einstellungen verknüpfst du dein Spielkonto mit Discord und bekommst dort die Rolle deiner Stufe
+- Tickets aus dem Spiel erscheinen auch auf Discord. Antworten kannst du auf beiden Seiten
+- Neu gestalteter Discord-Server mit Titelbildern, Rollengruppen und eigenen Farben
+- Neue Befehle auf Discord: `/profil` zeigt deine Leitstelle, `/rangliste` die Besten der letzten 7 Tage
+- Auf Wunsch benachrichtigt dich Discord bei Neuigkeiten oder neuen Versionen
+
 ## 0.21.0
 
 Adresssuche auf der Karte, sichtbare Anhänger und Abrollbehälter, Ortsverbände für den Rettungsdienst.

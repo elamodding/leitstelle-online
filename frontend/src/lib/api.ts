@@ -8,6 +8,8 @@ import type {
   CampaignOutcome,
   Coverage,
   Demolition,
+  DiscordAccount,
+  DiscordCode,
   DutyHours,
   DutyScope,
   InboxMessage,
@@ -108,6 +110,9 @@ export const api = {
   world: () => request<World>('GET', '/api/v1/world'),
   claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
   news: () => request<Article[]>('GET', '/api/v1/news'),
+  discord: () => request<DiscordAccount>('GET', '/api/v1/discord'),
+  discordCode: () => request<DiscordCode>('POST', '/api/v1/discord/code'),
+  discordUnlink: () => request<DiscordAccount>('DELETE', '/api/v1/discord'),
   tickets: () => request<Ticket[]>('GET', '/api/v1/tickets'),
   ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),
   createTicket: (category: TicketCategory, subject: string, text: string) =>

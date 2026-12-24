@@ -158,6 +158,11 @@ public class StatisticsService {
     }
 
     /** Beendete eigene Einsätze aller Spieler. Bei Gleichstand teilen sie sich den Platz. */
+    /** Rangliste der letzten {@code days} Tage, die Besten zuerst. */
+    public List<Rank> top(int days) {
+        return ranking(days, Sql.now());
+    }
+
     private List<Rank> ranking(int days, Instant now) {
         return rankings.compute(days, (d, old) -> old != null && old.at.isAfter(now.minus(RANKING_AGE)) ? old
                 : new Ranking(now, db.sql("""

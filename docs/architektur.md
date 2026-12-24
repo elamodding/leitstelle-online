@@ -50,7 +50,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
 | `geo` | Deutschlandgrenze, Kartengrenzen (`PlayArea`), Bundesländer, Ortssuche, Adressen, Import |
-| `discord` | Discord-Bot: Verbindung, Einrichtung des Servers, Tickets, Meldungen |
+| `discord` | Discord-Bot: Verbindung, Einrichtung und Gestaltung des Servers, Tickets, Verknüpfung, Moderation, Meldungen |
 | `realtime` | WebSocket, Live-Updates, Anwesenheit, Trennen ungültiger Verbindungen (`LiveSessions`) |
 | `statistics` | Hilfsfrist, Auslastung, Rangliste (`StatisticsService`), Gebietsabdeckung (`CoverageService`) |
 | `system` | Snapshot, Spielwelt (`WorldService`), Konfiguration, Gesundheit, `/internal`, Wartungsmodus, Aufträge an den Server |
@@ -771,5 +771,9 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
 | Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |
+| Verknüpfung mit Discord über einen Code statt über „Anmelden mit Discord“ | Der Owner müsste sonst Zugangsdaten und Rücksprungadresse für OAuth pflegen. Der Code entsteht im angemeldeten Spiel und wird auf Discord eingegeben, das beweist beide Konten. |
+| Der Bot vergibt nie „Administrator“, „Rollen verwalten“ oder „Kanäle verwalten“ | Wer das hat, gibt sich alles andere selbst. Der Katalog in `DiscordRights` enthält deshalb nur Rechte, die sich nicht ausweiten lassen. |
+| Der Abgleich der Tickets merkt sich die letzte gespiegelte Nachricht | So geht nach einem Neustart oder Ausfall von Discord nichts verloren und nichts erscheint doppelt. Was inzwischen auf Discord geschrieben wurde, liest der Bot nach dem Verbinden nach. Notizen sind schon in der Abfrage ausgeschlossen. |
+| Tabelle `discord_leftovers` mit Auslösern in der Datenbank | Verschwindet ein Ticket oder eine Verknüpfung, auch mit dem ganzen Konto, merkt sie sich Kanal und Mitglied. Der Bot räumt beides auf, sobald er verbunden ist. |
 | Anbieter der KI zur Wahl, Gemini zuerst | So gewünscht. Googles Bedingungen verlangen für Nutzer in der EU ein Projekt mit Zahlungsart, das steht im Adminbereich dabei. Mistral, Groq und eine eigene KI bleiben als Alternativen. |
 | Nach der Frist gibt es beim Abriss keine Erstattung | Sonst ließe sich Geld in Gebäuden parken; so war es gewünscht. |

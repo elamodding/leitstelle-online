@@ -7,6 +7,7 @@ import type { ServerState } from '../types'
 import AiSetup from './server/AiSetup.vue'
 import DiscordSetup from './server/DiscordSetup.vue'
 import ServerAddress from './server/ServerAddress.vue'
+import ServerLoad from './server/ServerLoad.vue'
 import ServerLogs from './server/ServerLogs.vue'
 import ServerPower from './server/ServerPower.vue'
 import ServerUpdate from './server/ServerUpdate.vue'
@@ -15,7 +16,7 @@ import TaskReport from './system/TaskReport.vue'
 
 /** Alles, was sonst nur die Konsole des Servers kann. */
 const TABS = [
-  { key: 'dienste', label: 'Dienste' }, { key: 'ki', label: 'KI' }, { key: 'discord', label: 'Discord' }, { key: 'update', label: 'Updates' },
+  { key: 'dienste', label: 'Dienste' }, { key: 'auslastung', label: 'Auslastung' }, { key: 'ki', label: 'KI' }, { key: 'discord', label: 'Discord' }, { key: 'update', label: 'Updates' },
   { key: 'adresse', label: 'Domain und HTTPS' }, { key: 'leistung', label: 'Speicher und Straßendaten' },
   { key: 'protokolle', label: 'Protokolle' },
 ]
@@ -77,6 +78,7 @@ const reload = () => location.reload()
       </div>
       <AiSetup v-if="tab === 'ki'" />
       <DiscordSetup v-else-if="tab === 'discord'" />
+      <ServerLoad v-else-if="tab === 'auslastung'" :facts="state.server" />
       <ServerUpdate v-else-if="tab === 'update'" :version="state.version" :busy="busy" @start="order(adminApi.updateServer)" />
       <ServerLogs v-else-if="tab === 'protokolle'" :running="state.tasks.busy" />
       <p v-else-if="!state.server" class="muted">Der Server gibt gerade keine Auskunft.</p>

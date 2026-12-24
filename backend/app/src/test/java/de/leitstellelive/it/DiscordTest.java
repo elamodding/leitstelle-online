@@ -52,7 +52,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void clearAll() {
-        for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts")) {
+        for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+                "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
             db.sql("DELETE FROM " + table).update();
         }
     }
@@ -70,22 +71,22 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void setup() {
-        build(false);
+        build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
     }
 
     private void rebuild() {
-        build(true);
+        build("RESET");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
     }
 
-    private void build(boolean reset) {
-        ok(owner.post(PATH + "/setup", Map.of("reset", reset, "server", FakeDiscord.GUILD)));
+    private void build(String mode) {
+        ok(owner.post(PATH + "/setup", Map.of("mode", mode, "server", FakeDiscord.GUILD)));
         eventually().pollInterval(Duration.ofMillis(400)).until(() -> !state().get("bot").get("running").asBoolean());
     }
 
     private String refusedRebuild() {
-        build(true);
+        build("RESET");
         return state().get("bot").get("progress").toString();
     }
 
@@ -259,7 +260,7 @@ class DiscordTest extends AdminFixtures {
     void setupStopsWithoutPermissionsBeforeCreatingAnything() {
         discord.botPermissions = 1024;
         connect();
-        build(false);
+        build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).contains("fehlen Rechte");
         assertThat(discord.channels).isEmpty();
     }
@@ -373,8 +374,8 @@ class DiscordTest extends AdminFixtures {
     void outdatedSettingsAndBorrowedRightsStopBeforeDeleting() {
         foreignChannel("270000000000000001", "bleibt");
         connect();
-        assertThat(owner.post(PATH + "/setup", Map.of("reset", true)).status()).isEqualTo(409);
-        assertThat(owner.post(PATH + "/setup", Map.of("reset", true, "server", "210000000000000001")).status()).isEqualTo(409);
+        assertThat(owner.post(PATH + "/setup", Map.of("mode", "RESET")).status()).isEqualTo(409);
+        assertThat(owner.post(PATH + "/setup", Map.of("mode", "RESET", "server", "210000000000000001")).status()).isEqualTo(409);
         db.sql("UPDATE discord_settings SET options_json = jsonb_build_object('layout', E'# Neu\\n🚒 wache: a\\n🚑 wache: b')").update();
         assertThat(refusedRebuild()).contains("nichts geändert", "Kanal");
         db.sql("UPDATE discord_settings SET options_json = '{}'").update();
@@ -419,9 +420,9 @@ class DiscordTest extends AdminFixtures {
         assertThat(discord.role("Feuerwehr").toString()).contains("🚒 Feuerwehr", String.valueOf(0xE53935));
         discord.messages.values().stream().flatMap(List::stream).forEach(m -> {
             assertThat(m.get("content").asText()).isEmpty();
-            assertThat(m.get("embeds")).hasSize(1);
+            assertThat(m.get("embeds")).hasSize(2);
         });
-        JsonNode welcome = posts("willkommen").get(0).get("embeds").get(0);
+        JsonNode welcome = posts("willkommen").get(0).get("embeds").get(1);
         assertThat(welcome.get("title").asText()).isEqualTo("🚨 Willkommen in der Leitstelle!");
         assertThat(welcome.get("color").asInt()).isEqualTo(0xE3141B);
 
@@ -429,8 +430,7 @@ class DiscordTest extends AdminFixtures {
         discord.calls.clear();
         setup();
         assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH")).isNotEmpty().allSatisfy(c -> {
-            assertThat(mapper.readTree(c.body()).path("content").asText("fehlt")).isEmpty();
-            assertThat(mapper.readTree(c.body()).get("embeds")).hasSize(1);
+            assertThat(c.body()).contains("\"content\":\"\"", "attachment://");
         });
     }
 
@@ -486,5 +486,367 @@ class DiscordTest extends AdminFixtures {
         options.put("layout", "# Neu (team)\nintern: x\n+ Runde");
         ok(owner.send("PUT", PATH + "/options", options, true));
         assertThat(state().get("options").get("roles").get(0).asText()).isEqualTo("Ost");
+    }
+
+    private Client linked(String discordId) throws Exception {
+        Client client = player();
+        JsonNode code = client.post("/api/v1/discord/code", Map.of()).body();
+        command(discordId, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"" + code.get("code").asText().toLowerCase() + "\"}");
+        expectReply("Verknüpft mit dem Spielkonto **" + client.name);
+        return client;
+    }
+
+    private void command(String user, List<String> roles, String name, String... options) throws Exception {
+        run(user, roles, name, "", options);
+    }
+
+    private void run(String user, List<String> roles, String name, String resolved, String... options) throws Exception {
+        discord.interact(2, user, roles, discord.channel("allgemein").get("id").asText(), "{\"id\": \"1\", \"name\": \"" + name + "\", \"type\": 1, "
+                + resolved + "\"options\": [" + String.join(", ", options) + "]}");
+    }
+
+    private String roleId(String name) {
+        return discord.role(name).get("id").asText();
+    }
+
+    private String id(String channel) {
+        return discord.channel(channel).get("id").asText();
+    }
+
+    private ObjectNode gameChannel() {
+        return discord.channels.values().stream().filter(c -> c.get("name").asText().contains("spiel-")).findFirst().orElse(null);
+    }
+
+    private long gameTicket(Client client, String text) {
+        Response created = client.post("/api/v1/tickets", Map.of("category", "BUG", "subject", "Karte bleibt leer", "text", text));
+        ok(created);
+        return db.sql("SELECT max(id) FROM tickets").query(Long.class).single();
+    }
+
+    @Test
+    void aLinkedAccountGetsItsRolesAndLosesThemAgain() throws Exception {
+        connect();
+        setup();
+        assertThat(player().get("/api/v1/discord").body().get("invite").asText()).isEqualTo("https://discord.gg/funk");
+        command(LENA, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"FALSCH22\"}");
+        expectReply("stimmt nicht");
+
+        Client client = linked(LENA);
+
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Einsteiger"), roleId("Verknüpft")));
+        assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("Lena");
+        command(LENA, List.of(), "profil");
+        expectReply(client.name);
+        JsonNode portal = owner.get(PATH + "/portal").body();
+        assertThat(portal.get("links").get(0).get("player").asText()).isEqualTo(client.name);
+
+        // Dasselbe Discord-Konto gehört danach nur noch zum zweiten Spielkonto.
+        Client second = linked(LENA);
+        assertThat(client.get("/api/v1/discord").body().has("name")).isFalse();
+
+        ok(second.send("DELETE", "/api/v1/discord", null, true));
+        eventually().until(() -> discord.memberRoles.get(LENA).isEmpty());
+    }
+
+    @Test
+    void ticketsFromTheGameRunOnDiscordInBothDirections() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        long ticket = gameTicket(client, "Die Karte ist weiß");
+        eventually().until(() -> gameChannel() != null && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).size() == 3);
+        String channel = gameChannel().get("id").asText();
+        assertThat(hidden(gameChannel())).isTrue();
+        assertThat(gameChannel().get("permission_overwrites").toString()).contains(LENA, roleId("Support"));
+        assertThat(discord.messages.get(channel).toString()).contains("Karte bleibt leer", "Die Karte ist weiß");
+
+        // Vom Spieler auf Discord, vom Team mit Knopf, vom Team im Admin-Bereich.
+        discord.write(channel, LENA, "Jetzt geht es wieder");
+        eventually().until(() -> client.get("/api/v1/tickets/" + ticket).body().get("messages").size() == 2);
+        discord.interact(5, MOD, List.of(roleId("Moderation")), channel, "{\"custom_id\": \"game:replying\", \"components\": [{\"type\": 18, "
+                + "\"id\": 1, \"component\": {\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Danke, wir schauen\"}}]}");
+        expectReply("Gesendet");
+        ok(owner.post(ADMIN + "/tickets/" + ticket + "/messages", Map.of("text", "Interne Notiz", "note", true)));
+        ok(owner.post(ADMIN + "/tickets/" + ticket + "/messages", Map.of("text", "Behoben in der Nacht", "note", false)));
+        eventually().until(() -> discord.messages.get(channel).toString().contains("Behoben in der Nacht"));
+        assertThat(discord.messages.get(channel).toString()).contains("Danke, wir schauen").doesNotContain("Interne Notiz");
+        // Was auf Discord geschrieben wurde, wiederholt der Bot dort nicht.
+        assertThat(discord.messages.get(channel)).filteredOn(m -> m.toString().contains("Jetzt geht es wieder")).hasSize(1);
+        JsonNode seen = client.get("/api/v1/tickets/" + ticket).body().get("messages");
+        assertThat(seen).hasSize(4);
+        assertThat(seen.get(1).get("kind").asText()).isEqualTo("PLAYER");
+        assertThat(seen.get(2).get("author").asText()).isEqualTo("Team");
+
+        // Der Spieler sieht auch hier keine Namen des Teams, im Protokoll steht, wer es war.
+        assertThat(discord.messages.get(channel).toString()).contains("🎧 Team").doesNotContain(owner.name);
+        assertThat(audits(ticket)).contains("Ticket beantwortet");
+
+        // Fremde schreiben nichts ins Ticket und schließen es nicht.
+        discord.write(channel, "330000000000000001", "Ich bin fremd");
+        click("330000000000000001", List.of(), channel, "game:done");
+        expectReply("nur das Team");
+        click(MOD, List.of(roleId("Moderation")), channel, "game:claim");
+        expectReply("übernommen");
+        click(MOD, List.of(roleId("Moderation")), channel, "game:done");
+        eventually().until(() -> !discord.channels.containsKey(channel));
+        assertThat(client.get("/api/v1/tickets/" + ticket).body().toString()).contains("\"DONE\"").doesNotContain("Ich bin fremd");
+
+        assertThat(audits(ticket)).containsSubsequence("Ticket beantwortet", "Ticket geändert", "Ticket geändert");
+
+        // Eine neue Antwort im Spiel öffnet Ticket und Kanal wieder.
+        ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Doch nicht")));
+        eventually().until(() -> gameChannel() != null
+                && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Doch nicht"));
+    }
+
+    private List<String> audits(long ticket) {
+        return db.sql("SELECT action FROM admin_audit_log WHERE target_type = 'ticket' AND target_id = :id AND reason = 'Über Discord' ORDER BY id")
+                .param("id", String.valueOf(ticket)).query(String.class).list();
+    }
+
+    private boolean allowed(String channel, String user) {
+        return discord.channels.get(channel).get("permission_overwrites").toString().contains(user);
+    }
+
+    private String openGameChannel(Client client, String subject) {
+        gameTicket(client, subject);
+        eventually().until(() -> gameChannel() != null
+                && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains(subject));
+        return gameChannel().get("id").asText();
+    }
+
+    @Test
+    void anotherGameAccountEndsTheAccessToOldTickets() throws Exception {
+        connect();
+        setup();
+        String channel = openGameChannel(linked(LENA), "Nur für mich");
+        eventually().until(() -> allowed(channel, LENA));
+
+        linked(LENA);
+
+        eventually().until(() -> !allowed(channel, LENA));
+    }
+
+    @Test
+    void messagesWrittenDuringARestartArriveLater() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        String channel = openGameChannel(client, "Neustart");
+        discord.offline = true;
+        discord.write(channel, LENA, "Hört mich jemand?");
+        discord.offline = false;
+
+        reconnect();
+
+        eventually().until(() -> db.sql("SELECT count(*) FROM ticket_messages WHERE text = 'Hört mich jemand?' AND kind = 'PLAYER'")
+                .query(Long.class).single() == 1);
+        ReflectionTestUtils.invokeMethod(bot, "reconcile");
+        Thread.sleep(500);
+        assertThat(db.sql("SELECT count(*) FROM ticket_messages").query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void nothingStaysBehindWhenAnAccountOrTheMirrorGoes() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        eventually().until(() -> !discord.memberRoles.getOrDefault(LENA, List.of()).isEmpty());
+        String channel = openGameChannel(client, "Lösch mich");
+        db.sql("DELETE FROM users WHERE id = :id").param("id", client.id).update();
+        ReflectionTestUtils.invokeMethod(bot, "unlinked");
+        eventually().until(() -> !discord.channels.containsKey(channel) && discord.memberRoles.get(LENA).isEmpty());
+
+        // Ohne den Abgleich verschwinden die Kanäle, mit ihm kommen sie samt Verlauf zurück.
+        String second = openGameChannel(player(), "Bleibt im Spiel");
+        ObjectNode options = (ObjectNode) state().get("options");
+        ((ObjectNode) options.get("link")).put("mirror", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().until(() -> !discord.channels.containsKey(second));
+        assertThat(gameChannel()).isNull();
+        ((ObjectNode) options.get("link")).put("mirror", true);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().until(() -> gameChannel() != null
+                && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Bleibt im Spiel"));
+    }
+
+    @Test
+    void aTicketClosesEvenWithoutTheLogAndADeadInviteIsReplaced() throws Exception {
+        connect();
+        setup();
+        String channel = openGameChannel(player(), "Ohne Protokoll");
+        discord.mute = id("ticket-protokoll");
+        db.sql("UPDATE tickets SET state = 'DONE'").update();
+        ReflectionTestUtils.invokeMethod(bot, "unlinked");
+        eventually().until(() -> !discord.channels.containsKey(channel));
+        discord.mute = null;
+
+        discord.calls.clear();
+        setup();
+        assertThat(discord.calls).noneMatch(c -> c.path().endsWith("/invites"));
+        discord.invitesGone = true;
+        setup();
+        assertThat(discord.calls).anyMatch(c -> c.method().equals("POST") && c.path().endsWith("/invites"));
+    }
+
+    @Test
+    void aRemovedTicketChannelComesBackOnlyWithANewMessage() throws Exception {
+        connect();
+        setup();
+        Client client = player();
+        long ticket = gameTicket(client, "Ohne Discord");
+        eventually().until(() -> gameChannel() != null
+                && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Ohne Discord"));
+        discord.removeChannel(gameChannel().get("id").asText());
+        eventually().until(() -> db.sql("SELECT hidden FROM discord_game_tickets").query(Boolean.class).single());
+        ReflectionTestUtils.invokeMethod(bot, "mirror");
+        assertThat(gameChannel()).isNull();
+
+        ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Noch da?")));
+        eventually().until(() -> gameChannel() != null);
+
+        // Wer sich später verknüpft, bekommt Zugang.
+        JsonNode code = client.post("/api/v1/discord/code", Map.of()).body();
+        command(LENA, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"" + code.get("code").asText() + "\"}");
+        eventually().until(() -> gameChannel().get("permission_overwrites").toString().contains(LENA));
+        eventually().until(() -> db.sql("SELECT owner_id IS NOT NULL FROM discord_game_tickets").query(Boolean.class).single());
+        ok(client.send("DELETE", "/api/v1/discord", null, true));
+        eventually().until(() -> discord.calls.stream().anyMatch(c -> c.method().equals("DELETE") && c.path().endsWith("/permissions/" + LENA)));
+    }
+
+    @Test
+    void violationsAreRemovedAndRepeatedOnesLeadToAPause() throws Exception {
+        connect();
+        setup();
+        String channel = id("allgemein");
+        discord.write(channel, LENA, "Hallo zusammen");
+        String first = discord.messages.get(channel).get(discord.messages.get(channel).size() - 1).get("id").asText();
+        discord.messages.get(channel).get(discord.messages.get(channel).size() - 1).put("content", "https://fremd.example");
+        discord.preview(channel, first);
+        discord.messages.get(channel).get(discord.messages.get(channel).size() - 1).put("content", "Hallo zusammen");
+        discord.write(channel, LENA, "Kommt auf discord.gg/fremd");
+        eventually().until(() -> discord.messages.get(channel).stream().noneMatch(m -> m.toString().contains("discord.gg/fremd")));
+        assertThat(discord.messages.get(channel)).anyMatch(m -> m.get("content").asText().equals("Hallo zusammen"));
+        eventually().until(() -> discord.messages.getOrDefault(id("moderation"), List.of()).size() == 1);
+        assertThat(discord.memberChanges).isEmpty();
+        discord.write(channel, LENA, "WARUM ANTWORTET MIR HIER KEINER");
+        discord.write(channel, LENA, "https://discord.com/invite/abc");
+        eventually().until(() -> discord.memberChanges.containsKey(LENA));
+        eventually().until(() -> owner.get(PATH + "/portal").body().get("incidents").size() == 4);
+        assertThat(discord.memberChanges.get(LENA).toString()).contains("communication_disabled_until");
+
+        JsonNode incidents = owner.get(PATH + "/portal").body().get("incidents");
+        assertThat(incidents).hasSize(4);
+        assertThat(incidents.get(0).get("kind").asText()).isEqualTo("MUTE");
+        ok(owner.send("DELETE", PATH + "/incidents/" + incidents.get(0).get("id").asLong(), null, true));
+        assertThat(owner.get(PATH + "/portal").body().get("incidents")).hasSize(3);
+    }
+
+    @Test
+    void theTeamWarnsAndCleansUpWithTheRightPermissions() throws Exception {
+        connect();
+        setup();
+        String target = "\"resolved\": {\"users\": {\"" + LENA + "\": {\"id\": \"" + LENA + "\", \"username\": \"Lena\", \"discriminator\": \"0\"}}, "
+                + "\"members\": {\"" + LENA + "\": {\"roles\": [], \"joined_at\": \"2026-12-01T12:00:00+00:00\", \"permissions\": \"0\", \"flags\": 0}}}, ";
+        String who = "{\"name\": \"mitglied\", \"type\": 6, \"value\": \"" + LENA + "\"}";
+        String why = "{\"name\": \"grund\", \"type\": 3, \"value\": \"Werbung per Direktnachricht\"}";
+        run(MOD, List.of(roleId("Support")), "verwarnen", target, who, why);
+        expectReply("fehlt dir das Recht");
+        run(MOD, List.of(roleId("Moderation")), "verwarnen", target, who, why);
+        expectReply("ist verwarnt");
+        run(MOD, List.of(roleId("Moderation")), "verwarnungen", target, who);
+        expectReply("Werbung per Direktnachricht");
+        run(MOD, List.of(roleId("Moderation")), "stumm", target, who, why, "{\"name\": \"minuten\", \"type\": 4, \"value\": 15}");
+        expectReply("15 Minuten Pause");
+        String channel = id("allgemein");
+        for (String text : List.of("eins", "zwei", "drei")) {
+            discord.write(channel, MOD, text);
+        }
+        run(MOD, List.of(roleId("Moderation")), "aufraeumen", "", "{\"name\": \"anzahl\", \"type\": 4, \"value\": 2}");
+        expectReply("2 Nachrichten gelöscht");
+        assertThat(discord.messages.get(channel)).singleElement().satisfies(m -> assertThat(m.get("content").asText()).isEqualTo("eins"));
+        run(LENA, List.of(), "aufraeumen", "", "{\"name\": \"anzahl\", \"type\": 4, \"value\": 2}");
+        expectReply("fehlt dir das Recht");
+        command(LENA, List.of(), "rangliste");
+        expectReply("Rangliste");
+    }
+
+    @Test
+    void newMembersAreWelcomed() throws Exception {
+        connect();
+        setup();
+        discord.join(LENA);
+        eventually().until(() -> !posts("neu-dabei").isEmpty());
+        assertThat(posts("neu-dabei").get(0).toString()).contains("Willkommen, Lena!", "<@" + LENA + ">").doesNotContain("{name}", "{server}");
+    }
+
+    @Test
+    void rightsAndLooksFollowTheSettings() throws Exception {
+        connect();
+        setup();
+        assertThat(discord.guildChanges.has("icon")).isFalse();
+        ObjectNode options = (ObjectNode) state().get("options");
+        ((ObjectNode) options.get("roleNames")).put("staff:mod", "⭐ Wachleitung #123456");
+        ((ObjectNode) options.get("rights")).putArray("mod").add("MODERATE_MEMBERS");
+        ((ObjectNode) options.get("look")).put("name", "Funkhaus");
+        options.put("layout", options.get("layout").asText().replace("🎲┃off-topic: Alles andere", "🎲┃off-topic (lesen): Pause"));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        String old = roleId("Moderation");
+        discord.role("Verknüpft").put("position", 80);
+        ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        reconnect();
+
+        build("STYLE");
+
+        String progress = state().get("bot").get("progress").toString();
+        assertThat(progress).endsWith("\"Fertig.\"]").contains("Banner fehlt noch", "Community-Funktion", "Rollen sortiert");
+        assertThat(roleId("Wachleitung")).isEqualTo(old);
+        assertThat(discord.role("Wachleitung").get("permissions").asLong()).isEqualTo(1L << 40);
+        assertThat(discord.guildChanges.get("name").asText()).isEqualTo("Funkhaus");
+        assertThat(discord.guildChanges.get("icon").asText()).startsWith("data:image/png");
+        assertThat(discord.guildChanges.get("verification_level").asInt()).isEqualTo(2);
+        assertThat(discord.guildChanges.get("afk_channel_id").asText()).isEqualTo(id("Abwesend"));
+        assertThat(discord.channel("off-topic").get("permission_overwrites")).hasSize(5);
+        assertThat(discord.channel("off-topic").get("topic").asText()).isEqualTo("Pause");
+        // Oben steht das Team, darunter alles andere.
+        Call order = discord.calls.stream().filter(c -> c.method().equals("PATCH") && c.path().equals("/guilds/" + FakeDiscord.GUILD + "/roles"))
+                .reduce((a, b) -> b).orElseThrow();
+        Map<String, Integer> positions = new java.util.HashMap<>();
+        mapper.readTree(order.body()).forEach(p -> positions.put(p.get("id").asText(), p.get("position").asInt()));
+        assertThat(positions.get(roleId("Leitung"))).isGreaterThan(positions.get(old));
+        assertThat(positions.get(old)).isGreaterThan(positions.get(roleId("Verknüpft")));
+        assertThat(positions.get("250000000000000001")).isGreaterThan(positions.get(roleId("Leitung")));
+
+        ((ObjectNode) options.get("rights")).putArray("everyone").add("BAN_MEMBERS");
+        assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(400);
+        ((ObjectNode) options.get("rights")).putArray("everyone");
+        ((ObjectNode) options.get("rights")).putArray("lead").add("ADMINISTRATOR");
+        assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(400);
+    }
+
+    @Test
+    void oldSettingsGetTheNewDefaults() {
+        connect();
+        db.sql("UPDATE discord_settings SET options_json = '{\"maxOpen\": 4, \"guard\": {\"strikes\": 9}}'").update();
+        JsonNode options = state().get("options");
+        assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
+        assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
+        assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
+        assertThat(options.get("roleNames")).hasSize(13);
+        ObjectNode incomplete = options.deepCopy();
+        incomplete.remove("link");
+        assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);
+    }
+
+    @Test
+    void theTeamWritesThroughTheBot() {
+        connect();
+        setup();
+        ok(owner.post(PATH + "/posts", Map.of("channel", id("ankündigungen"), "title", "Heute Abend", "text", "Großlage um 20 Uhr", "ping", "ping:news")));
+        assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString())
+                .contains("Heute Abend", "<@&" + roleId("Neuigkeiten") + ">"));
+        assertThat(owner.post(PATH + "/posts", Map.of("channel", "1", "title", "a", "text", "b")).status()).isEqualTo(400);
+        assertThat(admin(Role.ADMIN).post(PATH + "/posts", Map.of("channel", "1", "title", "a", "text", "b")).status()).isEqualTo(403);
     }
 }

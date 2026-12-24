@@ -90,7 +90,7 @@ Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Die eigene Rolle l�
 | Tickets | Tickets | Anfragen der Spieler |
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
-| Server und KI | nur Owner | KI, Discord-Bot, Dienste, Updates, Domain, Speicher, Straßendaten, Protokolle |
+| Server und KI | nur Owner | KI, Discord-Bot, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Teamkonten, Rollen, Rechte, zweiter Faktor |
 
@@ -539,16 +539,20 @@ unter „System“. Deine festen Texte unter „Texte“ bleiben, wie sie sind, 
 
 ### Discord-Bot
 
-Der Bot läuft im Spiel mit. Er legt auf deinem Discord-Server Rollen und Kanäle an, nimmt Tickets an und meldet Neuigkeiten.
+Der Bot läuft im Spiel mit. Er gestaltet deinen Discord-Server mit Rollen, Rechten und Kanälen, nimmt Tickets an, verbindet Spielkonten mit
+Discord, begrüßt neue Mitglieder, moderiert und meldet Neuigkeiten.
 
 1. In Discord einen leeren Server anlegen
 2. Im [Entwicklerportal](https://discord.com/developers/applications) mit „New Application“ eine Anwendung anlegen
-3. Dort unter „Bot“ den „Message Content Intent“ einschalten und mit „Reset Token“ einen Token erzeugen. „Public Bot“ ausschalten, dann
+3. Dort unter „Bot“ den „Server Members Intent“ und den „Message Content Intent“ einschalten und mit „Reset Token“ einen Token erzeugen. „Public Bot“ ausschalten, dann
    kann niemand sonst den Bot auf andere Server einladen
 4. Reiter „Discord“: Token eintragen, „Prüfen und verbinden“
 5. „Bot auf einen Server einladen“ und in Discord bestätigen
 6. „Leeren und neu aufbauen“, zur Bestätigung `LÖSCHEN` eintippen. Wem der Discord-Server gehört, der bekommt die Rolle „Leitung“. Dem Team
-   danach in Discord die Rolle „Moderation“ geben
+   danach in Discord die Rolle „Moderation“ oder „Support“ geben
+
+**Von einer früheren Version kommend:** den „Server Members Intent“ einschalten, den Bot über den Einladungslink noch einmal einladen
+(er braucht mehr Rechte, es bleibt alles erhalten) und „Neu verbinden“. Dann „Leeren und neu aufbauen“ oder „Gestaltung und Rechte anwenden“.
 
 **Leeren und neu aufbauen** löscht zuerst alle Kanäle samt Nachrichten und alle Rollen, auch die von anderen angelegten, und baut den
 Server danach neu auf. Offene Tickets gehen ohne Verlauf verloren, Einladungslinks gelten nicht mehr, Mitglieder bleiben. Rückgängig
@@ -564,24 +568,53 @@ gar nichts und nennt den Grund:
 
 Danach darf jeder die offenen Kanäle sehen und dort schreiben, auch wenn das vorher eine eigene Rolle regelte.
 
-**Nur ergänzen** legt an, was fehlt, und erneuert die Nachrichten des Bots. Es löscht nichts, auch Umbenanntes bleibt.
-Setzt du bei einem Bereich „(team)“ oder „(lesen)“ dazu, zieht es die Rechte nach. Wieder freigeben kannst du ihn nur in Discord.
-Gibt es schon eine Rolle „Leitung“ oder „Moderation“, legt der Bot trotzdem eigene an, denn diese Rollen sehen alle Tickets.
-Aus den Einstellungen entfernte Kanäle und Rollen löschst du in Discord selbst.
+**Gestaltung und Rechte anwenden** löscht nichts. Der Bot benennt, färbt und ordnet seine Rollen und Kanäle wie eingestellt, setzt alle
+Rechte neu und passt den Server an. Rechte, die jemand an diesen Rollen und Kanälen von Hand geändert hat, gelten danach nicht mehr. Kanäle und
+Rollen, die nicht vom Bot stammen, rührt er nicht an.
+
+**Nur ergänzen** legt an, was fehlt, und erneuert die Nachrichten des Bots. Auch Umbenanntes bleibt. Setzt du bei einem Bereich „(team)“ oder
+„(lesen)“ dazu, zieht es die Rechte nach. Gibt es schon eine Rolle „Leitung“ oder „Moderation“, legt der Bot trotzdem eigene an, denn diese
+Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen löschst du in Discord selbst.
+
+| Seite im Reiter | Was du dort einstellst |
+|---|---|
+| Überblick | Mitglieder, Verzögerung, Nachricht als Bot schreiben, Eingriffe der Moderation, verknüpfte Konten |
+| Kanäle und Texte | Bereiche und Kanäle, Muster für deren Namen, Themen und Zahl der Tickets, alle Texte |
+| Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
+| Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
+| Verknüpfen und Begrüßen | Verknüpfung, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
+| Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
+
+Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
+Stufe 2, die Beschreibung eine eingeschaltete Community-Funktion. Die Rechte „Administrator“, „Rollen verwalten“ und „Kanäle verwalten“ vergibt
+der Bot nie.
 
 | Was | Wie es funktioniert |
 |---|---|
-| Ticket öffnen | Knopf in „ticket-eröffnen“, Formular, danach ein eigener Kanal für Mitglied, Leitung und Moderation |
+| Ticket öffnen | Knopf in „ticket-eröffnen“, Formular, danach ein eigener Kanal für Mitglied und Team |
 | Übernehmen, Schließen | Knöpfe im Ticket. Schließen darf auch, wer es eröffnet hat |
 | Verlauf | Beim Schließen als Textdatei in „ticket-protokoll“, danach verschwindet der Kanal. Bilder werden nur mit Dateinamen genannt |
-| `/ticket-hinzufuegen`, `/ticket-entfernen` | Team: weitere Mitglieder in ein Ticket holen oder herausnehmen |
-| `/ticket-schliessen`, `/status` | Ticket schließen; Spieler online, laufende Einsätze, Version |
+| Konto verknüpfen | Der Spieler holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seiner Stufe |
+| Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
-| Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten |
+| Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
+| Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
 
-Alles davon ist im Reiter einstellbar: Themen und Zahl der Tickets, Rollen und ihre Farben, Kanäle, Texte, Farbe der Nachrichten.
+| Befehl | Für wen |
+|---|---|
+| `/verknuepfen`, `/profil`, `/rangliste`, `/status` | alle |
+| `/ticket-hinzufuegen`, `/ticket-entfernen`, `/ticket-schliessen` | Team |
+| `/verwarnen`, `/verwarnungen`, `/stumm` | wer Mitglieder in eine Pause schicken darf |
+| `/aufraeumen` | wer Nachrichten verwalten darf: löscht die letzten Nachrichten im Kanal |
+
+Löschst du den Kanal eines Tickets aus dem Spiel von Hand, läuft es im Spiel weiter. Erst eine neue Nachricht öffnet wieder einen Kanal.
 Emojis sind in allen Namen erlaubt. „# Titel“ in der ersten Zeile eines Textes wird zur Überschrift. „Bot abschalten“ löscht den Token.
-Tickets aus Discord und Tickets im Spiel sind getrennt.
+
+### Auslastung
+
+Prozessor, Arbeitsspeicher, Speicher des Spiels, Festplatte und Datenbank jetzt und im Verlauf bis 90 Tage. Dazu der Speicher je Dienst, die
+größten Tabellen und eine Empfehlung, wie du den Speicher aufteilst. „Speicher des Spiels aufräumen“ geht im laufenden Betrieb. Mehr Speicher
+gibst du den Diensten unter „Speicher und Straßendaten“, dafür startet das Spiel neu.
 
 ### Updates
 
@@ -632,6 +665,14 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 - Sichtbar mit Recht „Spieler ansehen“ (letzte 30 Einträge), dazu Konten mit gleicher IP-Adresse als Hinweis
   auf Mehrfachkonten; mit dem Recht „Auffälligkeiten“ außerdem unter „Sicherheit“. Gleiche IP allein ist kein
   Beweis (Haushalt, Mobilfunk)
+
+### Discord
+
+- Verknüpfung: Kennung und Name bei Discord zum Spielkonto. Gelöscht, sobald der Spieler sie löst oder das Konto gelöscht wird
+- Moderation: Name und Kennung bei Discord, Art, Grund und wer eingegriffen hat, gelöscht nach 180 Tagen oder einzeln im „Überblick“.
+  Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
+- Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist.
+  Schaltest du es ab oder löschst das Konto, entfernt der Bot die Kanäle, sobald er verbunden ist
 
 ### Discord-Tickets
 
