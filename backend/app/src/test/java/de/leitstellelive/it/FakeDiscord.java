@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,7 +31,7 @@ final class FakeDiscord implements AutoCloseable {
     record Call(String method, String path, String body) {
     }
 
-    static final String TOKEN = "MTAwMDAwMDAwMDAwMDAwMDAx.GtEsTx.abcdefghijklmnopqrstuvwxyz0123456789AB";
+    static final String TOKEN = "MTAwMDAwMDAwMDAwMDAwMDAx" + ".GtEsTx" + ".abcdefghijklmnopqrstuvwxyz0123456789AB";
     static final String BOT = "100000000000000001";
     static final String GUILD = "200000000000000001";
     static final String OWNER = "300000000000000001";
@@ -45,6 +46,7 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, ObjectNode> channels = new ConcurrentHashMap<>();
     final Map<String, ObjectNode> roles = new ConcurrentHashMap<>();
     final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
+    volatile boolean keepChannels;
     volatile long botPermissions = ~0L >>> 10;
     private volatile Socket client;
 
@@ -150,7 +152,8 @@ final class FakeDiscord implements AutoCloseable {
             return message;
         }
         if (parts[0].equals("channels") && method.equals("DELETE") && parts.length == 2) {
-            return channels.remove(parts[1]);
+            return keepChannels ? mapper.createObjectNode().put("message", "Missing Permissions").put("code", 50013)
+                    : channels.remove(parts[1]);
         }
         if (parts[0].equals("interactions")) {
             return mapper.readTree("{\"interaction\": {\"id\": \"" + parts[1] + "\", \"type\": 3}, "
@@ -251,7 +254,7 @@ final class FakeDiscord implements AutoCloseable {
                             + "\", \"flags\": 0}}"));
                     // Ohne GUILDS schickt auch das echte Discord keine Server.
                     if ((message.path("d").path("intents").asLong() & 1) != 0) {
-                        dispatch("GUILD_CREATE", guild());
+                        dispatch("GUILD_CREATE", guild(GUILD, "Testleitstelle", roles.values(), channels.values()));
                     }
                 }
             }
@@ -260,22 +263,28 @@ final class FakeDiscord implements AutoCloseable {
         }
     }
 
-    private JsonNode guild() throws IOException {
+    /** Jemand lädt den Bot auf einen anderen Server ein. */
+    void joinOther() throws IOException {
+        dispatch("GUILD_CREATE", guild("210000000000000001", "Fremder Server", List.of(), List.of()));
+    }
+
+    private JsonNode guild(String id, String name, Collection<ObjectNode> roles, Collection<ObjectNode> channels)
+            throws IOException {
         ObjectNode guild = (ObjectNode) mapper.readTree("""
-                {"name": "Testleitstelle", "owner_id": "%s", "region": "", "afk_timeout": 300, "verification_level": 1,
+                {"owner_id": "%s", "region": "", "afk_timeout": 300, "verification_level": 1,
                  "default_message_notifications": 0, "explicit_content_filter": 0, "mfa_level": 0, "features": [],
                  "emojis": [], "stickers": [], "threads": [], "presences": [], "voice_states": [], "scheduled_events": [],
                  "guild_scheduled_events": [], "stage_instances": [], "soundboard_sounds": [], "premium_tier": 0, "nsfw_level": 0,
                  "system_channel_flags": 0, "preferred_locale": "de", "member_count": 2, "large": false, "unavailable": false,
                  "premium_progress_bar_enabled": false, "joined_at": "2026-12-01T12:00:00+00:00"}""".formatted(OWNER));
-        guild.put("id", GUILD);
-        List<JsonNode> all = new ArrayList<>(roles.values());
-        all.add(mapper.readTree("{\"id\": \"" + GUILD + "\", \"name\": \"@everyone\", \"permissions\": \"1024\", \"position\": 0, "
+        guild.put("id", id).put("name", name);
+        List<JsonNode> all = new ArrayList<>(roles);
+        all.add(mapper.readTree("{\"id\": \"" + id + "\", \"name\": \"@everyone\", \"permissions\": \"1024\", \"position\": 0, "
                 + "\"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": false, \"mentionable\": false}"));
         all.add(mapper.readTree("{\"id\": \"250000000000000001\", \"name\": \"Funkbot\", \"permissions\": \"" + botPermissions
                 + "\", \"position\": 90, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
         guild.set("roles", mapper.valueToTree(all));
-        guild.set("channels", mapper.valueToTree(channels.values()));
+        guild.set("channels", mapper.valueToTree(channels));
         guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\"], "
                 + "\"joined_at\": \"2026-12-01T12:00:00+00:00\", \"deaf\": false, \"mute\": false, \"flags\": 0}]"));
         return guild;

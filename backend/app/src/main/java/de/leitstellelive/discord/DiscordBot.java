@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -30,9 +31,11 @@ import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
 import net.dv8tion.jda.api.events.guild.GuildJoinEvent;
 import net.dv8tion.jda.api.events.guild.GuildReadyEvent;
@@ -99,7 +102,7 @@ public class DiscordBot extends ListenerAdapter {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     /** Verbinden, einrichten und Meldungen nacheinander. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> daemon(r, "discord"));
-    private final ExecutorService events = Executors.newFixedThreadPool(4, r -> daemon(r, "discord-ereignis"));
+    private final ExecutorService events = Executors.newFixedThreadPool(8, r -> daemon(r, "discord-ereignis"));
     private final AtomicBoolean running = new AtomicBoolean();
     private final List<String> progress = new CopyOnWriteArrayList<>();
 
@@ -136,7 +139,10 @@ public class DiscordBot extends ListenerAdapter {
         List<Server> servers = now == null ? List.of()
                 : now.getGuilds().stream().map(g -> new Server(g.getId(), g.getName())).toList();
         Optional<Guild> guild = guild();
-        return new State(status, error, app == null ? null : app.name, app == null ? null
+        // Kurze Ausfälle überbrückt die Bibliothek selbst.
+        Status shown = status == Status.ONLINE && (now == null || now.getStatus() != JDA.Status.CONNECTED)
+                ? Status.CONNECTING : status;
+        return new State(shown, error, app == null ? null : app.name, app == null ? null
                 : "https://discord.com/oauth2/authorize?client_id=" + app.id + "&scope=bot+applications.commands&permissions="
                         + Permission.getRaw(DiscordSetup.NEEDED), app != null && app.content, servers,
                 guild.map(Guild::getId).orElse(null),
@@ -169,22 +175,23 @@ public class DiscordBot extends ListenerAdapter {
 
     @EventListener(ApplicationReadyEvent.class)
     public void restart() {
+        status = Status.CONNECTING;
         worker.execute(this::connect);
     }
 
     private void connect() {
         disconnect();
-        Config config = settings.current();
         error = null;
         retry = false;
         progress.clear();
-        if (!config.active()) {
-            application = null;
-            status = Status.OFF;
-            return;
-        }
-        status = Status.CONNECTING;
         try {
+            Config config = settings.current();
+            if (!config.active()) {
+                application = null;
+                status = Status.OFF;
+                return;
+            }
+            Message.suppressContentIntentWarning();
             application = check(config.token());
             jda = JDABuilder.createLight(config.token(), List.of()).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
                     .enableCache(CacheFlag.MEMBER_OVERRIDES).setEventPool(events).setEnableShutdownHook(false)
@@ -220,8 +227,13 @@ public class DiscordBot extends ListenerAdapter {
 
     @PreDestroy
     void stop() {
-        disconnect();
         worker.shutdownNow();
+        try {
+            worker.awaitTermination(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        disconnect();
         events.shutdownNow();
     }
 
@@ -260,6 +272,8 @@ public class DiscordBot extends ListenerAdapter {
             throw ApiException.conflict("Die Einrichtung läuft schon.");
         }
         progress.clear();
+        // Fest gewählt, sonst wäre die Wahl offen, sobald jemand den Bot auf einen zweiten Server einlädt.
+        settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
                 new DiscordSetup(guild, settings, settings.current().options(), progress::add).run();
@@ -360,7 +374,7 @@ public class DiscordBot extends ListenerAdapter {
         OptionalLong id = settings.object(guild.getIdLong(), "role:" + name);
         Role role = options.roles().contains(name) && id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
         // Hat jemand der Rolle inzwischen Rechte gegeben, darf sie sich niemand mehr selbst nehmen.
-        if (role == null || role.getPermissionsRaw() != 0) {
+        if (role == null || !DiscordSetup.harmless(role, settings)) {
             return "Diese Rolle steht nicht mehr zur Wahl.";
         }
         if (member.getUnsortedRoles().contains(role)) {
@@ -458,6 +472,12 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Auch bei abgeschaltetem Bot. */
+    @Scheduled(fixedDelay = 3_600_000, initialDelay = 60_000)
+    void cleanup() {
+        tickets.cleanup();
+    }
+
     /** Übernimmt neue Neuigkeiten und meldet eine neue Version des Spiels. */
     void post() {
         Optional<Guild> guild = guild();
@@ -477,12 +497,13 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
-    private Optional<TextChannel> target(Guild guild, String key) {
+    private Optional<StandardGuildMessageChannel> target(Guild guild, String key) {
         OptionalLong id = settings.object(guild.getIdLong(), key);
-        return id.isPresent() ? Optional.ofNullable(guild.getTextChannelById(id.getAsLong())) : Optional.empty();
+        return id.isPresent() ? Optional.ofNullable(guild.getChannelById(StandardGuildMessageChannel.class,
+                id.getAsLong())) : Optional.empty();
     }
 
-    private void news(TextChannel channel, Config config) {
+    private void news(StandardGuildMessageChannel channel, Config config) {
         record Article(long id, String title, String text) {
         }
         db.sql("SELECT id, title, text FROM news n WHERE published_at > :since AND NOT EXISTS (SELECT 1 FROM discord_posts p "
@@ -495,7 +516,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /** Beim ersten Mal merkt sich der Bot nur die Version, sonst meldete er eine alte als neu. */
-    private void release(TextChannel channel) {
+    private void release(StandardGuildMessageChannel channel) {
         List<String> known = db.sql("SELECT ref FROM discord_posts WHERE kind = 'release'").query(String.class).list();
         if (known.contains(version)) {
             return;
@@ -518,7 +539,7 @@ public class DiscordBot extends ListenerAdapter {
         return "Der Server wurde aktualisiert.";
     }
 
-    private static void send(TextChannel channel, String title, String text) {
+    private static void send(StandardGuildMessageChannel channel, String title, String text) {
         channel.sendMessageEmbeds(new EmbedBuilder().setTitle(DiscordTickets.cut(title, 250))
                 .setDescription(DiscordTickets.cut(text, 4000)).setColor(0xE3141B).build()).setAllowedMentions(Set.of()).complete();
     }

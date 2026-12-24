@@ -15,10 +15,13 @@ import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.attribute.IPermissionContainer;
+import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.restaction.ChannelAction;
@@ -122,10 +125,15 @@ final class DiscordSetup {
     private Role role(String key, String name, int color, Collection<Permission> permissions) {
         OptionalLong known = settings.object(guild.getIdLong(), key);
         Role role = known.isPresent() ? guild.getRoleById(known.getAsLong()) : null;
-        // Gleichnamige Rollen mit Rechten übernimmt der Bot nicht zur freien Wahl.
         if (role == null) {
-            role = guild.getRolesByName(name, true).stream().filter(r -> !r.isManaged() && guild.getSelfMember().canInteract(r)
-                    && (!permissions.isEmpty() || r.getPermissionsRaw() == 0)).findFirst().orElse(null);
+            List<Role> same = guild.getRolesByName(name, true);
+            if (permissions.isEmpty()) {
+                role = same.stream().filter(r -> !r.isManaged() && guild.getSelfMember().canInteract(r) && harmless(r, settings))
+                        .findFirst().orElse(null);
+            } else if (!same.isEmpty()) {
+                // Wer sie hat, sähe sonst ungefragt alle Tickets.
+                log.accept("Eine Rolle „" + name + "“ gab es schon, sie bleibt unberührt. Tickets sieht nur die neue");
+            }
         }
         if (role == null) {
             role = guild.createRole().setName(name).setColor(color).setHoisted(!permissions.isEmpty())
@@ -134,6 +142,36 @@ final class DiscordSetup {
         }
         settings.remember(guild.getIdLong(), key, role.getIdLong());
         return role;
+    }
+
+    /** Ohne Rechte auf dem Server und in Kanälen, also gefahrlos für jeden. */
+    static boolean harmless(Role role, DiscordSettings settings) {
+        Guild guild = role.getGuild();
+        return role.getPermissionsRaw() == 0
+                && STAFF.stream().noneMatch(s -> settings.object(guild.getIdLong(), s.key).orElse(0) == role.getIdLong())
+                && guild.getChannels().stream().filter(IPermissionContainer.class::isInstance)
+                        .map(c -> ((IPermissionContainer) c).getPermissionOverride(role))
+                        .noneMatch(o -> o != null && o.getAllowedRaw() != 0);
+    }
+
+    /** Zieht die Rechte vorhandener Kanäle nach, zum Beispiel wenn ein Bereich nachträglich nur dem Team gehören soll. */
+    private void protect(IPermissionContainer channel, String name, Access access) {
+        PermissionOverride everyone = channel.getPermissionOverride(guild.getPublicRole());
+        Set<Permission> denied = everyone == null ? Set.of() : everyone.getDenied();
+        if (access == Access.OPEN) {
+            if (denied.contains(Permission.VIEW_CHANNEL)) {
+                log.accept(name + " bleibt nur für das Team sichtbar. Freigeben kannst du es in Discord");
+            }
+            return;
+        }
+        Set<Permission> wanted = access == Access.TEAM ? SEE : WRITE;
+        if (denied.containsAll(wanted)) {
+            return;
+        }
+        channel.upsertPermissionOverride(guild.getSelfMember()).grant(allowed()).complete();
+        staff.forEach(role -> channel.upsertPermissionOverride(role).grant(allowed()).complete());
+        channel.upsertPermissionOverride(guild.getPublicRole()).deny(wanted).complete();
+        log.accept(name + (access == Access.TEAM ? " ist jetzt nur für das Team sichtbar" : " kann jetzt nur das Team beschreiben"));
     }
 
     private Category category(String key, String name, Access access, boolean adopt) {
@@ -145,20 +183,25 @@ final class DiscordSetup {
         if (category == null) {
             category = restrict(guild.createCategory(name), access).complete();
             log.accept("Bereich " + name + " angelegt");
+        } else {
+            protect(category, "Bereich " + name, access);
         }
         settings.remember(guild.getIdLong(), key, category.getIdLong());
         return category;
     }
 
-    private TextChannel channel(String key, Category category, String name, String topic, Access access, boolean adopt) {
+    private StandardGuildMessageChannel channel(String key, Category category, String name, String topic, Access access, boolean adopt) {
         OptionalLong known = settings.object(guild.getIdLong(), key);
-        TextChannel channel = known.isPresent() ? guild.getTextChannelById(known.getAsLong()) : null;
+        StandardGuildMessageChannel channel = known.isPresent()
+                ? guild.getChannelById(StandardGuildMessageChannel.class, known.getAsLong()) : null;
         if (channel == null && adopt) {
             channel = category.getTextChannels().stream().filter(c -> same(c, name)).findFirst().orElse(null);
         }
         if (channel == null) {
             channel = restrict(guild.createTextChannel(name, category).setTopic(topic), access).complete();
             log.accept("Kanal " + name + " angelegt");
+        } else {
+            protect(channel, "Kanal " + name, access);
         }
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
         return channel;
@@ -166,13 +209,15 @@ final class DiscordSetup {
 
     private void voice(String key, Category category, String name, Access access) {
         OptionalLong known = settings.object(guild.getIdLong(), key);
-        GuildChannel channel = known.isPresent() ? guild.getVoiceChannelById(known.getAsLong()) : null;
+        VoiceChannel channel = known.isPresent() ? guild.getVoiceChannelById(known.getAsLong()) : null;
         if (channel == null && access != Access.TEAM) {
             channel = category.getVoiceChannels().stream().filter(c -> c.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
         }
         if (channel == null) {
             channel = restrict(guild.createVoiceChannel(name, category), access).complete();
             log.accept("Sprachkanal " + name + " angelegt");
+        } else {
+            protect(channel, "Sprachkanal " + name, access);
         }
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
     }
@@ -186,18 +231,22 @@ final class DiscordSetup {
             return action;
         }
         action.addPermissionOverride(guild.getPublicRole(), Set.of(), access == Access.TEAM ? SEE : WRITE);
-        Set<Permission> allowed = EnumSet.copyOf(TALK);
-        allowed.add(Permission.VOICE_CONNECT);
-        staff.forEach(role -> action.addPermissionOverride(role, allowed, Set.of()));
-        return action.addPermissionOverride(guild.getSelfMember(), allowed, Set.of());
+        staff.forEach(role -> action.addPermissionOverride(role, allowed(), Set.of()));
+        return action.addPermissionOverride(guild.getSelfMember(), allowed(), Set.of());
     }
 
-    private void text(String key, TextChannel channel, String text) {
+    private static Set<Permission> allowed() {
+        Set<Permission> allowed = EnumSet.copyOf(TALK);
+        allowed.add(Permission.VOICE_CONNECT);
+        return allowed;
+    }
+
+    private void text(String key, StandardGuildMessageChannel channel, String text) {
         message(key, channel, text, List.of());
     }
 
     /** Schreibt den Text oder ändert die eigene frühere Nachricht. */
-    private void message(String key, TextChannel channel, String text, List<Button> buttons) {
+    private void message(String key, StandardGuildMessageChannel channel, String text, List<Button> buttons) {
         MessageCreateData data = new MessageCreateBuilder().setContent(text).setAllowedMentions(Set.of())
                 .setComponents(buttons.isEmpty() ? List.of() : ActionRow.partitionOf(buttons)).build();
         OptionalLong known = settings.object(guild.getIdLong(), key);

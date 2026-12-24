@@ -132,6 +132,7 @@ public class DiscordSettings {
     private static void check(Options o) {
         require(Stream.of(o.tickets, o.maxOpen, o.topics, o.news, o.releases, o.roles, o.layout, o.welcome, o.rules, o.roleText,
                 o.ticketIntro, o.ticketReply).noneMatch(Objects::isNull), "Es fehlen Angaben.");
+        require(Stream.concat(o.topics.stream(), o.roles.stream()).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(o.maxOpen >= 1 && o.maxOpen <= 10, "Je Mitglied sind 1 bis 10 offene Tickets möglich.");
         require(!o.topics.isEmpty() && o.topics.size() <= 10, "Lege 1 bis 10 Themen für Tickets an.");
         Set<String> seen = new HashSet<>();

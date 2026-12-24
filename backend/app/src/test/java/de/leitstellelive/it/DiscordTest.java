@@ -251,6 +251,76 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
+    void anotherServerDoesNotSilenceTheBot() throws Exception {
+        connect();
+        setup();
+        discord.joinOther();
+        eventually().until(() -> state().get("bot").get("servers").size() == 2);
+
+        assertThat(state().get("bot").get("server").asText()).isEqualTo(FakeDiscord.GUILD);
+        openTicket("Geht noch");
+        expectReply("Dein Ticket ist offen");
+    }
+
+    @Test
+    void anAreaCanBecomePrivateLater() {
+        connect();
+        setup();
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("layout", options.get("layout").asText().replace("# Hilfe", "# Hilfe (team)"));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        discord.calls.clear();
+
+        setup();
+
+        for (String name : List.of("Hilfe", "fragen")) {
+            String path = "/channels/" + discord.channel(name).get("id").asText() + "/permissions/" + FakeDiscord.GUILD;
+            assertThat(discord.calls).filteredOn(c -> c.path().equals(path)).singleElement()
+                    .satisfies(c -> assertThat(mapper.readTree(c.body()).get("deny").asLong() & 1024).isNotZero());
+        }
+        assertThat(state().get("bot").get("progress").toString()).contains("Kanal fragen ist jetzt nur für das Team sichtbar");
+    }
+
+    @Test
+    void existingRolesNeverOpenTicketsOrPrivateChannels() {
+        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "Leitung"));
+        discord.roles.put("260000000000000002", foreignRole("260000000000000002", "THW"));
+        ObjectNode secret = mapper.createObjectNode().put("id", "270000000000000001").put("type", 0).put("name", "geheim")
+                .put("position", 0).put("guild_id", FakeDiscord.GUILD);
+        secret.withArray("permission_overwrites").addObject().put("id", "260000000000000002").put("type", 0).put("allow", "1024")
+                .put("deny", "0");
+        discord.channels.put("270000000000000001", secret);
+        connect();
+        setup();
+        assertThat(discord.roles.values()).filteredOn(r -> r.get("name").asText().equals("Leitung")).hasSize(2);
+        assertThat(discord.roles.values()).filteredOn(r -> r.get("name").asText().equals("THW")).hasSize(2);
+    }
+
+    private ObjectNode foreignRole(String id, String name) {
+        ObjectNode role = mapper.createObjectNode().put("id", id).put("name", name).put("permissions", "0").put("position", 1)
+                .put("color", 0).put("hoist", false).put("managed", false).put("mentionable", false);
+        role.putObject("colors").put("primary_color", 0);
+        return role;
+    }
+
+    @Test
+    void aChannelThatCouldNotBeDeletedGoesAfterReconnecting() throws Exception {
+        connect();
+        setup();
+        openTicket("Bleibt hängen");
+        expectReply("Dein Ticket ist offen");
+        String channel = state().get("tickets").get(0).get("channelId").asText();
+        discord.keepChannels = true;
+        discord.interact(5, LENA, List.of(), channel, "{\"custom_id\": \"ticket:closing\", \"components\": []}");
+        expectReply("nicht geklappt");
+        assertThat(discord.channels).containsKey(channel);
+
+        discord.keepChannels = false;
+        ok(owner.post(PATH + "/reconnect", Map.of()));
+        eventually().until(() -> !discord.channels.containsKey(channel));
+    }
+
+    @Test
     void optionsAreChecked() {
         ObjectNode options = (ObjectNode) state().get("options");
         assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(200);

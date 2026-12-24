@@ -195,7 +195,7 @@ RESET_LABELS=(
   'Konten aller Spieler (auch Verbände und Einsätze)'
   'Konten des Teams, auch dein eigenes (auch Verbände und Einsätze)'
   'Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole (auch Gebäude und Einsätze)'
-  'Einstellungen, Events, gesperrte Adressen und der Zugang zur KI'
+  'Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI und Discord'
   'Protokolle, Anmeldungen und Verlauf der Kennzahlen')
 
 # Löscht Teile des Spielstands. Ohne Angabe fragt ein Menü ab, was gelöscht wird.

@@ -84,7 +84,8 @@ class DiscordController {
 
     /** Verbindet neu, zum Beispiel nach einer Änderung im Entwicklerportal. */
     @PostMapping("/reconnect")
-    State reconnect() {
+    State reconnect(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> audit.log(admin, "Discord-Bot neu verbunden", TARGET, null, null, null));
         bot.restart();
         return state();
     }

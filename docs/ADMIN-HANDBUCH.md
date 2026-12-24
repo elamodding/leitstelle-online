@@ -533,12 +533,15 @@ Der Bot läuft im Spiel mit. Er legt auf deinem Discord-Server Rollen und Kanäl
 
 1. In Discord einen leeren Server anlegen
 2. Im [Entwicklerportal](https://discord.com/developers/applications) mit „New Application“ eine Anwendung anlegen
-3. Dort unter „Bot“ den „Message Content Intent“ einschalten und mit „Reset Token“ einen Token erzeugen
+3. Dort unter „Bot“ den „Message Content Intent“ einschalten und mit „Reset Token“ einen Token erzeugen. „Public Bot“ ausschalten, dann
+   kann niemand sonst den Bot auf andere Server einladen
 4. Reiter „Discord“: Token eintragen, „Prüfen und verbinden“
 5. „Bot auf einen Server einladen“ und in Discord bestätigen
 6. „Jetzt einrichten“ und danach in Discord die Rolle „Leitung“ an sich selbst und „Moderation“ an das Team vergeben
 
 „Noch einmal einrichten“ ergänzt nur, was fehlt, und erneuert die Texte des Bots. Es löscht nichts, auch Umbenanntes bleibt.
+Setzt du bei einem Bereich „(team)“ oder „(lesen)“ dazu, zieht es die Rechte nach. Wieder freigeben kannst du ihn nur in Discord.
+Gibt es schon eine Rolle „Leitung“ oder „Moderation“, legt der Bot trotzdem eigene an, denn diese Rollen sehen alle Tickets.
 Aus den Einstellungen entfernte Kanäle und Rollen löschst du in Discord selbst.
 
 | Was | Wie es funktioniert |
@@ -603,6 +606,11 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 - Sichtbar mit Recht „Spieler ansehen“ (letzte 30 Einträge), dazu Konten mit gleicher IP-Adresse als Hinweis
   auf Mehrfachkonten; mit dem Recht „Auffälligkeiten“ außerdem unter „Sicherheit“. Gleiche IP allein ist kein
   Beweis (Haushalt, Mobilfunk)
+
+### Discord-Tickets
+
+- Erfasst: Name und Kennung bei Discord, Thema, Betreff, Zeiten, wer es übernommen und geschlossen hat
+- Löschung 90 Tage nach dem Schließen. Der Verlauf liegt nur in Discord, in „ticket-protokoll“
 
 ### Konto löschen
 

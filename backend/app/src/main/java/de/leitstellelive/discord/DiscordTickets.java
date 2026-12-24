@@ -3,6 +3,8 @@ package de.leitstellelive.discord;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.discord.DiscordSettings.Topic;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,11 +13,14 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.GZIPOutputStream;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -26,6 +31,7 @@ import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -46,13 +52,16 @@ public class DiscordTickets {
                          Instant createdAt) {
     }
 
-    private record Row(long id, long userId, String user, String topic, String subject) {
+    private record Row(long id, long userId, String user, String topic, String subject, boolean closed) {
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(DiscordTickets.class);
     private static final DateTimeFormatter STAMP =
             DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"));
     private static final int MAX_MESSAGES = 5000;
+    /** Keine Threads, denn sie verschwänden mit dem Kanal, ohne im Verlauf zu stehen. */
+    private static final Set<Permission> HIDDEN = EnumSet.of(Permission.VIEW_CHANNEL, Permission.CREATE_PUBLIC_THREADS,
+            Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
 
     private final JdbcClient db;
     private final DiscordSettings settings;
@@ -139,7 +148,7 @@ public class DiscordTickets {
         try {
             // Ausdrücklich gesperrt, auch wenn jemand die Rechte des Bereichs geändert hat.
             ChannelAction<TextChannel> action = guild.createTextChannel(name(id), category).setTopic(topic + ": " + subject)
-                    .addPermissionOverride(guild.getPublicRole(), Set.of(), Set.of(Permission.VIEW_CHANNEL))
+                    .addPermissionOverride(guild.getPublicRole(), Set.of(), HIDDEN)
                     .addPermissionOverride(member, DiscordSetup.TALK, Set.of())
                     .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
             for (DiscordSetup.StaffRole staff : DiscordSetup.STAFF) {
@@ -168,17 +177,22 @@ public class DiscordTickets {
     }
 
     private Optional<Row> at(long channelId) {
-        return db.sql("SELECT * FROM discord_tickets WHERE channel_id = :id AND closed_at IS NULL").param("id", channelId)
+        return find(channelId).filter(t -> !t.closed);
+    }
+
+    /** Auch geschlossene Tickets, deren Kanal sich nicht löschen ließ. */
+    private Optional<Row> find(long channelId) {
+        return db.sql("SELECT * FROM discord_tickets WHERE channel_id = :id").param("id", channelId)
                 .query(DiscordTickets::row).optional();
     }
 
     private static Row row(ResultSet rs, int i) throws SQLException {
         return new Row(rs.getLong("id"), rs.getLong("user_id"), rs.getString("user_name"), rs.getString("topic"),
-                rs.getString("subject"));
+                rs.getString("subject"), rs.getObject("closed_at") != null);
     }
 
     boolean mayClose(Member member, long channelId) {
-        return at(channelId).filter(t -> t.userId == member.getIdLong() || isStaff(member)).isPresent();
+        return find(channelId).filter(t -> t.userId == member.getIdLong() || isStaff(member)).isPresent();
     }
 
     String claim(Member member, TextChannel channel) {
@@ -229,15 +243,48 @@ public class DiscordTickets {
     }
 
     private String finish(Member member, TextChannel channel, String reason, boolean contentAllowed) throws Exception {
-        Optional<Row> found = at(channel.getIdLong());
+        Optional<Row> found = find(channel.getIdLong());
         if (found.isEmpty() || !mayClose(member, channel.getIdLong())) {
             return "Das können nur das Team und wer das Ticket eröffnet hat.";
         }
         Row ticket = found.get();
+        if (ticket.closed) {
+            // Der Verlauf ist gespeichert, nur das Löschen schlug beim letzten Mal fehl.
+            channel.delete().complete();
+            return null;
+        }
         Optional<TextChannel> log = log(channel.getGuild());
         if (log.isEmpty()) {
             return "Der Kanal für das Protokoll fehlt. Das Team muss den Server im Admin-Bereich neu einrichten.";
         }
+        mute(channel, true);
+        try {
+            save(member, channel, ticket, log.get(), reason, contentAllowed);
+        } catch (Exception e) {
+            mute(channel, false);
+            throw e;
+        }
+        channel.delete().reason("Ticket geschlossen").complete();
+        if (member.getIdLong() != ticket.userId) {
+            notifyOwner(channel, ticket, reason);
+        }
+        return null;
+    }
+
+    /** Was während des Speicherns noch geschrieben würde, fehlte im Verlauf. */
+    private static void mute(TextChannel channel, boolean mute) {
+        for (PermissionOverride override : channel.getPermissionOverrides()) {
+            if (override.getIdLong() == channel.getGuild().getSelfMember().getIdLong()
+                    || override.getIdLong() == channel.getGuild().getPublicRole().getIdLong()) {
+                continue;
+            }
+            var change = override.getManager();
+            (mute ? change.deny(Permission.MESSAGE_SEND) : change.grant(Permission.MESSAGE_SEND)).complete();
+        }
+    }
+
+    private void save(Member member, TextChannel channel, Row ticket, TextChannel log, String reason, boolean contentAllowed)
+            throws Exception {
         List<Message> messages = new ArrayList<>(channel.getIterableHistory().takeAsync(MAX_MESSAGES).get());
         Collections.reverse(messages);
         EmbedBuilder summary = new EmbedBuilder().setTitle(cut("Ticket " + ticket.id + " geschlossen: " + ticket.subject, 250))
@@ -246,16 +293,20 @@ public class DiscordTickets {
         if (!reason.isBlank()) {
             summary.setDescription(reason);
         }
-        log.get().sendMessageEmbeds(summary.build()).setAllowedMentions(Set.of())
-                .addFiles(FileUpload.fromData(transcript(ticket, messages, contentAllowed).getBytes(StandardCharsets.UTF_8),
-                        name(ticket.id) + ".txt")).complete();
+        byte[] text = transcript(ticket, messages, contentAllowed).getBytes(StandardCharsets.UTF_8);
+        boolean large = text.length > channel.getGuild().getMaxFileSize() / 2;
+        log.sendMessageEmbeds(summary.build()).setAllowedMentions(Set.of()).addFiles(FileUpload.fromData(
+                large ? gzip(text) : text, name(ticket.id) + (large ? ".txt.gz" : ".txt"))).complete();
         db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = :by WHERE id = :id")
                 .param("by", member.getEffectiveName()).param("id", ticket.id).update();
-        if (member.getIdLong() != ticket.userId) {
-            notifyOwner(channel, ticket, reason);
+    }
+
+    private static byte[] gzip(byte[] data) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(out)) {
+            zip.write(data);
         }
-        channel.delete().reason("Ticket geschlossen").complete();
-        return null;
+        return out.toByteArray();
     }
 
     /** Wer Direktnachrichten abgeschaltet hat, bekommt keine. */
@@ -275,6 +326,9 @@ public class DiscordTickets {
         if (!contentAllowed) {
             text.append("Hinweis: Dem Bot fehlt der „Message Content Intent“, deshalb fehlen Texte der Mitglieder.\n");
         }
+        if (messages.size() == MAX_MESSAGES) {
+            text.append("Hinweis: Nur die letzten ").append(MAX_MESSAGES).append(" Nachrichten.\n");
+        }
         for (Message m : messages) {
             text.append("\n[").append(STAMP.format(m.getTimeCreated())).append("] ").append(m.getAuthor().getName()).append(": ")
                     .append(m.getContentDisplay());
@@ -290,11 +344,19 @@ public class DiscordTickets {
                 + "AND closed_at IS NULL").param("id", channelId).update();
     }
 
-    /** Gleicht nach einem Neustart ab, welche Kanäle es noch gibt, und vergisst alte Tickets. */
+    /** Gleicht nach einem Neustart ab, welche Kanäle es noch gibt. */
     void reconcile(Guild guild) {
         open().stream().filter(t -> t.guildId.equals(guild.getId()) && guild.getTextChannelById(t.channelId) == null)
                 .forEach(t -> channelDeleted(Long.parseLong(t.channelId)));
-        db.sql("DELETE FROM discord_tickets WHERE channel_id IS NULL AND created_at < now() - interval '1 hour' "
+        db.sql("SELECT channel_id FROM discord_tickets WHERE guild_id = :guild AND closed_at IS NOT NULL "
+                        + "AND channel_id IS NOT NULL").param("guild", guild.getIdLong()).query(Long.class).list().stream()
+                .map(guild::getTextChannelById).filter(Objects::nonNull)
+                .forEach(c -> c.delete().queue(null, e -> LOG.warn("Ticketkanal nicht gelöscht: {}", e.getMessage())));
+    }
+
+    /** Vergisst abgebrochene und alte Tickets. */
+    void cleanup() {
+        db.sql("DELETE FROM discord_tickets WHERE channel_id IS NULL AND created_at < now() - interval '10 minutes' "
                 + "OR closed_at < now() - interval '90 days'").update();
     }
 
