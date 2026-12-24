@@ -563,6 +563,7 @@ watch(visible, () => {
 .hint-enter-active, .hint-leave-active { transition: opacity var(--calm), translate var(--calm) var(--ease); }
 .hint-enter-from, .hint-leave-to { opacity: 0; translate: 0 -10px; }
 .hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: var(--radius); color: #fff; }
+.hint .btn { margin: 2px 6px 2px 0; }
 .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-variant-numeric: tabular-nums; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content-wrapper), .canvas :deep(.vehicle-menu .leaflet-popup-tip) { background: var(--surface-3); color: #fff; border: 1px solid #4a4a4a; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content) { margin: 10px 12px; }
