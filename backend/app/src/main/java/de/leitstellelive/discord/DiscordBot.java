@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
@@ -89,6 +90,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(DiscordBot.class);
+    private static final String BUILDING = "Der Server wird gerade eingerichtet. Bitte versuch es in ein paar Minuten noch einmal.";
     /** GATEWAY_MESSAGE_CONTENT und GATEWAY_MESSAGE_CONTENT_LIMITED. */
     private static final long CONTENT_FLAGS = 1 << 18 | 1 << 19;
 
@@ -146,7 +148,7 @@ public class DiscordBot extends ListenerAdapter {
                 ? Status.CONNECTING : status;
         return new State(shown, error, app == null ? null : app.name, app == null ? null
                 : "https://discord.com/oauth2/authorize?client_id=" + app.id + "&scope=bot+applications.commands&permissions="
-                        + Permission.getRaw(DiscordSetup.NEEDED), app != null && app.content, servers,
+                        + Permission.getRaw(DiscordSetup.INVITED), app != null && app.content, servers,
                 guild.map(Guild::getId).orElse(null),
                 guild.isPresent() && settings.object(guild.get().getIdLong(), "text:welcome").isPresent(),
                 running.get(), List.copyOf(progress));
@@ -269,13 +271,24 @@ public class DiscordBot extends ListenerAdapter {
     /**
      * Legt Rollen, Kanäle und Texte an.
      *
-     * @param reset vorher alle Kanäle und Rollen des Servers löschen
+     * @param reset  vorher alle Kanäle und Rollen des Servers löschen
+     * @param server der Server, den das Teammitglied beim Bestätigen gesehen hat, nur für {@code reset} nötig
+     * @param start  läuft vor der ersten Änderung, schlägt es fehl, passiert nichts
      */
-    public void setup(boolean reset) {
+    public void setup(boolean reset, String server, Consumer<Server> start) {
         Guild guild = guild().orElseThrow(() -> ApiException.conflict(status == Status.ONLINE
                 ? "Lade den Bot auf deinen Server ein oder wähle einen Server." : "Der Bot ist nicht verbunden."));
+        if (reset && !guild.getId().equals(server)) {
+            throw ApiException.conflict("Inzwischen ist ein anderer Server gewählt. Prüfe die Auswahl und bestätige noch einmal.");
+        }
         if (!running.compareAndSet(false, true)) {
             throw ApiException.conflict("Die Einrichtung läuft schon.");
+        }
+        try {
+            start.accept(new Server(guild.getId(), guild.getName()));
+        } catch (RuntimeException e) {
+            running.set(false);
+            throw e;
         }
         progress.clear();
         // Fest gewählt, sonst wäre die Wahl offen, sobald jemand den Bot auf einen zweiten Server einlädt.
@@ -353,7 +366,7 @@ public class DiscordBot extends ListenerAdapter {
         if (id.startsWith("ticket:open:")) {
             Optional<Topic> topic = topic(options, id.substring("ticket:open:".length()));
             Optional<String> refusal = topic.isEmpty() ? Optional.of("Dieses Thema gibt es nicht mehr.")
-                    : tickets.refusal(event.getGuild(), event.getUser(), options);
+                    : running.get() ? Optional.of(BUILDING) : tickets.refusal(event.getGuild(), event.getUser(), options);
             if (refusal.isPresent()) {
                 event.replyEmbeds(note(refusal.get())).setEphemeral(true).queue();
             } else {
@@ -377,8 +390,10 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private String toggle(Guild guild, Member member, Options options, String name) {
-        OptionalLong id = settings.object(guild.getIdLong(), "role:" + name);
-        Role role = options.picks().stream().anyMatch(p -> p.key().equals(name)) && id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
+        String key = DiscordLayout.plain(name);
+        OptionalLong current = settings.object(guild.getIdLong(), "role:" + key);
+        OptionalLong id = current.isPresent() ? current : settings.object(guild.getIdLong(), "role:" + name);
+        Role role = options.picks().stream().anyMatch(p -> p.key().equals(key)) && id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
         // Hat jemand der Rolle inzwischen Rechte gegeben, darf sie sich niemand mehr selbst nehmen.
         if (role == null || !DiscordSetup.harmless(role, settings)) {
             return "Diese Rolle steht nicht mehr zur Wahl.";
@@ -400,7 +415,7 @@ public class DiscordBot extends ListenerAdapter {
         String id = event.getModalId();
         Options options = settings.current().options();
         if (id.startsWith("ticket:new:")) {
-            answer(event, () -> topic(options, id.substring("ticket:new:".length())).map(t -> tickets.create(event.getGuild(),
+            answer(event, () -> running.get() ? BUILDING : topic(options, id.substring("ticket:new:".length())).map(t -> tickets.create(event.getGuild(),
                     member, options, t.label(), event.getValue("subject").getAsString(), event.getValue("text").getAsString()))
                     .orElse("Dieses Thema gibt es nicht mehr."));
         } else if (id.equals("ticket:closing") && event.getChannelType() == ChannelType.TEXT) {
@@ -451,7 +466,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private static Optional<Topic> topic(Options options, String label) {
-        return options.topics().stream().filter(t -> DiscordLayout.plain(t.label()).equals(label)).findFirst();
+        return options.topics().stream().filter(t -> DiscordLayout.plain(t.label()).equals(DiscordLayout.plain(label))).findFirst();
     }
 
     private MessageEmbed note(String text) {

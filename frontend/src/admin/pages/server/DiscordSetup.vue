@@ -25,8 +25,10 @@ const token = ref('')
 const busy = ref(false)
 const bot = computed(() => state.value?.bot)
 const active = computed(() => bot.value !== undefined && bot.value.status !== 'OFF')
+/** Fest ab dem Öffnen der Abfrage, auch wenn inzwischen jemand einen anderen Server wählt. */
+const target = ref<string>()
 const resetText = computed(() => {
-  const name = bot.value?.servers.find((s) => s.id === bot.value?.server)?.name ?? ''
+  const name = bot.value?.servers.find((s) => s.id === target.value)?.name ?? ''
   const open = state.value?.tickets.length ?? 0
   return `Auf dem Discord-Server „${name}“ werden alle Kanäle samt Nachrichten und alle Rollen gelöscht, auch die von anderen angelegten.`
     + `${open ? ` ${open === 1 ? 'Ein offenes Ticket geht' : `${open} offene Tickets gehen`} dabei ohne Verlauf verloren.` : ''}`
@@ -140,7 +142,7 @@ function choose(event: Event) {
       <p><strong>Leeren und neu aufbauen</strong> löscht zuerst alle Kanäle und Rollen und gestaltet den Server dann von Grund auf neu.</p>
       <p><strong>Nur ergänzen</strong> löscht nichts, legt Fehlendes an und bringt die Nachrichten des Bots auf den neuen Stand.</p>
       <div class="actions">
-        <ConfirmButton title="Leeren und neu aufbauen" :text="resetText" word="LÖSCHEN" :disabled="busy || bot.running || changed" @confirm="act(() => adminApi.discordSetup(true))">{{ bot.running ? 'Läuft' : 'Leeren und neu aufbauen' }}</ConfirmButton>
+        <ConfirmButton title="Leeren und neu aufbauen" :text="resetText" word="LÖSCHEN" :disabled="busy || bot.running || changed" @open="target = bot.server" @confirm="act(() => adminApi.discordSetup(true, target))">{{ bot.running ? 'Läuft' : 'Leeren und neu aufbauen' }}</ConfirmButton>
         <button type="button" class="btn" :disabled="busy || bot.running || changed" @click="act(() => adminApi.discordSetup(false))">Nur ergänzen</button>
       </div>
       <p v-if="changed" class="muted">Speichere zuerst deine Änderungen.</p>
@@ -183,7 +185,7 @@ function choose(event: Event) {
 
       <label class="field">Rollen, die sich jeder selbst geben kann, eine je Zeile, dahinter auf Wunsch eine Farbe wie #E53935 <textarea v-model="roles" class="input" rows="6" /></label>
       <label class="field">Kanäle <textarea v-model="form.layout" class="input code" rows="16" maxlength="20000" spellcheck="false" /></label>
-      <p class="muted">„# Name“ beginnt einen Bereich. Mit „(lesen)“ dahinter schreibt dort nur das Team, mit „(team)“ sieht ihn auch nur das Team. „name: Thema“ ist ein Textkanal, „+ Name“ ein Sprachkanal. Die Emojis in Namen sind erlaubt. Die Kanäle für Regeln, Ankündigungen und Tickets legt der Bot immer selbst an.</p>
+      <p class="muted">„# Name“ beginnt einen Bereich. Mit „(lesen)“ dahinter schreibt dort nur das Team, mit „(team)“ sieht ihn auch nur das Team. „name: Thema“ ist ein Textkanal, „+ Name“ ein Sprachkanal. Emojis in Namen sind erlaubt. Die Kanäle für Regeln, Ankündigungen und Tickets legt der Bot immer selbst an.</p>
       <label v-for="t in TEXTS" :key="t.key" class="field">{{ t.label }} <textarea v-model="form[t.key]" class="input" rows="5" :maxlength="t.max" required /></label>
       <p class="muted">Der Bot schreibt alle Texte als farbige Karten. „# Titel“ in der ersten Zeile wird zur Überschrift, „### Abschnitt“ gliedert, **Text** ist fett.</p>
       <p class="muted">Texte, Rollen, Themen und Kanäle kommen erst mit „Leeren und neu aufbauen“ oder „Nur ergänzen“ in Discord an.</p>

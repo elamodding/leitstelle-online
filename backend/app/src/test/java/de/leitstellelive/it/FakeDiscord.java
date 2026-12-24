@@ -48,6 +48,7 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
     volatile boolean keepChannels;
     volatile boolean community;
+    volatile String extraBotRole;
     volatile long botPermissions = ~0L >>> 10 & ~8L;
     private volatile Socket client;
 
@@ -295,7 +296,8 @@ final class FakeDiscord implements AutoCloseable {
                 + "\", \"position\": 90, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
         guild.set("roles", mapper.valueToTree(all));
         guild.set("channels", mapper.valueToTree(channels));
-        guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\"], "
+        guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\""
+                + (extraBotRole == null ? "" : ", \"" + extraBotRole + "\"") + "], "
                 + "\"joined_at\": \"2026-12-01T12:00:00+00:00\", \"deaf\": false, \"mute\": false, \"flags\": 0}]"));
         return guild;
     }

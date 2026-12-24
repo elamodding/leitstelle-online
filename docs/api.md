@@ -1518,7 +1518,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /discord/reconnect` | neu verbinden |
 | `PUT /discord/server` | `{ "server": "…" }`: Server wählen, Kennung aus `bot.servers` |
 | `PUT /discord/options` | `tickets`, `maxOpen`, `topics` (`label`, `hint`), `news`, `releases`, `roles`, `layout`, `welcome`, `rules`, `roleText`, `ticketIntro`, `ticketReply`, `color` (`#RRGGBB`), alle Pflicht. Rollen dürfen auf eine Farbe enden: `🚒 Feuerwehr #E53935` |
-| `POST /discord/setup` | `{ "reset": true }`: löscht vorher alle Kanäle und Rollen, `false` ergänzt nur. Läuft im Hintergrund |
+| `POST /discord/setup` | `{ "reset": true, "server": "…" }`: löscht vorher alle Kanäle und Rollen, `server` muss der gewählte sein, sonst 409. `false` ergänzt nur. Läuft im Hintergrund |
 
 - `server`: `services` (Zustand laut systemd), `domain`, `email`, `port`, `tls`, `certificateUntil`, `osmUrl`, `ramGb`,
   `appHeap`, `routingHeap`, `diskFree`, `diskTotal`. Fehlt, wenn der Server keine Auskunft gibt.

@@ -549,7 +549,10 @@ gar nichts und nennt den Grund:
 |---|---|
 | Rollen stehen über der des Bots | Servereinstellungen, „Rollen“: Rolle des Bots ganz nach oben ziehen |
 | Der Bot kommt an Kanäle nicht heran | der Rolle des Bots vorübergehend „Administrator“ geben |
+| Der Bot hat Rechte aus Rollen, die er löscht | den Bot über den Einladungslink noch einmal einladen |
 | Community-Server | Servereinstellungen, „Community“: Funktion abschalten |
+
+Danach darf jeder die offenen Kanäle sehen und dort schreiben, auch wenn das vorher eine eigene Rolle regelte.
 
 **Nur ergänzen** legt an, was fehlt, und erneuert die Nachrichten des Bots. Es löscht nichts, auch Umbenanntes bleibt.
 Setzt du bei einem Bereich „(team)“ oder „(lesen)“ dazu, zieht es die Rechte nach. Wieder freigeben kannst du ihn nur in Discord.

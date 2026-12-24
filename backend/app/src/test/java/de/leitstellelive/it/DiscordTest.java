@@ -8,6 +8,7 @@ import de.leitstellelive.discord.DiscordBot;
 import de.leitstellelive.it.FakeDiscord.Call;
 import de.leitstellelive.users.Role;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -79,8 +80,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void build(boolean reset) {
-        ok(owner.post(PATH + "/setup", Map.of("reset", reset)));
-        eventually().until(() -> !state().get("bot").get("running").asBoolean());
+        ok(owner.post(PATH + "/setup", Map.of("reset", reset, "server", FakeDiscord.GUILD)));
+        eventually().pollInterval(Duration.ofMillis(400)).until(() -> !state().get("bot").get("running").asBoolean());
     }
 
     private String refusedRebuild() {
@@ -317,6 +318,9 @@ class DiscordTest extends AdminFixtures {
         String lead = discord.role("Leitung").get("id").asText();
         assertThat(discord.calls).anyMatch(c -> c.method().equals("PUT")
                 && c.path().endsWith("/members/" + FakeDiscord.OWNER + "/roles/" + lead));
+        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH")
+                && c.path().endsWith("/roles/" + FakeDiscord.GUILD)).singleElement()
+                .satisfies(c -> assertThat(mapper.readTree(c.body()).get("permissions").asLong() & 1024).isNotZero());
         int channels = discord.channels.size();
         openTicket("Geht verloren");
         expectReply("Dein Ticket ist offen");
@@ -328,7 +332,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(discord.role("Leitung").get("id").asText()).isNotEqualTo(lead);
         openTicket("Neu eröffnet");
         expectReply("Dein Ticket ist offen");
-        assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE action = 'Discord-Server geleert und neu aufgebaut'")
+        assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE action = 'Leeren und Neuaufbau des Discord-Servers gestartet'")
                 .query(Long.class).single()).isGreaterThanOrEqualTo(2);
     }
 
@@ -350,9 +354,60 @@ class DiscordTest extends AdminFixtures {
         assertThat(discord.roles).containsOnlyKeys("260000000000000001");
     }
 
+    @Test
+    void anInterruptedRebuildLosesNoTickets() throws Exception {
+        connect();
+        setup();
+        openTicket("Bleibt offen");
+        expectReply("Dein Ticket ist offen");
+        int roles = discord.roles.size();
+        discord.keepChannels = true;
+        assertThat(refusedRebuild()).contains("Discord hat abgebrochen", "bisher 0");
+        assertThat(state().get("tickets")).hasSize(1);
+        discord.keepChannels = false;
+        setup();
+        assertThat(discord.roles).hasSize(roles);
+    }
+
+    @Test
+    void outdatedSettingsAndBorrowedRightsStopBeforeDeleting() {
+        foreignChannel("270000000000000001", "bleibt");
+        connect();
+        assertThat(owner.post(PATH + "/setup", Map.of("reset", true)).status()).isEqualTo(409);
+        assertThat(owner.post(PATH + "/setup", Map.of("reset", true, "server", "210000000000000001")).status()).isEqualTo(409);
+        db.sql("UPDATE discord_settings SET options_json = jsonb_build_object('layout', E'# Neu\\n🚒 wache: a\\n🚑 wache: b')").update();
+        assertThat(refusedRebuild()).contains("nichts geändert", "Kanal");
+        db.sql("UPDATE discord_settings SET options_json = '{}'").update();
+
+        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "Bots")
+                .put("permissions", String.valueOf(discord.botPermissions)));
+        discord.extraBotRole = "260000000000000001";
+        discord.botPermissions = 1024;
+        reconnect();
+        assertThat(refusedRebuild()).contains("nichts gelöscht", "Einladungslink");
+        assertThat(discord.channels).containsOnlyKeys("270000000000000001");
+        assertThat(discord.roles).containsOnlyKeys("260000000000000001");
+    }
+
+    @Test
+    void ownNamesWithEmojisKeepWorkingAfterTheUpdate() throws Exception {
+        connect();
+        setup();
+        db.sql("UPDATE discord_objects SET key = 'role:🔧 THW' WHERE key = 'role:THW'").update();
+        db.sql("UPDATE discord_objects SET key = 'section:🔒 Team' WHERE key = 'section:Team'").update();
+        String panel = discord.channel("rollen").get("id").asText();
+        click(LENA, List.of(), panel, "role:🔧 THW");
+        eventually().until(() -> discord.calls.stream().anyMatch(c -> c.method().equals("PUT") && c.path().contains("/members/")));
+        int channels = discord.channels.size();
+        int roles = discord.roles.size();
+        setup();
+        assertThat(discord.channels).hasSize(channels);
+        assertThat(discord.roles).hasSize(roles);
+    }
+
     private void reconnect() {
         ok(owner.post(PATH + "/reconnect", Map.of()));
-        eventually().until(() -> state().get("bot").get("progress").isEmpty() && state().get("bot").has("server")
+        eventually().pollInterval(Duration.ofMillis(400)).until(() -> state().get("bot").get("progress").isEmpty() && state().get("bot").has("server")
                 && state().get("bot").get("status").asText().equals("ONLINE"));
     }
 

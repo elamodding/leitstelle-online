@@ -155,7 +155,7 @@ public class DiscordSettings {
                 .param("options", json.write(options)).param("restart", restart).update();
     }
 
-    private static void check(Options o) {
+    static void check(Options o) {
         require(Stream.of(o.tickets, o.maxOpen, o.topics, o.news, o.releases, o.roles, o.layout, o.welcome, o.rules, o.roleText,
                 o.ticketIntro, o.ticketReply, o.color).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(Stream.concat(o.topics.stream(), o.roles.stream()).noneMatch(Objects::isNull), "Es fehlen Angaben.");
@@ -200,7 +200,24 @@ public class DiscordSettings {
                 .param("key", key).query(Long.class).optional().map(OptionalLong::of).orElseGet(OptionalLong::empty);
     }
 
-    /** Vor dem Leeren eines Servers. Offene Tickets verschwinden dabei mit ihren Kanälen. */
+    /** Nach dem Löschen eines einzelnen Kanals oder einer Rolle. */
+    @Transactional
+    public void gone(long guild, long id) {
+        db.sql("DELETE FROM discord_objects WHERE guild_id = :guild AND discord_id = :id").param("guild", guild).param("id", id).update();
+        db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE channel_id = :id "
+                + "AND closed_at IS NULL").param("id", id).update();
+    }
+
+    /** Bis 0.18.0 standen Emojis in den Schlüsseln. */
+    void rename(long guild, String old, String key) {
+        if (!old.equals(key)) {
+            db.sql("UPDATE discord_objects SET key = :key WHERE guild_id = :guild AND key = :old AND NOT EXISTS (SELECT 1 "
+                            + "FROM discord_objects o WHERE o.guild_id = :guild AND o.key = :key)")
+                    .param("guild", guild).param("old", old).param("key", key).update();
+        }
+    }
+
+    /** Nach dem Leeren eines Servers. */
     @Transactional
     public void forget(long guild) {
         db.sql("DELETE FROM discord_objects WHERE guild_id = :guild").param("guild", guild).update();
