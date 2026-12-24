@@ -1,9 +1,14 @@
 let context: AudioContext | undefined
 
 /** Browser erlauben Ton erst nach einer Eingabe des Nutzers. */
-function play(tones: { frequency: number; at: number; length: number }[]) {
+export function audio(): AudioContext {
   context ??= new AudioContext()
   if (context.state === 'suspended') void context.resume()
+  return context
+}
+
+function play(tones: { frequency: number; at: number; length: number }[]) {
+  const context = audio()
   for (const { frequency, at, length } of tones) {
     const oscillator = context.createOscillator()
     const gain = context.createGain()

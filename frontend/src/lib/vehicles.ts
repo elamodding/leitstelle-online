@@ -34,7 +34,7 @@ export type Availability = 'free' | 'busy'
 /** Frei, in einem anderen Einsatz gebunden oder (undefined) für diesen Einsatz nicht oder schon alarmiert. */
 export function availability(vehicle: Vehicle, missionId: number): Availability | undefined {
   if (!vehicle.missionId) return vehicle.status === 1 || vehicle.status === 2 ? 'free' : undefined
-  if (vehicle.nextMissionId === missionId) return undefined
+  if (vehicle.nextMissionIds.includes(missionId)) return undefined
   return vehicle.missionId !== missionId && (vehicle.status === 3 || vehicle.status === 4) ? 'busy' : undefined
 }
 

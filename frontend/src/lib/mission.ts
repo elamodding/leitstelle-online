@@ -21,7 +21,7 @@ export function progressOf(mission: Mission, now: number): number {
   if (!mission.durationSeconds) return 0
   const total = mission.durationSeconds * 1000
   const remaining = mission.workEndsAt
-    ? Math.min(mission.workRemainingMs, new Date(mission.workEndsAt).getTime() - now)
+    ? Math.min(mission.workRemainingMs, (new Date(mission.workEndsAt).getTime() - now) * mission.workSpeed)
     : mission.workRemainingMs
   return Math.min(1, Math.max(0, 1 - remaining / total))
 }

@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Version 0.12.0
+## Stand: Version 0.13.0
 
 ### Was geht
 
@@ -20,13 +20,15 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Abriss mit Erstattung in den ersten 24 Stunden
 - Erweiterungen: acht Fachabteilungen mit Aufschlag auf die Vergütung, Bettenhaus und Großkrankenhaus (Krankenhaus), Zellentrakt (Polizeirevier), Lehrsäle
   (Schulen)
-- 42 Fahrzeugtypen (darunter TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
+- 59 Fahrzeugtypen (darunter TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
   GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen, Rettungs- und Polizeihubschrauber,
-  Boote auf Anhängern) kaufen,
+  Boote auf Anhängern), Kauf in einem großen Fenster mit Zeichnung, Wassertank, Pumpenleistung, Filtern und Vergleich;
   Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
 - Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst
-  nehmen (Status 6 bei „außer Dienst“, zu kleiner Besatzung oder fehlender Pflichtausbildung)
-- 26 Lehrgänge in sieben Schulen, Dauer in Echtzeit
+  nehmen (Status 6 bei „außer Dienst“, ohne Besatzung oder bei fehlender Pflichtausbildung), Atemschutzgeräteträger
+- Weiteralarmieren: bis zu fünf Folgeeinsätze je Fahrzeug
+- Es entstehen nur Einsätze, die der eigene Fuhrpark mit Fahrzeugen, Personal, Wasser und Pumpen schaffen kann
+- 27 Lehrgänge in sieben Schulen, Dauer in Echtzeit
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
@@ -42,7 +44,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
-- Einsätze aus 141 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
+- Einsätze aus 145 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
   Eskalationen und Nachforderungen; 22 saisonale Vorlagen während passender Events
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
   die Zelle, Übergabe
@@ -51,7 +53,9 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Rückalarmieren, Rückmeldungen und Verlauf
 - Fahrzeugauswahl mit Reitern, Textfilter und maximaler Entfernung; Blättern und Tastenkürzel (Enter,
   Leertaste, Pfeiltasten)
-- Anfahrt und Rückfahrt über Straßen, Hubschrauber in gerader Linie, mit Animation, FMS-Status 1 bis 8
+- Anfahrt und Rückfahrt über Straßen, Hubschrauber in gerader Linie, FMS-Status 1 bis 8
+- Animierte Fahrzeuge mit Blaulicht, Abbremsen vor Kreuzungen und Horn beim Heranzoomen; Fahrzeuge lassen sich verfolgen
+- Abpumpen: Pumpenleistung als Anforderung, mehr Leistung vor Ort ist schneller fertig
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
 - Einführung in vier Schritten für neue Spieler, Anleitung mit häufigen Fragen unter „Hilfe“

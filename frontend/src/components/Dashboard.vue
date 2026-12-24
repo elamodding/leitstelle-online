@@ -30,6 +30,7 @@ import TopBar from './TopBar.vue'
 import TutorialBar from './TutorialBar.vue'
 import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
+import VehicleShop from './VehicleShop.vue'
 
 /** Neue Panels brauchen hier nur einen Eintrag und einen Platz im Raster. */
 const PANELS = [
@@ -83,7 +84,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <NoticeBar />
     <TopBar />
     <TutorialBar v-if="game.me?.settings.tutorial && !setup && !viewedPlayer" />
-    <nav class="tabs" aria-label="Bereiche">
+    <nav class="tabs" aria-label="Bereiche" :style="{ '--at': PANELS.findIndex((panel) => panel.key === tab), '--count': PANELS.length }">
       <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
         {{ panel.label }}
       </button>
@@ -104,6 +105,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />
     <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
     <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
+    <VehicleShop v-else-if="game.dialog?.kind === 'shop'" :id="game.dialog.id" :key="`s${game.dialog.id}`" @close="game.closeShop" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
@@ -134,9 +136,10 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
 .tabs { display: none; }
 
 @media (max-width: 1199px) {
-  .tabs { display: flex; background: var(--surface-3); }
-  .tabs button { flex: 1; padding: 11px 4px; background: none; border: 0; border-bottom: 3px solid transparent; }
-  .tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+  .tabs { position: relative; display: flex; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+  .tabs::after { content: ''; position: absolute; left: 0; bottom: 0; width: calc(100% / var(--count)); height: 3px; background: var(--brand-red); transform: translateX(calc(100% * var(--at))); transition: transform var(--calm) var(--ease); }
+  .tabs button { flex: 1; padding: 11px 4px; background: none; border: 0; color: var(--text-muted); transition: color var(--quick); }
+  .tabs button[aria-current='true'] { color: #fff; font-weight: 600; }
   .grid { display: block; padding: 0; }
   .grid > * { display: none; }
   .grid[data-tab='map'] > .area-map { display: block; }

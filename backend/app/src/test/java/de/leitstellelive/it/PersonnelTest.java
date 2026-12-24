@@ -21,7 +21,7 @@ class PersonnelTest extends StaffFixtures {
         assertThat(staff).hasSize(12).allSatisfy(p -> {
             assertThat(p.get("buildingId").asLong()).isEqualTo(station);
             assertThat(p.get("name").asText()).contains(" ");
-            assertThat(p.get("trainings")).isEmpty();
+            assertThat(p.get("trainings").toString()).isEqualTo("[\"agt\"]");
         });
     }
 
@@ -49,17 +49,20 @@ class PersonnelTest extends StaffFixtures {
     }
 
     @Test
-    void vehicleWithoutEnoughPeopleIsStatusSixAndCannotBeAlarmed() {
-        Client player = player();
+    void understaffedVehicleMayLeaveButAnEmptyOneMayNot() {
+        Client player = rich();
         long station = station(player);
         bought(player, station, "lf-20");
 
-        long second = bought(player, station, "lf-20");
+        long thin = bought(player, station, "lf-20");
+        assertThat(crew(thin)).isEqualTo(3);
+        assertThat(status(thin)).isEqualTo(2);
+        assertThat(player.alarm(mission(player, 30, 100), thin).body().get("alarmed").get(0).asLong()).isEqualTo(thin);
 
+        long second = bought(player, station, "lf-20");
         assertThat(status(second)).isEqualTo(6);
         assertThat(crew(second)).isZero();
         assertThat(crewOf(second)).isEmpty();
-        assertThat(freeOf(station)).hasSize(3);
         long mission = mission(player, 30, 100);
         Response alarm = player.alarm(mission, second);
         assertThat(alarm.status()).isEqualTo(200);
@@ -74,6 +77,7 @@ class PersonnelTest extends StaffFixtures {
         long station = station(player);
         assertThat(dismiss(player, station, staffOf(station).subList(0, 1)).status()).isEqualTo(409);
         staff(station, 2);
+        train(staffOf(station), "agt");
         assertThat(dismiss(player, station, staffOf(station).subList(0, 3)).status()).isEqualTo(409);
         assertThat(staffOf(station)).hasSize(14);
 
@@ -116,16 +120,17 @@ class PersonnelTest extends StaffFixtures {
     }
 
     @Test
-    void dismissingCrewLowersTheCrewAndSetsStatusSix() {
+    void dismissingCrewLowersTheCrew() {
         Client player = rich();
         long station = station(player);
         long vehicle = bought(player, station, "lf-20");
         staff(station, 4);
+        train(freeOf(station), "agt");
 
         assertThat(dismiss(player, station, crewOf(vehicle).subList(0, 4)).status()).isEqualTo(204);
 
         assertThat(crew(vehicle)).isEqualTo(5);
-        assertThat(status(vehicle)).isEqualTo(6);
+        assertThat(status(vehicle)).isEqualTo(2);
         assertThat(staffOf(station)).hasSize(12);
     }
 
@@ -159,7 +164,7 @@ class PersonnelTest extends StaffFixtures {
         Response five = assign(player, vehicle, all.subList(7, 12));
         assertThat(five.status()).isEqualTo(200);
         assertThat(five.body().get("crew").asInt()).isEqualTo(5);
-        assertThat(five.body().get("status").asInt()).isEqualTo(6);
+        assertThat(five.body().get("status").asInt()).as("unterbesetzt, aber einsatzbereit").isEqualTo(2);
         assertThat(crewOf(vehicle)).containsExactlyElementsOf(all.subList(7, 12));
 
         assertThat(assign(player, vehicle, all.subList(0, 6)).body().get("status").asInt()).isEqualTo(2);
@@ -224,7 +229,7 @@ class PersonnelTest extends StaffFixtures {
         long vehicle = bought(player, station, "lf-20");
         List<Long> participants = crewOf(vehicle).subList(0, 4);
         assertThat(course(player, school, "gefahrgut", participants).status()).isEqualTo(200);
-        assertThat(status(vehicle)).isEqualTo(6);
+        assertThat(crew(vehicle)).isEqualTo(5);
 
         // Drei freie Kräfte: Drei Teilnehmer geben ihren Platz ab, einer behält ihn.
         Response response = auto(player, vehicle);
@@ -269,7 +274,7 @@ class PersonnelTest extends StaffFixtures {
 
         assertThat(response.status()).isEqualTo(409);
         assertThat(response.body().get("message").asText())
-                .contains("mindestens 2", "davon 2 mit Gefahrgut");
+                .contains("mindestens 2 mit Gefahrgut");
         assertThat(crewOf(special)).isEqualTo(manual);
         assertThat(crew(special)).isEqualTo(1);
         assertThat(status(special)).isEqualTo(6);

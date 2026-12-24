@@ -126,9 +126,12 @@ public class Catalog {
                               int maxCrew, String radioCode, JsonNode capabilities, double speedFactor, long cost,
                               List<String> allowedBuildings, String icon, List<TrainingNeed> requiredTrainings,
                               boolean active) {
-        /** Reicht die Besatzung zum Ausrücken? {@code trainings}: wie viele Personen welche Ausbildung haben. */
+        /**
+         * Darf das Fahrzeug ausrücken? Auch unterbesetzt, nur Fachkräfte wie der Notarzt müssen dabei sein.
+         * {@code trainings}: wie viele Personen welche Ausbildung haben.
+         */
         public boolean canRespond(int crew, Map<String, Integer> trainings) {
-            return crew >= minCrew && requiredTrainings.stream()
+            return crew > 0 && requiredTrainings.stream()
                     .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
         }
 
@@ -162,6 +165,9 @@ public class Catalog {
             return BASIC_ROLES.containsKey(org) && hasRole(BASIC_ROLES.get(org));
         }
     }
+
+    /** Ausbildung zum Atemschutzgeräteträger. */
+    public static final String BREATHING_APPARATUS = "agt";
 
     /** Funktion des Grundfahrzeugs je Organisation, mit der ein Spieler anfangen kann. Die übrigen kommen später dazu. */
     public static final Map<String, String> BASIC_ROLES = Map.of("fire", "LF", "ems", "RTW", "police", "FUSTW");

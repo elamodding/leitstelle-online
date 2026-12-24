@@ -5,6 +5,7 @@ import { describePreset, textOn } from '@/lib/aao'
 import { api } from '@/lib/api'
 import type { AaoItem, AaoPreset } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import UiIcon from './UiIcon.vue'
 
 /** Editor für die Alarm- und Ausrückeordnung. */
 const emit = defineEmits<{ close: [] }>()
@@ -96,8 +97,8 @@ function move(index: number, by: number) {
           <td><span class="chip" :style="{ background: preset.color, color: textOn(preset.color) }">{{ preset.name }}</span></td>
           <td class="main">{{ describe(preset.items) }}</td>
           <td class="num">
-            <button class="btn btn-small" :disabled="busy || index === 0" :aria-label="`${preset.name} nach oben`" @click="move(index, -1)">↑</button>
-            <button class="btn btn-small" :disabled="busy || index === game.aao.length - 1" :aria-label="`${preset.name} nach unten`" @click="move(index, 1)">↓</button>
+            <button class="btn btn-small" :disabled="busy || index === 0" :aria-label="`${preset.name} nach oben`" @click="move(index, -1)"><UiIcon name="up" /></button>
+            <button class="btn btn-small" :disabled="busy || index === game.aao.length - 1" :aria-label="`${preset.name} nach unten`" @click="move(index, 1)"><UiIcon name="down" /></button>
             <button class="btn btn-small" :disabled="busy" :aria-label="`${preset.name} bearbeiten`" @click="edit(preset)">Bearbeiten</button>
             <button class="btn btn-small" :disabled="busy" :aria-label="`${preset.name} löschen`" @click="remove(preset.id)" @blur="deleting = undefined">
               {{ deleting === preset.id ? 'Wirklich löschen?' : 'Löschen' }}
@@ -131,7 +132,7 @@ function move(index: number, by: number) {
             <option v-for="type in game.vehicleTypes" :key="type.key" :value="`type:${type.key}`">{{ type.shortName }}</option>
           </optgroup>
         </select>
-        <button type="button" class="btn" :disabled="draft.rows.length === 1" aria-label="Zeile entfernen" @click="draft.rows.splice(index, 1)">✕</button>
+        <button type="button" class="btn" :disabled="draft.rows.length === 1" aria-label="Zeile entfernen" @click="draft.rows.splice(index, 1)"><UiIcon name="close" /></button>
       </div>
       <p><button type="button" class="btn btn-small" :disabled="draft.rows.length >= 20" @click="draft.rows.push({ choice: '', count: 1 })">Fahrzeugart hinzufügen</button></p>
       <div class="line">

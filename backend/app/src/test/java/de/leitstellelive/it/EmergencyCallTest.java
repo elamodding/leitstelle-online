@@ -139,7 +139,7 @@ class EmergencyCallTest extends AllianceFixtures {
         assertThat(view.get("keyword").asText()).isEqualTo(template(WRONG).keyword());
         assertThat(view.get("credits").asLong()).isEqualTo(template(WRONG).credits());
         assertThat(view.get("durationSeconds").asInt()).isEqualTo(template(WRONG).durationSeconds());
-        assertThat(view.get("requirements")).hasSize(2);
+        assertThat(view.get("requirements")).hasSize(3);
         assertThat(view.at("/call/state").asText()).isEqualTo("CLASSIFIED");
         assertThat(view.toString()).doesNotContain(template(TRUTH).keyword(), TRUTH);
 

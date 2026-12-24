@@ -50,7 +50,7 @@ class CourseTest extends StaffFixtures {
         assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
         assertThat(credits(player)).isEqualTo(before - 4 * GEFAHRGUT_COST);
         assertThat(crew(vehicle)).isEqualTo(5);
-        assertThat(status(vehicle)).isEqualTo(6);
+        assertThat(status(vehicle)).as("unterbesetzt, aber einsatzbereit").isEqualTo(2);
         assertThat(crewOf(vehicle)).hasSize(9);
         JsonNode running = response.body().get("courses");
         assertThat(running).hasSize(1);
@@ -63,7 +63,7 @@ class CourseTest extends StaffFixtures {
                     assertThat(p.get("course").asText()).isEqualTo("gefahrgut");
                     assertThat(p.hasNonNull("courseEndsAt")).isTrue();
                 });
-        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).isEmpty();
+        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).hasSize(1);
     }
 
     @Test
@@ -74,13 +74,13 @@ class CourseTest extends StaffFixtures {
         long vehicle = bought(player, station, "lf-20");
         shortCourses();
 
-        assertThat(course(player, school, "gefahrgut", crewOf(vehicle).subList(0, 4)).status()).isEqualTo(200);
+        assertThat(course(player, school, "gefahrgut", crewOf(vehicle)).status()).isEqualTo(200);
         assertThat(status(vehicle)).isEqualTo(6);
 
         awaitStatus(vehicle, 2);
         assertThat(crew(vehicle)).isEqualTo(9);
-        assertThat(trained(vehicle, "gefahrgut")).isEqualTo(4);
-        assertThat(gefahrgutHolders(station)).isEqualTo(4);
+        assertThat(trained(vehicle, "gefahrgut")).isEqualTo(9);
+        assertThat(gefahrgutHolders(station)).isEqualTo(9);
         assertThat(courses(school)).isZero();
         assertThat(value("SELECT count(*) FROM personnel WHERE building_id = :id AND course_id IS NOT NULL",
                 station, Long.class)).isZero();
@@ -129,7 +129,7 @@ class CourseTest extends StaffFixtures {
         assertThat(courses(school)).isZero();
         assertThat(db.sql("SELECT trainings_json::text FROM personnel WHERE id IN (:ids)")
                 .param("ids", staffOf(station).subList(0, 2)).query(String.class).list())
-                .containsOnly("[\"gefahrgut\"]");
+                .containsOnly("[\"agt\", \"gefahrgut\"]");
     }
 
     @Test

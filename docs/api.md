@@ -308,15 +308,20 @@ Fahrzeug:
 { "id": 11, "userId": 7, "buildingId": 3, "typeId": 2, "callsign": "Florian Bremen 1/44-1", "crew": 9,
   "status": 3, "missionId": 21, "trainings": {}, "outOfService": false, "lat": 53.08, "lon": 8.80, "version": 4, "available": false,
   "route": { "distance": 2400.0, "timeMs": 160000, "points": [[8.80, 53.08], [8.81, 53.09]],
-             "times": [0, 160000] },
+             "times": [0, 160000],
+             "junctions": [], "emergency": true },
   "departAt": "2026-01-10T12:00:00Z", "arriveAt": "2026-01-10T12:02:40Z" }
 ```
 
+`route.junctions` sind die Stützpunkte, vor denen eine Blaulichtfahrt abbremst, `route.emergency` kennzeichnet sie. Beide
+fehlen bei Fahrten, die vor 0.13.0 begannen.
+
 Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` ist dann der letzte feste
 Standort. `crew` ist die einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, `trainings` zählt, wie
-viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, weniger
-als `minCrew` Personen oder eine Pflichtausbildung aus `requiredTrainings` fehlt. `nextMissionId` ist gesetzt,
-wenn das Fahrzeug weiteralarmiert ist: Zu diesem Einsatz fährt es, sobald es frei wird. Liegt `departAt` in der Zukunft,
+viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, keine
+Besatzung oder eine Pflichtausbildung aus `requiredTrainings` fehlt. Mit weniger als `minCrew` Personen rückt es
+unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug weiteralarmiert ist, in der Reihenfolge,
+in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 
 Einsatz:
@@ -359,6 +364,8 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
   `ADMITTED` (belegt Bett oder Zelle), `DONE`. `remainingMs` ist die offene Versorgungszeit; während
   `TREATING` gilt `treatedUntil`. `vehicleId` und `buildingId` fehlen, solange nicht zugeordnet.
 
+- `workSpeed`: Tempo der laufenden Abarbeitung. Mit mehr Pumpenleistung als gefordert ist es größer als 1.
+  `workRemainingMs` gilt für Tempo 1, `workEndsAt` berücksichtigt das Tempo.
 - `helpfulTypes`: je Anforderung (gleiche Reihenfolge wie `requirements`) die IDs der Fahrzeugtypen, die etwas
   dazu beitragen.
 - `reports`: Einsatzverlauf, neueste zuerst, höchstens 30 Einträge. Ohne `author` stammt der Eintrag vom Spiel
@@ -389,7 +396,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "refundHours": 24,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10 },
   "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
                 "premium": true, "emergencyCalls": true, "aiRating": false },
@@ -715,10 +722,11 @@ alarmierbar, die bei einem anderen Einsatz auf Anfahrt oder vor Ort sind (Status
 
 - `followUp` (Weiteralarmieren): Das Fahrzeug bleibt bis zum Ende im bisherigen Einsatz, zählt dort weiter und fährt
   von dort direkt hierher, auch nach einer vorzeitigen Entlassung oder einem Transport. Bis dahin steht dieser Einsatz
-  in seinem Feld `nextMissionId`, und es zählt hier in `withEnroute`. Jedes Fahrzeug hat höchstens einen Folgeeinsatz,
-  der letzte gilt. Endet er vorher, fährt es zur Wache.
+  in seinem Feld `nextMissionIds`, und es zählt hier in `withEnroute`. Jedes Fahrzeug hat höchstens `limits.followUps`
+  Folgeeinsätze (Vorgabe 5) und fährt sie der Reihe nach an. Sind alle Plätze belegt, wird es abgelehnt. Endete einer
+  vorher, kommt gleich der nächste, nach dem letzten geht es zur Wache.
 - `redirect` (Umleiten): Das Fahrzeug verlässt den bisherigen Einsatz sofort. Reichen die verbliebenen Kräfte dort
-  nicht mehr, ruht die Abarbeitung.
+  nicht mehr, ruht die Abarbeitung. Seine Folgeeinsätze behält es.
 
 Antwort: alarmierte, weiteralarmierte (`queued`) und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
 
@@ -729,7 +737,7 @@ Antwort: alarmierte, weiteralarmierte (`queued`) und abgelehnte Fahrzeuge (nicht
 ### POST /api/v1/missions/{id}/recall
 
 Ruft eigene Fahrzeuge zurück, auf Anfahrt oder vor Ort, auch mit Sprechwunsch; die Person wartet dann wieder.
-Weiteralarmierte (`nextMissionId`) werden abbestellt und bleiben in ihrem jetzigen Einsatz.
+Weiteralarmierte (`nextMissionIds`) werden abbestellt und bleiben in ihrem jetzigen Einsatz.
 Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Einsatz. Der Besitzer eines freigegebenen
 Einsatzes darf auch fremde Fahrzeuge entlassen, bei Großlagen ruft jeder nur die eigenen zurück. Nicht erlaubte IDs
 werden übergangen. Antwort 204.
@@ -1325,6 +1333,7 @@ Recht `ECONOMY`.
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `missions.intervalSeconds` | 10 bis 3600 |
 | `missions.maxBase` / `missions.maxPerBuilding` | 1 bis 50 / 0 bis 20 |
+| `missions.pumpMaxFactor` | 1 bis 20 |
 | `calls.share` / `calls.bonus` | 0 bis 1 / 0 bis 2 |
 
 Unbekannter Schlüssel (auch einer der anderen Seite) oder Wert außerhalb des Bereichs: 400.

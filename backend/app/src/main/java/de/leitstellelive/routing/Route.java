@@ -6,12 +6,25 @@ import java.time.Instant;
 /**
  * Route als Polyline mit Zeitstempel je Stützpunkt.
  *
- * @param points Punkte als [lon, lat]
- * @param times  Millisekunden seit Abfahrt, gleiche Länge wie {@code points}
+ * @param points    Punkte als [lon, lat]
+ * @param times     Millisekunden seit Abfahrt, gleiche Länge wie {@code points}
+ * @param junctions Stützpunkte, vor denen ein Fahrzeug mit Blaulicht abbremst
+ * @param emergency Fahrt mit Blaulicht und Horn
  */
-public record Route(double distance, long timeMs, double[][] points, long[] times) {
+public record Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions,
+                    boolean emergency) {
 
     private static final double EARTH_RADIUS = 6_371_000;
+
+    /** Vor Version 0.13.0 gespeicherte Routen kennen keine Kreuzungen. */
+    public Route {
+        junctions = junctions == null ? new int[0] : junctions;
+    }
+
+    public Route(double distance, long timeMs, double[][] points, long[] times) {
+        this(distance, timeMs, points, times, new int[0], false);
+    }
+
 
     /** Luftlinie für Luftfahrzeuge. */
     public static Route straight(LatLon from, LatLon to, double kmh) {
@@ -31,7 +44,11 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         for (int i = 0; i < times.length; i++) {
             scaled[i] = Math.round(times[i] / factor);
         }
-        return new Route(distance, scaled[scaled.length - 1], points, scaled);
+        return new Route(distance, scaled[scaled.length - 1], points, scaled, junctions, emergency);
+    }
+
+    public Route withEmergency(boolean emergency) {
+        return new Route(distance, timeMs, points, times, junctions, emergency);
     }
 
     /** Höchstens {@code max} Stützpunkte, Anfang und Ende bleiben. */

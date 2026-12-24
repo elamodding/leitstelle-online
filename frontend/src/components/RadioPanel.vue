@@ -37,7 +37,7 @@ async function toggleAllianceRadio() {
       </button>
       <span class="help" role="img" tabindex="0" :title="HELP" :aria-label="HELP">?</span>
     </template>
-    <ul>
+    <TransitionGroup tag="ul" name="entry">
       <li v-for="message in game.radio" :key="message.id" :class="{ open: isOpenRequest(message), other: !game.isMine(message) }">
         <time class="muted" :datetime="message.createdAt">{{ formatClock(message.createdAt) }}</time>
         <FmsBadge :status="message.status" />
@@ -51,20 +51,22 @@ async function toggleAllianceRadio() {
           {{ message.text }}
         </span>
         <button
-          v-if="message.missionId && game.missions.has(message.missionId)" class="btn btn-small"
+          v-if="message.missionId && game.missions.has(message.missionId)" class="btn btn-small btn-quiet"
           @click="game.dialog = { kind: 'mission', id: message.missionId }"
         >
           Zum Einsatz
         </button>
       </li>
-    </ul>
+    </TransitionGroup>
     <p v-if="!game.radio.length" class="empty">Noch keine Funkmeldungen.</p>
   </BasePanel>
 </template>
 
 <style scoped>
 ul { margin: 0; padding: 0; list-style: none; }
-li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+li { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+.entry-enter-active, .entry-move { transition: opacity var(--calm), transform var(--calm) var(--ease), background-color 0.8s; }
+.entry-enter-from { opacity: 0; transform: translateY(-10px); }
 .text { flex: 1; min-width: 0; }
 strong { color: #fff; }
 .open { background: color-mix(in srgb, var(--fms-5) 25%, var(--surface-1)); }

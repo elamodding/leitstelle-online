@@ -39,5 +39,6 @@
   {"key": "SRB", "label": "Seenotrettungsboot", "labelPlural": "Seenotrettungsboote"},
   {"key": "KRF", "label": "Küstenrettungsfahrzeug", "labelPlural": "Küstenrettungsfahrzeuge"},
   {"key": "ELWSEE", "label": "Einsatzleitwagen Seenotrettung", "labelPlural": "Einsatzleitwagen Seenotrettung"},
-  {"key": "SRBS", "label": "Schweres Seenotrettungsboot", "labelPlural": "Schwere Seenotrettungsboote"}
+  {"key": "SRBS", "label": "Schweres Seenotrettungsboot", "labelPlural": "Schwere Seenotrettungsboote"},
+  {"key": "GWHW", "label": "Gerätewagen Hochwasser", "labelPlural": "Gerätewagen Hochwasser"}
 ]

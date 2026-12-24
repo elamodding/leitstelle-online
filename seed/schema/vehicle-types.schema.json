@@ -104,6 +104,12 @@
           },
           "starter": {
             "type": "boolean"
+          },
+          "horn": {
+            "enum": [
+              "air",
+              "electric"
+            ]
           }
         },
         "additionalProperties": {

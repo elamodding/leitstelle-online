@@ -20,7 +20,6 @@ import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -134,7 +133,7 @@ public class MissionDevelopment {
                 .orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht."));
         Instant now = Sql.now();
         if (mission.workEndsAt() != null) {
-            missions.pauseWork(missionId, Math.max(0, Duration.between(now, mission.workEndsAt()).toMillis()));
+            missions.pauseWork(missionId, mission.remainingAt(now));
             mission = missions.find(missionId).orElseThrow();
         }
         develop(mission, target, null, now);
@@ -236,9 +235,7 @@ public class MissionDevelopment {
 
     /** Was der Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
     private boolean canFulfil(Mission mission, JsonNode requirements) {
-        return rules.evaluate(requirements, service.units(fleet(mission).stream()
-                .filter(v -> v.status() != 6).toList())).stream()
-                .allMatch(s -> s.missing() == 0);
+        return rules.covers(requirements, service.dependable(fleet(mission)));
     }
 
     private boolean isUnlocked(Mission mission, MissionTemplate template) {

@@ -131,7 +131,9 @@ export interface VehicleType {
   icon: string
   minCrew: number
   maxCrew: number
-  capabilities: { roles?: string[]; [key: string]: unknown }
+  speedFactor: number
+  /** `water` in Litern, `pump` in Litern pro Minute. */
+  capabilities: { roles?: string[]; water?: number; pump?: number; speedKmh?: number; [key: string]: unknown }
   cost: number
   allowedBuildings: string[]
   requiredTrainings: { key: string; count: number }[]
@@ -277,6 +279,10 @@ export interface Route {
   timeMs: number
   points: [number, number][]
   times: number[]
+  /** Stützpunkte mit einer Kreuzung. Vor 0.13.0 gestartete Fahrten haben keine. */
+  junctions?: number[]
+  /** Fahrt mit Blaulicht und Horn. */
+  emergency?: boolean
 }
 
 export interface Vehicle {
@@ -293,7 +299,8 @@ export interface Vehicle {
   status: number
   missionId?: number
   /** Folgeeinsatz, zu dem es fährt, sobald es frei wird. */
-  nextMissionId?: number
+  /** Folgeeinsätze in der Reihenfolge der Anfahrt. */
+  nextMissionIds: number[]
   route?: Route
   departAt?: string
   arriveAt?: string
@@ -390,6 +397,8 @@ export interface Mission {
   durationSeconds: number
   workRemainingMs: number
   workEndsAt?: string
+  /** Tempo der laufenden Arbeit, `workRemainingMs` gilt für Tempo 1. */
+  workSpeed: number
   createdAt: string
   vehiclesEnroute: number
   vehiclesOnSite: number
@@ -579,6 +588,9 @@ export interface Limits {
   buildTimeFactor: number
   /** Credits je angefangener Minute Restzeit. */
   skipPerMinute: number
+  /** So viel schneller geht Abpumpen höchstens. */
+  followUps: number
+  pumpMaxFactor: number
   /** So lange nach dem Bau erstattet ein Abriss alles. */
   refundHours: number
   /** Danach kostet er diesen Anteil des Baupreises je Ausbau. */

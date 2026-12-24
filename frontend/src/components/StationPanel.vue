@@ -27,15 +27,20 @@ const TABS: { key: Filter; label: string }[] = [
   { key: 'school', label: 'Schulen' },
   { key: 'alliance', label: 'Verbund' },
 ]
+/** Nur Filter, zu denen es auch Gebäude gibt. Ein eingeschalteter bleibt, damit man ihn wieder ausschalten kann. */
+const tabs = computed(() => {
+  const own = [...game.buildings.values()]
+  return TABS.filter(({ key }) => filters.value.has(key) || own.some((b) => matches(b, key)))
+})
 const collapsed = ref(new Set<number>())
 
 const orgOf = (b: Building) => game.buildingType.get(b.typeId)?.org ?? 'fire'
+const matches = (b: Building, key: Filter) => key === 'school' ? b.classrooms > 0 : key === 'alliance' ? !!b.allianceId : orgOf(b) === key
 const stations = computed(() => {
   const text = search.value.trim().toLowerCase()
   const vehicles = [...game.vehicles.values()]
   return [...game.buildings.values()]
-    .filter((b) => !filters.value.size || filters.value.has(orgOf(b)) || (filters.value.has('school') && b.classrooms > 0)
-      || (filters.value.has('alliance') && !!b.allianceId))
+    .filter((b) => !filters.value.size || [...filters.value].some((key) => matches(b, key)))
     .filter((b) => `${b.name} ${b.place}`.toLowerCase().includes(text))
     .map((building) => ({ building, vehicles: vehicles.filter((v) => v.buildingId === building.id) }))
 })
@@ -56,14 +61,15 @@ function toggleFilter(key: Filter) {
       <input v-model="search" class="input find" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" />
     </template>
     <template #toolbar>
-      <div class="filter" role="group" aria-label="Wachen filtern">
-        <button v-for="{ key, label } in TABS" :key="key" class="btn btn-small" :class="{ on: filters.has(key) }" :aria-pressed="filters.has(key)" @click="toggleFilter(key)">{{ label }}</button>
+      <div v-if="tabs.length > 1" class="filter" role="group" aria-label="Wachen filtern">
+        <button v-for="{ key, label } in tabs" :key="key" class="btn btn-small" :class="{ on: filters.has(key) }" :aria-pressed="filters.has(key)" @click="toggleFilter(key)">{{ label }}</button>
         <button class="btn btn-small all" :disabled="!filters.size" @click="filters.clear()">Alle anzeigen</button>
       </div>
     </template>
     <section v-for="{ building, vehicles } in stations" :key="building.id">
       <div class="station">
         <button class="link name" :aria-expanded="!collapsed.has(building.id)" @click="toggle(building.id)">
+          <svg v-if="building.slots" class="arrow" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
           <OrgIcon :org="orgOf(building)" :size="14" />
           {{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
@@ -76,19 +82,19 @@ function toggleFilter(key: Filter) {
             <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>
           </span>
         </button>
-        <button class="btn btn-small" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
+        <button class="btn btn-small btn-quiet" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
       </div>
       <MusterLine :building="building" />
-      <ul v-if="building.slots && !collapsed.has(building.id)">
+      <div v-if="building.slots" class="fold" :class="{ closed: collapsed.has(building.id) }" :inert="collapsed.has(building.id)"><ul>
         <li v-for="vehicle in vehicles" :key="vehicle.id">
           <FmsBadge :status="game.statusOf(vehicle)" />
           <button class="link" title="Auf der Karte zeigen" @click="game.locate(vehicle)">{{ vehicle.callsign }}</button>
           <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
-          <button class="btn btn-small more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
+          <button class="btn btn-small btn-quiet more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
           <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, game.vehicleType.get(vehicle.typeId), game.trainings) }}</small>
         </li>
         <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
-      </ul>
+      </ul></div>
     </section>
     <p v-if="!stations.length" class="empty">
       {{ game.buildings.size ? 'Keine Wache gefunden.' : 'Du hast noch keine Wache.' }}
@@ -101,10 +107,17 @@ function toggleFilter(key: Filter) {
 .filter { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .on, .on:hover { background: #2b7a3a; border-color: #2b7a3a; color: #fff; }
 .all { margin-left: auto; }
-.station { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.station { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
 .name .muted { font-weight: 400; }
-ul { margin: 0; padding: 4px 8px 8px 20px; list-style: none; }
+.arrow { flex: none; color: var(--text-muted); transition: rotate var(--calm) var(--ease); }
+[aria-expanded='true'] .arrow { rotate: 90deg; }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--calm) var(--ease); }
+.fold.closed { grid-template-rows: 0fr; }
+.fold > ul { min-height: 0; overflow: hidden; }
+.fold.closed > ul { padding-block: 0; }
+ul { margin: 0; padding: 4px 8px 8px 27px; list-style: none; transition: padding var(--calm) var(--ease); }
+.name:hover { text-decoration: none; }
 .work { color: #e0a526; }
 .more { margin-left: auto; }
 .reason { flex-basis: 100%; padding-left: 28px; color: var(--fms-3); }

@@ -40,6 +40,8 @@ small { display: block; font-weight: 400; }
 .btn { margin-left: auto; }
 .phone { animation: shake 1s infinite; }
 .held .phone { animation: none; }
+.lines { animation: arrive var(--calm) var(--ease); }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 @keyframes shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
 @media (max-width: 600px) { .lines { left: 10px; right: 10px; bottom: 76px; } }

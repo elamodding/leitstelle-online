@@ -1,4 +1,5 @@
 [
+  {"key": "agt", "name": "Atemschutzgeräteträger", "org": "fire", "durationMinutes": 60, "cost": 500, "school": "feuerwehrschule", "description": "Ist nötig, um bei Bränden und Rauch unter Atemschutz vorzugehen. Neu angeworbene Kräfte haben den Lehrgang noch nicht."},
   {"key": "zugfuehrer", "name": "Zugführer", "org": "fire", "durationMinutes": 120, "cost": 3000, "school": "feuerwehrschule", "description": "Wird gebraucht, um bei größeren Einsätzen mehrere Trupps und Fahrzeuge als Zug zu führen."},
   {"key": "elw2-fuehrung", "name": "ELW-2-Führung", "org": "fire", "durationMinutes": 150, "cost": 4000, "school": "feuerwehrschule", "description": "Befähigt zur Arbeit im Einsatzleitwagen 2, wenn viele Einheiten gleichzeitig koordiniert werden müssen."},
   {"key": "gefahrgut", "name": "Gefahrgut", "org": "fire", "durationMinutes": 180, "cost": 3500, "school": "feuerwehrschule", "description": "Ist nötig, um austretende Gefahrstoffe unter Schutzausrüstung zu erkunden und abzudichten."},

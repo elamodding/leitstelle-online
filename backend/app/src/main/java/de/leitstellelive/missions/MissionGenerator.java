@@ -9,11 +9,13 @@ import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.HashMap;
@@ -43,12 +45,21 @@ public class MissionGenerator implements JobHandler {
     private record Pick(MissionTemplate template, List<MissionTemplate> possible) {
     }
 
+    /**
+     * @param perOrg Zahl der eigenen Fahrzeuge je Organisation
+     * @param units  einsatzbereite Fahrzeuge mit ihrer Besatzung
+     */
+    private record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability) {
+    }
+
     private final JdbcClient db;
     private final BuildingService buildings;
     private final VehicleRepository vehicles;
     private final MissionRepository missions;
     private final MissionService missionService;
     private final PersonCare care;
+    private final RequirementRules rules;
+    private final Json json;
     private final LocationFinder locations;
     private final Catalog catalog;
     private final GameSettings settings;
@@ -57,7 +68,8 @@ public class MissionGenerator implements JobHandler {
     private final EventService gameEvents;
 
     MissionGenerator(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, MissionRepository missions,
-                     MissionService missionService, PersonCare care, LocationFinder locations, Catalog catalog,
+                     MissionService missionService, PersonCare care, RequirementRules rules, Json json,
+                     LocationFinder locations, Catalog catalog,
                      GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents) {
         this.db = db;
         this.buildings = buildings;
@@ -65,6 +77,8 @@ public class MissionGenerator implements JobHandler {
         this.missions = missions;
         this.missionService = missionService;
         this.care = care;
+        this.rules = rules;
+        this.json = json;
         this.locations = locations;
         this.catalog = catalog;
         this.settings = settings;
@@ -202,17 +216,17 @@ public class MissionGenerator implements JobHandler {
     }
 
     /** Vorlagen, die der Spieler ohne Events bekommen kann. */
-    List<MissionTemplate> possible(long userId) {
+    public List<MissionTemplate> possible(long userId) {
         Map<String, Integer> counts = counts(buildings.usableBy(userId));
-        Map<String, Integer> fleet = fleet(userId);
-        PersonCare.Ability ability = care.ability(userId);
-        return catalog.missionTemplates().stream().filter(t -> isPossible(t, counts, fleet, ability)).toList();
+        Fleet fleet = fleet(userId);
+        return catalog.missionTemplates().stream().filter(t -> isPossible(t, counts, fleet)).toList();
     }
 
-    private boolean isPossible(MissionTemplate template, Map<String, Integer> counts, Map<String, Integer> fleet,
-                               PersonCare.Ability ability) {
-        return isUnlocked(template.unlock(), counts, fleet.getOrDefault(template.org(), 0))
-                && care.canHandle(ability, template);
+    /** Es entsteht nur, was der eigene Fuhrpark zusammen schafft. Zum Beispiel genug Wasser, auf alle Fahrzeuge verteilt. */
+    private boolean isPossible(MissionTemplate template, Map<String, Integer> counts, Fleet fleet) {
+        return isUnlocked(template.unlock(), counts, fleet.perOrg.getOrDefault(template.org(), 0))
+                && care.canHandle(fleet.ability, template)
+                && rules.covers(json.read(template.requirementsJson(), JsonNode.class), fleet.units);
     }
 
     /** Zahl der Gebäude je Typ. */
@@ -222,11 +236,11 @@ public class MissionGenerator implements JobHandler {
         return counts;
     }
 
-    /** Zahl der eigenen Fahrzeuge je Organisation. */
-    private Map<String, Integer> fleet(long userId) {
-        Map<String, Integer> fleet = new HashMap<>();
-        vehicles.ofUser(userId).forEach(v -> fleet.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
-        return fleet;
+    private Fleet fleet(long userId) {
+        List<Vehicle> own = vehicles.ofUser(userId);
+        Map<String, Integer> perOrg = new HashMap<>();
+        own.forEach(v -> perOrg.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
+        return new Fleet(perOrg, missionService.dependable(own), care.ability(userId));
     }
 
     private static List<LatLon> positions(List<Building> list) {
@@ -259,8 +273,7 @@ public class MissionGenerator implements JobHandler {
      */
     private Pick pick(long userId, Map<String, Integer> buildingCounts, List<Building> stations,
                       boolean strict) {
-        Map<String, Integer> fleet = fleet(userId);
-        PersonCare.Ability ability = care.ability(userId);
+        Fleet fleet = fleet(userId);
         Map<String, Integer> boost = new HashMap<>();
         Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream()).forEach(t -> {
             int factor = gameEvents.templateFactor(t.key(), positions(fitting(t, stations)));
@@ -271,7 +284,7 @@ public class MissionGenerator implements JobHandler {
         // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
         List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
                         catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> isPossible(t, buildingCounts, fleet, ability) && (!strict || fits(t, stations))).toList();
+                .filter(t -> isPossible(t, buildingCounts, fleet) && (!strict || fits(t, stations))).toList();
         int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
         if (total <= 0) {
             return null;

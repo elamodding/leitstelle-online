@@ -296,6 +296,15 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 - Fahrzeugtyp, „Luftfahrzeug“: fliegt in gerader Linie mit der angegebenen Geschwindigkeit. Der
   Geschwindigkeitsfaktor gilt nur für Straßenfahrzeuge
 
+### Wassertank, Pumpe und Horn
+
+- Fahrzeugtyp, Fähigkeit `water`: Wassertank in Litern. Fähigkeit `pump`: Pumpenleistung in Litern pro Minute. Beide zeigt
+  das Kauffenster
+- Einsatzvorlage: Eine Anforderung an die Fähigkeit `pump` macht den Einsatz zum Abpump-Einsatz. Mehr Leistung als
+  gefordert pumpt schneller ab. Wie viel schneller höchstens, steht unter „Wirtschaft“, „Einsätze“
+- Fahrzeugtyp, „Horn auf der Karte“: Automatisch haben große Fahrzeuge von Feuerwehr und THW ein Presslufthorn, alle
+  anderen ein E-Horn
+
 ### Inaktiv statt löschen
 
 - Inaktive Einsatzvorlagen entstehen nicht mehr
@@ -324,6 +333,10 @@ geleert wurde, bleibt leer.
   „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
 
 ## Wirtschaft
+
+Spieler bekommen nur Einsätze, die ihr Fuhrpark komplett abdeckt. Verlangt eine Vorlage viel Wasser, Pumpenleistung oder
+AGT, erscheint sie also erst bei entsprechend großen Fuhrparks. „Folgeeinsätze, für die ein Fahrzeug zugleich vorgemerkt sein kann“ (Vorgabe 5) begrenzt das
+Weiteralarmieren.
 
 Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.

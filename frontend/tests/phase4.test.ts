@@ -66,7 +66,7 @@ describe('crew', () => {
 
   it('names missing people and trainings', () => {
     expect(requiredText(nef, trainings)).toBe('1 Notarzt')
-    expect(crewProblem(1, {}, nef, trainings)).toBe('Fehlendes Personal: 1 · Fehlende Ausbildungen: 1 Notarzt')
+    expect(crewProblem(1, {}, nef, trainings)).toBe('Fehlende Ausbildungen: 1 Notarzt')
     expect(crewProblem(2, countTrainings(members), nef, trainings)).toBe('')
     expect(countTrainings(members)).toEqual({ notarzt: 1, x: 2 })
   })

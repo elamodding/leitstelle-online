@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { formatFactor, formatNumber } from '@/lib/format'
+import { PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type ShopFilter, type ShopSort } from '@/lib/shop'
+import { requiredText } from '@/lib/staff'
+import type { VehicleType } from '@/lib/types'
+import BaseDialog from './BaseDialog.vue'
+import VehicleDrawing from './VehicleDrawing.vue'
+
+const props = defineProps<{ id: number }>()
+const emit = defineEmits<{ close: [] }>()
+const game = useGame()
+const busy = ref(false)
+const filter = ref<ShopFilter>('all')
+const sort = ref<ShopSort>('price')
+const chosen = ref<number>()
+const bought = ref('')
+const detail = useTemplateRef<HTMLElement>('detail')
+
+const building = computed(() => game.buildings.get(props.id))
+const own = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.id))
+const slots = computed(() => building.value?.slots ?? 0)
+const full = computed(() => own.value.length >= slots.value)
+const credits = computed(() => game.me?.credits ?? 0)
+const available = computed(() => {
+  const key = game.buildingType.get(building.value?.typeId ?? 0)?.key ?? ''
+  return game.vehicleTypes.filter((t) => t.active && t.allowedBuildings.includes(key))
+})
+/** Filter ohne Unterschied bringen nichts, z. B. „Mit Wassertank“ auf einer Rettungswache. */
+const filters = computed(() => SHOP_FILTERS.filter((f) => f.key === 'all' || f.key === 'affordable'
+  || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'price', credits.value, game.vehiclePrice).length)))
+const sorts = computed(() => SHOP_SORTS.filter((s) => (s.key !== 'water' || max.value.water) && (s.key !== 'pump' || max.value.pump)))
+const offers = computed(() => shopOffers(available.value, filter.value, sort.value, credits.value, game.vehiclePrice))
+const selected = computed(() => available.value.find((t) => t.id === chosen.value) ?? offers.value[0])
+const max = computed(() => ({
+  water: Math.max(0, ...available.value.map(waterOf)),
+  pump: Math.max(0, ...available.value.map(pumpOf)),
+  crew: Math.max(1, ...available.value.map((t) => t.maxCrew)),
+  speed: Math.max(0.1, ...available.value.map((t) => t.speedFactor)),
+}))
+const count = (type: VehicleType) => own.value.filter((v) => v.typeId === type.id).length
+
+function bars(type: VehicleType) {
+  const { water, pump, crew, speed } = max.value
+  const kmh = type.capabilities.speedKmh
+  return [
+    water > 0 && { key: 'water', short: 'Tank', label: 'Wassertank', text: waterOf(type) ? `${formatNumber(waterOf(type))} l` : 'keiner', share: waterOf(type) / water },
+    pump > 0 && { key: 'pump', short: 'Pumpe', label: 'Pumpenleistung', text: pumpOf(type) ? `${formatNumber(pumpOf(type))} l/min` : 'keine', share: pumpOf(type) / pump },
+    { key: 'crew', short: 'Sitze', label: 'Besatzung', text: `${type.minCrew} bis ${type.maxCrew}`, share: type.maxCrew / crew },
+    { key: 'speed', short: 'Tempo', label: 'Tempo', text: kmh ? `${formatNumber(kmh)} km/h` : `${formatNumber(Math.round(type.speedFactor * 100))} %`, share: type.speedFactor / speed },
+  ].filter((b) => !!b)
+}
+
+/** Warum der Kauf gerade nicht geht. */
+const problem = computed(() => {
+  if (!selected.value) return ''
+  const missing = game.vehiclePrice(selected.value) - credits.value
+  if (full.value) return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe.'
+  return missing > 0 ? `Dir fehlen noch ${formatNumber(missing)} Credits.` : ''
+})
+
+async function choose(type: VehicleType) {
+  chosen.value = type.id
+  bought.value = ''
+  await nextTick()
+  // Am Handy steht das Datenblatt über der Liste.
+  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+}
+
+async function buy(type: VehicleType) {
+  busy.value = true
+  const vehicle = await game.attempt(() => api.buyVehicle(props.id, type.key))
+  if (vehicle) {
+    game.apply({ type: 'vehicle.status', at: '', data: vehicle })
+    chosen.value = type.id
+    bought.value = `${vehicle.callsign} steht jetzt auf der Wache.`
+  }
+  busy.value = false
+}
+</script>
+
+<template>
+  <BaseDialog v-if="building" :title="`Fahrzeug kaufen: ${building.name}`" wide @close="emit('close')">
+    <div class="summary">
+      <p><span>Guthaben</span><strong>{{ formatNumber(credits) }} Credits</strong></p>
+      <p><span>Stellplätze</span><strong>{{ own.length }} von {{ slots }} belegt</strong></p>
+      <p class="slots" aria-hidden="true"><i v-for="n in Math.min(slots, 20)" :key="n" :class="{ used: n <= own.length }" /></p>
+    </div>
+    <div class="tools">
+      <div class="filters" role="group" aria-label="Fahrzeuge filtern">
+        <button v-for="f in filters" :key="f.key" class="btn btn-small" :aria-pressed="filter === f.key" @click="filter = f.key">{{ f.label }}</button>
+      </div>
+      <label>Sortieren nach
+        <select v-model="sort" class="input"><option v-for="s in sorts" :key="s.key" :value="s.key">{{ s.label }}</option></select>
+      </label>
+    </div>
+
+    <div class="layout">
+      <section v-if="selected" ref="detail" class="detail" aria-label="Datenblatt">
+        <div class="stage"><VehicleDrawing :type="selected" :max-water="max.water" /></div>
+        <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
+        <dl class="bars">
+          <div v-for="bar in bars(selected)" :key="bar.key" :class="bar.key">
+            <dt>{{ bar.label }}</dt><dd>{{ bar.text }}</dd>
+            <span class="track"><i :style="{ width: `${bar.share * 100}%` }" /></span>
+          </div>
+        </dl>
+        <template v-if="pumpOf(selected)">
+          <h4>Abpumpen mit einem {{ selected.shortName }}</h4>
+          <ul class="effects">
+            <li v-for="example in PUMP_EXAMPLES" :key="example.label">
+              <span>{{ example.label }} <small class="muted">z. B. {{ formatNumber(example.amount) }} l/min</small></span>
+              <strong>{{ pumpEffect(pumpOf(selected), example.amount, game.limits.pumpMaxFactor) }}</strong>
+            </li>
+          </ul>
+          <p class="muted">Die Leistung aller Fahrzeuge vor Ort zählt zusammen. Mehr als nötig pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
+        </template>
+        <p v-if="selected.requiredTrainings.length" class="note">Ausbildung nötig: {{ requiredText(selected, game.trainings) }}</p>
+        <p v-if="count(selected)" class="muted">Auf dieser Wache vorhanden: {{ count(selected) }}</p>
+        <div class="buy">
+          <strong>{{ formatNumber(game.vehiclePrice(selected)) }} Credits</strong>
+          <button class="btn btn-primary" :disabled="busy || !!problem" @click="buy(selected)">{{ selected.shortName }} kaufen</button>
+          <p v-if="problem" class="note">{{ problem }}</p>
+          <p class="done" role="status">{{ bought }}</p>
+        </div>
+      </section>
+
+      <ul class="cards" aria-label="Fahrzeuge">
+        <li v-for="type in offers" :key="type.id">
+          <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits }" :aria-pressed="type.id === selected?.id" @click="choose(type)">
+            <span class="picture"><VehicleDrawing :type="type" :max-water="max.water" /></span>
+            <span class="name"><strong>{{ type.shortName }}</strong><small v-if="count(type)">{{ count(type) }} vorhanden</small></span>
+            <span class="mini">
+              <span v-for="bar in bars(type).filter((b) => b.key !== 'speed')" :key="bar.key" :class="bar.key" :title="bar.label">
+                <span class="short">{{ bar.short }}</span>{{ bar.text }}<span class="track"><i :style="{ width: `${bar.share * 100}%` }" /></span>
+              </span>
+            </span>
+            <span class="price">{{ formatNumber(game.vehiclePrice(type)) }} Credits</span>
+          </button>
+        </li>
+        <li v-if="!offers.length" class="empty">Kein Fahrzeug passt zu dieser Auswahl.</li>
+      </ul>
+    </div>
+  </BaseDialog>
+</template>
+
+<style scoped>
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.summary p { display: grid; }
+.summary span { color: var(--text-muted); font-size: 12px; }
+.summary .slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.slots i { width: 22px; height: 12px; border: 1px solid #6a6a6a; border-radius: 2px; }
+.slots .used { background: var(--fms-1); border-color: var(--fms-1); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters [aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: start; gap: 14px; padding: 0 14px 14px; }
+.detail { grid-column: 2; grid-row: 1; position: sticky; top: 0; display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
+.stage { padding: 14px 18px 6px; border-radius: 4px; background: linear-gradient(#26313a 0 72%, #1b1b1b 72%); }
+.detail h3 { font-size: 20px; }
+.detail h3 .muted { display: block; font: 400 13px var(--font-body); }
+.detail h4 { margin: 4px 0 0; }
+.bars { display: grid; gap: 8px; margin: 0; }
+.bars > div { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; }
+.bars dt { color: var(--text-muted); }
+.bars dd { margin: 0; font-weight: 600; }
+.bars .track { grid-column: 1 / -1; height: 9px; }
+.track { display: block; height: 5px; border-radius: 5px; background: #3a3a3a; overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: inherit; background: #a8a8a8; }
+.water .track i { background: #3b9fe0; }
+.pump .track i { background: #f2c80f; }
+.effects { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.effects li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 5px 8px; border-radius: 4px; background: var(--surface-3); }
+.note { color: var(--fms-3); }
+.buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.buy strong { font-size: 17px; }
+.buy p { flex-basis: 100%; }
+.done:empty { display: none; }
+.done { color: #69db7c; }
+.cards { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.card { display: grid; gap: 8px; width: 100%; height: 100%; padding: 10px 12px; text-align: left; background: var(--surface-2); border: 2px solid var(--line); border-radius: 6px; }
+.card:hover { border-color: #6a6a6a; }
+.card[aria-pressed='true'] { border-color: #fff; }
+.card.expensive .picture { opacity: 0.45; }
+.card.expensive .price { color: var(--text-muted); }
+.picture { width: 82%; margin: auto; }
+.name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.name strong { font-size: 15px; }
+.name small { color: var(--text-muted); }
+.mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 8px; font-size: 12px; align-self: end; }
+.mini .track { margin-top: 3px; }
+.price { font-weight: 600; }
+.short { display: block; color: var(--text-muted); font-size: 11px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .detail, .cards { grid-column: 1; grid-row: auto; position: static; }
+}
+</style>

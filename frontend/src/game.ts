@@ -49,6 +49,8 @@ type Dialog =
   | { kind: 'building'; id: number }
   /** `from`: Wache, zu der es nach dem Schließen zurückgeht. */
   | { kind: 'vehicle'; id: number; from?: number }
+  /** Fahrzeugkauf für eine Wache. */
+  | { kind: 'shop'; id: number }
   | { kind: 'aao' }
   | { kind: 'account' }
   | { kind: 'inbox' }
@@ -80,7 +82,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: {
-      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, buildTimeFactor: 1, skipPerMinute: 0, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, buildTimeFactor: 1, skipPerMinute: 0, followUps: 5, pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
       majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
     features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true, aiRating: false },
@@ -607,6 +609,11 @@ export const useGame = defineStore('game', () => {
     dialog.value = from === undefined ? null : { kind: 'building', id: from }
   }
 
+  /** Nach dem Kauf geht es zurück zur Wache. */
+  function closeShop() {
+    if (dialog.value?.kind === 'shop') dialog.value = { kind: 'building', id: dialog.value.id }
+  }
+
   function closeTransport() {
     if (dialog.value?.kind !== 'transport') return
     const { missionId } = dialog.value
@@ -630,7 +637,7 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    setTutorial, openTransport, closeTransport, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,

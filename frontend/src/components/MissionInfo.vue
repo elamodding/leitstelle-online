@@ -2,9 +2,10 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { PROTOCOL_FIELDS } from '@/lib/call'
-import { formatNumber } from '@/lib/format'
+import { formatFactor, formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 import CallTranscript from './CallTranscript.vue'
+import UiIcon from './UiIcon.vue'
 
 /** `shareable`: Der Einsatz gehört dem Spieler und lässt sich noch freigeben. */
 const props = defineProps<{ mission: Mission; full: boolean; shareable: boolean }>()
@@ -12,6 +13,8 @@ const emit = defineEmits<{ refresh: []; toggleFull: []; share: [] }>()
 const game = useGame()
 const open = ref(true)
 const notes = computed(() => PROTOCOL_FIELDS.map((f) => ({ ...f, text: props.mission.protocol[f.key] })).filter((n) => n.text))
+
+const pumping = computed(() => props.mission.requirements.some((r) => r.label.includes('Pumpenleistung')))
 
 /** Anforderungen je Kategorie, jeweils mit dem Stand vor Ort und einschließlich Anfahrt. */
 const groups = computed(() => {
@@ -30,10 +33,10 @@ const groups = computed(() => {
     <header>
       <h3>{{ mission.keyword }}</h3>
       <div class="tools">
-        <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')">⤴</button>
-        <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open">{{ open ? '▴' : '▾' }}</button>
-        <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')">⟳</button>
-        <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')">⛶</button>
+        <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')"><UiIcon name="share" /></button>
+        <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open"><UiIcon :name="open ? 'up' : 'down'" /></button>
+        <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')"><UiIcon name="refresh" /></button>
+        <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')"><UiIcon name="fullscreen" /></button>
       </div>
     </header>
     <template v-if="open">
@@ -57,6 +60,7 @@ const groups = computed(() => {
           </ul>
         </div>
       </div>
+      <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
       <p v-if="mission.major" class="split">Die Vergütung teilen sich alle Beteiligten nach eingesetzten Fahrzeugen.</p>
       <p v-else-if="mission.allianceId" class="split">{{ Math.round(game.limits.ownerShare * 100) }} % gehen an {{ mission.ownerName }}, der Rest an alle Beteiligten nach eingesetzten Fahrzeugen.</p>

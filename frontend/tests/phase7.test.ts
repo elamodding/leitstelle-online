@@ -19,7 +19,7 @@ beforeEach(() => {
 
 const mission = (changes: Partial<Mission>): Mission => ({
   id: 1, version: 1, org: 'call', keyword: 'Notruf', description: 'Hilfe!', address: '', lat: 50, lon: 11, credits: 0,
-  durationSeconds: 60, workRemainingMs: 60_000, createdAt: '2026-12-24T12:00:00Z', vehiclesEnroute: 0,
+  durationSeconds: 60, workRemainingMs: 60_000, workSpeed: 1, createdAt: '2026-12-24T12:00:00Z', vehiclesEnroute: 0,
   vehiclesOnSite: 0, personnelOnSite: {}, requirements: [], withEnroute: [], helpfulTypes: [], persons: [],
   reports: [], ownerId: 7, ownerName: 'Clara', major: false, protocol: {}, vehicleIds: [], queued: [],
   call: { state: 'RINGING', answered: false, opening: 'Hilfe!', answers: [], options: [] }, ...changes,
@@ -44,7 +44,7 @@ describe('emergency calls', () => {
   })
 
   it('has no progress while ringing', () => {
-    const ringing = mission({ durationSeconds: 0, workRemainingMs: 0 })
+    const ringing = mission({ durationSeconds: 0, workRemainingMs: 0, workSpeed: 1 })
     expect(progressOf(ringing, 0)).toBe(0)
     expect(waitsForTransport(ringing)).toBe(false)
   })

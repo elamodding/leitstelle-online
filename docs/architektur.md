@@ -135,6 +135,12 @@ laufen kann.
 Ein Einsatz-Generator läuft nur, solange der Spieler eine Wache hat, nicht pausiert und in den letzten
 `missions.activeMinutes` Minuten verbunden war.
 
+Zur Wahl stehen nur Vorlagen, die der Spieler allein schafft (`MissionGenerator.isPossible`): freigeschaltet, für
+Personen gibt es Transport und Ziel, und `RequirementRules.covers` meldet mit allen eigenen Fahrzeugen zusammen
+nichts Fehlendes, auch nicht bei Wasser und Pumpenleistung. Fahrzeuge in Status 6 zählen nicht, gerade gebundene schon.
+Dieselbe Rechnung (`MissionService.dependable`) entscheidet über Eskalationen und Nachforderungen. Bei Freiwilligen
+zählt nur die Hälfte der AGT, die bei jedem Alarm sicher kommt. Großlagen und Einsätze des Teams sind ausgenommen.
+
 ## Lageentwicklung
 
 `missions/MissionDevelopment` setzt Eskalationen und Nachforderungen um. Beide stehen je Vorlage mit einer
@@ -194,6 +200,10 @@ berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim Alarm wird
 Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Weitere Fahrzeuge desselben Alarms oder eines späteren teilen
 sich die laufende Anfahrt.
 
+`CrewReport` würfelt beim Alarm, wie viele Atemschutzgeräteträger (`agt`) mitfahren: mindestens die Hälfte, darüber
+jeder mit der Wahrscheinlichkeit `volunteer.breathingReady`. Die Kopfzahl bleibt gleich. Auf der Anfahrt meldet der Job
+`vehicle.crewReport` die Zahl über Funk (`texts.radio.crew`).
+
 Dienste ergeben sich aus einem geheimen Zufallswert je Wache (`duty_seed`): ein- bis zweimal die Woche, abends oder am
 Samstag. Spieler bekommen den Plan nie, sichtbar ist nur der laufende Dienst. So kann ihn niemand vorhersehen oder
 ausnutzen.
@@ -237,9 +247,10 @@ den vorhandenen) aus. Personen entstehen nur, wenn der Spieler sie versorgen kan
 | `ADMITTED` | belegt Bett oder Zelle, Job `person.leave` | `DONE` |
 | `DONE` | abgeschlossen | |
 
-**Folgeeinsatz:** Weiteralarmierte Fahrzeuge behalten ihren Einsatz, das Ziel danach steht in
-`vehicles.next_mission_id`. Wird das Fahrzeug frei, plant `VehicleService.release` statt der Rückfahrt den Job
-`vehicle.next`, der es über die normale Alarmierung losschickt. Annahme: Die Spezifikation regelt nur die Umleitung
+**Folgeeinsatz:** Weiteralarmierte Fahrzeuge behalten ihren Einsatz, das Ziel danach steht in der
+Warteschlange `vehicle_queue`, bis zu `missions.followUps` (5) je Fahrzeug. Wird das Fahrzeug frei, plant `VehicleService.release` statt der Rückfahrt den Job
+`vehicle.next`, der es über die normale Alarmierung zum ersten noch erreichbaren losschickt. Die übrigen bleiben
+vorgemerkt, und ein Platz ist wieder frei. Annahme: Die Spezifikation regelt nur die Umleitung
 während der Fahrt, sie bleibt als „Sofort abziehen“ erhalten. Bekannte Grenze: Brauchen zwei Einsätze gegenseitig ihre weiteralarmierten
 Fahrzeuge, warten beide, bis der Spieler eines abzieht oder zurückruft.
 
@@ -533,6 +544,27 @@ Gespeichert werden Route, `depart_at` und `arrive_at`. Server (`Route.positionAt
 (`frontend/src/lib/route.ts`) berechnen die Position daraus; der Server sendet keine Positionen. Eine
 Alarmierung auf der Rückfahrt startet an der aktuellen Position.
 
+### Kreuzungen, Blaulicht und Horn
+
+Der Routing-Dienst liefert zu jeder Route die Kreuzungen (`junctions`): Stellen mit mindestens vier befahrbaren Straßen
+und jedes Abbiegen. Er liest sie aus dem vorhandenen Straßennetz, ein neuer Import ist nicht nötig. Ampeln kennt er nicht.
+
+Bei Blaulichtfahrten (`emergency`) bremst der Client vor jeder Kreuzung auf 30 % ab und beschleunigt danach
+(`brakeAtJunctions` in `lib/route.ts`). Dazwischen fährt das Fahrzeug etwas schneller, sodass es an jeder Kreuzung und am
+Ziel zu den Zeiten des Servers ist. Ankunft, Hilfsfrist und AAO ändern sich dadurch nicht. Zwischen Kreuzungen
+weicht die gezeichnete Position wenige Meter von `Route.positionAt` ab.
+
+Das Horn erzeugt `lib/siren.ts` mit der Web-Audio-Schnittstelle, es gibt keine Tondateien. Zu hören ist es ab Zoomstufe
+16 und nur vom Fahrzeug, das der Kartenmitte am nächsten ist. Große Fahrzeuge von Feuerwehr und THW haben ein
+Presslufthorn, alle anderen ein E-Horn. `capabilities.horn` (`air` oder `electric`) legt es fest.
+
+### Pumpenleistung
+
+`capabilities.pump` ist die Pumpenleistung in Litern pro Minute. Verlangt ein Einsatz sie (Regel `capability` mit `key`
+`pump`), bestimmt `RequirementRules.pumpSpeed` das Tempo der Abarbeitung: vorhandene durch geforderte Leistung, mindestens
+1, höchstens `missions.pumpMaxFactor`. Ändern sich die Fahrzeuge vor Ort, rechnet `MissionService.evaluate` das Ende neu
+aus und plant einen weiteren Job. Der alte Job läuft ins Leere, weil er `work_ends_at` prüft.
+
 Einzelrouten werden eine Stunde in Redis gespeichert. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
 Dienst nicht erreichbar, gibt es keine Luftlinien-Ersatzroute, die Aktion schlägt mit 503 fehl.
 
@@ -619,6 +651,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `campaigns.membersPerDay` | 1.0 | neue Personen je Tag und Stärke im Mittel (± 30 %) |
 | `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer Freiwilligen Feuerwehr |
+| `volunteer.breathingReady` | 0.8 | Wahrscheinlichkeit je AGT über die sichere Hälfte hinaus, dabei zu sein |
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
 | `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |
 | `construction.timeFactor` | 1.0 | Faktor auf alle Bauzeiten, 0 = sofort fertig |
@@ -668,6 +701,8 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Auffälligkeiten sind nur Hinweise ohne automatische Strafe | Die Muster treffen auch ehrliche Spieler; entscheiden soll ein Mensch. |
 | Bestehende Feuerwachen bleiben Berufsfeuerwehr und behalten ihre Stellplätze | Laufende Spielstände sollen nicht langsamer werden. Umstellen kann sie der Spieler selbst. |
 | Freiwillige oder Berufsfeuerwehr gibt es nur bei Feuerwachen, Gehalt nur bei Berufsfeuerwehren | Gewünscht war es für die Feuerwehr. Andere Wachen werben bezahlt und ohne Gehalt. |
+| Alle vorhandenen Feuerwehrleute bekommen beim Update den AGT-Lehrgang | Sonst stünden laufende Spielstände ohne einen einzigen AGT da. |
+| Die Zahl gleichzeitiger Einsätze richtet sich weiter nach den Wachen, nicht nach den Fahrzeugen | Ein Fahrzeug kann sechs Einsätze nacheinander übernehmen, das deckt die Grundmenge einer Wache. |
 | Gehalt nur für Stunden, in denen der Spieler aktiv war | Eine Pause soll das Guthaben nicht aufbrauchen. |
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |

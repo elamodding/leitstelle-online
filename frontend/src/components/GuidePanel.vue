@@ -24,7 +24,7 @@ async function start() {
       <h3>Häufige Fragen</h3>
       <details>
         <summary>Warum kommen keine Einsätze?</summary>
-        <p>Einsätze entstehen nur, wenn du eine Wache mit passenden Fahrzeugen hast, das Spiel nicht pausiert ist und deine Einsatzliste nicht voll ist.</p>
+        <p>Einsätze entstehen nur, wenn du eine Wache mit passenden Fahrzeugen hast, das Spiel nicht pausiert ist und deine Einsatzliste nicht voll ist. Es kommt nur, was alle deine Fahrzeuge zusammen schaffen: Brauchst du für einen Brand 1.500 Liter Wasser, müssen deine Fahrzeuge so viel mitbringen.</p>
       </details>
       <details>
         <summary>Warum ist ein Einsatz noch nicht fertig, obwohl Fahrzeuge da sind?</summary>
@@ -32,7 +32,7 @@ async function start() {
       </details>
       <details>
         <summary>Was bedeutet Status 6?</summary>
-        <p>Dem Fahrzeug fehlt Personal oder eine Ausbildung. Wirb in der Wache neue Leute an oder schicke jemanden in einer Schule auf den passenden Lehrgang.</p>
+        <p>Dem Fahrzeug fehlt die ganze Besatzung oder eine vorgeschriebene Fachkraft, zum Beispiel der Notarzt. Unterbesetzt rücken Fahrzeuge trotzdem aus. Wirb in der Wache neue Leute an oder schicke jemanden in einer Schule auf den passenden Lehrgang.</p>
       </details>
       <details>
         <summary>Was ist ein Sprechwunsch?</summary>
@@ -61,6 +61,22 @@ async function start() {
       <details>
         <summary>Wann kann ich Katastrophenschutz, Wasser-, Berg- und Seenotrettung bauen?</summary>
         <p>Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
+      </details>
+      <details>
+        <summary>Wie funktionieren Folgeeinsätze?</summary>
+        <p>Im Reiter „Weiteralarmieren“ merkst du ein beschäftigtes Fahrzeug für bis zu {{ game.limits.followUps }} weitere Einsätze vor. Es fährt sie der Reihe nach an. Warten zwei Einsätze gegenseitig auf ihre Fahrzeuge, kommt keiner voran: Ziehe dann eines sofort ab oder schicke ein weiteres.</p>
+      </details>
+      <details>
+        <summary>Was sind AGT?</summary>
+        <p>Atemschutzgeräteträger. Bei Bränden müssen genug davon vor Ort sein. Das Personal einer neuen Feuerwache hat die Ausbildung, angeworbene Kräfte brauchen erst den Lehrgang in der Feuerwehrschule. Bei Freiwilligen sind nicht immer alle einsatzbereit. Wie viele dabei sind, meldet das Fahrzeug auf der Anfahrt über Funk.</p>
+      </details>
+      <details>
+        <summary>Wozu ist die Pumpenleistung gut?</summary>
+        <p>Vollgelaufene Keller, Baugruben und Hochwasser musst du abpumpen. Im Einsatzfenster steht, wie viele Liter pro Minute nötig sind. Alle Fahrzeuge vor Ort pumpen zusammen. Mit mehr Leistung als nötig geht es schneller, höchstens {{ game.limits.pumpMaxFactor.toLocaleString('de-DE') }}-mal.</p>
+      </details>
+      <details>
+        <summary>Wie fahre ich auf der Karte mit einem Fahrzeug mit?</summary>
+        <p>Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“. Aus der Nähe hörst du bei Blaulichtfahrten das Horn. Der Ton-Schalter oben schaltet es ab. Verschiebst du die Karte, endet das Verfolgen.</p>
       </details>
       <details>
         <summary>Warum fliegt der Hubschrauber geradeaus?</summary>

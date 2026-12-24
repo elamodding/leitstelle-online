@@ -40,7 +40,7 @@ class MissionDevelopmentTest extends IntegrationTest {
         assertThat(view.get("previousKeyword").asText()).isEqualTo("Testeinsatz");
         assertThat(view.get("description").asText()).isEqualTo(target.description());
         assertThat(view.get("requirements")).extracting(r -> r.get("required").asLong())
-                .containsExactly(1L, 9L, 2000L);
+                .containsExactly(1L, 9L, 2000L, 4L);
         assertThat(view.get("credits").asLong()).isEqualTo(reward(target.credits()));
         assertThat(view.get("durationSeconds").asInt()).isEqualTo(target.durationSeconds());
         assertThat(view.get("workRemainingMs").asLong()).isEqualTo(target.durationSeconds() * 400L);

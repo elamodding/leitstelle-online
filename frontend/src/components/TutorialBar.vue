@@ -47,7 +47,7 @@ function openMission() {
       <template v-if="step === 'station' && game.placing">Suche oben deinen Ort oder zoome in die Karte und tippe dann auf die Stelle, an der die Wache stehen soll.</template>
       <template v-else-if="step === 'station'">Willkommen in deiner Leitstelle! Baue zuerst eine Feuerwache und wähle gleich ihr erstes Fahrzeug. Du hast {{ formatNumber(game.me?.credits ?? 0) }} Credits.</template>
       <template v-else-if="step === 'build' && site">Deine Wache wird gebaut und ist in {{ formatDuration(remaining(site.constructions[0]!, game.now)) }} fertig. Jeder Bau braucht Zeit, auch Ausbaustufen und Erweiterungen. Warten kannst du mit Credits abkürzen. Dein erstes Gebäude darfst du kostenlos sofort fertigstellen.</template>
-      <template v-else-if="step === 'vehicle'">Deine Wache braucht ein Fahrzeug. Öffne sie und kaufe {{ firstVehicle }}.</template>
+      <template v-else-if="step === 'vehicle'">Deine Wache braucht ein Fahrzeug. Kaufe {{ firstVehicle }}.</template>
       <template v-else-if="paused">Das Spiel ist pausiert. Schalte in der Einsatzliste die Geschwindigkeit wieder ein, dann kommen Einsätze.</template>
       <template v-else-if="step === 'wait'">Gleich geht der erste Einsatz ein. Er erscheint auf der Karte und in der Einsatzliste.</template>
       <template v-else-if="step === 'alarm'">Ein Einsatz wartet! Öffne ihn, hake dein Fahrzeug an und alarmiere es.</template>
@@ -55,7 +55,7 @@ function openMission() {
     </p>
     <button v-if="step === 'station' && !game.placing && fireStation" class="btn btn-primary" @click="place">Feuerwache bauen</button>
     <button v-else-if="step === 'build' && site && own.length === 1" class="btn btn-primary" :disabled="busy" @click="finish">Sofort fertigstellen</button>
-    <button v-else-if="step === 'vehicle' && station" class="btn btn-primary" @click="game.dialog = { kind: 'building', id: station.id }">Wache öffnen</button>
+    <button v-else-if="step === 'vehicle' && station" class="btn btn-primary" @click="game.dialog = { kind: 'shop', id: station.id }">Fahrzeug kaufen</button>
     <button v-else-if="step === 'alarm' || step === 'work'" class="btn btn-primary" @click="openMission">Einsatz öffnen</button>
     <button class="btn btn-small" aria-label="Einführung beenden" @click="game.setTutorial(false)">Beenden</button>
   </section>

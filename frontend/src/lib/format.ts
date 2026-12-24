@@ -63,3 +63,6 @@ export function formatMoment(iso: string, now: number): string {
 
 const date = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' })
 export const formatDate = (iso: string) => date.format(new Date(iso))
+
+/** Höchstens eine Nachkommastelle, z. B. „2,5“. */
+export const formatFactor = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 })

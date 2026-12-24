@@ -13,7 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-class MissionFlowTest extends IntegrationTest {
+class MissionFlowTest extends PersonFixtures {
 
     @Test
     void alarmArriveWorkAndReturnHome() {
@@ -35,6 +35,43 @@ class MissionFlowTest extends IntegrationTest {
         // Der Funk hält die Statusfolge 3 -> 4 -> 1 fest.
         assertThat(db.sql("SELECT status FROM radio_messages WHERE vehicle_id = :id ORDER BY id")
                 .param("id", vehicle).query(Integer.class).list()).containsExactly(3, 4, 1);
+    }
+
+    /** Zwei LF 20 pumpen zusammen 4.000 l/min, nötig sind 1.000. Höchstens geht es dreimal so schnell. */
+    @Test
+    void morePumpPowerDrainsFasterAndLeavingSlowsDownAgain() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        long first = vehicle(player, station, "lf-20");
+        long second = vehicle(player, station, "lf-20");
+        String pump = "[{\"type\":\"capability\",\"key\":\"pump\",\"label\":\"l\",\"amount\":1000}]";
+        long mission = mission(player, pump, 600, 100, List.of(), List.of());
+
+        player.alarm(mission, first);
+        eventually().until(() -> workEndsAt(mission) != null);
+        assertThat(speed(mission)).isEqualTo(2);
+        assertThat(secondsLeft(mission)).isBetween(290L, 300L);
+
+        player.alarm(mission, second);
+        eventually().until(() -> speed(mission) == 3);
+        assertThat(secondsLeft(mission)).isBetween(180L, 200L);
+        assertThat(value("SELECT work_remaining_ms FROM missions WHERE id = :id", mission, Long.class))
+                .as("Arbeit bei Tempo 1").isBetween(560_000L, 600_000L);
+
+        assertThat(player.recall(mission, second).status()).isEqualTo(204);
+        assertThat(speed(mission)).isEqualTo(2);
+        assertThat(secondsLeft(mission)).isBetween(270L, 300L);
+        assertThat(player.recall(mission, first).status()).isEqualTo(204);
+        assertThat(value("SELECT work_remaining_ms FROM missions WHERE id = :id", mission, Long.class))
+                .isBetween(540_000L, 600_000L);
+    }
+
+    private double speed(long mission) {
+        return value("SELECT work_speed FROM missions WHERE id = :id", mission, Double.class);
+    }
+
+    private long secondsLeft(long mission) {
+        return Duration.between(Instant.now(), workEndsAt(mission)).toSeconds();
     }
 
     @Test

@@ -6,6 +6,7 @@ import { mentions, splitMentions } from '@/lib/chat'
 import { formatClock, formatDateTime } from '@/lib/format'
 import type { ChatMessage } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
+import UiIcon from './UiIcon.vue'
 
 const game = useGame()
 const manage = ref(false)
@@ -118,7 +119,7 @@ onBeforeUnmount(() => observer?.disconnect())
         class="btn btn-small" :aria-pressed="game.chatSound" aria-label="Ton bei neuen Nachrichten"
         :title="game.chatSound ? 'Chat-Ton ist an' : 'Chat-Ton ist aus'" @click="game.toggleChatSound"
       >
-        {{ game.chatSound ? '🔊' : '🔇' }}
+        <UiIcon :name="game.chatSound ? 'sound' : 'mute'" />
       </button>
     </template>
 

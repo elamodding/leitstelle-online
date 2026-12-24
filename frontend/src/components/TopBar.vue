@@ -111,6 +111,15 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .offline { color: var(--fms-3); }
 .links { display: contents; }
 .toggle, .menu-label { display: none; }
+.credits, .badge { transition: background-color var(--quick); }
+/* Am großen Bildschirm ist die Leiste eine Textzeile, Kästen gibt es erst beim Zeigen. */
+@media (min-width: 1200px) {
+  .right { gap: 2px; }
+  .credits { margin-right: 10px; }
+  .links :deep(.btn:not(.event)) { background: transparent; border-color: transparent; }
+  .links :deep(.btn:not(.event):hover), .links :deep(.btn[aria-expanded='true']) { background: var(--surface-3); }
+  .name { padding: 5px 10px; }
+}
 @media (max-width: 1199px) {
   .topbar { flex-wrap: wrap; gap: 6px 10px; height: auto; min-height: 50px; padding: 5px 10px; }
   .wordmark { font-size: 18px; }
@@ -120,10 +129,11 @@ watch(() => game.me?.credits ?? 0, (target) => {
   .toggle { display: block; }
   .menu-label { display: inline; }
   .links { display: none; position: absolute; z-index: 1100; top: calc(100% + 6px); right: 0; width: min(280px, calc(100vw - 20px)); max-height: calc(100dvh - 70px); overflow: auto; padding: 6px; gap: 4px; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
-  .links.open { display: grid; }
+  .links.open { display: grid; animation: unfold var(--quick) var(--ease); }
   .links > * { min-height: 42px; padding: 8px 10px; text-align: left; }
   .links > .alliance { padding: 0; }
   a.admin { display: flex; align-items: center; }
 }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 @media (max-width: 520px) { .unit { display: none; } .wordmark { font-size: 0; } .wordmark b { font-size: 17px; } }
 </style>

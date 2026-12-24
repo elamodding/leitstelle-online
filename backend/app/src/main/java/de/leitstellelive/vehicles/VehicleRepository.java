@@ -28,16 +28,21 @@ public class VehicleRepository {
      * @param crew         einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge
      * @param trainings    wie viele Personen der Besatzung welche Ausbildung haben
      * @param outOfService vom Spieler außer Dienst genommen
-     * @param nextMissionId Folgeeinsatz, zu dem es fährt, sobald es frei wird
+     * @param nextMissionIds Folgeeinsätze in der Reihenfolge, in der es sie anfährt, sobald es frei wird
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
-                          Long nextMissionId) {
+                          List<Long> nextMissionIds) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
             return route == null || departAt == null ? new LatLon(lat, lon) : route.positionAt(departAt, now);
+        }
+
+        Vehicle withTrainings(Map<String, Integer> changed) {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, route, departAt,
+                    arriveAt, lat, lon, version, changed, outOfService, nextMissionIds);
         }
 
         /** Letzter fester Standort. */
@@ -64,7 +69,9 @@ public class VehicleRepository {
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
-                   crew_trainings_json, out_of_service, next_mission_id
+                   crew_trainings_json, out_of_service,
+                   ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
+                         ORDER BY q.position) AS next_missions
             FROM vehicles
             """;
 
@@ -146,24 +153,29 @@ public class VehicleRepository {
     }
 
     /**
-     * Setzt den Bewegungszustand mit optimistischer Sperre. Eine neue Alarmierung (Status 3) und die Ankunft auf der
-     * Wache (Status 2) erledigen den Folgeeinsatz.
+     * Setzt den Bewegungszustand mit optimistischer Sperre. Eine neue Alarmierung (Status 3) nimmt diesen Einsatz aus
+     * der Warteschlange, die Ankunft auf der Wache (Status 2) leert sie.
      *
      * @return false, wenn das Fahrzeug seit dem Lesen verändert wurde
      */
     public boolean tryUpdate(Vehicle old, int status, Long missionId, LatLon position, Route route, Instant departAt,
                              Instant arriveAt) {
-        return db.sql("""
+        boolean updated = db.sql("""
                         UPDATE vehicles SET status = :status, current_mission_id = :mission,
                             geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
-                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1,
-                            next_mission_id = CASE WHEN :status IN (2, 3) THEN NULL ELSE next_mission_id END
+                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1
                         WHERE id = :id AND version = :version""")
                 .param("status", status).param("mission", missionId)
                 .param("lat", position.lat()).param("lon", position.lon())
                 .param("route", route == null ? null : json.write(route))
                 .param("depart", ts(departAt)).param("arrive", ts(arriveAt))
                 .param("id", old.id).param("version", old.version).update() == 1;
+        if (updated && status == 2) {
+            clearQueue(old.id);
+        } else if (updated && status == 3 && missionId != null) {
+            dequeue(old.id, missionId);
+        }
+        return updated;
     }
 
     /** Wie {@link #tryUpdate}, löst bei einem Konflikt aber eine Ausnahme aus (Transaktion wird zurückgerollt). */
@@ -174,22 +186,26 @@ public class VehicleRepository {
         }
     }
 
-    /** Ohne neue Version, damit eine gleichzeitige Ankunft nicht daran scheitert. */
-    public void setNextMission(long id, Long missionId) {
-        db.sql("UPDATE vehicles SET next_mission_id = :mission WHERE id = :id")
-                .param("mission", missionId).param("id", id).update();
+    /** Stellt den Einsatz hinten an. Ohne neue Version, damit eine gleichzeitige Ankunft nicht daran scheitert. */
+    public void enqueue(long id, long missionId) {
+        db.sql("INSERT INTO vehicle_queue (vehicle_id, mission_id) VALUES (:id, :mission) ON CONFLICT DO NOTHING")
+                .param("id", id).param("mission", missionId).update();
     }
 
-    /** Streicht genau diesen Folgeeinsatz. @return false, wenn das Fahrzeug inzwischen einen anderen oder keinen hat */
-    public boolean clearNextMission(long id, long missionId) {
-        return db.sql("UPDATE vehicles SET next_mission_id = NULL WHERE id = :id AND next_mission_id = :mission")
+    /** Streicht genau diesen Folgeeinsatz. @return false, wenn er nicht (mehr) vorgemerkt ist */
+    public boolean dequeue(long id, long missionId) {
+        return db.sql("DELETE FROM vehicle_queue WHERE vehicle_id = :id AND mission_id = :mission")
                 .param("id", id).param("mission", missionId).update() == 1;
     }
 
-    /** Fahrzeuge, die nach ihrem jetzigen Einsatz zu diesem fahren. */
+    public void clearQueue(long id) {
+        db.sql("DELETE FROM vehicle_queue WHERE vehicle_id = :id").param("id", id).update();
+    }
+
+    /** Fahrzeuge, die nach ihrem jetzigen Einsatz oder später zu diesem fahren. */
     public List<Vehicle> followersOf(long missionId) {
-        return db.sql(SELECT + "WHERE next_mission_id = :mission ORDER BY id").param("mission", missionId)
-                .query(this::map).list();
+        return db.sql(SELECT + "WHERE id IN (SELECT vehicle_id FROM vehicle_queue WHERE mission_id = :mission) "
+                        + "ORDER BY id").param("mission", missionId).query(this::map).list();
     }
 
     /** Nur unter der Zeilensperre aus {@link #lock} aufrufen. */
@@ -222,6 +238,6 @@ public class VehicleRepository {
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
                 Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
-                rs.getBoolean("out_of_service"), Sql.nullableLong(rs, "next_mission_id"));
+                rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()));
     }
 }

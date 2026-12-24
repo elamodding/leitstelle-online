@@ -2,7 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatDuration, formatMoment } from '@/lib/format'
+import { formatDuration, formatFactor, formatMoment } from '@/lib/format'
 import { SPECIAL_LABEL, missingLines, progressOf, waitsForTransport } from '@/lib/mission'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
@@ -18,6 +18,7 @@ import MissionReports from './MissionReports.vue'
 import MissionVehicles from './MissionVehicles.vue'
 import OrgIcon from './OrgIcon.vue'
 import PersonRows from './PersonRows.vue'
+import UiIcon from './UiIcon.vue'
 
 const ORGS: { org: Org; label: string }[] = [
   { org: 'fire', label: 'Feuerwehr' },
@@ -58,7 +59,7 @@ const involved = computed(() => (mission.value ? game.vehiclesAt(mission.value) 
 const onSite = computed(() => involved.value.filter((v) => v.status === 4 || v.status === 5))
 const enroute = computed(() => involved.value.filter((v) => v.status === 3))
 /** Eigene Fahrzeuge, die nach ihrem jetzigen Einsatz hierher fahren, auch noch auf Transportfahrt. */
-const queued = computed(() => vehicles.value.filter((v) => v.nextMissionId === props.id))
+const queued = computed(() => vehicles.value.filter((v) => v.nextMissionIds.includes(props.id)))
 const queuedOthers = computed(() => mission.value?.queued.filter((v) => !game.isMine(v)) ?? [])
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
 const candidates = computed(() => vehicles.value.filter((v) => availability(v, props.id)))
@@ -249,7 +250,7 @@ function onClick(event: MouseEvent) {
       <div class="status">
         <div class="bar" role="progressbar" aria-label="Fortschritt" :aria-valuenow="Math.round(progress * 100)"><div :style="{ width: `${progress * 100}%` }" /></div>
         <p>
-          <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}</span>
+          <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}<template v-if="mission.workSpeed > 1"> (Abpumpen {{ formatFactor(mission.workSpeed) }}-mal so schnell)</template></span>
           <span v-else-if="waitsForTransport(mission)">Es warten noch Personen</span>
           <span v-else-if="progress > 0">Abarbeitung unterbrochen</span>
           <span v-for="{ org, label } in shownOrgs" :key="org" class="staff" :class="[`org-${org}`, { none: !mission.personnelOnSite[org] }]" :title="`Kräfte vor Ort: ${label}`">
@@ -272,7 +273,7 @@ function onClick(event: MouseEvent) {
         </template>
 
         <h3>Fahrzeuge an der Einsatzstelle</h3>
-        <MissionVehicles v-if="onSite.length" :vehicles="onSite" :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
+        <MissionVehicles v-if="onSite.length" :mission-id="id" :vehicles="onSite" :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Noch kein Fahrzeug vor Ort.</p>
         <p class="all">
           <button class="btn" :disabled="busy || !assigned.length" @click="recall(assigned)">Alle eigenen Fahrzeuge rückalarmieren</button>
@@ -280,12 +281,12 @@ function onClick(event: MouseEvent) {
         </p>
 
         <h3>Fahrzeuge auf Anfahrt</h3>
-        <MissionVehicles v-if="enroute.length" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
+        <MissionVehicles v-if="enroute.length" :mission-id="id" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Kein Fahrzeug auf Anfahrt.</p>
 
         <template v-if="queued.length || queuedOthers.length">
           <h3>Weiteralarmiert</h3>
-          <MissionVehicles v-if="queued.length" :vehicles="queued" queued :busy="busy" @recall="recall" />
+          <MissionVehicles v-if="queued.length" :mission-id="id" :vehicles="queued" queued :busy="busy" @recall="recall" />
           <p v-for="vehicle in queuedOthers" :key="vehicle.id" class="other">
             {{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }}) · {{ game.memberName(vehicle.userId) }}</span>
             <button v-if="mission.ownerId === game.me?.id && !mission.major" class="btn btn-small" :disabled="busy" @click="recall([vehicle])">Entlassen</button>
@@ -305,9 +306,9 @@ function onClick(event: MouseEvent) {
         <div class="free-head">
           <h3>Freie Fahrzeuge</h3>
           <button class="btn btn-small btn-primary" :disabled="!selected.size || busy" @click="alarm()">Alarmieren</button>
-          <button class="btn btn-small" :disabled="!selected.size || busy" aria-label="Alarmieren und zum nächsten Einsatz" title="Alarmieren und zum nächsten Einsatz" @click="alarm(true)">📞→</button>
-          <button class="btn btn-small" :disabled="list.neighbour(id, -1) === undefined" aria-label="Vorheriger Einsatz" title="Vorheriger Einsatz" @click="show(list.neighbour(id, -1))">←</button>
-          <button class="btn btn-small" :disabled="list.neighbour(id, 1) === undefined" aria-label="Nächster Einsatz" title="Nächster Einsatz" @click="show(list.neighbour(id, 1))">→</button>
+          <button class="btn btn-small" :disabled="!selected.size || busy" aria-label="Alarmieren und zum nächsten Einsatz" title="Alarmieren und zum nächsten Einsatz" @click="alarm(true)"><UiIcon name="next" /></button>
+          <button class="btn btn-small" :disabled="list.neighbour(id, -1) === undefined" aria-label="Vorheriger Einsatz" title="Vorheriger Einsatz" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
+          <button class="btn btn-small" :disabled="list.neighbour(id, 1) === undefined" aria-label="Nächster Einsatz" title="Nächster Einsatz" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
         </div>
         <AaoBar :disabled="busy" @choose="choosePreset" />
         <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
@@ -316,11 +317,11 @@ function onClick(event: MouseEvent) {
 
     <template #footer>
       <button class="btn btn-primary" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
-      <button class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)">📞→</button>
-      <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))">←</button>
-      <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))">→</button>
+      <button class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
+      <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
+      <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
       <button v-if="mission.major && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
-      <button v-else-if="!mission.major" class="btn share" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">🏁 {{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
+      <button v-else-if="!mission.major" class="btn share" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
       <span class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>
   </BaseDialog>

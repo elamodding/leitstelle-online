@@ -15,6 +15,7 @@ import de.leitstellelive.routing.LatLon;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -33,13 +34,20 @@ class MissionRepository {
      * @param allianceId Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
      * @param major      Großlage, sie gehört dem ganzen Verbund
      * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
+     * @param workSpeed  Tempo der laufenden Abarbeitung, 2 = doppelt so schnell. {@code workRemainingMs} gilt für Tempo 1
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
                    JsonNode requirements, long credits, int durationSeconds, LatLon position, String address,
-                   State state, long workRemainingMs, Instant workEndsAt, Instant createdAt, long version,
+                   State state, long workRemainingMs, Instant workEndsAt, double workSpeed, Instant createdAt, long version,
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
                    boolean major, String special, CallState callState, Call call) {
+
+        /** Restliche Arbeit bei Tempo 1. */
+        long remainingAt(Instant now) {
+            return workEndsAt == null ? workRemainingMs
+                    : Math.max(0, Math.round(Duration.between(now, workEndsAt).toMillis() * workSpeed));
+        }
 
         /** Als Notruf eingegangen und noch von niemandem vor Ort geprüft. */
         boolean isUnclear() {
@@ -61,7 +69,7 @@ class MissionRepository {
     private static final String SELECT = """
             SELECT id, user_id, org, keyword, previous_keyword, description, requirements_json, credits,
                    duration_seconds, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, address, state,
-                   work_remaining_ms, work_ends_at, created_at, version, escalates_to, reinforcement_json,
+                   work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
                    (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, special,
                    call_state, call_json
             FROM missions
@@ -110,8 +118,8 @@ class MissionRepository {
         return db.sql("""
                         SELECT m.id FROM missions m WHERE m.state = 'OPEN' AND (
                             m.alliance_id = :alliance AND (:dissolved OR m.user_id IN (:users) OR EXISTS (
-                                SELECT 1 FROM vehicles v WHERE m.id IN (v.current_mission_id, v.next_mission_id)
-                                    AND v.user_id IN (:users)))
+                                SELECT 1 FROM vehicles v WHERE v.user_id IN (:users) AND (v.current_mission_id = m.id
+                                    OR EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.vehicle_id = v.id AND q.mission_id = m.id))))
                             OR m.user_id IN (:users) AND NOT m.major AND EXISTS (
                                 SELECT 1 FROM mission_persons p WHERE p.mission_id = m.id AND p.needs_transport
                                     AND p.state IN ('WAITING', 'TREATING', 'READY')))
@@ -161,10 +169,10 @@ class MissionRepository {
         db.sql("UPDATE missions SET version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
-    void startWork(long id, Instant now, Instant endsAt) {
-        db.sql("UPDATE missions SET work_ends_at = :ends, started_at = coalesce(started_at, :now), "
-                        + "version = version + 1 WHERE id = :id")
-                .param("ends", ts(endsAt)).param("now", ts(now)).param("id", id).update();
+    void startWork(long id, Instant now, long remainingMs, double speed, Instant endsAt) {
+        db.sql("UPDATE missions SET work_ends_at = :ends, work_remaining_ms = :remaining, work_speed = :speed, "
+                        + "started_at = coalesce(started_at, :now), version = version + 1 WHERE id = :id")
+                .param("remaining", remainingMs).param("speed", speed).param("ends", ts(endsAt)).param("now", ts(now)).param("id", id).update();
     }
 
     void pauseWork(long id, long remainingMs) {
@@ -314,7 +322,7 @@ class MissionRepository {
                 json.read(rs.getString("requirements_json"), JsonNode.class), rs.getLong("credits"),
                 rs.getInt("duration_seconds"), new LatLon(rs.getDouble("lat"), rs.getDouble("lon")),
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
-                Sql.instant(rs, "work_ends_at"), Sql.instant(rs, "created_at"), rs.getLong("version"),
+                Sql.instant(rs, "work_ends_at"), rs.getDouble("work_speed"), Sql.instant(rs, "created_at"), rs.getLong("version"),
                 rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class),
                 rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"), rs.getString("special"),
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),

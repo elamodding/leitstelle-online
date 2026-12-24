@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.13.0
+
+Fahrzeuge kaufen in einem eigenen Fenster, lebendige Fahrzeuge auf der Karte, Atemschutz, mehrere Folgeeinsätze je
+Fahrzeug und eine überarbeitete Oberfläche.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Eigenes großes Fenster für den Fahrzeugkauf: Zeichnung jedes Fahrzeugs, Balken für Wassertank, Pumpenleistung,
+  Besatzung und Tempo, dazu Filter und Sortierung
+- Pumpenleistung zählt: Einsätze zum Abpumpen verlangen Liter pro Minute. Alle Fahrzeuge vor Ort pumpen zusammen, mit
+  mehr Leistung als nötig geht es bis zu dreimal so schnell
+- Zwei neue Fahrzeuge: Gerätewagen Hochwasser und Mehrzweckgerätewagen mit Schmutzwasserpumpe
+- Vier neue Einsätze: Unterführung, Baugrube und Lagerhalle unter Wasser, überlaufendes Rückhaltebecken
+- Animierte Fahrzeuge auf der Karte: Blaulicht, Bremslichter und weiches Lenken. Mit Blaulicht bremsen sie vor
+  Kreuzungen ab und beschleunigen danach. Die Ankunftszeit bleibt gleich
+- Beim Heranzoomen ist das Horn zu hören, je nach Fahrzeug Presslufthorn oder E-Horn. Der Ton-Schalter schaltet es ab
+- Ein Klick auf ein Fahrzeug bietet „Verfolgen“ und „Fahrzeug-Infos“ an. Beim Verfolgen stehen Tempo und Ankunft dabei
+- Einsatzkräfte der Freiwilligen Feuerwehr fahren als kleine Privatwagen zur Wache
+- Fahrzeuge rücken auch unterbesetzt aus. Nur wo eine Fachkraft Pflicht ist, etwa der Notarzt, geht es ohne sie nicht
+- Atemschutzgeräteträger (AGT): neuer Lehrgang. Wer beim Wachenbau oder im ersten Fahrzeug mitkommt, hat ihn schon,
+  angeworbene Leute müssen ihn erst machen. Brände und ähnliche Einsätze verlangen AGT vor Ort
+- Freiwillige Feuerwehren melden auf der Anfahrt über Funk, wie viele AGT an Bord sind. Die Zahl ist zufällig,
+  mindestens die Hälfte ist immer dabei
+- Weiteralarmieren für bis zu fünf Folgeeinsätze je Fahrzeug. Es fährt sie der Reihe nach an, mit jedem begonnenen
+  Einsatz wird ein Platz frei. Reihenfolge und Abbestellen stehen im Fahrzeugfenster
+- Es entstehen nur noch Einsätze, die alle eigenen Fahrzeuge zusammen schaffen: Fahrzeuge, Personal, Wasser,
+  Pumpenleistung und Ausbildungen. Mit 1.000 Litern Wasser kommt also kein Einsatz, der 1.500 braucht
+- Überarbeitete Oberfläche: einheitliche Abstände und Symbole, ruhigere Leisten, einklappbare Wachen und kurze
+  Animationen bei neuen Einsätzen, Fenstern und Statuswechseln. „Bewegung reduzieren“ im System schaltet sie ab
+
+### Für Betreiber
+
+- Neue Einstellung unter „Wirtschaft“, wie viel schneller mehr Pumpenleistung höchstens abpumpt
+- Neue Einstellungen: Folgeeinsätze je Fahrzeug, Anteil der AGT bei Freiwilligen. Der Funkspruch zur Besatzung steht
+  unter „Texte“
+- Beim Update bekommen alle vorhandenen Feuerwehrleute den AGT-Lehrgang, unterbesetzte Fahrzeuge werden einsatzbereit
+- Fahrzeugtypen: Horn wählbar, Wassertank und Pumpenleistung sind klar beschriftet
+- Beim Update bekommen vorhandene Löschfahrzeuge eine Pumpenleistung und fünf Einsätze eine Anforderung daran. Von dir
+  bearbeitete Einsätze bleiben unverändert
+- Ein neuer Import der Straßendaten ist nicht nötig
+
 ## 0.12.0
 
 Mehr Fachabteilungen fürs Krankenhaus, und der Server lässt sich vollständig im Admin-Bereich verwalten.

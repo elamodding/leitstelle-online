@@ -83,16 +83,21 @@ class CampaignTest extends StaffFixtures {
         Client player = rich();
         long station = station(player);
         bought(player, station, "lf-20");
+        long thin = bought(player, station, "lf-10");
+        assertThat(crew(thin)).isEqualTo(3);
         long waiting = bought(player, station, "lf-10");
         assertThat(status(waiting)).isEqualTo(6);
         advertise(player, station, 5, 3);
         long campaign = campaign(station);
-        db.sql("UPDATE campaigns SET planned = 6 WHERE id = :id").param("id", campaign).update();
+        db.sql("UPDATE campaigns SET planned = 9 WHERE id = :id").param("id", campaign).update();
         elapse(campaign, "3 days");
         campaigns.run(campaign);
+        // Die Neuen verstärken zuerst das unterbesetzte Fahrzeug.
+        assertThat(crew(thin)).isEqualTo(9);
+        assertThat(trained(thin, "agt")).as("ohne Lehrgang").isEqualTo(3);
         assertThat(status(waiting)).isEqualTo(2);
 
-        staff(station, 20);
+        staff(station, 17);
         advertise(player, station, 1, 1);
         campaign = campaign(station);
         db.sql("UPDATE campaigns SET planned = 5 WHERE id = :id").param("id", campaign).update();
