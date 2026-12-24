@@ -10,22 +10,13 @@ import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Freiwillige Feuerwehr: Nicht jeder Atemschutzgeräteträger (AGT) ist bei jedem Alarm einsatzbereit. Beim Ausrücken
- * entscheidet der Zufall, wie viele es sind, und auf der Anfahrt meldet das Fahrzeug die Zahl über Funk. Zurück auf
- * der Wache gilt wieder die volle Einteilung, siehe {@code PersonnelService.refresh}.
- */
+/** Fahrzeuge der Freiwilligen Feuerwehr melden auf der Anfahrt über Funk, wie viele Atemschutzgeräteträger mitfahren. */
 @Component
 public class CrewReport implements JobHandler {
 
@@ -34,7 +25,6 @@ public class CrewReport implements JobHandler {
     private static final double EARLIEST = 0.15;
     private static final double LATEST = 0.5;
 
-    private final JdbcClient db;
     private final VehicleRepository vehicles;
     private final Catalog catalog;
     private final GameSettings settings;
@@ -42,9 +32,8 @@ public class CrewReport implements JobHandler {
     private final JobService jobs;
     private final ApplicationEventPublisher events;
 
-    CrewReport(JdbcClient db, VehicleRepository vehicles, Catalog catalog, GameSettings settings, RadioService radio,
+    CrewReport(VehicleRepository vehicles, Catalog catalog, GameSettings settings, RadioService radio,
                JobService jobs, ApplicationEventPublisher events) {
-        this.db = db;
         this.vehicles = vehicles;
         this.catalog = catalog;
         this.settings = settings;
@@ -53,53 +42,14 @@ public class CrewReport implements JobHandler {
         this.events = events;
     }
 
-    /** Nach der Alarmierung von der Wache aus, unter der Sperre des Fahrzeugs. */
+    /** Nach der Alarmierung von der Wache aus. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void leave(Vehicle vehicle, Instant depart, Instant arrive) {
-        if (!catalog.vehicleType(vehicle.typeId()).org().equals("fire")) {
-            return;
+    public void plan(Vehicle vehicle, Instant depart, Instant arrive) {
+        if (catalog.vehicleType(vehicle.typeId()).org().equals("fire")) {
+            double share = ThreadLocalRandom.current().nextDouble(EARLIEST, LATEST);
+            jobs.schedule(JOB, vehicle.id(),
+                    depart.plusMillis(Math.round(Duration.between(depart, arrive).toMillis() * share)));
         }
-        int trained = vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0);
-        int ready = ready(trained, settings.getDouble("volunteer.breathingReady"));
-        if (ready != trained) {
-            Map<String, Integer> trainings = new HashMap<>(vehicle.trainings());
-            trainings.put(Catalog.BREATHING_APPARATUS, ready);
-            vehicles.setCrew(vehicle.id(), vehicle.crew(), trainings, 3);
-        }
-        double share = ThreadLocalRandom.current().nextDouble(EARLIEST, LATEST);
-        jobs.schedule(JOB, vehicle.id(), depart.plusMillis(Math.round(Duration.between(depart, arrive).toMillis() * share)));
-    }
-
-    /**
-     * Dieselben Fahrzeuge, bei Freiwilligen nur mit den AGT, die bei jedem Alarm sicher dabei sind. Unterwegs steht die
-     * Zahl schon fest.
-     */
-    public List<Vehicle> cautious(List<Vehicle> list) {
-        if (list.isEmpty()) {
-            return list;
-        }
-        Set<Long> volunteers = Set.copyOf(db.sql("SELECT id FROM buildings WHERE volunteer AND id IN (:ids)")
-                .param("ids", list.stream().map(Vehicle::buildingId).distinct().toList()).query(Long.class).list());
-        return list.stream().map(v -> {
-            int trained = v.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0);
-            if (trained == 0 || !v.atStation() || !volunteers.contains(v.buildingId())) {
-                return v;
-            }
-            Map<String, Integer> trainings = new HashMap<>(v.trainings());
-            trainings.put(Catalog.BREATHING_APPARATUS, ready(trained, 0));
-            return v.withTrainings(trainings);
-        }).toList();
-    }
-
-    /** Mindestens die Hälfte ist dabei, sonst wären kleine Brände für eine einzelne Wache Glückssache. */
-    static int ready(int trained, double probability) {
-        int ready = 0;
-        for (int i = 0; i < trained; i++) {
-            if (ThreadLocalRandom.current().nextDouble() < probability) {
-                ready++;
-            }
-        }
-        return Math.max(ready, (trained + 1) / 2);
     }
 
     @Override

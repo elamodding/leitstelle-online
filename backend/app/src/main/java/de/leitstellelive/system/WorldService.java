@@ -1,5 +1,6 @@
 package de.leitstellelive.system;
 
+import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.events.EventService.PlayerEvent;
@@ -74,6 +75,8 @@ public class WorldService {
         limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));
         limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
         limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));
+        limits.put("minBreathing", settings.getLong("volunteer.minBreathing"));
+        limits.put("pauseMinutes", settings.getLong("volunteer.pauseMinutes"));
         limits.put("buildTimeFactor", settings.getDouble("construction.timeFactor"));
         limits.put("followUps", settings.getLong("missions.followUps"));
         limits.put("pumpMaxFactor", settings.getDouble("missions.pumpMaxFactor"));
@@ -86,6 +89,9 @@ public class WorldService {
         limits.put("freeStations", settings.getLong("game.freeStations"));
         limits.put("maxSpeed", settings.getLong("game.maxSpeed"));
         limits.put("responseMinutes", settings.getLong("stats.responseMinutes"));
+        double radius = settings.getDouble("missions.radiusMeters");
+        limits.put("missionRadius", radius);
+        limits.put("terrainRadius", PlaceService.terrainReach(radius));
         limits.put("callBonus", settings.getDouble("calls.bonus"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "majorMissions", "tickets", "premium",

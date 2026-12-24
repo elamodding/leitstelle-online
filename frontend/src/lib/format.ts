@@ -10,6 +10,8 @@ const dateTime = new Intl.DateTimeFormat('de-DE', {
 })
 
 export const formatNumber = (value: number) => number.format(value)
+/** 3000 → „3 km“, 2500 → „2,5 km“ */
+export const formatKm = (meters: number) => `${number.format(Math.round(meters / 100) / 10)} km`
 export const formatClock = (iso: string) => clock.format(new Date(iso))
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 

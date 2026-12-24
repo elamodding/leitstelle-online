@@ -44,7 +44,9 @@ class FleetMissionTest extends StaffFixtures {
 
         db.sql("UPDATE vehicles SET crew_trainings_json = '{\"agt\": 2}' WHERE id = :id").param("id", vehicle).update();
         assertThat(possible(player)).contains("b2-pkw");
-        // Bei Freiwilligen kommt vielleicht nur die Hälfte.
+        // Von den Freiwilligen kommt vielleicht nur ein Teil.
+        db.sql("UPDATE personnel SET trainings_json = '[]' WHERE building_id = :id AND id NOT IN (SELECT id FROM "
+                + "personnel WHERE building_id = :id ORDER BY id LIMIT 2)").param("id", station).update();
         db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
         assertThat(possible(player)).doesNotContain("b2-pkw").contains("b1-boeschung");
         db.sql("UPDATE vehicles SET status = 4 WHERE id = :id").param("id", vehicle).update();

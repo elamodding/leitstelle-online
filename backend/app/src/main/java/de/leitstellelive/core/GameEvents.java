@@ -38,6 +38,10 @@ public final class GameEvents {
     public record BuildingBuilt(long userId, long buildingId) {
     }
 
+    /** Wechsel zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr, noch in derselben Transaktion. */
+    public record StaffingChanged(long buildingId, boolean volunteer) {
+    }
+
     /** Das beim Bau mitbestellte und schon bezahlte erste Fahrzeug kommt auf die Wache, in derselben Transaktion. */
     public record VehicleOrdered(long userId, long buildingId, String type) {
     }

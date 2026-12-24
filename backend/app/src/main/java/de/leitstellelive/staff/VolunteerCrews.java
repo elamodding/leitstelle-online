@@ -1,0 +1,203 @@
+package de.leitstellelive.staff;
+
+import de.leitstellelive.content.Catalog.TrainingNeed;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.staff.PersonnelRepository.Member;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Besatzungen der Freiwilligen Feuerwehren. Eine feste Einteilung gibt es nicht: Bei jedem Alarm kommt ein zufälliger
+ * Teil der Leute zur Wache und verteilt sich auf die alarmierten Fahrzeuge. Zurück auf der Wache gehören sie wieder zu
+ * keinem Fahrzeug, dort zeigt es nur, wie viele höchstens mitfahren könnten.
+ */
+@Component
+public class VolunteerCrews {
+
+    private final JdbcClient db;
+    private final PersonnelRepository personnel;
+    private final VehicleRepository vehicles;
+    private final Catalog catalog;
+    private final GameSettings settings;
+
+    VolunteerCrews(JdbcClient db, PersonnelRepository personnel, VehicleRepository vehicles, Catalog catalog,
+                   GameSettings settings) {
+        this.db = db;
+        this.personnel = personnel;
+        this.vehicles = vehicles;
+        this.catalog = catalog;
+        this.settings = settings;
+    }
+
+    boolean isVolunteer(long buildingId) {
+        return !volunteers(List.of(buildingId)).isEmpty();
+    }
+
+    /** Die Freiwilligen Feuerwehren unter diesen Gebäuden. */
+    public Set<Long> volunteers(Collection<Long> buildingIds) {
+        return buildingIds.isEmpty() ? Set.of() : Set.copyOf(
+                db.sql("SELECT id FROM buildings WHERE volunteer AND id IN (:ids)").param("ids", buildingIds)
+                        .query(Long.class).list());
+    }
+
+    /** So viele Atemschutzgeräteträger müssen mindestens mitfahren. */
+    private int breathing(VehicleType type) {
+        return type.org().equals("fire") ? (int) Math.min(settings.getLong("volunteer.minBreathing"), type.maxCrew()) : 0;
+    }
+
+    /** Pflichtausbildungen samt Mindestzahl an AGT. */
+    private List<TrainingNeed> needs(VehicleType type) {
+        List<TrainingNeed> result = new ArrayList<>(type.requiredTrainings());
+        if (breathing(type) > 0) {
+            result.add(new TrainingNeed(Catalog.BREATHING_APPARATUS, breathing(type)));
+        }
+        return result;
+    }
+
+    /** Reicht diese Besatzung zum Ausrücken? */
+    public boolean canLeave(VehicleType type, int crew, Map<String, Integer> trainings) {
+        return type.canRespond(crew, trainings)
+                && trainings.getOrDefault(Catalog.BREATHING_APPARATUS, 0) >= breathing(type);
+    }
+
+    /**
+     * Würfelt aus, wer von dieser Wache mitfährt. Die Wache und die gerade alarmierten Fahrzeuge müssen gesperrt sein.
+     * Zuerst finden sich die nötigen Fachkräfte zusammen, dann die Mindestbesatzungen, dann der Rest.
+     *
+     * @param everyone während eines Dienstes sind alle da
+     * @return so viele fahren mit
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int draw(long buildingId, List<Vehicle> leaving, boolean everyone) {
+        List<Member> pool = new ArrayList<>(present(buildingId, leaving.stream().map(Vehicle::id).toList()));
+        Collections.shuffle(pool);
+        if (!everyone && !pool.isEmpty()) {
+            pool = new ArrayList<>(pool.subList(0,
+                    ThreadLocalRandom.current().nextInt(sure(pool.size()), pool.size() + 1)));
+        }
+        Map<Vehicle, List<Member>> crews = new LinkedHashMap<>();
+        for (Vehicle vehicle : leaving) {
+            List<Member> crew = new ArrayList<>();
+            for (TrainingNeed need : needs(type(vehicle))) {
+                long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
+                board(pool, crew, missing, m -> m.trainings().contains(need.key()));
+            }
+            crews.put(vehicle, crew);
+        }
+        List<Member> rest = pool;
+        crews.forEach((vehicle, crew) -> board(rest, crew, type(vehicle).minCrew() - crew.size(), m -> true));
+        crews.forEach((vehicle, crew) -> board(rest, crew, type(vehicle).maxCrew() - crew.size(), m -> true));
+        crews.forEach((vehicle, crew) -> {
+            personnel.assign(personnel.ofVehicle(vehicle.id()).stream().map(Member::id).toList(), null);
+            personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
+            vehicles.setCrew(vehicle.id(), crew.size(), PersonnelService.countTrainings(crew), vehicle.status());
+        });
+        return crews.values().stream().mapToInt(List::size).sum();
+    }
+
+    private static void board(List<Member> pool, List<Member> crew, long count, Predicate<Member> filter) {
+        List<Member> chosen = pool.stream().filter(filter).limit(Math.max(0, count)).toList();
+        crew.addAll(chosen);
+        pool.removeAll(chosen);
+    }
+
+    /** Wer weder im Lehrgang noch mit einem anderen Fahrzeug unterwegs ist. */
+    private List<Member> present(long buildingId, List<Long> leaving) {
+        Set<Long> out = vehicles.ofBuilding(buildingId).stream()
+                .filter(v -> !v.atStation() && !leaving.contains(v.id())).map(Vehicle::id).collect(Collectors.toSet());
+        return personnel.ofBuilding(buildingId).stream()
+                .filter(m -> !m.inCourse() && (m.vehicleId() == null || !out.contains(m.vehicleId()))).toList();
+    }
+
+    /** Von {@code people} Leuten kommen mindestens so viele. */
+    private int sure(int people) {
+        return people == 0 ? 0 : Math.max(1, (int) Math.floor(people * settings.getDouble("volunteer.available") + 1e-9));
+    }
+
+    /** Auf der Wache: höchstens so viele Leute mit diesen Ausbildungen könnten mitfahren. */
+    Vehicle potential(Vehicle vehicle) {
+        List<Member> members = personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> !m.inCourse()).toList();
+        int crew = Math.min(type(vehicle).maxCrew(), members.size());
+        Map<String, Integer> trainings = PersonnelService.countTrainings(members);
+        trainings.replaceAll((key, count) -> Math.min(count, crew));
+        return vehicle.withCrew(crew, trainings);
+    }
+
+    /**
+     * Womit ein Spieler rechnen kann. Fahrzeuge Freiwilliger auf der Wache teilen sich die Leute, die sicher kommen, mit
+     * durchschnittlich vielen Ausbildungen. Für wen niemand übrig bleibt, der fehlt in der Liste. Unterwegs steht die
+     * Besatzung fest.
+     */
+    public List<Vehicle> dependable(List<Vehicle> ready) {
+        Set<Long> volunteers = volunteers(ready.stream().map(Vehicle::buildingId).distinct().toList());
+        List<Vehicle> result = new ArrayList<>();
+        Map<Long, List<Vehicle>> waiting = new TreeMap<>();
+        for (Vehicle vehicle : ready) {
+            if (vehicle.atStation() && volunteers.contains(vehicle.buildingId())) {
+                waiting.computeIfAbsent(vehicle.buildingId(), k -> new ArrayList<>()).add(vehicle);
+            } else {
+                result.add(vehicle);
+            }
+        }
+        waiting.forEach((building, list) -> result.addAll(share(present(building, List.of()), list)));
+        return result;
+    }
+
+    private List<Vehicle> share(List<Member> members, List<Vehicle> list) {
+        Map<String, Integer> trained = PersonnelService.countTrainings(members);
+        Map<String, Integer> experts = new HashMap<>();
+        trained.forEach((key, count) -> experts.put(key, sure(members.size()) * count / members.size()));
+        int people = sure(members.size());
+        Map<Vehicle, Integer> crews = new LinkedHashMap<>();
+        Map<Vehicle, Map<String, Integer>> trainings = new HashMap<>();
+        for (Vehicle vehicle : list) {
+            VehicleType type = type(vehicle);
+            int crew = Math.min(people, type.minCrew());
+            if (crew == 0) {
+                break;
+            }
+            Map<String, Integer> own = new HashMap<>();
+            for (TrainingNeed need : needs(type)) {
+                int count = Math.min(crew, Math.min(need.count(), experts.getOrDefault(need.key(), 0)));
+                experts.merge(need.key(), -count, Integer::sum);
+                own.put(need.key(), count);
+            }
+            trainings.put(vehicle, own);
+            crews.put(vehicle, crew);
+            people -= crew;
+        }
+        List<Vehicle> result = new ArrayList<>();
+        for (Map.Entry<Vehicle, Integer> entry : crews.entrySet()) {
+            VehicleType type = type(entry.getKey());
+            int more = Math.min(people, type.maxCrew() - entry.getValue());
+            people -= more;
+            int crew = entry.getValue() + more;
+            Map<String, Integer> own = trainings.get(entry.getKey());
+            trained.forEach((key, count) -> own.merge(key, crew * count / members.size(), Math::max));
+            result.add(entry.getKey().withCrew(crew, own));
+        }
+        return result;
+    }
+
+    private VehicleType type(Vehicle vehicle) {
+        return catalog.vehicleType(vehicle.typeId());
+    }
+}

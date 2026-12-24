@@ -1,3 +1,4 @@
+import { formatClock } from './format'
 import type { Member, Training, Vehicle, VehicleType } from './types'
 
 export const trainingName = (key: string, trainings: Training[]) => trainings.find((t) => t.key === key)?.name ?? key
@@ -30,9 +31,21 @@ export const crewText = (vehicle: Vehicle) =>
 export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
   !vehicle.outOfService && (vehicle.status === 6 || (vehicle.status === 2 && vehicle.crew < (type?.minCrew ?? 0)))
 
-export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[]): string {
+/** Mindestzahl an AGT bei Freiwilligen. Fahrzeuge mit weniger Plätzen brauchen entsprechend weniger. */
+export const breathingNeed = (type: VehicleType, minimum: number) =>
+  type.org === 'fire' ? Math.min(minimum, type.maxCrew) : 0
+
+/** @param minimum nötige AGT, nur bei Fahrzeugen einer Freiwilligen Feuerwehr */
+export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[], minimum = 0): string {
   if (vehicle.status !== 6 || !type) return ''
-  return vehicle.outOfService ? 'Außer Dienst' : crewProblem(vehicle.crew, vehicle.trainings, type, trainings)
+  if (vehicle.outOfService) return 'Außer Dienst'
+  const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings)
+  if (problem) return problem
+  if ((vehicle.trainings[BREATHING] ?? 0) < breathingNeed(type, minimum)) {
+    return `Auf der Wache gibt es keine ${breathingNeed(type, minimum)} AGT`
+  }
+  return vehicle.unavailableUntil
+    ? `Keine Besatzung gefunden, wieder bereit um ${formatClock(vehicle.unavailableUntil)}` : ''
 }
 
 export function countTrainings(members: Member[]): Record<string, number> {

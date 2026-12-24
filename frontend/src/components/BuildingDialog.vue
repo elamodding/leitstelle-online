@@ -64,7 +64,7 @@ async function switchStaffing() {
 }
 
 const typeOf = (vehicle: Vehicle) => game.vehicleType.get(vehicle.typeId)
-const reason = (vehicle: Vehicle) => notReadyReason(vehicle, typeOf(vehicle), game.trainings)
+const reason = (vehicle: Vehicle) => notReadyReason(vehicle, typeOf(vehicle), game.trainings, building.value?.volunteer ? game.limits.minBreathing : 0)
   || (wantsCrew(vehicle, typeOf(vehicle)) && understaffed(vehicle.crew, typeOf(vehicle)!)) || ''
 
 async function fill(vehicle: Vehicle) {
@@ -107,7 +107,7 @@ const departments = computed(() => building.value?.departments
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
         <p><strong>{{ building.volunteer ? 'Freiwillige Feuerwehr' : 'Berufsfeuerwehr' }}</strong>
-          {{ building.volunteer ? 'ohne Gehalt, die Leute fahren nach dem Alarm erst zur Wache.' : `mit ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
+          {{ building.volunteer ? 'ohne Gehalt, die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : `mit ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
         <button class="btn btn-small" :disabled="busy || !switchable" @click="switchStaffing" @blur="switching = false">
           {{ switching ? 'Wirklich umstellen?' : `Auf ${building.volunteer ? 'Berufsfeuerwehr' : 'Freiwillige Feuerwehr'} umstellen` }}
         </button>
@@ -134,9 +134,9 @@ const departments = computed(() => building.value?.departments
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
             <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small></td>
             <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</td>
-            <td class="num" data-label="Besatzung">{{ crewText(vehicle) }}</td>
+            <td class="num" data-label="Besatzung"><template v-if="building.volunteer && (vehicle.status === 2 || vehicle.status === 6)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">
-              <button v-if="wantsCrew(vehicle, typeOf(vehicle))" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
+              <button v-if="!building.volunteer && wantsCrew(vehicle, typeOf(vehicle))" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
               <button class="btn btn-small" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id, from: id }">Details</button>
             </td>
           </tr>

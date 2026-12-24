@@ -133,7 +133,7 @@ export interface VehicleType {
   maxCrew: number
   speedFactor: number
   /** `water` in Litern, `pump` in Litern pro Minute. */
-  capabilities: { roles?: string[]; water?: number; pump?: number; speedKmh?: number; [key: string]: unknown }
+  capabilities: { roles?: string[]; water?: number; pump?: number; speedKmh?: number; category?: string; [key: string]: unknown }
   cost: number
   allowedBuildings: string[]
   requiredTrainings: { key: string; count: number }[]
@@ -298,12 +298,13 @@ export interface Vehicle {
   outOfService: boolean
   status: number
   missionId?: number
-  /** Folgeeinsatz, zu dem es fährt, sobald es frei wird. */
   /** Folgeeinsätze in der Reihenfolge der Anfahrt. */
   nextMissionIds: number[]
   route?: Route
   departAt?: string
   arriveAt?: string
+  /** So lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung. */
+  unavailableUntil?: string
   lat: number
   lon: number
   version: number
@@ -582,6 +583,14 @@ export interface Limits {
   /** Ausrückzeit einer Freiwilligen Feuerwehr in Sekunden. */
   turnoutMin: number
   turnoutMax: number
+  /** So viele Atemschutzgeräteträger braucht ein Fahrzeug der Freiwilligen zum Ausrücken. */
+  minBreathing: number
+  /** Minuten im Status 6, wenn sich keine Besatzung fand. */
+  pauseMinutes: number
+  /** Umkreis einer Wache in Metern, in dem ihre Einsätze liegen. */
+  missionRadius: number
+  /** Dasselbe für Wachen, deren Einsätze am Wasser, an der Küste oder in den Bergen liegen. */
+  terrainRadius: number
   /** Stunden zwischen zwei Wechseln von Freiwilliger und Berufsfeuerwehr. */
   switchHours: number
   /** 0 = Bauten sind sofort fertig. */

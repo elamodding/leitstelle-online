@@ -25,24 +25,26 @@ public class VehicleRepository {
      * Fahrzeugzustand. Während einer Fahrt sind {@code route}, {@code departAt} und {@code arriveAt} gesetzt,
      * {@code lat/lon} enthält dann den letzten festen Standort.
      *
-     * @param crew         einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge
+     * @param crew         einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, bei Freiwilligen auf der Wache
+     *                     die höchstens mögliche
      * @param trainings    wie viele Personen der Besatzung welche Ausbildung haben
      * @param outOfService vom Spieler außer Dienst genommen
      * @param nextMissionIds Folgeeinsätze in der Reihenfolge, in der es sie anfährt, sobald es frei wird
+     * @param unavailableUntil so lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
-                          List<Long> nextMissionIds) {
+                          List<Long> nextMissionIds, Instant unavailableUntil) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
             return route == null || departAt == null ? new LatLon(lat, lon) : route.positionAt(departAt, now);
         }
 
-        Vehicle withTrainings(Map<String, Integer> changed) {
-            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, route, departAt,
-                    arriveAt, lat, lon, version, changed, outOfService, nextMissionIds);
+        public Vehicle withCrew(int people, Map<String, Integer> trained) {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
+                    arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil);
         }
 
         /** Letzter fester Standort. */
@@ -69,7 +71,7 @@ public class VehicleRepository {
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
-                   crew_trainings_json, out_of_service,
+                   crew_trainings_json, out_of_service, unavailable_until,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions
             FROM vehicles
@@ -221,6 +223,12 @@ public class VehicleRepository {
                 .param("out", outOfService).param("id", id).update();
     }
 
+    /** Ohne Besatzung bis zu diesem Zeitpunkt, siehe {@code PersonnelService.refresh}. */
+    public void setUnavailable(long id, Instant until) {
+        db.sql("UPDATE vehicles SET unavailable_until = :until, version = version + 1 WHERE id = :id")
+                .param("until", ts(until)).param("id", id).update();
+    }
+
     public void setBuilding(long id, long buildingId) {
         db.sql("UPDATE vehicles SET building_id = :building, version = version + 1 WHERE id = :id")
                 .param("building", buildingId).param("id", id).update();
@@ -238,6 +246,7 @@ public class VehicleRepository {
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
                 Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
-                rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()));
+                rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
+                Sql.instant(rs, "unavailable_until"));
     }
 }

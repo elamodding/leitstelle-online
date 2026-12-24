@@ -12,6 +12,8 @@ const HELP = 'Verbundsfunk: Du hörst auch die Funkmeldungen der anderen Mitglie
 const busy = ref(false)
 /** Sprechwünsche anderer kann man nicht bearbeiten, sie zählen hier nicht als offen. */
 const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled && game.isMine(m)
+  // „Nicht ausrückefähig“ ist nur eine Meldung, da gibt es nichts zu entscheiden.
+  && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)
 function locate(message: RadioMessage) {
   const vehicle = game.findVehicle(message.vehicleId)
   if (vehicle) game.locate(vehicle)

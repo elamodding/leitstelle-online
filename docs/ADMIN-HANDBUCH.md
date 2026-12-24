@@ -342,7 +342,9 @@ Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, 
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
 Personal gewinnen Spieler nur über Werbung. Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
-Ausrückzeiten der Freiwilligen Feuerwehren unter „System“. Öffentlichkeitsarbeit bewertet auf Wunsch eine KI, siehe
+Ausrückzeiten der Freiwilligen Feuerwehren unter „System“. Dort steht auch, welcher Anteil der Leute bei jedem Alarm
+mindestens kommt, wie viele AGT ein Fahrzeug zum Ausrücken braucht (Vorgabe 2, 0 schaltet die Regel ab) und wie lange es
+sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewertet auf Wunsch eine KI, siehe
 [INSTALL.md](../INSTALL.md#ki-für-die-öffentlichkeitsarbeit). „Bewertungen durch die KI in 24 Stunden“ begrenzt die
 Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
@@ -487,6 +489,9 @@ zwangsläufig mit verschwindet, ist fest angehakt, zum Beispiel Einsätze beim L
 Registrierung, Startguthaben, kostenlose erste Wachen, höchste Spielgeschwindigkeit, Einsatzradius und
 -dauer, Hilfsfrist, Grenzen für Verbünde und Großlagen, Kartengrenzen (Bauen und Einsätze) und Schalter für Chat,
 Verbundsgebäude, Großlagen, Tickets, Premium-Anzeige und Notrufabfrage.
+
+Der Einsatzradius legt fest, wie weit Einsätze von einer Wache entfernt liegen, voreingestellt sind 3000 m. Beim Bauen
+sehen Spieler ihn als Kreis auf der Karte. Wasser-, Berg- und Seenotrettung decken das 2,5-Fache ab, mindestens 10 km.
 
 ## Server und KI
 

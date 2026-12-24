@@ -27,8 +27,6 @@ class LocationFinder {
     private static final double MAX_ROAD_DISTANCE = 300;
     /** Ortsangaben, die Gelände aus dem OSM-Import brauchen, mit der Bezeichnung ohne eigenen Namen. */
     private static final Map<String, String> TERRAIN = Map.of("WATER", "Ufer", "MOUNTAIN", "Gelände", "COAST", "Küste");
-    /** Spezialrettung deckt ein größeres Gebiet ab als eine Feuerwache. */
-    private static final double TERRAIN_RADIUS_FACTOR = 2.5;
     /** Von der Straße geht es zu Fuß oder mit dem Boot weiter. */
     private static final double MAX_TERRAIN_ROAD_DISTANCE = 1000;
 
@@ -45,7 +43,7 @@ class LocationFinder {
     /** Leer, wenn nach mehreren Versuchen kein passender Ort gefunden wurde (z. B. Wache auf einer Insel). */
     Optional<Location> find(LatLon station, double radius, String locationType) {
         if (TERRAIN.containsKey(locationType)) {
-            double reach = Math.max(radius * TERRAIN_RADIUS_FACTOR, PlaceService.TERRAIN_DISTANCE);
+            double reach = PlaceService.terrainReach(radius);
             Optional<Location> found = places.terrainNear(locationType, station, reach, TERRAIN_CANDIDATES).stream()
                     .filter(t -> germany.isNear(t.position()))
                     .filter(t -> routing.snap(t.position())
@@ -57,6 +55,9 @@ class LocationFinder {
             }
             return found;
         }
+        // Adresse und Straße liegen bis zu 1,5 km neben dem Zufallspunkt. Außerhalb des Radius zählt nur, wenn sich
+        // darin nichts findet.
+        Location outside = null;
         for (int i = 0; i < ATTEMPTS; i++) {
             LatLon candidate = randomPoint(station, radius);
             Location location = "ADDRESS".equals(locationType)
@@ -65,10 +66,13 @@ class LocationFinder {
                     : onRoad(candidate);
             if (location != null && germany.contains(location.position())
                     && routing.matrix(List.of(station), location.position()).get(0) != null) {
-                return Optional.of(location);
+                if (distance(station, location.position()) <= radius) {
+                    return Optional.of(location);
+                }
+                outside = location;
             }
         }
-        return Optional.empty();
+        return Optional.ofNullable(outside);
     }
 
     /** Stelle, die ein Spieler auf der Karte gewählt hat, verschoben auf die nächste Straße. */
@@ -106,6 +110,13 @@ class LocationFinder {
 
     private static String format(Address a) {
         return a.street() + " " + a.houseNumber() + ", " + (a.postcode() + " " + a.city()).trim();
+    }
+
+    /** Luftlinie in Metern, für den Umkreis einer Wache genau genug. */
+    static double distance(LatLon a, LatLon b) {
+        double north = (b.lat() - a.lat()) * 111_320;
+        double east = (b.lon() - a.lon()) * 111_320 * Math.cos(Math.toRadians(a.lat()));
+        return Math.hypot(north, east);
     }
 
     private static LatLon randomPoint(LatLon center, double radius) {

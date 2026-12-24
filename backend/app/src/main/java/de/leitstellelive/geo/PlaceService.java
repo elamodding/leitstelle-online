@@ -56,6 +56,13 @@ public class PlaceService {
 
     /** So nah muss Gelände an einer Wache liegen, die es braucht. */
     public static final int TERRAIN_DISTANCE = 10_000;
+    /** Spezialrettung deckt ein größeres Gebiet ab als eine Feuerwache. */
+    private static final double TERRAIN_RADIUS_FACTOR = 2.5;
+
+    /** Umkreis für Einsätze im Gelände, wenn der übliche Einsatzradius `radiusMeters` ist. */
+    public static double terrainReach(double radiusMeters) {
+        return Math.max(radiusMeters * TERRAIN_RADIUS_FACTOR, TERRAIN_DISTANCE);
+    }
 
     /** Zufällige Stellen eines Geländes im Umkreis. */
     public List<Terrain> terrainNear(String kind, LatLon p, double radiusMeters, int limit) {
