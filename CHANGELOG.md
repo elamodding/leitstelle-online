@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.19.0
+
+Der Discord-Bot baut den Server auf Wunsch von Grund auf neu auf und gestaltet ihn.
+Stand 2026-12-24.
+
+### Für Betreiber
+
+- „Leeren und neu aufbauen“ löscht nach einer Sicherheitsabfrage alle Kanäle und Rollen und legt den Server dann neu an. Fehlt dem Bot
+  ein Recht dafür, löscht er nichts und nennt den Grund. „Nur ergänzen“ löscht wie bisher nichts
+- Emojis in den Namen von Bereichen, Kanälen, Rollen und Knöpfen, eigene Farben für die Rollen
+- Alle Nachrichten des Bots sind Embeds mit Überschrift, Farbe und Logo: Willkommen, Regeln, Rollen, Tickets, Protokoll, Neuigkeiten
+  und Antworten. Die Farbe ist einstellbar
+- Wer die bisherigen Vorgaben gespeichert hatte, bekommt die neuen. Eigene Texte bleiben
+- Wem der Discord-Server gehört, der bekommt nach dem Neuaufbau gleich die Rolle „Leitung“
+
 ## 0.18.0
 
 Fahrzeuge können feste Dienstzeiten haben, zum Beispiel ein KTW von 06:00 bis 16:45 Uhr.

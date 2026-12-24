@@ -537,9 +537,24 @@ Der Bot läuft im Spiel mit. Er legt auf deinem Discord-Server Rollen und Kanäl
    kann niemand sonst den Bot auf andere Server einladen
 4. Reiter „Discord“: Token eintragen, „Prüfen und verbinden“
 5. „Bot auf einen Server einladen“ und in Discord bestätigen
-6. „Jetzt einrichten“ und danach in Discord die Rolle „Leitung“ an sich selbst und „Moderation“ an das Team vergeben
+6. „Leeren und neu aufbauen“, zur Bestätigung `LÖSCHEN` eintippen. Wem der Discord-Server gehört, der bekommt die Rolle „Leitung“. Dem Team
+   danach in Discord die Rolle „Moderation“ geben
 
-„Noch einmal einrichten“ ergänzt nur, was fehlt, und erneuert die Texte des Bots. Es löscht nichts, auch Umbenanntes bleibt.
+**Leeren und neu aufbauen** löscht zuerst alle Kanäle samt Nachrichten und alle Rollen, auch die von anderen angelegten, und baut den
+Server danach neu auf. Offene Tickets gehen ohne Verlauf verloren, Einladungslinks gelten nicht mehr, Mitglieder bleiben. Rückgängig
+machen lässt es sich nicht. Rollen anderer Bots kann nur Discord löschen, sie bleiben. Könnte der Bot etwas nicht löschen, löscht er
+gar nichts und nennt den Grund:
+
+| Meldung | Lösung in Discord |
+|---|---|
+| Rollen stehen über der des Bots | Servereinstellungen, „Rollen“: Rolle des Bots ganz nach oben ziehen |
+| Der Bot kommt an Kanäle nicht heran | der Rolle des Bots vorübergehend „Administrator“ geben |
+| Der Bot hat Rechte aus Rollen, die er löscht | den Bot über den Einladungslink noch einmal einladen |
+| Community-Server | Servereinstellungen, „Community“: Funktion abschalten |
+
+Danach darf jeder die offenen Kanäle sehen und dort schreiben, auch wenn das vorher eine eigene Rolle regelte.
+
+**Nur ergänzen** legt an, was fehlt, und erneuert die Nachrichten des Bots. Es löscht nichts, auch Umbenanntes bleibt.
 Setzt du bei einem Bereich „(team)“ oder „(lesen)“ dazu, zieht es die Rechte nach. Wieder freigeben kannst du ihn nur in Discord.
 Gibt es schon eine Rolle „Leitung“ oder „Moderation“, legt der Bot trotzdem eigene an, denn diese Rollen sehen alle Tickets.
 Aus den Einstellungen entfernte Kanäle und Rollen löschst du in Discord selbst.
@@ -554,7 +569,8 @@ Aus den Einstellungen entfernte Kanäle und Rollen löschst du in Discord selbst
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten |
 
-Alles davon ist im Reiter einstellbar: Themen und Zahl der Tickets, Rollen, Kanäle, Texte. „Bot abschalten“ löscht den Token.
+Alles davon ist im Reiter einstellbar: Themen und Zahl der Tickets, Rollen und ihre Farben, Kanäle, Texte, Farbe der Nachrichten.
+Emojis sind in allen Namen erlaubt. „# Titel“ in der ersten Zeile eines Textes wird zur Überschrift. „Bot abschalten“ löscht den Token.
 Tickets aus Discord und Tickets im Spiel sind getrennt.
 
 ### Updates

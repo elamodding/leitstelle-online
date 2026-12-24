@@ -209,7 +209,7 @@ export const adminApi = {
   discordReconnect: () => post<DiscordState>('/discord/reconnect'),
   discordServer: (server: string) => put<DiscordState>('/discord/server', { server }),
   saveDiscord: (options: DiscordOptions) => put<DiscordState>('/discord/options', options),
-  discordSetup: () => post<DiscordState>('/discord/setup'),
+  discordSetup: (reset: boolean, server?: string) => post<DiscordState>('/discord/setup', { reset, server }),
 
 
   team: () => get<Team>('/team'),

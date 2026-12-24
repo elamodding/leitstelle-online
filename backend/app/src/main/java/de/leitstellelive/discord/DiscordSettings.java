@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.core.io.ClassPathResource;
@@ -31,22 +32,47 @@ public class DiscordSettings {
     /**
      * @param maxOpen offene Tickets je Mitglied
      * @param news    Neuigkeiten des Spiels in den Kanal für Ankündigungen übernehmen
-     * @param roles   Rollen, die sich jeder selbst geben kann
+     * @param roles   Rollen, die sich jeder selbst geben kann, siehe {@link Pick}
      * @param layout  freie Kanäle, siehe {@link DiscordLayout}
+     * @param color   Farbe der Nachrichten, zum Beispiel {@code #E3141B}
      */
     public record Options(Boolean tickets, Integer maxOpen, List<Topic> topics, Boolean news, Boolean releases,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
-                          String ticketIntro, String ticketReply) {
+                          String ticketIntro, String ticketReply, String color) {
 
         private Options orElse(Options d) {
             return new Options(or(tickets, d.tickets), or(maxOpen, d.maxOpen), or(topics, d.topics), or(news, d.news),
                     or(releases, d.releases), or(roles, d.roles), or(layout, d.layout), or(welcome, d.welcome),
                     or(rules, d.rules), or(roleText, d.roleText), or(ticketIntro, d.ticketIntro),
-                    or(ticketReply, d.ticketReply));
+                    or(ticketReply, d.ticketReply), or(color, d.color));
+        }
+
+        int rgb() {
+            return Integer.parseInt(color.substring(1), 16);
+        }
+
+        List<Pick> picks() {
+            return roles.stream().map(Pick::of).toList();
         }
 
         private static <T> T or(T value, T other) {
             return value == null ? other : value;
+        }
+    }
+
+    /** Rolle zur Wahl. Am Ende der Zeile darf eine Farbe stehen: {@code 🚒 Feuerwehr #E53935}. */
+    record Pick(String name, int color) {
+
+        private static final Pattern LINE = Pattern.compile("(.*\\S)\\s+(#[0-9a-fA-F]{6})\\s*");
+
+        static Pick of(String line) {
+            Matcher match = LINE.matcher(line);
+            return match.matches() ? new Pick(match.group(1).strip(), Integer.parseInt(match.group(2).substring(1), 16))
+                    : new Pick(line.strip(), 0);
+        }
+
+        String key() {
+            return DiscordLayout.plain(name);
         }
     }
 
@@ -129,9 +155,9 @@ public class DiscordSettings {
                 .param("options", json.write(options)).param("restart", restart).update();
     }
 
-    private static void check(Options o) {
+    static void check(Options o) {
         require(Stream.of(o.tickets, o.maxOpen, o.topics, o.news, o.releases, o.roles, o.layout, o.welcome, o.rules, o.roleText,
-                o.ticketIntro, o.ticketReply).noneMatch(Objects::isNull), "Es fehlen Angaben.");
+                o.ticketIntro, o.ticketReply, o.color).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(Stream.concat(o.topics.stream(), o.roles.stream()).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(o.maxOpen >= 1 && o.maxOpen <= 10, "Je Mitglied sind 1 bis 10 offene Tickets möglich.");
         require(!o.topics.isEmpty() && o.topics.size() <= 10, "Lege 1 bis 10 Themen für Tickets an.");
@@ -139,20 +165,22 @@ public class DiscordSettings {
         for (Topic topic : o.topics) {
             require(text(topic.label, 1, 40), "Der Name eines Themas hat 1 bis 40 Zeichen.");
             require(text(topic.hint, 0, 100), "Die Frage zu einem Thema hat höchstens 100 Zeichen.");
-            require(seen.add(topic.label), "Ein Thema kommt doppelt vor.");
+            require(seen.add(DiscordLayout.plain(topic.label)), "Ein Thema kommt doppelt vor.");
         }
         require(o.roles.size() <= 20, "Mehr als 20 Rollen zur Wahl sind nicht möglich.");
         Set<String> roles = new HashSet<>();
-        for (String role : o.roles) {
-            require(text(role, 1, 60), "Der Name einer Rolle hat 1 bis 60 Zeichen.");
+        for (Pick pick : o.picks()) {
+            String role = pick.key();
+            require(text(pick.name, 1, 60), "Der Name einer Rolle hat 1 bis 60 Zeichen.");
             require(roles.add(role.toLowerCase(Locale.ROOT)), "Eine Rolle kommt doppelt vor.");
-            require(DiscordSetup.STAFF.stream().noneMatch(s -> s.name().equalsIgnoreCase(role)),
+            require(DiscordSetup.STAFF.stream().noneMatch(s -> DiscordLayout.plain(s.name()).equalsIgnoreCase(role)),
                     "Die Rolle " + role + " gehört dem Team und darf nicht zur Wahl stehen.");
         }
         for (String text : List.of(o.welcome, o.rules, o.roleText, o.ticketIntro)) {
             require(text(text, 1, 2000), "Texte für Kanäle haben 1 bis 2000 Zeichen.");
         }
         require(text(o.ticketReply, 1, 1500), "Die Begrüßung im Ticket hat 1 bis 1500 Zeichen.");
+        require(o.color.matches("#[0-9a-fA-F]{6}"), "Die Farbe sieht so aus: #E3141B.");
         require(o.layout.length() <= 20_000, "Die Liste der Kanäle ist zu lang.");
         DiscordLayout.parse(o.layout);
     }
@@ -170,6 +198,31 @@ public class DiscordSettings {
     OptionalLong object(long guild, String key) {
         return db.sql("SELECT discord_id FROM discord_objects WHERE guild_id = :guild AND key = :key").param("guild", guild)
                 .param("key", key).query(Long.class).optional().map(OptionalLong::of).orElseGet(OptionalLong::empty);
+    }
+
+    /** Nach dem Löschen eines einzelnen Kanals oder einer Rolle. */
+    @Transactional
+    public void gone(long guild, long id) {
+        db.sql("DELETE FROM discord_objects WHERE guild_id = :guild AND discord_id = :id").param("guild", guild).param("id", id).update();
+        db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE channel_id = :id "
+                + "AND closed_at IS NULL").param("id", id).update();
+    }
+
+    /** Bis 0.18.0 standen Emojis in den Schlüsseln. */
+    void rename(long guild, String old, String key) {
+        if (!old.equals(key)) {
+            db.sql("UPDATE discord_objects SET key = :key WHERE guild_id = :guild AND key = :old AND NOT EXISTS (SELECT 1 "
+                            + "FROM discord_objects o WHERE o.guild_id = :guild AND o.key = :key)")
+                    .param("guild", guild).param("old", old).param("key", key).update();
+        }
+    }
+
+    /** Nach dem Leeren eines Servers. */
+    @Transactional
+    public void forget(long guild) {
+        db.sql("DELETE FROM discord_objects WHERE guild_id = :guild").param("guild", guild).update();
+        db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE guild_id = :guild "
+                + "AND closed_at IS NULL").param("guild", guild).update();
     }
 
     void remember(long guild, String key, long id) {

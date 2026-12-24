@@ -47,7 +47,9 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, ObjectNode> roles = new ConcurrentHashMap<>();
     final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
     volatile boolean keepChannels;
-    volatile long botPermissions = ~0L >>> 10;
+    volatile boolean community;
+    volatile String extraBotRole;
+    volatile long botPermissions = ~0L >>> 10 & ~8L;
     private volatile Socket client;
 
     FakeDiscord(int port, int gatewayPort) throws IOException {
@@ -117,7 +119,9 @@ final class FakeDiscord implements AutoCloseable {
         if (method.equals("POST") && path.endsWith("/roles")) {
             ObjectNode role = (ObjectNode) mapper.readTree(body);
             role.put("id", id()).put("position", 1).put("managed", false).put("mentionable", false);
-            role.set("colors", mapper.createObjectNode().put("primary_color", 0));
+            if (!role.has("colors")) {
+                role.set("colors", mapper.createObjectNode().put("primary_color", role.path("color").asInt()));
+            }
             roles.put(role.get("id").asText(), role);
             return role;
         }
@@ -154,6 +158,10 @@ final class FakeDiscord implements AutoCloseable {
         if (parts[0].equals("channels") && method.equals("DELETE") && parts.length == 2) {
             return keepChannels ? mapper.createObjectNode().put("message", "Missing Permissions").put("code", 50013)
                     : channels.remove(parts[1]);
+        }
+        if (method.equals("DELETE") && parts.length == 4 && parts[2].equals("roles")) {
+            roles.remove(parts[3]);
+            return null;
         }
         if (parts[0].equals("interactions")) {
             return mapper.readTree("{\"interaction\": {\"id\": \"" + parts[1] + "\", \"type\": 3}, "
@@ -278,6 +286,9 @@ final class FakeDiscord implements AutoCloseable {
                  "system_channel_flags": 0, "preferred_locale": "de", "member_count": 2, "large": false, "unavailable": false,
                  "premium_progress_bar_enabled": false, "joined_at": "2026-12-01T12:00:00+00:00"}""".formatted(OWNER));
         guild.put("id", id).put("name", name);
+        if (community) {
+            guild.withArray("features").add("COMMUNITY");
+        }
         List<JsonNode> all = new ArrayList<>(roles);
         all.add(mapper.readTree("{\"id\": \"" + id + "\", \"name\": \"@everyone\", \"permissions\": \"1024\", \"position\": 0, "
                 + "\"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": false, \"mentionable\": false}"));
@@ -285,7 +296,8 @@ final class FakeDiscord implements AutoCloseable {
                 + "\", \"position\": 90, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
         guild.set("roles", mapper.valueToTree(all));
         guild.set("channels", mapper.valueToTree(channels));
-        guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\"], "
+        guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\""
+                + (extraBotRole == null ? "" : ", \"" + extraBotRole + "\"") + "], "
                 + "\"joined_at\": \"2026-12-01T12:00:00+00:00\", \"deaf\": false, \"mute\": false, \"flags\": 0}]"));
         return guild;
     }
@@ -312,12 +324,17 @@ final class FakeDiscord implements AutoCloseable {
         }
     }
 
+    /** Name ohne Emojis und Zierzeichen am Anfang. */
+    static String plain(JsonNode named) {
+        return named.get("name").asText().replaceFirst("^[^\\p{L}\\p{N}]+", "");
+    }
+
     ObjectNode channel(String name) {
-        return channels.values().stream().filter(c -> c.get("name").asText().equals(name)).findFirst().orElse(null);
+        return channels.values().stream().filter(c -> plain(c).equals(name)).findFirst().orElse(null);
     }
 
     ObjectNode role(String name) {
-        return roles.values().stream().filter(r -> r.get("name").asText().equals(name)).findFirst().orElse(null);
+        return roles.values().stream().filter(r -> plain(r).equals(name)).findFirst().orElse(null);
     }
 
     @Override
