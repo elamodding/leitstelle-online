@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
+import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
@@ -11,6 +12,7 @@ import BaseDialog from './BaseDialog.vue'
 import ConstructionList from './ConstructionList.vue'
 import CourseSection from './CourseSection.vue'
 import DemolitionSection from './DemolitionSection.vue'
+import EquipmentSection from './EquipmentSection.vue'
 import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import MusterLine from './MusterLine.vue'
@@ -25,18 +27,25 @@ const staff = computed(() => members.value.filter((m) => m.buildingId === props.
 
 const building = computed(() => game.buildings.get(props.id))
 const vehicles = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.id))
-const full = computed(() => vehicles.value.length >= (building.value?.slots ?? 0))
+const bays = computed(() => (building.value ? baysOf(building.value, type.value) : []))
+const extra = computed(() => bays.value.reduce((sum, b) => sum + b.count, 0))
+/** Belegte allgemeine Stellplätze. Wer auf einem Platz aus einer Erweiterung steht, zählt nicht mit. */
+const used = computed(() => (building.value ? Math.min(game.usedSlots(building.value), vehicles.value.length) : 0))
+const full = computed(() => used.value >= (building.value?.slots ?? 0))
+const equippable = computed(() => !!building.value?.equipment.length
+  || game.equipmentTypes.some((t) => t.active && t.allowedBuildings.includes(type.value?.key ?? '')))
 /** Verbundsgebäude baut nur aus, wer das Recht dazu hat. */
 const editable = computed(() => !building.value?.allianceId || game.canBuild(type.value))
 const unfinished = computed(() => !!building.value && isUnfinished(building.value))
 
-type Tab = 'vehicles' | 'staff' | 'courses' | 'expansion' | 'overview'
+type Tab = 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'overview'
 const tabs = computed(() => {
   const b = building.value
   if (!b || unfinished.value) return []
   return ([
     { key: 'overview', label: 'Übersicht' },
-    b.slots > 0 && { key: 'vehicles', label: `Fahrzeuge (${vehicles.value.length}/${b.slots})` },
+    b.slots > 0 && { key: 'vehicles', label: `Fahrzeuge (${used.value}/${b.slots})` },
+    equippable.value && { key: 'equipment', label: `Ausrüstung (${b.equipment.length})` },
     b.personnelCapacity > 0 && { key: 'staff', label: `Personal (${b.personnel}/${b.personnelCapacity})` },
     b.classrooms > 0 && { key: 'courses', label: `Lehrgänge (${b.courses.length}/${b.classrooms})` },
     (type.value?.capacity.levels || type.value?.extensions.length) && { key: 'expansion', label: 'Ausbau' },
@@ -122,10 +131,10 @@ const departments = computed(() => building.value?.departments
       <DemolitionSection v-if="editable" :building="building" :vehicles="vehicles.length" @demolished="emit('close')" />
     </div>
     <div v-else-if="tab === 'vehicles'">
-      <h3>Fahrzeuge <span class="muted">{{ vehicles.length }} von {{ building.slots }} {{ building.slots === 1 ? 'Stellplatz' : 'Stellplätzen' }} belegt</span></h3>
+      <h3>Fahrzeuge <span class="muted">{{ used }} von {{ building.slots }} {{ building.slots === 1 ? 'Stellplatz' : 'Stellplätzen' }} belegt<template v-if="extra">, dazu {{ extra }} {{ extra === 1 ? 'eigener Platz' : 'eigene Plätze' }} aus Erweiterungen</template></span></h3>
       <p class="shop">
         <button class="btn btn-primary" @click="game.dialog = { kind: 'shop', id }">Fahrzeug kaufen</button>
-        <span v-if="full" class="muted">Alle Stellplätze sind belegt. Umsehen kannst du dich trotzdem.</span>
+        <span v-if="full" class="muted">Alle allgemeinen Stellplätze sind belegt. Umsehen kannst du dich trotzdem.</span>
       </p>
       <table v-if="vehicles.length" class="table cards">
         <thead><tr><th>Status</th><th>Funkrufname</th><th>Typ</th><th class="num">Besatzung</th><th /></tr></thead>
@@ -133,7 +142,7 @@ const departments = computed(() => building.value?.departments
           <tr v-for="vehicle in vehicles" :key="vehicle.id">
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
             <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small></td>
-            <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</td>
+            <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
             <td class="num" data-label="Besatzung"><template v-if="building.volunteer && (vehicle.status === 2 || vehicle.status === 6)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">
               <button v-if="!building.volunteer && wantsCrew(vehicle, typeOf(vehicle))" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
@@ -143,6 +152,12 @@ const departments = computed(() => building.value?.departments
         </tbody>
       </table>
       <p v-else class="empty">Noch keine Fahrzeuge.</p>
+    </div>
+    <div v-else-if="tab === 'equipment'">
+      <h3>Anhänger, Abrollbehälter und Rollcontainer</h3>
+      <p class="shop"><button class="btn btn-primary" @click="game.dialog = { kind: 'shop', id }">Ausrüstung kaufen</button>
+        <span class="muted">Verladen bringt sie ihrem Fahrzeug zusätzliche Funktionen.</span></p>
+      <EquipmentSection :building="building" :type="type" />
     </div>
     <StaffSection v-else-if="tab === 'staff'" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
     <CourseSection v-else-if="tab === 'courses'" :school="building" :members="members" :loaded="loaded" @changed="reload" />
@@ -158,6 +173,7 @@ h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .staffing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .staffing small, .staffing :deep(.muster) { flex-basis: 100%; padding-inline: 0; }
 .reason { display: block; color: var(--fms-3); }
+.load { display: block; color: var(--text-muted); }
 .shop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 10px 12px; }
 .facts-bar { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 dt { color: var(--text-muted); font-size: 12px; }

@@ -16,6 +16,7 @@ const busy = ref(false)
 
 const vehicle = computed(() => game.vehicles.get(props.vehicleId))
 const patient = computed(() => options.value?.person.kind !== 'PRISONER')
+const wanted = computed(() => [...new Set(options.value?.persons.map((p) => p.department).filter(Boolean))].join(', '))
 const place = computed(() => (patient.value ? 'Betten' : 'Zellen'))
 const OWNER = { OWN: 'eigenes', ALLIANCE: 'Verbund', MISSION: 'Einsatzbesitzer' }
 const usable = (d: TransportDestination) => d.free > 0 && d.seconds !== undefined
@@ -54,7 +55,11 @@ async function send(destination: TransportDestination) {
     <div class="body">
       <p v-if="options" class="person">
         <strong>{{ vehicle?.callsign }}</strong> fragt nach dem Ziel für
-        <strong>{{ options.person.name }}</strong><template v-if="options.person.department">, benötigt wird {{ options.person.department }}</template>.
+        <template v-if="options.persons.length > 1">
+          <strong>{{ options.persons.length }} {{ patient ? 'Patienten' : 'Gefangene' }}</strong><template v-if="wanted">, benötigt wird {{ wanted }}</template>.
+          Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle.
+        </template>
+        <template v-else><strong>{{ options.person.name }}</strong><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
       </p>
       <p v-if="failed && !options" class="empty">Die Ziele konnten nicht geladen werden. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>
       <p v-else-if="!options" class="empty">Ziele und Fahrzeiten werden geladen …</p>

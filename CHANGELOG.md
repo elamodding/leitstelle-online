@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.15.0
+
+Alle Fahrzeuge und Erweiterungen der Fahrzeugtabelle für Feuerwehr, Rettungsdienst, Polizei und THW, dazu Anhänger,
+Abrollbehälter und Rollcontainer zum Verladen.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Neue Fahrzeuge für Feuerwehr, Rettungsdienst, Polizei und THW, insgesamt gibt es jetzt 161. Namen und
+  Einteilung folgen der Tabelle, Preise, Werte und Texte sind eigene
+- Neu ist die Ausrüstung: 57 Anhänger, Abrollbehälter und Rollcontainer. In den Wachendetails unter „Ausrüstung“ auf ein
+  passendes Fahrzeug verladen, bringen sie ihm zusätzliche Funktionen, Wasser oder Pumpenleistung
+- Die Feuerwache lässt sich um Rettungsdienst, Wasserrettung, Flughafen- und Werkfeuerwehr, Netzersatzanlagen, Großlüfter,
+  Drohnen, Verpflegung, Bahnrettung, Tierrettung, Waldbrand, Stellplätze für Abrollbehälter und Anhänger und einen Lagerraum
+  erweitern
+- Das Polizeirevier bekommt weitere Zellen, Diensthundestaffel, Kriminalpolizei, Dienstgruppenleitung, Motorradstaffel,
+  Autobahnpolizei und Gefangenenkraftwagen, der THW-Ortsverband zwei Technische Züge und seine Fachgruppen
+- Die Erweiterung Wasserrettung braucht wie die Wasserrettungswache ein Gewässer im Umkreis von 10 km
+- Viele Erweiterungen bringen eigene Plätze für ihre Fahrzeuge, die keinen allgemeinen Stellplatz belegen
+- Spezialisierungen: Eine Wache bekommt auf Wunsch nur noch Einsätze für Flughafen, Wasserrettung, Werk oder Autobahn. Das
+  lässt sich unter „Ausbau“ jederzeit umschalten
+- Neue Einsätze und Lehrgänge zu den neuen Erweiterungen. Die Einsätze entstehen nur an Wachen, die sie gebaut haben
+- Das Kaufmenü zeigt Kategorien und Fahrzeuge in der Reihenfolge der Tabelle. Es nennt zu gesperrten Fahrzeugen die nötige
+  Erweiterung und zeigt, als was ein Fahrzeug im Einsatz zählt
+- Großraumrettungswagen und Gefangenenkraftwagen nehmen mehrere Personen auf einmal mit
+- Schlauchwagen und ähnliche Fahrzeuge bringen mehr aus dem Löschwasser vor Ort heraus
+- Feste Gespanne aus Wechsellader und Abrollbehälter gibt es nicht mehr zu kaufen, vorhandene bleiben im Dienst. Dafür gibt es
+  das WLF mit frei wählbaren Abrollbehältern
+- Der bisherige GW-L2 heißt GW-L2-Wasser und kann dasselbe wie vorher. Der neue GW-L2 lädt Rollcontainer
+
+### Für Betreiber
+
+- Neuer Bereich „Ausrüstung“ unter „Inhalte“, dort lässt sich jede Eigenschaft ändern
+- Erweiterungen können Fahrzeuge freischalten, eigene Plätze und Lagerplätze bringen und eine Wache spezialisieren,
+  Einsatzvorlagen können eine Erweiterung verlangen
+- In der Spielerakte lässt sich Ausrüstung hinzufügen, verladen und entfernen
+- Die Reihenfolge im Kaufmenü steht je Fahrzeug unter „Fähigkeiten“ (`order`)
+- Selbst geänderte Fahrzeuge behalten beim Update ihre Kategorie und Funktionen. Ein neuer Import der Straßendaten ist nicht nötig
+
 ## 0.14.0
 
 56 neue Feuerwehrfahrzeuge, eine Kaufübersicht nach Kategorien, ein kleinerer Einsatzradius und Freiwillige

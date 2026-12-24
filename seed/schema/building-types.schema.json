@@ -107,6 +107,50 @@
             "perBuildings": {
               "type": "integer",
               "minimum": 0
+            },
+            "unlocks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "bays": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+$"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "count",
+                  "types"
+                ]
+              }
+            },
+            "storage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "countsAs": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "specialization": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
             }
           },
           "required": [

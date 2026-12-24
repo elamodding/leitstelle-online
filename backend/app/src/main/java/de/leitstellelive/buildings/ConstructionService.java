@@ -224,6 +224,9 @@ public class ConstructionService implements JobHandler {
             throw ApiException.conflict(extension.name() + ": Dafür braucht das Haus mindestens " + extension.minBeds()
                     + " Betten.");
         }
+        // Ohne Gewässer in der Nähe bekäme eine Feuerwache mit Wasserrettung keine Einsätze dafür.
+        catalog.buildingTypes().stream().filter(t -> t.key().equals(extension.countsAs()))
+                .forEach(t -> buildings.requireTerrain(t, extension.name(), building.position()));
         String reason = "Erweiterung: " + extension.name() + ", " + building.name();
         if (account == null) {
             payPremium(building, extension.premium(), reason);
@@ -323,9 +326,17 @@ public class ConstructionService implements JobHandler {
     private void finish(Building building, Construction construction) {
         db.sql("DELETE FROM constructions WHERE id = :id").param("id", construction.id()).update();
         switch (construction.kind()) {
-            case EXTENSION -> db.sql("UPDATE buildings SET extensions_json = extensions_json || to_jsonb(:key::text) "
-                            + "WHERE id = :id AND NOT jsonb_exists(extensions_json, :key)")
-                    .param("key", construction.key()).param("id", building.id()).update();
+            case EXTENSION -> {
+                db.sql("UPDATE buildings SET extensions_json = extensions_json || to_jsonb(:key::text) "
+                                + "WHERE id = :id AND NOT jsonb_exists(extensions_json, :key)")
+                        .param("key", construction.key()).param("id", building.id()).update();
+                if (catalog.buildingType(building.typeId()).extensions().stream()
+                        .anyMatch(e -> e.key().equals(construction.key()) && e.specialization() != null)) {
+                    // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.
+                    db.sql("UPDATE buildings SET specialization = coalesce(specialization, :key) WHERE id = :id")
+                            .param("key", construction.key()).param("id", building.id()).update();
+                }
+            }
             case LEVEL -> db.sql("UPDATE buildings SET level = level + 1 WHERE id = :id").param("id", building.id())
                     .update();
             case BUILDING -> {
@@ -354,7 +365,7 @@ public class ConstructionService implements JobHandler {
         return new Demolition(0, 0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
     }
 
-    /** Fahrzeuge zählen nur, wenn sie hier gekauft wurden und noch hier stehen. */
+    /** Fahrzeuge und Ausrüstung zählen nur, wenn sie hier gekauft wurden und noch hier stehen. */
     private long paid(Building building, Instant built) {
         return db.sql(building.allianceId() != null
                         ? "SELECT coalesce(-sum(amount), 0)::bigint FROM alliance_transactions WHERE building_id = :id"
@@ -362,7 +373,9 @@ public class ConstructionService implements JobHandler {
                         SELECT coalesce(-sum(t.amount), 0)::bigint FROM transactions t WHERE t.user_id = :user
                             AND (t.ref_type IN ('building', 'vehicle-order') AND t.ref_id = :id
                                 OR t.ref_type = 'vehicle' AND t.created_at >= :built AND t.ref_id IN (
-                                    SELECT v.id FROM vehicles v WHERE v.building_id = :id AND v.bought_in = :id))""")
+                                    SELECT v.id FROM vehicles v WHERE v.building_id = :id AND v.bought_in = :id)
+                                OR t.ref_type = 'equipment' AND t.created_at >= :built AND t.ref_id IN (
+                                    SELECT e.id FROM equipment e WHERE e.building_id = :id AND e.bought_in = :id))""")
                 .param("id", building.id()).param("user", building.userId()).param("built", Sql.ts(built))
                 .query(Long.class).single();
     }

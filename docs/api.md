@@ -240,6 +240,10 @@ Stufe n kostet und dauert n-mal so viel wie die erste und bringt einen Stellplat
 `bonus` ist der Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in `departments`. `premium` ist der
 Preis in Premiumwährung, mit der sich statt mit Credits bezahlen lässt (0: nur Credits). `perBuildings`: Die Erweiterung
 geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler oder Verbund (0: in jedem).
+`unlocks` nennt Fahrzeug- und Ausrüstungstypen, die es dort erst mit dieser Erweiterung gibt. `bays`
+(`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
+`countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
+Erweiterung) kann sich die Wache auf deren Einsätze beschränken.
 `volunteerOption`: Beim Bau lässt sich zwischen Freiwilliger und Berufsfeuerwehr wählen.
 
 Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz mit THW und SEG), `water`, `mountain`, `sea`.
@@ -256,6 +260,22 @@ Fahrzeugtyp (`vehicleTypes`):
 Luftfahrzeuge tragen in `capabilities` zusätzlich `"air": true` und `speedKmh` (Vorgabe 220). Ihre Route hat nur Start
 und Ziel. `callsign` (`seg`, `air`, `police-air`) wählt ein eigenes Muster für den Funkrufnamen.
 `starter: true` heißt: als erstes Fahrzeug beim Bau einer Wache wählbar.
+
+Weitere Angaben in `capabilities`: `category` und `order` (Überschrift und Platz in der Kaufübersicht), `water`, `foam`
+(Liter), `pump` (l/min), `waterBonus` (Prozent mehr aus dem Löschwasser aller Fahrzeuge vor Ort, zusammen höchstens 100),
+`load` (Ladefläche für Rollcontainer), `persons` (Patienten oder Gefangene gleichzeitig).
+
+Ausrüstungstyp (`equipmentTypes`):
+
+```json
+{ "id": 10, "key": "ab-ruest", "name": "Abrollbehälter Rüst", "shortName": "AB-Rüst", "kind": "CONTAINER", "cost": 19000,
+  "size": 0, "carriers": ["wlf"], "capabilities": { "roles": ["RW"], "category": "Abrollbehälter" }, "minCrew": 0,
+  "requiredTrainings": [], "allowedBuildings": ["feuerwache"], "active": true }
+```
+
+`kind`: `TRAILER`, `CONTAINER` oder `MODULE` (Rollcontainer). `carriers` sind die Fahrzeuge, bei Rollcontainern auch
+Abrollbehälter, die es mitnehmen. Verladen ergänzt es Funktionen und Werte seines Fahrzeugs, solange dessen Besatzung `minCrew`
+und `requiredTrainings` erfüllt.
 
 Fahrzeugfunktion (`vehicleRoles`):
 
@@ -298,6 +318,8 @@ Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceI
 - `staffingLockedUntil`: vorher ist kein [Wechsel](#put-apiv1buildingsidstaffing) möglich, fehlt ohne Sperre
 - `campaign`: laufende [Personalwerbung](#personalwerbung), `kind` `PAID` oder `PUBLIC`. `reason` und `ratedBy`
   (`AI`, `RULES`) nur bei `PUBLIC`
+- `equipment`: Ausrüstung der Wache `[{ "id", "typeId", "vehicleId" }]`, `vehicleId` nur bei verladener
+- `specialization`: Erweiterung, auf deren Einsätze sich die Wache beschränkt, fehlt sonst
 - `duty`: Auf der Wache ist gerade Dienst, das Ausrücken geht schneller. Wann der nächste ist, verrät die API nicht
 - `muster`: laufende Anfahrt der Freiwilligen, fehlt sonst. `readyAt` ist der Zeitpunkt des Ausrückens, `responders`
   sind höchstens acht Kräfte mit ihrer Route (Aufbau wie beim Fahrzeug)
@@ -306,7 +328,7 @@ Fahrzeug:
 
 ```json
 { "id": 11, "userId": 7, "buildingId": 3, "typeId": 2, "callsign": "Florian Bremen 1/44-1", "crew": 9,
-  "status": 3, "missionId": 21, "trainings": {}, "outOfService": false, "lat": 53.08, "lon": 8.80, "version": 4, "available": false,
+  "status": 3, "missionId": 21, "trainings": {}, "equipment": [], "outOfService": false, "lat": 53.08, "lon": 8.80, "version": 4, "available": false,
   "route": { "distance": 2400.0, "timeMs": 160000, "points": [[8.80, 53.08], [8.81, 53.09]],
              "times": [0, 160000],
              "junctions": [], "emergency": true },
@@ -337,7 +359,7 @@ Einsatz:
   "vehiclesEnroute": 1, "vehiclesOnSite": 0, "personnelOnSite": {},
   "requirements": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 0 } ],
   "withEnroute": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 1 } ],
-  "helpfulTypes": [ [ 1, 2, 3 ] ],
+  "helpfulTypes": [ [ 1, 2, 3 ] ], "helpfulEquipment": [ [] ],
   "persons": [ { "id": 8, "userId": 7, "missionId": 21, "kind": "PATIENT", "name": "Anna Becker",
                  "department": "Chirurgie", "needsDoctor": false, "needsTransport": true, "role": "RTW",
                  "state": "TREATING", "treatmentMs": 90000, "remainingMs": 90000,
@@ -370,6 +392,7 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
 - `workSpeed`: Tempo der laufenden Abarbeitung. Mit mehr Pumpenleistung als gefordert ist es größer als 1.
   `workRemainingMs` gilt für Tempo 1, `workEndsAt` berücksichtigt das Tempo.
+- `helpfulEquipment`: wie `helpfulTypes`, aber die IDs der Ausrüstungstypen
 - `helpfulTypes`: je Anforderung (gleiche Reihenfolge wie `requirements`) die IDs der Fahrzeugtypen, die etwas
   dazu beitragen.
 - `reports`: Einsatzverlauf, neueste zuerst, höchstens 30 Einträge. Ohne `author` stammt der Eintrag vom Spiel
@@ -488,14 +511,28 @@ Beginnt den Bau einer Erweiterung aus `extensions` des Gebäudetyps. Jede gibt e
 `premium: true` bezahlt mit Premiumwährung statt mit Credits. Das geht nur bei eigenen Gebäuden, bei Erweiterungen mit
 `premium` über 0 und eingeschalteter Funktion `premium`, sonst 409.
 
-| Gebäudetyp | `key` |
-|---|---|
-| `krankenhaus` | `intensivstation`, `gynaekologie`, `urologie`, `unfallchirurgie`, `neurologie`, `neurochirurgie`, `kardiologie`, `kardiochirurgie`, `paediatrie`, `bettenhaus`, `grosskrankenhaus` |
-| `polizeirevier` | `zellentrakt` |
-| `feuerwehrschule`, `rettungsschule`, `polizeischule` | `lehrsaal`, `lehrsaal-2` (je ein weiterer Lehrsaal) |
+Die Schlüssel stehen in `extensions` des Gebäudetyps. Braucht der Gebäudetyp aus `countsAs` ein Gelände, gilt das auch für die
+Erweiterung: Wasserrettung lässt sich nur mit einem Gewässer im Umkreis von 10 km bauen, sonst 400.
 
 Fremdes oder unbekanntes Gebäude: 404. Gibt es die Erweiterung dort nicht: 400. Schon gebaut, Anforderung
 fehlt, zwei Bauarbeiten laufen schon, zu wenige Gebäude dieses Typs oder das Geld reicht nicht: 409.
+
+### PUT /api/v1/buildings/{id}/specialization
+
+`{ "key": "spezialisierung-werkfeuerwehr" }` beschränkt die Wache auf die Einsätze dieser gebauten Erweiterung, `{}` hebt das auf.
+Antwort: Gebäude. Keine Spezialisierung oder nicht gebaut: 400.
+
+### Ausrüstung
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/buildings/{id}/equipment` | `{ "type": "ab-ruest" }` kauft Ausrüstung |
+| `PUT /api/v1/equipment/{id}/vehicle` | `{ "vehicleId": 11 }` verlädt sie, `{}` lädt sie ab |
+| `DELETE /api/v1/equipment/{id}` | mustert sie ohne Erstattung aus |
+
+Antwort ist immer das Gebäude. Anhänger und Abrollbehälter brauchen einen eigenen Platz aus einer Erweiterung, Rollcontainer
+Lagerplätze. Verladen geht nur, solange das Fahrzeug auf derselben Wache steht. Fehlt die Erweiterung, der Platz oder das Geld,
+passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbekannte Ausrüstung: 404.
 
 ### Ausbaustufen, Überspringen und Abriss
 
@@ -514,27 +551,8 @@ Bis `freeUntil` (`limits.refundHours`) ist der Abriss frei, alle Ausgaben für d
 Kauft ein Fahrzeug. Der Typ muss zum Gebäude passen (`allowedBuildings`). Antwort: Fahrzeug.
 `capabilities.category` ist die Überschrift, unter der ihn die Kaufübersicht zeigt.
 
-| Typ | Gebäude |
-|---|---|
-| alle Fahrzeuge der Feuerwehr (`org` = `fire`) | `feuerwache` |
-| `rtw`, `ktw`, `itw`, `kdow-orgl` | `rettungswache` |
-| `nef` | `rettungswache`, `notarztstandort` |
-| `fustw`, `diensthundewagen` | `polizeirevier` |
-| `grukw`, `befkw` | `bereitschaftspolizei` |
-
-Pflichtausbildungen (mindestens so viele Personen der Besatzung):
-
-| Typ | Ausbildung |
-|---|---|
-| `elw-2`, `wlf-einsatzleitung` | 2 × `elw2-fuehrung` |
-| `gw-gefahrgut`, `gw-mess`, `gw-strahlenschutz`, `gw-dekon-p`, `wlf-gefahrgut`, `wlf-dekon` | 2 × `gefahrgut` |
-| `gw-hoehenrettung` | 4 × `hoehenrettung` |
-| `gw-taucher` | 3 × `taucher` |
-| `nef` | 1 × `notarzt` |
-| `itw` | 1 × `intensivtransport`, 1 × `notfallsanitaeter` |
-| `kdow-orgl` | 1 × `orgl` |
-| `diensthundewagen` | 1 × `diensthund` |
-| `befkw` | 2 × `einsatzfuehrung` |
+Welche Typen wohin passen und welche Pflichtausbildungen sie haben, steht im Katalog (`allowedBuildings`,
+`requiredTrainings`). Nennt eine Erweiterung den Typ in `unlocks`, muss eine davon gebaut sein, sonst 409.
 
 Das neue Fahrzeug wird mit freien Kräften der Wache besetzt. Reichen sie nicht für Mindestbesatzung und
 Pflichtausbildungen, bleibt es unbesetzt in Status 6.
@@ -849,12 +867,13 @@ Mögliche Ziele: eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch 
 erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden, dann nach Fahrzeit.
 
 ```json
-{ "person": { },
+{ "person": { }, "persons": [ { } ],
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
                       "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ] }
 ```
 
-`person` ist aufgebaut wie in `persons` des Einsatzes. `credits` ist die Vergütung an diesem Ziel: bei passender
+`persons` sind alle im Fahrzeug, bei Großraumfahrzeugen mehrere, `person` ist die erste davon, beide aufgebaut wie in
+`persons` des Einsatzes. Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle. `credits` ist die Vergütung an diesem Ziel: bei passender
 Fachabteilung mit deren Aufschlag, bei fehlender nur der Anteil `economy.wrongDepartmentFactor`. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`
 (Verbundsgebäude) oder `MISSION` (Gebäude des Einsatzbesitzers). Die Vergütung erhält, wem das Fahrzeug
 gehört, abzüglich der [Verbundsabgabe](#verbundskasse). Ohne Straßenverbindung fehlen `seconds` und
@@ -1297,7 +1316,7 @@ Recht `BULK`.
 
 ### Inhalte
 
-Recht `CONTENT`. `{kind}`: `mission-templates`, `vehicle-types`, `building-types`, `trainings`.
+Recht `CONTENT`. `{kind}`: `mission-templates`, `vehicle-types`, `equipment-types`, `building-types`, `trainings`.
 
 | Aufruf | Wirkung |
 |---|---|

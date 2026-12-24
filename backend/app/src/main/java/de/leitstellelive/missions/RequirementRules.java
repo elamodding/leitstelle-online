@@ -38,8 +38,7 @@ public class RequirementRules {
 
     /** Je Anforderung die IDs der Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge). */
     public List<List<Long>> helpfulTypes(JsonNode requirements, List<Catalog.VehicleType> types) {
-        List<List<Long>> result = StreamSupport.stream(requirements.spliterator(), false)
-                .<List<Long>>map(r -> new ArrayList<>()).toList();
+        List<List<Long>> result = lists(requirements);
         for (Catalog.VehicleType type : types) {
             Map<String, Integer> trainings = type.requiredTrainings().stream()
                     .collect(Collectors.toMap(TrainingNeed::key, TrainingNeed::count));
@@ -48,6 +47,26 @@ public class RequirementRules {
                 trainings.put(Catalog.BREATHING_APPARATUS, type.maxCrew());
             }
             var alone = evaluate(requirements, List.of(new RequirementRule.Unit(type, type.maxCrew(), trainings)));
+            for (int i = 0; i < alone.size(); i++) {
+                if (alone.get(i).present() > 0) {
+                    result.get(i).add(type.id());
+                }
+            }
+        }
+        return result;
+    }
+
+    private static List<List<Long>> lists(JsonNode requirements) {
+        return StreamSupport.stream(requirements.spliterator(), false).<List<Long>>map(r -> new ArrayList<>()).toList();
+    }
+
+    /** Wie {@link #helpfulTypes}, für Ausrüstung. Ihr Fahrzeug zählt hier nicht mit. */
+    public List<List<Long>> helpfulEquipment(JsonNode requirements, List<Catalog.EquipmentType> types) {
+        List<List<Long>> result = lists(requirements);
+        for (Catalog.EquipmentType type : types) {
+            var carrier = new Catalog.VehicleType(0, "", "", "", "", 0, 0, "", type.capabilities(), 1, 0, List.of(), "",
+                    List.of(), true);
+            var alone = evaluate(requirements, List.of(new RequirementRule.Unit(carrier, 0, Map.of())));
             for (int i = 0; i < alone.size(); i++) {
                 if (alone.get(i).present() > 0) {
                     result.get(i).add(type.id());
@@ -148,6 +167,8 @@ public class RequirementRules {
     @Component
     static class CapabilityRule implements RequirementRule {
 
+        private static final long MAX_WATER_BONUS = 100;
+
         @Override
         public String type() {
             return "capability";
@@ -157,6 +178,11 @@ public class RequirementRules {
         public Status evaluate(JsonNode requirement, List<Unit> units) {
             String key = requirement.get("key").asText();
             long present = units.stream().mapToLong(u -> u.type().capabilities().path(key).asLong(0)).sum();
+            if (key.equals("water")) {
+                // Schlauchwagen sichern die Wasserversorgung: Aus demselben Löschwasser wird mehr.
+                long bonus = units.stream().mapToLong(u -> u.type().capabilities().path("waterBonus").asLong(0)).sum();
+                present += present * Math.min(MAX_WATER_BONUS, bonus) / 100;
+            }
             return new Status("Ausstattung", requirement.get("label").asText(), requirement.get("amount").asLong(),
                     present);
         }

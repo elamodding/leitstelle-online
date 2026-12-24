@@ -75,6 +75,14 @@ public class ContentService {
                 Field.json("allowedBuildings", "allowed_building_types_json", null),
                 Field.json("requiredTrainings", "required_trainings_json", null),
                 Field.json("capabilities", "capabilities_json", null), Field.of("icon", "icon", "text")),
+        EQUIPMENT_TYPES("equipment-types", "equipment_types", "equipment", "type_id",
+                Field.of("name", "name", "text"), Field.of("shortName", "short_name", "text"),
+                Field.of("kind", "kind", "text"), Field.of("cost", "cost", "bigint"),
+                new Field("size", "size", "int", "0"), Field.json("carriers", "carriers_json", null),
+                Field.json("allowedBuildings", "allowed_building_types_json", null),
+                new Field("minCrew", "min_crew", "int", "0"),
+                Field.json("requiredTrainings", "required_trainings_json", "[]"),
+                Field.json("capabilities", "capabilities_json", null)),
         BUILDING_TYPES("building-types", "building_types", "buildings", "type_id",
                 Field.of("name", "name", "text"), Field.of("org", "org", "text"),
                 Field.of("cost", "base_cost", "bigint"), Field.of("baseSlots", "base_slots", "int"),
@@ -396,13 +404,17 @@ public class ContentService {
         void run(Kind kind, String key, Doc old) {
             current = key;
             JsonNode data = all.get(kind).get(key).data;
-            if (old != null && kind != Kind.MISSION_TEMPLATES) {
+            if (old != null && kind == Kind.EQUIPMENT_TYPES) {
+                require(old.data.path("kind").equals(data.path("kind")),
+                        "Die Art der Ausrüstung lässt sich nachträglich nicht ändern.");
+            } else if (old != null && kind != Kind.MISSION_TEMPLATES) {
                 require(old.data.path("org").equals(data.path("org")),
                         "Die Organisation lässt sich nachträglich nicht ändern.");
             }
             switch (kind) {
                 case MISSION_TEMPLATES -> mission(key, data);
                 case VEHICLE_TYPES -> vehicle(data);
+                case EQUIPMENT_TYPES -> equipment(key, data);
                 case BUILDING_TYPES -> building(data);
                 case TRAININGS -> known(Kind.BUILDING_TYPES, data.path("school").asText(), "Das Gebäude");
             }
@@ -441,6 +453,9 @@ public class ContentService {
                     "Das Meldebild braucht einen Text zu den Verletzungen.");
             data.path("unlock").path("buildings").fieldNames()
                     .forEachRemaining(b -> known(Kind.BUILDING_TYPES, b, "Das Gebäude"));
+            data.path("unlock").path("extensions").forEach(e -> require(all.get(Kind.BUILDING_TYPES).values().stream()
+                            .flatMap(b -> stream(b.data.path("extensions"))).anyMatch(x -> x.path("key").equals(e)),
+                    "Die Erweiterung " + e.asText() + " gibt es in keinem Gebäude."));
             Set<String> departments = all.get(Kind.BUILDING_TYPES).values().stream().map(Doc::data)
                     .flatMap(b -> Stream.concat(stream(b.path("capacity").path("departments")),
                             stream(b.path("extensions")).flatMap(e -> stream(e.path("departments")))))
@@ -484,8 +499,11 @@ public class ContentService {
             data.path("allowedBuildings").forEach(b -> {
                 known(Kind.BUILDING_TYPES, b.asText(), "Das Gebäude");
                 Doc building = all.get(Kind.BUILDING_TYPES).get(b.asText());
-                require(building == null || building.data.path("org").equals(data.path("org")),
-                        "Das Gebäude " + b.asText() + " gehört zu einer anderen Organisation.");
+                require(building == null || building.data.path("org").equals(data.path("org"))
+                                || stream(building.data.path("extensions")).flatMap(e -> stream(e.path("unlocks")))
+                                .anyMatch(data.path("key")::equals),
+                        "Das Gebäude " + b.asText() + " gehört zu einer anderen Organisation. Dort geht das nur mit "
+                                + "einer Erweiterung, die das Fahrzeug freischaltet.");
             });
             int needed = 0;
             for (JsonNode need : data.path("requiredTrainings")) {
@@ -494,6 +512,28 @@ public class ContentService {
             }
             require(needed <= data.path("maxCrew").asInt(), "So viele Ausgebildete passen nicht in das Fahrzeug.");
             data.path("capabilities").path("roles").forEach(r -> role(r.asText()));
+        }
+
+        private void equipment(String key, JsonNode data) {
+            require(!all.get(Kind.VEHICLE_TYPES).containsKey(key), "Diesen Schlüssel hat schon ein Fahrzeug.");
+            boolean module = "MODULE".equals(data.path("kind").asText());
+            require(!module || data.path("size").asInt() > 0, "Ein Rollcontainer braucht eine Größe.");
+            data.path("carriers").forEach(c -> {
+                Doc container = all.get(Kind.EQUIPMENT_TYPES).get(c.asText());
+                require(all.get(Kind.VEHICLE_TYPES).containsKey(c.asText()) || module && container != null
+                                && "CONTAINER".equals(container.data.path("kind").asText()),
+                        "Das Trägerfahrzeug " + c.asText() + " gibt es nicht.");
+            });
+            data.path("allowedBuildings").forEach(b -> known(Kind.BUILDING_TYPES, b.asText(), "Das Gebäude"));
+            data.path("requiredTrainings")
+                    .forEach(n -> known(Kind.TRAININGS, n.path("key").asText(), "Den Lehrgang"));
+            data.path("capabilities").path("roles").forEach(r -> role(r.asText()));
+        }
+
+        private void placeable(JsonNode types) {
+            types.forEach(t -> require(all.get(Kind.VEHICLE_TYPES).containsKey(t.asText())
+                            || all.get(Kind.EQUIPMENT_TYPES).containsKey(t.asText()),
+                    "Das Fahrzeug oder die Ausrüstung " + t.asText() + " gibt es nicht."));
         }
 
         private void building(JsonNode data) {
@@ -515,6 +555,14 @@ public class ContentService {
                 extension.path("requires").forEach(r -> require(earlier.contains(r.asText()), "Die Erweiterung "
                         + extension.path("key").asText() + " setzt " + r.asText()
                         + " voraus, das muss weiter oben in der Liste stehen."));
+                placeable(extension.path("unlocks"));
+                extension.path("bays").forEach(b -> placeable(b.path("types")));
+                if (extension.has("countsAs")) {
+                    known(Kind.BUILDING_TYPES, extension.get("countsAs").asText(), "Das Gebäude");
+                }
+                require(!extension.has("specialization") || earlier.contains(extension.get("specialization").asText()),
+                        "Die Spezialisierung " + extension.path("key").asText()
+                                + " braucht ihre Erweiterung weiter oben in der Liste.");
                 earlier.add(extension.path("key").asText());
             }
         }

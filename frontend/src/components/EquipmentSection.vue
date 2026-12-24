@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useGame } from '@/game'
+import { api } from '@/lib/api'
+import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
+import { requiredText } from '@/lib/staff'
+import type { Building, BuildingType, Equipment, EquipmentType, Vehicle } from '@/lib/types'
+
+/** Anhänger, Abrollbehälter und Rollcontainer einer Wache, auf Wunsch nur die für ein Fahrzeug. */
+const props = defineProps<{ building: Building; type?: BuildingType; vehicle?: Vehicle }>()
+const game = useGame()
+const busy = ref(false)
+const scrapping = ref<number>()
+
+const typeOf = (item: Equipment) => game.equipmentType.get(item.typeId)
+const loadedOn = (vehicle: Vehicle, except?: Equipment) => props.building.equipment
+  .filter((e) => e.vehicleId === vehicle.id && e.id !== except?.id).map(typeOf).filter((t): t is EquipmentType => !!t)
+const home = (vehicle: Vehicle) => vehicle.status === 2 || vehicle.status === 6
+const problem = (item: Equipment, vehicle: Vehicle) => {
+  const type = typeOf(item)
+  const carrier = game.vehicleType.get(vehicle.typeId)
+  return type && carrier ? loadProblem(type, carrier, loadedOn(vehicle, item)) : 'passt nicht'
+}
+const stationed = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.building.id))
+const carrierOf = (item: Equipment) => stationed.value.find((v) => v.id === item.vehicleId)
+const idle = (item: Equipment) => !!carrierOf(item) && !usable(typeOf(item)!, carrierOf(item)!)
+/** Ein Fahrzeug unterwegs behält seine Ausrüstung. */
+const away = (item: Equipment) => !!carrierOf(item) && !home(carrierOf(item)!)
+const choices = (item: Equipment) => stationed.value.filter((v) => v.id === item.vehicleId || (home(v) && problem(item, v) !== 'passt nicht'))
+const items = computed(() => props.building.equipment.filter((item) => typeOf(item)
+  && (!props.vehicle || item.vehicleId === props.vehicle.id || (!item.vehicleId && !problem(item, props.vehicle))))
+  .sort((a, b) => (typeOf(a)?.capabilities.order ?? 0) - (typeOf(b)?.capabilities.order ?? 0) || a.id - b.id))
+const stored = computed(() => props.building.equipment.reduce((sum, e) => sum + (typeOf(e)?.size ?? 0), 0))
+const storage = computed(() => storageOf(props.building, props.type))
+const hint = (type: EquipmentType) => [
+  type.minCrew ? `ab ${type.minCrew} Kräften im Fahrzeug` : '', type.requiredTrainings.length ? `mit ${requiredText(type, game.trainings)}` : '',
+].filter(Boolean).join(', ')
+
+async function run(action: () => Promise<Building>) {
+  busy.value = true
+  const result = await game.attempt(action)
+  if (result) game.apply({ type: 'building.updated', at: '', data: result })
+  busy.value = false
+}
+const load = (item: Equipment, vehicle?: number) => run(() => api.loadEquipment(item.id, vehicle))
+async function scrap(item: Equipment) {
+  if (scrapping.value !== item.id) {
+    scrapping.value = item.id
+    return
+  }
+  scrapping.value = undefined
+  await run(() => api.scrapEquipment(item.id))
+}
+const select = (item: Equipment, event: Event) => load(item, Number((event.target as HTMLSelectElement).value) || undefined)
+</script>
+
+<template>
+  <section class="equipment">
+    <p v-if="!vehicle && (storage || stored)" class="muted">Lager: {{ stored }} von {{ storage }} Plätzen belegt</p>
+    <ul v-if="items.length">
+      <li v-for="item in items" :key="item.id">
+        <span class="name"><strong>{{ typeOf(item)!.shortName }}</strong>
+          <small class="muted">{{ KIND_NAMES[typeOf(item)!.kind] }}<template v-if="hint(typeOf(item)!)">, wirkt {{ hint(typeOf(item)!) }}</template></small>
+          <small v-if="idle(item)" class="warn">Wirkt gerade nicht, der Besatzung fehlen Kräfte oder Ausbildungen.</small></span>
+        <button v-if="vehicle" class="btn btn-small" :disabled="busy || !home(vehicle)" @click="load(item, item.vehicleId ? undefined : vehicle.id)">
+          {{ item.vehicleId ? 'Abladen' : 'Verladen' }}
+        </button>
+        <template v-else>
+          <span v-if="away(item)" class="muted">unterwegs mit {{ carrierOf(item)?.callsign }}</span>
+          <select v-else class="input" :value="item.vehicleId ?? ''" :disabled="busy" :aria-label="`${typeOf(item)!.shortName} verladen auf`" @change="select(item, $event)">
+            <option value="">steht auf der Wache</option>
+            <option v-for="v in choices(item)" :key="v.id" :value="v.id" :disabled="!!problem(item, v)">{{ v.callsign }} · {{ game.vehicleType.get(v.typeId)?.shortName }}{{ problem(item, v) ? ` (${problem(item, v)})` : '' }}</option>
+          </select>
+          <button class="btn btn-small" :disabled="busy || away(item)" :aria-label="`${typeOf(item)!.shortName} ausmustern`" @click="scrap(item)" @blur="scrapping = undefined">
+            {{ scrapping === item.id ? 'Ohne Erstattung ausmustern?' : 'Ausmustern' }}
+          </button>
+        </template>
+      </li>
+    </ul>
+    <p v-else class="empty">{{ vehicle ? 'Auf der Wache steht nichts, was dieses Fahrzeug mitnehmen kann.' : 'Noch keine Anhänger, Abrollbehälter oder Rollcontainer.' }}</p>
+  </section>
+</template>
+
+<style scoped>
+.equipment { display: grid; gap: 8px; padding: 0 10px 10px; }
+ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; }
+.name { flex: 1 1 200px; }
+.name small { display: block; }
+.warn { color: var(--fms-3); }
+.input { width: auto; min-width: 220px; max-width: 100%; }
+</style>

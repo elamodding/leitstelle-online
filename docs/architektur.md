@@ -488,6 +488,14 @@ Filter wirkt beim Speichern, Vorhandenes bleibt. Verwarnung, Stummschaltung und 
 `admin/ModerationService`; eine Sperre erhöht `session_version` und beendet so die Sitzungen. IP-Sperren prüft
 `users/IpBlocks` als Filter vor jeder Anfrage (Liste 5 Sekunden im Speicher), Teammitglieder ausgenommen.
 
+## Ausrüstung und Erweiterungen
+
+`vehicles/EquipmentService` kauft, verlädt und entfernt Ausrüstung (Tabelle `equipment`). `Catalog.equipped` liefert den
+Fahrzeugtyp samt der Funktionen und Werte seiner verladenen Ausrüstung, alle Anforderungsprüfungen rechnen damit.
+`buildings/Parking` verteilt Fahrzeuge und Ausrüstung auf eigene Plätze der Erweiterungen, der Rest braucht allgemeine
+Stellplätze; `frontend/src/lib/equipment.ts` rechnet genauso. `missions/StationProfile` sagt, für welche Einsätze eine Wache
+in Frage kommt (Gebäudetyp, `countsAs`, Erweiterungen, Spezialisierung).
+
 ## Funkrufnamen
 
 `vehicles/CallsignService` vergibt beim Fahrzeugkauf den Namen aus dem Muster der Organisation. Das Land kommt
@@ -628,6 +636,7 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 |---|---|
 | `vehicle-roles.json` | Rollen, die Anforderungen nennen, mit Einzahl und Mehrzahl |
 | `vehicle-types.json` | Fahrzeugtypen mit Rollen und Fähigkeiten in `capabilities`, Pflichtausbildungen in `requiredTrainings` |
+| `equipment-types.json` | Anhänger, Abrollbehälter und Rollcontainer mit Zugfahrzeugen (`carriers`) und Fähigkeiten |
 | `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`, auch Personal und Lehrsäle) und Erweiterungen (`extensions`) |
 | `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
 | `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`, `WATER`, `MOUNTAIN`, `COAST`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |

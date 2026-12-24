@@ -32,7 +32,8 @@ public class SnapshotService {
      * @param allianceRadio    leer, wenn der Verbundsfunk aus ist
      */
     public record Snapshot(Instant serverTime, UserService.Profile me, List<Catalog.BuildingType> buildingTypes,
-                    List<Catalog.VehicleType> vehicleTypes, List<Catalog.VehicleRole> vehicleRoles,
+                    List<Catalog.VehicleType> vehicleTypes, List<Catalog.EquipmentType> equipmentTypes,
+                    List<Catalog.VehicleRole> vehicleRoles,
                     List<Catalog.Training> trainings, List<AaoService.Preset> aao, List<BuildingService.Building> buildings,
                     List<VehicleRepository.Vehicle> vehicles, List<MissionView> missions,
                     List<RadioService.RadioMessage> radio, WorldService.World world, AllianceService.View alliance,
@@ -85,7 +86,7 @@ public class SnapshotService {
     private Snapshot build(long userId, List<ChatMessage> messages) {
         var profile = users.profile(userId);
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
-                catalog.roles(), catalog.trainings(), aao.ofUser(userId),
+                catalog.equipmentTypes(), catalog.roles(), catalog.trainings(), aao.ofUser(userId),
                 buildings.visibleTo(userId),
                 vehicles.ofUser(userId), missions.openVisibleTo(userId), radio.latest(userId), world.of(userId),
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),

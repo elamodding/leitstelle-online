@@ -53,13 +53,19 @@ class BuildingController {
     record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key, boolean premium) {
     }
 
+    /** @param key gebaute Spezialisierung, fehlt für alle Einsätze */
+    record SpecializationRequest(String key) {
+    }
+
+    private final BuildingService buildings;
     private final ConstructionService constructions;
     private final VehicleService vehicles;
     private final SalaryService salaries;
     private final TextFilter filter;
 
-    BuildingController(ConstructionService constructions, VehicleService vehicles, SalaryService salaries,
-                       TextFilter filter) {
+    BuildingController(BuildingService buildings, ConstructionService constructions, VehicleService vehicles,
+                       SalaryService salaries, TextFilter filter) {
+        this.buildings = buildings;
         this.constructions = constructions;
         this.vehicles = vehicles;
         this.salaries = salaries;
@@ -83,6 +89,12 @@ class BuildingController {
     BuildingService.Building extend(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                     @Valid @RequestBody ExtendRequest body) {
         return constructions.extend(user.id(), id, body.key, body.premium);
+    }
+
+    @PutMapping("/{id}/specialization")
+    BuildingService.Building specialize(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                        @RequestBody SpecializationRequest body) {
+        return buildings.specialize(user.id(), id, body.key);
     }
 
     @PostMapping("/{id}/level")

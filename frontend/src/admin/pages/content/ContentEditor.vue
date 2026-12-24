@@ -3,10 +3,11 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import MissionForm from '../../components/MissionForm.vue'
-import { keyProblem, KINDS, parseEntry, prepare, stable, titleOf, type BuildingData, type TrainingData, type VehicleData } from '../../content'
+import { keyProblem, KINDS, parseEntry, prepare, stable, titleOf, type BuildingData, type EquipmentData, type TrainingData, type VehicleData } from '../../content'
 import { useAdmin } from '../../store'
 import type { ContentData, ContentItem, ContentKind, MissionContent } from '../../types'
 import BuildingTypeForm from './BuildingTypeForm.vue'
+import EquipmentForm from './EquipmentForm.vue'
 import MissionPreview from './MissionPreview.vue'
 import MissionTest from './MissionTest.vue'
 import TrainingForm from './TrainingForm.vue'
@@ -141,6 +142,7 @@ onBeforeUnmount(() => {
       <p v-else class="muted">Schlüssel: {{ item.key }}</p>
       <MissionForm v-if="kind === 'mission-templates'" :key="revision" v-model="mission" />
       <VehicleForm v-else-if="kind === 'vehicle-types'" :key="`v${revision}`" :model-value="data as VehicleData" :locked="!!item" />
+      <EquipmentForm v-else-if="kind === 'equipment-types'" :key="`e${revision}`" :model-value="data as EquipmentData" :locked="!!item" />
       <BuildingTypeForm v-else-if="kind === 'building-types'" :key="`b${revision}`" :model-value="data as BuildingData" :locked="!!item" />
       <TrainingForm v-else :key="`t${revision}`" :model-value="data as TrainingData" :locked="!!item" />
     </template>

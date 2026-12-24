@@ -1,10 +1,10 @@
 import { formatClock } from './format'
-import type { Member, Training, Vehicle, VehicleType } from './types'
+import type { BuildingType, Member, Training, Vehicle, VehicleType } from './types'
 
 export const trainingName = (key: string, trainings: Training[]) => trainings.find((t) => t.key === key)?.name ?? key
 
-/** Pflichtausbildungen eines Fahrzeugtyps, z. B. „1 Notarzt“. */
-export const requiredText = (type: VehicleType, trainings: Training[]) =>
+/** Pflichtausbildungen eines Fahrzeugtyps oder einer Ausrüstung, z. B. „1 Notarzt“. */
+export const requiredText = (type: Pick<VehicleType, 'requiredTrainings'>, trainings: Training[]) =>
   type.requiredTrainings.map((n) => `${n.count} ${trainingName(n.key, trainings)}`).join(', ')
 
 /** Warum ein Fahrzeug mit dieser Besatzung nicht ausrücken kann. Leer, wenn es das kann. */
@@ -53,3 +53,8 @@ export function countTrainings(members: Member[]): Record<string, number> {
   for (const key of members.flatMap((m) => m.trainings)) result[key] = (result[key] ?? 0) + 1
   return result
 }
+
+/** Kann Personal dieser Wache den Lehrgang brauchen? Auch für Fahrzeuge anderer Organisationen, die dort stehen dürfen. */
+export const usefulAt = (training: Training, station: BuildingType | undefined, types: Pick<VehicleType, 'allowedBuildings' | 'requiredTrainings'>[]) =>
+  !!station && (station.org === training.org
+    || types.some((t) => t.allowedBuildings.includes(station.key) && t.requiredTrainings.some((n) => n.key === training.key)))

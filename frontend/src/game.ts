@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
+import { baysOf, equippedType, generalSlotsNeeded, storageOf } from './lib/equipment'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
 import { poseAt } from './lib/route'
@@ -12,6 +13,7 @@ import type {
   BuildingExtension, BuildingLevels,
   BuildingType,
   ChatMessage,
+  EquipmentType,
   Feature,
   LiveEvent,
   MajorTemplate,
@@ -77,6 +79,7 @@ export const useGame = defineStore('game', () => {
   const me = ref<Profile>()
   const buildingTypes = ref<BuildingType[]>([])
   const vehicleTypes = ref<VehicleType[]>([])
+  const equipmentTypes = ref<EquipmentType[]>([])
   const vehicleRoles = ref<VehicleRole[]>([])
   const trainings = ref<Training[]>([])
   const aao = ref<AaoPreset[]>([])
@@ -150,6 +153,22 @@ export const useGame = defineStore('game', () => {
     return stations ? limits.value.maxBase + limits.value.maxPerBuilding * stations : 0
   })
   const vehicleType = computed(() => new Map(vehicleTypes.value.map((t) => [t.id, t])))
+  const equipmentType = computed(() => new Map(equipmentTypes.value.map((t) => [t.id, t])))
+  /** Fahrzeugtyp samt den Funktionen seiner verladenen Ausrüstung. */
+  const typeOf = (vehicle: Vehicle) => equippedType(vehicleType.value.get(vehicle.typeId), vehicle, equipmentType.value)
+  /**
+   * Belegte allgemeine Stellplätze, auf Wunsch schon mit einem weiteren Fahrzeug oder Anhänger. Wer auf einem Platz aus
+   * einer Erweiterung steht, zählt nicht mit. Unendlich, wenn Ausrüstung keinen Platz findet.
+   */
+  function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string } = {}): number {
+    const own = [...vehicles.value.values()].filter((v) => v.buildingId === building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
+    const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && t.kind !== 'MODULE').map((t) => t!.key)
+    return generalSlotsNeeded(baysOf(building, buildingType.value.get(building.typeId)),
+      extra.vehicle ? [...own, extra.vehicle] : own, extra.equipment ? [...placed, extra.equipment] : placed)
+  }
+  /** Freie Lagerplätze für Rollcontainer. */
+  const freeStorage = (building: Building) => storageOf(building, buildingType.value.get(building.typeId))
+    - building.equipment.reduce((sum, e) => sum + (equipmentType.value.get(e.typeId)?.size ?? 0), 0)
   const buildingType = computed(() => new Map(buildingTypes.value.map((t) => [t.id, t])))
 
   /** Preis eines Gebäudes. Die ersten Wachen kann das Team kostenlos stellen, nicht aber für Verbünde. */
@@ -169,7 +188,8 @@ export const useGame = defineStore('game', () => {
   const levelPrice = (levels: BuildingLevels, level: number) => Math.round(levels.cost * level * limits.value.buildingFactor)
   /** Bauzeit in Sekunden. */
   const buildSeconds = (minutes: number) => Math.round(minutes * 60 * limits.value.buildTimeFactor)
-  const vehiclePrice = (type: VehicleType) => Math.round(type.cost * limits.value.vehicleFactor)
+  /** Preis eines Fahrzeugs oder einer Ausrüstung. */
+  const vehiclePrice = (type: { cost: number }) => Math.round(type.cost * limits.value.vehicleFactor)
 
   /** Fahrzeuge anderer Mitglieder, aber nur solange sie einem sichtbaren Einsatz zugeordnet sind. */
   const comradeVehicles = computed(() => {
@@ -300,6 +320,7 @@ export const useGame = defineStore('game', () => {
     me.value = s.me
     buildingTypes.value = s.buildingTypes
     vehicleTypes.value = s.vehicleTypes
+    equipmentTypes.value = s.equipmentTypes
     vehicleRoles.value = s.vehicleRoles
     trainings.value = s.trainings
     aao.value = s.aao
@@ -636,8 +657,8 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, connected, me, buildingTypes, vehicleTypes, buildings, vehicles, missions, radio, toasts, dialog,
-    placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, buildingType,
+    phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
+    placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,

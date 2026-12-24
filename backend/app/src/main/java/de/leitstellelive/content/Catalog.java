@@ -2,12 +2,19 @@ package de.leitstellelive.content;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.core.Json;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -19,6 +26,17 @@ public class Catalog {
     /** {@code capacity} ist die Grundausstattung, dazu kommen gekaufte Erweiterungen. */
     public record BuildingType(long id, String key, String name, String org, long cost, int baseSlots, String icon,
                                Capacity capacity, List<Extension> extensions, boolean active) {
+
+        /** Gibt es dieses Fahrzeug oder diese Ausrüstung hier mit den gebauten Erweiterungen? */
+        public boolean offers(String key, Collection<String> built) {
+            List<Extension> needed = unlocking(key);
+            return needed.isEmpty() || needed.stream().anyMatch(e -> built.contains(e.key()));
+        }
+
+        /** Erweiterungen, von denen es für dieses Fahrzeug oder diese Ausrüstung mindestens eine braucht. */
+        public List<Extension> unlocking(String key) {
+            return extensions.stream().filter(e -> e.unlocks().contains(key)).toList();
+        }
     }
 
     /**
@@ -83,13 +101,45 @@ public class Catalog {
      * @param bonus    Aufschlag in Prozent auf die Vergütung für Patienten ihrer Fachabteilungen
      * @param premium  Preis in Premiumwährung, mit der sie sich statt mit Credits bezahlen lässt, 0 = nur Credits
      * @param perBuildings nur in jedem so vielten fertigen Gebäude dieses Typs möglich, 0 = in jedem
+     * @param unlocks  Schlüssel der Fahrzeuge und Ausrüstung, die es in diesem Gebäude erst mit der Erweiterung gibt
+     * @param bays     zusätzliche Plätze nur für bestimmte Fahrzeuge und Ausrüstung
+     * @param storage  Lagerplätze für Rollcontainer
+     * @param countsAs Schlüssel eines Gebäudetyps: Für dessen Einsätze zählt dieses Gebäude mit
+     * @param specialization Schlüssel der Erweiterung, auf deren Einsätze sich die Wache damit beschränken kann
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
-                            int minBeds, int bonus, long premium, int perBuildings) {
+                            int minBeds, int bonus, long premium, int perBuildings, List<String> unlocks,
+                            List<Bay> bays, int storage, String countsAs, String specialization) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
+            unlocks = unlocks == null ? List.of() : unlocks;
+            bays = bays == null ? List.of() : bays;
+        }
+    }
+
+    /** {@code count} Plätze, auf denen nur diese Fahrzeuge und Ausrüstung stehen dürfen. */
+    public record Bay(int count, List<String> types) {
+    }
+
+    /** TRAILER = Anhänger, CONTAINER = Abrollbehälter, MODULE = Rollcontainer. */
+    public enum EquipmentKind { TRAILER, CONTAINER, MODULE }
+
+    /**
+     * Ausrüstung, die ein Fahrzeug mitnimmt. Solange sie verladen ist, ergänzt sie dessen Eigenschaften.
+     *
+     * @param size     Lagerplätze und Ladefläche, nur bei Rollcontainern
+     * @param carriers Schlüssel der Fahrzeuge, bei Rollcontainern auch der Abrollbehälter, die sie mitnehmen
+     * @param minCrew  so viele Leute braucht das Fahrzeug, um sie einzusetzen
+     * @param requiredTrainings ohne diese Ausbildungen in der Besatzung bleibt sie wirkungslos
+     */
+    public record EquipmentType(long id, String key, String name, String shortName, EquipmentKind kind, long cost,
+                                int size, List<String> carriers, JsonNode capabilities, int minCrew,
+                                List<TrainingNeed> requiredTrainings, List<String> allowedBuildings, boolean active) {
+        boolean usableBy(int crew, Map<String, Integer> trainings) {
+            return crew >= minCrew && requiredTrainings.stream()
+                    .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
         }
     }
 
@@ -155,14 +205,29 @@ public class Catalog {
             return capabilities.path("starter").asBoolean();
         }
 
+        /** So viele Patienten oder Gefangene versorgt es gleichzeitig, wenn es die nötige Funktion hat. */
+        public int persons() {
+            return Math.max(1, capabilities.path("persons").asInt(1));
+        }
+
+        /** Ladefläche für Rollcontainer. */
+        public int load() {
+            return capabilities.path("load").asInt();
+        }
+
+        private VehicleType with(JsonNode changed) {
+            return new VehicleType(id, key, name, shortName, org, minCrew, maxCrew, radioCode, changed, speedFactor,
+                    cost, allowedBuildings, icon, requiredTrainings, active);
+        }
+
         public boolean hasRole(String role) {
             return StreamSupport.stream(capabilities.path("roles").spliterator(), false)
                     .anyMatch(r -> r.asText().equals(role));
         }
 
-        /** Grundfahrzeug seiner Organisation, mit dem sich allein schon Einsätze abschließen lassen. */
+        /** Grundfahrzeug seiner Organisation: Damit lassen sich allein und ohne Lehrgang schon Einsätze abschließen. */
         public boolean isBasic() {
-            return BASIC_ROLES.containsKey(org) && hasRole(BASIC_ROLES.get(org));
+            return requiredTrainings.isEmpty() && BASIC_ROLES.containsKey(org) && hasRole(BASIC_ROLES.get(org));
         }
     }
 
@@ -172,6 +237,8 @@ public class Catalog {
     /** Funktion des Grundfahrzeugs je Organisation, mit der ein Spieler anfangen kann. Die übrigen kommen später dazu. */
     public static final Map<String, String> BASIC_ROLES = Map.of("fire", "LF", "ems", "RTW", "police", "FUSTW");
     private static final double DEFAULT_AIR_SPEED = 220;
+    /** Zahlen, die nichts über die Leistung aussagen und sich deshalb nicht addieren. */
+    private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons");
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
@@ -204,7 +271,7 @@ public class Catalog {
     private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
                         Map<String, VehicleRole> roles, List<MissionTemplate> missions,
                         List<MissionTemplate> majors, List<MissionTemplate> seasonal,
-                        Map<Long, Training> trainings) {
+                        Map<Long, Training> trainings, Map<Long, EquipmentType> equipment) {
     }
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
@@ -245,12 +312,20 @@ public class Catalog {
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"),
                 rs.getString("description"), rs.getBoolean("active"))).list();
+        var equipment = db.sql("SELECT * FROM equipment_types ORDER BY id").query((rs, i) -> new EquipmentType(
+                rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
+                EquipmentKind.valueOf(rs.getString("kind")), rs.getLong("cost"), rs.getInt("size"),
+                json.read(rs.getString("carriers_json"), STRINGS),
+                json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getInt("min_crew"),
+                json.read(rs.getString("required_trainings_json"), NEEDS),
+                json.read(rs.getString("allowed_building_types_json"), STRINGS), rs.getBoolean("active"))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
         var missions = templates("season IS NULL AND NOT major");
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
                 byKey(roles, VehicleRole::key), missions, templates("season IS NULL AND major"),
-                templates("season IS NOT NULL AND NOT major"), byKey(trainings, Training::id));
+                templates("season IS NOT NULL AND NOT major"), byKey(trainings, Training::id),
+                byKey(equipment, EquipmentType::id));
     }
 
     private List<MissionTemplate> templates(String condition) {
@@ -291,7 +366,7 @@ public class Catalog {
 
     private static <K, T> Map<K, T> byKey(List<T> list, Function<T, K> key) {
         return list.stream().collect(Collectors.toMap(key, Function.identity(), (a, b) -> a,
-                java.util.LinkedHashMap::new));
+                LinkedHashMap::new));
     }
 
     private Data data() {
@@ -351,6 +426,64 @@ public class Catalog {
 
     public VehicleType vehicleType(long id) {
         return data().vehicles.get(id);
+    }
+
+    public List<EquipmentType> equipmentTypes() {
+        return List.copyOf(data().equipment.values());
+    }
+
+    public EquipmentType equipmentType(long id) {
+        return data().equipment.get(id);
+    }
+
+    /**
+     * Fahrzeugtyp samt der Ausrüstung, die dieses Fahrzeug dabei hat und die seine Besatzung bedienen kann: Funktionen
+     * kommen dazu, Wasser und Pumpenleistung werden zusammengezählt.
+     */
+    public VehicleType equipped(long typeId, List<Long> equipment, int crew, Map<String, Integer> trainings) {
+        VehicleType type = vehicleType(typeId);
+        List<EquipmentType> usable = equipment.stream().map(this::equipmentType)
+                .filter(e -> e.usableBy(crew, trainings)).toList();
+        return usable.isEmpty() ? type : merge(type, usable);
+    }
+
+    private static VehicleType merge(VehicleType type, List<EquipmentType> equipment) {
+        ObjectNode result = type.capabilities().deepCopy();
+        Set<String> roles = new LinkedHashSet<>();
+        result.path("roles").forEach(r -> roles.add(r.asText()));
+        for (EquipmentType e : equipment) {
+            e.capabilities().fields().forEachRemaining(f -> {
+                if (f.getKey().equals("roles")) {
+                    f.getValue().forEach(r -> roles.add(r.asText()));
+                } else if (f.getValue().isNumber() && !DESCRIPTIVE.contains(f.getKey())) {
+                    result.put(f.getKey(), result.path(f.getKey()).asLong() + f.getValue().asLong());
+                }
+            });
+        }
+        ArrayNode all = result.putArray("roles");
+        roles.forEach(all::add);
+        return type.with(result);
+    }
+
+    /** Pflichtausbildungen eines Fahrzeugs samt denen für die verladene Ausrüstung, je Lehrgang die höchste Zahl. */
+    public List<TrainingNeed> trainingNeeds(long typeId, List<Long> equipment) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        Stream.concat(vehicleType(typeId).requiredTrainings().stream(),
+                        equipment.stream().flatMap(id -> equipmentType(id).requiredTrainings().stream()))
+                .forEach(n -> result.merge(n.key(), n.count(), Math::max));
+        return result.entrySet().stream().map(e -> new TrainingNeed(e.getKey(), e.getValue())).toList();
+    }
+
+    /**
+     * Kann Personal dieses Gebäudes den Lehrgang brauchen? Neben denen der eigenen Organisation sind das die für
+     * Fahrzeuge, die dort stehen dürfen, etwa ein NEF auf einer Feuerwache.
+     */
+    public boolean isUseful(Training training, BuildingType building) {
+        return training.org().equals(building.org())
+                || data().vehicles.values().stream().filter(v -> v.allowedBuildings().contains(building.key()))
+                .anyMatch(v -> v.requiredTrainings().stream().anyMatch(n -> n.key().equals(training.key())))
+                || data().equipment.values().stream().filter(e -> e.allowedBuildings().contains(building.key()))
+                .anyMatch(e -> e.requiredTrainings().stream().anyMatch(n -> n.key().equals(training.key())));
     }
 
     public VehicleRole role(String key) {

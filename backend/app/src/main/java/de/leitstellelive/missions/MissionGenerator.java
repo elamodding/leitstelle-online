@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.DayNight;
@@ -21,7 +22,9 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -165,11 +168,11 @@ public class MissionGenerator implements JobHandler {
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
      */
     private void generate(long userId, List<Building> all, List<Building> own) {
-        Map<String, Integer> counts = counts(all);
+        List<StationProfile> usable = profiles(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
                 .map(e -> own.stream().filter(b -> e.covers(b.position())).toList()).orElse(own);
-        Pick pick = pick(userId, counts, around, around.size() < own.size());
+        Pick pick = pick(userId, usable, around, around.size() < own.size());
         if (pick == null) {
             return;
         }
@@ -217,23 +220,20 @@ public class MissionGenerator implements JobHandler {
 
     /** Vorlagen, die der Spieler ohne Events bekommen kann. */
     public List<MissionTemplate> possible(long userId) {
-        Map<String, Integer> counts = counts(buildings.usableBy(userId));
+        List<StationProfile> usable = profiles(buildings.usableBy(userId));
         Fleet fleet = fleet(userId);
-        return catalog.missionTemplates().stream().filter(t -> isPossible(t, counts, fleet)).toList();
+        return catalog.missionTemplates().stream().filter(t -> isPossible(t, usable, fleet)).toList();
     }
 
     /** Es entsteht nur, was der eigene Fuhrpark zusammen schafft. Zum Beispiel genug Wasser, auf alle Fahrzeuge verteilt. */
-    private boolean isPossible(MissionTemplate template, Map<String, Integer> counts, Fleet fleet) {
-        return isUnlocked(template.unlock(), counts, fleet.perOrg.getOrDefault(template.org(), 0))
+    private boolean isPossible(MissionTemplate template, List<StationProfile> usable, Fleet fleet) {
+        return StationProfile.isUnlocked(template.unlock(), usable, fleet.perOrg.getOrDefault(template.org(), 0))
                 && care.canHandle(fleet.ability, template)
                 && rules.covers(json.read(template.requirementsJson(), JsonNode.class), fleet.units);
     }
 
-    /** Zahl der Gebäude je Typ. */
-    private Map<String, Integer> counts(List<Building> list) {
-        Map<String, Integer> counts = new HashMap<>();
-        list.forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
-        return counts;
+    private List<StationProfile> profiles(List<Building> list) {
+        return list.stream().map(b -> StationProfile.of(b, catalog)).toList();
     }
 
     private Fleet fleet(long userId) {
@@ -247,36 +247,48 @@ public class MissionGenerator implements JobHandler {
         return list.stream().map(Building::position).toList();
     }
 
-    /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle. */
-    public List<Building> fitting(MissionTemplate template, List<Building> stations) {
-        List<Building> near = stations.stream().filter(b -> template.unlock().path("buildings")
-                .has(catalog.buildingType(b.typeId()).key())).toList();
-        // Einsätze am Ufer oder im Gebirge entstehen bei der Wache, die dort liegen muss, nicht bei der Rettungswache.
-        List<Building> special = near.stream().filter(b -> {
-            String terrain = catalog.buildingType(b.typeId()).capacity().terrain();
-            return terrain != null && template.locationTypes().contains(terrain);
-        }).toList();
-        if (!special.isEmpty()) {
-            return special;
-        }
-        return near.isEmpty() ? stations : near;
+    /** Wache mit dem, wofür sie bei der Auswahl zählt. */
+    private record Station(Building building, StationProfile profile) {
     }
 
-    private boolean fits(MissionTemplate template, List<Building> stations) {
-        return template.unlock().path("buildings").isEmpty() || stations.stream().anyMatch(b -> template.unlock()
-                .path("buildings").has(catalog.buildingType(b.typeId()).key()));
+    private List<Station> stations(List<Building> list) {
+        return list.stream().map(b -> new Station(b, StationProfile.generating(b, catalog))).toList();
+    }
+
+    /** Wachen, bei denen Einsätze dieser Vorlage entstehen. Leer, wenn sich alle auf andere spezialisiert haben. */
+    public List<Building> fitting(MissionTemplate template, List<Building> list) {
+        return near(template, stations(list));
+    }
+
+    /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle ohne Spezialisierung. */
+    private List<Building> near(MissionTemplate template, List<Station> stations) {
+        List<Station> near = stations.stream().filter(s -> s.profile.suits(template.unlock())).toList();
+        // Einsätze am Ufer oder im Gebirge entstehen bei der Wache, die dort liegen muss, nicht bei der Rettungswache.
+        Set<String> special = catalog.buildingTypes().stream().filter(t -> t.capacity().terrain() != null
+                        && template.locationTypes().contains(t.capacity().terrain())).map(BuildingType::key)
+                .collect(Collectors.toSet());
+        List<Station> preferred = near.stream().filter(s -> s.profile.types().stream().anyMatch(special::contains)).toList();
+        List<Station> result = !preferred.isEmpty() ? preferred : !near.isEmpty() ? near
+                : stations.stream().filter(s -> s.building.specialization() == null).toList();
+        return result.stream().map(Station::building).toList();
+    }
+
+    private static boolean fits(MissionTemplate template, List<Station> stations) {
+        return template.unlock().path("buildings").isEmpty() && template.unlock().path("extensions").isEmpty()
+                || stations.stream().anyMatch(s -> s.profile.suits(template.unlock()));
     }
 
     /**
-     * @param stations Wachen, bei denen der Einsatz entstehen darf
+     * @param usable   alle nutzbaren Gebäude, sie schalten Vorlagen frei
+     * @param around   Wachen, bei denen der Einsatz entstehen darf
      * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
      */
-    private Pick pick(long userId, Map<String, Integer> buildingCounts, List<Building> stations,
-                      boolean strict) {
+    private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict) {
+        List<Station> stations = stations(around);
         Fleet fleet = fleet(userId);
         Map<String, Integer> boost = new HashMap<>();
         Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream()).forEach(t -> {
-            int factor = gameEvents.templateFactor(t.key(), positions(fitting(t, stations)));
+            int factor = gameEvents.templateFactor(t.key(), positions(near(t, stations)));
             if (factor > 0) {
                 boost.put(t.key(), factor);
             }
@@ -284,7 +296,8 @@ public class MissionGenerator implements JobHandler {
         // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
         List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
                         catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> isPossible(t, buildingCounts, fleet) && (!strict || fits(t, stations))).toList();
+                .filter(t -> isPossible(t, usable, fleet) && !near(t, stations).isEmpty()
+                        && (!strict || fits(t, stations))).toList();
         int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
         if (total <= 0) {
             return null;
@@ -297,20 +310,5 @@ public class MissionGenerator implements JobHandler {
             }
         }
         return null;
-    }
-
-    /** @param vehicleCount eigene Fahrzeuge der Organisation, zu der die Vorlage gehört */
-    static boolean isUnlocked(JsonNode unlock, Map<String, Integer> buildingCounts, int vehicleCount) {
-        if (vehicleCount < unlock.path("vehicles").asInt(0)) {
-            return false;
-        }
-        var required = unlock.path("buildings").fields();
-        while (required.hasNext()) {
-            var entry = required.next();
-            if (buildingCounts.getOrDefault(entry.getKey(), 0) < entry.getValue().asInt()) {
-                return false;
-            }
-        }
-        return true;
     }
 }

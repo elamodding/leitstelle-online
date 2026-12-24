@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -208,7 +209,7 @@ public class MissionControl {
         return vehicle.status() == 7 || vehicle.status() == 8;
     }
 
-    /** @param passenger Person, die das Fahrzeug gerade transportiert hat, sonst {@code null} */
+    /** @param passenger eine der Personen, die das Fahrzeug gerade transportiert hat, sonst {@code null} */
     private record Detached(Vehicle vehicle, Person passenger) {
     }
 
@@ -230,7 +231,8 @@ public class MissionControl {
         if (vehicle.missionId() != null) {
             missions.setVehicleState(vehicle.missionId(), vehicleId, "RELEASED");
         }
-        passenger.ifPresent(p -> {
+        Stream.of(PersonRepository.State.TRANSPORT, PersonRepository.State.HANDOVER)
+                .flatMap(state -> persons.allOfVehicle(vehicleId, state).stream()).forEach(p -> {
             persons.leaveVehicle(p.id(), PersonRepository.State.DONE);
             buildings.find(p.buildingId()).ifPresent(buildings::changed);
         });

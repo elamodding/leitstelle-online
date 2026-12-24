@@ -1,0 +1,245 @@
+package de.leitstellelive.vehicles;
+
+import java.util.stream.Stream;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService.Equipment;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Catalog.BuildingType;
+import de.leitstellelive.content.Catalog.EquipmentKind;
+import de.leitstellelive.content.Catalog.EquipmentType;
+import de.leitstellelive.content.Catalog.Extension;
+import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.VehicleChanged;
+import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.economy.Prices;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Anhänger, Abrollbehälter und Rollcontainer. Sie gehören zu einer Wache und lassen sich dort auf passende Fahrzeuge
+ * verladen. Ihr Platz bleibt für sie reserviert, auch solange sie unterwegs sind.
+ */
+@Service
+public class EquipmentService {
+
+    private final JdbcClient db;
+    private final VehicleRepository vehicles;
+    private final BuildingService buildings;
+    private final Catalog catalog;
+    private final EconomyService economy;
+    private final Prices prices;
+    private final ApplicationEventPublisher events;
+
+    EquipmentService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
+                     EconomyService economy, Prices prices, ApplicationEventPublisher events) {
+        this.db = db;
+        this.vehicles = vehicles;
+        this.buildings = buildings;
+        this.catalog = catalog;
+        this.economy = economy;
+        this.prices = prices;
+        this.events = events;
+    }
+
+    @Transactional
+    public Building buy(long userId, long buildingId, String key) {
+        EquipmentType type = type(key);
+        if (!type.active()) {
+            throw ApiException.conflict("Diese Ausrüstung wird nicht mehr angeboten.");
+        }
+        long id = add(userId, buildingId, type);
+        economy.book(userId, -prices.vehicle(type.cost()), "Ausrüstung: " + type.shortName(), "equipment", id);
+        buildings.requireFirstVehicleAffordable(userId);
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    /** Stellt Ausrüstung ohne Bezahlung in die Wache (Admin-Bereich). */
+    @Transactional
+    public Building grant(long userId, long buildingId, String key) {
+        add(userId, buildingId, type(key));
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    private EquipmentType type(String key) {
+        return catalog.equipmentTypes().stream().filter(t -> t.key().equals(key)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Unbekannte Ausrüstung."));
+    }
+
+    private long add(long userId, long buildingId, EquipmentType type) {
+        Building building = lockOwn(userId, buildingId);
+        requireOffered(building, type.key(), type.allowedBuildings(), type.shortName());
+        long id = db.sql("INSERT INTO equipment (user_id, building_id, bought_in, type_id) "
+                        + "VALUES (:user, :building, :building, :type) RETURNING id")
+                .param("user", userId).param("building", buildingId).param("type", type.id())
+                .query(Long.class).single();
+        requireRoom(buildings.find(buildingId).orElseThrow());
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+        return id;
+    }
+
+    private Building lockOwn(long userId, long buildingId) {
+        return buildings.lock(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+    }
+
+    /** Passt dieses Fahrzeug oder diese Ausrüstung hierher, und ist eine der nötigen Erweiterungen gebaut? */
+    void requireOffered(Building building, String key, List<String> allowed, String name) {
+        BuildingType station = catalog.buildingType(building.typeId());
+        if (!allowed.contains(station.key())) {
+            throw ApiException.badRequest(name + " passt nicht zu diesem Gebäude.");
+        }
+        if (!station.offers(key, building.extensions())) {
+            throw ApiException.conflict(name + ": Dafür brauchst du hier zuerst die Erweiterung "
+                    + station.unlocking(key).stream().map(Extension::name).collect(Collectors.joining(" oder "))
+                    + ".");
+        }
+    }
+
+    /** Aufruf nach dem Einfügen, das Gebäude muss gesperrt sein. */
+    void requireRoom(Building building) {
+        if (!buildings.hasStorage(building)) {
+            throw ApiException.conflict("Im Lager dieser Wache ist nicht genug Platz.");
+        }
+        if (!buildings.hasRoom(building)) {
+            throw ApiException.conflict(building.equipment().isEmpty() ? "Alle Stellplätze dieser Wache sind belegt."
+                    : "Dafür ist auf dieser Wache kein passender Stellplatz mehr frei.");
+        }
+    }
+
+    /**
+     * Verlädt Ausrüstung auf ein Fahrzeug derselben Wache oder lädt sie ab. Beides geht nur auf der Wache.
+     *
+     * @param vehicleId {@code null} zum Abladen
+     */
+    @Transactional
+    public Building load(long userId, long equipmentId, Long vehicleId) {
+        Building building = lockHome(userId, equipmentId);
+        Equipment item = item(building, equipmentId);
+        if (Objects.equals(item.vehicleId(), vehicleId)) {
+            return building;
+        }
+        // Der Alarm sperrt aufsteigend, in anderer Reihenfolge könnten sich beide gegenseitig blockieren.
+        Stream.of(item.vehicleId(), vehicleId).filter(Objects::nonNull).sorted()
+                .forEach(id -> lockAtStation(id, building));
+        if (item.vehicleId() != null) {
+            unload(building, item, lockAtStation(item.vehicleId(), building));
+        }
+        if (vehicleId != null) {
+            Vehicle vehicle = lockAtStation(vehicleId, building);
+            requireFits(buildings.find(building.id()).orElseThrow(), catalog.equipmentType(item.typeId()), vehicle);
+            setVehicle(equipmentId, vehicleId);
+            events.publishEvent(new VehicleChanged(userId, vehicleId));
+        }
+        events.publishEvent(new BuildingChanged(userId, building.id()));
+        return buildings.find(building.id()).orElseThrow();
+    }
+
+    private Building lockHome(long userId, long equipmentId) {
+        long home = db.sql("SELECT building_id FROM equipment WHERE id = :id AND user_id = :user")
+                .param("id", equipmentId).param("user", userId).query(Long.class).optional()
+                .orElseThrow(EquipmentService::notFound);
+        return lockOwn(userId, home);
+    }
+
+    private static Equipment item(Building building, long id) {
+        return building.equipment().stream().filter(e -> e.id() == id).findFirst()
+                .orElseThrow(EquipmentService::notFound);
+    }
+
+    public static ApiException notFound() {
+        return ApiException.notFound("Ausrüstung nicht gefunden.");
+    }
+
+    private Vehicle lockAtStation(long vehicleId, Building building) {
+        Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.buildingId() == building.id())
+                .orElseThrow(() -> ApiException.notFound("Dieses Fahrzeug steht nicht auf dieser Wache."));
+        if (!vehicle.atStation()) {
+            throw ApiException.conflict("Auf- und abladen geht nur auf der Wache.");
+        }
+        return vehicle;
+    }
+
+    private void unload(Building building, Equipment item, Vehicle vehicle) {
+        setVehicle(item.id(), null);
+        if (catalog.equipmentType(item.typeId()).kind() == EquipmentKind.CONTAINER) {
+            // Rollcontainer auf dem Abrollbehälter stehen danach wieder im Lager.
+            List<Equipment> rest = building.equipment().stream()
+                    .filter(e -> e.id() != item.id() && Objects.equals(e.vehicleId(), vehicle.id())).toList();
+            if (freeLoad(vehicle, rest) < 0) {
+                rest.stream().filter(e -> catalog.equipmentType(e.typeId()).kind() == EquipmentKind.MODULE)
+                        .forEach(e -> setVehicle(e.id(), null));
+            }
+        }
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+    }
+
+    private void setVehicle(long equipmentId, Long vehicleId) {
+        db.sql("UPDATE equipment SET vehicle_id = :vehicle WHERE id = :id")
+                .param("vehicle", vehicleId, java.sql.Types.BIGINT).param("id", equipmentId).update();
+    }
+
+    private void requireFits(Building building, EquipmentType type, Vehicle vehicle) {
+        VehicleType carrier = catalog.vehicleType(vehicle.typeId());
+        List<Equipment> loaded = building.equipment().stream()
+                .filter(e -> Objects.equals(e.vehicleId(), vehicle.id())).toList();
+        Set<String> keys = loaded.stream().map(e -> catalog.equipmentType(e.typeId()).key())
+                .collect(Collectors.toSet());
+        keys.add(carrier.key());
+        if (type.carriers().stream().noneMatch(keys::contains)) {
+            throw ApiException.conflict(type.shortName() + " passt nicht zu " + carrier.shortName() + ".");
+        }
+        if (type.kind() == EquipmentKind.MODULE) {
+            if (freeLoad(vehicle, loaded) < type.size()) {
+                throw ApiException.conflict("Auf der Ladefläche ist nicht genug Platz für " + type.shortName() + ".");
+            }
+        } else if (loaded.stream().anyMatch(e -> catalog.equipmentType(e.typeId()).kind() == type.kind())) {
+            throw ApiException.conflict(type.kind() == EquipmentKind.TRAILER
+                    ? "Dieses Fahrzeug zieht schon einen Anhänger." : "Dieses Fahrzeug trägt schon einen Abrollbehälter.");
+        }
+    }
+
+    /** Freie Ladefläche für Rollcontainer, negativ wenn zu viel verladen ist. */
+    private int freeLoad(Vehicle vehicle, List<Equipment> loaded) {
+        int free = catalog.vehicleType(vehicle.typeId()).load();
+        for (Equipment e : loaded) {
+            EquipmentType type = catalog.equipmentType(e.typeId());
+            free += type.kind() == EquipmentKind.MODULE ? -type.size() : type.capabilities().path("load").asInt();
+        }
+        return free;
+    }
+
+    /** Mustert Ausrüstung ohne Erstattung aus, damit ihr Platz wieder frei wird. */
+    @Transactional
+    public Building remove(long userId, long equipmentId) {
+        Building building = lockHome(userId, equipmentId);
+        Equipment item = item(building, equipmentId);
+        if (item.vehicleId() != null) {
+            unload(building, item, lockAtStation(item.vehicleId(), building));
+        }
+        db.sql("DELETE FROM equipment WHERE id = :id").param("id", equipmentId).update();
+        events.publishEvent(new BuildingChanged(userId, building.id()));
+        return buildings.find(building.id()).orElseThrow();
+    }
+
+    /** Verladene Ausrüstung zieht mit ihrem Fahrzeug um. Beide Gebäude und das Fahrzeug müssen gesperrt sein. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void moveWith(Vehicle vehicle, Building target) {
+        for (long typeId : vehicle.equipment()) {
+            EquipmentType type = catalog.equipmentType(typeId);
+            requireOffered(target, type.key(), type.allowedBuildings(), type.shortName());
+        }
+        db.sql("UPDATE equipment SET building_id = :target WHERE vehicle_id = :vehicle")
+                .param("target", target.id()).param("vehicle", vehicle.id()).update();
+    }
+}

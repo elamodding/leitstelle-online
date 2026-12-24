@@ -14,6 +14,7 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.vehicles.EquipmentService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -74,6 +75,10 @@ public class AssetController {
                            String callsign) {
     }
 
+    /** @param vehicleId fehlt zum Abladen */
+    record LoadRequest(Long vehicleId) {
+    }
+
     record StationRequest(@NotNull(message = "Die Wache fehlt.") Long buildingId) {
     }
 
@@ -91,6 +96,7 @@ public class AssetController {
     private final BuildingService buildings;
     private final VehicleService vehicleService;
     private final VehicleRepository vehicles;
+    private final EquipmentService equipment;
     private final PersonnelService personnel;
     private final CourseService courses;
     private final MissionControl control;
@@ -99,12 +105,13 @@ public class AssetController {
     private final TransactionTemplate tx;
 
     AssetController(PlayerService players, BuildingService buildings, VehicleService vehicleService,
-                    VehicleRepository vehicles, PersonnelService personnel, CourseService courses,
+                    VehicleRepository vehicles, EquipmentService equipment, PersonnelService personnel, CourseService courses,
                     MissionControl control, AuditService audit, AdminAccess access, TransactionTemplate tx) {
         this.players = players;
         this.buildings = buildings;
         this.vehicleService = vehicleService;
         this.vehicles = vehicles;
+        this.equipment = equipment;
         this.personnel = personnel;
         this.courses = courses;
         this.control = control;
@@ -225,6 +232,45 @@ public class AssetController {
         vehicleService.remove(id);
         log(admin, "Fahrzeug entfernt", before, Map.of("typeId", before.typeId(), "buildingId", before.buildingId()),
                 null);
+    }
+
+    @PostMapping("/equipment")
+    @Requires(PLAYERS_EDIT)
+    @Transactional
+    public Building addEquipment(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody VehicleRequest body) {
+        Building building = playerBuilding(admin, body.buildingId);
+        Building after = equipment.grant(building.userId(), body.buildingId, body.type);
+        log(admin, "Ausrüstung hinzugefügt", building, null, body);
+        return after;
+    }
+
+    @PutMapping("/buildings/{building}/equipment/{id}/vehicle")
+    @Requires(PLAYERS_EDIT)
+    @Transactional
+    public Building loadEquipment(@AuthenticationPrincipal SessionUser admin, @PathVariable("building") long buildingId,
+                                  @PathVariable long id, @RequestBody LoadRequest body) {
+        Building building = playerBuilding(admin, buildingId);
+        Object before = item(building, id);
+        Building after = equipment.load(building.userId(), id, body.vehicleId);
+        log(admin, body.vehicleId == null ? "Ausrüstung abgeladen" : "Ausrüstung verladen", building,
+                before, item(after, id));
+        return after;
+    }
+
+    @DeleteMapping("/buildings/{building}/equipment/{id}")
+    @Requires(PLAYERS_EDIT)
+    @Transactional
+    public Building removeEquipment(@AuthenticationPrincipal SessionUser admin,
+                                    @PathVariable("building") long buildingId, @PathVariable long id) {
+        Building building = playerBuilding(admin, buildingId);
+        Object before = item(building, id);
+        Building after = equipment.remove(building.userId(), id);
+        log(admin, "Ausrüstung entfernt", building, before, null);
+        return after;
+    }
+
+    private static Object item(Building building, long id) {
+        return building.equipment().stream().filter(e -> e.id() == id).findFirst().orElseThrow(EquipmentService::notFound);
     }
 
     @PostMapping("/personnel")

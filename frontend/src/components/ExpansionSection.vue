@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { blocked, isUnfinished, PARALLEL_WORKS } from '@/lib/construction'
 import { formatNumber, formatSpan } from '@/lib/format'
+import { nameList } from '@/lib/shop'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
 
 /** Ausbaustufen und Erweiterungen eines Gebäudes. */
@@ -16,11 +17,17 @@ const levels = computed(() => props.type.capacity.levels)
 const next = computed(() => props.building.level + 1)
 const raising = computed(() => props.building.constructions.some((c) => c.kind === 'LEVEL'))
 const inProgress = (extension: BuildingExtension) => props.building.constructions.some((c) => c.key === extension.key)
+const names = (keys: string[], limit = 4) => nameList(keys, [...game.vehicleTypes, ...game.equipmentTypes], limit)
 const benefit = (e: BuildingExtension) => [
   e.slots && `+${e.slots} ${e.slots === 1 ? 'Stellplatz' : 'Stellplätze'}`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
   e.personnel && `+${e.personnel} Personal`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
+  e.storage && `+${e.storage} Lagerplätze`,
+  e.bays.length && `Eigene Plätze: ${e.bays.map((b) => `${b.count}× ${names(b.types)}`).join(', ')}`,
+  e.unlocks.length && `Schaltet frei: ${names(e.unlocks, 40)}`,
+  e.countsAs && `Bringt Einsätze wie eine ${game.buildingTypes.find((t) => t.key === e.countsAs)?.name}`,
+  e.specialization && 'Die Wache bekommt auf Wunsch nur noch diese Einsätze',
   e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
-].filter(Boolean).join(', ')
+].filter(Boolean).join('. ')
 
 async function run(action: () => Promise<Building>) {
   busy.value = true
@@ -33,6 +40,8 @@ const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, 
 const premium = (e: BuildingExtension) => (!props.building.allianceId && game.has('premium') ? e.premium : 0)
 const extend = (e: BuildingExtension, withPremium = false) =>
   run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key, withPremium)))
+const specialize = (e: BuildingExtension) =>
+  run(() => api.specialize(props.building.id, props.building.specialization === e.key ? undefined : e.key))
 </script>
 
 <template>
@@ -66,7 +75,13 @@ const extend = (e: BuildingExtension, withPremium = false) =>
             <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes)) }}</td>
             <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}<small v-if="premium(extension)" class="premium">oder {{ formatNumber(extension.premium) }} Premium</small></td>
             <td class="num">
-              <span v-if="building.extensions.includes(extension.key)" class="muted">✓ gebaut</span>
+              <button
+                v-if="extension.specialization && building.extensions.includes(extension.key)" class="btn btn-small" :disabled="busy"
+                :aria-pressed="building.specialization === extension.key" @click="specialize(extension)"
+              >
+                {{ building.specialization === extension.key ? 'Aufheben' : 'Aktivieren' }}
+              </button>
+              <span v-else-if="building.extensions.includes(extension.key)" class="muted">✓ gebaut</span>
               <span v-else-if="inProgress(extension)" class="muted">im Bau</span>
               <span v-else-if="editable" class="buy">
                 <button

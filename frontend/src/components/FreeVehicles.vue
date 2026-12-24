@@ -30,7 +30,7 @@ const filtering = ref(false)
 const text = ref('')
 const input = useTemplateRef<HTMLInputElement>('input')
 
-const typeOf = (v: Vehicle) => game.vehicleType.get(v.typeId)
+const { typeOf } = game
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
 const seconds = (v: Vehicle) => props.times.get(v.id)?.seconds ?? Number.MAX_SAFE_INTEGER
 /** Alle Plätze für Folgeeinsätze belegt. Sofort abziehen geht trotzdem. */
@@ -63,8 +63,9 @@ const rows = computed(() => {
 })
 const hidden = computed(() => props.candidates.length - near.value.length)
 const types = computed(() => neededTypes(props.mission))
+const equipment = computed(() => neededTypes(props.mission, props.mission.helpfulEquipment))
 const missingTrainings = computed(() => neededTrainings(props.mission, game.trainings))
-const needed = (v: Vehicle) => types.value.has(v.typeId) || missingTrainings.value.some((t) => v.trainings[t.key])
+const needed = (v: Vehicle) => types.value.has(v.typeId) || v.equipment.some((id) => equipment.value.has(id)) || missingTrainings.value.some((t) => v.trainings[t.key])
 const trained = (v: Vehicle) =>
   Object.entries(v.trainings).map(([key, count]) => `${count} ${trainingName(key, game.trainings)}`).join(', ')
 const { sorted, sortBy, ariaSort } = useSorting(

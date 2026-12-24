@@ -7,17 +7,17 @@ import CheckList from './CheckList.vue'
 import IconPicker from './IconPicker.vue'
 import NumberField from './NumberField.vue'
 import OrgSelect from './OrgSelect.vue'
+import TrainingNeeds from './TrainingNeeds.vue'
 
 defineProps<{ locked: boolean }>()
 const data = defineModel<VehicleData>({ required: true })
 const admin = useAdmin()
 
+/** Andere Organisationen nur, wo eine Erweiterung dieses Fahrzeug freischaltet. */
 const buildings = computed(() => (admin.choices?.buildingTypes ?? [])
-  .filter((b) => b.org === data.value.org).map((b) => ({ value: b.key, label: b.name })))
+  .filter((b) => b.org === data.value.org || b.extensions.some((e) => e.unlocks.includes(data.value.key))).map((b) => ({ value: b.key, label: b.name })))
 const trainings = computed(() => (admin.choices?.trainings ?? []).filter((t) => t.org === data.value.org))
 const roles = computed(() => (admin.choices?.roles ?? []).map((r) => ({ value: r.key, label: r.label })))
-
-const addTraining = () => data.value.requiredTrainings.push({ key: trainings.value[0]?.key ?? '', count: 1 })
 </script>
 
 <template>
@@ -35,18 +35,5 @@ const addTraining = () => data.value.requiredTrainings.push({ key: trainings.val
   <CheckList v-model="data.allowedBuildings" legend="Erlaubte Gebäude" :options="buildings" />
   <CheckList :model-value="data.capabilities.roles ?? []" legend="Funktionen" :options="roles" @update:model-value="data.capabilities.roles = $event" />
   <CapabilityFields v-model="data.capabilities" />
-  <h3>Nötige Ausbildungen</h3>
-  <div v-for="(need, i) in data.requiredTrainings" :key="i" class="actions">
-    <select v-model="need.key" class="input pick" aria-label="Ausbildung">
-      <option v-for="t in trainings" :key="t.key" :value="t.key">{{ t.name }}</option>
-      <option v-if="!trainings.some((t) => t.key === need.key)" :value="need.key">{{ need.key }}</option>
-    </select>
-    <NumberField v-model="need.count" label="Personen" :min="1" />
-    <button type="button" class="btn btn-small" @click="data.requiredTrainings.splice(i, 1)">Entfernen</button>
-  </div>
-  <div class="actions"><button type="button" class="btn btn-small" :disabled="!trainings.length" @click="addTraining">Ausbildung hinzufügen</button></div>
+  <TrainingNeeds v-model="data.requiredTrainings" :trainings="trainings" />
 </template>
-
-<style scoped>
-.pick { width: auto; }
-</style>

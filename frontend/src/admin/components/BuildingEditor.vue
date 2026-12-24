@@ -4,6 +4,7 @@ import type { Building, Vehicle } from '@/lib/types'
 import { useAdmin } from '../store'
 import BuildingCreate from './building/BuildingCreate.vue'
 import BuildingDetail from './building/BuildingDetail.vue'
+import EquipmentList from './building/EquipmentList.vue'
 import VehicleList from './building/VehicleList.vue'
 
 /** Gebäude eines Spielers oder Verbunds samt Fahrzeugen. Genau eines von `userId` und `allianceId` ist gesetzt. */
@@ -69,6 +70,7 @@ function deleted() {
       </div>
       <BuildingDetail :building="selected" :buildings="buildings" :editable="editable" @changed="emit('changed')" @deleted="deleted" />
       <VehicleList v-if="stations && vehicles && selected.slots" :building="selected" :buildings="buildings" :vehicles="vehicles" :editable="editable" @changed="emit('changed')" />
+      <EquipmentList v-if="stations && vehicles && selected.slots" :building="selected" :vehicles="vehicles" :editable="editable" @changed="emit('changed')" />
     </section>
   </div>
 </template>

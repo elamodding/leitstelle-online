@@ -113,7 +113,7 @@ public class HardReset implements ApplicationRunner {
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
                 case PLAYERS -> clear("users WHERE role = 'PLAYER'");
                 case TEAM -> clear("users WHERE role <> 'PLAYER'");
-                case CONTENT -> clear("aao_presets", "mission_templates", "vehicle_types", "building_types", "trainings",
+                case CONTENT -> clear("aao_presets", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {

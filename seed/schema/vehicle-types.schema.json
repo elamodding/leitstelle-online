@@ -115,6 +115,28 @@
               "air",
               "electric"
             ]
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "load": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waterBonus": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "foam": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "persons": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
           }
         },
         "additionalProperties": {

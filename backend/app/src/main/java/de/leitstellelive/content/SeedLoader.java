@@ -77,6 +77,19 @@ public class SeedLoader implements ApplicationRunner {
                 .param("capabilities", n.get("capabilities").toString())
                 .param("speed", n.get("speedFactor").asDouble()).param("cost", n.get("cost").asLong())
                 .param("buildings", n.get("allowedBuildings").toString()).param("icon", text(n, "icon")).update());
+        each("equipment-types", n -> db.sql("""
+                        INSERT INTO equipment_types (key, name, short_name, kind, cost, size, carriers_json,
+                            capabilities_json, min_crew, required_trainings_json, allowed_building_types_json)
+                        VALUES (:key, :name, :short, :kind, :cost, :size, :carriers::jsonb, :capabilities::jsonb,
+                            :min, :trainings::jsonb, :buildings::jsonb)
+                        ON CONFLICT DO NOTHING""")
+                .param("key", text(n, "key")).param("name", text(n, "name")).param("short", text(n, "shortName"))
+                .param("kind", text(n, "kind")).param("cost", n.get("cost").asLong())
+                .param("size", n.path("size").asInt()).param("carriers", n.get("carriers").toString())
+                .param("capabilities", n.get("capabilities").toString()).param("min", n.path("minCrew").asInt())
+                .param("trainings", n.path("requiredTrainings").isMissingNode() ? "[]"
+                        : n.get("requiredTrainings").toString())
+                .param("buildings", n.get("allowedBuildings").toString()).update());
         each("mission-templates", n -> db.sql("""
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
                             duration_seconds, credits, unlock_json, location_types_json, weight, season,

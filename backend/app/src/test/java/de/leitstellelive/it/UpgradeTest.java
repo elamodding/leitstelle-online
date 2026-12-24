@@ -239,15 +239,40 @@ class UpgradeTest extends StaffFixtures {
             assertThat(stages).containsEntry("feuerwache", "7/0/[]").containsEntry("rettungswache", "5/0/[]")
                     .containsEntry("polizeirevier", "9/5/[\"zellentrakt\"]").containsEntry("thw-ortsverband", "1/2/[]")
                     .containsEntry("krankenhaus", "1/0/[]");
-            Map<String, Object> type = old.sql("SELECT base_slots, base_cost, jsonb_array_length(extensions_json) AS n, "
+            Map<String, Object> type = old.sql("SELECT base_slots, base_cost, "
+                    + "jsonb_path_exists(extensions_json, '$[*] ? (@.key == \"stellplaetze\")') AS old, "
                     + "properties_json->>'volunteerOption' AS option FROM building_types WHERE key = 'feuerwache'")
                     .query().singleRow();
             assertThat(type).containsEntry("base_slots", 1).containsEntry("base_cost", 50_000L)
-                    .containsEntry("n", 0).containsEntry("option", "true");
+                    .containsEntry("old", false).containsEntry("option", "true");
             assertThat(old.sql("SELECT key FROM vehicle_types WHERE jsonb_exists(capabilities_json, 'starter')")
                     .query(String.class).list()).containsExactlyInAnyOrder("tsf-w", "lf-20", "hlf-20");
             assertThat(old.sql("SELECT count(*) FROM game_settings WHERE key = 'economy.hireCost'").query(Long.class)
                     .single()).isZero();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V21 gibt dem alten GW-L2 einen neuen Schlüssel, auch in seinen früheren Versionen. */
+    @Test
+    void migrationRenamesTheOldLogisticsVehicle() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("20").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("DELETE FROM vehicle_types WHERE key = 'gw-l2-wasser'").update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) VALUES ('vehicle-types', 'gw-l2', "
+                    + "'{\"active\": true, \"data\": {\"key\": \"gw-l2\", \"cost\": 5}}', 'x')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT key FROM vehicle_types WHERE key LIKE 'gw-l2%'").query(String.class).list())
+                    .containsExactly("gw-l2-wasser");
+            assertThat(old.sql("SELECT key || ' ' || (data_json -> 'data' ->> 'key') || ' ' || (data_json -> 'data' ->> 'cost') "
+                    + "FROM content_versions").query(String.class).list()).containsExactly("gw-l2-wasser gw-l2-wasser 5");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
