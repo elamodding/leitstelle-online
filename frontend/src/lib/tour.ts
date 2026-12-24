@@ -1,7 +1,7 @@
 import type { Org } from './types'
 
 /** Fenster, das ein Kapitel des Rundgangs öffnen kann. */
-export type TourAction = 'aao' | 'station' | 'shop' | 'alliance' | 'statistics' | 'settings' | 'start'
+export type TourAction = 'aao' | 'station' | 'alliance' | 'statistics' | 'settings' | 'start'
 
 export interface TourChapter {
   key: string
@@ -14,19 +14,19 @@ export interface TourChapter {
 }
 
 const NEXT: Partial<Record<Org, TourChapter['points']>> = {
-  fire: ['Kaufe als Nächstes eine Drehleiter (DLK) und einen Einsatzleitwagen (ELW), damit größere Brände kommen.', 'Schicke Leute auf den Lehrgang für Atemschutz (AGT), sobald du neues Personal hast.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
-  ems: ['Kaufe einen zweiten Rettungswagen, damit du mehrere Einsätze zugleich schaffst.', 'Ein Notarztstandort mit NEF bringt schwerere und besser bezahlte Fälle.', 'Ein eigenes Krankenhaus kannst du mit Fachabteilungen ausbauen.'],
-  police: ['Kaufe einen zweiten Streifenwagen, viele Einsätze brauchen zwei.', 'Baue den Zellentrakt, wenn deine Zellen oft voll sind.', 'Mit Lehrgängen kommen Diensthunde und Führungsfahrzeuge dazu.'],
-  thw: ['Kaufe GKW und MzGW, zusammen öffnen sie die meisten Einsätze.', 'Mit Zugtrupp und Notversorgung schaltest du weitere Fachgruppen frei.', 'Eine Feuerwache in der Nähe bringt häufigere Einsätze für zwischendurch.'],
+  fire: ['Baue eine Ausbaustufe für den nächsten Stellplatz. Danach passen eine Drehleiter (DLK) und ein Einsatzleitwagen (ELW).', 'Schicke Leute auf den Lehrgang für Atemschutz (AGT), sobald du neues Personal hast.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
+  ems: ['Baue eine Ausbaustufe und kaufe einen zweiten Rettungswagen, dann schaffst du mehrere Einsätze zugleich.', 'Ein Notarztstandort mit NEF bringt schwerere und besser bezahlte Fälle.', 'Ein eigenes Krankenhaus kannst du mit Fachabteilungen ausbauen.'],
+  police: ['Baue eine Ausbaustufe und kaufe einen zweiten Streifenwagen, viele Einsätze brauchen zwei.', 'Baue den Zellentrakt, wenn deine Zellen oft voll sind.', 'Mit Lehrgängen kommen Diensthunde und Führungsfahrzeuge dazu.'],
+  thw: ['Baue Ausbaustufen für neue Stellplätze. GKW und MzGW zusammen öffnen viele weitere Einsätze.', 'Mit Zugtrupp und Notversorgung schaltest du weitere Fachgruppen frei.', 'Eine Feuerwache in der Nähe bringt mehr Abwechslung.'],
 }
 
 /** Rundgang durch das Spiel. `org` ist die Organisation der ersten Wache. */
 export function tourChapters(org?: Org): TourChapter[] {
   return [
     {
-      key: 'next', title: 'So geht es weiter', text: 'Mehr Fahrzeuge bringen mehr und größere Einsätze. Es kommt nur, was dein Fuhrpark schaffen kann.',
+      key: 'next', title: 'So geht es weiter', text: 'Mehr Fahrzeuge bringen größere und abwechslungsreichere Einsätze. Es kommt nur, was dein Fuhrpark schaffen kann.',
       points: NEXT[org ?? 'fire'] ?? NEXT.fire!, icon: 'M5 19V5M5 5h11l-2.5 4L16 13H5',
-      action: { label: 'Fahrzeuge ansehen', open: 'shop' },
+      action: { label: 'Wache öffnen', open: 'station' },
     },
     {
       key: 'map', title: 'Karte und Einsatzliste', text: 'Auf der Karte siehst du Wachen, Einsätze und Fahrzeuge, die unterwegs sind.',

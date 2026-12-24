@@ -540,4 +540,15 @@ class StationTest extends StaffFixtures {
         assertThat(credits(player)).isEqualTo(1_000_000);
         assertThat(thw(player, "bergung", "gkw").status()).isEqualTo(200);
     }
+
+    @Test
+    void theSpecialistsOfTheFirstVehicleStay() {
+        Client player = player();
+        long station = thw(player, "schwere-bergung", "mzgw-sb").body().get("id").asLong();
+        staff(station, 5);
+        List<Long> trained = db.sql("SELECT id FROM personnel WHERE building_id = :id AND trainings_json <> '[]'")
+                .param("id", station).query(Long.class).list();
+        assertThat(trained).isNotEmpty();
+        assertThat(dismiss(player, station, trained).status()).isEqualTo(409);
+    }
 }

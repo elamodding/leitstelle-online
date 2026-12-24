@@ -266,7 +266,10 @@ public class PersonnelService implements ApplicationRunner {
         }
     }
 
-    /** Das Grundpersonal samt Ausbildungen muss bleiben, sonst könnte ein Spieler ohne Credits festsitzen. */
+    /**
+     * Das Grundpersonal samt Ausbildungen und die Fachkräfte der ersten Fahrzeuge müssen bleiben, sonst könnte ein
+     * Spieler ohne Credits festsitzen.
+     */
     @Transactional
     public void dismiss(long userId, long buildingId, Set<Long> ids) {
         Building building = lockOwn(userId, buildingId);
@@ -279,9 +282,14 @@ public class PersonnelService implements ApplicationRunner {
         if (building.personnel() - members.size() < minimum) {
             throw ApiException.conflict("Mindestens " + minimum + " Personen müssen auf dieser Wache bleiben.");
         }
+        List<Catalog.TrainingNeed> starters = vehicles.ofBuilding(buildingId).stream()
+                .map(v -> catalog.vehicleType(v.typeId())).filter(VehicleType::isStarter)
+                .flatMap(t -> t.requiredTrainings().stream()).toList();
         Map<String, Integer> present = countTrainings(personnel.ofBuilding(buildingId));
         countTrainings(members).forEach((key, leaving) -> {
-            int needed = basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum();
+            int needed = Math.max(
+                    basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum(),
+                    starters.stream().filter(n -> n.key().equals(key)).mapToInt(Catalog.TrainingNeed::count).max().orElse(0));
             if (needed > 0 && present.get(key) - leaving < needed) {
                 throw ApiException.conflict("Auf dieser Wache muss bleiben: " + needed + " "
                         + catalog.trainingName(key) + ".");

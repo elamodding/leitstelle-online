@@ -295,11 +295,22 @@ class UpgradeTest extends StaffFixtures {
                 old.sql("UPDATE building_types SET properties_json = jsonb_set(properties_json - 'startAreas', "
                         + "'{minBuildings}', '" + before + "') WHERE key = 'thw-ortsverband'").update();
 
+                if (before.equals("5")) {
+                    old.sql("UPDATE building_types SET extensions_json = '[]' WHERE key = 'thw-ortsverband'").update();
+                }
+
                 Flyway.configure().dataSource(source).schemas(schema).load().migrate();
 
                 assertThat(old.sql("SELECT properties_json ->> 'minBuildings' FROM building_types "
                         + "WHERE key = 'thw-ortsverband'").query(String.class).single())
                         .isEqualTo(before.equals("3") ? "0" : "5");
+                if (before.equals("5")) {
+                    assertThat(old.sql("SELECT properties_json #>> '{startAreas,0,key}' || jsonb_array_length("
+                            + "properties_json -> 'startAreas') FROM building_types WHERE key = 'thw-ortsverband'")
+                            .query(String.class).single()).as("ohne Erweiterungen bleibt der Grundfachbereich")
+                            .isEqualTo("bergung1");
+                    continue;
+                }
                 assertThat(old.sql("SELECT (SELECT properties_json -> 'startAreas' FROM building_types b "
                                 + "WHERE b.key = 'thw-ortsverband') = (SELECT properties_json -> 'startAreas' "
                                 + "FROM public.building_types b WHERE b.key = 'thw-ortsverband')")

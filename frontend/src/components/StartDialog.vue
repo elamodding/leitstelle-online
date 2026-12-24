@@ -13,7 +13,7 @@ const game = useGame()
 const credits = computed(() => game.me?.credits ?? 0)
 const starts = computed(() => availableStarts(game.buildingTypes).map(({ option, type }) => {
   const areas = startAreas(type, game.vehicleTypes, ![...game.buildings.values()].some((b) => !b.allianceId && b.typeId === type.id))
-  const vehicles = areas.length ? areas.flatMap((a) => a.vehicles) : starterVehicles(type, game.vehicleTypes)
+  const vehicles = type.capacity.startAreas.length ? areas.flatMap((a) => a.vehicles) : starterVehicles(type, game.vehicleTypes)
   const price = game.buildingPrice(type, false) + (vehicles.length ? Math.min(...vehicles.map(game.vehiclePrice)) : 0)
   return { option, type, price }
 }))

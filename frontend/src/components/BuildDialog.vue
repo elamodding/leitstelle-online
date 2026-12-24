@@ -21,7 +21,7 @@ const first = !props.alliance && !own.length
 const areas = props.alliance ? [] : startAreas(props.type, game.vehicleTypes, !own.some((b) => b.typeId === props.type.id))
 const areaKey = ref(areas[0]?.key)
 const area = computed(() => areas.find((a) => a.key === areaKey.value))
-const starters = computed(() => props.alliance ? [] : area.value?.vehicles ?? starterVehicles(props.type, game.vehicleTypes))
+const starters = computed(() => props.alliance ? [] : props.type.capacity.startAreas.length ? area.value?.vehicles ?? [] : starterVehicles(props.type, game.vehicleTypes))
 /** Ein geschenkter Fachbereich gehört zu seinem Fahrzeug. */
 const required = computed(() => first || !!area.value?.extension)
 const vehicle = ref('')

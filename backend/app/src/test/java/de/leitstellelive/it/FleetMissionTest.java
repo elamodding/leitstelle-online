@@ -59,7 +59,7 @@ class FleetMissionTest extends StaffFixtures {
         Client player = rich();
         long station = station(player);
         db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
-        for (var type : catalog.vehicleTypes().stream().filter(t -> t.capabilities().path("starter").asBoolean()).toList()) {
+        for (var type : catalog.vehicleTypes().stream().filter(t -> t.isStarter() && t.org().equals("fire")).toList()) {
             db.sql("DELETE FROM vehicles WHERE user_id = :id").param("id", player.id).update();
             bought(player, station, type.key());
             assertThat(possible(player)).as(type.key()).hasSizeGreaterThanOrEqualTo(5);

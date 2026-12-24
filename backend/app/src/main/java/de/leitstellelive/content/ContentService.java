@@ -396,6 +396,15 @@ public class ContentService {
             }
         }
 
+        private static boolean contains(JsonNode list, String key) {
+            for (JsonNode entry : list) {
+                if (entry.asText().equals(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void known(Kind kind, String key, String what) {
             require(all.get(kind).containsKey(key), what + " " + key + " gibt es nicht.");
         }
@@ -571,7 +580,14 @@ public class ContentService {
             for (JsonNode area : areas) {
                 require(!area.has("extension") || earlier.contains(area.get("extension").asText()),
                         "Die Erweiterung zum Fachbereich " + area.path("name").asText() + " gibt es nicht.");
-                area.path("vehicles").forEach(v -> known(Kind.VEHICLE_TYPES, v.asText(), "Das Fahrzeug"));
+                for (JsonNode vehicle : area.path("vehicles")) {
+                    known(Kind.VEHICLE_TYPES, vehicle.asText(), "Das Fahrzeug");
+                    JsonNode type = all.get(Kind.VEHICLE_TYPES).get(vehicle.asText()).data;
+                    require(type.path("capabilities").path("starter").asBoolean()
+                                    && contains(type.path("allowedBuildings"), current),
+                            type.path("name").asText() + " ist hier kein erstes Fahrzeug. Setze beim Fahrzeug den Haken "
+                                    + "und erlaube dieses Gebäude.");
+                }
             }
         }
     }

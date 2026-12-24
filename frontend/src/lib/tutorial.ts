@@ -48,14 +48,14 @@ export const START_OPTIONS: StartOption[] = [
   },
   {
     org: 'thw', station: 'thw-ortsverband', title: 'THW',
-    text: 'Abstützen, räumen, pumpen und Strom liefern. Weniger, aber gut bezahlte Einsätze.',
+    text: 'Abstützen, räumen, pumpen und Strom liefern. Viel Technik für besondere Lagen.',
     points: ['Du wählst einen Fachbereich zum Start', 'Dazu ein passendes Fahrzeug', 'Große Mannschaft von Anfang an'],
-    scene: 'Dein Trupp ist da und arbeitet. Technische Hilfe dauert oft etwas länger, dafür ist die Bezahlung gut.',
+    scene: 'Dein Trupp ist da und arbeitet. Im Einsatzfenster siehst du, wie weit ihr seid und ob etwas fehlt.',
   },
   {
     org: 'ems', station: 'rettungswache', title: 'Rettungsdienst',
     text: 'Patienten versorgen und ins passende Krankenhaus bringen. Hier zählt jede Minute.',
-    points: ['Start mit einem Rettungswagen', 'Häufige Einsätze', 'Du wählst das Zielkrankenhaus'],
+    points: ['Start mit einem Rettungswagen', 'Vom Schwächeanfall bis zum schweren Unfall', 'Du wählst das Zielkrankenhaus'],
     scene: 'Dein Team versorgt den Patienten. Muss er ins Krankenhaus, meldet es sich gleich mit Status 5.',
   },
 ]

@@ -19,13 +19,13 @@ function go(to: number) {
   index.value = to
   page.value?.scrollIntoView({ block: 'nearest' })
 }
-/** Ohne eigene Wache gibt es für diese beiden noch nichts zu zeigen. */
-const possible = (action: TourAction) => (action !== 'station' && action !== 'shop') || !!station.value
+/** Ohne eigene Wache gibt es dort noch nichts zu zeigen. */
+const possible = (action: TourAction) => action !== 'station' || !!station.value
 
 function open(action: TourAction) {
   emit('close')
   const id = station.value?.id ?? 0
-  game.dialog = action === 'station' ? { kind: 'building', id } : action === 'shop' ? { kind: 'shop', id } : { kind: action }
+  game.dialog = action === 'station' ? { kind: 'building', id } : { kind: action }
 }
 </script>
 
