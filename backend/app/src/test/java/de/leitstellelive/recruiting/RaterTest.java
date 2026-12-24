@@ -48,7 +48,11 @@ class RaterTest {
     }
 
     private AiRater ai() {
-        return new AiRater("test-schluessel", "test-modell", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/");
+        return rater("test-schluessel", "test-modell", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/");
+    }
+
+    private static AiRater rater(String key, String model, String url) {
+        return new AiRater(() -> new AiSettings.Config(key, model, url));
     }
 
     private void answer(String text, String stopReason) throws IOException {
@@ -84,9 +88,11 @@ class RaterTest {
         assertThat(ai().rate("Test")).isEmpty();
         status = 429;
         answer = "{\"error\":{\"message\":\"Kontingent erschöpft\"}}";
-        assertThat(ai().rate("Test")).isEmpty();
-        assertThat(new AiRater("", "modell", "http://127.0.0.1").active()).isFalse();
-        assertThat(new AiRater("schluessel", "", "http://127.0.0.1").rate("Test")).isEmpty();
+        AiRater exhausted = ai();
+        assertThat(exhausted.rate("Test")).isEmpty();
+        assertThat(exhausted.last().error()).isEqualTo("Das Kontingent beim Anbieter ist aufgebraucht.");
+        assertThat(rater("", "modell", "http://127.0.0.1").active()).isFalse();
+        assertThat(rater("schluessel", "", "http://127.0.0.1").rate("Test")).isEmpty();
     }
 
     private static int rules(String text) throws IOException {

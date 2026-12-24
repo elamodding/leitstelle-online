@@ -1161,6 +1161,7 @@ Kein Recht nötig, nur eine Teamrolle.
 | `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`) |
+| `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |
 | `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
 | `PUT /players/{id}/role` | Owner | `{ "role": "SUPPORT" }`; eigene Rolle: 409. Beendet die Sitzungen |
 | `DELETE /players/{id}/second-factor` | Owner | zweiten Faktor zurücksetzen, beendet die Sitzungen |
@@ -1432,6 +1433,30 @@ letzten 48 Stunden ohne Großlagen und Admin-Einsätze:
 | `SHARED_IP` | Mitglied eines Verbunds mit gemeinsamer Adresse zu einem anderen Mitglied |
 | `DONATIONS` | in 7 Tagen ab 100.000 Credits gespendet und mindestens 80 % der Einnahmen |
 
+### Server und KI
+
+Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [System](#system).
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /server` | `version`, `startedAt`, `online`, `tasks` (wie bei System), `server` |
+| `GET /server/logs/{quelle}` | `{ "text" }`, die letzten Zeilen. Quellen: `APP`, `ROUTING`, `TASK`, `INSTALL`, `IMPORT`, `NGINX` |
+| `POST /server/restart` | Auftrag: Dienste neu starten |
+| `GET /server/release?fresh=true` | `current`, `latest`, `newer`, `notes`, `publishedAt`, `checkedAt`; ohne `fresh` bis zu 15 Minuten alt |
+| `POST /server/update` | Auftrag: neueste Version installieren. Läuft sie schon: 409 |
+| `POST /server/setup` | `{ "domain": "spiel.example.de", "email": "...", "port": 80 }`: Auftrag, Server neu einrichten. Leere Domain: nur IP-Adresse |
+| `POST /server/memory` | `{ "app": 4, "routing": 6 }` in GB |
+| `GET /ai` | `active`, `hasKey`, `model`, `url`, `today`, `perDay`, `last` (`at`, `rating` oder `error`) |
+| `POST /ai/models` | `{ "key", "url" }`: prüft den Schlüssel, Antwort Liste der Modelle |
+| `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
+| `DELETE /ai` | KI abschalten und Schlüssel löschen |
+| `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source" } }` oder `{ "at", "error" }` |
+
+- `server`: `services` (Zustand laut systemd), `domain`, `email`, `port`, `tls`, `certificateUntil`, `osmUrl`, `ramGb`,
+  `appHeap`, `routingHeap`, `diskFree`, `diskTotal`. Fehlt, wenn der Server keine Auskunft gibt.
+- `key` leer: der gespeicherte Schlüssel, nur bei unveränderter `url` (sonst 400). Keine Antwort enthält ihn. Lehnt der
+  Anbieter ab oder ist er nicht erreichbar: 409.
+
 ### System
 
 Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
@@ -1445,7 +1470,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `POST /system/backup` | Auftrag: Backup |
 | `POST /system/restore` | `{ "name": "db-2026-12-23_041700.dump", "confirm": "db-2026-12-23_041700.dump" }` |
 | `POST /system/reset` | `{ "parts": ["missions"], "confirm": "LÖSCHEN" }`: Hard-Reset, Teile aus `resetParts` |
-| `POST /system/routing` | Auftrag: Straßendaten neu importieren |
+| `POST /system/routing` | Auftrag: Straßendaten neu importieren, optional `{ "url": "https://download.geofabrik.de/…-latest.osm.pbf" }` für ein anderes Gebiet |
 
 - `maintenance`: ohne `at` sofort an bzw. aus; `enabled: true` mit `at` plant den Beginn (höchstens 30 Tage,
   sonst 400; schon an: 409). `enabled: false` hebt auch eine Planung auf.

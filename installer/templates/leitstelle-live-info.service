@@ -1,0 +1,12 @@
+# Liest für das Backend den Zustand des Servers und die Protokolle. Getrennt von leitstelle-live-task.service, damit das auch
+# während eines laufenden Auftrags geht.
+[Unit]
+Description=Leitstelle-Live: Anfrage beantworten
+# Das Backend fragt höchstens gut 30-mal in 10 s. Bremst nur eine Endlosschleife.
+StartLimitIntervalSec=10
+StartLimitBurst=60
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/leitstelle-live info
+TimeoutStartSec=30

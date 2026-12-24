@@ -7,7 +7,7 @@ import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type PageKey =
   | 'dashboard' | 'live' | 'spieler' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'audit' | 'team'
+  | 'events' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
 
 /** `permission` fehlt bei Seiten, die nur der Owner sieht. */
 export const PAGES: { key: PageKey; label: string; permission?: Permission }[] = [
@@ -25,6 +25,7 @@ export const PAGES: { key: PageKey; label: string; permission?: Permission }[] =
   { key: 'tickets', label: 'Tickets', permission: 'TICKETS' },
   { key: 'sicherheit', label: 'Sicherheit', permission: 'SECURITY' },
   { key: 'system', label: 'System', permission: 'SYSTEM' },
+  { key: 'server', label: 'Server und KI' },
   { key: 'audit', label: 'Audit-Log', permission: 'AUDIT' },
   { key: 'team', label: 'Team und Rechte' },
 ]

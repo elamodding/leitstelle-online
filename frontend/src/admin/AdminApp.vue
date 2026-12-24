@@ -24,6 +24,7 @@ const VIEWS: Record<PageKey, Component> = {
   tickets: defineAsyncComponent(() => import('./pages/TicketsPage.vue')),
   sicherheit: defineAsyncComponent(() => import('./pages/SecurityPage.vue')),
   system: defineAsyncComponent(() => import('./pages/SystemPage.vue')),
+  server: defineAsyncComponent(() => import('./pages/ServerPage.vue')),
   audit: defineAsyncComponent(() => import('./pages/AuditPage.vue')),
   team: defineAsyncComponent(() => import('./pages/TeamPage.vue')),
 }

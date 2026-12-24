@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,6 +49,14 @@ class TeamController {
     record RoleRequest(@NotNull(message = "Die Rolle fehlt.") Role role) {
     }
 
+    record MemberRequest(@Valid @NotNull(message = "Name und E-Mail-Adresse fehlen.") PlayerController.LoginRequest login,
+                         @NotNull(message = "Die Rolle fehlt.") Role role) {
+    }
+
+    /** @param password nur in dieser Antwort enthalten */
+    record NewMember(long id, String password) {
+    }
+
     private final JdbcClient db;
     private final AdminAccess access;
     private final AuditService audit;
@@ -68,6 +77,20 @@ class TeamController {
                         + "WHERE role <> 'PLAYER' ORDER BY lower(name)")
                 .query((rs, i) -> new StaffMember(rs.getLong(1), rs.getString(2), Role.valueOf(rs.getString(3)),
                         rs.getBoolean(4), Sql.instant(rs, "last_seen"))).list());
+    }
+
+    /** Legt ein Konto mit Teamrolle an. Das erzeugte Passwort gibt der Owner weiter. */
+    @PostMapping("/team/members")
+    @Requires
+    @Transactional
+    public NewMember create(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody MemberRequest body) {
+        if (body.role == Role.PLAYER) {
+            throw ApiException.badRequest("Spieler registrieren sich selbst.");
+        }
+        String password = Passwords.create();
+        long id = users.register(body.login.name(), body.login.email(), password, body.role).id();
+        audit.log(admin, "Teamkonto angelegt", new Target("player", id, body.login.name()), null, null, body.role);
+        return new NewMember(id, password);
     }
 
     @PutMapping("/team/roles/{role}")

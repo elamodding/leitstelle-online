@@ -23,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.11.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.12.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.11.0.run
+sudo bash /root/leitstelle-live-installer-0.12.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.11.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.12.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -101,7 +101,8 @@ ist eine Schätzung und wächst nicht gleichmäßig. Ohne Terminal kommt stattde
 | `--help` | Hilfe |
 
 Eine Domain nachträglich einrichten oder ändern: Der DNS-Eintrag (A) muss schon auf den Server zeigen, Port 80 und 443
-müssen erreichbar sein. Der Installer der laufenden Version liegt auf dem Server:
+müssen erreichbar sein. Das geht im Admin-Bereich unter „Server und KI“, „Domain und HTTPS“ oder auf dem Server, wo der
+Installer der laufenden Version liegt:
 
 ```bash
 sudo bash /opt/leitstelle-live/current/installer/install.sh --repair --domain spiel.example.de --email admin@example.de
@@ -113,7 +114,7 @@ Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel
 oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
 
 ```bash
-sudo bash leitstelle-live-installer-0.11.0.run --port 8090 --domain spiel.example.de --email admin@example.de
+sudo bash leitstelle-live-installer-0.12.0.run --port 8090 --domain spiel.example.de --email admin@example.de
 ```
 
 Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
@@ -179,6 +180,8 @@ Graph neu berechnet werden, starte auch das Update in `tmux`.
 
 ### Neueste Version von GitHub
 
+Im Admin-Bereich unter „Server und KI“, „Updates“ oder auf dem Server:
+
 ```bash
 sudo leitstelle-live update --latest
 ```
@@ -192,10 +195,13 @@ sudo GITHUB_TOKEN="$GITHUB_TOKEN" leitstelle-live update --latest
 
 ## Verwaltungsbefehle
 
+Fast alles davon geht auch im Admin-Bereich, siehe [Tabelle](#aufträge-aus-dem-admin-bereich).
+
 ```bash
 leitstelle-live status                 # Version, Dienste, Online-Spieler, überfällige Jobs
 leitstelle-live logs [-f]              # Backend-Logs
 leitstelle-live restart                # Backend und Routing neu starten
+leitstelle-live memory <spiel> <route> # Arbeitsspeicher der beiden Dienste in GB
 leitstelle-live backup                 # sofortiges Backup
 leitstelle-live restore <datei>        # Datenbank wiederherstellen
 leitstelle-live reset                  # Hard-Reset, fragt ab, was gelöscht wird
@@ -226,7 +232,7 @@ sudo leitstelle-live reset
 Ein Menü fragt ab, was gelöscht wird: Einsätze, Gebäude, Verbände, Kontostände, Chats, Tickets, Spielerkonten, Teamkonten,
 eigene Inhalte, Einstellungen, Protokolle oder alles. Zur Bestätigung tippst du LÖSCHEN. Vorher entsteht ein Backup, während
 des Löschens ist das Spiel kurz gestoppt. Danach müssen sich alle neu anmelden. Hast du die Teamkonten gelöscht, legst du mit
-`leitstelle-live create-admin` ein neues Admin-Konto an. Straßendaten und Adressen bleiben immer erhalten.
+`leitstelle-live create-admin` ein neues Admin-Konto an. Mit den Einstellungen verschwindet auch der Zugang zur KI. Straßendaten und Adressen bleiben immer erhalten.
 
 ### KI für die Öffentlichkeitsarbeit
 
@@ -236,17 +242,20 @@ kostenloser Tarif dafür reicht:
 
 1. Konto anlegen, keine Zahlungsdaten hinterlegen, dann entstehen keine Kosten
 2. Unter „API Keys“ einen Schlüssel erstellen
-3. Auf dem Server einrichten:
+3. Im Admin-Bereich unter „Server und KI“, „KI“ eintragen, prüfen, Modell wählen und speichern
+
+Dasselbe geht auf dem Server:
 
 ```bash
 sudo leitstelle-live ai
 ```
 
-Der Befehl fragt den Schlüssel unsichtbar ab, prüft ihn und wählt ein passendes Modell. Beides steht danach nur in
-`/etc/leitstelle-live/.env`. Ist das Gratis-Kontingent verbraucht oder `api.groq.com` nicht erreichbar, gelten die festen
+Beides gilt nach wenigen Sekunden ohne Neustart. Schlüssel und Modell stehen in der Datenbank und damit auch in deren Backups;
+angezeigt wird der Schlüssel nirgends mehr. Ist das Gratis-Kontingent verbraucht oder `api.groq.com` nicht erreichbar, gelten die festen
 Regeln. Übertragen wird nur der Text der Aktion, kein Name und keine Adresse. Nenne das in deiner Datenschutzerklärung.
 
-Andere Anbieter mit derselben Schnittstelle (OpenAI-kompatibel) lassen sich mit `AI_URL` in der `.env` eintragen.
+Andere Anbieter mit derselben Schnittstelle (OpenAI-kompatibel) trägst du im Admin-Bereich unter „Anderer Anbieter“ ein. `AI_URL`,
+`AI_API_KEY` und `AI_MODEL` in der `.env` gelten nur, solange dort nichts eingerichtet wurde.
 Googles kostenloses Gemini-Kontingent ist für Dienste mit Nutzern in der EU nicht zugelassen.
 
 ### Admin-Bereich
@@ -270,21 +279,41 @@ Die Vorgaben stehen in `seed/settings.json`. Updates überschreiben geänderte W
 
 ## Aufträge aus dem Admin-Bereich
 
-Unter „System“ lassen sich ein Backup anstoßen, ein Backup wiederherstellen und die Straßendaten neu
-importieren (die beiden letzten nur als Owner). Das Spiel läuft ohne Systemrechte: Es legt nur eine
-Auftragsdatei ab. `leitstelle-live-task.path` bemerkt sie und startet `leitstelle-live-task.service`, der als
-root nur diese drei Aufgaben ausführt und den Stand für den Admin-Bereich schreibt.
+Das Spiel läuft ohne Systemrechte. Für alles, was sie braucht, legt es nur eine Auftragsdatei ab.
+`leitstelle-live-task.path` bemerkt sie und startet `leitstelle-live-task.service`, der als root nur die folgenden
+Aufgaben ausführt und den Stand für den Admin-Bereich schreibt. Bis auf das Backup darf sie nur der Owner auslösen.
 
-| Auftrag | entspricht |
+| Im Admin-Bereich | entspricht |
 |---|---|
-| Backup | `leitstelle-live backup` |
-| Wiederherstellung | `leitstelle-live restore <Datei>` ohne Rückfrage, nur Dateien `db-….dump` aus dem Backup-Ordner |
-| Hard-Reset | `leitstelle-live reset <Teile> --yes`, nur bekannte Teile |
-| Neuimport | `bash leitstelle-live-installer-<version>.run --rebuild-routing` mit dem installierten Stand |
+| System: Backup | `leitstelle-live backup` |
+| System: Wiederherstellen | `leitstelle-live restore <Datei>` ohne Rückfrage, nur Dateien `db-….dump` aus dem Backup-Ordner |
+| System: Hard-Reset | `leitstelle-live reset <Teile> --yes`, nur bekannte Teile |
+| System: Wartungsmodus | `leitstelle-live maintenance on\|off` |
+| System: Straßendaten neu importieren | Installer mit `--rebuild-routing` |
+| Server und KI: Gebiet wechseln | Installer mit `--rebuild-routing --osm-url`, nur `download.geofabrik.de` |
+| Server und KI: Spiel neu starten | `leitstelle-live restart` |
+| Server und KI: Updates | `leitstelle-live update --latest` |
+| Server und KI: Domain und HTTPS | Installer mit `--repair --domain --email --port` |
+| Server und KI: Arbeitsspeicher | `leitstelle-live memory` |
+| Server und KI: Dienste, Protokolle | `leitstelle-live status`, `leitstelle-live logs -f` und die Protokolle unter `/var/log` |
+| Server und KI: KI | `leitstelle-live ai`, `leitstelle-live ai off` |
+| Team und Rechte: Neues Teamkonto, 2FA zurücksetzen | `leitstelle-live create-admin`, `reset-2fa` |
+| Spielerakte: Neues Passwort | `leitstelle-live reset-password` |
 
-Während der Wiederherstellung und der Berechnung des Graphen ist das Spiel nicht erreichbar. Die
-Wiederherstellung wird abgelehnt, solange der Installer läuft. Einrichtung und Aktualisierung übernimmt der
-Installer (auch beim Update), ein Rollback auf eine ältere Version ohne Aufträge entfernt die Dienste.
+Nur auf dem Server gehen die Deinstallation, ein Update aus einer Datei (sie würde ungeprüft als root laufen) und
+`create-admin`, `reset-password` und `reset-2fa` für Owner, die sich selbst nicht mehr anmelden können.
+
+Zustand und Protokolle liefert ein eigener Dienst (`leitstelle-live-info.path`), damit sie auch während eines Auftrags
+lesbar sind. Während Update, Neustart, Wiederherstellung und Berechnung des Graphen ist das Spiel nicht erreichbar. Einrichtung
+und Aktualisierung der Dienste übernimmt der Installer (auch beim Update), ein Rollback auf eine ältere Version ohne
+Aufträge entfernt sie.
+
+Führt eine neue Adresse nicht zum Spiel, stellt dieser Befehl den Betrieb über die IP-Adresse wieder her (mit eigenem Port
+statt 80, falls du einen nutzt):
+
+```bash
+sudo bash /opt/leitstelle-live/current/installer/install.sh --repair --domain keine --port 80
+```
 
 ## Backup und Wiederherstellung
 
@@ -368,7 +397,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.11.0.run --repair
+sudo bash leitstelle-live-installer-0.12.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -376,7 +405,7 @@ sudo bash leitstelle-live-installer-0.11.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.11.0.run \
+sudo bash leitstelle-live-installer-0.12.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -399,13 +428,13 @@ systemctl status postgresql redis-server
 ```
 
 `/api/health` zeigt, ob Datenbank, Redis oder Routing fehlen. Direkt nach dem Start lädt der Routing-Dienst
-erst den Graphen. Bei Speichermangel `APP_HEAP` oder `ROUTING_HEAP` in `/etc/leitstelle-live/.env` anpassen
-und `leitstelle-live restart` ausführen.
+erst den Graphen. Bei Speichermangel die Werte anpassen, im Admin-Bereich oder zum Beispiel mit
+`leitstelle-live memory 4 6`.
 
 ### Auftrag aus dem Admin-Bereich läuft nicht
 
 ```bash
-systemctl status leitstelle-live-task.path
+systemctl status leitstelle-live-task.path leitstelle-live-info.path
 journalctl -u leitstelle-live-task -n 100 --no-pager
 ls -l /var/lib/leitstelle-live/requests /var/lib/leitstelle-live-tasks
 ```
@@ -440,8 +469,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.11.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.11.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.12.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.12.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

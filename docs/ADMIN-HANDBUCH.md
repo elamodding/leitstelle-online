@@ -90,8 +90,9 @@ Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Die eigene Rolle l�
 | Tickets | Tickets | Anfragen der Spieler |
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
+| Server und KI | nur Owner | KI, Dienste, Updates, Domain, Speicher, Straßendaten, Protokolle |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
-| Team und Rechte | nur Owner | Rollen, Rechte, zweiter Faktor |
+| Team und Rechte | nur Owner | Teamkonten, Rollen, Rechte, zweiter Faktor |
 
 Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 
@@ -470,6 +471,46 @@ zwangsläufig mit verschwindet, ist fest angehakt, zum Beispiel Einsätze beim L
 Registrierung, Startguthaben, kostenlose erste Wachen, höchste Spielgeschwindigkeit, Einsatzradius und
 -dauer, Hilfsfrist, Grenzen für Verbünde und Großlagen, Kartengrenzen (Bauen und Einsätze) und Schalter für Chat,
 Verbundsgebäude, Großlagen, Tickets, Premium-Anzeige und Notrufabfrage.
+
+## Server und KI
+
+Nur der Owner. Oben steht der laufende oder letzte Auftrag, „Ausgabe ansehen“ zeigt, was der Server gerade tut. Startet das
+Spiel dabei neu, meldet die Seite das und verbindet sich von selbst wieder.
+
+### KI einrichten
+
+1. Beim Anbieter Groq ein Konto ohne Zahlungsdaten und unter „API Keys“ einen Schlüssel anlegen
+2. Reiter „KI“: Schlüssel eintragen, „Schlüssel prüfen und Modelle laden“
+3. Modell wählen (`openai/gpt-oss-120b` ist vorausgewählt, wenn es das gibt), „Speichern und einschalten“
+4. Mit „Bewerten lassen“ einen Text ausprobieren
+
+Der Reiter zeigt auch Verbrauch und letzten Fehler. Die Tagesgrenze steht unter „Wirtschaft“. „KI abschalten“ löscht den
+Schlüssel, danach bewerten feste Regeln.
+
+### Updates
+
+„Nach Updates suchen“, Änderungen lesen, „Version … installieren“. Vorher entsteht ein Backup, eine Version, die nicht
+startet, wird zurückgenommen. Danach „Seite neu laden“.
+
+### Domain und HTTPS
+
+1. Beim Anbieter der Domain einen A-Eintrag auf die IP-Adresse des Servers setzen und warten, bis er gilt
+2. Domain, E-Mail-Adresse und Port 80 eintragen, „Adresse ändern“, zur Bestätigung `ADRESSE` eintippen
+3. Das Spiel unter der neuen Adresse öffnen und neu anmelden
+
+Läuft auf dem Server schon ein anderer Webserver, bleibt der eigene Port (zum Beispiel 8090), und dieser Webserver übernimmt
+HTTPS. Mit unveränderten Angaben repariert der Knopf die Einrichtung. Führt die neue Adresse nicht zum Spiel, hilft der
+Befehl in [INSTALL.md](../INSTALL.md#aufträge-aus-dem-admin-bereich).
+
+### Speicher und Straßendaten
+
+Startet das Spiel mit den neuen Speicherwerten nicht, stellt der Server die alten wieder her. Außerhalb eines neu gewählten
+Gebiets fahren keine Fahrzeuge mehr.
+
+### Neues Teamkonto
+
+Auf der Seite „Team und Rechte“ mit Name, E-Mail-Adresse und Rolle. Das Passwort erscheint nur einmal, gib es weiter. Beim
+ersten Besuch von `/admin` richtet das Mitglied den zweiten Faktor ein.
 
 ## Bekannte Grenzen
 

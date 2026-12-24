@@ -556,6 +556,7 @@ export interface SystemOverview {
     /** Ein Auftrag wartet auf seinen Start. */
     waiting: boolean
     status?: {
+      /** backup, restore, reset, routing, restart, update, setup oder memory */
       task?: string
       state?: 'RUNNING' | 'DONE' | 'FAILED'
       message?: string
@@ -564,4 +565,59 @@ export interface SystemOverview {
       backups?: { name: string; size: number; createdAt: string }[]
     }
   }
+}
+
+export type ServerLog = 'APP' | 'ROUTING' | 'TASK' | 'INSTALL' | 'IMPORT' | 'NGINX'
+
+/** Auskunft des Servers über sich selbst. */
+export interface ServerFacts {
+  /** Name des Dienstes und Zustand laut systemd, zum Beispiel `active`. */
+  services: Record<string, string>
+  domain: string
+  email: string
+  port: number
+  tls: boolean
+  certificateUntil?: string | null
+  osmUrl: string
+  ramGb: number
+  /** Wie in der Konfiguration, zum Beispiel `4g`. */
+  appHeap: string
+  routingHeap: string
+  diskFree: number
+  diskTotal: number
+}
+
+export interface ServerState {
+  version: string
+  startedAt: string
+  online: number
+  tasks: SystemOverview['tasks']
+  /** Fehlt, wenn der Server keine Auskunft gibt. */
+  server?: ServerFacts
+}
+
+export interface Release {
+  current: string
+  latest: string
+  newer: boolean
+  notes: string
+  publishedAt: string
+  checkedAt: string
+}
+
+export interface AiAttempt {
+  at: string
+  rating?: { strength: number; reason: string }
+  error?: string
+}
+
+export interface AiState {
+  active: boolean
+  hasKey: boolean
+  model: string
+  url: string
+  /** Bewertungen in den letzten 24 Stunden. */
+  today: number
+  perDay: number
+  last?: AiAttempt
 }

@@ -122,12 +122,16 @@ public class CampaignService implements JobHandler {
         });
     }
 
+    /** Bewertungen durch die KI in den letzten 24 Stunden. */
+    public long ratedByAi() {
+        return db.sql("SELECT count(*) FROM campaigns WHERE rated_by = 'AI' AND started_at > :since")
+                .param("since", Sql.ts(Sql.now().minus(Duration.ofDays(1)))).query(Long.class).single();
+    }
+
     private Rating rate(String text) {
         Optional<Rating> rating = Optional.empty();
         if (ai.active()) {
-            long today = db.sql("SELECT count(*) FROM campaigns WHERE rated_by = 'AI' AND started_at > :since")
-                    .param("since", Sql.ts(Sql.now().minus(Duration.ofDays(1)))).query(Long.class).single();
-            if (today < settings.getLong("campaigns.aiPerDay")) {
+            if (ratedByAi() < settings.getLong("campaigns.aiPerDay")) {
                 rating = ai.rate(text);
             }
         }

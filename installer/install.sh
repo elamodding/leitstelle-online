@@ -51,6 +51,9 @@ TOTAL=0
 # Fortschrittszeile nur im Terminal. Dateideskriptor 7 führt am Protokoll vorbei dorthin.
 LIVE=false
 [[ ! -t 1 ]] || LIVE=true
+# Ohne Terminal seltener, außer der Admin-Bereich zeigt die Ausgabe an.
+REPORT_SECONDS=300
+[[ -z ${LEITSTELLE_TASK:-} ]] || REPORT_SECONDS=20
 
 # ---------------------------------------------------------------- Ausgabe
 if [[ -t 1 ]]; then RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BOLD=$'\e[1m' OFF=$'\e[0m'
@@ -140,7 +143,7 @@ draw_progress() {
     printf -v bar '%*s' $((all / 5)) ''
     printf -v bar '%-20s' "${bar// /#}"
     live_line "  ${spin:SECONDS%4:1} [${bar// /.}] gesamt ca. $all % | $(duration $((SECONDS - began)))$silent | $shown"
-  elif ((SECONDS - reported >= 300)); then
+  elif ((SECONDS - reported >= REPORT_SECONDS)); then
     reported=$SECONDS
     echo "  ... gesamt ca. $all %, $shown, seit $(duration $((SECONDS - began)))$silent"
   fi
@@ -455,6 +458,14 @@ setup_units() {
   else
     systemctl disable -q --now leitstelle-live-task.{path,service} 2>/dev/null || true
     rm -rf /etc/systemd/system/leitstelle-live-task.{path,service} "$DATA/requests" "$TASKS"
+  fi
+  if [[ -f $TEMPLATES/leitstelle-live-info.path ]]; then
+    install -m 644 "$TEMPLATES"/leitstelle-live-info.{path,service} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable -q --now leitstelle-live-info.path
+  else
+    systemctl disable -q --now leitstelle-live-info.path 2>/dev/null || true
+    rm -f /etc/systemd/system/leitstelle-live-info.{path,service}
   fi
   systemctl daemon-reload
   systemctl enable -q "${SERVICES[@]}"
@@ -999,6 +1010,8 @@ rebuild_routing() {
 
 run_routing() {
   TOTAL=3
+  [[ $OSM_URL != "$GERMANY_URL" ]] || (($(ram_gb) >= 15)) ||
+    die "Für die Routing-Daten ganz Deutschlands sind mindestens 16 GB RAM nötig, vorhanden: $(ram_gb) GB. Wähle ein einzelnes Bundesland."
   trap : INT TERM HUP
   guarded rebuild_routing
   if ((RESULT != 0)); then
@@ -1029,8 +1042,8 @@ run_uninstall() {
     read -rp "Zum Bestätigen „$word“ eingeben: " answer
     [[ $answer == "$word" ]] || die "Abgebrochen."
   fi
-  systemctl disable -q --now leitstelle-live leitstelle-live-routing leitstelle-live-task.{path,service} 2>/dev/null || true
-  rm -f /etc/systemd/system/leitstelle-live{,-routing,-task}.service /etc/systemd/system/leitstelle-live-task.path /etc/cron.d/leitstelle-live \
+  systemctl disable -q --now leitstelle-live leitstelle-live-routing leitstelle-live-task.{path,service} leitstelle-live-info.path 2>/dev/null || true
+  rm -f /etc/systemd/system/leitstelle-live{,-routing,-task,-info}.service /etc/systemd/system/leitstelle-live-{task,info}.path /etc/cron.d/leitstelle-live \
     /etc/logrotate.d/leitstelle-live /etc/nginx/sites-enabled/leitstelle-live "$SITE" \
     /etc/nginx/conf.d/leitstelle-live.conf /usr/local/bin/leitstelle-live "$DONE_MARK"
   rm -rf "$TASKS" /etc/nginx/leitstelle-live /var/cache/nginx/leitstelle-tiles "$OPT"

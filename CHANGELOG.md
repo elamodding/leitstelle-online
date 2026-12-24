@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.12.0
+
+Der Server lässt sich jetzt vollständig im Admin-Bereich verwalten. Stand 2026-12-24.
+
+### Für Betreiber
+
+- Neue Seite „Server und KI“, nur für den Owner:
+  - KI einrichten, prüfen, ausprobieren und abschalten, auch mit anderem Anbieter. Das gilt sofort, ohne Neustart
+  - Zustand der Dienste, Festplatte und Arbeitsspeicher ansehen, Spiel neu starten
+  - Updates suchen, Änderungen lesen und installieren
+  - Domain, E-Mail-Adresse und Port ändern, Zertifikat holen, Server reparieren
+  - Arbeitsspeicher von Spiel und Routing ändern, Gebiet der Straßendaten wechseln
+  - Protokolle live ansehen und speichern, auch die Ausgabe laufender Aufträge
+- „Team und Rechte“: neue Teamkonten anlegen, das Passwort erzeugt der Server
+- Der KI-Schlüssel liegt jetzt in der Datenbank statt in der `.env`. Ein dort schon eingetragener gilt weiter, bis du die KI
+  neu einrichtest oder abschaltest. Backups der Datenbank enthalten ihn
+- Neuer Befehl `leitstelle-live memory`. `leitstelle-live restart` wartet, bis das Spiel wieder antwortet
+- Nur noch auf dem Server gehen: Deinstallation, Update aus einer Datei und die Hilfe bei ausgesperrtem Owner
+
+### Behoben
+
+- Direkt nach dem Abruf wurde ein Fahrzeug bei der nächsten Alarmierung manchmal abgelehnt
+
 ## 0.11.0
 
 Bauzeiten, Ausbaustufen, Abriss, kostenlose KI und Hard-Reset. Stand 2026-12-23.

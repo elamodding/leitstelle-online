@@ -34,7 +34,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Events und gesperrte Adressen"),
+        SETTINGS("Einstellungen, Events, gesperrte Adressen und der Zugang zur KI"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;
@@ -110,7 +110,7 @@ public class HardReset implements ApplicationRunner {
                 case CONTENT -> clear("aao_presets", "mission_templates", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
-                case SETTINGS -> clear("events", "ip_blocks", "game_settings");
+                case SETTINGS -> clear("events", "ip_blocks", "game_settings", "ai_settings");
                 case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "bulk_actions");
             }
         }

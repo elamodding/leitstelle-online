@@ -19,7 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Aufgaben, für die Systemrechte nötig sind: Backups, Wiederherstellung, Hard-Reset, Neuimport der Straßendaten. Das
+ * Aufgaben, für die Systemrechte nötig sind, zum Beispiel Backups, Updates und die Einrichtung der Domain. Das
  * Backend läuft ohne solche Rechte. Es legt nur einen Auftrag ab, den {@code leitstelle-live task} als root prüft und ausführt. Dieser
  * Befehl schreibt auch den Stand, den die Verwaltung hier liest.
  */
@@ -31,7 +31,7 @@ public class ServerTasks {
     public record Backup(String name, long size, Instant createdAt) {
     }
 
-    /** @param task backup, restore, reset oder routing, {@code null} wenn noch nichts lief */
+    /** @param task Name wie in {@code leitstelle-live task}, {@code null} wenn noch nichts lief */
     public record Status(String task, State state, String message, Instant startedAt, Instant finishedAt,
                          List<Backup> backups) {
     }
@@ -46,6 +46,12 @@ public class ServerTasks {
 
     private static final Logger log = LoggerFactory.getLogger(ServerTasks.class);
     private static final Pattern BACKUP = Pattern.compile("db-\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.dump");
+    private static final Pattern REGION = Pattern.compile(
+            "https://download\\.geofabrik\\.de/[a-z0-9/-]{1,150}-latest\\.osm\\.pbf");
+    private static final Pattern DOMAIN = Pattern.compile("([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}");
+    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    /** Wie {@code INTERNAL_PORTS} im Installer. */
+    private static final Set<Integer> INTERNAL_PORTS = Set.of(5432, 6379, 8080, 8990);
     /** Danach gilt eine Aufgabe als abgestürzt, ein neuer Auftrag ist wieder möglich. */
     private static final Duration MAX_RUN = Duration.ofHours(24);
 
@@ -80,8 +86,43 @@ public class ServerTasks {
         request("backup");
     }
 
-    public void routing() {
-        request("routing");
+    /** @param url Ausschnitt von Geofabrik, {@code null} für das bisherige Gebiet */
+    public void routing(String url) {
+        if (url != null && !REGION.matcher(url).matches()) {
+            throw ApiException.badRequest("Das ist kein Ausschnitt von download.geofabrik.de (…-latest.osm.pbf).");
+        }
+        request(url == null ? "routing" : "routing " + url);
+    }
+
+    public void restart() {
+        request("restart");
+    }
+
+    public void update() {
+        request("update");
+    }
+
+    /**
+     * Richtet Dienste, Webserver und Zertifikat neu ein.
+     *
+     * @param domain leer für Betrieb über die IP-Adresse
+     */
+    public void setup(String domain, String email, int port) {
+        if (!domain.isEmpty() && (domain.length() > 200 || !DOMAIN.matcher(domain).matches())) {
+            throw ApiException.badRequest("Die Domain ist ungültig. Gib sie ohne https:// ein, zum Beispiel spiel.example.de.");
+        }
+        if (email.isEmpty() ? !domain.isEmpty() : email.length() > 200 || !EMAIL.matcher(email).matches()) {
+            throw ApiException.badRequest("Für eine Domain ist eine gültige E-Mail-Adresse nötig.");
+        }
+        if (port != 80 && (port < 1024 || port > 65535 || INTERNAL_PORTS.contains(port))) {
+            throw ApiException.badRequest("Erlaubt sind Port 80 oder ein freier Port von 1024 bis 65535, zum Beispiel 8090.");
+        }
+        request("setup " + (domain.isEmpty() ? "keine" : domain) + " " + (email.isEmpty() ? "-" : email) + " " + port);
+    }
+
+    /** Arbeitsspeicher von Spiel und Routing in GB. */
+    public void memory(int app, int routing) {
+        request("memory " + app + " " + routing);
     }
 
     public void restore(String name) {

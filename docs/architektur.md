@@ -36,7 +36,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `buildings` | Gebäude bauen, Bauzeiten, Ausbaustufen, Erweiterungen und Abriss (`ConstructionService`, Job `building.construction`), Betten und Zellen, Dienste der Freiwilligen (`DutyPlan`, `DutyService`) |
 | `vehicles` | Fahrwege und Fahrzeiten (`Journeys`), Ausrückzeit der Freiwilligen (`Turnout`), Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge, Gehälter (`SalaryService`) |
-| `recruiting` | Personalwerbung und Öffentlichkeitsarbeit, Bewertung durch KI (`AiRater`) oder Regeln (`RuleRater`), `--ai-models` |
+| `recruiting` | Personalwerbung und Öffentlichkeitsarbeit, Bewertung durch KI (`AiRater`) oder Regeln (`RuleRater`), Zugang zur KI (`AiSettings`), `--ai-models`, `--ai-save`, `--ai-off` |
 | `aao` | AAO-Vorlagen |
 | `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Notrufabfrage (`EmergencyCalls`), Lagemeldungen (`SituationReports`), Freigabe und Großlagen (`SharedMissions`) |
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
@@ -418,22 +418,48 @@ eine Wache des Spielers in dessen Gebiet liegt.
 
 ## Aufträge an den Server
 
-Das Backend läuft als Benutzer `leitstelle` ohne Systemrechte (systemd-Sandbox). Backup, Wiederherstellung und
-Neuimport der Straßendaten erledigt deshalb ein zweiter Dienst mit root-Rechten:
+Das Backend läuft als Benutzer `leitstelle` ohne Systemrechte (systemd-Sandbox). Backups, Updates, Einrichtung der Domain
+und Ähnliches erledigt deshalb ein zweiter Dienst mit root-Rechten:
 
 ```mermaid
 flowchart LR
   A[Backend<br/>Benutzer leitstelle] -- "requests/request" --> P[leitstelle-live-task.path]
   P --> T[leitstelle-live task<br/>root]
-  T -- "status.json und Backup-Liste" --> A
+  T -- "status.json, task.log" --> A
+  A -- "requests/info" --> Q[leitstelle-live-info.path]
+  Q --> I[leitstelle-live info<br/>root, nur lesend]
+  I -- "info" --> A
 ```
 
 Die Vertrauensgrenze liegt bei der Auftragsdatei (`/var/lib/leitstelle-live/requests/request`): Ihr Inhalt gilt
-als nicht vertrauenswürdig. `leitstelle-live task` liest sie als Benutzer `leitstelle` (höchstens 200 Zeichen)
-und führt nur `backup`, `routing` oder `restore <Name>` aus, wobei der Name dem Muster
-`db-JJJJ-MM-TT_HHMMSS.dump` entsprechen und im Backup-Ordner liegen muss. Befehle oder Pfade lassen sich nicht
-übergeben. Den Stand schreibt nur root nach `/var/lib/leitstelle-live-tasks/status.json`, das Backend liest ihn.
-Auch ein übernommenes Backend kann damit höchstens eine dieser drei Aufgaben auslösen.
+als nicht vertrauenswürdig. `leitstelle-live task` liest sie als Benutzer `leitstelle` (höchstens 600 Zeichen)
+und führt nur aus, was vollständig einem dieser Muster entspricht:
+
+| Auftrag | erlaubte Angaben |
+|---|---|
+| `backup`, `restart`, `update`, `routing` | keine |
+| `restore <Name>` | `db-JJJJ-MM-TT_HHMMSS.dump`, muss im Backup-Ordner liegen |
+| `reset <Teile>` | bekannte Teile, durch Komma getrennt |
+| `routing <Adresse>` | `https://download.geofabrik.de/…-latest.osm.pbf` |
+| `setup <Domain> <E-Mail> <Port>` | Domain oder `keine`, Adresse oder `-` |
+| `memory <Spiel> <Routing>` | ganze GB, zusammen weniger als der Server hat |
+
+Befehle oder Pfade lassen sich nicht übergeben. `update` nennt absichtlich keine Version: root fragt GitHub selbst nach dem
+neuesten Release. Den Stand schreibt nur root nach `/var/lib/leitstelle-live-tasks/status.json`, die Ausgabe nach `task.log`;
+das Backend liest beides. Ein übernommenes Backend kann damit höchstens eine dieser Aufgaben auslösen. Startet ein Auftrag den
+Installer, richtet dieser die Dienste neu ein und ruft dabei wieder `leitstelle-live task` auf; die Umgebungsvariable
+`LEITSTELLE_TASK` verhindert, dass er auf sich selbst wartet.
+
+Auskünfte (`ServerInfo`) laufen getrennt davon: Die Anfrage besteht aus einer zufälligen Kennung und `status` oder
+`log-<Quelle>`, die Antwort beginnt mit derselben Kennung. So bleibt sie auch während eines Auftrags möglich, ohne dass das
+Backend die Protokolle des ganzen Systems lesen darf.
+
+## Zugang zur KI
+
+`AiSettings` hält Schlüssel, Modell und Adresse in der Tabelle `ai_settings`, damit Änderungen ohne Neustart gelten. Ohne Zeile
+gelten `AI_API_KEY`, `AI_MODEL` und `AI_URL` aus der `.env`, eine Zeile mit leerem Schlüssel heißt „abgeschaltet“. Der Schlüssel
+steht dort lesbar, weil das Backend ihn senden muss, und verlässt es nur zum Anbieter: API, Audit-Log und Protokolle nennen ihn
+nie. Wird die Adresse geändert, verlangt der Server den Schlüssel neu, sonst ließe er sich an eine fremde Adresse schicken.
 
 ## Moderation und Wortfilter
 

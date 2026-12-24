@@ -24,7 +24,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -93,8 +92,6 @@ public class PlayerController {
                           @NotBlank(message = "Der Text fehlt.")
                           @Size(max = 4000, message = "Der Text ist zu lang.") String text) {
     }
-
-    private static final String PASSWORD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final PlayerService players;
     private final UserService users;
@@ -215,14 +212,10 @@ public class PlayerController {
     @Transactional
     public Map<String, String> password(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Account account = manage(admin, id);
-        SecureRandom random = new SecureRandom();
-        StringBuilder password = new StringBuilder();
-        for (int i = 0; i < 14; i++) {
-            password.append(PASSWORD_CHARS.charAt(random.nextInt(PASSWORD_CHARS.length())));
-        }
-        users.setPassword(id, password.toString());
+        String password = Passwords.create();
+        users.setPassword(id, password);
         audit.log(admin, "Neues Passwort erzeugt", target(account), null);
-        return Map.of("password", password.toString());
+        return Map.of("password", password);
     }
 
     @PostMapping("/{id}/messages")
