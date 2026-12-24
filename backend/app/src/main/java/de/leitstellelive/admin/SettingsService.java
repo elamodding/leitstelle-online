@@ -96,7 +96,7 @@ class SettingsService {
             system("Funktionen", "feature.majorMissions", "Großlagen starten", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
-            system("Funktionen", "feature.premium", "Premiumwährung anzeigen", Kind.BOOLEAN, 0, 1));
+            system("Funktionen", "feature.premium", "Premiumwährung anzeigen und ausgeben", Kind.BOOLEAN, 0, 1));
 
     private final GameSettings settings;
     private final ApplicationEventPublisher events;

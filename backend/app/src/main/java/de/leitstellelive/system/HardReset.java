@@ -141,6 +141,9 @@ public class HardReset implements ApplicationRunner {
 
     /** Wer danach zu wenig für einen neuen Anfang hätte, bekommt wieder das Startkapital. */
     private void buildings(long startCredits) {
+        // Premiumwährung gibt es nur vom Team, deshalb kommt sie zurück.
+        db.sql("UPDATE users u SET premium_currency = u.premium_currency + b.paid FROM (SELECT user_id, sum(premium_paid) AS paid "
+                + "FROM buildings WHERE premium_paid > 0 GROUP BY user_id) b WHERE b.user_id = u.id").update();
         clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'building.construction', 'campaign.step', "
                 + "'course.finish', 'staff.salary', 'station.duty')");
         db.sql("""

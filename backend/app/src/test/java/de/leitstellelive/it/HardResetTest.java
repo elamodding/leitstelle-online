@@ -71,12 +71,14 @@ class HardResetTest extends AdminFixtures {
         Client rich = rich();
         station(rich);
         long wealth = credits(rich);
+        db.sql("UPDATE buildings SET premium_paid = 15 WHERE user_id = :id").param("id", rich.id).update();
 
         hardReset.reset(HardReset.parse(List.of("buildings")));
 
         assertThat(count("buildings") + count("vehicles") + count("personnel")).isZero();
         assertThat(credits(poor)).isEqualTo(150_000);
         assertThat(credits(rich)).isEqualTo(wealth);
+        assertThat(value("SELECT premium_currency FROM users WHERE id = :id", rich.id, Long.class)).isEqualTo(15);
         assertThat(value("SELECT sum(amount) FROM transactions WHERE user_id = :id AND reason = 'Neuanfang'", poor.id,
                 Long.class)).isEqualTo(149_993);
         assertThat(poor.build(BERLIN).status()).isEqualTo(200);

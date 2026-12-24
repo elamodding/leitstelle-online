@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blocked } from '@/lib/construction'
-import { formatSpan } from '@/lib/format'
+import { formatDuration, formatSpan } from '@/lib/format'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
 
 const large = { key: 'gross', name: 'Großkrankenhaus', requires: [] as string[], minBeds: 0, perBuildings: 5 } as unknown as BuildingExtension
@@ -15,6 +15,10 @@ describe('Ausbau des Krankenhauses', () => {
     expect(blocked(large, four[0], type, [...four, unfinished, house(6, { typeId: 7 }), house(7, { allianceId: 1 })])).toBeDefined()
     expect(blocked(large, four[0], type, [...four, house(5)])).toBeUndefined()
     expect(blocked(large, four[0], type, [...four, house(5, { constructions: [{ kind: 'EXTENSION', key: 'gross' }] })])).toBeDefined()
+  })
+
+  it('counts down in days and hours, then to the second', () => {
+    expect([604_799, 86_400, 86_399].map(formatDuration)).toEqual(['6 Tage 23 Std.', '1 Tag', '23 Std. 59 Min. 59 Sek.'])
   })
 
   it('formats spans of several days', () => {

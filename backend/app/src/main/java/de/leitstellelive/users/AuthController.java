@@ -101,8 +101,8 @@ class AuthController {
                               HttpServletResponse response) {
         String network = RateLimiter.network(request.getRemoteAddr());
         limiter.check("login-ip:" + network, 30, Duration.ofMinutes(15));
-        limiter.check("login-name:" + network + ":" + body.login.trim().toLowerCase(Locale.ROOT),
-                8, Duration.ofMinutes(15));
+        String attempts = "login-name:" + network + ":" + body.login.trim().toLowerCase(Locale.ROOT);
+        limiter.check(attempts, 8, Duration.ofMinutes(15));
         var login = users.findLogin(body.login);
         String hash = login.map(UserService.Login::passwordHash).orElse(dummyHash);
         boolean matches = body.password.getBytes(StandardCharsets.UTF_8).length <= 72
@@ -123,6 +123,7 @@ class AuthController {
         if (!login.get().role().isStaff() && blocks.isBlocked(request.getRemoteAddr())) {
             throw new ApiException(HttpStatus.FORBIDDEN, IpBlocks.MESSAGE);
         }
+        limiter.reset(attempts);
         logins.add(login.get().id(), LoginLog.Kind.LOGIN, request);
         startSession(new SessionUser(login.get().id(), login.get().role(), login.get().sessionVersion()), request, response);
         return users.profile(login.get().id());

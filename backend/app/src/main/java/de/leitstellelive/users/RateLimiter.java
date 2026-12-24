@@ -20,11 +20,13 @@ import org.springframework.stereotype.Component;
 public class RateLimiter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
-    /** Zählen und Ablauf setzen in einem Schritt, damit kein Schlüssel ohne Ablauf zurückbleibt. */
+    /** Zählen und Ablauf setzen in einem Schritt, damit kein Schlüssel ohne Ablauf zurückbleibt. Antwort: Wartezeit in ms. */
     private static final RedisScript<Long> INCREMENT = new DefaultRedisScript<>("""
             local n = redis.call('INCR', KEYS[1])
             if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
-            return n""", Long.class);
+            if n <= tonumber(ARGV[2]) then return 0 end
+            return math.max(redis.call('PTTL', KEYS[1]), 1)""", Long.class);
+    private static final String PREFIX = "leitstelle:rate:";
 
     private final StringRedisTemplate redis;
 
@@ -47,15 +49,26 @@ public class RateLimiter {
     }
 
     public void check(String key, int max, Duration window) {
-        Long count;
+        Long wait;
         try {
-            count = redis.execute(INCREMENT, List.of("leitstelle:rate:" + key), Long.toString(window.toMillis()));
+            wait = redis.execute(INCREMENT, List.of(PREFIX + key), Long.toString(window.toMillis()), Integer.toString(max));
         } catch (DataAccessException e) {
             log.warn("Rate-Limit nicht prüfbar: {}", e.getMessage());
             return;
         }
-        if (count != null && count > max) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "Zu viele Anfragen. Bitte warte einen Moment.");
+        if (wait != null && wait > 0) {
+            long minutes = (wait + 59_999) / 60_000;
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "Zu viele Anfragen. Bitte warte "
+                    + (minutes < 2 ? "einen Moment." : "noch " + minutes + " Minuten."));
+        }
+    }
+
+    /** Beginnt die Zählung neu, etwa nach einer erfolgreichen Anmeldung. */
+    public void reset(String key) {
+        try {
+            redis.delete(PREFIX + key);
+        } catch (DataAccessException e) {
+            log.warn("Rate-Limit nicht zurückgesetzt: {}", e.getMessage());
         }
     }
 }

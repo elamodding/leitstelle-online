@@ -208,6 +208,7 @@ leitstelle-live reset                  # Hard-Reset, fragt ab, was gelöscht wir
 leitstelle-live create-admin           # Teamkonto anlegen
 leitstelle-live reset-password         # neues Passwort setzen, Rolle bleibt
 leitstelle-live reset-2fa              # zweiten Faktor eines Teammitglieds zurücksetzen
+leitstelle-live unlock                 # Sperre nach zu vielen Anmeldeversuchen aufheben
 leitstelle-live maintenance on|off     # Wartungsmodus
 leitstelle-live ai                     # KI für die Öffentlichkeitsarbeit einrichten
 leitstelle-live ai off                 # KI abschalten
@@ -218,7 +219,10 @@ leitstelle-live update --latest        # Update vom GitHub-Release
 Außer `help` brauchen alle Befehle Root-Rechte. `create-admin` setzt für ein vorhandenes Konto (gleicher
 Name und gleiche E-Mail-Adresse) Rolle und Passwort neu. `reset-password` ändert nur das Passwort,
 `reset-2fa` entfernt den zweiten Faktor (Telefon verloren). Alle drei beenden alle laufenden Sitzungen des
-Kontos.
+Kontos und heben Sperren wegen zu vieler Versuche auf.
+
+Nach 8 Anmeldeversuchen ohne Erfolg je Name (30 Versuche je Anschluss) oder 8 falschen 2FA-Codes ist die Anmeldung
+höchstens 15 Minuten gesperrt. `unlock` hebt das sofort auf.
 
 Im Wartungsmodus erhalten Spieler eine Wartungsmeldung, die Registrierung ist gesperrt, Teammitglieder
 (jede Rolle außer `PLAYER`) bleiben im Spiel.

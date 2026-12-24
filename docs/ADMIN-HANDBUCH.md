@@ -219,8 +219,8 @@ Einschränkungen:
 - Sich selbst sperren oder löschen ist nicht möglich
 - Gebäude lassen sich nur löschen, wenn alle zugehörigen Fahrzeuge auf der Wache sind und kein Transport
   dorthin läuft. Fahrzeuge lassen sich nur auf der Wache löschen, die Besatzung bleibt
-- Premiumwährung und „Premium bis“ haben im Spiel noch keine Wirkung. Der Stand der Premiumwährung erscheint
-  nur in der Kopfzeile, abschaltbar unter „System“
+- Mit Premiumwährung bezahlen Spieler einzelne Erweiterungen, z. B. Fachabteilungen. Unter „System“ lässt sie sich
+  abschalten. „Premium bis“ hat im Spiel noch keine Wirkung
 
 ### Leseansicht
 
@@ -336,7 +336,8 @@ Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), der Preis fürs Überspringen je Minute, die Frist für
 den kostenlosen Abriss und dessen Gebühr danach. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.
 Dort stehen auch je Erweiterung der Aufschlag für Patienten einer Fachabteilung, der Preis in Premiumwährung und die Grenze
-„nur in jedem x-ten Gebäude“. Premiumwährung bekommen Spieler nur von dir (Spielerakte), kaufen lässt sie sich nicht.
+„nur in jedem x-ten Gebäude“. Diese Grenze gilt beim Baubeginn, ein späterer
+Abriss anderer Gebäude ändert nichts mehr. Premiumwährung bekommen Spieler nur von dir (Spielerakte), kaufen lässt sie sich nicht.
 
 Vor dem Ändern lohnt der Blick darunter:
 

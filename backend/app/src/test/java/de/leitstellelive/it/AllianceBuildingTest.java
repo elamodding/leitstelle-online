@@ -39,10 +39,10 @@ class AllianceBuildingTest extends AllianceFixtures {
         Response extended = allianceExtend(leader, building, "kardiologie");
         ok(extended);
         assertThat(extended.body().get("departments")).anyMatch(d -> d.asText().equals("Kardiologie"));
-        assertThat(treasury(id)).isEqualTo(70_000);
+        assertThat(treasury(id)).isEqualTo(40_000);
         assertThat(allianceExtend(leader, building, "kardiologie").status()).isEqualTo(409);
         assertThat(allianceExtend(leader, building, "gibt-es-nicht").status()).isEqualTo(400);
-        assertThat(treasury(id)).isEqualTo(70_000);
+        assertThat(treasury(id)).isEqualTo(40_000);
     }
 
     @Test

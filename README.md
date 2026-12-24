@@ -42,7 +42,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
-- Einsätze aus 104 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
+- Einsätze aus 141 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
   Eskalationen und Nachforderungen; 22 saisonale Vorlagen während passender Events
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
   die Zelle, Übergabe

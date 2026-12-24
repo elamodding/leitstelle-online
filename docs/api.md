@@ -403,7 +403,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | Feld | Inhalt |
 |---|---|
 | `limits` | Grenzwerte und Faktoren zur Anzeige, geprüft wird auf dem Server. `buildingFactor` und `vehicleFactor` enthalten den Rabatt laufender Events |
-| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403; `premium` betrifft nur die Anzeige |
+| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403; ohne `premium` lässt sich keine Premiumwährung ausgeben (409) |
 | `snippets` | Textbausteine für Rückmeldungen |
 | `callsignSchemes` | Bundesländer mit Funkrufnamen-Schema |
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |

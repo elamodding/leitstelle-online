@@ -28,13 +28,17 @@ Stand 2026-12-24.
 - „Team und Rechte“: neue Teamkonten anlegen, das Passwort erzeugt der Server
 - Der KI-Schlüssel liegt jetzt in der Datenbank statt in der `.env`. Ein dort schon eingetragener gilt weiter, bis du die KI
   neu einrichtest oder abschaltest. Backups der Datenbank enthalten ihn
-- Im Editor bearbeitete Krankenhäuser und Einsätze bleiben, wie sie sind. Aufschlag, Preis in Premiumwährung und die Grenze je
+- Hast du das Krankenhaus im Editor bearbeitet, bleiben seine Werte. Es bekommt nur die neuen Abteilungen und das
+  Großkrankenhaus dazu. Bearbeitete Einsätze bleiben ganz unverändert. Aufschlag, Preis in Premiumwährung und die Grenze je
   Gebäudezahl sind unter „Inhalte“ einstellbar
 - Neuer Befehl `leitstelle-live memory`. `leitstelle-live restart` wartet, bis das Spiel wieder antwortet
 - Nur noch auf dem Server gehen: Deinstallation, Update aus einer Datei und die Hilfe bei ausgesperrtem Owner
 
+- Neuer Befehl `leitstelle-live unlock` hebt die Sperre nach zu vielen Anmeldeversuchen auf
+
 ### Behoben
 
+- „Zu viele Anfragen“ nennt jetzt die Wartezeit. Eine erfolgreiche Anmeldung zählt nicht mehr als Versuch
 - Direkt nach dem Abruf wurde ein Fahrzeug bei der nächsten Alarmierung manchmal abgelehnt
 
 ## 0.11.0

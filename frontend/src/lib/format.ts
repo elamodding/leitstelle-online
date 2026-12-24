@@ -22,6 +22,8 @@ export function formatMinutes(seconds: number): string {
 /** 214 → „03 Min. 34 Sek.“ */
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds))
+  // Ab einem Tag reichen Tage und Stunden.
+  if (total >= 86_400) return formatSpan(total - (total % 3600))
   const pad = (n: number) => String(n).padStart(2, '0')
   const hours = Math.floor(total / 3600)
   const rest = `${pad(Math.floor((total % 3600) / 60))} Min. ${pad(total % 60)} Sek.`

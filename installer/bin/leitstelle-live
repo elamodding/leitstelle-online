@@ -37,6 +37,7 @@ Aufruf: leitstelle-live <befehl>
   create-admin           Teamkonto anlegen, bei vorhandenem Konto Rolle und Passwort setzen
   reset-password         neues Passwort für ein Konto, die Rolle bleibt
   reset-2fa              zweiten Faktor eines Teammitglieds zurücksetzen (Telefon verloren)
+  unlock                 Sperre nach zu vielen Anmeldeversuchen sofort aufheben
   reset                  Hard-Reset: ausgewählte Teile des Spielstands löschen, vorher mit Backup
   maintenance on|off     Wartungsmodus
   ai                     kostenlose KI für die Bewertung der Öffentlichkeitsarbeit einrichten
@@ -268,6 +269,18 @@ clear_sessions() {
   redis-cli -h 127.0.0.1 --scan --pattern 'leitstelle:session:*' | xargs -r redis-cli -h 127.0.0.1 unlink > /dev/null
 }
 
+clear_limits() {
+  local -x REDISCLI_AUTH
+  REDISCLI_AUTH=$(env_value REDIS_PASSWORD)
+  redis-cli -h 127.0.0.1 --scan --pattern 'leitstelle:rate:*' | xargs -r -d '\n' redis-cli -h 127.0.0.1 unlink > /dev/null
+}
+
+cmd_unlock() {
+  need_root
+  clear_limits || die "Redis antwortet nicht."
+  echo "Alle Sperren wegen zu vieler Anfragen sind aufgehoben."
+}
+
 # Stand der Aufträge und Liste der Backups für den Admin-Bereich. Ohne Angaben wird nur die Liste erneuert.
 write_task_status() { # [AUFGABE RUNNING|DONE|FAILED MELDUNG]
   [[ -d $TASKS ]] || return 0
@@ -448,6 +461,7 @@ cmd_create_admin() {
   [[ $role =~ ^(OWNER|ADMIN|MODERATOR|CONTENT_EDITOR|SUPPORT)$ ]] || die "Unbekannte Rolle: $role"
   read_password
   run_app --create-admin "--name=$name" "--email=$email" "--role=$role" <<< "$password"
+  clear_limits || true
 }
 
 cmd_reset_password() {
@@ -456,12 +470,14 @@ cmd_reset_password() {
   read -rp "Benutzername: " name
   read_password
   run_app --reset-password "--name=$name" <<< "$password"
+  clear_limits || true
 }
 cmd_reset_2fa() {
   need_root
   local name
   read -rp "Benutzername: " name
   run_app --reset-2fa "--name=$name"
+  clear_limits || true
 }
 
 read_password() { # setzt password des Aufrufers
@@ -601,6 +617,7 @@ case ${1:-} in
   create-admin) cmd_create_admin ;;
   reset-password) cmd_reset_password ;;
   reset-2fa) cmd_reset_2fa ;;
+  unlock) cmd_unlock ;;
   ai) cmd_ai "${2:-}" ;;
   maintenance) cmd_maintenance "${2:-}" ;;
   update) cmd_update "${2:-}" ;;

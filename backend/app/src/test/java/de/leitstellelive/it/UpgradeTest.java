@@ -101,6 +101,31 @@ class UpgradeTest extends StaffFixtures {
         old.sql("INSERT INTO " + table + " (" + columns + ") SELECT " + columns + " FROM public." + table).update();
     }
 
+    /** V15 überschreibt ein bearbeitetes Krankenhaus nicht, ergänzt aber die neuen Abteilungen. */
+    @Test
+    void migrationAddsDepartmentsToAnEditedHospital() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("14").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"kardiologie\", \"cost\": 1}, "
+                    + "{\"key\": \"urologie\", \"cost\": 2}]' WHERE key = 'krankenhaus'").update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) "
+                    + "VALUES ('building-types', 'krankenhaus', '{}', 'x')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT string_agg((e ->> 'key') || ' ' || (e ->> 'cost'), ', ') FROM building_types, "
+                    + "jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
+                    .query(String.class).single()).isEqualTo("kardiologie 1, urologie 2, gynaekologie 70000, "
+                    + "neurochirurgie 70000, kardiochirurgie 70000, grosskrankenhaus 200000");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** Vorhandene Wachen behalten mit V12 und V13 ihre Stellplätze als Ausbaustufen, neue beginnen mit einem. */
     @Test
     void migrationToSmallStationsKeepsExistingSlots() {

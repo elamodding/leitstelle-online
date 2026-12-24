@@ -138,7 +138,9 @@ public class ConstructionService implements JobHandler {
         Building building = own(userId, buildingId);
         buildings.changed(building);
         extend(building, key, premium ? null : account(userId));
-        buildings.requireFirstVehicleAffordable(userId);
+        if (!premium) {
+            buildings.requireFirstVehicleAffordable(userId);
+        }
         return buildings.find(buildingId).orElseThrow();
     }
 
@@ -384,7 +386,8 @@ public class ConstructionService implements JobHandler {
         }
         buildings.delete(building.id());
         if (result.refund() > 0) {
-            account.book(result.refund(), "Erstattung nach Abriss: " + building.name(), "refund", building.id());
+            account.book(result.refund(), "Erstattung nach Abriss: " + building.name()
+                    + (result.premium() > 0 ? " (und " + result.premium() + " Premium)" : ""), "refund", building.id());
         } else if (result.fee() > 0) {
             account.book(-result.fee(), "Abriss: " + building.name(), "demolition", building.id());
         }
