@@ -62,6 +62,8 @@ export interface BuildingType {
     /** Bauzeit eines neuen Gebäudes. */
     buildMinutes: number
     levels?: BuildingLevels
+    /** Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen. */
+    bonus: number
   }
   extensions: BuildingExtension[]
   /** Nicht mehr aktive Typen bleiben bestehen, sind aber nicht mehr zu bauen. */
@@ -93,6 +95,12 @@ export interface BuildingExtension {
   requires: string[]
   /** So viele Betten müssen vorher da sein. */
   minBeds: number
+  /** Aufschlag in Prozent auf die Vergütung für Patienten ihrer Fachabteilungen. */
+  bonus: number
+  /** Preis in Premiumwährung statt Credits, 0 = nicht möglich. */
+  premium: number
+  /** Nur in jedem so vielten fertigen Gebäude dieses Typs möglich, 0 = in jedem. */
+  perBuildings: number
 }
 
 /** Lehrgang. `school` ist der Schlüssel des Gebäudetyps, `cost` gilt je Teilnehmer. */
@@ -167,6 +175,8 @@ export interface Building {
   muster?: Muster
   /** Laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung. */
   constructions: Construction[]
+  /** Aufschlag in Prozent auf die Vergütung von Patienten, je Fachabteilung. */
+  bonuses: Record<string, number>
 }
 
 export interface Construction {
@@ -183,6 +193,8 @@ export interface Construction {
 /** Folgen eines Abrisses. Bis `freeUntil` ist er kostenlos, und alle Ausgaben kommen zurück. */
 export interface Demolition {
   refund: number
+  /** Erstattete Premiumwährung. */
+  premium: number
   fee: number
   freeUntil: string
 }
@@ -334,14 +346,14 @@ export interface TransportDestination {
   /** Fehlt ohne Straßenverbindung. */
   seconds?: number
   meters?: number
+  /** Mit Aufschlag der Fachabteilung oder Abzug, wenn sie fehlt. */
+  credits: number
   /** Eigenes Gebäude, Verbundsgebäude oder das des Spielers, dem der Einsatz gehört. */
   owner: 'OWN' | 'ALLIANCE' | 'MISSION'
 }
 
 export interface TransportOptions {
   person: Person
-  credits: number
-  creditsUnsuitable: number
   destinations: TransportDestination[]
 }
 

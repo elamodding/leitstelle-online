@@ -609,7 +609,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | Schlüssel | Vorgabe | Bedeutung |
 |---|---|---|
 | `economy.patientCredits` | 300 | Credits je Patiententransport |
-| `economy.wrongDepartmentFactor` | 0.5 | Anteil davon ohne passende Fachabteilung |
+| `economy.wrongDepartmentFactor` | 0.5 | Anteil davon ohne passende Fachabteilung. Den Aufschlag mit ihr nennt der Gebäudetyp (`bonus`) |
 | `economy.prisonerCredits` | 200 | Credits je Gefangenentransport |
 | `transport.handoverSeconds` | 45 | Dauer der Übergabe |
 | `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |

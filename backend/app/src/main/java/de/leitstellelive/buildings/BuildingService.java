@@ -22,8 +22,10 @@ import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -45,6 +47,7 @@ public class BuildingService {
      * @param duty     gerade ist Dienst, bei einer Freiwilligen Feuerwehr sind also schon Leute auf der Wache
      * @param muster   laufende Anfahrt der Einsatzkräfte zur Wache, sonst {@code null}
      * @param level    Ausbaustufe, beginnt bei 0
+     * @param bonuses  Aufschlag in Prozent auf die Vergütung von Patienten, je Fachabteilung
      * @param constructions laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
@@ -52,7 +55,7 @@ public class BuildingService {
                            List<String> departments, int occupied, int personnel, int personnelCapacity, int classrooms,
                            int seats, List<Course> courses, Long allianceId, boolean volunteer,
                            Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster,
-                           List<Construction> constructions) {
+                           List<Construction> constructions, Map<String, Integer> bonuses) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -473,7 +476,17 @@ public class BuildingService {
                 Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("volunteer"), staffingLock(rs),
                 rs.getString("campaign") == null ? null : json.read(rs.getString("campaign"), Campaign.class),
                 rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs),
-                constructions);
+                constructions, ready == 0 ? Map.of() : bonuses(type, built));
+    }
+
+    private static Map<String, Integer> bonuses(Catalog.BuildingType type, List<Catalog.Extension> built) {
+        Map<String, Integer> result = new TreeMap<>();
+        if (type.capacity().bonus() > 0) {
+            type.capacity().departments().forEach(d -> result.put(d, type.capacity().bonus()));
+        }
+        built.stream().filter(e -> e.bonus() > 0)
+                .forEach(e -> e.departments().forEach(d -> result.merge(d, e.bonus(), Math::max)));
+        return result;
     }
 
     private Muster muster(ResultSet rs) throws SQLException {

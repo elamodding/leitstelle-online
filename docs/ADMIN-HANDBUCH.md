@@ -335,6 +335,8 @@ Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
 Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), der Preis fürs Überspringen je Minute, die Frist für
 den kostenlosen Abriss und dessen Gebühr danach. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.
+Dort stehen auch je Erweiterung der Aufschlag für Patienten einer Fachabteilung, der Preis in Premiumwährung und die Grenze
+„nur in jedem x-ten Gebäude“. Premiumwährung bekommen Spieler nur von dir (Spielerakte), kaufen lässt sie sich nicht.
 
 Vor dem Ändern lohnt der Blick darunter:
 

@@ -24,7 +24,7 @@ class ExtensionAndFleetTest extends PersonFixtures {
         assertThat(second.body().get("departments")).extracting(d -> d.asText())
                 .containsExactlyInAnyOrder("Innere Medizin", "Chirurgie", "Kardiologie");
         assertThat(second.body().get("extensions")).hasSize(2);
-        assertThat(credits(player)).isEqualTo(before - 40_000 - 50_000);
+        assertThat(credits(player)).isEqualTo(before - 70_000 - 50_000);
     }
 
     @Test
@@ -65,7 +65,7 @@ class ExtensionAndFleetTest extends PersonFixtures {
         var a = CompletableFuture.supplyAsync(() -> extend(player, hospital, "kardiologie").status());
         var b = CompletableFuture.supplyAsync(() -> extend(player, hospital, "kardiologie").status());
         assertThat(List.of(a.join(), b.join())).containsExactlyInAnyOrder(200, 409);
-        assertThat(credits(player)).isEqualTo(before - 40_000);
+        assertThat(credits(player)).isEqualTo(before - 70_000);
     }
 
     @Test
@@ -89,10 +89,10 @@ class ExtensionAndFleetTest extends PersonFixtures {
         Client player = rich();
         long hospital = building(player, "krankenhaus", "Klinik");
         // Günstigstes Grundfahrzeug der Rettungswache: RTW für 12 000.
-        db.sql("UPDATE users SET credits = 51999 WHERE id = :id").param("id", player.id).update();
+        db.sql("UPDATE users SET credits = 81999 WHERE id = :id").param("id", player.id).update();
         assertThat(extend(player, hospital, "kardiologie").status()).isEqualTo(409);
-        assertThat(credits(player)).isEqualTo(51_999);
-        db.sql("UPDATE users SET credits = 52000 WHERE id = :id").param("id", player.id).update();
+        assertThat(credits(player)).isEqualTo(81_999);
+        db.sql("UPDATE users SET credits = 82000 WHERE id = :id").param("id", player.id).update();
         assertThat(extend(player, hospital, "kardiologie").status()).isEqualTo(200);
     }
 
@@ -103,7 +103,7 @@ class ExtensionAndFleetTest extends PersonFixtures {
         long ems = value("SELECT id FROM buildings WHERE name = 'Erste Wache' AND user_id = :id", player.id,
                 Long.class);
         vehicle(player, ems, "rtw");
-        db.sql("UPDATE users SET credits = 40000 WHERE id = :id").param("id", player.id).update();
+        db.sql("UPDATE users SET credits = 70000 WHERE id = :id").param("id", player.id).update();
         assertThat(extend(player, hospital, "kardiologie").status()).isEqualTo(200);
         assertThat(credits(player)).isZero();
     }

@@ -31,7 +31,8 @@ export function formatDuration(seconds: number): string {
 /** Feste Dauer ohne überflüssige Nullen, z. B. „1 Std. 30 Min.“ oder „sofort“. */
 export function formatSpan(seconds: number): string {
   const total = Math.max(0, Math.round(seconds))
-  const parts = [[Math.floor(total / 3600), 'Std.'], [Math.floor((total % 3600) / 60), 'Min.'], [total % 60, 'Sek.']] as const
+  const days = Math.floor(total / 86_400)
+  const parts = [[days, days === 1 ? 'Tag' : 'Tage'], [Math.floor((total % 86_400) / 3600), 'Std.'], [Math.floor((total % 3600) / 60), 'Min.'], [total % 60, 'Sek.']] as const
   return parts.filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join(' ') || 'sofort'
 }
 

@@ -96,8 +96,8 @@ export const api = {
     request<Building>('POST', `/api/v1/buildings/${id}/advertising`, { strength, days }),
   publicRelations: (id: number, description: string, days: number) =>
     request<CampaignOutcome>('POST', `/api/v1/buildings/${id}/public-relations`, { description, days }),
-  extendBuilding: (id: number, key: string) =>
-    request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key }),
+  extendBuilding: (id: number, key: string, premium = false) =>
+    request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key, premium }),
   raiseBuilding: (building: Building) => request<Building>('POST', `${site(building)}/level`),
   skipConstruction: (building: Building, id: number) => request<Building>('POST', `${site(building)}/constructions/${id}/skip`),
   demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),

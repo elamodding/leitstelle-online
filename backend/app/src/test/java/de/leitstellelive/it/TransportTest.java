@@ -45,12 +45,12 @@ class TransportTest extends PersonFixtures {
 
         Response options = options(player, rtw);
         assertThat(options.status()).isEqualTo(200);
-        assertThat(options.body().get("credits").asLong()).isEqualTo(300);
-        assertThat(options.body().get("creditsUnsuitable").asLong()).isEqualTo(150);
         assertThat(options.body().get("destinations")).hasSize(1);
         JsonNode target = options.body().get("destinations").get(0);
         assertThat(target.get("buildingId").asLong()).isEqualTo(hospital);
         assertThat(target.get("suitable").asBoolean()).isTrue();
+        // Chirurgie bringt 15 % Aufschlag auf 300 Credits.
+        assertThat(target.get("credits").asLong()).isEqualTo(345);
         assertThat(target.get("free").asInt()).isEqualTo(8);
         assertThat(target.get("capacity").asInt()).isEqualTo(8);
         // 130 s Grundfahrzeit, RTW (1,05) mit Sonderrechten (1,3).
@@ -97,6 +97,8 @@ class TransportTest extends PersonFixtures {
         assertThat(destinations).extracting(d -> d.get("buildingId").asLong()).containsExactly(cardio, plain)
                 .doesNotContain(police);
         assertThat(destinations.get(1).get("suitable").asBoolean()).isFalse();
+        assertThat(destinations).as("mit 50 % Aufschlag, ohne Abteilung die Hälfte")
+                .extracting(d -> d.get("credits").asLong()).containsExactly(450L, 150L);
 
         // Ein volles passendes Haus rückt hinter ein freies unpassendes.
         fill(player, mission, cardio, 10);
@@ -393,8 +395,7 @@ class TransportTest extends PersonFixtures {
         awaitStatus(car, 5);
 
         JsonNode options = options(player, car).body();
-        assertThat(options.get("credits").asLong()).isEqualTo(200);
-        assertThat(options.get("creditsUnsuitable").asLong()).isEqualTo(200);
+        assertThat(options.at("/destinations/0/credits").asLong()).isEqualTo(200);
         assertThat(options.get("destinations")).extracting(d -> d.get("buildingId").asLong()).containsExactly(police);
         assertThat(options.at("/destinations/0/capacity").asInt()).isEqualTo(3);
         // Ohne Sonderrechte.

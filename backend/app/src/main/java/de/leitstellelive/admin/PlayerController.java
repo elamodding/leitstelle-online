@@ -153,7 +153,7 @@ public class PlayerController {
         if (credits) {
             players.bookCredits(id, amount, body.reason);
         } else {
-            players.addPremium(id, amount);
+            economy.bookPremium(id, amount);
         }
         Account after = players.account(id);
         audit.log(admin, credits ? "Credits gebucht" : "Premiumwährung gebucht", target(before), body.reason, balance,

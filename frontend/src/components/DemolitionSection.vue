@@ -47,7 +47,7 @@ async function demolish() {
   <section class="demolition">
     <h3>Gebäude abreißen</h3>
     <template v-if="offer">
-      <p v-if="!offer.fee && freeSeconds > 0">Noch {{ formatDuration(freeSeconds) }} kostenlos. Du bekommst alles zurück, was du für das Gebäude und dort gekaufte Fahrzeuge bezahlt hast: <strong>{{ formatNumber(offer.refund) }} Credits</strong>.</p>
+      <p v-if="!offer.fee && freeSeconds > 0">Noch {{ formatDuration(freeSeconds) }} kostenlos. Du bekommst alles zurück, was du für das Gebäude und dort gekaufte Fahrzeuge bezahlt hast: <strong>{{ formatNumber(offer.refund) }} Credits<template v-if="offer.premium"> und {{ formatNumber(offer.premium) }} Premium</template></strong>.</p>
       <p v-else>Die Frist für die volle Erstattung ist vorbei. Der Abriss kostet <strong>{{ formatNumber(offer.fee) }} Credits</strong>. Je weiter ein Gebäude ausgebaut ist, desto teurer wird er.</p>
       <div v-if="asking" class="ask" role="alert">
         <p><strong>„{{ building.name }}“ wirklich abreißen?</strong>

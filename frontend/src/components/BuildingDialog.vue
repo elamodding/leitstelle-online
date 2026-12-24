@@ -83,6 +83,9 @@ async function fill(vehicle: Vehicle) {
   if (result) game.apply({ type: 'vehicle.status', at: '', data: result })
   busy.value = false
 }
+/** Mit dem Aufschlag auf die Vergütung ihrer Patienten. */
+const departments = computed(() => building.value?.departments
+  .map((d) => (building.value?.bonuses[d] ? `${d} (+${building.value.bonuses[d]} % Vergütung)` : d)).join(', '))
 </script>
 
 <template>
@@ -110,7 +113,7 @@ async function fill(vehicle: Vehicle) {
     <div v-if="tab === 'overview'" class="overview">
       <template v-if="building.beds || building.cells">
         <h3>{{ building.beds ? 'Betten' : 'Zellen' }} <span class="muted">{{ building.occupied }} von {{ building.beds || building.cells }} belegt</span></h3>
-        <p v-if="building.departments.length" class="text">Fachabteilungen: {{ building.departments.join(', ') }}</p>
+        <p v-if="building.departments.length" class="text">Fachabteilungen: {{ departments }}</p>
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
         <p><strong>{{ building.volunteer ? 'Freiwillige Feuerwehr' : 'Berufsfeuerwehr' }}</strong>

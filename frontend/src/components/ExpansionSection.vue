@@ -19,6 +19,7 @@ const inProgress = (extension: BuildingExtension) => props.building.construction
 const benefit = (e: BuildingExtension) => [
   e.slots && `+${e.slots} ${e.slots === 1 ? 'Stellplatz' : 'Stellplätze'}`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
   e.personnel && `+${e.personnel} Personal`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
+  e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
 ].filter(Boolean).join(', ')
 
 async function run(action: () => Promise<Building>) {
@@ -27,8 +28,11 @@ async function run(action: () => Promise<Building>) {
   if (result) game.apply({ type: 'building.updated', at: '', data: result })
   busy.value = false
 }
-const extend = (e: BuildingExtension) =>
-  run(() => (props.building.allianceId ? api.extendAllianceBuilding : api.extendBuilding)(props.building.id, e.key))
+const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values())
+/** Premiumwährung gehört dem Spieler, nicht dem Verbund. */
+const premium = (e: BuildingExtension) => (!props.building.allianceId && game.has('premium') ? e.premium : 0)
+const extend = (e: BuildingExtension, withPremium = false) =>
+  run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key, withPremium)))
 </script>
 
 <template>
@@ -57,20 +61,27 @@ const extend = (e: BuildingExtension) =>
         <tbody>
           <tr v-for="extension in type.extensions" :key="extension.key">
             <td class="main"><strong>{{ extension.name }}</strong>
-              <small v-if="!building.extensions.includes(extension.key) && blocked(extension, building, type)" class="reason">{{ blocked(extension, building, type) }}</small></td>
+              <small v-if="!building.extensions.includes(extension.key) && !inProgress(extension) && reason(extension)" class="reason">{{ reason(extension) }}</small></td>
             <td class="main">{{ benefit(extension) }}</td>
             <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes)) }}</td>
-            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}</td>
+            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}<small v-if="premium(extension)" class="premium">oder {{ formatNumber(extension.premium) }} Premium</small></td>
             <td class="num">
               <span v-if="building.extensions.includes(extension.key)" class="muted">✓ gebaut</span>
               <span v-else-if="inProgress(extension)" class="muted">im Bau</span>
-              <button
-                v-else-if="editable" class="btn btn-small btn-primary"
-                :disabled="busy || waiting || !!blocked(extension, building, type) || funds < game.extensionPrice(extension)"
-                :aria-label="`${extension.name} bauen`" @click="extend(extension)"
-              >
-                Bauen
-              </button>
+              <span v-else-if="editable" class="buy">
+                <button
+                  class="btn btn-small btn-primary" :disabled="busy || waiting || !!reason(extension) || funds < game.extensionPrice(extension)"
+                  :aria-label="`${extension.name} bauen`" @click="extend(extension)"
+                >
+                  Bauen
+                </button>
+                <button
+                  v-if="premium(extension) && (game.me?.premiumCurrency ?? 0) >= extension.premium" class="btn btn-small" :disabled="busy || waiting || !!reason(extension)"
+                  :aria-label="`${extension.name} mit ${extension.premium} Premium bauen`" @click="extend(extension, true)"
+                >
+                  Mit Premium
+                </button>
+              </span>
             </td>
           </tr>
         </tbody>
@@ -85,4 +96,6 @@ const extend = (e: BuildingExtension) =>
 h3 { font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); }
 .reason { display: block; color: var(--fms-3); }
+.premium { display: block; color: var(--text-muted); }
+.buy { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 </style>

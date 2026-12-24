@@ -75,7 +75,7 @@ async function send(destination: TransportDestination) {
                 <td data-label="Fahrzeit">{{ d.seconds === undefined ? 'keine Straßenverbindung' : formatDuration(d.seconds) }}</td>
                 <td v-if="patient" data-label="Fachabteilung" :class="d.suitable ? 'yes' : 'no'">{{ d.suitable ? '✓ ja' : '✗ nein' }}</td>
                 <td data-label="Frei">{{ d.free }} von {{ d.capacity }}</td>
-                <td data-label="Credits">{{ formatNumber(d.suitable ? options.credits : options.creditsUnsuitable) }}</td>
+                <td data-label="Credits">{{ formatNumber(d.credits) }}</td>
                 <td class="num">
                   <button class="btn btn-small btn-primary" :disabled="busy || !usable(d)" :aria-label="`${d.name} anfahren`" @click="send(d)">Anfahren</button>
                 </td>

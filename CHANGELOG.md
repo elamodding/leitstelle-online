@@ -2,7 +2,19 @@
 
 ## 0.12.0
 
-Der Server lässt sich jetzt vollständig im Admin-Bereich verwalten. Stand 2026-12-24.
+Mehr Fachabteilungen fürs Krankenhaus, und der Server lässt sich vollständig im Admin-Bereich verwalten.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Neue Fachabteilungen: Gynäkologie, Urologie, Neurochirurgie und Kardiochirurgie
+- Fachabteilungen erhöhen die Vergütung für ihre Patienten: Innere Medizin, Chirurgie und Unfallchirurgie um 15 %, die
+  übrigen um 50 % (Pädiatrie ohne Aufschlag)
+- Diese Abteilungen kosten jetzt 70.000 Credits oder 15 Premium und brauchen 7 Tage Bauzeit. Das gilt auch für
+  Unfallchirurgie, Neurologie und Kardiologie. Dafür brauchen sie keine Intensivstation mehr. Schon gebaute bleiben
+- Großkrankenhaus: 10 weitere Betten für 200.000 Credits oder 50 Premium, Bauzeit 7 Tage, eines je fünf Krankenhäuser
+- Acht neue Einsätze für die neuen Abteilungen, von der Geburt bis zur Verlegung zur Herzoperation
+- Die Zielauswahl zeigt je Krankenhaus die tatsächliche Vergütung
 
 ### Für Betreiber
 
@@ -16,6 +28,8 @@ Der Server lässt sich jetzt vollständig im Admin-Bereich verwalten. Stand 2026
 - „Team und Rechte“: neue Teamkonten anlegen, das Passwort erzeugt der Server
 - Der KI-Schlüssel liegt jetzt in der Datenbank statt in der `.env`. Ein dort schon eingetragener gilt weiter, bis du die KI
   neu einrichtest oder abschaltest. Backups der Datenbank enthalten ihn
+- Im Editor bearbeitete Krankenhäuser und Einsätze bleiben, wie sie sind. Aufschlag, Preis in Premiumwährung und die Grenze je
+  Gebäudezahl sind unter „Inhalte“ einstellbar
 - Neuer Befehl `leitstelle-live memory`. `leitstelle-live restart` wartet, bis das Spiel wieder antwortet
 - Nur noch auf dem Server gehen: Deinstallation, Update aus einer Datei und die Hilfe bei ausgesperrtem Owner
 
