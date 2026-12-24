@@ -52,7 +52,7 @@ async function stop(ad: AllianceAd) {
     <div v-if="running" class="card">
       <h3>Läuft gerade</h3>
       <p class="multiline">{{ running.text }}</p>
-      <p class="muted">{{ running.sent }} von {{ running.total }} Nachrichten gesendet, nächste {{ formatDateTime(running.nextAt) }}. Gebucht von {{ running.author ?? 'einem gelöschten Konto' }}.</p>
+      <p class="muted"><template v-if="running.sent">{{ running.sent }} von {{ running.total }} Nachrichten gesendet, nächste {{ formatDateTime(running.nextAt) }}.</template><template v-else>{{ running.total }} Nachrichten gebucht, die erste folgt gleich.</template> Gebucht von {{ running.author ?? 'einem gelöschten Konto' }}.</p>
       <p v-if="game.can('FINANCE')"><button class="btn btn-small" :disabled="busy" @click="stop(running)">Werbung beenden</button></p>
     </div>
     <form v-else-if="game.can('FINANCE')" class="card" @submit.prevent="book">

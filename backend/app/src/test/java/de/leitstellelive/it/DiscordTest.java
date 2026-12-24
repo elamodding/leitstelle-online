@@ -951,7 +951,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(13);
+        assertThat(options.get("roleNames")).hasSize(15);
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
         assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);

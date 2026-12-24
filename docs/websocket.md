@@ -108,6 +108,12 @@ es nicht.
   Einsatzes: Der Client zeigt fremde Fahrzeuge nur, solange sie dort stehen. Nach `mission.shared` werden die
   schon zugeordneten Fahrzeuge nachgeliefert.
 
+## Globale Großschadenslagen
+
+`mission.created`, `mission.updated`, `mission.finished`, `mission.deleted` und `alliance.vehicle` zu einer globalen Lage (`global: true`)
+gehen an alle über `/topic/global`. `alliance.vehicle` enthält dort auch eigene Fahrzeuge, der Client übergeht sie. `mission.finished`
+trägt `credits: 0` und in `rewarded` die Nummern der Beteiligten. Diese bekommen das Ereignis zusätzlich persönlich mit ihrem Anteil.
+
 ## `/topic/admin`
 
 Abonnement nur mit Teamrolle, in der Sitzung bestätigtem zweiten Faktor (höchstens 12 Stunden alt) und Recht
@@ -120,7 +126,7 @@ Nachrichten entstehen nur, solange jemand abonniert hat. Anfangsstand: `GET /api
 
 | `type` | `data` |
 |---|---|
-| `mission` | `id`, `version`, `userId`, `owner`, `allianceId`, `allianceTag`, `major`, `special`, `org`, `keyword`, `address`, `lat`, `lon`, `credits`, `working`, `enroute`, `onSite`, `createdAt` |
+| `mission` | `id`, `version`, `userId`, `owner`, `allianceId`, `allianceTag`, `major`, `global`, `special`, `org`, `keyword`, `address`, `lat`, `lon`, `credits`, `working`, `enroute`, `onSite`, `createdAt` |
 | `mission.removed` | `{ "id": 21 }`; beendet oder gelöscht |
 | `vehicle` | `id`, `version`, `userId`, `owner`, `allianceId`, `callsign`, `typeId`, `status`, `missionId`, `route` (auf 60 Punkte ausgedünnt), `departAt`, `arriveAt`, `lat`, `lon` |
 
