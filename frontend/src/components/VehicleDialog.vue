@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
-import { countTrainings, crewProblem, notReadyReason, requiredText, trainingName } from '@/lib/staff'
+import { countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -39,6 +39,8 @@ const problem = computed(() => {
   const ready = pool.value.filter((m) => crew.value.has(m.id) && !m.course)
   return crewProblem(ready.length, countTrainings(ready), type.value, game.trainings)
 })
+/** Einsatzbereit, aber mit weniger Leuten als vorgesehen. */
+const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !m.course).length, type.value) : ''))
 const targets = computed(() => [...game.buildings.values()].filter((b) =>
   b.id !== vehicle.value?.buildingId && type.value?.allowedBuildings.includes(game.buildingType.get(b.typeId)?.key ?? '')))
 
@@ -50,6 +52,12 @@ function toggle(member: Member) {
   const next = new Set(crew.value)
   if (!next.delete(member.id)) next.add(member.id)
   draft.value = next
+}
+
+async function cancel(mission: number) {
+  busy.value = true
+  await game.attempt(() => api.recall(mission, [props.id]))
+  busy.value = false
 }
 
 async function run(action: () => Promise<Vehicle>, crewChanged = false) {
@@ -95,6 +103,17 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </button>
       <button class="btn" @click="game.locate(vehicle); game.dialog = null">Auf der Karte zeigen</button>
     </div>
+    <template v-if="vehicle.nextMissionIds.length">
+      <h3>Folgeeinsätze <span class="muted">{{ vehicle.nextMissionIds.length }} von {{ game.limits.followUps }} Plätzen</span></h3>
+      <ol class="next">
+        <li v-for="mission in vehicle.nextMissionIds" :key="mission">
+          <div>
+            <span>{{ game.missions.get(mission)?.keyword ?? 'Einsatz' }} <span class="muted">{{ game.missions.get(mission)?.address }}</span></span>
+            <button class="btn btn-small" :disabled="busy" @click="cancel(mission)">Abbestellen</button>
+          </div>
+        </li>
+      </ol>
+    </template>
     <form v-if="targets.length" class="bar" @submit.prevent="relocate">
       <label>Umstationieren nach
         <select v-model="target" class="input" required>
@@ -105,9 +124,9 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : 'Die Besatzung zieht mit um.' }}</span>
     </form>
 
-    <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, mindestens {{ type.minCrew }}<template v-if="type.requiredTrainings.length">, davon {{ requiredText(type, game.trainings) }}</template></span></h3>
+    <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, vorgesehen mindestens {{ type.minCrew }}<template v-if="type.requiredTrainings.length">, nötig {{ requiredText(type, game.trainings) }}</template></span></h3>
     <p v-if="!home" class="text muted">Unterwegs lässt sich die Besatzung nicht ändern.</p>
-    <p v-else-if="loaded && problem" class="text note" role="status">{{ problem }}</p>
+    <p v-else-if="loaded && (problem || thin)" class="text note" role="status">{{ problem || `${thin}. Das Fahrzeug rückt trotzdem aus.` }}</p>
     <ul>
       <li v-for="member in shown" :key="member.id">
         <label>
@@ -149,5 +168,8 @@ h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 6px 10px; }
 .bar label { display: grid; gap: 4px; min-width: 240px; }
 ul { margin: 0; padding: 0 10px 6px; max-height: 34vh; overflow: auto; list-style: none; }
+.next { margin: 0; padding: 0 10px 6px 28px; list-style: decimal; }
+.next li { padding: 3px 0; }
+.next div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 li label { display: flex; gap: 6px; padding: 2px 0; }
 </style>

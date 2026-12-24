@@ -85,6 +85,10 @@ public class PersonnelService implements ApplicationRunner {
         if (!open) {
             return;
         }
+        List<Staff> basic = catalog.buildingType(building.typeId()).capacity().staff();
+        // Diese Ausbildungen bringt das ganze Grundpersonal mit, bei der Feuerwehr den Atemschutz.
+        List<String> common = basic.isEmpty() ? List.of() : basic.get(0).trainings().stream()
+                .filter(t -> basic.stream().allMatch(s -> s.trainings().contains(t))).toList();
         int crews = 0;
         for (Vehicle listed : vehicles.ofBuilding(buildingId)) {
             // Beim Start laufen schon überfällige Jobs. Erst die Sperre schützt den Status, den setCrew mitschreibt.
@@ -93,13 +97,17 @@ public class PersonnelService implements ApplicationRunner {
             List<String> trainings = new ArrayList<>();
             type.requiredTrainings().forEach(n -> trainings.addAll(Collections.nCopies(n.count(), n.key())));
             for (int i = 0; i < type.maxCrew(); i++) {
-                hireOne(building, vehicle.id(), i < trainings.size() ? List.of(trainings.get(i)) : List.of());
+                Set<String> own = new TreeSet<>(common);
+                if (i < trainings.size()) {
+                    own.add(trainings.get(i));
+                }
+                hireOne(building, vehicle.id(), List.copyOf(own));
                 crews++;
             }
             setCrew(vehicle, personnel.ofVehicle(vehicle.id()));
         }
         // Das Grundpersonal steckt in den Besatzungen vorhandener Fahrzeuge, aufgefüllt wird nur der Rest.
-        for (Staff staff : catalog.buildingType(building.typeId()).capacity().staff()) {
+        for (Staff staff : basic) {
             for (int i = 0; i < staff.count(); i++) {
                 if (crews > 0) {
                     crews--;
@@ -121,7 +129,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     /**
-     * Nimmt neue Leute auf, soweit Platz ist, und besetzt mit ihnen Fahrzeuge ohne ausreichende Besatzung. Das
+     * Nimmt neue Leute auf, soweit Platz ist, und besetzt mit ihnen unterbesetzte Fahrzeuge. Das
      * Gebäude muss gesperrt sein.
      *
      * @return so viele fanden Platz
@@ -133,7 +141,8 @@ public class PersonnelService implements ApplicationRunner {
             hireOne(building, null, List.of());
         }
         if (joined > 0) {
-            vehicles.ofBuilding(building.id()).stream().filter(v -> v.status() == 6 && !v.outOfService())
+            vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
+                            && (v.status() == 6 || v.crew() < catalog.vehicleType(v.typeId()).minCrew()))
                     .forEach(v -> crewNew(v.id()));
             buildings.changed(building);
         }
@@ -248,10 +257,9 @@ public class PersonnelService implements ApplicationRunner {
         Vehicle after = changed(vehicle);
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         if (!type.canRespond(after.crew(), after.trainings())) {
-            throw ApiException.conflict("Auf der Wache fehlen freie Kräfte. Nötig sind mindestens " + type.minCrew()
-                    + type.requiredTrainings().stream()
-                    .map(n -> ", davon " + n.count() + " mit " + catalog.trainingName(n.key()))
-                    .collect(Collectors.joining()) + ".");
+            throw ApiException.conflict("Auf der Wache fehlen freie Kräfte." + (type.requiredTrainings().isEmpty() ? ""
+                    : type.requiredTrainings().stream().map(n -> n.count() + " mit " + catalog.trainingName(n.key()))
+                    .collect(Collectors.joining(", ", " Nötig sind mindestens ", "."))));
         }
         return after;
     }
@@ -310,8 +318,9 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     /**
-     * Erst die Pflichtausbildungen, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung. Wer wenig Ausbildungen hat, kommt zuerst dran,
-     * damit Spezialisten für andere Fahrzeuge frei bleiben. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
+     * Erst die Pflichtausbildungen, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung.
+     * Wer wenig Ausbildungen hat, kommt zuerst dran, damit Spezialisten für andere Fahrzeuge frei bleiben. Atemschutz
+     * zählt dabei nicht als Spezialisierung, sondern wird bevorzugt. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
      * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
      */
     private void fill(Vehicle vehicle) {
@@ -319,7 +328,8 @@ public class PersonnelService implements ApplicationRunner {
         List<Member> assigned = personnel.ofVehicle(vehicle.id());
         List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.inCourse()).toList());
         personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.inCourse())
-                .sorted(Comparator.comparingInt((Member m) -> m.trainings().size())).forEach(pool::add);
+                .sorted(Comparator.comparingInt((Member m) -> m.trainings().size() - (hasBreathing(m) ? 1 : 0))
+                        .thenComparing(m -> !hasBreathing(m))).forEach(pool::add);
         List<Member> crew = new ArrayList<>();
         for (TrainingNeed need : type.requiredTrainings()) {
             long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
@@ -333,6 +343,10 @@ public class PersonnelService implements ApplicationRunner {
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
         }
+    }
+
+    private static boolean hasBreathing(Member member) {
+        return member.trainings().contains(Catalog.BREATHING_APPARATUS);
     }
 
     private static Map<String, Integer> countTrainings(List<Member> members) {

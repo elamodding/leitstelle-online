@@ -14,12 +14,16 @@ defineProps<{ status: number }>()
 
 <template>
   <span class="fms" :class="{ dark: status === 3 || status === 4 }" :style="{ background: `var(--fms-${status})` }" :title="LABELS[status]">
-    <span aria-hidden="true">{{ status }}</span><span class="sr">Status {{ status }}: {{ LABELS[status] }}</span>
+    <Transition name="turn" mode="out-in"><span :key="status" aria-hidden="true">{{ status }}</span></Transition><span class="sr">Status {{ status }}: {{ LABELS[status] }}</span>
   </span>
 </template>
 
 <style scoped>
-.fms { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 3px; border: 1px solid rgb(255 255 255 / 25%); color: #fff; font-weight: 600; font-size: 12px; }
+.fms { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 3px; border: 1px solid rgb(255 255 255 / 25%); color: #fff; font-weight: 600; font-size: 12px; overflow: hidden; transition: background-color var(--calm); }
+/* Wie an einer Anzeigetafel: Die alte Ziffer geht nach oben, die neue kommt von unten. */
+.turn-enter-active, .turn-leave-active { transition: transform 0.13s ease-in-out, opacity 0.13s; }
+.turn-enter-from { transform: translateY(9px); opacity: 0; }
+.turn-leave-to { transform: translateY(-9px); opacity: 0; }
 .dark { color: #111; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

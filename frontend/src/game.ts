@@ -82,7 +82,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: {
-      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, buildTimeFactor: 1, skipPerMinute: 0, pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0, switchHours: 0, buildTimeFactor: 1, skipPerMinute: 0, followUps: 5, pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
       majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
     features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true, aiRating: false },

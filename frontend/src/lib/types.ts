@@ -299,7 +299,8 @@ export interface Vehicle {
   status: number
   missionId?: number
   /** Folgeeinsatz, zu dem es fährt, sobald es frei wird. */
-  nextMissionId?: number
+  /** Folgeeinsätze in der Reihenfolge der Anfahrt. */
+  nextMissionIds: number[]
   route?: Route
   departAt?: string
   arriveAt?: string
@@ -588,6 +589,7 @@ export interface Limits {
   /** Credits je angefangener Minute Restzeit. */
   skipPerMinute: number
   /** So viel schneller geht Abpumpen höchstens. */
+  followUps: number
   pumpMaxFactor: number
   /** So lange nach dem Bau erstattet ein Abriss alles. */
   refundHours: number

@@ -27,7 +27,8 @@ defineProps<{
 .tile {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   min-width: 0; min-height: 32px; padding: 3px 2px;
-  background: var(--surface-3); border: 1px solid var(--line); border-radius: 4px;
+  background: var(--surface-3); border: 1px solid var(--line); border-radius: var(--radius);
+  transition: background-color var(--quick), border-color var(--quick), box-shadow var(--quick);
 }
 .tile:hover:not(:disabled) { border-color: var(--text-muted); }
 .tile[aria-pressed='true'] { background: var(--brand-black); border-color: var(--brand-white); box-shadow: inset 0 -3px var(--brand-red); }

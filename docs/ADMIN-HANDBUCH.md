@@ -334,6 +334,10 @@ geleert wurde, bleibt leer.
 
 ## Wirtschaft
 
+Spieler bekommen nur Einsätze, die ihr Fuhrpark komplett abdeckt. Verlangt eine Vorlage viel Wasser, Pumpenleistung oder
+AGT, erscheint sie also erst bei entsprechend großen Fuhrparks. „Folgeeinsätze, für die ein Fahrzeug zugleich vorgemerkt sein kann“ (Vorgabe 5) begrenzt das
+Weiteralarmieren.
+
 Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 

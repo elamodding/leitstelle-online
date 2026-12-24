@@ -25,8 +25,10 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Boote auf Anhängern), Kauf in einem großen Fenster mit Zeichnung, Wassertank, Pumpenleistung, Filtern und Vergleich;
   Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
 - Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst
-  nehmen (Status 6 bei „außer Dienst“, zu kleiner Besatzung oder fehlender Pflichtausbildung)
-- 26 Lehrgänge in sieben Schulen, Dauer in Echtzeit
+  nehmen (Status 6 bei „außer Dienst“, ohne Besatzung oder bei fehlender Pflichtausbildung), Atemschutzgeräteträger
+- Weiteralarmieren: bis zu fünf Folgeeinsätze je Fahrzeug
+- Es entstehen nur Einsätze, die der eigene Fuhrpark mit Fahrzeugen, Personal, Wasser und Pumpen schaffen kann
+- 27 Lehrgänge in sieben Schulen, Dauer in Echtzeit
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe

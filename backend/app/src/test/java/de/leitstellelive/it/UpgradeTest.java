@@ -126,6 +126,42 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V17: Vorhandene Kräfte haben den Atemschutz schon, unterbesetzte Fahrzeuge werden einsatzbereit. */
+    @Test
+    void migrationTrainsExistingFirefightersAndReleasesThinCrews() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("16").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("UPDATE building_types SET properties_json = jsonb_set(properties_json, '{staff}', "
+                    + "'[{\"count\": 12, \"trainings\": []}]') WHERE key = 'feuerwache'").update();
+            old.sql("INSERT INTO users (name, email, password_hash) VALUES ('x', 'x@example.org', 'x')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT u.id, t.id, t.key, "
+                    + "ST_SetSRID(ST_MakePoint(11, 50), 4326)::geography FROM users u, building_types t "
+                    + "WHERE t.key IN ('feuerwache', 'rettungswache')").update();
+            old.sql("INSERT INTO personnel (user_id, building_id, name, trainings_json) "
+                    + "SELECT user_id, id, name, '[]' FROM buildings").update();
+            old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) "
+                    + "SELECT b.user_id, b.id, t.id, t.key, 1, 6, b.geom FROM buildings b, vehicle_types t "
+                    + "WHERE b.name = 'feuerwache' AND t.key IN ('lf-20', 'gw-gefahrgut')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT name || trainings_json FROM personnel").query(String.class).list())
+                    .containsExactlyInAnyOrder("feuerwache[\"agt\"]", "rettungswache[]");
+            assertThat(old.sql("SELECT callsign || ' ' || status || ' ' || (crew_trainings_json ->> 'agt') "
+                    + "FROM vehicles").query(String.class).list())
+                    .containsExactlyInAnyOrder("lf-20 2 1", "gw-gefahrgut 6 1");
+            assertThat(old.sql("SELECT properties_json -> 'staff' -> 0 ->> 'trainings' FROM building_types "
+                    + "WHERE key = 'feuerwache'").query(String.class).single()).isEqualTo("[\"agt\"]");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V16 ergänzt Pumpenleistung, ohne eigene Werte zu überschreiben. */
     @Test
     void migrationAddsPumpPower() {
@@ -142,7 +178,7 @@ class UpgradeTest extends StaffFixtures {
             old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) "
                     + "VALUES ('mission-templates', 'thw-deichsicherung', '{}', 'x')").update();
 
-            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("16").load().migrate();
 
             assertThat(old.sql("SELECT key || ' ' || (capabilities_json ->> 'pump') FROM vehicle_types "
                     + "WHERE key IN ('tsf', 'lf-20', 'dlk-23')").query(String.class).list())

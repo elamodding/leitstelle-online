@@ -9,13 +9,22 @@ export const requiredText = (type: VehicleType, trainings: Training[]) =>
 /** Warum ein Fahrzeug mit dieser Besatzung nicht ausrücken kann. Leer, wenn es das kann. */
 export function crewProblem(crew: number, present: Record<string, number>, type: VehicleType, trainings: Training[]): string {
   const parts: string[] = []
-  if (crew < type.minCrew) parts.push(`Fehlendes Personal: ${type.minCrew - crew}`)
+  if (crew < 1) parts.push('Keine Besatzung')
   const missing = type.requiredTrainings
     .filter((n) => (present[n.key] ?? 0) < n.count)
     .map((n) => `${n.count - (present[n.key] ?? 0)} ${trainingName(n.key, trainings)}`)
   if (missing.length) parts.push(`Fehlende Ausbildungen: ${missing.join(', ')}`)
   return parts.join(' · ')
 }
+
+/** Rückt mit weniger Leuten aus als vorgesehen. Bei Einsätzen fehlen sie dann. */
+export const understaffed = (crew: number, type: VehicleType) =>
+  crew > 0 && crew < type.minCrew ? `Unterbesetzt: ${crew} statt mindestens ${type.minCrew} Kräfte` : ''
+
+/** Ausbildung zum Atemschutzgeräteträger. */
+export const BREATHING = 'agt'
+export const crewText = (vehicle: Vehicle) =>
+  vehicle.trainings[BREATHING] ? `${vehicle.crew}, ${vehicle.trainings[BREATHING]} AGT` : String(vehicle.crew)
 
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[]): string {
   if (vehicle.status !== 6 || !type) return ''

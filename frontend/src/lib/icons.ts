@@ -66,6 +66,15 @@ const TOP_VIEWS: Record<string, string> = {
   helicopter: HELICOPTER_SVG, ladder: LADDER_SVG, ambulance: AMBULANCE_SVG, car: CAR_SVG,
 }
 
+const CAR_COLORS = ['#e8e8e8', '#9aa3ad', '#3f6ea8', '#a83a3a', '#3b3f45', '#c9b26a']
+
+/** Privatwagen einer Einsatzkraft auf dem Weg zur Wache, ohne Blaulicht und kleiner als die Einsatzfahrzeuge. */
+export function carIcon(seed: number): string {
+  const paint = CAR_COLORS[seed % CAR_COLORS.length]
+  return `<div><svg viewBox="0 0 12 20" width="9.6" height="16" aria-hidden="true"><rect x="1.2" y=".7" width="9.6" height="18.6" rx="3.4" fill="${paint}" stroke="#fff" stroke-width="1.2"/>`
+    + `<path d="M2.8 7.4q3.2-2.2 6.4 0l-.7 2q-2.5-1.1-5 0zM3.2 15.4q2.8 1.2 5.6 0l-.6-1.6q-2.2.7-4.4 0z" ${GLASS}/></svg></div>`
+}
+
 /** Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite. */
 export function vehicleIcon(icon: string | undefined, org: Org): string {
   const url = uploadedIcon(icon)

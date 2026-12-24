@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useGame } from '@/game'
 import { formatDateTime, formatDuration } from '@/lib/format'
+import UiIcon from './UiIcon.vue'
 
 /** Ankündigungen des Teams und der Countdown bis zur Wartung. */
 const HOUR = 3600
@@ -21,7 +22,7 @@ const remaining = computed(() => {
   </p>
   <p v-for="banner in game.banners" :key="banner.id" class="bar" :class="{ warning: banner.level === 'WARNING' }" role="status">
     <span class="text">{{ banner.text }}</span>
-    <button class="btn btn-small" aria-label="Ankündigung schließen" @click="game.hideBanner(banner.id)">✕</button>
+    <button class="btn btn-small" aria-label="Ankündigung schließen" @click="game.hideBanner(banner.id)"><UiIcon name="close" /></button>
   </p>
 </template>
 

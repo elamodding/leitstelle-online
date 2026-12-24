@@ -63,7 +63,7 @@ class FollowUpTest extends IntegrationTest {
     }
 
     @Test
-    void followUpCanBeCancelledReplacedAndEndsWithItsMission() {
+    void followUpCanBeCancelledAndEndsWithItsMission() {
         Client player = player();
         long station = station(player);
         long vehicle = vehicle(player, station);
@@ -76,13 +76,13 @@ class FollowUpTest extends IntegrationTest {
 
         player.followUp(first, vehicle);
         player.followUp(second, vehicle);
-        assertThat(next(vehicle)).isEqualTo(second);
-        assertThat(present(missionView(player, first), "withEnroute")).isZero();
+        assertThat(queue(vehicle)).containsExactly(first, second);
+        assertThat(present(missionView(player, first), "withEnroute")).isEqualTo(1);
+        assertThat(present(missionView(player, second), "withEnroute")).isEqualTo(1);
 
-        player.followUp(first, vehicle);
         assertThat(player.post("/api/v1/missions/" + first + "/recall", Map.of("vehicleIds", List.of(vehicle)))
                 .status()).isEqualTo(204);
-        assertThat(next(vehicle)).isNull();
+        assertThat(queue(vehicle)).containsExactly(second);
         assertThat(current(vehicle)).isEqualTo(source);
         assertThat(present(missionView(player, first), "withEnroute")).isZero();
 
@@ -91,6 +91,49 @@ class FollowUpTest extends IntegrationTest {
         eventually().until(() -> missionState(second).equals("DONE"));
         assertThat(next(vehicle)).isNull();
         assertThat(current(vehicle)).isEqualTo(source);
+    }
+
+    /** A läuft, B bis F sind vorgemerkt. Erst wenn A erledigt ist, passt noch einer dazu. */
+    @Test
+    void vehicleTakesUpToFiveMoreMissionsInOrder() {
+        Client player = player();
+        long vehicle = vehicle(player, station(player));
+        long source = mission(player, 60, 100);
+        List<Long> more = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            more.add(mission(player, 60, 100));
+        }
+        player.alarm(source, vehicle);
+        eventually().until(vehicleStatus(vehicle), s -> s == 4);
+
+        for (long next : more.subList(0, 5)) {
+            assertThat(player.followUp(next, vehicle).body().get("queued")).hasSize(1);
+        }
+        assertThat(player.followUp(more.get(0), vehicle).body().get("queued")).as("schon vorgemerkt").hasSize(1);
+        assertThat(player.followUp(more.get(5), vehicle).body().get("rejected")).as("alle Plätze belegt").hasSize(1);
+        assertThat(queue(vehicle)).isEqualTo(more.subList(0, 5));
+
+        // Der zweite in der Reihe fällt weg, ohne dass das Fahrzeug davon erfährt.
+        db.sql("UPDATE missions SET state = 'EXPIRED' WHERE id = :id").param("id", more.get(1)).update();
+        recall(player, source, vehicle);
+        eventually().until(() -> more.get(0).equals(current(vehicle)));
+        assertThat(queue(vehicle)).isEqualTo(more.subList(1, 5));
+        eventually().until(vehicleStatus(vehicle), s -> s == 4);
+        assertThat(player.followUp(more.get(5), vehicle).body().get("queued")).hasSize(1);
+
+        recall(player, more.get(0), vehicle);
+        eventually().until(() -> more.get(2).equals(current(vehicle)));
+        assertThat(queue(vehicle)).isEqualTo(more.subList(3, 6));
+
+        // Sofort abziehen überspringt die Reihe, der Rest bleibt vorgemerkt.
+        player.post("/api/v1/missions/" + more.get(4) + "/alarm", Map.of("vehicleIds", List.of(vehicle), "redirect", true));
+        assertThat(current(vehicle)).isEqualTo(more.get(4));
+        assertThat(queue(vehicle)).containsExactly(more.get(3), more.get(5));
+    }
+
+    private static void recall(Client player, long mission, long vehicle) {
+        assertThat(player.post("/api/v1/missions/" + mission + "/recall", Map.of("vehicleIds", List.of(vehicle)))
+                .status()).isEqualTo(204);
     }
 
     @Test
@@ -131,9 +174,12 @@ class FollowUpTest extends IntegrationTest {
                 .query(Long.class).single();
     }
 
+    private List<Long> queue(long vehicle) {
+        return db.sql("SELECT mission_id FROM vehicle_queue WHERE vehicle_id = :id ORDER BY position")
+                .param("id", vehicle).query(Long.class).list();
+    }
+
     private Long next(long vehicle) {
-        long id = db.sql("SELECT coalesce(next_mission_id, 0) FROM vehicles WHERE id = :id").param("id", vehicle)
-                .query(Long.class).single();
-        return id == 0 ? null : id;
+        return queue(vehicle).stream().findFirst().orElse(null);
     }
 }

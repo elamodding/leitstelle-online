@@ -84,7 +84,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <NoticeBar />
     <TopBar />
     <TutorialBar v-if="game.me?.settings.tutorial && !setup && !viewedPlayer" />
-    <nav class="tabs" aria-label="Bereiche">
+    <nav class="tabs" aria-label="Bereiche" :style="{ '--at': PANELS.findIndex((panel) => panel.key === tab), '--count': PANELS.length }">
       <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
         {{ panel.label }}
       </button>
@@ -136,9 +136,10 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
 .tabs { display: none; }
 
 @media (max-width: 1199px) {
-  .tabs { display: flex; background: var(--surface-3); }
-  .tabs button { flex: 1; padding: 11px 4px; background: none; border: 0; border-bottom: 3px solid transparent; }
-  .tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+  .tabs { position: relative; display: flex; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+  .tabs::after { content: ''; position: absolute; left: 0; bottom: 0; width: calc(100% / var(--count)); height: 3px; background: var(--brand-red); transform: translateX(calc(100% * var(--at))); transition: transform var(--calm) var(--ease); }
+  .tabs button { flex: 1; padding: 11px 4px; background: none; border: 0; color: var(--text-muted); transition: color var(--quick); }
+  .tabs button[aria-current='true'] { color: #fff; font-weight: 600; }
   .grid { display: block; padding: 0; }
   .grid > * { display: none; }
   .grid[data-tab='map'] > .area-map { display: block; }

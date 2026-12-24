@@ -8,6 +8,7 @@ import type { Mission, TravelTime, Vehicle } from '@/lib/types'
 import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
 import FmsBadge from './FmsBadge.vue'
 import SortHeader from './SortHeader.vue'
+import UiIcon from './UiIcon.vue'
 
 const BUSY_TAB = 'busy'
 
@@ -32,6 +33,10 @@ const input = useTemplateRef<HTMLInputElement>('input')
 const typeOf = (v: Vehicle) => game.vehicleType.get(v.typeId)
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
 const seconds = (v: Vehicle) => props.times.get(v.id)?.seconds ?? Number.MAX_SAFE_INTEGER
+/** Alle Plätze für Folgeeinsätze belegt. Sofort abziehen geht trotzdem. */
+const full = (v: Vehicle) => !immediate.value && availability(v, props.mission.id) === 'busy' && v.nextMissionIds.length >= game.limits.followUps
+const blocked = (v: Vehicle) => unreachable(v) || full(v)
+const keywordOf = (id: number) => game.missions.get(id)?.keyword ?? 'weiterer Einsatz'
 /** Erst wenn die Fahrzeiten da sind, steht fest, dass keine Straße hinführt. */
 const unreachable = (v: Vehicle) => !props.loading && !props.failed && !props.times.has(v.id)
 
@@ -69,7 +74,7 @@ const { sorted, sortBy, ariaSort } = useSorting(
 )
 
 function toggle(vehicle: Vehicle) {
-  if (!unreachable(vehicle)) emit('toggle', vehicle)
+  if (!blocked(vehicle)) emit('toggle', vehicle)
 }
 
 async function toggleFilter() {
@@ -91,7 +96,7 @@ async function toggleFilter() {
   </div>
   <div v-if="tab === BUSY_TAB" class="hint">
     <p v-if="immediate">Diese Fahrzeuge verlassen ihren jetzigen Einsatz sofort. Dort fehlen sie dann.</p>
-    <p v-else>Diese Fahrzeuge beenden erst ihren jetzigen Einsatz und fahren dann direkt hierher.</p>
+    <p v-else>Diese Fahrzeuge beenden erst ihren jetzigen Einsatz und die schon vorgemerkten, dann fahren sie direkt hierher. Bis zu {{ game.limits.followUps }} Folgeeinsätze sind je Fahrzeug möglich.</p>
     <label><input v-model="immediate" type="checkbox" /> Sofort abziehen</label>
   </div>
   <div class="scroll">
@@ -99,7 +104,7 @@ async function toggleFilter() {
       <thead>
         <tr>
           <th scope="col">
-            <button class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter">🔍</button>
+            <button class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter"><UiIcon name="search" /></button>
           </th>
           <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
           <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Fahrzeug</SortHeader>
@@ -113,12 +118,12 @@ async function toggleFilter() {
       <tbody>
         <tr
           v-for="vehicle in sorted" :key="vehicle.id"
-          :class="{ chosen: selected.has(vehicle.id), needed: needed(vehicle), off: unreachable(vehicle) }"
+          :class="{ chosen: selected.has(vehicle.id), needed: needed(vehicle), off: blocked(vehicle) }"
           @click="toggle(vehicle)"
         >
           <td>
             <input
-              type="checkbox" :checked="selected.has(vehicle.id)" :disabled="unreachable(vehicle)"
+              type="checkbox" :checked="selected.has(vehicle.id)" :disabled="blocked(vehicle)"
               :aria-label="`${vehicle.callsign} auswählen`" @click.stop="toggle(vehicle)"
             />
           </td>
@@ -129,7 +134,8 @@ async function toggleFilter() {
             <small v-if="trained(vehicle)" class="muted">{{ trained(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
-              <template v-if="vehicle.nextMissionId">, danach {{ game.missions.get(vehicle.nextMissionId)?.keyword ?? 'weiterer Einsatz' }}</template>
+              <template v-if="vehicle.nextMissionIds.length">, danach {{ vehicle.nextMissionIds.map(keywordOf).join(', ') }}</template>
+              <template v-if="full(vehicle)">. Alle {{ game.limits.followUps }} Plätze sind belegt.</template>
             </small>
           </td>
           <td class="time">

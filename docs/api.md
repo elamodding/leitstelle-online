@@ -318,9 +318,10 @@ fehlen bei Fahrten, die vor 0.13.0 begannen.
 
 Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` ist dann der letzte feste
 Standort. `crew` ist die einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, `trainings` zählt, wie
-viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, weniger
-als `minCrew` Personen oder eine Pflichtausbildung aus `requiredTrainings` fehlt. `nextMissionId` ist gesetzt,
-wenn das Fahrzeug weiteralarmiert ist: Zu diesem Einsatz fährt es, sobald es frei wird. Liegt `departAt` in der Zukunft,
+viele davon welche Ausbildung haben. Status 6 (auf der Wache, nicht einsatzbereit): `outOfService`, keine
+Besatzung oder eine Pflichtausbildung aus `requiredTrainings` fehlt. Mit weniger als `minCrew` Personen rückt es
+unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug weiteralarmiert ist, in der Reihenfolge,
+in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 
 Einsatz:
@@ -721,10 +722,11 @@ alarmierbar, die bei einem anderen Einsatz auf Anfahrt oder vor Ort sind (Status
 
 - `followUp` (Weiteralarmieren): Das Fahrzeug bleibt bis zum Ende im bisherigen Einsatz, zählt dort weiter und fährt
   von dort direkt hierher, auch nach einer vorzeitigen Entlassung oder einem Transport. Bis dahin steht dieser Einsatz
-  in seinem Feld `nextMissionId`, und es zählt hier in `withEnroute`. Jedes Fahrzeug hat höchstens einen Folgeeinsatz,
-  der letzte gilt. Endet er vorher, fährt es zur Wache.
+  in seinem Feld `nextMissionIds`, und es zählt hier in `withEnroute`. Jedes Fahrzeug hat höchstens `limits.followUps`
+  Folgeeinsätze (Vorgabe 5) und fährt sie der Reihe nach an. Sind alle Plätze belegt, wird es abgelehnt. Endete einer
+  vorher, kommt gleich der nächste, nach dem letzten geht es zur Wache.
 - `redirect` (Umleiten): Das Fahrzeug verlässt den bisherigen Einsatz sofort. Reichen die verbliebenen Kräfte dort
-  nicht mehr, ruht die Abarbeitung.
+  nicht mehr, ruht die Abarbeitung. Seine Folgeeinsätze behält es.
 
 Antwort: alarmierte, weiteralarmierte (`queued`) und abgelehnte Fahrzeuge (nicht verfügbar oder ohne Straßenverbindung).
 
@@ -735,7 +737,7 @@ Antwort: alarmierte, weiteralarmierte (`queued`) und abgelehnte Fahrzeuge (nicht
 ### POST /api/v1/missions/{id}/recall
 
 Ruft eigene Fahrzeuge zurück, auf Anfahrt oder vor Ort, auch mit Sprechwunsch; die Person wartet dann wieder.
-Weiteralarmierte (`nextMissionId`) werden abbestellt und bleiben in ihrem jetzigen Einsatz.
+Weiteralarmierte (`nextMissionIds`) werden abbestellt und bleiben in ihrem jetzigen Einsatz.
 Fahrzeuge auf Transportfahrt oder bei der Übergabe gehören nicht mehr zum Einsatz. Der Besitzer eines freigegebenen
 Einsatzes darf auch fremde Fahrzeuge entlassen, bei Großlagen ruft jeder nur die eigenen zurück. Nicht erlaubte IDs
 werden übergangen. Antwort 204.

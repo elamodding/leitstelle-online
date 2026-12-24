@@ -59,6 +59,7 @@ public class TextController {
             new Definition("texts.radio.accepted", "Funk: Einsatz übernommen", null, 150, false),
             new Definition("texts.radio.turnout", "Funk: Freiwillige Feuerwehr alarmiert", null, 150, false),
             new Definition("texts.radio.duty", "Funk: Alarm während eines Dienstes", null, 150, false),
+            new Definition("texts.radio.crew", "Funk: Freiwillige melden ihre AGT, auch mit {rufname} und {kräfte}", "{agt}", 150, false),
             new Definition("texts.radio.request", "Funk: Sprechwunsch für eine Lagemeldung", null, 150, false),
             new Definition("texts.radio.arrived", "Funk: Ankunft", null, 150, false),
             new Definition("texts.radio.aborted", "Funk: Einsatz abgebrochen", null, 150, false),

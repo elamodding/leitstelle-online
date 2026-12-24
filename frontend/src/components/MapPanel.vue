@@ -8,13 +8,14 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration } from '@/lib/format'
-import { buildingIcon, orgIcon, vehicleIcon } from '@/lib/icons'
+import { buildingIcon, carIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import type { Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
+import UiIcon from './UiIcon.vue'
 
 const emit = defineEmits<{ place: [position: { lat: number; lon: number }] }>()
 
@@ -49,7 +50,7 @@ const follow = reactive({ callsign: '', kmh: 0, emergency: false, arrival: 0 })
 let lastFrame = 0
 let lastSlow = 0
 const responderLayer = L.layerGroup()
-const responders = new Map<L.Marker, Muster['responders'][number]>()
+const responders = new Map<VehicleMarker, Muster['responders'][number]>()
 const coverageLayer = L.layerGroup()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
 let coverageRequest = 0
@@ -177,6 +178,9 @@ function syncBuildings() {
   }
 }
 
+/** Die Einsätze vom Anfang stehen einfach da, nur spätere setzen sichtbar auf. */
+let started = false
+
 function syncMissions() {
   for (const layer of [layers.missions, layers.alliance]) {
     const markers = new Map([...missionMarkers].filter(([, marker]) => layer.hasLayer(marker)))
@@ -206,9 +210,11 @@ function syncMissions() {
         .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
       missionMarkers.set(mission.id, marker)
       layerOf(mission).addLayer(marker)
+      if (started) marker.getElement()?.firstElementChild?.classList.add('marker-new')
     }
     marker.look = look
   }
+  started = true
 }
 
 /** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. */
@@ -228,7 +234,11 @@ function syncVehicles() {
     })
       .bindTooltip(label(vehicle.callsign), { direction: 'top', offset: [0, -12] })
       .bindPopup(() => vehicleMenu(vehicle.id), { closeButton: false, className: 'vehicle-menu', offset: [0, -8] })
-      .on('click', () => (game.selectedVehicleId = vehicle.id))
+      .on('click', () => {
+        game.selectedVehicleId = vehicle.id
+        // Sonst liegt der Rufname doppelt hinter dem Menü.
+        marker.closeTooltip()
+      })
     vehicleMarkers.set(vehicle.id, marker)
     layers.vehicles.addLayer(marker)
   }
@@ -251,7 +261,9 @@ function vehicleMenu(id: number): HTMLElement {
     })
     return button
   }
-  menu.append(title, option('Verfolgen', () => startFollowing(id)), option('Fahrzeug-Infos', () => (game.dialog = { kind: 'vehicle', id })))
+  menu.append(title, option('Verfolgen', () => startFollowing(id)))
+  if (game.vehicles.has(id)) menu.append(option('Fahrzeug-Infos', () => (game.dialog = { kind: 'vehicle', id })))
+  else if (vehicle) title.after(label(`${game.vehicleType.get(vehicle.typeId)?.name ?? ''} von ${game.memberName(vehicle.userId)}`))
   return menu
 }
 
@@ -307,7 +319,7 @@ function animate(time: number) {
         if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume }
       }
     }
-    moveResponders(now)
+    moveResponders(now, time - lastFrame)
   }
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
@@ -343,7 +355,7 @@ function syncResponders() {
     if (!musterOf(building, game.serverNow())) continue
     for (const responder of building.muster!.responders) {
       const [lon, lat] = responder.route.points[0]!
-      const marker = L.marker([lat, lon], { icon: icon('', 'marker-responder', 12), zIndexOffset: 400, keyboard: false })
+      const marker: VehicleMarker = L.marker([lat, lon], { icon: icon(carIcon(responders.size + building.id), 'marker-responder', 16), zIndexOffset: 400, keyboard: false })
         .bindTooltip(() => label(`Einsatzkraft auf dem Weg zu ${building.name}, noch ${formatDuration((new Date(responder.arriveAt).getTime() - game.serverNow()) / 1000)}`),
           { direction: 'top', offset: [0, -6] })
       responders.set(marker, responder)
@@ -352,7 +364,7 @@ function syncResponders() {
   }
 }
 
-function moveResponders(now: number) {
+function moveResponders(now: number, passed: number) {
   for (const [marker, responder] of responders) {
     if (now >= new Date(responder.arriveAt).getTime()) {
       responderLayer.removeLayer(marker)
@@ -361,6 +373,7 @@ function moveResponders(now: number) {
     }
     const pose = poseAt(responder.route, now - new Date(responder.departAt).getTime())
     marker.setLatLng([pose.lat, pose.lon])
+    turnMarker(marker, pose.bearing, passed)
   }
 }
 
@@ -378,12 +391,16 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   const element = marker.getElement()
   element?.classList.toggle('emergency', isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)
-  // Kurven dreht das Fahrzeug weich, auf dem kürzeren Weg.
-  const turn = ((drive.bearing - (marker.heading ?? drive.bearing) + 540) % 360) - 180
-  marker.heading = (marker.heading ?? drive.bearing) + turn * (1 - Math.exp(-passed / 120))
-  const body = element?.firstElementChild as HTMLElement | undefined
-  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)`
+  turnMarker(marker, drive.bearing, passed)
   return elapsed >= 0 ? drive : undefined
+}
+
+/** Kurven fährt das Symbol weich, auf dem kürzeren Weg. */
+function turnMarker(marker: VehicleMarker, bearing: number, passed: number) {
+  const turn = ((bearing - (marker.heading ?? bearing) + 540) % 360) - 180
+  marker.heading = (marker.heading ?? bearing) + turn * (1 - Math.exp(-passed / 120))
+  const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
+  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)`
 }
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
@@ -463,30 +480,30 @@ watch(visible, () => {
 <template>
   <section ref="wrapper" class="map" :class="{ placing: game.placing }" aria-label="Karte">
     <div ref="container" class="canvas" />
-    <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen">⛶</button>
+    <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
     <div class="control layers">
       <button class="btn" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
-      <div v-if="layerMenu" class="menu">
+      <Transition name="menu"><div v-if="layerMenu" class="menu">
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
         <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
-      </div>
+      </div></Transition>
     </div>
     <CoverageControl v-if="coverage.shown" v-model:minutes="coverage.minutes" v-model:org="coverage.org" :loading="coverage.loading" :empty="coverage.empty" :failed="coverage.failed" />
-    <div v-if="followed !== undefined && !game.placing" class="hint follow">
+    <Transition name="hint"><div v-if="followed !== undefined && !game.placing" class="hint follow">
       <strong>{{ follow.callsign }}</strong>
       <span>{{ follow.kmh }} km/h</span>
       <span v-if="follow.emergency">Blaulicht</span>
       <span>Ankunft in {{ formatDuration(follow.arrival) }}</span>
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
-    </div>
-    <div v-if="game.placing" class="hint" role="status">
+    </div></Transition>
+    <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
       Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
-    </div>
+    </div></Transition>
   </section>
 </template>
 
@@ -495,10 +512,14 @@ watch(visible, () => {
 .canvas { height: 100%; }
 .placing .canvas { cursor: crosshair; }
 .control { position: absolute; z-index: 1000; }
-.fullscreen { left: 10px; top: 82px; width: 34px; height: 34px; padding: 0; font-size: 16px; }
+.fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .layers { right: 10px; top: 10px; text-align: right; }
-.menu { margin-top: 4px; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
-.hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: 4px; color: #fff; }
+.menu { margin-top: 4px; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.menu-enter-active, .menu-leave-active { transition: opacity var(--quick), translate var(--quick) var(--ease); }
+.menu-enter-from, .menu-leave-to { opacity: 0; translate: 0 -6px; }
+.hint-enter-active, .hint-leave-active { transition: opacity var(--calm), translate var(--calm) var(--ease); }
+.hint-enter-from, .hint-leave-to { opacity: 0; translate: 0 -10px; }
+.hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: var(--radius); color: #fff; }
 .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-variant-numeric: tabular-nums; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content-wrapper), .canvas :deep(.vehicle-menu .leaflet-popup-tip) { background: var(--surface-3); color: #fff; border: 1px solid #4a4a4a; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content) { margin: 10px 12px; }

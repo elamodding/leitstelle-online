@@ -260,7 +260,7 @@ public class VehicleService implements JobHandler {
     @Transactional
     public void release(Vehicle vehicle, Instant now) {
         vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, null, null);
-        jobs.schedule(vehicle.nextMissionId() == null ? RETURN_JOB : NEXT_JOB, vehicle.id(), now);
+        jobs.schedule(vehicle.nextMissionIds().isEmpty() ? RETURN_JOB : NEXT_JOB, vehicle.id(), now);
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
     }
 

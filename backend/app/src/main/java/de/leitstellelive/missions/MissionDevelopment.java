@@ -235,9 +235,7 @@ public class MissionDevelopment {
 
     /** Was der Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
     private boolean canFulfil(Mission mission, JsonNode requirements) {
-        return rules.evaluate(requirements, service.units(fleet(mission).stream()
-                .filter(v -> v.status() != 6).toList())).stream()
-                .allMatch(s -> s.missing() == 0);
+        return rules.covers(requirements, service.dependable(fleet(mission)));
     }
 
     private boolean isUnlocked(Mission mission, MissionTemplate template) {

@@ -4,7 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { notReadyReason } from '@/lib/staff'
+import { crewText, notReadyReason } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -132,7 +132,7 @@ const departments = computed(() => building.value?.departments
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
             <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small></td>
             <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</td>
-            <td class="num" data-label="Besatzung">{{ vehicle.crew }}</td>
+            <td class="num" data-label="Besatzung">{{ crewText(vehicle) }}</td>
             <td class="num">
               <button v-if="vehicle.status === 6 && !vehicle.outOfService" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
               <button class="btn btn-small" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id, from: id }">Details</button>

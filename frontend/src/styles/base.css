@@ -36,10 +36,18 @@
 
   --font-head: 'Exo 2', 'Arial Narrow', sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
+
+  --border: #434343;
+  --radius: 5px;
+  /* Bewegung zeigt nur, dass sich etwas geändert hat, und ist danach sofort vorbei. */
+  --quick: 0.12s;
+  --calm: 0.22s;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
+html { color-scheme: dark; scrollbar-color: #4a4a4a transparent; scrollbar-width: thin; }
 body {
   background: var(--brand-black);
   color: var(--text);
@@ -55,14 +63,19 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .btn {
   background: var(--surface-3);
-  border: 1px solid #4a4a4a;
-  border-radius: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 5px 10px;
   white-space: nowrap;
+  transition: background-color var(--quick), border-color var(--quick), color var(--quick), opacity var(--quick);
 }
-.btn:hover:not(:disabled) { background: #343434; }
+.btn:hover:not(:disabled) { background: #343434; border-color: #5c5c5c; }
+.btn:active:not(:disabled) { translate: 0 1px; }
 .btn-primary { background: var(--brand-red); border-color: var(--brand-red); color: #fff; font-weight: 600; }
-.btn-primary:hover:not(:disabled) { background: #bf0f17; }
+.btn-primary:hover:not(:disabled) { background: #bf0f17; border-color: #bf0f17; }
+/* Für Knöpfe, die in jeder Zeile stehen: erst beim Zeigen ein Kasten. */
+.btn-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
+.btn-quiet:hover:not(:disabled) { color: #fff; }
 .btn-small { padding: 2px 7px; font-size: 12px; }
 .link { background: none; border: 0; padding: 0; text-align: left; color: var(--text); }
 .link:hover { color: #fff; text-decoration: underline; }
@@ -70,16 +83,21 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .input {
   width: 100%;
   background: var(--brand-black);
-  border: 1px solid #4a4a4a;
-  border-radius: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 7px 9px;
+  transition: border-color var(--quick);
 }
+.input:hover:not(:disabled) { border-color: #6a6a6a; }
+.input::placeholder { color: #8b8b8b; }
 .muted { color: var(--text-muted); }
 .empty { padding: 18px 14px; color: var(--text-muted); text-align: center; }
 
 .table { width: 100%; border-collapse: collapse; }
 .table th { position: sticky; top: 0; z-index: 1; background: var(--surface-3); text-align: left; font-weight: 600; color: var(--text-muted); }
 .table th, .table td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.table tbody tr { transition: background-color var(--quick); }
+.table tbody tr:hover { background: rgb(255 255 255 / 4%); }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .org-fire { --org: var(--org-fire); }
@@ -96,7 +114,22 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .special { display: inline-block; padding: 0 6px; border-radius: 3px; background: #fff; color: #111; font: 600 11px/1.6 var(--font-body); vertical-align: middle; }
 
+/* Balken für Fortschritt und Auslastung wachsen, statt zu springen. */
+[role='progressbar'] > div { transition: width 0.5s linear, background-color 0.5s linear; }
+
 /* Kartenmarker */
+.leaflet-container .leaflet-bar { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.leaflet-container .leaflet-bar a { background: var(--surface-3); color: #fff; border-bottom-color: var(--border); transition: background-color var(--quick); }
+.leaflet-container .leaflet-bar a:hover { background: #343434; }
+.leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface-2); color: #777; }
+.leaflet-container .leaflet-control-attribution, .leaflet-container .leaflet-control-scale-line { background: rgb(18 18 18 / 78%); color: #ddd; border-color: #ddd; text-shadow: none; }
+.leaflet-container .leaflet-control-attribution a { color: #fff; }
+.leaflet-container .leaflet-tooltip { padding: 4px 8px; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); color: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 40%); }
+.leaflet-container .leaflet-tooltip-top::before { border-top-color: var(--border); }
+.leaflet-container .leaflet-tooltip-bottom::before { border-bottom-color: var(--border); }
+/* Ein neuer Einsatz setzt einmal auf der Karte auf. */
+.marker-new { animation: marker-new 0.35s var(--ease); }
+@keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }
 .leaflet-container { background: #1a1a1a; font: inherit; }
 .marker-pin {
   display: grid;
@@ -123,7 +156,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   color: #fff;
   font-weight: 600;
 }
-.marker-responder { border: 2px solid #fff; border-radius: 50%; background: var(--fms-3); box-shadow: 0 0 4px rgb(0 0 0 / 80%); }
+.marker-responder > div { display: grid; place-items: center; width: 16px; height: 16px; scale: var(--vehicle-scale, 1); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%)); }
 .marker-vehicle > div { position: relative; width: 26px; height: 26px; scale: var(--vehicle-scale, 1); filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%)); }
 
 @media (prefers-reduced-motion: reduce) {

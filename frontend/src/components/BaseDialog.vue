@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type Component, inject, onMounted, useTemplateRef } from 'vue'
+import UiIcon from './UiIcon.vue'
 
 /** `fixed`: ohne Schließen. `mayClose` hält den Dialog offen, wenn es nach einer Rückfrage nein sagt. */
 const props = defineProps<{ title: string; wide?: boolean; full?: boolean; fixed?: boolean; mayClose?: () => boolean }>()
@@ -26,7 +27,7 @@ function closed() {
     <div ref="frame" class="frame" tabindex="-1" autofocus>
       <header>
         <slot name="title"><h2>{{ title }}</h2></slot>
-        <button v-if="!fixed" class="btn btn-small close" aria-label="Schließen" @click="element?.close()">✕</button>
+        <button v-if="!fixed" class="btn btn-small btn-quiet close" aria-label="Schließen" @click="element?.close()"><UiIcon name="close" /></button>
       </header>
       <div class="content"><slot /></div>
       <footer v-if="$slots.footer"><slot name="footer" /></footer>
@@ -36,19 +37,23 @@ function closed() {
 </template>
 
 <style scoped>
-dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid #4a4a4a; border-radius: 6px; background: var(--surface-1); color: inherit; overflow: hidden; }
+dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: inherit; overflow: hidden; }
 dialog:focus-visible { outline: none; }
 dialog.wide { width: 95vw; height: 94vh; max-height: none; }
 dialog.full { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
 .frame:focus { outline: none; }
 dialog::backdrop { background: rgb(0 0 0 / 70%); }
+dialog[open] { animation: rise var(--calm) var(--ease); }
+dialog[open]::backdrop { animation: dim var(--calm); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes dim { from { opacity: 0; } }
 .frame { display: flex; flex-direction: column; max-height: 92vh; }
 .wide .frame { height: 100%; max-height: none; }
-header { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: var(--surface-3); }
+header { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 h2 { font-size: 17px; }
 .close { margin-left: auto; font-size: 15px; }
 .content { flex: 1; min-height: 0; overflow: auto; }
-footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: var(--surface-3); }
+footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: var(--surface-2); border-top: 1px solid var(--line); }
 @media (max-width: 900px) { header { flex-wrap: wrap; } }
 /* Am Handy füllt jedes Fenster den Bildschirm, die Knöpfe unten bleiben erreichbar. */
 @media (max-width: 600px) {

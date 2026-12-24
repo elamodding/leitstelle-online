@@ -34,7 +34,7 @@ async function send() {
     </div>
     <form @submit.prevent="send">
       <select class="input bricks" aria-label="Textbaustein einfügen" title="Textbaustein einfügen" @change="insert">
-        <option value="">💬</option>
+        <option value="">Textbaustein</option>
         <option v-for="line in game.world.snippets" :key="line">{{ line }}</option>
       </select>
       <input v-model="text" class="input" maxlength="500" placeholder="Rückmeldung" aria-label="Rückmeldung" />
@@ -54,7 +54,7 @@ async function send() {
 .top label { margin-left: auto; }
 h3 { font-size: 15px; }
 form { display: flex; gap: 6px; }
-.bricks { width: 58px; flex: none; }
+.bricks { flex: none; width: 130px; }
 ul { max-height: 130px; margin: 6px 0 0; padding: 0; overflow: auto; list-style: none; }
 li { display: flex; gap: 8px; padding: 3px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 time { flex: none; }

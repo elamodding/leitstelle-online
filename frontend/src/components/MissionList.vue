@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useGame } from '@/game'
 import type { MissionPhase, MissionScope } from '@/lib/mission'
 import type { PersonKind } from '@/lib/types'
@@ -46,6 +47,8 @@ function resetFilter() {
   list.persons.clear()
   list.search = ''
 }
+/** Status 6 heißt außer Dienst oder ohne Besatzung, dafür entstehen keine Einsätze. */
+const anyReady = computed(() => [...game.vehicles.values()].some((v) => v.status !== 6))
 </script>
 
 <template>
@@ -110,13 +113,14 @@ function resetFilter() {
         </div>
       </div>
     </template>
-    <TransitionGroup name="mission">
+    <TransitionGroup name="mission" tag="div" class="list">
       <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
     </TransitionGroup>
     <p v-if="!list.all.length" class="empty">
       <template v-if="!game.maxMissions">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
       <template v-else-if="!game.vehicles.size">Kaufe dein erstes Fahrzeug unter „Details“, dann kommen passende Einsätze.</template>
       <template v-else-if="game.me?.gameSpeed === 0">Das Spiel ist pausiert. Es entstehen keine neuen Einsätze.</template>
+      <template v-else-if="!anyReady">Kein Fahrzeug ist einsatzbereit. Besetze eines unter „Details“, dann kommen Einsätze.</template>
       <template v-else>Alles ruhig. Der nächste Einsatz kommt bestimmt.</template>
     </p>
     <div v-else-if="!list.visible.length" class="empty">
@@ -136,6 +140,9 @@ function resetFilter() {
 .sort { flex: 0 1 auto; width: auto; }
 .search { flex: 1 1 130px; min-width: 0; }
 .reset { margin-top: 8px; }
-.mission-enter-active { transition: opacity 0.4s, transform 0.4s; }
-.mission-enter-from { opacity: 0; transform: translateX(30px); }
+.list { position: relative; }
+.mission-enter-active, .mission-move { transition: opacity 0.3s, transform 0.3s var(--ease); }
+.mission-enter-from { opacity: 0; transform: translateX(24px); }
+.mission-leave-active { position: absolute; left: 0; right: 0; transition: opacity 0.18s; }
+.mission-leave-to { opacity: 0; }
 </style>

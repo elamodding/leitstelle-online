@@ -31,13 +31,23 @@ public class RequirementRules {
         }).toList();
     }
 
+    /** Reichen diese Fahrzeuge zusammen für alle Anforderungen, auch für Wasser, Pumpen und Personal? */
+    public boolean covers(JsonNode requirements, List<RequirementRule.Unit> units) {
+        return evaluate(requirements, units).stream().allMatch(s -> s.missing() == 0);
+    }
+
     /** Je Anforderung die IDs der Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge). */
     public List<List<Long>> helpfulTypes(JsonNode requirements, List<Catalog.VehicleType> types) {
         List<List<Long>> result = StreamSupport.stream(requirements.spliterator(), false)
                 .<List<Long>>map(r -> new ArrayList<>()).toList();
         for (Catalog.VehicleType type : types) {
-            var alone = evaluate(requirements, List.of(new RequirementRule.Unit(type, type.maxCrew(),
-                    type.requiredTrainings().stream().collect(Collectors.toMap(TrainingNeed::key, TrainingNeed::count)))));
+            Map<String, Integer> trainings = type.requiredTrainings().stream()
+                    .collect(Collectors.toMap(TrainingNeed::key, TrainingNeed::count));
+            // Trupps unter Atemschutz bringt jedes Feuerwehrfahrzeug mit mindestens einer Staffel mit.
+            if (type.org().equals("fire") && type.maxCrew() >= 6) {
+                trainings.put(Catalog.BREATHING_APPARATUS, type.maxCrew());
+            }
+            var alone = evaluate(requirements, List.of(new RequirementRule.Unit(type, type.maxCrew(), trainings)));
             for (int i = 0; i < alone.size(); i++) {
                 if (alone.get(i).present() > 0) {
                     result.get(i).add(type.id());

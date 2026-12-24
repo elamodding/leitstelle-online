@@ -224,6 +224,37 @@ class StationTest extends StaffFixtures {
         assertThat(departAt(vehicle)).isAfter(before.plusSeconds(55));
     }
 
+    /** Auf der Anfahrt meldet das Fahrzeug, wie viele AGT heute dabei sind. Zu Hause gilt wieder die Einteilung. */
+    @Test
+    void volunteersReportTheirBreathingApparatusWearers() {
+        settings.set("volunteer.turnoutMinSeconds", 0);
+        settings.set("volunteer.turnoutMaxSeconds", 0);
+        settings.set("volunteer.breathingReady", 0);
+        travelMillis = 3_000;
+        try {
+            Client player = player();
+            long station = volunteers(player, "lf-20");
+            long vehicle = only(station);
+            assertThat(agt(vehicle)).isEqualTo(9);
+            long mission = mission(player, 30, 100);
+
+            player.alarm(mission, vehicle);
+            assertThat(agt(vehicle)).as("mindestens die Hälfte").isEqualTo(5);
+            eventually().until(() -> db.sql("SELECT count(*) FROM radio_messages WHERE vehicle_id = :id "
+                    + "AND status = 3 AND text LIKE '%5 AGT%'").param("id", vehicle).query(Long.class).single() == 1);
+
+            player.recall(mission, vehicle);
+            eventually().until(() -> status(vehicle) == 2);
+            assertThat(agt(vehicle)).isEqualTo(9);
+        } finally {
+            settings.set("volunteer.breathingReady", 0.8);
+        }
+    }
+
+    private int agt(long vehicle) {
+        return value("SELECT (crew_trainings_json ->> 'agt')::int FROM vehicles WHERE id = :id", vehicle, Integer.class);
+    }
+
     @Test
     void professionalsLeaveAtOnce() {
         Client player = player();

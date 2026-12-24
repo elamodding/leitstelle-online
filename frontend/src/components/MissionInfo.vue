@@ -5,6 +5,7 @@ import { PROTOCOL_FIELDS } from '@/lib/call'
 import { formatFactor, formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 import CallTranscript from './CallTranscript.vue'
+import UiIcon from './UiIcon.vue'
 
 /** `shareable`: Der Einsatz gehört dem Spieler und lässt sich noch freigeben. */
 const props = defineProps<{ mission: Mission; full: boolean; shareable: boolean }>()
@@ -32,10 +33,10 @@ const groups = computed(() => {
     <header>
       <h3>{{ mission.keyword }}</h3>
       <div class="tools">
-        <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')">⤴</button>
-        <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open">{{ open ? '▴' : '▾' }}</button>
-        <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')">⟳</button>
-        <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')">⛶</button>
+        <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')"><UiIcon name="share" /></button>
+        <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open"><UiIcon :name="open ? 'up' : 'down'" /></button>
+        <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')"><UiIcon name="refresh" /></button>
+        <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')"><UiIcon name="fullscreen" /></button>
       </div>
     </header>
     <template v-if="open">

@@ -129,12 +129,12 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void missions() {
-        clear("deployments", "radio_messages", "missions", "event_progress",
+        clear("deployments", "radio_messages", "vehicle_queue", "missions", "event_progress",
                 "jobs WHERE type LIKE 'mission.%' AND type <> 'mission.generate' OR type LIKE 'person.%' "
                         + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%'");
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
         db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 THEN 6 ELSE 2 END, current_mission_id = NULL, "
-                + "next_mission_id = NULL, route_json = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, "
+                + "route_json = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, "
                 + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
         db.sql("UPDATE buildings SET muster_json = NULL WHERE muster_json IS NOT NULL").update();
     }

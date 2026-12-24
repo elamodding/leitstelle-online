@@ -44,7 +44,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
         <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>
         <p v-if="waitsForTransport(mission)" class="interrupted">Arbeit beendet, es warten noch Personen</p>
         <template v-if="missing.length">
-          <p v-if="covered" class="box covered">Alle Kräfte auf Anfahrt</p>
+          <p v-if="covered" class="box covered">{{ phase === 'open' ? 'Alle nötigen Kräfte sind vorgemerkt' : 'Alle nötigen Kräfte unterwegs' }}</p>
           <ul v-else class="box missing">
             <li v-for="line in missing" :key="line">{{ line }}</li>
           </ul>
@@ -56,16 +56,16 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 </template>
 
 <style scoped>
-.card { margin: 6px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--surface-2); }
-header { display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: var(--phase); color: var(--phase-text); }
-.alarm { flex: none; background: var(--brand-black); color: #fff; border: 1px solid rgb(255 255 255 / 40%); border-radius: 3px; padding: 3px 9px; font-weight: 600; }
+.card { margin: 6px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface-2); }
+header { display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: var(--phase); color: var(--phase-text); transition: background-color 0.3s; }
+.alarm { flex: none; background: var(--brand-black); color: #fff; border: 1px solid rgb(255 255 255 / 40%); border-radius: 3px; padding: 3px 9px; font-weight: 600; transition: background-color var(--quick); }
 .alarm:hover { background: #333; }
 .title, .title:hover { color: inherit; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 header :focus-visible { outline-color: var(--phase-text); }
 .body { display: flex; gap: 8px; padding: 8px; align-items: flex-start; }
 .info { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .bar { height: 12px; background: #000; border-radius: 3px; overflow: hidden; }
-.bar div { height: 100%; transition: width 0.5s linear; }
+.bar div { height: 100%; }
 .interrupted { color: var(--text-muted); font-style: italic; }
 .box { margin: 0; padding: 5px 8px; border: 1px solid; border-radius: 3px; color: #fff; overflow-wrap: anywhere; }
 .missing { list-style: none; background: #4a1417; border-color: #8c2329; }
