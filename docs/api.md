@@ -308,9 +308,13 @@ Fahrzeug:
 { "id": 11, "userId": 7, "buildingId": 3, "typeId": 2, "callsign": "Florian Bremen 1/44-1", "crew": 9,
   "status": 3, "missionId": 21, "trainings": {}, "outOfService": false, "lat": 53.08, "lon": 8.80, "version": 4, "available": false,
   "route": { "distance": 2400.0, "timeMs": 160000, "points": [[8.80, 53.08], [8.81, 53.09]],
-             "times": [0, 160000] },
+             "times": [0, 160000],
+             "junctions": [], "emergency": true },
   "departAt": "2026-01-10T12:00:00Z", "arriveAt": "2026-01-10T12:02:40Z" }
 ```
+
+`route.junctions` sind die Stützpunkte, vor denen eine Blaulichtfahrt abbremst, `route.emergency` kennzeichnet sie. Beide
+fehlen bei Fahrten, die vor 0.13.0 begannen.
 
 Während einer Fahrt sind `route`, `departAt`, `arriveAt` gesetzt; `lat`/`lon` ist dann der letzte feste
 Standort. `crew` ist die einsatzfähige Besatzung ohne Teilnehmer laufender Lehrgänge, `trainings` zählt, wie
@@ -359,6 +363,8 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
   `ADMITTED` (belegt Bett oder Zelle), `DONE`. `remainingMs` ist die offene Versorgungszeit; während
   `TREATING` gilt `treatedUntil`. `vehicleId` und `buildingId` fehlen, solange nicht zugeordnet.
 
+- `workSpeed`: Tempo der laufenden Abarbeitung. Mit mehr Pumpenleistung als gefordert ist es größer als 1.
+  `workRemainingMs` gilt für Tempo 1, `workEndsAt` berücksichtigt das Tempo.
 - `helpfulTypes`: je Anforderung (gleiche Reihenfolge wie `requirements`) die IDs der Fahrzeugtypen, die etwas
   dazu beitragen.
 - `reports`: Einsatzverlauf, neueste zuerst, höchstens 30 Einträge. Ohne `author` stammt der Eintrag vom Spiel
@@ -389,7 +395,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "refundHours": 24,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10 },
   "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
                 "premium": true, "emergencyCalls": true, "aiRating": false },
@@ -1325,6 +1331,7 @@ Recht `ECONOMY`.
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `missions.intervalSeconds` | 10 bis 3600 |
 | `missions.maxBase` / `missions.maxPerBuilding` | 1 bis 50 / 0 bis 20 |
+| `missions.pumpMaxFactor` | 1 bis 20 |
 | `calls.share` / `calls.bonus` | 0 bis 1 / 0 bis 2 |
 
 Unbekannter Schlüssel (auch einer der anderen Seite) oder Wert außerhalb des Bereichs: 400.

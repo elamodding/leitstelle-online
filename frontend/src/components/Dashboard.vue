@@ -30,6 +30,7 @@ import TopBar from './TopBar.vue'
 import TutorialBar from './TutorialBar.vue'
 import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
+import VehicleShop from './VehicleShop.vue'
 
 /** Neue Panels brauchen hier nur einen Eintrag und einen Platz im Raster. */
 const PANELS = [
@@ -104,6 +105,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />
     <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
     <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
+    <VehicleShop v-else-if="game.dialog?.kind === 'shop'" :id="game.dialog.id" :key="`s${game.dialog.id}`" @close="game.closeShop" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />

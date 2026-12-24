@@ -33,6 +33,16 @@ class RouteTest {
     }
 
     @Test
+    void routesFromOlderVersionsHaveNoJunctions() throws Exception {
+        Route old = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                "{\"distance\":1,\"timeMs\":2,\"points\":[[1,2],[3,4]],\"times\":[0,2]}", Route.class);
+        assertThat(old.junctions()).isEmpty();
+        assertThat(old.emergency()).isFalse();
+        Route now = new Route(1, 10, route.points(), new long[] {0, 5, 10}, new int[] {1}, false);
+        assertThat(now.faster(2).withEmergency(true).junctions()).containsExactly(1);
+    }
+
+    @Test
     void positionClampsBeforeStartAndAfterArrival() {
         assertPosition(route, -5_000, 50, 10);
         assertPosition(route, 0, 50, 10);

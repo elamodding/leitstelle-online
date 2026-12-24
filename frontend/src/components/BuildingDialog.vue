@@ -4,8 +4,8 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { notReadyReason, requiredText } from '@/lib/staff'
-import type { Vehicle, VehicleType } from '@/lib/types'
+import { notReadyReason } from '@/lib/staff'
+import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
 import ConstructionList from './ConstructionList.vue'
@@ -26,18 +26,6 @@ const staff = computed(() => members.value.filter((m) => m.buildingId === props.
 const building = computed(() => game.buildings.get(props.id))
 const vehicles = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.id))
 const full = computed(() => vehicles.value.length >= (building.value?.slots ?? 0))
-const offers = computed(() => {
-  const key = game.buildingType.get(building.value?.typeId ?? 0)?.key ?? ''
-  return game.vehicleTypes.filter((t) => t.active && t.allowedBuildings.includes(key))
-})
-
-async function buy(type: VehicleType) {
-  busy.value = true
-  const vehicle = await game.attempt(() => api.buyVehicle(props.id, type.key))
-  if (vehicle) game.apply({ type: 'vehicle.status', at: '', data: vehicle })
-  busy.value = false
-}
-
 /** Verbundsgebäude baut nur aus, wer das Recht dazu hat. */
 const editable = computed(() => !building.value?.allianceId || game.canBuild(type.value))
 const unfinished = computed(() => !!building.value && isUnfinished(building.value))
@@ -133,6 +121,10 @@ const departments = computed(() => building.value?.departments
     </div>
     <div v-else-if="tab === 'vehicles'">
       <h3>Fahrzeuge <span class="muted">{{ vehicles.length }} von {{ building.slots }} {{ building.slots === 1 ? 'Stellplatz' : 'Stellplätzen' }} belegt</span></h3>
+      <p class="shop">
+        <button class="btn btn-primary" @click="game.dialog = { kind: 'shop', id }">Fahrzeug kaufen</button>
+        <span v-if="full" class="muted">Alle Stellplätze sind belegt. Umsehen kannst du dich trotzdem.</span>
+      </p>
       <table v-if="vehicles.length" class="table cards">
         <thead><tr><th>Status</th><th>Funkrufname</th><th>Typ</th><th class="num">Besatzung</th><th /></tr></thead>
         <tbody>
@@ -149,28 +141,6 @@ const departments = computed(() => building.value?.departments
         </tbody>
       </table>
       <p v-else class="empty">Noch keine Fahrzeuge.</p>
-
-      <h3>Fahrzeug kaufen <span class="muted">Guthaben: {{ formatNumber(game.me?.credits ?? 0) }} Credits</span></h3>
-      <p v-if="full" class="note">Alle Stellplätze sind belegt.</p>
-      <table class="table cards">
-        <thead><tr><th>Typ</th><th class="num">Besatzung</th><th class="num">Wasser</th><th class="num">Preis</th><th /></tr></thead>
-        <tbody>
-          <tr v-for="type in offers" :key="type.id">
-            <td class="main"><strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span><small v-if="type.requiredTrainings.length" class="reason">Ausbildung nötig: {{ requiredText(type, game.trainings) }}</small></td>
-            <td class="num" data-label="Besatzung">{{ type.minCrew }}–{{ type.maxCrew }}</td>
-            <td class="num" data-label="Wasser">{{ type.capabilities.water ? `${formatNumber(Number(type.capabilities.water))} l` : '–' }}</td>
-            <td class="num" data-label="Preis">{{ formatNumber(game.vehiclePrice(type)) }}</td>
-            <td class="num">
-              <button
-                class="btn btn-small btn-primary" :disabled="busy || full || (game.me?.credits ?? 0) < game.vehiclePrice(type)"
-                :aria-label="`${type.shortName} kaufen`" @click="buy(type)"
-              >
-                Kaufen
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
     </div>
     <StaffSection v-else-if="tab === 'staff'" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
     <CourseSection v-else-if="tab === 'courses'" :school="building" :members="members" :loaded="loaded" @changed="reload" />
@@ -186,7 +156,7 @@ h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .staffing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .staffing small, .staffing :deep(.muster) { flex-basis: 100%; padding-inline: 0; }
 .reason { display: block; color: var(--fms-3); }
-.note { padding: 0 10px 8px; color: var(--fms-3); }
+.shop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 10px 12px; }
 .facts-bar { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 dt { color: var(--text-muted); font-size: 12px; }
 dd { margin: 0; font-weight: 600; }

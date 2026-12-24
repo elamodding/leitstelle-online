@@ -40,16 +40,34 @@ function svg(paths: string, size: number): string {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${paths}</svg>`
 }
 
-/** Fahrzeug von oben, Front zeigt nach Norden, damit es sich in Fahrtrichtung drehen lässt. */
-export const VEHICLE_SVG =
-  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5 12 1.5l4 4V21a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 21z" fill="var(--org)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.8 8.5h4.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>'
+/** Fahrzeuge von oben, Front zeigt nach Norden, damit sie sich in Fahrtrichtung drehen lassen. */
+const topView = (body: string, details: string, lamps: [number, number, number], rear: number) => {
+  const [left, right, y] = lamps
+  return `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="var(--org)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round">${body}</g>${details}`
+    + `<g class="lamps"><circle cx="${left}" cy="${y}" r="1.5"/><circle cx="${right}" cy="${y}" r="1.5"/></g>`
+    + `<path class="brake-lights" d="M${left - 0.8} ${rear}h1.8M${right - 1} ${rear}h1.8"/></svg>`
+}
+const GLASS = 'fill="#0d1a24" stroke="none"'
+const TRUCK_BODY = '<rect x="7.5" y="1.5" width="9" height="6.5" rx="1.6"/><rect x="7" y="8.6" width="10" height="14" rx="1"/>'
+const TRUCK_GLASS = `<path d="M8.8 3h6.4v1.7H8.8z" ${GLASS}/>`
+const CAR_BODY = '<rect x="7.6" y="3.5" width="8.8" height="17" rx="3"/>'
+const CAR_GLASS = `<path d="M9 8.2h6l.6-1.7H8.4zM9 16.4h6l.5 1.4h-7z" ${GLASS}/>`
+
+export const VEHICLE_SVG = topView(TRUCK_BODY, `${TRUCK_GLASS}<path d="M9 12h6M9 15.5h6M9 19h6" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`, [9.2, 14.8, 6.3], 22)
+const LADDER_SVG = topView(TRUCK_BODY, `${TRUCK_GLASS}<path d="M10 4v17M14 4v17M10 8h4M10 11h4M10 14h4M10 17h4M10 20h4" stroke="#eee" stroke-width="1.1"/>`, [8.9, 15.1, 6.3], 22)
+const AMBULANCE_SVG = topView('<rect x="7.3" y="2" width="9.4" height="20" rx="1.8"/>', `<path d="M8.7 4.6h6.6v1.8H8.7z" ${GLASS}/><path d="M12 11.5v6M9 14.5h6" stroke="#fff" stroke-width="2"/>`, [9.2, 14.8, 8.4], 21.3)
+const CAR_SVG = topView(CAR_BODY, CAR_GLASS, [10, 14, 11], 19.8)
 
 /** Hubschrauber von oben, ebenfalls mit der Front nach Norden. */
 export const HELICOPTER_SVG =
   '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="10" r="9.5" fill="#fff" fill-opacity=".55" stroke="#111" stroke-width=".6"/><path d="M12 3.5c2.6 0 4 2.4 4 5.5 0 3-1.2 5-2.7 5.6L13 21h2.2v2H8.8v-2H11l-.3-6.4C9.2 14 8 12 8 9c0-3.1 1.4-5.5 4-5.5z" fill="var(--org)" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M5.5 3.5l13 13M18.5 3.5l-13 13" stroke="#111" stroke-width="1.3" stroke-linecap="round"/></svg>'
 
+const TOP_VIEWS: Record<string, string> = {
+  helicopter: HELICOPTER_SVG, ladder: LADDER_SVG, ambulance: AMBULANCE_SVG, car: CAR_SVG,
+}
+
 /** Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite. */
 export function vehicleIcon(icon: string | undefined, org: Org): string {
   const url = uploadedIcon(icon)
-  return url ? `<div class="org-${org} upright">${image(url)}</div>` : `<div class="org-${org}">${icon === 'helicopter' ? HELICOPTER_SVG : VEHICLE_SVG}</div>`
+  return url ? `<div class="org-${org} upright">${image(url)}<i class="lamp-badge"></i></div>` : `<div class="org-${org}">${TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG}</div>`
 }

@@ -4,7 +4,9 @@ import { useAdmin } from '../../store'
 import NumberField from './NumberField.vue'
 
 /** Fähigkeiten außer den Funktionen: Name und Zahl, z. B. water 2000. */
-const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter'])
+const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn'])
+/** Fähigkeiten mit fester Bedeutung im Spiel. */
+const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)' }
 const data = defineModel<{ roles?: string[]; [key: string]: unknown }>({ required: true })
 const admin = useAdmin()
 const name = ref('')
@@ -27,9 +29,9 @@ function setStarter(on: boolean) {
 
 const amount = (key: string) => data.value[key] as number | undefined
 
-function setCallsign(group: string) {
-  if (group) data.value.callsign = group
-  else delete data.value.callsign
+function setText(key: 'callsign' | 'horn', value: string) {
+  if (value) data.value[key] = value
+  else delete data.value[key]
 }
 
 function add() {
@@ -47,16 +49,23 @@ function add() {
     <label class="check"><input type="checkbox" :checked="data.starter === true" @change="setStarter(($event.target as HTMLInputElement).checked)" /> Als erstes Fahrzeug beim Bau wählbar</label>
     <NumberField v-if="data.air" :model-value="amount('speedKmh')" label="Fluggeschwindigkeit in km/h" :min="50" @update:model-value="data.speedKmh = $event" />
     <label class="field">Funkrufname nach Muster für
-      <select class="input" :value="data.callsign ?? ''" @change="setCallsign(($event.target as HTMLSelectElement).value)">
+      <select class="input" :value="data.callsign ?? ''" @change="setText('callsign', ($event.target as HTMLSelectElement).value)">
         <option value="">die Organisation</option>
         <option value="seg">SEG und Betreuung</option>
         <option value="air">Rettungshubschrauber</option>
         <option value="police-air">Polizeihubschrauber</option>
       </select>
     </label>
+    <label class="field">Horn auf der Karte
+      <select class="input" :value="data.horn ?? ''" @change="setText('horn', ($event.target as HTMLSelectElement).value)">
+        <option value="">Automatisch</option>
+        <option value="air">Presslufthorn</option>
+        <option value="electric">E-Horn</option>
+      </select>
+    </label>
   </div>
   <div v-for="key in keys" :key="key" class="actions">
-    <NumberField :model-value="amount(key)" :label="key" step="any" @update:model-value="data[key] = $event" />
+    <NumberField :model-value="amount(key)" :label="NAMES[key] ?? key" step="any" @update:model-value="data[key] = $event" />
     <button type="button" class="btn btn-small" :aria-label="`${key} entfernen`" @click="delete data[key]">Entfernen</button>
   </div>
   <div class="actions">

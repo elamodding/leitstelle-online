@@ -25,7 +25,7 @@ function mission(id: number, extra: Partial<Mission> = {}): Mission {
     address: 'Teststraße 1',
     credits: 100,
     durationSeconds: 100,
-    workRemainingMs: 100_000,
+    workRemainingMs: 100_000, workSpeed: 1,
     vehiclesEnroute: 0,
     vehiclesOnSite: 0,
     persons: [],
@@ -104,8 +104,8 @@ describe('phaseOf and waitsForTransport', () => {
   })
 
   it('waits for transport only after the work is done', () => {
-    expect(waitsForTransport(mission(1, { workRemainingMs: 0 }))).toBe(true)
-    expect(waitsForTransport(mission(1, { workRemainingMs: 0, workEndsAt: later }))).toBe(false)
+    expect(waitsForTransport(mission(1, { workRemainingMs: 0, workSpeed: 1 }))).toBe(true)
+    expect(waitsForTransport(mission(1, { workRemainingMs: 0, workSpeed: 1, workEndsAt: later }))).toBe(false)
     expect(waitsForTransport(mission(1))).toBe(false)
   })
 })

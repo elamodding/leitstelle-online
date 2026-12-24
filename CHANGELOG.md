@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.13.0
+
+Fahrzeuge kaufen in einem eigenen Fenster, Abpumpen mit echter Pumpenleistung und lebendige Fahrzeuge auf der Karte.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Eigenes großes Fenster für den Fahrzeugkauf: Zeichnung jedes Fahrzeugs, Balken für Wassertank, Pumpenleistung,
+  Besatzung und Tempo, dazu Filter und Sortierung
+- Pumpenleistung zählt: Einsätze zum Abpumpen verlangen Liter pro Minute. Alle Fahrzeuge vor Ort pumpen zusammen, mit
+  mehr Leistung als nötig geht es bis zu dreimal so schnell
+- Zwei neue Fahrzeuge: Gerätewagen Hochwasser und Mehrzweckgerätewagen mit Schmutzwasserpumpe
+- Vier neue Einsätze: Unterführung, Baugrube und Lagerhalle unter Wasser, überlaufendes Rückhaltebecken
+- Animierte Fahrzeuge auf der Karte: Blaulicht, Bremslichter und weiches Lenken. Mit Blaulicht bremsen sie vor
+  Kreuzungen ab und beschleunigen danach. Die Ankunftszeit bleibt gleich
+- Beim Heranzoomen ist das Horn zu hören, je nach Fahrzeug Presslufthorn oder E-Horn. Der Ton-Schalter schaltet es ab
+- Ein Klick auf ein Fahrzeug bietet „Verfolgen“ und „Fahrzeug-Infos“ an. Beim Verfolgen stehen Tempo und Ankunft dabei
+
+### Für Betreiber
+
+- Neue Einstellung unter „Wirtschaft“, wie viel schneller mehr Pumpenleistung höchstens abpumpt
+- Fahrzeugtypen: Horn wählbar, Wassertank und Pumpenleistung sind klar beschriftet
+- Beim Update bekommen vorhandene Löschfahrzeuge eine Pumpenleistung und fünf Einsätze eine Anforderung daran. Von dir
+  bearbeitete Einsätze bleiben unverändert
+- Ein neuer Import der Straßendaten ist nicht nötig
+
 ## 0.12.0
 
 Mehr Fachabteilungen fürs Krankenhaus, und der Server lässt sich vollständig im Admin-Bereich verwalten.

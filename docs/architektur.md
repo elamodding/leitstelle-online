@@ -533,6 +533,27 @@ Gespeichert werden Route, `depart_at` und `arrive_at`. Server (`Route.positionAt
 (`frontend/src/lib/route.ts`) berechnen die Position daraus; der Server sendet keine Positionen. Eine
 Alarmierung auf der Rückfahrt startet an der aktuellen Position.
 
+### Kreuzungen, Blaulicht und Horn
+
+Der Routing-Dienst liefert zu jeder Route die Kreuzungen (`junctions`): Stellen mit mindestens vier befahrbaren Straßen
+und jedes Abbiegen. Er liest sie aus dem vorhandenen Straßennetz, ein neuer Import ist nicht nötig. Ampeln kennt er nicht.
+
+Bei Blaulichtfahrten (`emergency`) bremst der Client vor jeder Kreuzung auf 30 % ab und beschleunigt danach
+(`brakeAtJunctions` in `lib/route.ts`). Dazwischen fährt das Fahrzeug etwas schneller, sodass es an jeder Kreuzung und am
+Ziel zu den Zeiten des Servers ist. Ankunft, Hilfsfrist und AAO ändern sich dadurch nicht. Zwischen Kreuzungen
+weicht die gezeichnete Position wenige Meter von `Route.positionAt` ab.
+
+Das Horn erzeugt `lib/siren.ts` mit der Web-Audio-Schnittstelle, es gibt keine Tondateien. Zu hören ist es ab Zoomstufe
+16 und nur vom Fahrzeug, das der Kartenmitte am nächsten ist. Große Fahrzeuge von Feuerwehr und THW haben ein
+Presslufthorn, alle anderen ein E-Horn. `capabilities.horn` (`air` oder `electric`) legt es fest.
+
+### Pumpenleistung
+
+`capabilities.pump` ist die Pumpenleistung in Litern pro Minute. Verlangt ein Einsatz sie (Regel `capability` mit `key`
+`pump`), bestimmt `RequirementRules.pumpSpeed` das Tempo der Abarbeitung: vorhandene durch geforderte Leistung, mindestens
+1, höchstens `missions.pumpMaxFactor`. Ändern sich die Fahrzeuge vor Ort, rechnet `MissionService.evaluate` das Ende neu
+aus und plant einen weiteren Job. Der alte Job läuft ins Leere, weil er `work_ends_at` prüft.
+
 Einzelrouten werden eine Stunde in Redis gespeichert. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
 Dienst nicht erreichbar, gibt es keine Luftlinien-Ersatzroute, die Aktion schlägt mit 503 fehl.
 

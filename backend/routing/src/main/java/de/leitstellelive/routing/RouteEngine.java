@@ -9,6 +9,7 @@ import com.graphhopper.routing.ev.RoadClass;
 import com.graphhopper.routing.ev.VehicleAccess;
 import com.graphhopper.routing.util.EdgeFilter;
 import com.graphhopper.storage.index.Snap;
+import com.graphhopper.util.AngleCalc;
 import com.graphhopper.util.DistanceCalcEarth;
 import com.graphhopper.util.Parameters;
 import com.graphhopper.util.PointList;
@@ -17,6 +18,7 @@ import com.graphhopper.util.shapes.GHPoint;
 import jakarta.annotation.PreDestroy;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +30,10 @@ import org.springframework.stereotype.Service;
 class RouteEngine {
 
     /** Punkt als [lon, lat], also in GeoJSON-Reihenfolge. */
-    record Route(double distance, long timeMs, double[][] points, long[] times) {
+    /**
+     * @param junctions Stützpunkte, an denen die Route eine Straße kreuzt oder abbiegt, aufsteigend
+     */
+    record Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions) {
     }
 
     record TravelTime(double distance, long timeMs) {
@@ -36,6 +41,11 @@ class RouteEngine {
 
     record SnappedPoint(double lat, double lon, String street, double distance) {
     }
+
+    /** Dichter beieinander ist es dieselbe Kreuzung, etwa bei getrennten Fahrbahnen. */
+    private static final double JUNCTION_GAP = 60;
+    /** Ab diesem Winkel gilt es als Abbiegen. */
+    private static final double TURN_DEGREES = 35;
 
     private final GraphHopper hopper;
     private final EdgeFilter roadFilter;
@@ -71,7 +81,8 @@ class RouteEngine {
             points[i] = new double[] {round(raw.getLon(k)), round(raw.getLat(k))};
         }
         long[] times = cumulativeTimes(raw, path.getPathDetails().get(Parameters.Details.TIME), n);
-        return Optional.of(new Route(path.getDistance(), times[n - 1], points, times));
+        return Optional.of(new Route(path.getDistance(), times[n - 1], points, times,
+                junctions(raw, path.getPathDetails().get(Parameters.Details.INTERSECTION))));
     }
 
     /** Fahrzeiten von vielen Startpunkten zu einem Ziel. Ohne Route steht an der Stelle null. */
@@ -109,7 +120,7 @@ class RouteEngine {
         request.putHint(Parameters.Routing.INSTRUCTIONS, false);
         request.putHint(Parameters.Routing.CALC_POINTS, withPoints);
         if (withPoints) {
-            request.setPathDetails(List.of(Parameters.Details.TIME));
+            request.setPathDetails(List.of(Parameters.Details.TIME, Parameters.Details.INTERSECTION));
         }
         GHResponse response = hopper.route(request);
         return response.hasErrors() ? null : response.getBest();
@@ -141,6 +152,49 @@ class RouteEngine {
             times[i] = Math.max(times[i], times[i - 1]);
         }
         return times;
+    }
+
+    /**
+     * Kreuzungen, vor denen ein Fahrzeug abbremst: Straßen mit mindestens vier Armen und jedes Abbiegen. Einmündungen
+     * auf gerader Strecke und Autobahnauffahrten zählen nicht.
+     */
+    private static int[] junctions(PointList points, List<PathDetail> details) {
+        IntStream.Builder result = IntStream.builder();
+        double sinceLast = JUNCTION_GAP;
+        int previous = 0;
+        for (PathDetail detail : details == null ? List.<PathDetail>of() : details) {
+            int at = detail.getFirst();
+            for (int i = previous; i < at; i++) {
+                sinceLast += segment(points, i);
+            }
+            previous = at;
+            if (at == 0 || at >= points.size() - 1 || sinceLast < JUNCTION_GAP) {
+                continue;
+            }
+            int arms = arms(detail.getValue());
+            if (arms >= 4 || arms == 3 && turn(points, at) > TURN_DEGREES) {
+                result.add(at);
+                sinceLast = 0;
+            }
+        }
+        return result.build().toArray();
+    }
+
+    /** Befahrbare Straßen an einer Kreuzung, auch die, aus der die Route kommt. */
+    private static int arms(Object intersection) {
+        if (!(intersection instanceof Map<?, ?> values) || !(values.get("entries") instanceof List<?> entries)) {
+            return 0;
+        }
+        int arms = (int) entries.stream().filter(Boolean.TRUE::equals).count();
+        // Aus einer Einbahnstraße kommend darf die Route nicht zurück, der Arm zählt trotzdem.
+        return values.get("in") instanceof Integer in && !Boolean.TRUE.equals(entries.get(in)) ? arms + 1 : arms;
+    }
+
+    private static double turn(PointList p, int i) {
+        double before = AngleCalc.ANGLE_CALC.calcAzimuth(p.getLat(i - 1), p.getLon(i - 1), p.getLat(i), p.getLon(i));
+        double after = AngleCalc.ANGLE_CALC.calcAzimuth(p.getLat(i), p.getLon(i), p.getLat(i + 1), p.getLon(i + 1));
+        double difference = Math.abs(after - before) % 360;
+        return Math.min(difference, 360 - difference);
     }
 
     private static double segment(PointList p, int i) {

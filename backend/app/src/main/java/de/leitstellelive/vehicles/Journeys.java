@@ -36,8 +36,9 @@ public class Journeys {
 
     /** Leer, wenn es für ein Bodenfahrzeug keine Straßenverbindung gibt. */
     public Optional<Route> route(VehicleType type, LatLon from, LatLon to, boolean emergency) {
-        return type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed()))
+        Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed()))
                 : routing.route(from, to).map(r -> r.faster(roadSpeed(emergency) * type.speedFactor()));
+        return route.map(r -> r.withEmergency(emergency));
     }
 
     /** Dauer und Strecke in der Reihenfolge der Startpunkte, {@code null} ohne Straßenverbindung. */

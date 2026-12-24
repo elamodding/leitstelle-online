@@ -47,6 +47,22 @@ public class RequirementRules {
         return result;
     }
 
+    /**
+     * Wie viel schneller das Wasser verschwindet, wenn mehr Pumpenleistung vor Ort ist als nötig. 1, wenn der Einsatz
+     * keine Pumpenleistung verlangt.
+     */
+    double pumpSpeed(JsonNode requirements, List<RequirementRule.Unit> units, double max) {
+        for (JsonNode requirement : requirements) {
+            long amount = requirement.path("amount").asLong();
+            if (requirement.path("type").asText().equals("capability") && requirement.path("key").asText().equals("pump")
+                    && amount > 0) {
+                double speed = (double) rules.get("capability").evaluate(requirement, units).present() / amount;
+                return Math.max(1, Math.min(max, Math.round(speed * 100) / 100.0));
+            }
+        }
+        return 1;
+    }
+
     /** {@code {"type": "vehicle", "role": "LF", "count": 2}} */
     @Component
     static class VehicleRule implements RequirementRule {

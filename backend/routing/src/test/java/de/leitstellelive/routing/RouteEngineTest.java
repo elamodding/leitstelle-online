@@ -62,6 +62,16 @@ class RouteEngineTest {
         assertThat(t[middle]).isGreaterThan(2 * (route.timeMs() - t[middle]));
     }
 
+    /** Gerade über die Kreuzung und Abbiegen an der Einmündung zählen, geradeaus an der Einmündung vorbei nicht. */
+    @Test
+    void junctionsAreCrossingsAndTurns() {
+        var turning = engine.route(new GHPoint(50.0, 11.022), new GHPoint(49.992, 11.04)).orElseThrow();
+        assertThat(Arrays.stream(turning.junctions()).mapToObj(i -> turning.points()[i][0]))
+                .containsExactly(11.03, 11.04);
+        var straight = engine.route(new GHPoint(50.008, 11.04), new GHPoint(49.992, 11.04)).orElseThrow();
+        assertThat(straight.junctions()).isEmpty();
+    }
+
     @Test
     void samePointGivesTwoPoints() {
         var route = engine.route(new GHPoint(50.0, 11.0), new GHPoint(50.0, 11.0)).orElseThrow();
@@ -83,7 +93,7 @@ class RouteEngineTest {
         var start = new CoverageMap.Source(50.0, 11.0, 1, 0);
         long whole = engine.route(new GHPoint(50.0, 11.0), new GHPoint(50.0, 11.02)).orElseThrow().timeMs() / 1000;
         var half = engine.coverage(List.of(start), (int) whole / 2);
-        var all = engine.coverage(List.of(start), (int) whole + 5);
+        var all = engine.coverage(List.of(start), (int) whole + 2);
         assertThat(half.zoom()).isEqualTo(17);
         assertThat(seconds(half)).allMatch(s -> s <= whole / 2).contains(0);
         assertThat(all.cells().length).isGreaterThan(half.cells().length);

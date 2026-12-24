@@ -63,6 +63,14 @@ async function start() {
         <p>Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
       </details>
       <details>
+        <summary>Wozu ist die Pumpenleistung gut?</summary>
+        <p>Vollgelaufene Keller, Baugruben und Hochwasser musst du abpumpen. Im Einsatzfenster steht, wie viele Liter pro Minute nötig sind. Alle Fahrzeuge vor Ort pumpen zusammen. Mit mehr Leistung als nötig geht es schneller, höchstens {{ game.limits.pumpMaxFactor.toLocaleString('de-DE') }}-mal.</p>
+      </details>
+      <details>
+        <summary>Wie fahre ich auf der Karte mit einem Fahrzeug mit?</summary>
+        <p>Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“. Aus der Nähe hörst du bei Blaulichtfahrten das Horn. Der Ton-Schalter oben schaltet es ab. Verschiebst du die Karte, endet das Verfolgen.</p>
+      </details>
+      <details>
         <summary>Warum fliegt der Hubschrauber geradeaus?</summary>
         <p>Nur Luftfahrzeuge nehmen den direkten Weg. Alle anderen Fahrzeuge fahren auf echten Straßen, auch die Boote auf ihren Anhängern bis zum Ufer. Der Rettungshubschrauber zählt auch als Rettungswagen und Notarzt.</p>
       </details>

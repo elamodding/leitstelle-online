@@ -126,6 +126,35 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V16 ergänzt Pumpenleistung, ohne eigene Werte zu überschreiben. */
+    @Test
+    void migrationAddsPumpPower() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("15").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "vehicle_types");
+            copyFromPublic(old, schema, "mission_templates");
+            old.sql("UPDATE vehicle_types SET capabilities_json = capabilities_json - 'pump'").update();
+            old.sql("UPDATE vehicle_types SET capabilities_json = capabilities_json || '{\"pump\": 7}' WHERE key = 'tsf'").update();
+            old.sql("UPDATE mission_templates SET requirements_json = '[]'").update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) "
+                    + "VALUES ('mission-templates', 'thw-deichsicherung', '{}', 'x')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT key || ' ' || (capabilities_json ->> 'pump') FROM vehicle_types "
+                    + "WHERE key IN ('tsf', 'lf-20', 'dlk-23')").query(String.class).list())
+                    .containsExactlyInAnyOrder("tsf 7", "lf-20 2000", null);
+            assertThat(old.sql("SELECT key || ' ' || (requirements_json -> 0 ->> 'amount') FROM mission_templates "
+                    + "WHERE requirements_json <> '[]'").query(String.class).list())
+                    .hasSize(4).contains("h1-wasser-keller 800");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** Vorhandene Wachen behalten mit V12 und V13 ihre Stellplätze als Ausbaustufen, neue beginnen mit einem. */
     @Test
     void migrationToSmallStationsKeepsExistingSlots() {

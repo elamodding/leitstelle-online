@@ -6,7 +6,7 @@ import type { Mission, Route } from '@/lib/types'
 
 const mission = {
   durationSeconds: 100,
-  workRemainingMs: 100_000,
+  workRemainingMs: 100_000, workSpeed: 1,
   vehiclesEnroute: 0,
   vehiclesOnSite: 0,
 } as Mission
@@ -55,7 +55,7 @@ describe('mission', () => {
     const now = Date.now()
     expect(progressOf(mission, now)).toBe(0)
     expect(progressOf({ ...mission, workEndsAt: new Date(now + 25_000).toISOString() }, now)).toBeCloseTo(0.75)
-    expect(progressOf({ ...mission, workRemainingMs: 40_000 }, now)).toBeCloseTo(0.6)
+    expect(progressOf({ ...mission, workRemainingMs: 40_000, workSpeed: 1 }, now)).toBeCloseTo(0.6)
   })
   it('groups missing requirements by category', () => {
     expect(missingLines([

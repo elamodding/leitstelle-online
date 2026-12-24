@@ -50,6 +50,8 @@ class SettingsService {
                     "Gleichzeitige Einsätze: Grundwert", Kind.INTEGER, 1, 50),
             new Definition(Page.ECONOMY, "Einsätze", "missions.maxPerBuilding",
                     "Gleichzeitige Einsätze: zusätzlich je Gebäude", Kind.INTEGER, 0, 20),
+            new Definition(Page.ECONOMY, "Einsätze", "missions.pumpMaxFactor",
+                    "Abpumpen mit mehr Pumpenleistung: höchstens so viel schneller", Kind.FACTOR, 1, 20),
             new Definition(Page.ECONOMY, "Notrufabfrage", "calls.share",
                     "Anteil der Einsätze, die als Notruf eingehen", Kind.FACTOR, 0, 1),
             new Definition(Page.ECONOMY, "Notrufabfrage", "calls.bonus",

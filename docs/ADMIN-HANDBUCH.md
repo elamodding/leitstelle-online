@@ -296,6 +296,15 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 - Fahrzeugtyp, „Luftfahrzeug“: fliegt in gerader Linie mit der angegebenen Geschwindigkeit. Der
   Geschwindigkeitsfaktor gilt nur für Straßenfahrzeuge
 
+### Wassertank, Pumpe und Horn
+
+- Fahrzeugtyp, Fähigkeit `water`: Wassertank in Litern. Fähigkeit `pump`: Pumpenleistung in Litern pro Minute. Beide zeigt
+  das Kauffenster
+- Einsatzvorlage: Eine Anforderung an die Fähigkeit `pump` macht den Einsatz zum Abpump-Einsatz. Mehr Leistung als
+  gefordert pumpt schneller ab. Wie viel schneller höchstens, steht unter „Wirtschaft“, „Einsätze“
+- Fahrzeugtyp, „Horn auf der Karte“: Automatisch haben große Fahrzeuge von Feuerwehr und THW ein Presslufthorn, alle
+  anderen ein E-Horn
+
 ### Inaktiv statt löschen
 
 - Inaktive Einsatzvorlagen entstehen nicht mehr

@@ -102,7 +102,7 @@
       "what": "Ein Rohr ist geplatzt, draußen ist es trocken. Unten steht alles unter Wasser, und der Sicherungskasten hängt nur ein kleines Stück darüber.",
       "count": "Knöcheltief, verteilt auf drei Kellerräume. Es steigt langsam weiter.",
       "similar": ["b3-keller", "h1-oelspur", "h1-tuer"] },
-    "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "personnel", "org": "fire", "count": 6}],
+    "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "personnel", "org": "fire", "count": 6}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 800}],
     "durationSeconds": 210, "credits": 650, "unlock": {"buildings": {"feuerwache": 1}}, "locationTypes": ["ADDRESS"], "weight": 16 },
   { "key": "h1-tuer", "keyword": "Person hinter verschlossener Tür", "org": "fire",
     "description": "Eine Bewohnerin ist in ihrer Wohnung gestürzt und kann nicht öffnen. Sie ist ansprechbar.",
@@ -690,7 +690,7 @@
     "reinforcements": [{"probability": 0.3, "text": "Am Ende des Rückstaus hat es erneut gekracht, für die zweite Unfallstelle werden zusätzliche Kräfte gebraucht.", "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "vehicle", "role": "RTW", "count": 2}, {"type": "vehicle", "role": "FUSTW", "count": 1}, {"type": "personnel", "org": "fire", "count": 6}], "credits": 5000}] },
   { "key": "gl-hochwasser-ortschaft", "keyword": "Hochwasser in einer Ortschaft", "org": "fire", "major": true,
     "description": "Nach anhaltendem Regen ist ein Bach über die Ufer getreten und hat mehrere Straßenzüge geflutet. Bewohner sitzen in ihren Häusern fest, Keller laufen voll und Wege müssen gesichert werden.",
-    "requirements": [{"type": "vehicle", "role": "LF", "count": 12}, {"type": "vehicle", "role": "RW", "count": 2}, {"type": "vehicle", "role": "GWT", "count": 2}, {"type": "vehicle", "role": "ELW2", "count": 1}, {"type": "vehicle", "role": "ELW1", "count": 2}, {"type": "vehicle", "role": "RTW", "count": 3}, {"type": "vehicle", "role": "KTW", "count": 2}, {"type": "vehicle", "role": "FUSTW", "count": 3}, {"type": "training", "key": "taucher", "count": 6}, {"type": "training", "key": "zugfuehrer", "count": 3}, {"type": "training", "key": "elw2-fuehrung", "count": 2}, {"type": "personnel", "org": "fire", "count": 84}],
+    "requirements": [{"type": "vehicle", "role": "LF", "count": 12}, {"type": "vehicle", "role": "RW", "count": 2}, {"type": "vehicle", "role": "GWT", "count": 2}, {"type": "vehicle", "role": "ELW2", "count": 1}, {"type": "vehicle", "role": "ELW1", "count": 2}, {"type": "vehicle", "role": "RTW", "count": 3}, {"type": "vehicle", "role": "KTW", "count": 2}, {"type": "vehicle", "role": "FUSTW", "count": 3}, {"type": "training", "key": "taucher", "count": 6}, {"type": "training", "key": "zugfuehrer", "count": 3}, {"type": "training", "key": "elw2-fuehrung", "count": 2}, {"type": "personnel", "org": "fire", "count": 84}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 15000}],
     "durationSeconds": 2100, "credits": 72000, "unlock": {}, "locationTypes": ["ROAD"], "weight": 1,
     "patients": {"min": 2, "max": 8, "probability": 1, "departments": ["Innere Medizin", "Unfallchirurgie", "Kardiologie"], "doctorProbability": 0.2, "transportProbability": 0.7, "treatmentSeconds": 80} },
   { "key": "gl-industriebrand", "keyword": "Brand im Industriekomplex", "org": "fire", "major": true,
@@ -831,7 +831,7 @@
       "caller": "Ich bin Mieter im Erdgeschoss und stehe an der Kellertreppe.",
       "what": "Durch die Lichtschächte schießt das Regenwasser herein. Unten reicht es schon bis zur Hüfte, und die Lampen brennen noch.",
       "count": "Der komplette Keller eines Mehrfamilienhauses, etwa hundert Quadratmeter.",
-      "similar": ["h1-wasser-keller", "sai-herbst-laub", "b3-keller"] }, "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "personnel", "org": "fire", "count": 6}], "durationSeconds": 210, "credits": 1000, "unlock": {"buildings": {"feuerwache": 1}}, "locationTypes": ["ADDRESS"], "weight": 30},
+      "similar": ["h1-wasser-keller", "sai-herbst-laub", "b3-keller"] }, "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "personnel", "org": "fire", "count": 6}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 1000}], "durationSeconds": 210, "credits": 1000, "unlock": {"buildings": {"feuerwache": 1}}, "locationTypes": ["ADDRESS"], "weight": 30},
   {"key": "sai-unwetter-dach", "season": "Unwetter", "keyword": "Dachziegel drohen abzustürzen", "org": "fire", "description": "Eine Sturmböe hat die Eindeckung gelockert, Ziegel hängen über dem Gehweg.",
     "call": {
       "opening": "Eine Böe eben, und jetzt wackelt es gefährlich über uns!",
@@ -880,7 +880,7 @@
       "caller": "Ich verwalte das Gebäude und stehe oben an der Einfahrt.",
       "what": "Irgendwo ist eine dicke Leitung geplatzt. Das Wasser in der Garage steigt immer noch, die Schächte der Aufzüge laufen auch schon voll.",
       "count": "Zwei Ebenen unter der Erde, rund vierzig Stellplätze pro Ebene.",
-      "similar": ["h1-wasser-keller", "sai-unwetter-keller", "thw-deichsicherung"] }, "requirements": [{"type": "vehicle", "role": "PUMPE", "count": 1}, {"type": "vehicle", "role": "GKW", "count": 1}, {"type": "training", "key": "hochleistungspumpen", "count": 3}, {"type": "personnel", "org": "thw", "count": 8}], "durationSeconds": 420, "credits": 3600, "unlock": {"buildings": {"thw-ortsverband": 1}, "vehicles": 2}, "locationTypes": ["ADDRESS", "ROAD"], "weight": 6},
+      "similar": ["h1-wasser-keller", "sai-unwetter-keller", "thw-deichsicherung"] }, "requirements": [{"type": "vehicle", "role": "PUMPE", "count": 1}, {"type": "vehicle", "role": "GKW", "count": 1}, {"type": "training", "key": "hochleistungspumpen", "count": 3}, {"type": "personnel", "org": "thw", "count": 8}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 10000}], "durationSeconds": 420, "credits": 3600, "unlock": {"buildings": {"thw-ortsverband": 1}, "vehicles": 2}, "locationTypes": ["ADDRESS", "ROAD"], "weight": 6},
   {"key": "thw-stromausfall-pflegeheim", "keyword": "Notstrom für Pflegeheim", "org": "thw", "description": "In einem Pflegeheim ist der Strom ausgefallen, Pflegebetten und Sauerstoffgeräte laufen nur noch auf Akku.",
     "call": {
       "opening": "Bei uns ist alles dunkel, und die Geräte piepsen!",
@@ -909,7 +909,7 @@
       "caller": "Ich bin Anwohner und kontrolliere seit dem Morgen den Pegel.",
       "what": "Der lange Erdwall, der uns vor dem Hochwasser schützt, ist unten ganz matschig. An mehreren Stellen sprudelt braunes Wasser heraus.",
       "count": "Ein Abschnitt von vielleicht hundert Metern, dahinter stehen etliche Häuser.",
-      "similar": ["gl-hochwasser-ortschaft", "thw-wasser-flaeche", "thw-behelfsweg"] }, "requirements": [{"type": "vehicle", "role": "THWFUE", "count": 1}, {"type": "vehicle", "role": "GKW", "count": 2}, {"type": "vehicle", "role": "PUMPE", "count": 1}, {"type": "training", "key": "thw-zugfuehrung", "count": 1}, {"type": "training", "key": "hochleistungspumpen", "count": 3}, {"type": "personnel", "org": "thw", "count": 22}], "durationSeconds": 720, "credits": 7500, "unlock": {"buildings": {"thw-ortsverband": 1}, "vehicles": 4}, "locationTypes": ["ADDRESS"], "weight": 2, "reinforcements": [{"probability": 0.3, "text": "Eine weitere Sickerstelle reißt auf, zum Heranschaffen von Material wird schweres Gerät gebraucht.", "requirements": [{"type": "vehicle", "role": "LADER", "count": 1}, {"type": "training", "key": "raeumgeraet", "count": 1}], "credits": 1800}]},
+      "similar": ["gl-hochwasser-ortschaft", "thw-wasser-flaeche", "thw-behelfsweg"] }, "requirements": [{"type": "vehicle", "role": "THWFUE", "count": 1}, {"type": "vehicle", "role": "GKW", "count": 2}, {"type": "vehicle", "role": "PUMPE", "count": 1}, {"type": "training", "key": "thw-zugfuehrung", "count": 1}, {"type": "training", "key": "hochleistungspumpen", "count": 3}, {"type": "personnel", "org": "thw", "count": 22}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 15000}], "durationSeconds": 720, "credits": 7500, "unlock": {"buildings": {"thw-ortsverband": 1}, "vehicles": 4}, "locationTypes": ["ADDRESS"], "weight": 2, "reinforcements": [{"probability": 0.3, "text": "Eine weitere Sickerstelle reißt auf, zum Heranschaffen von Material wird schweres Gerät gebraucht.", "requirements": [{"type": "vehicle", "role": "LADER", "count": 1}, {"type": "training", "key": "raeumgeraet", "count": 1}], "credits": 1800}]},
   {"key": "seg-stau-verpflegung", "keyword": "Verpflegung im Stau", "org": "thw", "description": "Nach einer langen Vollsperrung sitzen viele Menschen seit Stunden in ihren Fahrzeugen fest.",
     "call": {
       "opening": "Wir stehen hier seit Ewigkeiten und nichts bewegt sich!",
@@ -1286,5 +1286,49 @@
   { "key": "kt-herzoperation", "keyword": "Krankentransport zur Herzoperation", "org": "ems",
     "description": "Für morgen ist eine Operation an der Herzklappe geplant. Die Patientin soll heute liegend in die Klinik gebracht werden.",
     "requirements": [], "durationSeconds": 60, "credits": 350, "unlock": {"buildings": {"rettungswache": 1, "krankenhaus": 1}}, "locationTypes": ["ADDRESS"], "weight": 8,
-    "patients": {"min": 1, "max": 1, "probability": 1, "role": "KTW", "departments": ["Kardiochirurgie"], "doctorProbability": 0, "transportProbability": 1, "treatmentSeconds": 40}}
+    "patients": {"min": 1, "max": 1, "probability": 1, "role": "KTW", "departments": ["Kardiochirurgie"], "doctorProbability": 0, "transportProbability": 1, "treatmentSeconds": 40}},
+  { "key": "h1-unterfuehrung-wasser", "keyword": "Unterführung unter Wasser", "org": "fire",
+    "description": "Ein Wolkenbruch hat eine Unterführung geflutet. Ein Wagen steht darin, die Person am Steuer konnte sich schon retten.",
+    "call": {
+      "opening": "Hier kommt keiner mehr durch, die Straße ist weg!",
+      "caller": "Ich stehe mit dem Rad oben an der Rampe.",
+      "what": "Unter der Bahnbrücke hat sich alles gesammelt, was vom Himmel kam. Mittendrin steckt ein Auto, die Person ist aber schon draußen und klatschnass.",
+      "count": "An der tiefsten Stelle geht es bis zu den Türgriffen, auf vielleicht dreißig Metern Länge.",
+      "similar": ["h1-wasser-keller", "sai-herbst-laub", "h1-oelspur"]
+    },
+    "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "personnel", "org": "fire", "count": 6}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 2000}],
+    "durationSeconds": 240, "credits": 1200, "unlock": {"buildings": {"feuerwache": 1}}, "locationTypes": ["ROAD"], "weight": 12 },
+  { "key": "h1-baugrube-wasser", "keyword": "Baugrube vollgelaufen", "org": "fire",
+    "description": "Bei Bauarbeiten wurde eine Wasserleitung getroffen. Die Grube läuft voll und unterspült den Gehweg.",
+    "call": {
+      "opening": "Der Bagger hat was erwischt, jetzt schießt es nur so raus!",
+      "caller": "Ich leite hier die Arbeiten und habe alle rausgeholt.",
+      "what": "Eine dicke Leitung ist aufgerissen. Unser Loch füllt sich, und am Rand bricht schon das Pflaster weg.",
+      "count": "Rund zehn mal fünfzehn Meter, und es fehlt nicht mehr viel bis oben.",
+      "similar": ["h1-wasser-keller", "h1-unterfuehrung-wasser", "thw-wasser-flaeche"]
+    },
+    "requirements": [{"type": "vehicle", "role": "LF", "count": 1}, {"type": "personnel", "org": "fire", "count": 9}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 3000}],
+    "durationSeconds": 300, "credits": 1900, "unlock": {"buildings": {"feuerwache": 1}, "vehicles": 2}, "locationTypes": ["ADDRESS", "ROAD"], "weight": 8 },
+  { "key": "h2-lagerhalle-wasser", "keyword": "Lagerhalle unter Wasser", "org": "fire",
+    "description": "Ein Bach ist über die Ufer getreten und in eine Lagerhalle gelaufen. Paletten treiben umher, Reinigungsmittel drohen auszulaufen.",
+    "call": {
+      "opening": "Unsere ganze Ware schwimmt, wir kriegen das allein nicht hin!",
+      "caller": "Ich habe hier Schichtleitung und stehe auf der Laderampe.",
+      "what": "Der kleine Bach nebenan ist übergelaufen, und die Brühe ist durch die Tore gekommen. Kanister mit Putzmitteln treiben zwischen den Regalen.",
+      "count": "Fast kniehoch auf etwa tausend Quadratmetern.",
+      "similar": ["h1-wasser-keller", "sai-unwetter-keller", "thw-wasser-flaeche"]
+    },
+    "requirements": [{"type": "vehicle", "role": "LF", "count": 2}, {"type": "personnel", "org": "fire", "count": 12}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 5000}],
+    "durationSeconds": 360, "credits": 3000, "unlock": {"buildings": {"feuerwache": 1}, "vehicles": 3}, "locationTypes": ["ADDRESS"], "weight": 7 },
+  { "key": "thw-rueckhaltebecken", "keyword": "Rückhaltebecken läuft über", "org": "thw",
+    "description": "Der Ablauf eines Regenrückhaltebeckens ist verstopft. Das Wasser muss über den Damm gepumpt werden, bevor es das Wohngebiet erreicht.",
+    "call": {
+      "opening": "Das Becken hinter der Siedlung ist randvoll!",
+      "caller": "Ich arbeite für die Stadtentwässerung und bin gerade am Damm.",
+      "what": "Unten ist der Abfluss zu, wir kommen nicht dran. Es fehlt noch eine Handbreit, dann läuft alles in die Straßen darunter.",
+      "count": "Etwa so groß wie ein Fußballfeld, darunter liegen ungefähr zwanzig Häuser.",
+      "similar": ["thw-deichsicherung", "thw-wasser-flaeche", "sai-unwetter-keller"]
+    },
+    "requirements": [{"type": "vehicle", "role": "PUMPE", "count": 1}, {"type": "vehicle", "role": "GKW", "count": 1}, {"type": "training", "key": "hochleistungspumpen", "count": 3}, {"type": "personnel", "org": "thw", "count": 12}, {"type": "capability", "key": "pump", "label": "Liter pro Minute Pumpenleistung", "amount": 18000}],
+    "durationSeconds": 540, "credits": 5600, "unlock": {"buildings": {"thw-ortsverband": 1}, "vehicles": 3}, "locationTypes": ["ADDRESS"], "weight": 4 }
 ]

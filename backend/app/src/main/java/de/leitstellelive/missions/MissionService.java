@@ -433,18 +433,23 @@ public class MissionService {
         List<Vehicle> counting = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene)
                 .toList());
         counting.addAll(without(vehicles.transportedFrom(missionId), counting));
-        boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units(counting)).stream()
+        List<Unit> units = units(counting);
+        boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
                 .allMatch(s -> s.missing() == 0);
-        if (fulfilled && mission.workEndsAt() == null) {
-            Instant endsAt = now.plusMillis(mission.workRemainingMs());
-            missions.startWork(missionId, now, endsAt);
+        double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"));
+        if (fulfilled && (mission.workEndsAt() == null || speed != mission.workSpeed())) {
+            long remaining = mission.remainingAt(now);
+            long millis = Math.round(remaining / speed);
+            Instant endsAt = now.plusMillis(millis);
+            missions.startWork(missionId, now, remaining, speed, endsAt);
+            // Der Job eines früheren Endzeitpunkts läuft ins Leere.
             jobs.schedule(FINISH_JOB, missionId, endsAt);
             if (mission.reinforcement() != null) {
                 jobs.scheduleUnique(MissionDevelopment.REINFORCE_JOB, missionId, now.plusMillis(Math.round(
-                        mission.workRemainingMs() * ThreadLocalRandom.current().nextDouble(0.2, 0.7))));
+                        millis * ThreadLocalRandom.current().nextDouble(0.2, 0.7))));
             }
         } else if (!fulfilled && mission.workEndsAt() != null) {
-            missions.pauseWork(missionId, Math.max(0, Duration.between(now, mission.workEndsAt()).toMillis()));
+            missions.pauseWork(missionId, mission.remainingAt(now));
         } else {
             missions.touch(missionId);
         }
@@ -610,7 +615,7 @@ public class MissionService {
         long credits = chosen == null || "TEST".equals(m.special()) ? 0 : chosen.credits();
         return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
                 EmergencyCalls.opening(m.call()), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
-                credits, duration, duration * 1000L, null, m.createdAt(), assigned.size(), 0, Map.of(),
+                credits, duration, duration * 1000L, null, 1, m.createdAt(), assigned.size(), 0, Map.of(),
                 status(requirements, Map.of(), List.of(), List.of()),
                 status(requirements, Map.of(), join(assigned, followers), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), List.of(), missions.reports(m.id()),
@@ -635,7 +640,7 @@ public class MissionService {
         units(onSite).forEach(u -> personnel.merge(u.type().org(), u.crew(), Integer::sum));
         return new MissionView(m.id(), m.version(), m.org(), m.keyword(), m.previousKeyword(), m.description(),
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
-                m.workRemainingMs(), m.workEndsAt(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
+                m.workRemainingMs(), m.workEndsAt(), m.workSpeed(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
                 personnel, status(requirements, needs, onSite, transported),
                 status(requirements, needs, join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),

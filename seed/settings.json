@@ -28,6 +28,7 @@
   "missions.intervalSeconds": 75,
   "missions.maxBase": 2,
   "missions.maxPerBuilding": 3,
+  "missions.pumpMaxFactor": 3.0,
   "missions.radiusMeters": 6000,
   "missions.expireHours": 12,
   "missions.activeMinutes": 10,

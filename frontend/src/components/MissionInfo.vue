@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { PROTOCOL_FIELDS } from '@/lib/call'
-import { formatNumber } from '@/lib/format'
+import { formatFactor, formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 import CallTranscript from './CallTranscript.vue'
 
@@ -12,6 +12,8 @@ const emit = defineEmits<{ refresh: []; toggleFull: []; share: [] }>()
 const game = useGame()
 const open = ref(true)
 const notes = computed(() => PROTOCOL_FIELDS.map((f) => ({ ...f, text: props.mission.protocol[f.key] })).filter((n) => n.text))
+
+const pumping = computed(() => props.mission.requirements.some((r) => r.label.includes('Pumpenleistung')))
 
 /** Anforderungen je Kategorie, jeweils mit dem Stand vor Ort und einschließlich Anfahrt. */
 const groups = computed(() => {
@@ -57,6 +59,7 @@ const groups = computed(() => {
           </ul>
         </div>
       </div>
+      <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
       <p v-if="mission.major" class="split">Die Vergütung teilen sich alle Beteiligten nach eingesetzten Fahrzeugen.</p>
       <p v-else-if="mission.allianceId" class="split">{{ Math.round(game.limits.ownerShare * 100) }} % gehen an {{ mission.ownerName }}, der Rest an alle Beteiligten nach eingesetzten Fahrzeugen.</p>

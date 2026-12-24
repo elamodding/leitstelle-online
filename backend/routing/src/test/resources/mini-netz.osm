@@ -15,9 +15,19 @@
   <node id="27" lat="50.4" lon="11.1"/>
   <node id="28" lat="50.5" lon="11.0"><tag k="natural" v="peak"/><tag k="name" v="Hoher Kopf"/><tag k="ele" v="812,5 m"/></node>
   <node id="29" lat="50.5" lon="11.1"><tag k="natural" v="peak"/><tag k="name" v="Flacher Hügel"/><tag k="ele" v="95"/></node>
+  <!-- Kreuzung (30) und Einmündung (33) östlich der Bundesstraße -->
+  <node id="30" lat="50.0" lon="11.03"/>
+  <node id="31" lat="50.01" lon="11.03"/>
+  <node id="32" lat="49.99" lon="11.03"/>
+  <node id="33" lat="50.0" lon="11.04"/>
+  <node id="34" lat="50.01" lon="11.04"/>
+  <node id="35" lat="49.99" lon="11.04"/>
   <way id="100"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="name" v="Teststraße"/></way>
   <way id="101"><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/><tag k="maxspeed" v="100"/><tag k="name" v="Bundesstraße"/></way>
   <way id="102"><nd ref="1"/><nd ref="3"/><tag k="highway" v="track"/></way>
+  <way id="120"><nd ref="3"/><nd ref="30"/><nd ref="33"/><tag k="highway" v="residential"/></way>
+  <way id="121"><nd ref="31"/><nd ref="30"/><nd ref="32"/><tag k="highway" v="residential"/></way>
+  <way id="122"><nd ref="34"/><nd ref="33"/><nd ref="35"/><tag k="highway" v="residential"/></way>
   <way id="110"><nd ref="20"/><nd ref="21"/><tag k="natural" v="coastline"/></way>
   <way id="111"><nd ref="22"/><nd ref="23"/></way>
   <way id="112"><nd ref="24"/><nd ref="25"/></way>

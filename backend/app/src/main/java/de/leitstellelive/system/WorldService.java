@@ -75,6 +75,7 @@ public class WorldService {
         limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
         limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));
         limits.put("buildTimeFactor", settings.getDouble("construction.timeFactor"));
+        limits.put("pumpMaxFactor", settings.getDouble("missions.pumpMaxFactor"));
         limits.put("skipPerMinute", settings.getLong("construction.skipPerMinute"));
         limits.put("refundHours", settings.getLong("demolition.refundHours"));
         limits.put("demolitionPercent", settings.getLong("demolition.feePercent"));

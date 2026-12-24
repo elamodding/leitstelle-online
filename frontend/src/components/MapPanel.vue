@@ -10,7 +10,8 @@ import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf 
 import { formatDuration } from '@/lib/format'
 import { buildingIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
-import { poseAt } from '@/lib/route'
+import { driveAt, isEmergency, poseAt } from '@/lib/route'
+import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import type { Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
@@ -39,7 +40,14 @@ const layers = {
 type SiteMarker = L.Marker & { site?: boolean }
 const buildingMarkers = new Map<number, SiteMarker>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
-const vehicleMarkers = new Map<number, L.Marker>()
+/** `heading` läuft der Fahrtrichtung weich hinterher. */
+type VehicleMarker = L.Marker & { heading?: number }
+const vehicleMarkers = new Map<number, VehicleMarker>()
+/** Dieses Fahrzeug bleibt in der Kartenmitte. */
+const followed = ref<number>()
+const follow = reactive({ callsign: '', kmh: 0, emergency: false, arrival: 0 })
+let lastFrame = 0
+let lastSlow = 0
 const responderLayer = L.layerGroup()
 const responders = new Map<L.Marker, Muster['responders'][number]>()
 const coverageLayer = L.layerGroup()
@@ -88,6 +96,10 @@ onMounted(async () => {
     if (game.placing) emit('place', { lat: e.latlng.lat, lon: e.latlng.lng })
     else game.selectedVehicleId = undefined
   })
+  // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
+  map.on('dragstart', () => (followed.value = undefined))
+  map.on('zoomend', scaleVehicles)
+  scaleVehicles()
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container.value!)
 
@@ -105,6 +117,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  sound(undefined)
   clearTimeout(coverageTimer)
   coverageRequest++
   observer?.disconnect()
@@ -204,20 +217,60 @@ const isMoving = (v: Vehicle) => [1, 3, 7, 8].includes(v.status) && !!v.route
 function syncVehicles() {
   const outside = new Map([...game.vehicles, ...game.comradeVehicles].filter(([, v]) => isMoving(v)))
   removeMissing(vehicleMarkers, outside, layers.vehicles)
+  if (followed.value !== undefined && !outside.has(followed.value)) followed.value = undefined
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
     const type = game.vehicleType.get(vehicle.typeId)
-    const marker = L.marker([vehicle.lat, vehicle.lon], {
+    const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
       icon: icon(vehicleIcon(type?.icon, type?.org ?? 'fire'), 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
       .bindTooltip(label(vehicle.callsign), { direction: 'top', offset: [0, -12] })
+      .bindPopup(() => vehicleMenu(vehicle.id), { closeButton: false, className: 'vehicle-menu', offset: [0, -8] })
       .on('click', () => (game.selectedVehicleId = vehicle.id))
     vehicleMarkers.set(vehicle.id, marker)
     layers.vehicles.addLayer(marker)
   }
   drawRoute()
+}
+
+/** Auswahl nach dem Klick auf ein Fahrzeug. */
+function vehicleMenu(id: number): HTMLElement {
+  const vehicle = game.findVehicle(id)
+  const menu = document.createElement('div')
+  const title = document.createElement('strong')
+  title.textContent = vehicle?.callsign ?? ''
+  const option = (text: string, action: () => void) => {
+    const button = document.createElement('button')
+    button.className = 'btn btn-small'
+    button.textContent = text
+    button.addEventListener('click', () => {
+      map.closePopup()
+      action()
+    })
+    return button
+  }
+  menu.append(title, option('Verfolgen', () => startFollowing(id)), option('Fahrzeug-Infos', () => (game.dialog = { kind: 'vehicle', id })))
+  return menu
+}
+
+function startFollowing(id: number) {
+  const marker = vehicleMarkers.get(id)
+  if (!marker) return
+  followed.value = id
+  game.selectedVehicleId = id
+  map.setView(marker.getLatLng(), Math.max(HORN_ZOOM, map.getZoom()), { animate: false })
+}
+
+/** Beim Mitfahren zoomt das Mausrad auf das Fahrzeug statt auf den Mauszeiger. */
+watch(followed, (id) => {
+  map.options.scrollWheelZoom = map.options.touchZoom = id === undefined ? true : 'center'
+})
+
+/** Aus der Nähe sind Fahrzeuge größer zu sehen. */
+function scaleVehicles() {
+  container.value?.style.setProperty('--vehicle-scale', String(Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))))
 }
 
 function drawRoute() {
@@ -232,16 +285,49 @@ function drawRoute() {
 }
 
 /** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
-function animate() {
+function animate(time: number) {
+  const slow = time - lastSlow > 200
+  let horn: { kind: Horn; volume: number } | undefined
   if (visible.vehicles) {
     const now = game.serverNow()
     for (const [id, marker] of vehicleMarkers) {
       const vehicle = game.findVehicle(id)
-      if (vehicle) moveMarker(marker, vehicle, now)
+      if (!vehicle) continue
+      const drive = moveMarker(marker, vehicle, now, time - lastFrame)
+      if (id === followed.value) {
+        keepCentered(marker)
+        if (slow && drive) {
+          Object.assign(follow, { callsign: vehicle.callsign, kmh: Math.round(drive.kmh), emergency: isEmergency(vehicle) })
+          follow.arrival = Math.max(0, (new Date(vehicle.arriveAt ?? now).getTime() - now) / 1000)
+        }
+      }
+      if (slow && drive && game.sound && isEmergency(vehicle) && map.getZoom() >= HORN_ZOOM) {
+        const kind = hornOf(game.vehicleType.get(vehicle.typeId))
+        const volume = hornVolume(map.getZoom(), offsetFromCenter(marker))
+        if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume }
+      }
     }
     moveResponders(now)
   }
+  // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
+  if (slow) {
+    sound(horn?.kind, horn?.volume)
+    lastSlow = time
+  }
+  lastFrame = time
   frame = requestAnimationFrame(animate)
+}
+
+function keepCentered(marker: L.Marker) {
+  const offset = map.latLngToContainerPoint(marker.getLatLng()).subtract(map.getSize().divideBy(2)).round()
+  if (offset.x || offset.y) map.panBy(offset, { animate: false })
+}
+
+/** 0 = Kartenmitte, 1 = Rand. */
+function offsetFromCenter(marker: L.Marker): number {
+  const half = map.getSize().divideBy(2)
+  const { x, y } = map.latLngToContainerPoint(marker.getLatLng()).subtract(half)
+  return Math.max(Math.abs(x) / half.x, Math.abs(y) / half.y)
 }
 
 function show(marker: L.Marker, visible: boolean) {
@@ -278,19 +364,26 @@ function moveResponders(now: number) {
   }
 }
 
-function moveMarker(marker: L.Marker, vehicle: Vehicle, now: number) {
+function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed: number) {
   if (!vehicle.route || !vehicle.departAt) {
     const position = marker.getLatLng()
     if (position.lat !== vehicle.lat || position.lng !== vehicle.lon) marker.setLatLng([vehicle.lat, vehicle.lon])
-    return
+    return undefined
   }
   const elapsed = now - new Date(vehicle.departAt).getTime()
   // Solange die Freiwilligen noch zur Wache fahren, ist das Fahrzeug nicht ausgerückt.
   show(marker, elapsed >= 0)
-  const pose = poseAt(vehicle.route, elapsed)
-  marker.setLatLng([pose.lat, pose.lon])
-  const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
-  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${pose.bearing}deg)`
+  const drive = driveAt(vehicle.route, elapsed)
+  marker.setLatLng([drive.lat, drive.lon])
+  const element = marker.getElement()
+  element?.classList.toggle('emergency', isEmergency(vehicle))
+  element?.classList.toggle('braking', drive.braking)
+  // Kurven dreht das Fahrzeug weich, auf dem kürzeren Weg.
+  const turn = ((drive.bearing - (marker.heading ?? drive.bearing) + 540) % 360) - 180
+  marker.heading = (marker.heading ?? drive.bearing) + turn * (1 - Math.exp(-passed / 120))
+  const body = element?.firstElementChild as HTMLElement | undefined
+  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)`
+  return elapsed >= 0 ? drive : undefined
 }
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
@@ -354,7 +447,11 @@ watch(() => [...game.buildings.values()], () => {
 watch(() => [...game.missions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comradeVehicles.values()], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
-watch(() => game.focus, (f) => f && map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom())))
+watch(() => game.focus, (f) => {
+  if (!f) return
+  followed.value = undefined
+  map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom()))
+})
 watch(visible, () => {
   for (const key of ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles'] as const) {
     if (visible[key]) layers[key].addTo(map)
@@ -379,6 +476,13 @@ watch(visible, () => {
       </div>
     </div>
     <CoverageControl v-if="coverage.shown" v-model:minutes="coverage.minutes" v-model:org="coverage.org" :loading="coverage.loading" :empty="coverage.empty" :failed="coverage.failed" />
+    <div v-if="followed !== undefined && !game.placing" class="hint follow">
+      <strong>{{ follow.callsign }}</strong>
+      <span>{{ follow.kmh }} km/h</span>
+      <span v-if="follow.emergency">Blaulicht</span>
+      <span>Ankunft in {{ formatDuration(follow.arrival) }}</span>
+      <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
+    </div>
     <div v-if="game.placing" class="hint" role="status">
       Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
@@ -395,5 +499,9 @@ watch(visible, () => {
 .layers { right: 10px; top: 10px; text-align: right; }
 .menu { margin-top: 4px; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
 .hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: 4px; color: #fff; }
+.follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.canvas :deep(.vehicle-menu .leaflet-popup-content-wrapper), .canvas :deep(.vehicle-menu .leaflet-popup-tip) { background: var(--surface-3); color: #fff; border: 1px solid #4a4a4a; }
+.canvas :deep(.vehicle-menu .leaflet-popup-content) { margin: 10px 12px; }
+.canvas :deep(.vehicle-menu .leaflet-popup-content > div) { display: grid; gap: 6px; min-width: 150px; }
 @media (max-width: 600px) { .hint { top: auto; bottom: 28px; width: calc(100% - 20px); max-width: none; } }
 </style>

@@ -16,6 +16,7 @@ import java.util.Map;
  * @param allianceId      Verbund, für den der Einsatz freigegeben ist, sonst {@code null}
  * @param major           Großlage des Verbunds
  * @param special         vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
+ * @param workSpeed       Tempo der laufenden Abarbeitung. Mehr Pumpenleistung als nötig macht das Abpumpen schneller
  * @param vehicleIds      zugeordnete Fahrzeuge aller Beteiligten
  * @param queued          weiteralarmierte Fahrzeuge aller Beteiligten. Sie kommen nach ihrem jetzigen Einsatz
  * @param personnelOnSite Einsatzkräfte vor Ort je Organisation
@@ -25,7 +26,7 @@ import java.util.Map;
  */
 public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
                           String description, String address, double lat, double lon, long credits,
-                          int durationSeconds, long workRemainingMs, Instant workEndsAt, Instant createdAt,
+                          int durationSeconds, long workRemainingMs, Instant workEndsAt, double workSpeed, Instant createdAt,
                           int vehiclesEnroute, int vehiclesOnSite, Map<String, Integer> personnelOnSite,
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
                           List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
