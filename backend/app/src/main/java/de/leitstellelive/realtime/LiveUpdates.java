@@ -166,7 +166,7 @@ class LiveUpdates {
         vehicles.find(e.vehicleId()).ifPresent(v -> {
             send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
             if (v.missionId() != null && vehicles.isGlobal(v.missionId())) {
-                sendGlobal("alliance.vehicle", v);
+                sendGlobal("alliance.vehicle", allianceMap.forEveryone(v));
                 return;
             }
             List<Long> partners = v.missionId() == null ? List.of() : vehicles.comradesAt(v.missionId(), e.userId());

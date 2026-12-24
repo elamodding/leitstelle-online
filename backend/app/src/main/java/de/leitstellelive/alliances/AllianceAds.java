@@ -37,8 +37,8 @@ public class AllianceAds {
 
     public static final int MAX_TEXT = 1000;
     /** Links führten Spieler an der Moderation vorbei auf fremde Seiten. */
-    private static final Pattern LINK = Pattern.compile("https?:|www\\.|]\\(|<[@#:]|discord\\S*\\.\\w|"
-            + "[\\p{L}\\d-]+\\.(?:de|com|net|org|gg|io|eu|at|ch|info|xyz|me|tv|app|online|shop)\\b",
+    private static final Pattern LINK = Pattern.compile("https?:|www\\.|]\\(|<[@#:]|<[a-z]+:|@everyone|@here|discord\\S*\\.\\w|\\.[a-z]{2,}/\\S|"
+            + "[\\p{L}\\d-]+\\.(?:de|com|net|org|gg|io|eu|at|ch|info|xyz|me|tv|app|online|shop|live|site|link|ru|be|ly|uk|fr|nl|pl)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final String SELECT = """
             SELECT d.*, a.name AS alliance, a.tag, u.name AS author,
@@ -101,7 +101,10 @@ public class AllianceAds {
         }
         treasury.book(allianceId, userId, -price, "Werbung auf Discord, " + days + (days == 1 ? " Tag" : " Tage"));
         db.sql("INSERT INTO alliance_ads (alliance_id, user_id, text, days, price, total, next_at) "
-                        + "VALUES (:alliance, :user, :text, :days, :price, :total, now())")
+                        + "VALUES (:alliance, :user, :text, :days, :price, :total, greatest(now(), "
+                        + "(SELECT max(last_sent_at) FROM alliance_ads WHERE alliance_id = :alliance) + make_interval(secs => :pause)))")
+                // Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag.
+                .param("pause", (double) Duration.ofDays(1).toSeconds() / settings.getLong("alliance.adPerDay"))
                 .param("alliance", allianceId).param("user", userId).param("text", clean).param("days", days)
                 .param("price", price).param("total", days * settings.getLong("alliance.adPerDay")).update();
     }
@@ -138,6 +141,12 @@ public class AllianceAds {
         return ad;
     }
 
+    /** Der Verbund geht in einem anderen auf. Aufruf unter seiner Sperre. @return Wert der noch nicht gesendeten Nachrichten */
+    long close(long allianceId) {
+        return db.sql("UPDATE alliance_ads SET state = 'STOPPED' WHERE alliance_id = :id AND state = 'RUNNING' "
+                + "RETURNING price * (total - sent) / total").param("id", allianceId).query(Long.class).optional().orElse(0L);
+    }
+
     private Optional<Ad> find(long id) {
         return db.sql(SELECT + "WHERE d.id = :id").param("id", id).query(this::map).optional();
     }
@@ -148,15 +157,31 @@ public class AllianceAds {
                 + "ORDER BY d.next_at LIMIT 5").query(this::map).list();
     }
 
-    /** Nach einem Ausfall des Bots verschieben sich die übrigen Nachrichten, verloren geht keine. */
+    /**
+     * Bucht die nächste Nachricht ab, bevor sie hinausgeht. Nach einem Ausfall des Bots verschieben sich die übrigen.
+     *
+     * @return {@code false}, wenn sie inzwischen beendet oder schon gesendet ist
+     */
     @Transactional
-    public void sent(Ad ad) {
+    public boolean claim(Ad ad) {
+        Instant now = Sql.now();
         Duration gap = Duration.ofDays(ad.days).dividedBy(ad.total);
         // Der Bot sieht nur jede Minute nach. Ohne Nachsicht wanderten die Uhrzeiten nach hinten.
-        Instant due = ad.nextAt.isBefore(Sql.now().minus(Duration.ofMinutes(10))) ? Sql.now() : ad.nextAt;
-        db.sql("UPDATE alliance_ads SET sent = sent + 1, next_at = :next, "
-                        + "state = CASE WHEN state = 'RUNNING' AND sent + 1 >= total THEN 'DONE' ELSE state END WHERE id = :id")
-                .param("next", Sql.ts(due.plus(gap))).param("id", ad.id).update();
+        Instant due = ad.nextAt.isBefore(now.minus(Duration.ofMinutes(10))) ? now : ad.nextAt;
+        return db.sql("UPDATE alliance_ads SET sent = sent + 1, next_at = :next, last_sent_at = :now, "
+                        + "state = CASE WHEN sent + 1 >= total THEN 'DONE' ELSE state END "
+                        + "WHERE id = :id AND state = 'RUNNING' AND sent = :sent")
+                .param("next", Sql.ts(due.plus(gap))).param("now", Sql.ts(now)).param("id", ad.id).param("sent", ad.sent)
+                .update() == 1;
+    }
+
+    /** Discord hat die Nachricht nicht angenommen. Sie folgt später, bis dahin sind andere an der Reihe. */
+    @Transactional
+    public void failed(Ad ad) {
+        db.sql("UPDATE alliance_ads a SET sent = :sent, next_at = :next, state = 'RUNNING' WHERE id = :id AND sent = :sent + 1 "
+                        + "AND state <> 'STOPPED' AND NOT EXISTS (SELECT 1 FROM alliance_ads o WHERE o.alliance_id = a.alliance_id "
+                        + "AND o.state = 'RUNNING' AND o.id <> a.id)")
+                .param("sent", ad.sent).param("next", Sql.ts(Sql.now().plus(Duration.ofMinutes(10)))).param("id", ad.id).update();
     }
 
     private Ad map(ResultSet rs, int row) throws SQLException {

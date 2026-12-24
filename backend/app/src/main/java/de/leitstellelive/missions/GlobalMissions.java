@@ -142,6 +142,7 @@ public class GlobalMissions {
     public long create(long userId, int scale, MissionTemplate template, Location location) {
         db.sql("SELECT pg_advisory_xact_lock(:key)").param("key", LOCK).query((rs, i) -> 0).single();
         requireFree();
+        db.sql("UPDATE global_missions_state SET last_started = :now").param("now", Sql.ts(Sql.now())).update();
         return service.createGlobal(userId, scale, template, location.position(), location.address());
     }
 
@@ -165,6 +166,9 @@ public class GlobalMissions {
         if (!settings.getBoolean("global.auto") || missions.lastGlobal().filter(due::isBefore).isPresent()) {
             return Optional.empty();
         }
+        if (planned()) {
+            return Optional.empty();
+        }
         requireFree();
         List<Long> players = active();
         Long starter = successor(db, 0).orElse(null);
@@ -177,7 +181,8 @@ public class GlobalMissions {
         Collections.shuffle(templates);
         for (int scale = scaleFor(players.size()); scale > 0; scale--) {
             for (MissionTemplate template : templates) {
-                if (!rules.covers(json.read(scaled(template, scale).requirementsJson(), JsonNode.class), units)) {
+                if (!rules.covers(json.read(scaled(template, scale).requirementsJson(), JsonNode.class), units)
+                        || !rules.covers(PersonCare.careNeeds(template), units)) {
                     continue;
                 }
                 Location location = near(players, template).orElse(null);
@@ -188,6 +193,14 @@ public class GlobalMissions {
             }
         }
         return Optional.empty();
+    }
+
+    /** Hat das Team bald selbst eine Lage geplant? Eine automatische würde sie womöglich verhindern. */
+    private boolean planned() {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM deployments WHERE state = 'PLANNED' "
+                        + "AND request_json ->> 'audience' = 'GLOBAL' AND run_at <= :until)")
+                .param("until", Sql.ts(Sql.now().plusSeconds(3600 * settings.getLong("global.expireHours"))))
+                .query(Boolean.class).single();
     }
 
     private Optional<Location> near(List<Long> players, MissionTemplate template) {

@@ -111,7 +111,8 @@ es nicht.
 ## Globale Großschadenslagen
 
 `mission.created`, `mission.updated`, `mission.finished`, `mission.deleted` und `alliance.vehicle` zu einer globalen Lage (`global: true`)
-gehen an alle über `/topic/global`. `alliance.vehicle` enthält dort auch eigene Fahrzeuge, der Client übergeht sie. `mission.finished`
+gehen an alle über `/topic/global`. `alliance.vehicle` enthält dort auch eigene Fahrzeuge, der Client übergeht sie. Dienstzeit
+und Folgeeinsätze fehlen, die Route hat höchstens 120 Punkte. `mission.finished`
 trägt `credits: 0` und in `rewarded` die Nummern der Beteiligten. Diese bekommen das Ereignis zusätzlich persönlich mit ihrem Anteil.
 
 ## `/topic/admin`

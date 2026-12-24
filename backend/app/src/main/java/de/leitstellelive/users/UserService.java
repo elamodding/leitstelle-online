@@ -235,7 +235,9 @@ public class UserService {
 
     public void touch(Collection<Long> ids) {
         if (!ids.isEmpty()) {
-            db.sql("UPDATE users SET last_seen = :now WHERE id IN (:ids)")
+            // Gerade gesperrte Konten kommen in der nächsten Minute dran, statt mit einer Auszahlung zu verklemmen.
+            db.sql("UPDATE users SET last_seen = :now WHERE id IN (SELECT id FROM users WHERE id IN (:ids) "
+                            + "ORDER BY id FOR NO KEY UPDATE SKIP LOCKED)")
                     .param("now", ts(Sql.now())).param("ids", ids).update();
         }
     }

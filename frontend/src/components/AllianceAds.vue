@@ -36,7 +36,7 @@ async function book() {
   const done = await run(async () => (offer.value = await api.bookAd(text.value, days.value, price.value)))
   if (!done) return load()
   text.value = ''
-  game.toast('Werbung gebucht, die erste Nachricht geht gleich raus', 'success')
+  game.toast('Werbung gebucht', 'success')
 }
 async function stop(ad: AllianceAd) {
   if (!confirm('Werbung beenden? Das Geld gibt es nicht zurück.')) return
@@ -52,7 +52,7 @@ async function stop(ad: AllianceAd) {
     <div v-if="running" class="card">
       <h3>Läuft gerade</h3>
       <p class="multiline">{{ running.text }}</p>
-      <p class="muted"><template v-if="running.sent">{{ running.sent }} von {{ running.total }} Nachrichten gesendet, nächste {{ formatDateTime(running.nextAt) }}.</template><template v-else>{{ running.total }} Nachrichten gebucht, die erste folgt gleich.</template> Gebucht von {{ running.author ?? 'einem gelöschten Konto' }}.</p>
+      <p class="muted"><template v-if="running.sent">{{ running.sent }} von {{ running.total }} Nachrichten gesendet, nächste {{ formatDateTime(running.nextAt) }}.</template><template v-else>{{ running.total }} Nachrichten gebucht, die erste {{ Date.parse(running.nextAt) > Date.parse(running.createdAt) ? `kommt ${formatDateTime(running.nextAt)}` : 'folgt gleich' }}.</template> Gebucht von {{ running.author ?? 'einem gelöschten Konto' }}.</p>
       <p v-if="game.can('FINANCE')"><button class="btn btn-small" :disabled="busy" @click="stop(running)">Werbung beenden</button></p>
     </div>
     <form v-else-if="game.can('FINANCE')" class="card" @submit.prevent="book">

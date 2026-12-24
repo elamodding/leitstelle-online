@@ -302,9 +302,10 @@ public class Deployments {
                     jobs.schedule(ITEM_JOB, item, now);
                 }
             }
-            if (r.notice != null && !r.notice.isBlank()) {
+            // Bei einer globalen Lage steht erst nach dem Anlegen fest, dass sie wirklich beginnt.
+            if (!global && r.notice != null && !r.notice.isBlank()) {
                 (alliance ? recipients.stream().flatMap(a -> memberships.memberIds(a).stream())
-                        : (global ? ids(PRESENT, Map.of("since", activeSince())) : recipients).stream()).forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
+                        : recipients.stream()).forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
             }
         });
     }
@@ -357,6 +358,10 @@ public class Deployments {
                     throw ApiException.conflict("Das Konto, das die Lage geplant hat, gibt es nicht mehr.");
                 }
                 missionId = globals.create(starter, r.scale == 0 ? globals.suggestedScale() : r.scale, template, location);
+                if (r.notice != null && !r.notice.isBlank()) {
+                    ids(PRESENT, Map.of("since", activeSince()))
+                            .forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
+                }
             } else if (item.allianceId == null) {
                 missionId = service.create(item.userId, template, location.position(), location.address(),
                         options);

@@ -179,6 +179,11 @@ public class MissionDevelopment {
         if (!mission.workEndsAt().isAfter(now)) {
             return null;
         }
+        if (mission.expiresAt() != null && !mission.expiresAt().isAfter(now)) {
+            // Nach dem Ende der Frist hielte jede Pause die Lage endgültig an.
+            missions.cancelReinforcement(missionId);
+            return null;
+        }
         Reinforcement extra = mission.reinforcement();
         JsonNode merged = merge(mission.requirements(), extra.requirements());
         if (!canFulfil(mission, merged)) {

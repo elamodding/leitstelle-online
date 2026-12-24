@@ -933,11 +933,22 @@ public class DiscordBot extends ListenerAdapter {
 
     private void ads(StandardGuildMessageChannel channel) {
         for (AllianceAds.Ad ad : ads.due()) {
-            send(channel, "📣 " + ad.alliance() + " [" + ad.tag() + "]", ad.text() + "\n\n👥 **" + ad.members()
-                    + (ad.members() == 1 ? " Mitglied" : " Mitglieder") + "** · Beitreten: im Spiel unter „Verbund“ nach **"
-                    + ad.tag() + "** suchen", null);
-            ads.sent(ad);
+            if (!ads.claim(ad)) {
+                continue;
+            }
+            try {
+                advertise(channel, ad);
+            } catch (RuntimeException e) {
+                LOG.warn("Werbung {} nicht gesendet: {}", ad.id(), e.getMessage());
+                ads.failed(ad);
+            }
         }
+    }
+
+    private void advertise(StandardGuildMessageChannel channel, AllianceAds.Ad ad) {
+        send(channel, "📣 " + ad.alliance() + " [" + ad.tag() + "]", ad.text() + "\n\n👥 **" + ad.members()
+                + (ad.members() == 1 ? " Mitglied" : " Mitglieder") + "** · Beitreten: im Spiel unter „Verbund“ nach **"
+                + ad.tag() + "** suchen", null);
     }
 
     private void events(StandardGuildMessageChannel channel) {
@@ -983,9 +994,12 @@ public class DiscordBot extends ListenerAdapter {
                       long players, long units, Instant created, Instant finished) {
         }
         String select = """
-                SELECT m.*, (SELECT count(DISTINCT v.user_id) FROM mission_vehicles a JOIN vehicles v ON v.id = a.vehicle_id
-                    WHERE a.mission_id = m.id) AS players, (SELECT count(*) FROM mission_vehicles a WHERE a.mission_id = m.id) AS units
-                FROM missions m WHERE m.global AND m.special IS DISTINCT FROM 'TEST'
+                SELECT m.*, h.players, h.units FROM missions m CROSS JOIN LATERAL (
+                    SELECT count(DISTINCT v.user_id) AS players, count(*) AS units
+                    FROM mission_vehicles a JOIN vehicles v ON v.id = a.vehicle_id
+                    WHERE a.mission_id = m.id AND a.arrive_at <= m.finished_at
+                        AND a.released_at >= m.finished_at - interval '10 seconds') h
+                WHERE m.global AND m.special IS DISTINCT FROM 'TEST'
                 """;
         RowMapper<Global> row = (rs, i) -> new Global(rs.getLong("id"), rs.getString("keyword"), rs.getString("description"),
                 rs.getString("address"), rs.getLong("credits"), Sql.instant(rs, "expires_at"), "DONE".equals(rs.getString("state")),
@@ -1004,10 +1018,21 @@ public class DiscordBot extends ListenerAdapter {
                     long minutes = Math.max(1, Duration.between(m.created, m.finished).toMinutes());
                     send(channel, (m.success ? "✅ Geschafft: " : "⛔ Beendet: ") + m.keyword, m.success
                             ? "Die Lage ist nach " + (minutes < 60 ? minutes + " min" : minutes / 60 + " h " + minutes % 60 + " min")
-                            + " abgearbeitet.\n\n👥 " + number(m.players) + " Spieler mit " + number(m.units)
-                            + " Fahrzeugen\n💰 " + number(m.credits) + " Credits verteilt\n\nDanke an alle Beteiligten!"
-                            : "Diesmal kam nicht genug Hilfe zusammen. Bei der nächsten Lage zählt jedes Fahrzeug.", null);
+                            + " abgearbeitet." + (m.players == 0 ? "" : "\n\n👥 " + number(m.players) + " Spieler mit " + number(m.units)
+                            + " Fahrzeugen\n💰 " + number(m.credits) + " Credits verteilt\n\nDanke an alle Beteiligten!")
+                            : "Die Lage ist vorbei, ohne dass sie abgearbeitet war. Bei der nächsten zählt jedes Fahrzeug.", null);
                     posted("global-end", String.valueOf(m.id));
+                });
+        deletedGlobals(channel);
+    }
+
+    /** Vom Team gelöschte Lagen hinterlassen sonst eine Ankündigung ohne Ende. */
+    private void deletedGlobals(StandardGuildMessageChannel channel) {
+        db.sql("SELECT p.ref FROM discord_posts p WHERE p.kind = 'global-start' AND NOT EXISTS (SELECT 1 FROM missions m "
+                        + "WHERE m.id::text = p.ref) AND NOT EXISTS (SELECT 1 FROM discord_posts e WHERE e.kind = 'global-end' "
+                        + "AND e.ref = p.ref) LIMIT 5").query(String.class).list().forEach(ref -> {
+                    send(channel, "⛔ Beendet", "Das Team hat die letzte Großschadenslage beendet.", null);
+                    posted("global-end", ref);
                 });
     }
 

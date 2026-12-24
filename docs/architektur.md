@@ -362,9 +362,9 @@ Besitzer, bei Großlagen an den Beteiligten mit der kleinsten ID (ohne helfendes
 `missions.global` kennzeichnet Großlagen ohne Verbund: Zugriff haben alle Spieler. `GlobalMissions` legt sie an, für das Team über
 `Deployments` (`Audience.GLOBAL`), automatisch alle fünf Minuten nach den Einstellungen `global.*`. Eine Datenbanksperre sorgt dafür, dass
 nie mehr als `global.max` zugleich laufen. `missions.scale` ist der Umfang: Anforderungen, Vergütung und Patienten der Vorlage, auch nach
-einer Eskalation, mal diesem Wert. `user_id` nennt nur, in wessen Namen sie begann, und geht beim Löschen des Kontos auf ein anderes
+einer Eskalation, mal diesem Wert, höchstens 100 Patienten. `user_id` nennt nur, in wessen Namen sie begann, und geht beim Löschen des Kontos auf ein anderes
 Teammitglied über. Spieler sehen den Namen nicht. Transporte und Gefangene gibt es nicht, denn es ist offen, wessen Betten zählen würden.
-Ihre Ereignisse gehen einmal über `/topic/global` statt einzeln an jeden Spieler. Rückmeldungen lesen alle, deshalb dürfen stummgeschaltete
+Der letzte Beginn steht in `global_missions_state`, denn das Team kann Lagen löschen. Ihre Ereignisse gehen einmal über `/topic/global` statt einzeln an jeden Spieler. Rückmeldungen lesen alle, deshalb dürfen stummgeschaltete
 Spieler dort nicht schreiben.
 
 ### Werbung auf Discord

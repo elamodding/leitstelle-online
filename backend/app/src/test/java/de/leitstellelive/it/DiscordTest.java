@@ -52,6 +52,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void clearAll() {
+        // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
+        db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
             db.sql("DELETE FROM " + table).update();
@@ -294,7 +296,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(posts("großschadenslagen")).singleElement().satisfies(m ->
                 assertThat(m.toString()).contains("Großschadenslage: ", "26.000 Credits"));
 
-        db.sql("UPDATE missions SET requirements_json = :r::jsonb, work_remaining_ms = 500 WHERE id = :id")
+        db.sql("UPDATE missions SET requirements_json = :r::jsonb, work_remaining_ms = 500, reinforcement_json = NULL WHERE id = :id")
                 .param("r", "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":1}]").param("id", mission).update();
         travelMillis = 100;
         ok(helper.alarm(mission, vehicle));
@@ -325,8 +327,9 @@ class DiscordTest extends AdminFixtures {
         assertThat(book(leader, text, 4, 40_000).status()).as("zu lang").isEqualTo(400);
         assertThat(book(leader, text, 1, 1).status()).as("falscher Preis").isEqualTo(409);
         for (String bad : List.of("Kommt alle auf https://beispiel.test vorbei", "Unser Server ist discord.gg/abcdef hier",
-                "Kommt zu <@123456789012345678> und spielt")) {
-            assertThat(book(leader, bad, 1, 10_000).status()).as(bad).isEqualTo(400);
+                "Kommt zu <@123456789012345678> und spielt", "Alles Weitere unter bit.ly/abcdef",
+                "Hallo @everyone, kommt zu uns", "Schreibt uns <mailto:wir@beispiel>")) {
+            assertThat(book(member, bad, 1, 10_000).status()).as(bad).isEqualTo(400);
         }
         ok(book(leader, text, 1, 10_000));
         assertThat(treasury(alliance)).isEqualTo(90_000);
@@ -365,6 +368,9 @@ class DiscordTest extends AdminFixtures {
         assertThat(delete(leader, "/api/v1/alliance/ads/" + ad).status()).isEqualTo(404);
         // Nach dem Ende ist wieder Platz, wer selbst beendet, bekommt nichts zurück.
         ok(book(leader, "Wir suchen Verstärkung für die Frühschicht.", 1, 10_000));
+        // Beenden und neu buchen bringt keine zusätzliche Nachricht.
+        round();
+        assertThat(posts("verbandswerbung")).hasSize(1);
         long second = value("SELECT max(id) FROM alliance_ads WHERE alliance_id = :id", alliance, Long.class);
         ok(delete(leader, "/api/v1/alliance/ads/" + second));
         assertThat(treasury(alliance)).isEqualTo(37_500);

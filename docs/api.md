@@ -1298,7 +1298,7 @@ Anfrage für `POST /deployments`:
 | Feld | Bedeutung |
 |---|---|
 | `audience` | `PLAYER`, `ALLIANCE` (Großlage), `REGION` (Spieler mit Gebäude in `region`), `ALL` (Spieler mit Fahrzeug), `GLOBAL` (ein Einsatz für alle gemeinsam, `count` 1). Läuft schon eine globale Lage: 409 |
-| `scale` | nur `GLOBAL`: Umfang 1 bis 50, 0 = passend zu den aktiven Spielern |
+| `scale` | nur `GLOBAL`: Umfang 1 bis 50, 0 = passend zu den aktiven Spielern. Patienten gibt es höchstens 100 |
 | `audienceId` | Spieler oder Verbund bei `PLAYER` und `ALLIANCE` |
 | `place` | `POINT` (mit `point`), `AREA` (mit `area`), `STATION` (nahe einer Wache, nicht bei `ALLIANCE` und `GLOBAL`) |
 | `template` oder `custom` | Vorlagenschlüssel oder freier Einsatz mit den Feldern einer Vorlage |

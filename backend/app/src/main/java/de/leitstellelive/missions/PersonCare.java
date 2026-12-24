@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import de.leitstellelive.content.Catalog.VehicleType;
 import java.util.Objects;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -94,6 +95,19 @@ class PersonCare {
         PersonGroup prisoners = template.prisoners();
         return (!patients.certain() || roles.contains(patients.roleOr(PATIENT_ROLE)))
                 && (!prisoners.certain() || roles.contains(prisoners.roleOr(PRISONER_ROLE)) && ability.cells());
+    }
+
+    /** Fahrzeuge, ohne die sich Patienten dieser Vorlage womöglich nicht versorgen lassen, als Anforderungen. */
+    static JsonNode careNeeds(MissionTemplate template) {
+        ArrayNode needs = JsonNodeFactory.instance.arrayNode();
+        PersonGroup patients = template.patients();
+        if (patients.max() > 0) {
+            needs.addObject().put("type", "vehicle").put("role", patients.roleOr(PATIENT_ROLE)).put("count", 1);
+            if (patients.doctorProbability() > 0) {
+                needs.addObject().put("type", "vehicle").put("role", DOCTOR).put("count", 1);
+            }
+        }
+        return needs;
     }
 
     /**

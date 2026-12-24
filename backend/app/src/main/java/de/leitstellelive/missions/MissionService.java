@@ -791,7 +791,13 @@ public class MissionService {
             if (mission.workEndsAt() != null) {
                 return mission.workEndsAt().plusSeconds(60);
             }
-            abort(mission, now);
+            if (isWorkDone(mission)) {
+                // Die Anforderungen waren erfüllt. Wer noch auf Versorgung wartet, kostet die Helfer nicht ihre Vergütung.
+                care.dismissAll(missionId);
+                complete(mission, now);
+            } else {
+                abort(mission, now);
+            }
             return null;
         }
         if (!vehicles.ofMission(missionId).isEmpty() || !vehicles.followersOf(missionId).isEmpty()

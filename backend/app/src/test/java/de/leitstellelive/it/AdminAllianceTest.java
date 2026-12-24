@@ -93,10 +93,14 @@ class AdminAllianceTest extends AdminFixtures {
         long shared = mission(source.get(0), 300, 100);
         ok(share(source.get(0), shared));
 
+        // Von vier bezahlten Nachrichten ist eine gesendet, der Rest kommt zurück.
+        db.sql("INSERT INTO alliance_ads (alliance_id, text, days, price, total, sent, next_at) "
+                + "VALUES (:id, 'Kommt zu uns', 1, 400, 4, 1, now() + interval '1 day')").param("id", from).update();
+
         ok(admin.post(ADMIN + "/alliances/" + target + "/merge", Map.of("sourceId", from)));
         JsonNode merged = alliance(admin, target);
         assertThat(merged.get("members")).hasSize(3);
-        assertThat(merged.get("treasury").asLong()).isEqualTo(700);
+        assertThat(merged.get("treasury").asLong()).isEqualTo(1000);
         assertThat(merged.at("/buildings/0/id").asLong()).isEqualTo(built.body().get("id").asLong());
         assertThat(rankOf(source.get(0))).isEqualTo("MEMBER");
         assertThat(admin.get(ADMIN + "/alliances/" + from).status()).isEqualTo(404);

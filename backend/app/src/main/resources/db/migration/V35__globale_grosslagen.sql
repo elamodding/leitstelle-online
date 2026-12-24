@@ -7,6 +7,15 @@ ALTER TABLE missions ADD COLUMN scale int NOT NULL DEFAULT 1 CHECK (scale BETWEE
 -- Nur bei globalen Lagen steht das Ende von Anfang an fest.
 ALTER TABLE missions ADD COLUMN expires_at timestamptz;
 CREATE INDEX missions_global_ix ON missions (created_at) WHERE global;
+-- Letzter Beginn einer globalen Lage. Er zählt auch, wenn das Team die Lage löscht.
+CREATE TABLE global_missions_state (
+    only_row     boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+    last_started timestamptz
+);
+INSERT INTO global_missions_state DEFAULT VALUES;
+-- Schon laufende Events meldet der Bot nicht nachträglich als begonnen.
+INSERT INTO discord_posts (kind, ref) SELECT 'event-start', id::text FROM events WHERE start_at <= now();
+INSERT INTO discord_posts (kind, ref) SELECT 'event-end', id::text FROM events WHERE end_at <= now();
 
 -- Werbung eines Verbunds auf dem Discord-Server, bezahlt aus der Verbundskasse.
 CREATE TABLE alliance_ads (
@@ -19,6 +28,7 @@ CREATE TABLE alliance_ads (
     total       int         NOT NULL,
     sent        int         NOT NULL DEFAULT 0,
     next_at     timestamptz NOT NULL,
+    last_sent_at timestamptz,
     state       text        NOT NULL DEFAULT 'RUNNING' CHECK (state IN ('RUNNING', 'DONE', 'STOPPED')),
     created_at  timestamptz NOT NULL DEFAULT now()
 );

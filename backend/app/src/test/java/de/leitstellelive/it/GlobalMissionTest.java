@@ -1,5 +1,6 @@
 package de.leitstellelive.it;
 
+import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.routing.RoutingClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,6 +26,8 @@ class GlobalMissionTest extends AdminFixtures {
 
     @Autowired
     GlobalMissions globals;
+    @Autowired
+    MissionService service;
 
     @BeforeEach
     @AfterEach
@@ -110,6 +113,48 @@ class GlobalMissionTest extends AdminFixtures {
     }
 
     @Test
+    void finishedWorkIsPaidEvenIfPatientsStillWaitAtTheEnd() {
+        Client client = settled();
+        long vehicle = vehicle(client, home(client));
+        long mission = start(admin(Role.ADMIN), 1);
+        db.sql("UPDATE missions SET requirements_json = '[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":1}]', "
+                + "work_remaining_ms = 300, reinforcement_json = NULL WHERE id = :id").param("id", mission).update();
+        db.sql("INSERT INTO mission_persons (user_id, mission_id, kind, name, needs_transport, role, state, treatment_ms, "
+                + "remaining_ms) SELECT user_id, id, 'PATIENT', 'Wartet', false, 'RTW', 'WAITING', 1000, 1000 FROM missions "
+                + "WHERE id = :id").param("id", mission).update();
+        long before = credits(client);
+        travelMillis = 100;
+        ok(client.alarm(mission, vehicle));
+        eventually().until(() -> value("SELECT work_remaining_ms = 0 AND work_ends_at IS NULL FROM missions WHERE id = :id",
+                mission, Boolean.class));
+
+        service.expire(mission);
+        assertThat(missionState(mission)).isEqualTo("DONE");
+        assertThat(credits(client) - before).isEqualTo(26_000);
+    }
+
+    @Test
+    void strangersSeeVehiclesWithoutPrivateDetails() {
+        Client client = settled();
+        Client stranger = settled();
+        long vehicle = vehicle(client, home(client));
+        long mission = start(admin(Role.ADMIN), 1);
+        travelMillis = 60_000;
+        ok(client.alarm(mission, vehicle));
+        db.sql("INSERT INTO vehicle_queue (vehicle_id, mission_id) VALUES (:v, :m)").param("v", vehicle)
+                .param("m", mission(client, 300, 100)).update();
+
+        JsonNode seen = null;
+        for (JsonNode v : stranger.get("/api/v1/state").body().get("allianceVehicles")) {
+            seen = v.get("id").asLong() == vehicle ? v : seen;
+        }
+        assertThat(seen).isNotNull();
+        assertThat(seen.get("missionId").asLong()).isEqualTo(mission);
+        assertThat(seen.get("crew").asInt()).isPositive();
+        assertThat(seen.get("nextMissionIds")).isEmpty();
+    }
+
+    @Test
     void distanceIsUnlimitedUnlessSet() {
         Client client = settled();
         long vehicle = vehicle(client, home(client));
@@ -161,7 +206,7 @@ class GlobalMissionTest extends AdminFixtures {
         vehicle(client, home(client));
         db.sql("UPDATE users SET last_seen = now() - interval '1 day' WHERE id <> :id").param("id", client.id).update();
         db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", client.id).update();
-        db.sql("UPDATE missions SET created_at = now() - interval '2 days' WHERE global").update();
+        db.sql("UPDATE global_missions_state SET last_started = now() - interval '2 days'").update();
         settings.set("global.auto", true);
         try {
             assertThat(auto()).as("zu wenige Spieler").isEmpty();
@@ -171,11 +216,19 @@ class GlobalMissionTest extends AdminFixtures {
             fleet(client);
             // Einen Umfang dieser Größe gibt die Flotte nicht her, dann wird die Lage kleiner.
             settings.set("global.playersPerStep", 1);
-            admin(Role.ADMIN);
+            Client admin = admin(Role.ADMIN);
+            // Eine geplante Lage des Teams hat Vorrang.
+            Map<String, Object> later = request(1);
+            later.put("at", java.time.Instant.now().plusSeconds(3600).toString());
+            ok(admin.post(ADMIN + "/deployments", later));
+            assertThat(auto()).as("Lage geplant").isEmpty();
+            db.sql("UPDATE deployments SET state = 'CANCELLED' WHERE state = 'PLANNED'").update();
             long mission = auto().orElseThrow();
             assertThat(missionView(client, mission).get("global").asBoolean()).isTrue();
             settings.set("global.max", 2);
             assertThat(auto()).as("Pause").isEmpty();
+            db.sql("DELETE FROM missions WHERE id = :id").param("id", mission).update();
+            assertThat(auto()).as("Pause nach dem Löschen").isEmpty();
         } finally {
             settings.set("global.auto", false);
             settings.set("global.playersPerStep", 5);

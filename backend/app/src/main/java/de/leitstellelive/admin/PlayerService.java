@@ -199,6 +199,12 @@ public class PlayerService {
                 alliances.removeMember(id);
             }
         });
+        // Alle betroffenen Einsätze auf einmal und aufsteigend, wie beim Alarmieren. Sonst blockierten sich beide gegenseitig.
+        db.sql("""
+                        SELECT id FROM missions m WHERE state = 'OPEN' AND (user_id = :id OR global AND EXISTS (
+                            SELECT 1 FROM vehicles v WHERE v.user_id = :id AND (v.current_mission_id = m.id
+                                OR EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.vehicle_id = v.id AND q.mission_id = m.id))))
+                        ORDER BY id FOR UPDATE""").param("id", id).query(Long.class).list();
         globals.leave(id);
         handOverMajors(id);
         // Erst sperren: Danach kann kein Transport zu diesen Gebäuden oder aus diesen Einsätzen mehr beginnen.

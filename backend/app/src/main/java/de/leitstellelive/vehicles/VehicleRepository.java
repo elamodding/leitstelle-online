@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import java.util.Set;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -69,6 +70,18 @@ public class VehicleRepository {
                     equipment.stream().filter(visible::test).toList(), null, false, false, null, false);
         }
 
+        /**
+         * Für alle Spieler an einer globalen Lage: was das Einsatzfenster zeigt, ohne Dienstzeit und eigene Folgeeinsätze.
+         * Die Fahrt kann quer durch das Land gehen und erreicht jeden, deshalb nur mit wenigen Stützpunkten.
+         *
+         * @param visible welche Ausrüstung auf der Karte zu sehen ist
+         */
+        public Vehicle forEveryone(LongPredicate visible) {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
+                    route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false);
+        }
+
         /** Letzter fester Standort. */
         public LatLon position() {
             return new LatLon(lat, lon);
@@ -99,6 +112,7 @@ public class VehicleRepository {
         }
     }
 
+    private static final int SHARED_ROUTE_POINTS = 120;
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
@@ -183,6 +197,11 @@ public class VehicleRepository {
     public boolean isGlobal(long missionId) {
         return db.sql("SELECT EXISTS (SELECT 1 FROM missions WHERE id = :id AND global)").param("id", missionId)
                 .query(Boolean.class).single();
+    }
+
+    /** Laufende globale Lagen. */
+    public Set<Long> openGlobals() {
+        return Set.copyOf(db.sql("SELECT id FROM missions WHERE global AND state = 'OPEN'").query(Long.class).list());
     }
 
     public List<Vehicle> ofMission(long missionId) {

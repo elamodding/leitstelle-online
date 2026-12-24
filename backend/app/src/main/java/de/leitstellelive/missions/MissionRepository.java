@@ -117,7 +117,7 @@ class MissionRepository {
 
     /** Beginn der letzten globalen Lage, auch wenn sie schon beendet ist. */
     Optional<Instant> lastGlobal() {
-        return Optional.ofNullable(db.sql("SELECT max(created_at) AS at FROM missions WHERE global")
+        return Optional.ofNullable(db.sql("SELECT last_started AS at FROM global_missions_state")
                 .query((rs, i) -> new Instant[] {Sql.instant(rs, "at")}).single()[0]);
     }
 
