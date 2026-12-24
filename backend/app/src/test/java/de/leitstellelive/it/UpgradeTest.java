@@ -120,7 +120,8 @@ class UpgradeTest extends StaffFixtures {
             assertThat(old.sql("SELECT string_agg((e ->> 'key') || ' ' || (e ->> 'cost'), ', ') FROM building_types, "
                     + "jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
                     .query(String.class).single()).isEqualTo("kardiologie 1, urologie 2, gynaekologie 70000, "
-                    + "neurochirurgie 70000, kardiochirurgie 70000, grosskrankenhaus 200000");
+                    + "neurochirurgie 70000, kardiochirurgie 70000, grosskrankenhaus 200000, "
+                    + "rettungswache 60000, rettungswache-ausbau 45000");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
@@ -424,7 +425,8 @@ class UpgradeTest extends StaffFixtures {
 
             assertThat(old.sql("SELECT string_agg(concat_ws(' ', e ->> 'key', e ->> 'cost', e ->> 'minutes', e ->> 'premium'), ', ') "
                     + "FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
-                    .query(String.class).single()).isEqualTo("a 1 480, b 2 720, c 3 45");
+                    .query(String.class).single()).isEqualTo("a 1 480, b 2 720, c 3 45, "
+                    + "rettungswache 60000 120, rettungswache-ausbau 45000 180");
             assertThat(old.sql("SELECT count(*) FROM building_types WHERE jsonb_path_exists(extensions_json, "
                     + "'$[*] ? (@.minutes > 720 || exists (@.premium))')").query(Long.class).single()).isZero();
             assertThat(old.sql("SELECT data_json::text FROM content_versions").query(String.class).single())
@@ -478,6 +480,32 @@ class UpgradeTest extends StaffFixtures {
             old.sql("DELETE FROM buildings").update();
             assertThat(old.sql("SELECT count(*) FROM courses WHERE building_id IS NULL").query(Long.class).single())
                     .isEqualTo(1);
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V27 besetzt bestehende Ortsverbände ehrenamtlich und plant ihre Dienste. Verbandsgebäude bleiben, wie sie sind. */
+    @Test
+    void migrationMakesTheThwVolunteers() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("26").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)")
+                    .update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed) SELECT (SELECT id FROM users), id, key, "
+                    + "ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true FROM building_types "
+                    + "WHERE key IN ('thw-ortsverband', 'polizeirevier')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT name FROM buildings WHERE volunteer").query(String.class).list())
+                    .containsExactly("thw-ortsverband");
+            assertThat(old.sql("SELECT count(*) FROM jobs j JOIN buildings b ON b.id = j.ref_id WHERE j.type = 'station.duty' "
+                    + "AND b.volunteer AND j.unique_key = 'station.duty:' || b.id").query(Long.class).single()).isEqualTo(1);
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

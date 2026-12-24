@@ -300,13 +300,17 @@ public class MissionService {
                     }
                 }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
-                        settings.text(delay == null ? "texts.radio.accepted"
-                                : delay.duty() ? "texts.radio.duty" : "texts.radio.turnout"));
+                        settings.text(delay == null || delay.kind() == Turnout.Kind.CREW ? "texts.radio.accepted"
+                                : delay.kind() == Turnout.Kind.DUTY ? "texts.radio.duty" : "texts.radio.turnout"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
-            draws.forEach((station, ids) -> turnout.attend(station, alarmedAt, crews.draw(station,
-                    vehicles.findAll(ids), ids.stream().map(delays::get).anyMatch(d -> d != null && d.duty()))));
+            draws.forEach((station, ids) -> {
+                // Alle Fahrzeuge einer Wache mit Ehrenamtlichen warten gleich lang.
+                Turnout.Delay delay = delays.get(ids.get(0));
+                turnout.attend(station, alarmedAt, delay, crews.draw(station, vehicles.findAll(ids),
+                        delay != null && delay.kind() == Turnout.Kind.DUTY));
+            });
             for (Vehicle vehicle : vehicles.findAll(alarmed)) {
                 if (leaving.contains(vehicle.id()) && !canLeave(vehicle)) {
                     // Erst zur Abfahrt steht fest, dass niemand mehr kommt.
@@ -345,7 +349,7 @@ public class MissionService {
     }
 
     /**
-     * Eine Freiwillige Feuerwehr bekommt ihr Fahrzeug nicht besetzt: Es meldet sich über Funk ab, bleibt auf der Wache
+     * Eine Wache mit Ehrenamtlichen bekommt ihr Fahrzeug nicht besetzt: Es meldet sich über Funk ab, bleibt auf der Wache
      * und ist eine Weile nicht einsatzbereit. Aufgerufen, wenn es hätte abfahren sollen.
      */
     void notReady(long vehicleId) {
@@ -377,9 +381,8 @@ public class MissionService {
     private void pause(Vehicle vehicle, Instant now) {
         Instant until = now.plus(Duration.ofMinutes(settings.getLong("volunteer.pauseMinutes")));
         vehicles.setUnavailable(vehicle.id(), until);
-        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 5, settings.text("texts.radio.notReady", "agt",
-                        String.valueOf(vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0)))
-                .replace("{rufname}", vehicle.callsign()).replace("{kräfte}", String.valueOf(vehicle.crew())));
+        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 5,
+                crewReport.text("texts.radio.notReady", vehicle));
         jobs.schedule(READY_AGAIN_JOB, vehicle.id(), until);
     }
 

@@ -34,8 +34,16 @@ public final class GameEvents {
     public record AllianceBuildingChanged(long allianceId, long buildingId) {
     }
 
+    /** Ein Spieler hat sein Gebäude abgerissen oder verloren. */
+    public record BuildingRemoved(long userId, long buildingId) {
+    }
+
     /** Ein neues Gebäude ist fertig, noch in derselben Transaktion. */
     public record BuildingBuilt(long userId, long buildingId) {
+    }
+
+    /** Mit einer fertigen Erweiterung fangen neue Leute an, noch in derselben Transaktion. */
+    public record StaffArrived(long buildingId, int count) {
     }
 
     /** Wechsel zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr, noch in derselben Transaktion. */

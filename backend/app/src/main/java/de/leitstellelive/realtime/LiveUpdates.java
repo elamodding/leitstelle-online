@@ -4,6 +4,7 @@ import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
+import de.leitstellelive.buildings.BuildingService.MemberBuilding;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.core.GameEvents.AaoChanged;
@@ -11,6 +12,7 @@ import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.BuildingRemoved;
 import de.leitstellelive.core.GameEvents.CampaignFinished;
 import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
@@ -41,6 +43,7 @@ import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.support.TicketService;
+import de.leitstellelive.system.AllianceMap;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -82,11 +85,13 @@ class LiveUpdates {
     private final InboxService inbox;
     private final EventService gameEvents;
     private final TicketService tickets;
+    private final AllianceMap allianceMap;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
-                InboxService inbox, EventService gameEvents, TicketService tickets) {
+                InboxService inbox, EventService gameEvents, TicketService tickets,
+                AllianceMap allianceMap) {
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -101,6 +106,7 @@ class LiveUpdates {
         this.inbox = inbox;
         this.gameEvents = gameEvents;
         this.tickets = tickets;
+        this.allianceMap = allianceMap;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -148,15 +154,27 @@ class LiveUpdates {
         // Mit Route heißt das Ereignis vehicle.route, sonst vehicle.status. Der Inhalt ist gleich aufgebaut.
         vehicles.find(e.vehicleId()).ifPresent(v -> {
             send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
+            Set<Long> others = new HashSet<>(allianceMap.watchers(e.userId()));
             if (v.missionId() != null) {
-                sendAll(vehicles.comradesAt(v.missionId(), e.userId()), "alliance.vehicle", v);
+                others.addAll(vehicles.comradesAt(v.missionId(), e.userId()));
             }
+            sendAll(others, "alliance.vehicle", v);
         });
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(BuildingChanged e) {
-        buildings.find(e.buildingId()).ifPresent(b -> send(e.userId(), "building.updated", b));
+        buildings.find(e.buildingId()).ifPresent(b -> {
+            send(e.userId(), "building.updated", b);
+            if (!b.unfinished()) {
+                sendAll(allianceMap.watchers(e.userId()), "alliance.building", MemberBuilding.of(b));
+            }
+        });
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(BuildingRemoved e) {
+        sendAll(allianceMap.watchers(e.userId()), "alliance.buildingRemoved", Map.of("id", e.buildingId()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

@@ -28,7 +28,8 @@ public class SnapshotService {
      * @param buildings        eigene und die des Verbunds
      * @param missions         eigene und die des Verbunds
      * @param alliance         fehlt ohne Verbund
-     * @param allianceVehicles Fahrzeuge anderer Mitglieder in Einsätzen des Verbunds
+     * @param allianceVehicles Fahrzeuge anderer Mitglieder, die unterwegs oder in Einsätzen des Verbunds sind
+     * @param allianceBuildings fertige Gebäude anderer Mitglieder
      * @param allianceRadio    leer, wenn der Verbundsfunk aus ist
      */
     public record Snapshot(Instant serverTime, UserService.Profile me, List<Catalog.BuildingType> buildingTypes,
@@ -39,6 +40,7 @@ public class SnapshotService {
                     List<RadioService.RadioMessage> radio, WorldService.World world, AllianceService.View alliance,
                     List<AllianceService.OwnRequest> allianceRequests,
                     List<VehicleRepository.Vehicle> allianceVehicles,
+                    List<BuildingService.MemberBuilding> allianceBuildings,
                     List<RadioService.RadioMessage> allianceRadio, List<ChatService.ChatMessage> chat,
                     long inboxUnread) {
     }
@@ -54,11 +56,12 @@ public class SnapshotService {
     private final ChatService chat;
     private final WorldService world;
     private final InboxService inbox;
+    private final AllianceMap allianceMap;
 
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
                     MissionService missions, RadioService radio, AaoService aao,
                     AllianceService alliances, ChatService chat, WorldService world,
-                    InboxService inbox) {
+                    InboxService inbox, AllianceMap allianceMap) {
         this.users = users;
         this.catalog = catalog;
         this.buildings = buildings;
@@ -70,6 +73,7 @@ public class SnapshotService {
         this.chat = chat;
         this.world = world;
         this.inbox = inbox;
+        this.allianceMap = allianceMap;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -85,12 +89,13 @@ public class SnapshotService {
 
     private Snapshot build(long userId, List<ChatMessage> messages) {
         var profile = users.profile(userId);
+        AllianceMap.View others = allianceMap.of(userId);
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
                 catalog.equipmentTypes(), catalog.roles(), catalog.trainings(), aao.ofUser(userId),
                 buildings.visibleTo(userId),
                 vehicles.ofUser(userId), missions.openVisibleTo(userId), radio.latest(userId), world.of(userId),
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
-                vehicles.ofComrades(userId),
+                others.vehicles(), others.buildings(),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
                 messages, inbox.unread(userId));
     }

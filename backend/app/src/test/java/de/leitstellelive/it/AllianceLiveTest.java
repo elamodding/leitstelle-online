@@ -87,7 +87,7 @@ class AllianceLiveTest extends AllianceFixtures {
 
     private static final List<String> ALLIANCE_TYPES = List.of("mission.shared", "mission.created",
             "mission.updated", "mission.withdrawn", "mission.finished", "alliance.vehicle", "alliance.radio",
-            "alliance.updated", "alliance.treasury", "chat.message", "building.updated");
+            "alliance.updated", "alliance.treasury", "alliance.building", "alliance.buildingRemoved", "chat.message", "building.updated");
 
     private static void assertNothing(Inbox inbox) {
         assertThat(inbox.events).extracting(e -> e.get("type").asText()).doesNotContainAnyElementsOf(ALLIANCE_TYPES);
@@ -126,6 +126,68 @@ class AllianceLiveTest extends AllianceFixtures {
         outsiderInbox.drain();
         assertNothing(removedInbox);
         assertNothing(outsiderInbox);
+    }
+
+    @Test
+    void theMapShowsBuildingsAndMovingVehiclesOfMembers() throws Exception {
+        List<Client> a = alliance(3);
+        Client owner = a.get(0);
+        Client member = a.get(1);
+        Client removed = a.get(2);
+        Client outsider = settled();
+        long own = vehicle(owner, home(owner));
+        ok(kick(owner, removed));
+        Inbox memberInbox = new Inbox(member);
+        Inbox removedInbox = new Inbox(removed);
+        Inbox outsiderInbox = new Inbox(outsider);
+        travelMillis = 60_000;
+
+        ok(owner.alarm(mission(owner, 30, 100), own));
+        long built = building(owner, "rettungswache", "Neubau");
+
+        memberInbox.drain();
+        assertThat(memberInbox.of("alliance.vehicle")).anyMatch(d -> d.get("id").asLong() == own);
+        assertThat(memberInbox.of("alliance.building")).anySatisfy(d -> {
+            assertThat(d.get("id").asLong()).isEqualTo(built);
+            assertThat(d.get("userId").asLong()).isEqualTo(owner.id);
+            assertThat(d.has("personnel")).isFalse();
+        });
+        JsonNode map = member.get("/api/v1/alliance/map").body();
+        assertThat(map.get("buildings").findValuesAsText("id")).contains(Long.toString(built),
+                Long.toString(home(owner)));
+        assertThat(map.get("vehicles").findValuesAsText("id")).contains(Long.toString(own));
+        assertThat(state(member).get("allianceBuildings").findValuesAsText("id")).contains(Long.toString(built));
+
+        ok(delete(owner, "/api/v1/buildings/" + built + "?fee=1000000000"));
+        memberInbox.drain();
+        assertThat(memberInbox.of("alliance.buildingRemoved")).anyMatch(d -> d.get("id").asLong() == built);
+
+        for (Inbox inbox : List.of(removedInbox, outsiderInbox)) {
+            inbox.drain();
+            assertNothing(inbox);
+            assertThat(inbox.client.get("/api/v1/alliance/map").body().get("buildings")).isEmpty();
+        }
+    }
+
+    @Test
+    void theMapOfMembersCanBeSwitchedOff() throws Exception {
+        List<Client> a = alliance(2);
+        long own = vehicle(a.get(0), home(a.get(0)));
+        settings.set("feature.allianceMap", false);
+        try {
+            Inbox inbox = new Inbox(a.get(1));
+            travelMillis = 60_000;
+            ok(a.get(0).alarm(mission(a.get(0), 30, 100), own));
+            building(a.get(0), "rettungswache", "Neubau");
+            inbox.drain();
+            assertThat(inbox.of("alliance.vehicle")).isEmpty();
+            assertThat(inbox.of("alliance.building")).isEmpty();
+            JsonNode map = a.get(1).get("/api/v1/alliance/map").body();
+            assertThat(map.get("buildings")).isEmpty();
+            assertThat(map.get("vehicles")).isEmpty();
+        } finally {
+            settings.set("feature.allianceMap", true);
+        }
     }
 
     @Test

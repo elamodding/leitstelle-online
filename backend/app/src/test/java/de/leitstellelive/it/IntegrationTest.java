@@ -86,6 +86,11 @@ abstract class IntegrationTest {
         settings.set("night.to", 0);
         settings.set("calls.share", 0);
         settings.set("construction.timeFactor", 0);
+        // Hauptamtliche rücken in den meisten Tests sofort aus.
+        for (String org : List.of("fire", "ems", "police", "other")) {
+            settings.set("turnout." + org + "MinSeconds", 0);
+            settings.set("turnout." + org + "MaxSeconds", 0);
+        }
         // Ohne Straßenname und ohne Ortsdaten erzeugt der Generator keine zufälligen Einsätze.
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "", 5));
         routing.routes = (from, to) -> Optional.of(route(from, to));

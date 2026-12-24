@@ -6,6 +6,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.BuildingRemoved;
 import de.leitstellelive.core.GameEvents.StaffingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameSettings;
@@ -42,7 +43,7 @@ public class BuildingService {
      * @param slots    Stellplätze für Fahrzeuge, Erweiterungen eingerechnet (wie auch beds, cells, departments)
      * @param occupied belegte Betten oder Zellen, bereits angemeldete Transporte eingerechnet
      * @param courses  laufende Lehrgänge einer Schule
-     * @param volunteer Freiwillige Feuerwehr: kein Gehalt, dafür rücken die Fahrzeuge später aus
+     * @param volunteer Freiwillige Feuerwehr oder ehrenamtlicher THW-Ortsverband: kein Gehalt, dafür rücken die Fahrzeuge später aus
      * @param staffingLockedUntil bis dahin bleibt es bei Freiwilliger oder Berufsfeuerwehr, sonst {@code null}
      * @param campaign laufende Personalwerbung, sonst {@code null}
      * @param duty     gerade ist Dienst, bei einer Freiwilligen Feuerwehr sind also schon Leute auf der Wache
@@ -243,11 +244,11 @@ public class BuildingService {
 
     static void requireVolunteerOption(Catalog.BuildingType type) {
         if (!type.capacity().volunteerOption()) {
-            throw ApiException.badRequest(type.name() + ": Hier gibt es keine Freiwillige Feuerwehr.");
+            throw ApiException.badRequest(type.name() + ": Hier gibt es keine ehrenamtliche Besetzung.");
         }
     }
 
-    /** Wechselt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr. Alle Fahrzeuge müssen auf der Wache stehen. */
+    /** Wechselt zwischen ehrenamtlicher und hauptamtlicher Besetzung. Alle Fahrzeuge müssen auf der Wache stehen. */
     @Transactional
     public Building setVolunteer(long userId, long buildingId, boolean volunteer) {
         Building building = lock(buildingId).filter(b -> b.userId() == userId)
@@ -389,6 +390,9 @@ public class BuildingService {
         requireIdle(id);
         db.sql("DELETE FROM buildings WHERE id = :id").param("id", id).update();
         reset(building);
+        if (building.allianceId() == null) {
+            events.publishEvent(new BuildingRemoved(building.userId(), id));
+        }
     }
 
     /** Sperrt die Fahrzeuge und stellt sicher, dass niemand von dort oder dorthin unterwegs ist. */
@@ -508,6 +512,26 @@ public class BuildingService {
     /** Davon die fertigen: Nur sie zählen für Einsätze, Transporte und Lehrgänge. */
     public List<Building> usableBy(long userId) {
         return visibleTo(userId).stream().filter(b -> !b.unfinished()).toList();
+    }
+
+    /** Was die anderen Mitglieder eines Verbunds von einem Gebäude sehen. */
+    public record MemberBuilding(long id, long userId, long typeId, String name, double lat, double lon) {
+        public static MemberBuilding of(Building building) {
+            return new MemberBuilding(building.id(), building.userId(), building.typeId(), building.name(),
+                    building.lat(), building.lon());
+        }
+    }
+
+    /** Fertige Gebäude der anderen Mitglieder. */
+    public List<MemberBuilding> ofComrades(long userId) {
+        return db.sql("""
+                        SELECT b.id, b.user_id, b.type_id, b.name, ST_Y(b.geom::geometry) AS lat, ST_X(b.geom::geometry) AS lon
+                        FROM alliance_members me JOIN alliance_members m ON m.alliance_id = me.alliance_id
+                            JOIN buildings b ON b.user_id = m.user_id
+                        WHERE me.user_id = :user AND m.user_id <> :user AND NOT EXISTS (SELECT 1 FROM constructions c
+                            WHERE c.building_id = b.id AND c.kind = 'BUILDING') ORDER BY b.id""")
+                .param("user", userId).query((rs, i) -> new MemberBuilding(rs.getLong(1), rs.getLong(2), rs.getLong(3),
+                        rs.getString(4), rs.getDouble(5), rs.getDouble(6))).list();
     }
 
     public List<Building> ofAlliance(long allianceId) {

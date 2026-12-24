@@ -1,5 +1,6 @@
 package de.leitstellelive.staff;
 
+import de.leitstellelive.core.GameEvents.StaffArrived;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.Staff;
@@ -97,6 +98,16 @@ public class PersonnelService implements ApplicationRunner {
     @EventListener
     void onBuilt(BuildingBuilt event) {
         equip(event.buildingId());
+    }
+
+    /** Wie beim Grundpersonal einer Wache gibt es beim Abriss keine volle Erstattung, solange jemand woanders arbeitet. */
+    @EventListener
+    void onStaffArrived(StaffArrived event) {
+        Building building = buildings.lock(event.buildingId()).orElseThrow();
+        long last = db.sql("SELECT coalesce(max(id), 0) FROM personnel").query(Long.class).single();
+        join(building, event.count());
+        db.sql("UPDATE personnel SET starter_of = building_id WHERE building_id = :id AND id > :last")
+                .param("id", building.id()).param("last", last).update();
     }
 
     /** Bei Freiwilligen gehört niemand fest zu einem Fahrzeug, eine Berufsfeuerwehr teilt feste Besatzungen ein. */
@@ -340,7 +351,7 @@ public class PersonnelService implements ApplicationRunner {
 
     private void requireProfessional(Vehicle vehicle) {
         if (volunteers.isVolunteer(vehicle.buildingId())) {
-            throw ApiException.conflict("Bei einer Freiwilligen Feuerwehr entscheidet sich erst beim Alarm, wer mitfährt.");
+            throw ApiException.conflict("Bei Ehrenamtlichen entscheidet sich erst beim Alarm, wer mitfährt.");
         }
     }
 

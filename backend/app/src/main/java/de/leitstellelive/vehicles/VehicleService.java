@@ -238,10 +238,11 @@ public class VehicleService implements JobHandler {
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         equipment.requireOffered(target, type.key(), type.allowedBuildings(), type.shortName());
         Instant now = Sql.now();
-        // Auch zum Verlegen fahren Freiwillige erst zur Wache, sonst ließe sich damit die Ausrückzeit umgehen.
+        // Auch zum Verlegen fahren Ehrenamtliche erst zur Wache, sonst ließe sich damit die Ausrückzeit umgehen.
         Turnout.Delay delay = turnout.roll(List.of(vehicle), now).get(vehicleId);
+        turnout.attend(known.buildingId(), now, delay, vehicle.crew());
         personnel.moveCrew(vehicleId, target);
-        if (delay == null) {
+        if (delay == null || delay.kind() == Turnout.Kind.CREW) {
             release(vehicle, now);
         } else {
             Instant depart = now.plus(delay.time());
@@ -253,7 +254,7 @@ public class VehicleService implements JobHandler {
         equipment.moveWith(vehicle, target);
         equipment.requireRoom(buildings.find(targetId).orElseThrow());
         if (buildings.find(known.buildingId()).orElseThrow().volunteer()) {
-            // Freiwillige ziehen nicht mit um, das Fahrzeug wird nur überführt.
+            // Ehrenamtliche ziehen nicht mit um, das Fahrzeug wird nur überführt.
             vehicles.setCrew(vehicleId, 0, Map.of(), 1);
         }
         events.publishEvent(new BuildingChanged(userId, known.buildingId()));

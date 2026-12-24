@@ -6,9 +6,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Erweiterungen von Gebäuden, Grundfahrzeuge und Funkrufnamen. */
 class ExtensionAndFleetTest extends PersonFixtures {
+
+    @Autowired
+    de.leitstellelive.missions.MissionGenerator generator;
 
     @Test
     void extensionRaisesCapacityAndDepartmentsAndCostsCredits() {
@@ -25,6 +29,29 @@ class ExtensionAndFleetTest extends PersonFixtures {
                 .containsExactlyInAnyOrder("Innere Medizin", "Chirurgie", "Kardiologie");
         assertThat(second.body().get("extensions")).hasSize(2);
         assertThat(credits(player)).isEqualTo(before - 70_000 - 50_000);
+    }
+
+    /** Mit der Erweiterung rücken vom Krankenhaus aus Rettungsmittel aus. */
+    @Test
+    void aHospitalCanHaveItsOwnAmbulanceStation() {
+        Client player = rich();
+        long hospital = building(player, "krankenhaus", "Klinik");
+        assertThat(player.buy(hospital, "rtw").status()).isEqualTo(409);
+        assertThat(extend(player, hospital, "rettungswache-ausbau").status()).isEqualTo(409);
+
+        Response built = extend(player, hospital, "rettungswache");
+
+        assertThat(built.status()).as("%s", built.body()).isEqualTo(200);
+        assertThat(built.body().get("slots").asInt()).isEqualTo(3);
+        assertThat(built.body().get("personnel").asInt()).isEqualTo(4);
+        assertThat(built.body().get("beds").asInt()).isEqualTo(8);
+        assertThat(player.buy(hospital, "rtw").status()).isEqualTo(200);
+        assertThat(player.buy(hospital, "ktw").status()).isEqualTo(200);
+        assertThat(player.buy(hospital, "lf-20").status()).isEqualTo(400);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE building_id = :id AND status = 2 AND crew = 2", hospital,
+                Long.class)).isEqualTo(2);
+        assertThat(generator.possible(player.id)).extracting(t -> t.key()).contains("rd-brustschmerz");
+        assertThat(extend(player, hospital, "rettungswache-ausbau").body().get("slots").asInt()).isEqualTo(6);
     }
 
     @Test

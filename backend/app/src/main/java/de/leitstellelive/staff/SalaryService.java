@@ -113,7 +113,7 @@ public class SalaryService implements JobHandler, ApplicationRunner {
                     .orElse(0L);
             long amount = Math.min(credits, people * settings.getLong("staff.salaryPerHour"));
             if (amount > 0) {
-                economy.book(userId, -amount, "Gehälter Berufsfeuerwehr, Personen: " + people, "salary", userId);
+                economy.book(userId, -amount, "Gehälter Hauptamtliche, Personen: " + people, "salary", userId);
             }
             return now.plus(PERIOD);
         });

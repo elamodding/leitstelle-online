@@ -556,12 +556,18 @@ public class DiscordBot extends ListenerAdapter {
         try {
             ReleaseCheck.Release release = releases.latest(false);
             if (release.latest().equals(version) && !release.notes().isBlank()) {
-                return release.notes();
+                return forPlayers(release.notes());
             }
         } catch (ApiException e) {
             LOG.debug("Keine Änderungsliste", e);
         }
         return "Der Server wurde aktualisiert.";
+    }
+
+    /** Lässt Abschnitte weg, die sich an Betreiber oder das Team richten. */
+    static String forPlayers(String notes) {
+        String result = notes.replaceAll("(?ms)^### Für (?:Betreiber|das Team)\\b.*?(?=^#{1,3} |\\z)", "").strip();
+        return result.isEmpty() ? "Der Server wurde aktualisiert." : result;
     }
 
     private void send(StandardGuildMessageChannel channel, String title, String text) {

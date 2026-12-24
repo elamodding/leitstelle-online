@@ -58,7 +58,7 @@ public class Catalog {
      * @param owner      wer es bauen darf: PLAYER (Vorgabe), ALLIANCE oder BOTH
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
-     * @param volunteerOption der Spieler wählt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr
+     * @param volunteerOption der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung
      * @param startAreas Fachbereiche, von denen der Spieler beim Bau einen wählt, leer = keine Auswahl
      * @param buildMinutes Bauzeit eines neuen Gebäudes
      * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar
@@ -129,16 +129,22 @@ public class Catalog {
      * @param storage  Lagerplätze für Rollcontainer
      * @param countsAs Schlüssel eines Gebäudetyps: Für dessen Einsätze zählt dieses Gebäude mit
      * @param specialization Schlüssel der Erweiterung, auf deren Einsätze sich die Wache damit beschränken kann
+     * @param staff    so viele Personen fangen an, sobald die Erweiterung fertig ist
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
-                            List<Bay> bays, int storage, String countsAs, String specialization) {
+                            List<Bay> bays, int storage, String countsAs, String specialization, int staff) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
             unlocks = unlocks == null ? List.of() : unlocks;
             bays = bays == null ? List.of() : bays;
+        }
+
+        /** Bringt sie Platz für Fahrzeuge? Den gibt es nur in eigenen Gebäuden, der Verbund hat keine Fahrzeuge. */
+        public boolean station() {
+            return slots > 0 || !bays.isEmpty() || countsAs != null;
         }
     }
 
