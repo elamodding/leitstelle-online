@@ -38,6 +38,10 @@ public final class GameEvents {
     public record BuildingRemoved(long userId, long buildingId) {
     }
 
+    /** Grafikpacks oder die Gestaltung von Wachen haben sich geändert. @param userId {@code null} = bei vielen Spielern */
+    public record DesignChanged(Long userId) {
+    }
+
     /** Ein neues Gebäude ist fertig, noch in derselben Transaktion. */
     public record BuildingBuilt(long userId, long buildingId) {
     }

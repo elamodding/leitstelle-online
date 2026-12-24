@@ -39,12 +39,13 @@ public class UserService {
      * @param callsignScheme   Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache
      * @param calls            welche Einsätze als Notruf eingehen, den der Spieler selbst abfragt
      * @param situationReports jeder Einsatz meldet sich mit Sprechwunsch zur Lage, nicht nur Transporte
+     * @param foreignDesigns   Symbole, Banner und Fahrzeugbilder der anderen Verbundsmitglieder zeigen
      * @param tutorial         die Einführung für neue Spieler läuft
      * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
      */
     public record Settings(Integer maxDistanceKm, Boolean allianceRadio,
                            String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
-                           Boolean setup) {
+                           Boolean setup, Boolean foreignDesigns) {
         private static final int MAX_DISTANCE = 250;
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, MAX_DISTANCE);
 
@@ -57,6 +58,7 @@ public class UserService {
             calls = calls == null ? Calls.SOME : calls;
             situationReports = situationReports != null && situationReports;
             setup = setup != null && setup;
+            foreignDesigns = foreignDesigns == null || foreignDesigns;
             tutorial = tutorial != null && tutorial;
             callsignScheme = callsignScheme != null && callsignScheme.matches("[A-Z]{2}") ? callsignScheme : "";
         }

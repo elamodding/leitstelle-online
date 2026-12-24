@@ -156,6 +156,12 @@ class SettingsService {
             system("Funktionen", "feature.majorMissions", "Großlagen starten", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.globalMissions", "Globale Großschadenslagen für alle Spieler", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceAds", "Verbundswerbung auf Discord", Kind.BOOLEAN, 0, 1),
+            system("Grafikpacks", "graphics.maxPacks", "Eigene Packs je Spieler", Kind.INTEGER, 1, 100),
+            system("Grafikpacks", "graphics.maxImages", "Bilder je Spieler", Kind.INTEGER, 1, 1000),
+            system("Grafikpacks", "graphics.maxMegabytes", "Speicher für Bilder je Spieler in MB, zählt auch im Backup", Kind.INTEGER, 1, 500),
+            system("Grafikpacks", "graphics.maxLights", "Leuchten je Bild", Kind.INTEGER, 1, 40),
+            system("Funktionen", "feature.graphicPacks", "Grafikpacks, eigene Symbole und Banner", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));
 
