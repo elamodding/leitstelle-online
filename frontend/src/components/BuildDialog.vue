@@ -76,7 +76,7 @@ async function build() {
       <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
       <p>
         Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
-        Bauzeit: <strong>{{ formatSpan(game.buildSeconds(type.capacity.buildMinutes)) }}</strong>{{ first ? ', dein erstes Gebäude darfst du kostenlos sofort fertigstellen' : '' }}.
+        Bauzeit: <strong>{{ formatSpan(game.buildSeconds(type.capacity.buildMinutes)) }}</strong>{{ first ? ', dein erstes Gebäude darfst du kostenlos sofort fertigstellen.' : '' }}
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
       <template v-if="choosable">
