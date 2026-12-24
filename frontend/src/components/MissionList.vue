@@ -48,7 +48,8 @@ function resetFilter() {
   list.search = ''
 }
 /** Status 6 heißt außer Dienst oder ohne Besatzung, dafür entstehen keine Einsätze. */
-const anyReady = computed(() => [...game.vehicles.values()].some((v) => v.status !== 6))
+const anyReady = computed(() => [...game.vehicles.values()].some((v) => v.status !== 6 && !v.offDuty))
+const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offDuty && !v.outOfService))
 </script>
 
 <template>
@@ -120,6 +121,7 @@ const anyReady = computed(() => [...game.vehicles.values()].some((v) => v.status
       <template v-if="!game.maxMissions">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
       <template v-else-if="!game.vehicles.size">Kaufe dein erstes Fahrzeug unter „Details“, dann kommen passende Einsätze.</template>
       <template v-else-if="game.me?.gameSpeed === 0">Das Spiel ist pausiert. Es entstehen keine neuen Einsätze.</template>
+      <template v-else-if="!anyReady && anyOffDuty">Gerade ist kein Fahrzeug im Dienst. Mit der nächsten Dienstzeit kommen wieder Einsätze.</template>
       <template v-else-if="!anyReady">Kein Fahrzeug ist einsatzbereit. Besetze eines unter „Details“, dann kommen Einsätze.</template>
       <template v-else>Alles ruhig. Der nächste Einsatz kommt bestimmt.</template>
     </p>

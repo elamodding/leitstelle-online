@@ -240,7 +240,8 @@ public class MissionGenerator implements JobHandler {
         List<Vehicle> own = vehicles.ofUser(userId);
         Map<String, Integer> perOrg = new HashMap<>();
         own.forEach(v -> perOrg.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
-        return new Fleet(perOrg, missionService.dependable(own), care.ability(userId));
+        return new Fleet(perOrg, missionService.dependable(own.stream().filter(v -> !v.offDuty()).toList()),
+                care.ability(userId));
     }
 
     private static List<LatLon> positions(List<Building> list) {

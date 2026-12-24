@@ -74,9 +74,10 @@ public class ShiftService implements JobHandler, ApplicationRunner {
             return;
         }
         vehicles.setDuty(id, duty);
-        jobs.cancelUnique(JOB, id);
-        if (duty != null) {
-            jobs.scheduleUnique(JOB, id, duty.nextChange(Sql.now()));
+        if (duty == null) {
+            jobs.cancelUnique(JOB, id);
+        } else {
+            jobs.replaceUnique(JOB, id, duty.nextChange(Sql.now()));
         }
         update(id);
     }
@@ -123,7 +124,7 @@ public class ShiftService implements JobHandler, ApplicationRunner {
                     Vehicle vehicle = lock(id);
                     if (vehicle != null && vehicle.duty() != null) {
                         personnel.refresh(id);
-                        jobs.scheduleUnique(JOB, id, vehicle.duty().nextChange(Sql.now()));
+                        jobs.replaceUnique(JOB, id, vehicle.duty().nextChange(Sql.now()));
                     }
                 }));
     }

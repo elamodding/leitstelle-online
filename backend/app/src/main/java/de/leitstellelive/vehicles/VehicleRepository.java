@@ -70,6 +70,15 @@ public class VehicleRepository {
             return status == 2 || status == 6;
         }
 
+        /** Außerhalb der Dienstzeit nur noch zu Einsätzen, die schon vorgemerkt waren. */
+        public boolean onDutyFor(long mission) {
+            return !offDuty || nextMissionIds.contains(mission);
+        }
+
+        public boolean isAvailableFor(long mission) {
+            return (status == 1 || status == 2) && missionId == null && onDutyFor(mission);
+        }
+
         /** Status 1 oder 2, im Dienst und keinem Einsatz zugeordnet. */
         public boolean isAvailable() {
             return (status == 1 || status == 2) && missionId == null && !offDuty;

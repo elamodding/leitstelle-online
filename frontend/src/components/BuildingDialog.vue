@@ -54,7 +54,7 @@ const tabs = computed(() => {
 })
 const chosen = ref<Tab>()
 const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : 'overview'))
-const ready = computed(() => vehicles.value.filter((v) => v.status === 2 || v.status === 1).length)
+const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
 /** Wechsel zwischen Freiwilliger und Berufsfeuerwehr. */
 const type = computed(() => game.buildingType.get(building.value?.typeId ?? 0))

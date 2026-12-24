@@ -31,6 +31,15 @@ public class JobService {
                 .param("key", type + ":" + refId).update();
     }
 
+    /** Setzt den Termin neu, auch wenn der Job gerade läuft. Dessen eigener neuer Termin gilt dann nicht mehr. */
+    public void replaceUnique(String type, long refId, Instant runAt) {
+        db.sql("INSERT INTO jobs (type, ref_id, run_at, unique_key) VALUES (:type, :ref, :at, :key) "
+                        + "ON CONFLICT (unique_key) DO UPDATE SET run_at = excluded.run_at, claimed_until = NULL, "
+                        + "attempts = 0, last_error = NULL")
+                .param("type", type).param("ref", refId).param("at", ts(runAt))
+                .param("key", type + ":" + refId).update();
+    }
+
     /** Zieht einen noch nicht laufenden Job vor, falls er später geplant ist. */
     public void pullForward(String type, long refId, Instant latest) {
         db.sql("UPDATE jobs SET run_at = :at WHERE unique_key = :key AND run_at > :at AND claimed_until IS NULL")

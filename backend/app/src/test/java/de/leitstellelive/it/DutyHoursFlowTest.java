@@ -90,6 +90,26 @@ class DutyHoursFlowTest extends AdminFixtures {
         eventually().until(vehicleStatus(vehicle), s -> s == 6);
     }
 
+    /** Vor Dienstschluss vorgemerkt ist zugesagt. */
+    @Test
+    void queuedMissionsAreStillDone() {
+        Client player = player();
+        long vehicle = vehicle(player, station(player));
+        long source = mission(player, 60, 100);
+        long queued = mission(player, 60, 100);
+        player.alarm(source, vehicle);
+        eventually().until(vehicleStatus(vehicle), s -> s == 4);
+        assertThat(player.followUp(queued, vehicle).body().get("queued")).hasSize(1);
+        duty(player, vehicle, off());
+
+        player.post("/api/v1/missions/" + source + "/recall", Map.of("vehicleIds", List.of(vehicle)));
+        eventually().until(() -> db.sql("SELECT status = 4 AND current_mission_id = :m FROM vehicles WHERE id = :id")
+                .param("m", queued).param("id", vehicle).query(Boolean.class).optional().orElse(false));
+
+        player.post("/api/v1/missions/" + queued + "/recall", Map.of("vehicleIds", List.of(vehicle)));
+        eventually().until(vehicleStatus(vehicle), s -> s == 6);
+    }
+
     /** Beginn und Ende kommen von selbst, auch wenn der geplante Wechsel verloren ging. */
     @Test
     void theClockChangesTheStatus() {
@@ -138,6 +158,6 @@ class DutyHoursFlowTest extends AdminFixtures {
         ok(admin.send("PUT", ADMIN + "/vehicles/" + vehicle + "/duty", off(), true));
         assertThat(fms(vehicle)).isEqualTo(6);
         assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE action = 'Dienstzeit geändert' AND target_id = :id")
-                .param("id", String.valueOf(vehicle)).query(Long.class).single()).isEqualTo(1);
+                .param("id", String.valueOf(player.id)).query(Long.class).single()).isEqualTo(1);
     }
 }

@@ -200,7 +200,8 @@ public class PersonnelService implements ApplicationRunner {
             buildings.changed(building);
         } else if (joined > 0) {
             vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
-                            && (v.status() == 6 || v.crew() < catalog.vehicleType(v.typeId()).minCrew()))
+                            && (v.status() == 6 && !v.offDuty()
+                            || !catalog.vehicleType(v.typeId()).canRespond(v.crew(), v.trainings())))
                     .forEach(v -> crewNew(v.id()));
             buildings.changed(building);
         }

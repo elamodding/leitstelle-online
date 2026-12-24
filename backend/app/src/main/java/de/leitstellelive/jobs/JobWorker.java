@@ -5,6 +5,7 @@ import static de.leitstellelive.core.Sql.ts;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -31,7 +32,7 @@ class JobWorker {
     private static final Logger log = LoggerFactory.getLogger(JobWorker.class);
     private static final int THREADS = 8;
 
-    private record Job(long id, String type, long refId, int attempts) {
+    private record Job(long id, String type, long refId, int attempts, OffsetDateTime claim) {
     }
 
     private final JdbcClient db;
@@ -73,9 +74,10 @@ class JobWorker {
                         WHERE id IN (SELECT id FROM jobs
                                      WHERE run_at <= :now AND (claimed_until IS NULL OR claimed_until < :now)
                                      ORDER BY run_at LIMIT :limit FOR UPDATE SKIP LOCKED)
-                        RETURNING id, type, ref_id, attempts""")
+                        RETURNING id, type, ref_id, attempts, claimed_until""")
                 .param("until", ts(now.plusSeconds(60))).param("now", ts(now)).param("limit", limit)
-                .query((rs, i) -> new Job(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getInt(4))).list();
+                .query((rs, i) -> new Job(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getInt(4),
+                        rs.getObject(5, OffsetDateTime.class))).list();
     }
 
     private void execute(Job job) {
@@ -86,9 +88,10 @@ class JobWorker {
             }
             Instant next = handler.run(job.refId);
             if (next == null) {
-                db.sql("DELETE FROM jobs WHERE id = :id").param("id", job.id).update();
+                db.sql("DELETE FROM jobs WHERE id = :id AND claimed_until = :claim")
+                        .param("id", job.id).param("claim", job.claim).update();
             } else {
-                reschedule(job.id, next, 0, null);
+                reschedule(job, next, 0, null);
             }
         } catch (Exception e) {
             Duration delay = Duration.ofSeconds(Math.min(300, 1L << Math.min(job.attempts, 9)));
@@ -96,7 +99,7 @@ class JobWorker {
                     job.id, job.type, job.refId, job.attempts, delay.toSeconds(), e.toString());
             log.debug("Details", e);
             try {
-                reschedule(job.id, Instant.now().plus(delay), job.attempts, e.toString());
+                reschedule(job, Instant.now().plus(delay), job.attempts, e.toString());
             } catch (Exception dbError) {
                 // Datenbank nicht erreichbar: Die Reservierung läuft ab, der Job startet dann von selbst neu.
                 log.error("Job {} konnte nicht neu geplant werden", job.id, dbError);
@@ -104,9 +107,12 @@ class JobWorker {
         }
     }
 
-    private void reschedule(long id, Instant at, int attempts, String error) {
-        db.sql("UPDATE jobs SET run_at = :at, claimed_until = NULL, attempts = :n, last_error = :error WHERE id = :id")
-                .param("at", ts(at)).param("n", attempts).param("error", error).param("id", id).update();
+    /** Nur solange die eigene Reservierung gilt. Sonst wurde der Job inzwischen neu geplant oder übernommen. */
+    private void reschedule(Job job, Instant at, int attempts, String error) {
+        db.sql("UPDATE jobs SET run_at = :at, claimed_until = NULL, attempts = :n, last_error = :error "
+                        + "WHERE id = :id AND claimed_until = :claim")
+                .param("at", ts(at)).param("n", attempts).param("error", error).param("id", job.id)
+                .param("claim", job.claim).update();
     }
 
     @PreDestroy
