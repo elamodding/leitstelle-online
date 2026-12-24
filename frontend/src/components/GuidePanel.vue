@@ -9,6 +9,7 @@ const running = computed(() => game.me?.settings.tutorial)
 async function start() {
   await game.setTutorial(true)
   emit('start')
+  if (![...game.buildings.values()].some((b) => !b.allianceId)) game.dialog = { kind: 'start' }
 }
 </script>
 
@@ -16,9 +17,14 @@ async function start() {
   <div class="guide">
     <section>
       <h3>Einführung</h3>
-      <p>Drei Schritte zeigen dir das Wichtigste: Feuerwache bauen, Fahrzeug auswählen, ersten Einsatz abarbeiten.</p>
+      <p>Die Einführung begleitet dich von der ersten Wache bis zum ersten Einsatz. Du fängst mit Feuerwehr, Polizei, THW oder Rettungsdienst an.</p>
       <p v-if="running">Die Einführung läuft gerade. Die Hinweise stehen oben im Spiel.</p>
       <button v-else class="btn btn-primary" @click="start">Einführung starten</button>
+    </section>
+    <section>
+      <h3>Rundgang</h3>
+      <p>Kurze Kapitel erklären alles Weitere: Alarmvorlagen, Notrufe, Funk, Ausbau, Ausrüstung, Personal, Verbund und mehr.</p>
+      <button class="btn" @click="game.dialog = { kind: 'tour' }">Rundgang öffnen</button>
     </section>
     <section>
       <h3>Häufige Fragen</h3>
@@ -59,8 +65,8 @@ async function start() {
         <p>Die Karte zeigt nur Fahrzeuge, die unterwegs sind. Wer am Einsatzort angekommen ist, steht im Einsatzfenster.</p>
       </details>
       <details>
-        <summary>Wann kann ich Katastrophenschutz, Wasser-, Berg- und Seenotrettung bauen?</summary>
-        <p>Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
+        <summary>Welche Organisationen kann ich wann bauen?</summary>
+        <p>Mit Feuerwehr, Polizei, THW und Rettungsdienst kannst du sofort anfangen. Beim ersten THW-Ortsverband wählst du einen Fachbereich, der gleich dabei ist. SEG, Wasser-, Berg- und Seenotrettung kommen später dazu: Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
       </details>
       <details>
         <summary>Wie funktionieren Folgeeinsätze?</summary>

@@ -24,10 +24,12 @@ import RadioPanel from './RadioPanel.vue'
 import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import SetupDialog from './SetupDialog.vue'
+import StartDialog from './StartDialog.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
 import TutorialBar from './TutorialBar.vue'
+import TourDialog from './TourDialog.vue'
 import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
 import VehicleShop from './VehicleShop.vue'
@@ -111,6 +113,8 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
+    <StartDialog v-else-if="game.dialog?.kind === 'start'" @close="game.dialog = null" />
+    <TourDialog v-else-if="game.dialog?.kind === 'tour'" :finished="game.dialog.finished" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" @close="game.dialog = null" />

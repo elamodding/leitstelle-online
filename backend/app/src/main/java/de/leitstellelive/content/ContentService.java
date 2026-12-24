@@ -396,6 +396,15 @@ public class ContentService {
             }
         }
 
+        private static boolean contains(JsonNode list, String key) {
+            for (JsonNode entry : list) {
+                if (entry.asText().equals(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void known(Kind kind, String key, String what) {
             require(all.get(kind).containsKey(key), what + " " + key + " gibt es nicht.");
         }
@@ -423,7 +432,8 @@ public class ContentService {
         /** Ohne Grundfahrzeug könnte niemand mehr mit einer Organisation anfangen. */
         void overall() {
             current = "Fahrzeugtypen";
-            Catalog.BASIC_ROLES.forEach((org, role) -> require(all.get(Kind.VEHICLE_TYPES).values().stream()
+            // Das THW lässt sich auch ganz abschalten.
+            Catalog.BASIC_ROLES.forEach((org, role) -> require(org.equals("thw") || all.get(Kind.VEHICLE_TYPES).values().stream()
                             .anyMatch(d -> d.active && org.equals(d.data.path("org").asText())
                                     && stream(d.data.path("capabilities").path("roles"))
                                     .anyMatch(r -> role.equals(r.asText()))),
@@ -564,6 +574,20 @@ public class ContentService {
                         "Die Spezialisierung " + extension.path("key").asText()
                                 + " braucht ihre Erweiterung weiter oben in der Liste.");
                 earlier.add(extension.path("key").asText());
+            }
+            JsonNode areas = data.path("capacity").path("startAreas");
+            unique.accept(areas, "Ein Fachbereich kommt doppelt vor.");
+            for (JsonNode area : areas) {
+                require(!area.has("extension") || earlier.contains(area.get("extension").asText()),
+                        "Die Erweiterung zum Fachbereich " + area.path("name").asText() + " gibt es nicht.");
+                for (JsonNode vehicle : area.path("vehicles")) {
+                    known(Kind.VEHICLE_TYPES, vehicle.asText(), "Das Fahrzeug");
+                    JsonNode type = all.get(Kind.VEHICLE_TYPES).get(vehicle.asText()).data;
+                    require(type.path("capabilities").path("starter").asBoolean()
+                                    && contains(type.path("allowedBuildings"), current),
+                            type.path("name").asText() + " ist hier kein erstes Fahrzeug. Setze beim Fahrzeug den Haken "
+                                    + "und erlaube dieses Gebäude.");
+                }
             }
         }
     }

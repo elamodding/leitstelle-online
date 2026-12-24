@@ -288,7 +288,12 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 
 ### Gelände, Mindestzahl und Luftfahrzeuge
 
-- Gebäudetyp, „Ab eigenen Gebäuden“: So viele Gebäude braucht ein Spieler vorher. Leer oder 0 heißt sofort baubar
+- Gebäudetyp, „Ab eigenen Gebäuden“: So viele Gebäude braucht ein Spieler vorher. Leer oder 0 heißt sofort baubar.
+  Neue Spieler wählen zwischen Feuerwache, Polizeirevier, THW-Ortsverband und Rettungswache. Was gesperrt oder inaktiv
+  ist, steht dort nicht zur Wahl
+- Gebäudetyp, „Fachbereiche zum Start“: Beim Bau wählt der Spieler einen davon und dazu eines seiner Fahrzeuge. Die
+  genannte Erweiterung ist nur im ersten Gebäude dieser Art kostenlos dabei. Die Fahrzeuge brauchen den Haken „Als erstes
+  Fahrzeug beim Bau wählbar“. Fachkräfte dafür bringt das Grundpersonal mit
 - Gebäudetyp, „Nötiges Gelände“: Gewässer, Berge oder Meeresküste im Umkreis von 10 km
 - Einsatzvorlage, Ort „Ufer“, „Berg oder Fels“, „Küste“: Der Einsatz entsteht nur, wo es solches Gelände nahe einer
   Wache gibt. Verlange dafür in der Freischaltung ein Gebäude, das dasselbe Gelände braucht

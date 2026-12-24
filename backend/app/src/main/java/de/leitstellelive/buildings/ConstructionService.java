@@ -84,11 +84,19 @@ public class ConstructionService implements JobHandler {
     }
 
     /**
+     * Womit eine neue Wache beginnt.
+     *
+     * @param extension Erweiterung, die von Anfang an gebaut ist, {@code null} ohne
+     */
+    public record Start(VehicleType vehicle, String extension) {
+    }
+
+    /**
      * @param volunteer    Freiwillige Feuerwehr statt Berufsfeuerwehr, nur bei Gebäudetypen mit dieser Auswahl
-     * @param firstVehicle prüft und nennt das erste Fahrzeug, das mit der Wache fertig wird, {@code null} ohne
+     * @param first        prüft und nennt das erste Fahrzeug, das mit der Wache fertig wird, {@code null} ohne
      */
     public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer,
-                          Function<BuildingType, VehicleType> firstVehicle) {
+                          Function<BuildingType, Start> first) {
         Plan plan = buildings.plan(typeKey, position, false);
         if (volunteer) {
             BuildingService.requireVolunteerOption(plan.type());
@@ -97,11 +105,16 @@ public class ConstructionService implements JobHandler {
             // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
             db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
             requireExperience(userId, plan.type());
-            VehicleType vehicle = firstVehicle == null ? null : firstVehicle.apply(plan.type());
+            Start start = first == null ? new Start(null, null) : first.apply(plan.type());
+            VehicleType vehicle = start.vehicle();
             long cost = prices.building(plan.type(), stationsOf(userId));
             long id = buildings.insert(plan, name, userId, null);
             db.sql("UPDATE buildings SET volunteer = :volunteer WHERE id = :id").param("volunteer", volunteer)
                     .param("id", id).update();
+            if (start.extension() != null) {
+                db.sql("UPDATE buildings SET extensions_json = jsonb_build_array(:key::text) WHERE id = :id")
+                        .param("key", start.extension()).param("id", id).update();
+            }
             // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
             events.publishEvent(new BuildingChanged(userId, id));
             economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);

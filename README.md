@@ -14,7 +14,8 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei, Krankenhaus,
   Feuerwehrschule, Rettungsdienstschule und Polizeischule bauen (nur in Deutschland, nahe einer befahrbaren
   Straße)
-- Katastrophenschutz (THW-Ortsverband, SEG-Standort), Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
+- Einstieg mit Feuerwehr, Polizei, THW oder Rettungsdienst, beim THW mit einem von sieben Fachbereichen
+- THW-Ortsverband ab dem ersten Gebäude; SEG-Standort, Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
   Polizeihubschrauberstaffel, jeweils ab drei bzw. fünf eigenen Gebäuden; Wasser-, Berg- und Seenotrettung nur nahe
   an Gewässern, Bergen oder der Küste. Dazu vier weitere Schulen
 - Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Abriss mit Erstattung in den ersten 24 Stunden
@@ -44,7 +45,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
-- Einsätze aus 145 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
+- Einsätze aus 223 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit
   Eskalationen und Nachforderungen; 22 saisonale Vorlagen während passender Events
 - Patienten und Gefangene: Versorgung an der Einsatzstelle, Sprechwunsch, Transport ins Krankenhaus oder in
   die Zelle, Übergabe
@@ -58,7 +59,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Abpumpen: Pumpenleistung als Anforderung, mehr Leistung vor Ort ist schneller fertig
 - Abarbeitung, Credits, Kontoauszug, Funkmeldungen
 - Spielgeschwindigkeit 1x, 2x, Pause; Signalton bei neuen Einsätzen
-- Einführung in vier Schritten für neue Spieler, Anleitung mit häufigen Fragen unter „Hilfe“
+- Geführte Einführung für neue Spieler, Rundgang durch alle Funktionen und Anleitung mit häufigen Fragen unter „Hilfe“
 - Bedienbar am Handy, Tablet und großen Bildschirm
 - Live-Updates per WebSocket, Wiederherstellung des Zustands nach Verbindungsabbruch
 - Admin-Bereich unter `/admin` mit Rollenrechten und zweitem Faktor: Dashboard, Live-Leitstand,

@@ -30,6 +30,7 @@ class BuildingController {
 
     /**
      * @param vehicle   erstes Fahrzeug, wird gleich bezahlt und kommt mit der fertigen Wache, fehlt für eine leere Wache
+     * @param area      gewählter Fachbereich, nur mit Fahrzeug und bei Gebäuden mit dieser Auswahl
      * @param volunteer Freiwillige Feuerwehr statt Berufsfeuerwehr
      */
     record BuildRequest(@NotBlank(message = "Gebäudetyp fehlt.") String type,
@@ -41,7 +42,7 @@ class BuildingController {
                         @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
                         @DecimalMin(value = "-180", message = "Ungültige Position.")
                         @DecimalMax(value = "180", message = "Ungültige Position.") double lon,
-                        String vehicle, boolean volunteer) {
+                        String vehicle, String area, boolean volunteer) {
     }
 
     record StaffingRequest(@NotNull(message = "Die Angabe fehlt.") Boolean volunteer) {
@@ -76,7 +77,8 @@ class BuildingController {
     BuildingService.Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
         filter.requireClean(body.name);
         return constructions.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
-                body.vehicle == null ? null : type -> vehicles.requireStarter(user.id(), type, body.vehicle));
+                body.vehicle == null ? null : type -> vehicles.requireStarter(user.id(), type, body.area,
+                        body.vehicle));
     }
 
     @PutMapping("/{id}/staffing")

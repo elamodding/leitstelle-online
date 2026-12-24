@@ -58,6 +58,8 @@ export interface BuildingType {
     terrain?: Terrain
     /** Der Spieler wählt zwischen Freiwilliger und Berufsfeuerwehr. */
     volunteerOption: boolean
+    /** Fachbereiche, von denen der Spieler beim Bau einen wählt. */
+    startAreas: { key: string; name: string; text?: string; extension?: string; vehicles: string[] }[]
     /** Bauzeit eines neuen Gebäudes. */
     buildMinutes: number
     levels?: BuildingLevels

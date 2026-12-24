@@ -8,6 +8,7 @@ import ListField from './ListField.vue'
 import IconPicker from './IconPicker.vue'
 import NumberField from './NumberField.vue'
 import OrgSelect from './OrgSelect.vue'
+import StartAreaFields from './StartAreaFields.vue'
 
 defineProps<{ locked: boolean }>()
 const data = defineModel<BuildingData>({ required: true })
@@ -88,5 +89,6 @@ function removeStaff(index: number) {
     <button type="button" class="btn btn-small" @click="removeStaff(i)">Entfernen</button>
   </div>
   <div class="actions"><button type="button" class="btn btn-small" @click="addStaff">Personalgruppe hinzufügen</button></div>
+  <StartAreaFields v-model="data.capacity.startAreas" :extensions="data.extensions" />
   <ExtensionFields v-model="data.extensions" />
 </template>

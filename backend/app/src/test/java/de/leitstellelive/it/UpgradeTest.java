@@ -245,7 +245,8 @@ class UpgradeTest extends StaffFixtures {
                     .query().singleRow();
             assertThat(type).containsEntry("base_slots", 1).containsEntry("base_cost", 50_000L)
                     .containsEntry("old", false).containsEntry("option", "true");
-            assertThat(old.sql("SELECT key FROM vehicle_types WHERE jsonb_exists(capabilities_json, 'starter')")
+            assertThat(old.sql("SELECT key FROM vehicle_types WHERE jsonb_exists(capabilities_json, 'starter') "
+                    + "AND org = 'fire'")
                     .query(String.class).list()).containsExactlyInAnyOrder("tsf-w", "lf-20", "hlf-20");
             assertThat(old.sql("SELECT count(*) FROM game_settings WHERE key = 'economy.hireCost'").query(Long.class)
                     .single()).isZero();
@@ -273,6 +274,50 @@ class UpgradeTest extends StaffFixtures {
                     .containsExactly("gw-l2-wasser");
             assertThat(old.sql("SELECT key || ' ' || (data_json -> 'data' ->> 'key') || ' ' || (data_json -> 'data' ->> 'cost') "
                     + "FROM content_versions").query(String.class).list()).containsExactly("gw-l2-wasser gw-l2-wasser 5");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V23 öffnet das THW für neue Spieler, lässt aber eigene Grenzen des Teams stehen. */
+    @Test
+    void migrationOpensTheThwForNewPlayers() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            for (String before : List.of("3", "5")) {
+                db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+                Flyway.configure().dataSource(source).schemas(schema).target("22").load().migrate();
+                JdbcClient old = JdbcClient.create(source);
+                copyFromPublic(old, schema, "vehicle_types");
+                copyFromPublic(old, schema, "building_types");
+                old.sql("UPDATE vehicle_types SET capabilities_json = capabilities_json - 'starter'").update();
+                old.sql("UPDATE building_types SET properties_json = jsonb_set(properties_json - 'startAreas', "
+                        + "'{minBuildings}', '" + before + "') WHERE key = 'thw-ortsverband'").update();
+
+                if (before.equals("5")) {
+                    old.sql("UPDATE building_types SET extensions_json = '[]' WHERE key = 'thw-ortsverband'").update();
+                }
+
+                Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+                assertThat(old.sql("SELECT properties_json ->> 'minBuildings' FROM building_types "
+                        + "WHERE key = 'thw-ortsverband'").query(String.class).single())
+                        .isEqualTo(before.equals("3") ? "0" : "5");
+                if (before.equals("5")) {
+                    assertThat(old.sql("SELECT properties_json #>> '{startAreas,0,key}' || jsonb_array_length("
+                            + "properties_json -> 'startAreas') FROM building_types WHERE key = 'thw-ortsverband'")
+                            .query(String.class).single()).as("ohne Erweiterungen bleibt der Grundfachbereich")
+                            .isEqualTo("bergung1");
+                    continue;
+                }
+                assertThat(old.sql("SELECT (SELECT properties_json -> 'startAreas' FROM building_types b "
+                                + "WHERE b.key = 'thw-ortsverband') = (SELECT properties_json -> 'startAreas' "
+                                + "FROM public.building_types b WHERE b.key = 'thw-ortsverband')")
+                        .query(Boolean.class).single()).isTrue();
+                assertThat(old.sql("SELECT count(*) FROM vehicle_types WHERE capabilities_json ? 'starter'"
+                        .replace("?", "??")).query(Long.class).single()).isEqualTo(11);
+            }
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

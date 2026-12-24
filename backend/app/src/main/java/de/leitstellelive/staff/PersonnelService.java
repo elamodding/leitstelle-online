@@ -162,6 +162,19 @@ public class PersonnelService implements ApplicationRunner {
         events.publishEvent(new BuildingChanged(building.userId(), buildingId));
     }
 
+    /** Das Grundpersonal einer neuen Wache kann ihr erstes Fahrzeug bedienen, auch wenn es Fachkräfte braucht. */
+    public void qualify(long buildingId, VehicleType type) {
+        for (Catalog.TrainingNeed need : type.requiredTrainings()) {
+            List<Member> staff = personnel.ofBuilding(buildingId);
+            long trained = staff.stream().filter(m -> m.trainings().contains(need.key())).count();
+            List<Long> chosen = staff.stream().filter(m -> !m.trainings().contains(need.key())).map(Member::id)
+                    .limit(Math.max(0, need.count() - trained)).toList();
+            if (!chosen.isEmpty()) {
+                personnel.addTraining(chosen, need.key());
+            }
+        }
+    }
+
     private void hireOne(Building building, Long vehicleId, List<String> trainings) {
         personnel.insert(building.userId(), building.id(), vehicleId, settings.randomName(), trainings);
     }
@@ -253,7 +266,10 @@ public class PersonnelService implements ApplicationRunner {
         }
     }
 
-    /** Das Grundpersonal samt Ausbildungen muss bleiben, sonst könnte ein Spieler ohne Credits festsitzen. */
+    /**
+     * Das Grundpersonal samt Ausbildungen und die Fachkräfte der ersten Fahrzeuge müssen bleiben, sonst könnte ein
+     * Spieler ohne Credits festsitzen.
+     */
     @Transactional
     public void dismiss(long userId, long buildingId, Set<Long> ids) {
         Building building = lockOwn(userId, buildingId);
@@ -266,9 +282,14 @@ public class PersonnelService implements ApplicationRunner {
         if (building.personnel() - members.size() < minimum) {
             throw ApiException.conflict("Mindestens " + minimum + " Personen müssen auf dieser Wache bleiben.");
         }
+        List<Catalog.TrainingNeed> starters = vehicles.ofBuilding(buildingId).stream()
+                .map(v -> catalog.vehicleType(v.typeId())).filter(VehicleType::isStarter)
+                .flatMap(t -> t.requiredTrainings().stream()).toList();
         Map<String, Integer> present = countTrainings(personnel.ofBuilding(buildingId));
         countTrainings(members).forEach((key, leaving) -> {
-            int needed = basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum();
+            int needed = Math.max(
+                    basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum(),
+                    starters.stream().filter(n -> n.key().equals(key)).mapToInt(Catalog.TrainingNeed::count).max().orElse(0));
             if (needed > 0 && present.get(key) - leaving < needed) {
                 throw ApiException.conflict("Auf dieser Wache muss bleiben: " + needed + " "
                         + catalog.trainingName(key) + ".");

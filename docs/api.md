@@ -221,7 +221,7 @@ Gebäudetyp (`buildingTypes`):
   "icon": "hospital",
   "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
                 "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0,
-                "volunteerOption": false, "buildMinutes": 60, "bonus": 15 },
+                "volunteerOption": false, "startAreas": [], "buildMinutes": 60, "bonus": 15 },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 70000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0,
                     "minutes": 720, "requires": [], "minBeds": 0, "bonus": 50,
@@ -234,6 +234,8 @@ Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "train
 Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`. `minBuildings` ist die Zahl eigener Gebäude, die ein Spieler
 vorher braucht (sonst 409). `terrain` (`WATER`, `MOUNTAIN`, `COAST`) steht nur bei Gebäuden, die solches Gelände im
 Umkreis von 10 km brauchen (sonst 400; 409, wenn der Server keine Geländedaten hat).
+`startAreas` sind Fachbereiche, von denen der Spieler beim Bau einen wählt: `{ "key": "elektro", "name", "text",
+"extension": "fachgruppe-elektroversorgung", "vehicles": ["lkw-7-lbw-e"] }`. `extension` kann fehlen.
 `buildMinutes` und `minutes` sind Bauzeiten, sie gelten mal `limits.buildTimeFactor`, höchstens
 `limits.buildMaxHours` Stunden. `requires` nennt Erweiterungen, die
 vorher fertig sein müssen, `minBeds` die nötigen Betten. Wachen haben `levels` (`{ "max", "cost", "minutes", "personnel" }`):
@@ -488,8 +490,10 @@ Das Grundpersonal ist im Preis enthalten:
 { "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80, "volunteer": true, "vehicle": "lf-20" }
 ```
 
-`volunteer` und `vehicle` sind optional und nur bei Gebäudetypen mit `volunteerOption` erlaubt. `vehicle` ist der
-Schlüssel eines Fahrzeugtyps mit `starter`; Bau und Kauf gelingen nur zusammen.
+`volunteer`, `vehicle` und `area` sind optional. `volunteer` geht nur bei Gebäudetypen mit `volunteerOption`. `vehicle`
+ist der Schlüssel eines Fahrzeugtyps mit `starter`; Bau und Kauf gelingen nur zusammen. Hat der Gebäudetyp `startAreas`,
+gehört zum Fahrzeug immer `area`, der Schlüssel eines Fachbereichs, der es anbietet (sonst 400). Seine `extension` ist
+dann sofort gebaut, aber nur im ersten eigenen Gebäude dieses Typs (sonst 409).
 
 ### PUT /api/v1/buildings/{id}/staffing
 
@@ -559,8 +563,9 @@ Pflichtausbildungen, bleibt es unbesetzt in Status 6.
 { "type": "lf-20" }
 ```
 
-Je Organisation muss das erste Fahrzeug das Grundfahrzeug sein (Löschfahrzeug, Rettungswagen bzw.
-Funkstreifenwagen), sonst antwortet der Server mit 409.
+Je Organisation muss das erste Fahrzeug das Grundfahrzeug sein (Löschfahrzeug, Rettungswagen, Funkstreifenwagen bzw.
+GKW oder ein anderes Fahrzeug mit `starter`), sonst antwortet der Server mit 409. Im Katastrophenschutz genügt das
+Grundfahrzeug irgendeiner Organisation.
 
 Solange der Spieler noch kein Grundfahrzeug besitzt, lehnt der Server auch Bauten, Erweiterungen, Einstellungen
 und Lehrgänge mit 409 ab,

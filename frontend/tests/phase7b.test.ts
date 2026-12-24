@@ -26,6 +26,8 @@ describe('tutorial', () => {
     expect(tutorialStep([station], [vehicle()], [mission()])).toBe('alarm')
     expect(tutorialStep([station], [vehicle(9)], [mission()])).toBe('work')
     expect(tutorialStep([station], [vehicle()], [mission([5])])).toBe('work')
+    expect(tutorialStep([station], [{ ...vehicle(9), status: 4 }], [mission()])).toBe('scene')
+    expect(tutorialStep([station], [{ ...vehicle(9), status: 5 }], [])).toBe('transport')
   })
 
   it('ends with the first own mission that succeeds', async () => {
@@ -44,7 +46,7 @@ describe('tutorial', () => {
     finish(3, 7, true)
     expect(save).toHaveBeenCalledExactlyOnceWith({ tutorial: false, callsignScheme: 'x' })
     expect(game.toasts.map((t) => t.text)).toEqual(['Müll: +100 Credits'])
-    expect(game.notice).toContain('erster Einsatz')
+    expect(game.dialog).toEqual({ kind: 'tour', finished: true })
     await vi.waitFor(() => expect(game.me?.settings.tutorial).toBe(false))
   })
 })

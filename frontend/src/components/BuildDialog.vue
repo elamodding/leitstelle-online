@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber, formatSpan } from '@/lib/format'
 import { TERRAIN_HINTS } from '@/lib/orgs'
+import { startAreas, starterVehicles } from '@/lib/tutorial'
 import type { BuildingType } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 
@@ -11,12 +12,18 @@ const props = defineProps<{ type: BuildingType; alliance: boolean; position: { l
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
-/** Freiwillige oder Berufsfeuerwehr samt erstem Fahrzeug, nur bei Wachen mit dieser Auswahl. */
+/** Freiwillige oder Berufsfeuerwehr, nur bei Wachen mit dieser Auswahl. */
 const choosable = computed(() => props.type.capacity.volunteerOption && !props.alliance)
 const volunteer = ref(true)
-const starters = computed(() => (choosable.value ? game.vehicleTypes : [])
-  .filter((t) => t.active && t.capabilities.starter && t.allowedBuildings.includes(props.type.key))
-  .sort((a, b) => a.cost - b.cost))
+const own = [...game.buildings.values()].filter((b) => !b.allianceId)
+/** Das allererste Gebäude. Ohne Fahrzeug ginge es danach nicht weiter. */
+const first = !props.alliance && !own.length
+const areas = props.alliance ? [] : startAreas(props.type, game.vehicleTypes, !own.some((b) => b.typeId === props.type.id))
+const areaKey = ref(areas[0]?.key)
+const area = computed(() => areas.find((a) => a.key === areaKey.value))
+const starters = computed(() => props.alliance ? [] : props.type.capacity.startAreas.length ? area.value?.vehicles ?? [] : starterVehicles(props.type, game.vehicleTypes))
+/** Ein geschenkter Fachbereich gehört zu seinem Fahrzeug. */
+const required = computed(() => first || !!area.value?.extension)
 const vehicle = ref('')
 const total = computed(() => {
   const chosen = starters.value.find((t) => t.key === vehicle.value)
@@ -37,16 +44,17 @@ const equipment = computed(() => {
 const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
 const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
-const first = computed(() => !props.alliance && ![...game.buildings.values()].some((b) => !b.allianceId))
-// Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst das größte bezahlbare.
-const affordable = starters.value.filter((t) => price.value + game.vehiclePrice(t) <= funds.value)
-vehicle.value = (affordable.find((t) => t.key === 'lf-20') ?? affordable.at(-1))?.key ?? ''
+// Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst bei der Feuerwehr das größte bezahlbare.
+watch(starters, (offered) => {
+  const affordable = offered.filter((t) => price.value + game.vehiclePrice(t) <= funds.value)
+  vehicle.value = (affordable.find((t) => t.key === 'lf-20') ?? (area.value ? affordable[0] : affordable.at(-1)) ?? (required.value ? offered[0] : undefined))?.key ?? ''
+}, { immediate: true })
 
 async function build() {
   busy.value = true
   const building = await game.attempt(() =>
     props.alliance ? api.buildForAlliance(props.type.key, name.value, props.position.lat, props.position.lon)
-      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && volunteer.value, vehicle.value || undefined),
+      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && volunteer.value, vehicle.value || undefined, vehicle.value ? area.value?.key : undefined),
   )
   busy.value = false
   if (building) {
@@ -76,12 +84,22 @@ async function build() {
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="false" />
             <span>Berufsfeuerwehr<small class="muted">Rückt sofort aus, kostet aber {{ game.limits.salaryPerHour }} Credits Gehalt je Person und Stunde, in der du spielst. Neues Personal bringt bezahlte Werbung.</small></span></label>
         </fieldset>
-        <label>Erstes Fahrzeug
-          <select v-model="vehicle" class="input">
-            <option value="">Später kaufen</option>
-            <option v-for="t in starters" :key="t.key" :value="t.key">{{ t.shortName }}, {{ t.minCrew }} bis {{ t.maxCrew }} Kräfte, {{ formatNumber(game.vehiclePrice(t)) }} Credits</option>
-          </select>
-        </label>
+      </template>
+      <fieldset v-if="areas.length > 1">
+        <legend>Mit welchem Fachbereich beginnst du?</legend>
+        <label v-for="a in areas" :key="a.key" class="option"><input v-model="areaKey" type="radio" name="area" :value="a.key" />
+          <span>{{ a.name }}<small class="muted">{{ a.text }}</small></span></label>
+        <p class="muted">Dieser Fachbereich ist im Preis enthalten. Weitere baust du später als Erweiterung.</p>
+      </fieldset>
+      <label v-if="starters.length > 1">Erstes Fahrzeug
+        <select v-model="vehicle" class="input">
+          <option v-if="!required" value="">Später kaufen</option>
+          <option v-for="t in starters" :key="t.key" :value="t.key">{{ t.shortName }}, {{ t.minCrew }} bis {{ t.maxCrew }} Kräfte, {{ formatNumber(game.vehiclePrice(t)) }} Credits</option>
+        </select>
+      </label>
+      <template v-for="t in starters.length === 1 ? starters : []" :key="t.key">
+        <p v-if="required">Erstes Fahrzeug: <strong>{{ t.name }} ({{ t.shortName }})</strong> für {{ formatNumber(game.vehiclePrice(t)) }} Credits.</p>
+        <label v-else class="check"><input type="checkbox" :checked="!!vehicle" @change="vehicle = vehicle ? '' : t.key" /> {{ t.name }} ({{ t.shortName }}) gleich mitkaufen, {{ formatNumber(game.vehiclePrice(t)) }} Credits</label>
       </template>
       <p v-if="type.capacity.terrain">Standort: {{ TERRAIN_HINTS[type.capacity.terrain] }}.</p>
     </form>
@@ -103,4 +121,5 @@ legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
 .option input { margin-top: 3px; }
 small { display: block; font-weight: 400; }
 .input { font-weight: 400; }
+.check { display: flex; align-items: center; gap: 8px; }
 </style>

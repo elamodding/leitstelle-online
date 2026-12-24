@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.16.0
+
+Neuer Einstieg: Spieler fangen mit Feuerwehr, Polizei, THW oder Rettungsdienst an.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Zu Beginn wählst du deine Organisation. Alle anderen kannst du jederzeit dazubauen
+- Feuerwehr: erstes Löschfahrzeug frei wählbar. Rettungswache: Start mit einem RTW. Polizeirevier: Start mit einem FuStW
+- THW: Du wählst einen von sieben Fachbereichen und dazu ein passendes Fahrzeug. Die Erweiterung ist im ersten
+  Ortsverband enthalten, das Grundpersonal hat die nötigen Ausbildungen
+- Der THW-Ortsverband ist ab dem ersten Gebäude baubar, bisher erst ab drei
+- 23 neue THW-Einsätze, die sich schon mit einem einzigen Fahrzeug schaffen lassen
+- Die Einführung ist neu gestaltet, zeigt den Fortschritt und erklärt auch Anfahrt, Arbeit vor Ort und Sprechwünsche
+- Neuer Rundgang mit zwölf Kapiteln, nach dem ersten Einsatz und jederzeit unter „Hilfe“, „Anleitung“
+
+### Für Betreiber
+
+- Fachbereiche zum Start lassen sich unter „Inhalte“, „Gebäude“ bearbeiten, erste Fahrzeuge über den Haken „Als erstes
+  Fahrzeug beim Bau wählbar“. Mit „Ab eigenen Gebäuden“ größer als 0 steht eine Organisation nicht zur Wahl
+- Selbst geänderte Mindestzahlen für den THW-Ortsverband bleiben beim Update bestehen
+- Schnittstelle: `POST /api/v1/buildings` kennt `area`, der Katalog `capacity.startAreas`
+
 ## 0.15.1
 
 Kürzere Bauzeiten, Anhänger gehören fest zu einem Zugfahrzeug, und die Premiumwährung ist entfernt.
