@@ -105,6 +105,11 @@
           "starter": {
             "type": "boolean"
           },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
           "horn": {
             "enum": [
               "air",

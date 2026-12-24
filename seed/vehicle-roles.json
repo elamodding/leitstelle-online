@@ -40,5 +40,15 @@
   {"key": "KRF", "label": "Küstenrettungsfahrzeug", "labelPlural": "Küstenrettungsfahrzeuge"},
   {"key": "ELWSEE", "label": "Einsatzleitwagen Seenotrettung", "labelPlural": "Einsatzleitwagen Seenotrettung"},
   {"key": "SRBS", "label": "Schweres Seenotrettungsboot", "labelPlural": "Schwere Seenotrettungsboote"},
-  {"key": "GWHW", "label": "Gerätewagen Hochwasser", "labelPlural": "Gerätewagen Hochwasser"}
+  {"key": "GWHW", "label": "Gerätewagen Hochwasser", "labelPlural": "Gerätewagen Hochwasser"},
+  {"key": "GWOEL", "label": "Gerätewagen Öl", "labelPlural": "Gerätewagen Öl"},
+  {"key": "GWA", "label": "Gerätewagen Atemschutz", "labelPlural": "Gerätewagen Atemschutz"},
+  {"key": "SW", "label": "Schlauchwagen", "labelPlural": "Schlauchwagen"},
+  {"key": "GWL", "label": "Logistikfahrzeug", "labelPlural": "Logistikfahrzeuge"},
+  {"key": "GWMESS", "label": "Messfahrzeug", "labelPlural": "Messfahrzeuge"},
+  {"key": "DEKON", "label": "Dekontaminationsfahrzeug", "labelPlural": "Dekontaminationsfahrzeuge"},
+  {"key": "LICHT", "label": "Gerätewagen Licht", "labelPlural": "Gerätewagen Licht"},
+  {"key": "TIER", "label": "Gerätewagen Tierrettung", "labelPlural": "Gerätewagen Tierrettung"},
+  {"key": "KRAN", "label": "Feuerwehrkran", "labelPlural": "Feuerwehrkräne"},
+  {"key": "MTF", "label": "Mannschaftstransporter", "labelPlural": "Mannschaftstransporter"}
 ]

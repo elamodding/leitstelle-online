@@ -189,6 +189,7 @@ public class MissionControl {
             LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
             vehicles.update(vehicle, 2, null, home, null, null, null);
         }
+        vehicles.setUnavailable(vehicleId, null);
         personnel.refresh(vehicleId);
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         reevaluate(detached);

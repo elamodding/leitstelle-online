@@ -107,6 +107,7 @@ public class CourseService implements JobHandler {
                 .param("end", Sql.ts(endsAt)).query(Long.class).single();
         personnel.enrol(memberIds, id);
         affected.forEach(v -> staff.refresh(v.id()));
+        stations.forEach(staff::refreshVolunteers);
         jobs.schedule(FINISH_JOB, id, endsAt);
         // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
         stations.add(schoolId);
@@ -172,6 +173,7 @@ public class CourseService implements JobHandler {
         personnel.graduate(courseId, training.key());
         db.sql("DELETE FROM courses WHERE id = :id").param("id", courseId).update();
         members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(staff::refresh);
+        locks.forEach(staff::refreshVolunteers);
         locks.forEach(this::buildingChanged);
         events.publishEvent(new CourseFinished(course.userId(), courseId, training.name(), members.size()));
     }

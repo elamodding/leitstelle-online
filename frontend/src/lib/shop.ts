@@ -21,6 +21,21 @@ export const SHOP_FILTERS: { key: ShopFilter; label: string }[] = [
   { key: 'untrained', label: 'Ohne Lehrgang' },
 ]
 
+/** Reihenfolge der Kategorien in der Kaufübersicht. Eigene Kategorien aus dem Admin-Bereich folgen danach. */
+export const CATEGORIES = ['Löschfahrzeuge', 'Tanklöschfahrzeuge', 'Hubrettungsfahrzeuge', 'Rüst- und Kranfahrzeuge', 'Gerätewagen',
+  'Logistikfahrzeuge', 'Wechselladerfahrzeuge', 'Führungs- und Mannschaftsfahrzeuge']
+const OTHER = 'Weitere Fahrzeuge'
+export const categoryOf = (type: VehicleType) => type.capabilities.category || OTHER
+
+/** Fahrzeuge je Kategorie, die Reihenfolge innerhalb bleibt. Fahrzeuge ohne Kategorie stehen am Ende. */
+export function byCategory(types: VehicleType[]): { name: string; types: VehicleType[] }[] {
+  const groups = new Map<string, VehicleType[]>()
+  for (const type of types) groups.set(categoryOf(type), [...(groups.get(categoryOf(type)) ?? []), type])
+  const rank = (name: string) => (name === OTHER ? Infinity : CATEGORIES.includes(name) ? CATEGORIES.indexOf(name) : CATEGORIES.length)
+  return [...groups].map(([name, list]) => ({ name, types: list }))
+    .sort((a, b) => (rank(a.name) === rank(b.name) ? a.name.localeCompare(b.name, 'de') : rank(a.name) - rank(b.name)))
+}
+
 /** Preis aufsteigend, alles andere absteigend. Gleichstand entscheidet der Preis. */
 export function shopOffers(types: VehicleType[], filter: ShopFilter, sort: ShopSort, credits: number, price: (type: VehicleType) => number): VehicleType[] {
   const shown: Record<ShopFilter, (type: VehicleType) => boolean> = {

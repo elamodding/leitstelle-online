@@ -11,7 +11,7 @@ export function hornOf(type: VehicleType | undefined): Horn | undefined {
   if (!type || type.icon === 'helicopter' || type.icon === 'boat') return undefined
   const { horn } = type.capabilities
   if (horn === 'air' || horn === 'electric') return horn
-  const large = ['truck', 'ladder'].includes(type.icon) || type.icon.startsWith('img:')
+  const large = ['truck', 'ladder', 'crane', 'swap'].includes(type.icon) || type.icon.startsWith('img:')
   return large && (type.org === 'fire' || type.org === 'thw') ? 'air' : 'electric'
 }
 

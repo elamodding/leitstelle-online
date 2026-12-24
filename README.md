@@ -4,7 +4,7 @@ Browserbasierte Mehrspieler-Simulation einer Leitstelle in Deutschland. Spieler 
 echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge fahren auf realen Straßen
 (GraphHopper auf OpenStreetMap-Daten). Der Server prüft jede Aktion, der Browser zeigt nur an.
 
-## Stand: Version 0.13.0
+## Stand: Version 0.14.0
 
 ### Was geht
 
@@ -38,7 +38,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Stichwort. Die wahre Lage zeigt sich erst vor Ort. Wählbar für alle, einen Teil oder keinen der Einsätze
 - Lagemeldungen per Sprechwunsch von jedem Einsatz (wählbar)
 - Freiwillige oder Berufsfeuerwehr: Freiwillige fahren nach dem Alarm sichtbar erst zur Wache und haben an manchen Tagen
-  Dienst, Berufsfeuerwehren rücken sofort aus und bekommen Gehalt
+  Dienst. Ihre Besatzung ergibt sich bei jedem Alarm neu, ohne zwei AGT rückt nichts aus. Berufsfeuerwehren rücken sofort aus und bekommen Gehalt
 - Personal durch Werbung über bis zu drei Tage; Freiwillige Feuerwehren planen Öffentlichkeitsarbeit, die eine KI oder
   feste Regeln bewerten
 - Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz

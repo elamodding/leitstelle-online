@@ -163,16 +163,24 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 /* Blaulicht: beide Lampen im Wechsel, gut zwei Blitze je Sekunde. */
-.marker-vehicle .lamps, .marker-vehicle .lamp-badge { fill: #2f7fe0; opacity: 0.55; }
-.marker-vehicle .lamp-badge { position: absolute; top: -3px; right: -3px; display: none; width: 9px; height: 9px; border-radius: 50%; background: #58b0ff; }
-.marker-vehicle.emergency .lamp-badge { display: block; animation: blue-light 0.9s steps(1) infinite; }
+.marker-vehicle .lamps { fill: #2f7fe0; opacity: 0.55; }
+/* Der Lichtschein macht das Blaulicht auch bei kleiner Karte und bei eigenen Bildern sichtbar. */
+.marker-vehicle .beacon { position: absolute; top: -5px; display: none; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, #d8efff 0 12%, rgb(47 140 255 / 95%) 26%, rgb(28 110 255 / 45%) 50%, transparent 72%); pointer-events: none; }
+.marker-vehicle .beacon { left: -7px; }
+.marker-vehicle .beacon + .beacon { left: 11px; }
+.marker-vehicle.emergency .beacon { display: block; animation: beacon 0.9s steps(1) infinite; }
+.marker-vehicle.emergency .beacon + .beacon { animation-delay: -0.45s; }
 .marker-vehicle.emergency .lamps { opacity: 1; }
 .marker-vehicle.emergency .lamps circle { fill: #7cc4ff; stroke: #1c7dff; stroke-width: 1.4; animation: blue-light 0.9s steps(1) infinite; }
 .marker-vehicle.emergency .lamps circle + circle { animation-delay: -0.45s; }
 .marker-vehicle .brake-lights { stroke: #ff3b30; stroke-width: 1.6; opacity: 0; }
 .marker-vehicle.braking .brake-lights { opacity: 1; }
+@keyframes beacon { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes blue-light { 0% { opacity: 1; } 50% { opacity: 0.15; } }
-@media (prefers-reduced-motion: reduce) { .marker-vehicle.emergency .lamps circle, .marker-vehicle.emergency .lamp-badge { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .marker-vehicle.emergency .lamps circle, .marker-vehicle.emergency .beacon { animation: none; }
+  .marker-vehicle.emergency .beacon { opacity: 0.6; }
+}
 .marker-call { background: var(--org); color: #fff; animation: ring 1.2s ease-in-out infinite; }
 @keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(103 65 217 / 45%); } }
 @media (prefers-reduced-motion: reduce) { .marker-call { animation: none; } }

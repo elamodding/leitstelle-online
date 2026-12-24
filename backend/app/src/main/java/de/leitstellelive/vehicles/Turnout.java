@@ -130,6 +130,16 @@ public class Turnout {
         return result;
     }
 
+    /** Zeigt bei einem neuen Alarm nur so viele Leute auf der Anfahrt, wie auch kommen. Die Wache muss gesperrt sein. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void attend(long stationId, Instant alarmedAt, int people) {
+        Building station = buildings.find(stationId).orElseThrow();
+        Muster muster = station.muster();
+        if (muster != null && muster.alarmedAt().equals(alarmedAt) && muster.responders().size() > people) {
+            buildings.setMuster(station, new Muster(alarmedAt, muster.readyAt(), muster.responders().subList(0, people)));
+        }
+    }
+
     /** Verteilt die Ankünfte über die Wartezeit, die letzte Kraft trifft kurz vor dem Ausrücken ein. */
     static List<Responder> responders(List<Route> homes, int people, Instant alarm, long windowMs) {
         if (homes == null || windowMs <= 0) {

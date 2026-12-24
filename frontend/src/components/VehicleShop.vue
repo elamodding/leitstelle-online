@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatFactor, formatNumber } from '@/lib/format'
-import { PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type ShopFilter, type ShopSort } from '@/lib/shop'
+import { byCategory, categoryOf, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { requiredText } from '@/lib/staff'
 import type { VehicleType } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
@@ -15,6 +15,7 @@ const game = useGame()
 const busy = ref(false)
 const filter = ref<ShopFilter>('all')
 const sort = ref<ShopSort>('price')
+const category = ref('')
 const chosen = ref<number>()
 const bought = ref('')
 const detail = useTemplateRef<HTMLElement>('detail')
@@ -32,8 +33,10 @@ const available = computed(() => {
 const filters = computed(() => SHOP_FILTERS.filter((f) => f.key === 'all' || f.key === 'affordable'
   || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'price', credits.value, game.vehiclePrice).length)))
 const sorts = computed(() => SHOP_SORTS.filter((s) => (s.key !== 'water' || max.value.water) && (s.key !== 'pump' || max.value.pump)))
-const offers = computed(() => shopOffers(available.value, filter.value, sort.value, credits.value, game.vehiclePrice))
-const selected = computed(() => available.value.find((t) => t.id === chosen.value) ?? offers.value[0])
+const categories = computed(() => byCategory(available.value).map((g) => g.name))
+const groups = computed(() => byCategory(shopOffers(available.value, filter.value, sort.value, credits.value, game.vehiclePrice)
+  .filter((t) => !category.value || categoryOf(t) === category.value)))
+const selected = computed(() => available.value.find((t) => t.id === chosen.value) ?? groups.value[0]?.types[0])
 const max = computed(() => ({
   water: Math.max(0, ...available.value.map(waterOf)),
   pump: Math.max(0, ...available.value.map(pumpOf)),
@@ -92,6 +95,9 @@ async function buy(type: VehicleType) {
       <div class="filters" role="group" aria-label="Fahrzeuge filtern">
         <button v-for="f in filters" :key="f.key" class="btn btn-small" :aria-pressed="filter === f.key" @click="filter = f.key">{{ f.label }}</button>
       </div>
+      <label v-if="categories.length > 1">Kategorie
+        <select v-model="category" class="input"><option value="">Alle</option><option v-for="c in categories" :key="c">{{ c }}</option></select>
+      </label>
       <label>Sortieren nach
         <select v-model="sort" class="input"><option v-for="s in sorts" :key="s.key" :value="s.key">{{ s.label }}</option></select>
       </label>
@@ -127,8 +133,11 @@ async function buy(type: VehicleType) {
         </div>
       </section>
 
-      <ul class="cards" aria-label="Fahrzeuge">
-        <li v-for="type in offers" :key="type.id">
+      <div class="groups">
+      <section v-for="group in groups" :key="group.name">
+      <h3 v-if="categories.length > 1">{{ group.name }} <small>{{ group.types.length }}</small></h3>
+      <ul class="cards" :aria-label="categories.length > 1 ? group.name : 'Fahrzeuge'">
+        <li v-for="type in group.types" :key="type.id">
           <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits }" :aria-pressed="type.id === selected?.id" @click="choose(type)">
             <span class="picture"><VehicleDrawing :type="type" :max-water="max.water" /></span>
             <span class="name"><strong>{{ type.shortName }}</strong><small v-if="count(type)">{{ count(type) }} vorhanden</small></span>
@@ -140,8 +149,10 @@ async function buy(type: VehicleType) {
             <span class="price">{{ formatNumber(game.vehiclePrice(type)) }} Credits</span>
           </button>
         </li>
-        <li v-if="!offers.length" class="empty">Kein Fahrzeug passt zu dieser Auswahl.</li>
       </ul>
+      </section>
+      <p v-if="!groups.length" class="empty">Kein Fahrzeug passt zu dieser Auswahl.</p>
+      </div>
     </div>
   </BaseDialog>
 </template>
@@ -179,7 +190,10 @@ async function buy(type: VehicleType) {
 .buy p { flex-basis: 100%; }
 .done:empty { display: none; }
 .done { color: #69db7c; }
-.cards { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.groups { grid-column: 1; grid-row: 1; display: grid; gap: 20px; }
+.groups h3 { margin: 0 0 8px; font-size: 17px; }
+.groups small { color: var(--text-muted); font: 400 13px var(--font-body); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .card { display: grid; gap: 8px; width: 100%; height: 100%; padding: 10px 12px; text-align: left; background: var(--surface-2); border: 2px solid var(--line); border-radius: 6px; }
 .card:hover { border-color: #6a6a6a; }
 .card[aria-pressed='true'] { border-color: #fff; }
@@ -195,6 +209,6 @@ async function buy(type: VehicleType) {
 .short { display: block; color: var(--text-muted); font-size: 11px; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .detail, .cards { grid-column: 1; grid-row: auto; position: static; }
+  .detail, .groups { grid-column: 1; grid-row: auto; position: static; }
 }
 </style>

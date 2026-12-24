@@ -82,7 +82,7 @@ async function dismiss() {
             Im Lehrgang {{ trainingName(member.course, game.trainings) }}, noch {{ formatDuration((new Date(member.courseEndsAt).getTime() - game.now) / 1000) }}
           </small>
         </td>
-        <td>{{ vehicleOf(member)?.callsign ?? 'frei' }}</td>
+        <td>{{ vehicleOf(member)?.callsign ?? (building.volunteer ? 'bei Alarm' : 'frei') }}</td>
       </tr>
     </tbody>
   </table>

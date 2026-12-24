@@ -9,8 +9,10 @@ import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.StaffingChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Sql;
 import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -49,18 +51,20 @@ public class PersonnelService implements ApplicationRunner {
     private final VehicleRepository vehicles;
     private final Catalog catalog;
     private final GameSettings settings;
+    private final VolunteerCrews volunteers;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     PersonnelService(JdbcClient db, PersonnelRepository personnel, BuildingService buildings,
                      VehicleRepository vehicles, Catalog catalog, GameSettings settings,
-                     ApplicationEventPublisher events, TransactionTemplate tx) {
+                     VolunteerCrews volunteers, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.personnel = personnel;
         this.buildings = buildings;
         this.vehicles = vehicles;
         this.catalog = catalog;
         this.settings = settings;
+        this.volunteers = volunteers;
         this.events = events;
         this.tx = tx;
     }
@@ -71,11 +75,48 @@ public class PersonnelService implements ApplicationRunner {
         db.sql("SELECT id FROM buildings b WHERE NOT staffed AND NOT EXISTS (SELECT 1 FROM "
                         + "constructions c WHERE c.building_id = b.id AND c.kind = 'BUILDING') ORDER BY id").query(Long.class).list()
                 .forEach(id -> tx.executeWithoutResult(status -> equip(id)));
+        // Bis 0.13 hatten auch Freiwillige feste Besatzungen.
+        settleVolunteers();
+    }
+
+    /** Auf der Wache gehört bei Freiwilligen niemand zu einem Fahrzeug, etwa nach einem Update oder Hard-Reset. */
+    public void settleVolunteers() {
+        db.sql("""
+                SELECT b.id FROM buildings b WHERE b.volunteer AND EXISTS (SELECT 1 FROM vehicles v
+                    WHERE v.building_id = b.id AND (
+                        v.status = 6 AND NOT v.out_of_service AND v.unavailable_until IS NULL
+                        OR v.status = 2 AND v.crew = 0
+                        OR v.status IN (2, 6) AND EXISTS (SELECT 1 FROM personnel p WHERE p.vehicle_id = v.id)))
+                ORDER BY b.id""")
+                .query(Long.class).list().forEach(id -> tx.executeWithoutResult(status -> {
+                    buildings.lock(id);
+                    refreshVolunteers(id);
+                }));
     }
 
     @EventListener
     void onBuilt(BuildingBuilt event) {
         equip(event.buildingId());
+    }
+
+    /** Bei Freiwilligen gehört niemand fest zu einem Fahrzeug, eine Berufsfeuerwehr teilt feste Besatzungen ein. */
+    @EventListener
+    void onStaffingChanged(StaffingChanged event) {
+        if (event.volunteer()) {
+            refreshVolunteers(event.buildingId());
+        } else {
+            vehicles.ofBuilding(event.buildingId()).forEach(v -> crewNew(v.id()));
+        }
+    }
+
+    /**
+     * Gleicht die Fahrzeuge einer Freiwilligen Feuerwehr mit ihrem Personal ab, sonst geschieht nichts. Nach jeder
+     * Änderung am Personal unter der Sperre des Gebäudes aufrufen.
+     */
+    void refreshVolunteers(long buildingId) {
+        if (volunteers.isVolunteer(buildingId)) {
+            vehicles.ofBuilding(buildingId).forEach(v -> refresh(v.id()));
+        }
     }
 
     private void equip(long buildingId) {
@@ -117,6 +158,7 @@ public class PersonnelService implements ApplicationRunner {
             }
         }
         db.sql("UPDATE personnel SET starter_of = building_id WHERE building_id = :id").param("id", buildingId).update();
+        refreshVolunteers(buildingId);
         events.publishEvent(new BuildingChanged(building.userId(), buildingId));
     }
 
@@ -140,7 +182,10 @@ public class PersonnelService implements ApplicationRunner {
         for (int i = 0; i < joined; i++) {
             hireOne(building, null, List.of());
         }
-        if (joined > 0) {
+        if (joined > 0 && building.volunteer()) {
+            refreshVolunteers(building.id());
+            buildings.changed(building);
+        } else if (joined > 0) {
             vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
                             && (v.status() == 6 || v.crew() < catalog.vehicleType(v.typeId()).minCrew()))
                     .forEach(v -> crewNew(v.id()));
@@ -161,6 +206,7 @@ public class PersonnelService implements ApplicationRunner {
         for (int i = 0; i < count; i++) {
             hireOne(building, null, trainings);
         }
+        refreshVolunteers(buildingId);
         buildings.changed(building);
     }
 
@@ -186,9 +232,12 @@ public class PersonnelService implements ApplicationRunner {
             if (members.isEmpty()) {
                 continue;
             }
+            // Erst die Fahrzeuge, dann die Leute sperren, wie bei der Rückkehr eines Fahrzeugs.
+            vehicles.ofBuilding(listed.id()).stream().map(Vehicle::id).sorted().forEach(vehicles::lock);
             personnel.addTraining(members.stream().map(Member::id).toList(), training);
             // Unterwegs bleibt die Besatzung, wie sie ist, der Abgleich folgt dann bei der Rückkehr.
             members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
+            refreshVolunteers(listed.id());
             events.publishEvent(new BuildingChanged(userId, listed.id()));
             count += members.size();
         }
@@ -228,6 +277,7 @@ public class PersonnelService implements ApplicationRunner {
         List<Vehicle> affected = lockAtStation(members);
         personnel.delete(ids);
         affected.forEach(v -> refresh(v.id()));
+        refreshVolunteers(buildingId);
         events.publishEvent(new BuildingChanged(userId, buildingId));
     }
 
@@ -235,6 +285,7 @@ public class PersonnelService implements ApplicationRunner {
     @Transactional
     public Vehicle assign(long userId, long vehicleId, Set<Long> ids) {
         Vehicle vehicle = lockVehicle(userId, vehicleId);
+        requireProfessional(vehicle);
         if (ids.size() > catalog.vehicleType(vehicle.typeId()).maxCrew()) {
             throw ApiException.badRequest("So viele Sitzplätze hat dieses Fahrzeug nicht.");
         }
@@ -253,6 +304,7 @@ public class PersonnelService implements ApplicationRunner {
     @Transactional
     public Vehicle autoAssign(long userId, long vehicleId) {
         Vehicle vehicle = lockVehicle(userId, vehicleId);
+        requireProfessional(vehicle);
         fill(vehicle);
         Vehicle after = changed(vehicle);
         VehicleType type = catalog.vehicleType(vehicle.typeId());
@@ -264,10 +316,16 @@ public class PersonnelService implements ApplicationRunner {
         return after;
     }
 
+    private void requireProfessional(Vehicle vehicle) {
+        if (volunteers.isVolunteer(vehicle.buildingId())) {
+            throw ApiException.conflict("Bei einer Freiwilligen Feuerwehr entscheidet sich erst beim Alarm, wer mitfährt.");
+        }
+    }
+
     /** Besetzt ein Fahrzeug auf der Wache, soweit möglich. Das Gebäude ist bereits gesperrt. */
     public void crewNew(long vehicleId) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
-        if (vehicle.atStation()) {
+        if (vehicle.atStation() && !volunteers.isVolunteer(vehicle.buildingId())) {
             fill(vehicle);
         }
         refresh(vehicleId);
@@ -300,19 +358,32 @@ public class PersonnelService implements ApplicationRunner {
     @Transactional
     public void refresh(long vehicleId) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
-        if (vehicle.atStation()) {
-            setCrew(vehicle, personnel.ofVehicle(vehicleId));
+        if (!vehicle.atStation()) {
+            return;
+        }
+        List<Member> assigned = personnel.ofVehicle(vehicleId);
+        if (volunteers.isVolunteer(vehicle.buildingId())) {
+            personnel.assign(assigned.stream().map(Member::id).toList(), null);
+            Vehicle potential = volunteers.potential(vehicle);
+            setCrew(vehicle, potential.crew(), potential.trainings(), volunteers.canLeave(
+                    catalog.vehicleType(vehicle.typeId()), potential.crew(), potential.trainings())
+                    && (vehicle.unavailableUntil() == null || !vehicle.unavailableUntil().isAfter(Sql.now())));
+        } else {
+            setCrew(vehicle, assigned);
         }
     }
 
     private void setCrew(Vehicle vehicle, List<Member> assigned) {
         List<Member> crew = assigned.stream().filter(m -> !m.inCourse()).toList();
         Map<String, Integer> trainings = countTrainings(crew);
-        boolean ready = !vehicle.outOfService()
-                && catalog.vehicleType(vehicle.typeId()).canRespond(crew.size(), trainings);
-        int status = !vehicle.atStation() ? vehicle.status() : ready ? 2 : 6;
-        if (vehicle.crew() != crew.size() || vehicle.status() != status || !vehicle.trainings().equals(trainings)) {
-            vehicles.setCrew(vehicle.id(), crew.size(), trainings, status);
+        setCrew(vehicle, crew.size(), trainings,
+                catalog.vehicleType(vehicle.typeId()).canRespond(crew.size(), trainings));
+    }
+
+    private void setCrew(Vehicle vehicle, int crew, Map<String, Integer> trainings, boolean canLeave) {
+        int status = !vehicle.atStation() ? vehicle.status() : canLeave && !vehicle.outOfService() ? 2 : 6;
+        if (vehicle.crew() != crew || vehicle.status() != status || !vehicle.trainings().equals(trainings)) {
+            vehicles.setCrew(vehicle.id(), crew, trainings, status);
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         }
     }
@@ -349,7 +420,7 @@ public class PersonnelService implements ApplicationRunner {
         return member.trainings().contains(Catalog.BREATHING_APPARATUS);
     }
 
-    private static Map<String, Integer> countTrainings(List<Member> members) {
+    static Map<String, Integer> countTrainings(List<Member> members) {
         Map<String, Integer> result = new HashMap<>();
         members.forEach(m -> m.trainings().forEach(t -> result.merge(t, 1, Integer::sum)));
         return result;

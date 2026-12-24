@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
@@ -23,6 +25,8 @@ import de.leitstellelive.missions.RequirementRule.Unit;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
+import de.leitstellelive.staff.PersonnelService;
+import de.leitstellelive.staff.VolunteerCrews;
 import de.leitstellelive.vehicles.CrewReport;
 import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.Turnout;
@@ -34,6 +38,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -56,6 +61,8 @@ public class MissionService {
 
     private static final Logger log = LoggerFactory.getLogger(MissionService.class);
     static final String FINISH_JOB = "mission.finish";
+    static final String NOT_READY_JOB = "vehicle.notReady";
+    static final String READY_AGAIN_JOB = "vehicle.readyAgain";
     static final String EXPIRE_JOB = "mission.expire";
     private static final int MAX_VEHICLES_PER_ALARM = 50;
 
@@ -94,6 +101,9 @@ public class MissionService {
     private final Journeys journeys;
     private final Turnout turnout;
     private final CrewReport crewReport;
+    private final VolunteerCrews crews;
+    private final PersonnelService personnel;
+    private final BuildingService buildings;
     private final TreasuryService treasury;
     private final Memberships memberships;
     private final RadioService radio;
@@ -105,7 +115,8 @@ public class MissionService {
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, Catalog catalog,
-                   Journeys journeys, Turnout turnout, CrewReport crewReport, TreasuryService treasury, Memberships memberships,
+                   Journeys journeys, Turnout turnout, CrewReport crewReport, VolunteerCrews crews,
+                   PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
@@ -119,6 +130,9 @@ public class MissionService {
         this.journeys = journeys;
         this.turnout = turnout;
         this.crewReport = crewReport;
+        this.crews = crews;
+        this.personnel = personnel;
+        this.buildings = buildings;
         this.treasury = treasury;
         this.memberships = memberships;
         this.radio = radio;
@@ -243,12 +257,22 @@ public class MissionService {
             requireOpen(locked.get(missionId), userId);
             Set<Long> left = new TreeSet<>();
             Instant alarmedAt = Sql.now();
+            // Unter der Sperre der Wache, sonst stiege jemand in zwei Fahrzeuge zugleich.
+            Set<Long> volunteers = new TreeSet<>(crews.volunteers(trips.stream().map(t -> t.vehicle.buildingId()).toList()));
+            volunteers.forEach(buildings::lock);
+            Map<Long, List<Long>> draws = new TreeMap<>();
+            Set<Long> leaving = new HashSet<>();
             Map<Long, Turnout.Delay> delays = turnout.roll(trips.stream().map(Trip::vehicle).toList(), alarmedAt);
             for (Trip trip : trips) {
                 // Während der Routenberechnung kann sich die Lage geändert haben. Eine bloße neue Version, etwa weil direkt nach
                 // dem Abruf die Rückfahrt begann, ist kein Hindernis.
                 Vehicle current = vehicles.lock(trip.vehicle.id()).orElse(null);
                 if (current == null || !sameSituation(trip.vehicle, current, missionId)) {
+                    rejected.add(trip.vehicle.id());
+                    continue;
+                }
+                if (current.crew() == 0 && (current.status() != 2 || !volunteers.contains(current.buildingId()))) {
+                    // Wird gerade ohne Leute zu einer anderen Wache überführt.
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
@@ -264,15 +288,34 @@ public class MissionService {
                     left.add(trip.vehicle.missionId());
                 }
                 missions.assign(missionId, trip.vehicle.id(), alarmedAt, arrive);
-                jobs.schedule(VehicleService.ARRIVE_JOB, trip.vehicle.id(), arrive);
+                if (volunteers.contains(current.buildingId())) {
+                    // Umgeleitet oder zurückgerufen behält es seine Leute.
+                    if (current.status() == 2) {
+                        draws.computeIfAbsent(current.buildingId(), k -> new ArrayList<>()).add(current.id());
+                        leaving.add(current.id());
+                    }
+                    if (delay != null) {
+                        leaving.add(current.id());
+                    }
+                }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
                         settings.text(delay == null ? "texts.radio.accepted"
                                 : delay.duty() ? "texts.radio.duty" : "texts.radio.turnout"));
-                if (delay != null && current.status() == 2) {
-                    crewReport.leave(current, depart, arrive);
-                }
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
+            }
+            draws.forEach((station, ids) -> turnout.attend(station, alarmedAt, crews.draw(station,
+                    vehicles.findAll(ids), ids.stream().map(delays::get).anyMatch(d -> d != null && d.duty()))));
+            for (Vehicle vehicle : vehicles.findAll(alarmed)) {
+                if (leaving.contains(vehicle.id()) && !canLeave(vehicle)) {
+                    // Erst zur Abfahrt steht fest, dass niemand mehr kommt.
+                    jobs.schedule(NOT_READY_JOB, vehicle.id(), vehicle.departAt());
+                    continue;
+                }
+                jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), vehicle.arriveAt());
+                if (leaving.contains(vehicle.id())) {
+                    crewReport.plan(vehicle, vehicle.departAt(), vehicle.arriveAt());
+                }
             }
             for (Vehicle known : followers) {
                 // Unter der Sperre beider Einsätze: Ist es dort noch gebunden?
@@ -294,6 +337,70 @@ public class MissionService {
             }
         });
         return new AlarmResult(alarmed, queued, rejected);
+    }
+
+    private boolean canLeave(Vehicle vehicle) {
+        return crews.canLeave(catalog.vehicleType(vehicle.typeId()), vehicle.crew(), vehicle.trainings());
+    }
+
+    /**
+     * Eine Freiwillige Feuerwehr bekommt ihr Fahrzeug nicht besetzt: Es meldet sich über Funk ab, bleibt auf der Wache
+     * und ist eine Weile nicht einsatzbereit. Aufgerufen, wenn es hätte abfahren sollen.
+     */
+    void notReady(long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).orElse(null);
+        if (known == null || known.status() != 3 || known.missionId() == null) {
+            return;
+        }
+        tx.executeWithoutResult(status -> {
+            missions.lock(known.missionId()).orElseThrow();
+            Building station = buildings.lock(known.buildingId()).orElseThrow();
+            Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+            Instant now = Sql.now();
+            // Inzwischen abbestellt oder neu alarmiert?
+            if (vehicle.status() != 3 || !known.missionId().equals(vehicle.missionId())
+                    || vehicle.departAt() == null || vehicle.departAt().isAfter(now) || canLeave(vehicle)) {
+                return;
+            }
+            missions.setVehicleState(vehicle.missionId(), vehicleId, "RELEASED");
+            dropNext(vehicle);
+            vehicles.update(vehicle, 2, null, station.position(), null, null, null);
+            pause(vehicle, now);
+            personnel.refresh(vehicleId);
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+            evaluate(vehicle.missionId(), now);
+        });
+    }
+
+    /** Meldet das Fahrzeug über Funk ab. Bis die Pause um ist, bleibt es auf der Wache im Status 6. */
+    private void pause(Vehicle vehicle, Instant now) {
+        Instant until = now.plus(Duration.ofMinutes(settings.getLong("volunteer.pauseMinutes")));
+        vehicles.setUnavailable(vehicle.id(), until);
+        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 5, settings.text("texts.radio.notReady", "agt",
+                        String.valueOf(vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0)))
+                .replace("{rufname}", vehicle.callsign()).replace("{kräfte}", String.valueOf(vehicle.crew())));
+        jobs.schedule(READY_AGAIN_JOB, vehicle.id(), until);
+    }
+
+    /** Die Pause nach {@link #notReady} ist um, der nächste Alarm kann es wieder versuchen. */
+    @Transactional
+    public void readyAgain(long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).orElse(null);
+        if (known == null) {
+            return;
+        }
+        buildings.lock(known.buildingId());
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        if (vehicle.unavailableUntil() == null || vehicle.unavailableUntil().isAfter(Sql.now())) {
+            return;
+        }
+        vehicles.setUnavailable(vehicleId, null);
+        radio.markHandled(vehicleId);
+        personnel.refresh(vehicleId);
+        if (vehicles.find(vehicleId).orElseThrow().status() == 2) {
+            radio.send(vehicle.userId(), vehicleId, null, 2, settings.text("texts.radio.readyAgain"));
+        }
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
     }
 
     /** Gilt noch, wovon die Berechnung der Route ausging? Ein abbestellter Folgeeinsatz alarmiert nicht mehr. */
@@ -402,10 +509,17 @@ public class MissionService {
     /** Lässt Fahrzeuge vor Abschluss einrücken und bestellt weiteralarmierte ab. Der Einsatz muss gesperrt sein. */
     boolean release(long missionId, Instant now, Predicate<Vehicle> filter) {
         List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
+        Set<Long> volunteers = crews.volunteers(list.stream().map(Vehicle::buildingId).toList());
         for (Vehicle vehicle : list) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
-            radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
+            if (vehicle.departAt() != null && vehicle.departAt().isAfter(now)
+                    && volunteers.contains(vehicle.buildingId()) && !canLeave(vehicle)) {
+                // Sonst ließe sich mit Abbrechen und neuem Alarm so lange würfeln, bis genug Leute kommen.
+                pause(vehicle, now);
+            } else {
+                radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
+            }
         }
         return dropFollowers(missionId, filter) || !list.isEmpty();
     }
@@ -700,11 +814,11 @@ public class MissionService {
 
     /**
      * Womit ein Spieler sicher rechnen kann: alle einsatzbereiten Fahrzeuge, auch gerade gebundene. Bei Freiwilligen
-     * zählen nur die Atemschutzgeräteträger, die bei jedem Alarm dabei sind.
+     * zählen nur die Leute, die bei jedem Alarm kommen.
      */
     List<Unit> dependable(List<Vehicle> fleet) {
         List<Vehicle> ready = fleet.stream().filter(v -> v.status() != 6).toList();
-        return units(crewReport.cautious(ready));
+        return units(crews.dependable(ready));
     }
 
     List<Unit> units(List<Vehicle> list) {

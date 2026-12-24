@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
-import { countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
+import { breathingNeed, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -24,7 +24,11 @@ const callsign = ref(vehicle.value?.callsign ?? '')
 const type = computed(() => game.vehicleType.get(vehicle.value?.typeId ?? 0))
 const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0))
 const home = computed(() => vehicle.value?.status === 2 || vehicle.value?.status === 6)
-const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings) : ''))
+const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
+
+/** Freiwillige haben keine feste Besatzung, solange das Fahrzeug auf der Wache steht. */
+const volunteers = computed(() => !!station.value?.volunteer)
+const breathing = computed(() => (type.value ? breathingNeed(type.value, game.limits.minBreathing) : 0))
 
 const assigned = computed(() => members.value.filter((m) => m.vehicleId === props.id))
 const crew = computed(() => draft.value ?? new Set(assigned.value.map((m) => m.id)))
@@ -121,9 +125,18 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
         </select>
       </label>
       <button class="btn" :disabled="busy || !!draft || vehicle.status !== 2 || target === undefined">Verlegen</button>
-      <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : 'Die Besatzung zieht mit um.' }}</span>
+      <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : volunteers ? 'Die Freiwilligen bleiben bei ihrer Wache.' : 'Die Besatzung zieht mit um.' }}</span>
     </form>
 
+    <template v-if="volunteers && home">
+      <h3>Besatzung <span class="muted">bis zu {{ vehicle.crew }} von {{ type.maxCrew }} Plätzen</span></h3>
+      <p class="text">
+        Bei einer Freiwilligen Feuerwehr entscheidet sich bei jedem Alarm neu, wer kommt und mitfährt.
+        <template v-if="breathing">Zum Ausrücken braucht das Fahrzeug mindestens {{ breathing }} AGT<template v-if="type.requiredTrainings.length"> und {{ requiredText(type, game.trainings) }}</template>.</template>
+        Finden sich nicht genug Leute, meldet es sich über Funk ab und ist {{ game.limits.pauseMinutes }} Minuten nicht einsatzbereit.
+      </p>
+    </template>
+    <template v-else>
     <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, vorgesehen mindestens {{ type.minCrew }}<template v-if="type.requiredTrainings.length">, nötig {{ requiredText(type, game.trainings) }}</template></span></h3>
     <p v-if="!home" class="text muted">Unterwegs lässt sich die Besatzung nicht ändern.</p>
     <p v-else-if="loaded && (problem || thin)" class="text note" role="status">{{ problem || `${thin}. Das Fahrzeug rückt trotzdem aus.` }}</p>
@@ -138,10 +151,11 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </li>
     </ul>
     <p v-if="!shown.length" class="empty">{{ loaded ? 'Auf dieser Wache ist niemand frei. Stelle Personal in den Wachendetails ein.' : 'Personal wird geladen …' }}</p>
-    <div class="bar">
+    <div v-if="!volunteers" class="bar">
       <button class="btn btn-primary" :disabled="busy || !draft || !home" @click="save">Besatzung speichern</button>
       <button class="btn" :disabled="busy || !home" @click="fill">Automatisch auffüllen</button>
     </div>
+    </template>
 
     <h3>Letzte Einsätze</h3>
     <table v-if="history?.length" class="table">

@@ -75,8 +75,12 @@ export function carIcon(seed: number): string {
     + `<path d="M2.8 7.4q3.2-2.2 6.4 0l-.7 2q-2.5-1.1-5 0zM3.2 15.4q2.8 1.2 5.6 0l-.6-1.6q-2.2.7-4.4 0z" ${GLASS}/></svg></div>`
 }
 
+/** Lichtschein links und rechts, nur auf Blaulichtfahrten zu sehen. */
+const BEACONS = '<i class="beacon"></i><i class="beacon"></i>'
+
 /** Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite. */
 export function vehicleIcon(icon: string | undefined, org: Org): string {
   const url = uploadedIcon(icon)
-  return url ? `<div class="org-${org} upright">${image(url)}<i class="lamp-badge"></i></div>` : `<div class="org-${org}">${TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG}</div>`
+  return url ? `<div class="org-${org} upright">${image(url)}${BEACONS}</div>`
+    : `<div class="org-${org}">${TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG}${BEACONS}</div>`
 }

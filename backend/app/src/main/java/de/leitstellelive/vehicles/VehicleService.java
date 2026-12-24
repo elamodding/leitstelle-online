@@ -225,6 +225,10 @@ public class VehicleService implements JobHandler {
             events.publishEvent(new VehicleChanged(userId, vehicleId));
         }
         vehicles.setBuilding(vehicleId, targetId);
+        if (buildings.find(known.buildingId()).orElseThrow().volunteer()) {
+            // Freiwillige ziehen nicht mit um, das Fahrzeug wird nur überführt.
+            vehicles.setCrew(vehicleId, 0, Map.of(), 1);
+        }
         events.publishEvent(new BuildingChanged(userId, known.buildingId()));
         events.publishEvent(new BuildingChanged(userId, targetId));
         return vehicles.find(vehicleId).orElseThrow();

@@ -324,6 +324,10 @@ unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug wei
 in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 
+Bei Freiwilligen Feuerwehren nennen `crew` und `trainings` auf der Wache, wer höchstens mitfahren könnte. Beim Alarm
+wird die Besatzung ausgelost. Sind darunter weniger als `limits.minBreathing` AGT, kommt zur Abfahrtszeit eine Funkmeldung
+mit Status 5, und das Fahrzeug steht bis `unavailableUntil` (sonst nicht vorhanden) im Status 6.
+
 Einsatz:
 
 ```json
@@ -396,8 +400,8 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
-              "demolitionPercent": 10 },
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
+              "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "majorMissions": true, "tickets": true,
                 "premium": true, "emergencyCalls": true, "aiRating": false },
   "snippets": [ "Feuer aus." ],
@@ -406,6 +410,8 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
   "banners": [ { "id": 4, "text": "...", "level": "INFO" } ],
   "maintenanceAt": "2026-12-24T03:00:00Z", "newsAt": "2026-12-23T10:00:00Z", "unreadTickets": 0 }
 ```
+
+`missionRadius` ist der Einsatzradius einer Wache in Metern, `terrainRadius` der für Wasser-, Berg- und Seenotrettung.
 
 | Feld | Inhalt |
 |---|---|
@@ -506,10 +512,11 @@ Bis `freeUntil` (`limits.refundHours`) ist der Abriss frei, alle Ausgaben für d
 ### POST /api/v1/buildings/{id}/vehicles
 
 Kauft ein Fahrzeug. Der Typ muss zum Gebäude passen (`allowedBuildings`). Antwort: Fahrzeug.
+`capabilities.category` ist die Überschrift, unter der ihn die Kaufübersicht zeigt.
 
 | Typ | Gebäude |
 |---|---|
-| `tsf-w`, `lf-20`, `hlf-20`, `dlk-23`, `elw-1`, `elw-2`, `rw`, `gw-gefahrgut`, `gw-hoehenrettung`, `gw-taucher` | `feuerwache` |
+| alle Fahrzeuge der Feuerwehr (`org` = `fire`) | `feuerwache` |
 | `rtw`, `ktw`, `itw`, `kdow-orgl` | `rettungswache` |
 | `nef` | `rettungswache`, `notarztstandort` |
 | `fustw`, `diensthundewagen` | `polizeirevier` |
@@ -519,8 +526,8 @@ Pflichtausbildungen (mindestens so viele Personen der Besatzung):
 
 | Typ | Ausbildung |
 |---|---|
-| `elw-2` | 2 × `elw2-fuehrung` |
-| `gw-gefahrgut` | 2 × `gefahrgut` |
+| `elw-2`, `wlf-einsatzleitung` | 2 × `elw2-fuehrung` |
+| `gw-gefahrgut`, `gw-mess`, `gw-strahlenschutz`, `gw-dekon-p`, `wlf-gefahrgut`, `wlf-dekon` | 2 × `gefahrgut` |
 | `gw-hoehenrettung` | 4 × `hoehenrettung` |
 | `gw-taucher` | 3 × `taucher` |
 | `nef` | 1 × `notarzt` |
@@ -556,7 +563,8 @@ Beim Kauf vergibt der Server den Namen nach dem Schema des Bundeslands der Wache
 
 ### PUT /api/v1/vehicles/{id}/station
 
-Verlegt ein Fahrzeug samt Besatzung auf eine andere eigene Wache. Antwort: Fahrzeug.
+Verlegt ein Fahrzeug auf eine andere eigene Wache. Bei einer Berufsfeuerwehr zieht die Besatzung mit um, bei
+Freiwilligen bleiben die Leute auf der alten Wache. Dann lässt es sich erst nach der Ankunft alarmieren. Antwort: Fahrzeug.
 
 ```json
 { "buildingId": 5 }
@@ -628,7 +636,7 @@ Lehrgangs: 409.
 ### PUT /api/v1/vehicles/{id}/crew
 
 Legt die Besatzung fest; wer nicht genannt ist, gehört danach nicht mehr zum Fahrzeug. Eine leere Liste ist
-erlaubt. Antwort: Fahrzeug.
+erlaubt. Antwort: Fahrzeug. Bei Freiwilligen Feuerwehren gibt es keine feste Besatzung: 409, auch bei `crew/auto`.
 
 ```json
 { "ids": [31, 32] }
@@ -1514,6 +1522,9 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `night.from`, `night.to` | 0 bis 23, gleiche Werte = keine Nacht |
 | `night.speedFactor` / `night.missionsFactor` | 0,5 bis 2 / 0,1 bis 3 |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds`, `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 0 bis 900 |
+| `volunteer.available` | 0 bis 1 |
+| `volunteer.minBreathing` | 0 bis 9 |
+| `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
 | `feature.chat`, `feature.allianceBuildings`, `feature.majorMissions`, `feature.tickets`, `feature.premium`, `feature.emergencyCalls` | `true`, `false` |
 

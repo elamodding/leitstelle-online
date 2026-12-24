@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.14.0
+
+56 neue Feuerwehrfahrzeuge, eine Kaufübersicht nach Kategorien, ein kleinerer Einsatzradius und Freiwillige
+Feuerwehren, die mit den Leuten ausrücken, die gerade kommen.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Bei Freiwilligen Feuerwehren gibt es keine feste Besatzung mehr. Bei jedem Alarm kommt ein zufälliger Teil der Leute
+  zur Wache und verteilt sich auf die alarmierten Fahrzeuge, daraus ergibt sich auch die Zahl der
+  Atemschutzgeräteträger (AGT)
+- Zum Ausrücken braucht ein Fahrzeug der Freiwilligen mindestens 2 AGT. Finden sich nicht genug, meldet es mit Status 5
+  „nicht ausrückefähig“ und steht danach 5 Minuten auf Status 6
+- Mehr Leute und mehr AGT-Lehrgänge helfen, während eines Dienstes sind alle da
+- Berufsfeuerwehren teilen ihre Besatzungen weiter fest ein. Beim Umstellen einer Wache passt sich alles von selbst an
+- Verlegt eine Freiwillige Feuerwehr ein Fahrzeug, bleiben ihre Leute bei der alten Wache
+- Kräftigeres Blaulicht auf Einsatzfahrt (Status 3): Zwei Lichter blitzen abwechselnd, auch bei weiter entfernter Karte,
+  bei Hubschraubern und bei eigenen Fahrzeugbildern
+- 56 neue Fahrzeuge für die Feuerwehr, darunter weitere Lösch- und Tanklöschfahrzeuge, Drehleitern, Gerätewagen für Öl,
+  Atemschutz, Messtechnik, Dekontamination, Licht und Tierrettung, Schlauchwagen, Logistikfahrzeuge, ein Feuerwehrkran
+  und elf Wechsellader mit Abrollbehälter
+- 14 neue Einsätze, in denen die neuen Fahrzeuge gebraucht werden
+- Die Kaufübersicht ist nach Kategorien geordnet: Löschfahrzeuge, Tanklöschfahrzeuge, Hubrettung, Rüst- und
+  Kranfahrzeuge, Gerätewagen, Logistik, Wechsellader, Führung. Eine einzelne Kategorie lässt sich auswählen
+- Einsätze liegen näher an der Wache, im Umkreis von 3 statt 6 km. Wasser-, Berg- und Seenotrettung decken weiter
+  ein größeres Gebiet ab, jetzt 10 statt 15 km
+- Beim Bauen zeigt ein Kreis auf der Karte den Einsatzradius der neuen Wache, dazu die Kreise der vorhandenen Wachen
+  derselben Organisation. Am Handy erscheint er beim Antippen, „Hier bauen“ bestätigt die Stelle
+
+### Für Betreiber
+
+- Neue Einstellungen unter „System“: Anteil der Leute, die mindestens kommen, nötige AGT und Dauer der Pause. Der
+  bisherige Anteil einsatzbereiter AGT entfällt
+- Zwei neue Funksprüche unter „Texte“
+- Fahrzeuge haben eine Kategorie für die Kaufübersicht, sie steht im Admin-Bereich beim Fahrzeug unter „Fähigkeiten“
+- Der Einsatzradius sinkt beim Update auf 3000 m, wenn er noch auf 6000 m steht. Ändern lässt er sich unter „System“
+- Beim Update lösen sich die festen Besatzungen der Freiwilligen Feuerwehren von selbst auf. Ein neuer Import der
+  Straßendaten ist nicht nötig
+
 ## 0.13.0
 
 Fahrzeuge kaufen in einem eigenen Fenster, lebendige Fahrzeuge auf der Karte, Atemschutz, mehrere Folgeeinsätze je

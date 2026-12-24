@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAdmin } from '../../store'
+import { CATEGORIES } from '@/lib/shop'
 import NumberField from './NumberField.vue'
 
 /** Fähigkeiten außer den Funktionen: Name und Zahl, z. B. water 2000. */
-const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn'])
+const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn', 'category'])
 /** Fähigkeiten mit fester Bedeutung im Spiel. */
 const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)' }
 const data = defineModel<{ roles?: string[]; [key: string]: unknown }>({ required: true })
@@ -29,7 +30,7 @@ function setStarter(on: boolean) {
 
 const amount = (key: string) => data.value[key] as number | undefined
 
-function setText(key: 'callsign' | 'horn', value: string) {
+function setText(key: 'callsign' | 'horn' | 'category', value: string) {
   if (value) data.value[key] = value
   else delete data.value[key]
 }
@@ -48,6 +49,10 @@ function add() {
     <label class="check"><input type="checkbox" :checked="data.air === true" @change="setAirborne(($event.target as HTMLInputElement).checked)" /> Luftfahrzeug, fliegt in gerader Linie</label>
     <label class="check"><input type="checkbox" :checked="data.starter === true" @change="setStarter(($event.target as HTMLInputElement).checked)" /> Als erstes Fahrzeug beim Bau wählbar</label>
     <NumberField v-if="data.air" :model-value="amount('speedKmh')" label="Fluggeschwindigkeit in km/h" :min="50" @update:model-value="data.speedKmh = $event" />
+    <label class="field">Kategorie in der Kaufübersicht
+      <input class="input" list="vehicle-categories" maxlength="60" :value="data.category ?? ''" @change="setText('category', ($event.target as HTMLInputElement).value.trim())" />
+    </label>
+    <datalist id="vehicle-categories"><option v-for="c in CATEGORIES" :key="c" :value="c" /></datalist>
     <label class="field">Funkrufname nach Muster für
       <select class="input" :value="data.callsign ?? ''" @change="setText('callsign', ($event.target as HTMLSelectElement).value)">
         <option value="">die Organisation</option>

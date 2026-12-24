@@ -139,7 +139,7 @@ Zur Wahl stehen nur Vorlagen, die der Spieler allein schafft (`MissionGenerator.
 Personen gibt es Transport und Ziel, und `RequirementRules.covers` meldet mit allen eigenen Fahrzeugen zusammen
 nichts Fehlendes, auch nicht bei Wasser und Pumpenleistung. Fahrzeuge in Status 6 zählen nicht, gerade gebundene schon.
 Dieselbe Rechnung (`MissionService.dependable`) entscheidet über Eskalationen und Nachforderungen. Bei Freiwilligen
-zählt nur die Hälfte der AGT, die bei jedem Alarm sicher kommt. Großlagen und Einsätze des Teams sind ausgenommen.
+zählen auf der Wache nur die Leute, die bei jedem Alarm sicher kommen (`VolunteerCrews.dependable`). Großlagen und Einsätze des Teams sind ausgenommen.
 
 ## Lageentwicklung
 
@@ -200,9 +200,16 @@ berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim Alarm wird
 Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Weitere Fahrzeuge desselben Alarms oder eines späteren teilen
 sich die laufende Anfahrt.
 
-`CrewReport` würfelt beim Alarm, wie viele Atemschutzgeräteträger (`agt`) mitfahren: mindestens die Hälfte, darüber
-jeder mit der Wahrscheinlichkeit `volunteer.breathingReady`. Die Kopfzahl bleibt gleich. Auf der Anfahrt meldet der Job
-`vehicle.crewReport` die Zahl über Funk (`texts.radio.crew`).
+Eine feste Besatzung gibt es nicht. `VolunteerCrews.draw` lost beim Alarm unter der Sperre der Wache aus, wer kommt: ein
+zufälliger Teil der freien Leute, mindestens der Anteil `volunteer.available`, während eines Dienstes alle. Fahrzeuge
+desselben Alarms teilen sich die Leute: zuerst Pflichtausbildungen und die nötigen Atemschutzgeräteträger (`agt`), dann
+die Mindestbesatzungen, dann der Rest. Auf der Anfahrt meldet der Job `vehicle.crewReport` die Zahl der AGT über Funk
+(`texts.radio.crew`). Zurück auf der Wache löst `PersonnelService.refresh` die Zuordnung auf. `crew` und `trainings`
+nennen dort, wer höchstens mitfahren könnte.
+
+Fehlen AGT (`volunteer.minBreathing`, höchstens so viele wie Sitzplätze) oder eine Pflichtausbildung, läuft statt der
+Ankunft zur Abfahrtszeit der Job `vehicle.notReady`: Funkspruch mit Status 5 (`texts.radio.notReady`), das Fahrzeug
+verlässt den Einsatz und bleibt bis `unavailable_until` im Status 6. `vehicle.readyAgain` beendet die Pause.
 
 Dienste ergeben sich aus einem geheimen Zufallswert je Wache (`duty_seed`): ein- bis zweimal die Woche, abends oder am
 Samstag. Spieler bekommen den Plan nie, sichtbar ist nur der laufende Dienst. So kann ihn niemand vorhersehen oder
@@ -651,7 +658,9 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `campaigns.membersPerDay` | 1.0 | neue Personen je Tag und Stärke im Mittel (± 30 %) |
 | `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer Freiwilligen Feuerwehr |
-| `volunteer.breathingReady` | 0.8 | Wahrscheinlichkeit je AGT über die sichere Hälfte hinaus, dabei zu sein |
+| `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
+| `volunteer.minBreathing` | 2 | AGT, die ein Fahrzeug der Freiwilligen zum Ausrücken braucht |
+| `volunteer.pauseMinutes` | 5 | Minuten im Status 6, wenn sich keine Besatzung findet |
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
 | `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |
 | `construction.timeFactor` | 1.0 | Faktor auf alle Bauzeiten, 0 = sofort fertig |
@@ -701,6 +710,9 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Auffälligkeiten sind nur Hinweise ohne automatische Strafe | Die Muster treffen auch ehrliche Spieler; entscheiden soll ein Mensch. |
 | Bestehende Feuerwachen bleiben Berufsfeuerwehr und behalten ihre Stellplätze | Laufende Spielstände sollen nicht langsamer werden. Umstellen kann sie der Spieler selbst. |
 | Freiwillige oder Berufsfeuerwehr gibt es nur bei Feuerwachen, Gehalt nur bei Berufsfeuerwehren | Gewünscht war es für die Feuerwehr. Andere Wachen werben bezahlt und ohne Gehalt. |
+| Die zwei AGT braucht jedes Fahrzeug einer Freiwilligen Feuerwehr, auch ein Einsatzleitwagen. Bei weniger Sitzplätzen genügen entsprechend weniger | So war es gewünscht. Der Wert ist einstellbar, 0 schaltet die Regel ab. |
+| Dass ein Fahrzeug nicht besetzt werden kann, zeigt sich erst zur Abfahrtszeit | Bis dahin könnten noch Leute kommen. |
+| Verlegt eine Freiwillige Feuerwehr ein Fahrzeug, bleiben ihre Leute bei der alten Wache | Sie gehören zu keinem Fahrzeug, es wird nur überführt. |
 | Alle vorhandenen Feuerwehrleute bekommen beim Update den AGT-Lehrgang | Sonst stünden laufende Spielstände ohne einen einzigen AGT da. |
 | Die Zahl gleichzeitiger Einsätze richtet sich weiter nach den Wachen, nicht nach den Fahrzeugen | Ein Fahrzeug kann sechs Einsätze nacheinander übernehmen, das deckt die Grundmenge einer Wache. |
 | Gehalt nur für Stunden, in denen der Spieler aktiv war | Eine Pause soll das Guthaben nicht aufbrauchen. |

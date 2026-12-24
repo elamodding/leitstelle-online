@@ -7,12 +7,12 @@ import { isUnfinished } from '@/lib/construction'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
-import { formatDuration } from '@/lib/format'
+import { formatDuration, formatKm } from '@/lib/format'
 import { buildingIcon, carIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
-import type { Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
+import type { BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
 import UiIcon from './UiIcon.vue'
@@ -93,8 +93,14 @@ onMounted(async () => {
   map.attributionControl.setPrefix('Leaflet')
   L.control.scale({ imperial: false }).addTo(map)
   Object.values(layers).forEach((layer) => layer.addTo(map))
+  map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
-    if (game.placing) emit('place', { lat: e.latlng.lat, lon: e.latlng.lng })
+    if (game.placing) {
+      showReach(e.latlng)
+      // Am Handy gibt es keinen Mauszeiger: Erst den Umkreis zeigen, dann bestätigen.
+      if (touch && placeRadius.value) spot.value = { lat: e.latlng.lat, lon: e.latlng.lng }
+      else emit('place', { lat: e.latlng.lat, lon: e.latlng.lng })
+    }
     else game.selectedVehicleId = undefined
   })
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
@@ -453,6 +459,37 @@ watch(ready, () => {
   coverageTimer = setTimeout(loadCoverage, 1500)
 })
 
+/** Ohne Mauszeiger folgt der Umkreis dem Antippen. */
+const touch = window.matchMedia('(hover: none)').matches
+/** Am Handy angetippte Stelle, die noch bestätigt werden muss. */
+const spot = ref<{ lat: number; lon: number }>()
+const radiusOf = (type?: BuildingType) => (!type?.baseSlots ? 0 : type.capacity.terrain ? game.limits.terrainRadius : game.limits.missionRadius)
+/** Einsatzradius des Gebäudes, das gerade platziert wird. 0 bei Gebäuden ohne eigene Einsätze. */
+const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : 0))
+const reachLayer = L.layerGroup()
+let reach: L.Circle | undefined
+
+function showReach(at: L.LatLng) {
+  if (!placeRadius.value) return
+  if (reach) reach.setLatLng(at)
+  else reach = L.circle(at, { radius: placeRadius.value, color: '#fff', weight: 2, fillColor: '#e03131', fillOpacity: 0.2, interactive: false }).addTo(reachLayer)
+}
+
+/** Beim Bauen zeigt die Karte den Umkreis der neuen Wache und den der vorhandenen Wachen derselben Organisation. */
+watch([() => game.placing, placeRadius], () => {
+  reachLayer.clearLayers()
+  reach = undefined
+  spot.value = undefined
+  const placing = game.placing
+  if (placing?.kind !== 'building' || !placeRadius.value) return void reachLayer.remove()
+  for (const building of game.buildings.values()) {
+    const type = game.buildingType.get(building.typeId)
+    if (type?.org !== placing.type.org || !radiusOf(type)) continue
+    L.circle([building.lat, building.lon], { radius: radiusOf(type), color: '#fff', weight: 1, dashArray: '5 6', fillColor: '#fff', fillOpacity: 0.07, interactive: false }).addTo(reachLayer)
+  }
+  reachLayer.addTo(map)
+})
+
 /** Das iPhone kennt kein Vollbild für Teile der Seite. */
 const canFullscreen = document.fullscreenEnabled
 function toggleFullscreen() {
@@ -505,7 +542,9 @@ watch(visible, () => {
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
     </div></Transition>
     <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
-      Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.
+      <template v-if="spot">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. Tippe woanders hin, um sie zu verschieben.
+        <button class="btn btn-small btn-primary" @click="emit('place', spot)">Hier bauen</button></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>
@@ -524,6 +563,7 @@ watch(visible, () => {
 .hint-enter-active, .hint-leave-active { transition: opacity var(--calm), translate var(--calm) var(--ease); }
 .hint-enter-from, .hint-leave-to { opacity: 0; translate: 0 -10px; }
 .hint { position: absolute; z-index: 1000; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 8px 12px; background: var(--brand-black); border: 1px solid var(--brand-red); border-radius: var(--radius); color: #fff; }
+.hint .btn { margin: 2px 6px 2px 0; }
 .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-variant-numeric: tabular-nums; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content-wrapper), .canvas :deep(.vehicle-menu .leaflet-popup-tip) { background: var(--surface-3); color: #fff; border: 1px solid #4a4a4a; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content) { margin: 10px 12px; }

@@ -68,7 +68,11 @@ async function start() {
       </details>
       <details>
         <summary>Was sind AGT?</summary>
-        <p>Atemschutzgeräteträger. Bei Bränden müssen genug davon vor Ort sein. Das Personal einer neuen Feuerwache hat die Ausbildung, angeworbene Kräfte brauchen erst den Lehrgang in der Feuerwehrschule. Bei Freiwilligen sind nicht immer alle einsatzbereit. Wie viele dabei sind, meldet das Fahrzeug auf der Anfahrt über Funk.</p>
+        <p>Atemschutzgeräteträger. Bei Bränden müssen genug davon vor Ort sein. Das Personal einer neuen Feuerwache hat die Ausbildung, angeworbene Kräfte brauchen erst den Lehrgang in der Feuerwehrschule. Wie viele dabei sind, melden Freiwillige auf der Anfahrt über Funk.</p>
+      </details>
+      <details>
+        <summary>Warum meldet sich ein Fahrzeug „nicht ausrückefähig“?</summary>
+        <p>Bei einer Freiwilligen Feuerwehr kommt bei jedem Alarm nur ein zufälliger Teil der Leute. Zum Ausrücken müssen mindestens {{ game.limits.minBreathing }} AGT dabei sein, bei Spezialfahrzeugen auch die nötigen Fachkräfte. Sonst bleibt das Fahrzeug auf der Wache und steht {{ game.limits.pauseMinutes }} Minuten auf Status 6. Alarmiere dann ein anderes. Mit mehr Leuten und mehr AGT-Lehrgängen passiert das seltener.</p>
       </details>
       <details>
         <summary>Wozu ist die Pumpenleistung gut?</summary>

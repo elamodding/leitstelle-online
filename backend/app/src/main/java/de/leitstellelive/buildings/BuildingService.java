@@ -6,6 +6,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.StaffingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
@@ -255,6 +256,7 @@ public class BuildingService {
         }
         db.sql("UPDATE buildings SET volunteer = :volunteer, volunteer_changed_at = :now WHERE id = :id")
                 .param("volunteer", volunteer).param("now", Sql.ts(Sql.now())).param("id", buildingId).update();
+        events.publishEvent(new StaffingChanged(buildingId, volunteer));
         events.publishEvent(new BuildingChanged(userId, buildingId));
         return find(buildingId).orElseThrow();
     }

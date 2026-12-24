@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.buildings.DutyPlan;
+import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.staff.SalaryService;
 import java.time.Duration;
@@ -22,10 +23,14 @@ class StationTest extends StaffFixtures {
     @Autowired
     SalaryService salaries;
 
+    @Autowired
+    MissionService operations;
+
     @AfterEach
     void restoreTurnout() {
         settings.set("volunteer.turnoutMinSeconds", 45);
         settings.set("volunteer.turnoutMaxSeconds", 120);
+        settings.set("volunteer.available", 0.6);
     }
 
     private Response build(Client client, String type, String vehicle, boolean volunteer) {
@@ -88,7 +93,7 @@ class StationTest extends StaffFixtures {
         assertThat(response.body().get("volunteer").asBoolean()).isTrue();
         long station = response.body().get("id").asLong();
         assertThat(status(only(station))).isEqualTo(2);
-        assertThat(crewOf(only(station))).hasSize(6);
+        assertThat(crew(only(station))).isEqualTo(6);
         assertThat(credits(player)).isEqualTo(150_000 - 50_000 - 8_500);
         assertThat(player.buy(station, "tsf").status()).isEqualTo(409);
 
@@ -138,6 +143,7 @@ class StationTest extends StaffFixtures {
 
     @Test
     void volunteersDriveToTheirStationOnRoads() {
+        settings.set("volunteer.available", 1);
         settings.set("volunteer.turnoutMinSeconds", 60);
         settings.set("volunteer.turnoutMaxSeconds", 60);
         Client player = player();
@@ -205,7 +211,7 @@ class StationTest extends StaffFixtures {
     }
 
     @Test
-    void relocatingDoesNotSkipTheWait() {
+    void aRelocatedVehicleCannotBeAlarmedBeforeItArrives() {
         settings.set("volunteer.turnoutMinSeconds", 60);
         settings.set("volunteer.turnoutMaxSeconds", 60);
         travelMillis = 60_000;
@@ -213,42 +219,167 @@ class StationTest extends StaffFixtures {
         db.sql("UPDATE users SET credits = 500000 WHERE id = :id").param("id", player.id).update();
         long vehicle = only(volunteers(player, "lf-20"));
         long target = build(player, "feuerwache", null, true).body().get("id").asLong();
-        Instant before = Instant.now();
 
         assertThat(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/station", Map.of("buildingId", target), true)
                 .status()).isLessThan(300);
         assertThat(status(vehicle)).isEqualTo(1);
-        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).hasSize(1);
-
-        assertThat(status(vehicle)).isEqualTo(3);
-        assertThat(departAt(vehicle)).isAfter(before.plusSeconds(55));
+        // Es wird ohne Leute überführt, die neue Wache kann noch nicht einsteigen.
+        assertThat(player.alarm(mission(player, 30, 100), vehicle).body().get("alarmed")).isEmpty();
+        assertThat(status(vehicle)).isEqualTo(1);
     }
 
-    /** Auf der Anfahrt meldet das Fahrzeug, wie viele AGT heute dabei sind. Zu Hause gilt wieder die Einteilung. */
+    /** Sonst ließe sich so lange abbrechen und neu alarmieren, bis genug Leute kommen. */
     @Test
-    void volunteersReportTheirBreathingApparatusWearers() {
+    void recallingACrewThatCannotLeaveKeepsThePause() {
+        settings.set("volunteer.turnoutMinSeconds", 2);
+        settings.set("volunteer.turnoutMaxSeconds", 2);
+        travelMillis = 1_000;
+        Client player = player();
+        long vehicle = only(volunteers(player, "lf-20"));
+        long mission = mission(player, 30, 100);
+        player.alarm(mission, vehicle);
+        db.sql("UPDATE vehicles SET crew_trainings_json = '{\"agt\": 1}' WHERE id = :id").param("id", vehicle).update();
+
+        assertThat(player.recall(mission, vehicle).status()).isLessThan(300);
+        assertThat(radio(vehicle, 5, "%icht ausrückefähig%")).isEqualTo(1);
+        eventually().until(() -> status(vehicle) == 6);
+        assertThat(player.alarm(mission, vehicle).body().get("alarmed")).isEmpty();
+    }
+
+    /** Vor dem Update unbesetzte Fahrzeuge sind danach einsatzbereit, ohne dass jemand zugeteilt war. */
+    @Test
+    void settlingCoversVehiclesWithoutACrew() {
+        Client player = player();
+        long vehicle = only(volunteers(player, "lf-20"));
+        db.sql("UPDATE vehicles SET status = 6, crew = 0, crew_trainings_json = '{}' WHERE id = :id").param("id", vehicle).update();
+        personnel.settleVolunteers();
+        assertThat(status(vehicle)).isEqualTo(2);
+        assertThat(crew(vehicle)).isEqualTo(9);
+    }
+
+    /** Wer mitfährt, entscheidet sich beim Alarm. Zurück auf der Wache gehört niemand mehr zum Fahrzeug. */
+    @Test
+    void everyAlarmDrawsARandomVolunteerCrew() {
+        quickTurnout();
+        settings.set("volunteer.available", 0.5);
+        travelMillis = 3_000;
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        assertThat(crewOf(vehicle)).as("keine feste Besatzung").isEmpty();
+        assertThat(crew(vehicle)).isEqualTo(9);
+        long mission = mission(player, 30, 100);
+
+        player.alarm(mission, vehicle);
+        List<Long> crew = crewOf(vehicle);
+        assertThat(crew).hasSizeBetween(4, 9);
+        assertThat(crew(vehicle)).isEqualTo(crew.size());
+        assertThat(agt(vehicle)).isEqualTo(crew.size());
+        eventually().until(() -> radio(vehicle, 3, "%" + crew.size() + " AGT%") == 1);
+
+        player.recall(mission, vehicle);
+        eventually().until(() -> status(vehicle) == 2);
+        assertThat(crewOf(vehicle)).isEmpty();
+        assertThat(crew(vehicle)).isEqualTo(9);
+    }
+
+    @Test
+    void withoutTwoBreathingApparatusWearersTheVehicleStaysAtHome() {
+        settings.set("volunteer.turnoutMinSeconds", 1);
+        settings.set("volunteer.turnoutMaxSeconds", 1);
+        settings.set("volunteer.available", 1);
+        travelMillis = 60_000;
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        long mission = mission(player, 30, 100);
+        assertThat(player.alarm(mission, vehicle).body().get("alarmed")).hasSize(1);
+        // Bis auf eine Person kommt niemand mit Atemschutz.
+        db.sql("UPDATE vehicles SET crew_trainings_json = '{\"agt\": 1}' WHERE id = :id").param("id", vehicle).update();
+        db.sql("INSERT INTO jobs (type, ref_id, run_at) VALUES ('vehicle.notReady', :id, now() + interval '1 second')")
+                .param("id", vehicle).update();
+
+        eventually().until(() -> status(vehicle) == 6);
+        assertThat(radio(vehicle, 5, "%icht ausrückefähig%")).isEqualTo(1);
+        assertThat(value("SELECT current_mission_id IS NULL FROM vehicles WHERE id = :id", vehicle, Boolean.class)).isTrue();
+        assertThat(value("SELECT state FROM mission_vehicles WHERE vehicle_id = :id", vehicle, String.class))
+                .isEqualTo("RELEASED");
+        assertThat(crewOf(vehicle)).isEmpty();
+        assertThat(value("SELECT unavailable_until BETWEEN now() + interval '4 minutes' AND now() + interval '5 minutes' "
+                + "FROM vehicles WHERE id = :id", vehicle, Boolean.class)).isTrue();
+        assertThat(player.alarm(mission, vehicle).body().get("alarmed")).isEmpty();
+        assertThat(outOfService(player, vehicle, false).body().get("status").asInt()).as("die Pause bleibt").isEqualTo(6);
+
+        db.sql("UPDATE vehicles SET unavailable_until = now() WHERE id = :id").param("id", vehicle).update();
+        operations.readyAgain(vehicle);
+        assertThat(status(vehicle)).isEqualTo(2);
+        assertThat(radio(vehicle, 2, "%")).isEqualTo(1);
+    }
+
+    /** Zu zweit reicht es rechnerisch, aber beide müssen AGT sein. */
+    @Test
+    void aStationWithoutBreathingApparatusWearersIsNotReady() {
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        db.sql("UPDATE personnel SET trainings_json = '[]' WHERE building_id = :id AND id > (SELECT min(id) FROM personnel "
+                + "WHERE building_id = :id)").param("id", station).update();
+        personnel.refresh(vehicle);
+        assertThat(status(vehicle)).isEqualTo(6);
+        train(staffOf(station).subList(1, 2), "agt");
+        personnel.refresh(vehicle);
+        assertThat(status(vehicle)).isEqualTo(2);
+    }
+
+    @Test
+    void vehiclesOfOneAlarmShareTheVolunteers() {
+        quickTurnout();
+        settings.set("volunteer.available", 1);
+        travelMillis = 60_000;
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long first = only(station);
+        db.sql("UPDATE buildings SET bonus_slots = 3 WHERE id = :id").param("id", station).update();
+        long second = bought(player, station, "tsf");
+        long third = bought(player, station, "tsf");
+        long mission = mission(player, 30, 100);
+
+        assertThat(player.alarm(mission, first, second).body().get("alarmed")).hasSize(2);
+        assertThat(crewOf(first).size() + crewOf(second).size()).isEqualTo(staffOf(station).size());
+        assertThat(agt(first)).isGreaterThanOrEqualTo(2);
+        assertThat(agt(second)).isGreaterThanOrEqualTo(2);
+
+        // Für das dritte ist niemand mehr da.
+        player.alarm(mission, third);
+        eventually().until(() -> status(third) == 6);
+        assertThat(status(first)).isEqualTo(3);
+    }
+
+    @Test
+    void crewsAreOnlyPlannedAtProfessionalStations() {
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        assertThat(assign(player, vehicle, staffOf(station)).status()).isEqualTo(409);
+        assertThat(auto(player, vehicle).status()).isEqualTo(409);
+
+        assertThat(staffing(player, station, false).status()).isEqualTo(200);
+        assertThat(crewOf(vehicle)).hasSize(9);
+        db.sql("UPDATE buildings SET volunteer_changed_at = now() - interval '25 hours' WHERE id = :id")
+                .param("id", station).update();
+        assertThat(staffing(player, station, true).status()).isEqualTo(200);
+        assertThat(crewOf(vehicle)).isEmpty();
+        assertThat(status(vehicle)).isEqualTo(2);
+    }
+
+    private void quickTurnout() {
         settings.set("volunteer.turnoutMinSeconds", 0);
         settings.set("volunteer.turnoutMaxSeconds", 0);
-        settings.set("volunteer.breathingReady", 0);
-        travelMillis = 3_000;
-        try {
-            Client player = player();
-            long station = volunteers(player, "lf-20");
-            long vehicle = only(station);
-            assertThat(agt(vehicle)).isEqualTo(9);
-            long mission = mission(player, 30, 100);
+    }
 
-            player.alarm(mission, vehicle);
-            assertThat(agt(vehicle)).as("mindestens die Hälfte").isEqualTo(5);
-            eventually().until(() -> db.sql("SELECT count(*) FROM radio_messages WHERE vehicle_id = :id "
-                    + "AND status = 3 AND text LIKE '%5 AGT%'").param("id", vehicle).query(Long.class).single() == 1);
-
-            player.recall(mission, vehicle);
-            eventually().until(() -> status(vehicle) == 2);
-            assertThat(agt(vehicle)).isEqualTo(9);
-        } finally {
-            settings.set("volunteer.breathingReady", 0.8);
-        }
+    private long radio(long vehicle, int status, String text) {
+        return db.sql("SELECT count(*) FROM radio_messages WHERE vehicle_id = :id AND status = :status AND text LIKE :text")
+                .param("id", vehicle).param("status", status).param("text", text).query(Long.class).single();
     }
 
     private int agt(long vehicle) {

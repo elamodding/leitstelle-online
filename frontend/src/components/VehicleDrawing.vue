@@ -8,10 +8,11 @@ import type { VehicleType } from '@/lib/types'
 const props = defineProps<{ type: VehicleType; maxWater: number }>()
 
 const upload = computed(() => uploadedIcon(props.type.icon))
-const KNOWN = ['truck', 'ladder', 'command', 'ambulance', 'car', 'bus', 'helicopter', 'boat']
+const KNOWN = ['truck', 'ladder', 'command', 'ambulance', 'car', 'bus', 'helicopter', 'boat', 'crane', 'swap']
 const shape = computed(() => (KNOWN.includes(props.type.icon) ? props.type.icon : 'truck'))
-const heavy = computed(() => shape.value === 'truck' || shape.value === 'ladder')
-const wheels = computed(() => ({ truck: [58, 180], ladder: [58, 158, 186], car: [66, 170], boat: [150, 182] })[shape.value] ?? [60, 176])
+const heavy = computed(() => ['truck', 'ladder', 'crane', 'swap'].includes(shape.value))
+const low = computed(() => shape.value === 'ladder' || shape.value === 'crane')
+const wheels = computed(() => ({ truck: [58, 180], ladder: [58, 158, 186], crane: [58, 154, 184], swap: [58, 156, 186], car: [66, 170], boat: [150, 182] })[shape.value] ?? [60, 176])
 const fill = computed(() => (waterOf(props.type) && props.maxWater ? Math.max(0.08, waterOf(props.type) / props.maxWater) * 34 : 0))
 </script>
 
@@ -41,11 +42,18 @@ const fill = computed(() => (waterOf(props.type) && props.maxWater ? Math.max(0.
       <path v-if="heavy" class="body" d="M22 44c0-10 4-16 14-16h38v56H22z" />
       <path v-else class="body" d="M22 60c4-14 14-32 26-32h28v56H22z" />
       <path class="glass" :d="heavy ? 'M27 46c0-8 3-12 10-12h13v18H27zM55 34h14v18H55z' : 'M32 54c4-10 10-20 18-20h6v20zM60 34h12v20H60z'" />
-      <rect class="body" x="76" :y="shape === 'ladder' ? 48 : 24" width="138" :height="shape === 'ladder' ? 36 : 60" rx="4" />
+      <rect class="body" x="76" :y="low ? 48 : 24" width="138" :height="low ? 36 : 60" rx="4" />
       <path class="lamp" d="M40 20h18v7H40z" />
       <path class="stripe" d="M22 70h192v5H22z" />
       <template v-if="shape === 'ladder'">
         <path class="line" d="M34 14h170M34 24h170M50 14v10M70 14v10M90 14v10M110 14v10M130 14v10M150 14v10M170 14v10M190 14v10M180 24v24" />
+      </template>
+      <template v-else-if="shape === 'crane'">
+        <path class="body" d="M150 28h40v20h-40z" /><path class="line" d="M184 32L44 8M176 28L44 14M44 8v26M40 34h8M160 20v8M130 15v7M100 10v8M70 8v7" />
+      </template>
+      <!-- Abrollbehälter auf dem Fahrgestell, vorn der Haken. -->
+      <template v-else-if="shape === 'swap'">
+        <path class="line" d="M80 66V30h8M90 66h122M112 26v38M134 26v38M156 26v38M178 26v38" /><path class="line" d="M94 24h116v40H94z" />
       </template>
       <template v-else-if="shape === 'ambulance'">
         <path class="glass" d="M90 32h34v18H90z" /><path class="mark" d="M158 32h8v9h9v8h-9v9h-8v-9h-9v-8h9z" />
