@@ -117,6 +117,33 @@ class EquipmentTest extends StaffFixtures {
     }
 
     @Test
+    void aContainerIsPulledUpBeforeLeaving() {
+        Client player = rich();
+        long station = fireStation(player, "abroll-stellplatz-1");
+        long wlf = bought(player, station, "wlf");
+        long tank = equipped(player, station, "ab-tank");
+        staff(station, 20);
+        train(freeOf(station).subList(0, 2), "wechsellader");
+        assertThat(auto(player, wlf).status()).isEqualTo(200);
+        long mission = mission(player, "[{\"type\":\"vehicle\",\"role\":\"RW\",\"count\":1}]", 600, 100,
+                PersonGroup.NONE, PersonGroup.NONE);
+        settings.set("turnout.containerSeconds", 30);
+        travelMillis = 60_000;
+
+        long lf = value("SELECT id FROM vehicles WHERE building_id = :id AND id <> " + wlf, station, Long.class);
+        assertThat(auto(player, lf).status()).isEqualTo(200);
+        assertThat(load(player, tank, wlf).status()).isEqualTo(200);
+
+        player.alarm(mission, wlf, lf);
+        assertThat(waitingSeconds(lf)).as("ohne Behälter sofort").isLessThan(1);
+        assertThat(waitingSeconds(wlf)).isBetween(20.0, 30.0);
+    }
+
+    private double waitingSeconds(long vehicle) {
+        return value("SELECT extract(epoch FROM depart_at - now()) FROM vehicles WHERE id = :id", vehicle, Double.class);
+    }
+
+    @Test
     void rollContainersNeedStorageAndLoadingSpace() {
         Client player = rich();
         long station = fireStation(player);

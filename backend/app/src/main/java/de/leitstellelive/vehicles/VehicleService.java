@@ -246,7 +246,7 @@ public class VehicleService implements JobHandler {
         if (delay == null) {
             release(vehicle, now);
         } else {
-            Instant depart = now.plus(delay.time());
+            Instant depart = now.plus(delay.untilDeparture());
             vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, depart, null);
             jobs.schedule(RETURN_JOB, vehicleId, depart);
             events.publishEvent(new VehicleChanged(userId, vehicleId));

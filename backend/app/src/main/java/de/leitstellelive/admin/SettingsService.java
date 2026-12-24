@@ -96,6 +96,8 @@ class SettingsService {
                     Kind.INTEGER, 0, 900),
             system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMaxSeconds", "THW, Wasser-, Berg- und Seenotrettung: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.containerSeconds", "Abrollbehälter aufziehen, auf jeder Wache, in Sekunden",
+                    Kind.INTEGER, 0, 300),
             system("Ehrenamtliche Wachen", "volunteer.turnoutMinSeconds", "Kürzeste Ausrückzeit in Sekunden",
                     Kind.INTEGER, 0, 900),
             system("Ehrenamtliche Wachen", "volunteer.turnoutMaxSeconds", "Längste Ausrückzeit in Sekunden",

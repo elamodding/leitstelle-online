@@ -17,6 +17,7 @@
   "turnout.policeMaxSeconds": 15,
   "turnout.otherMinSeconds": 15,
   "turnout.otherMaxSeconds": 35,
+  "turnout.containerSeconds": 15,
   "volunteer.turnoutMinSeconds": 45,
   "volunteer.turnoutMaxSeconds": 120,
   "volunteer.dutyMinSeconds": 10,

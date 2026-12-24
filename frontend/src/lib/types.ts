@@ -689,6 +689,8 @@ export interface Limits {
   campaignCost: number
   /** Preis für einen Notarzt vom Krankenhaus. */
   doctorCost: number
+  /** So lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf. */
+  containerSeconds: number
   /** Neue Leute je Tag und Stärke im Mittel. */
   campaignMembers: number
   /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */

@@ -167,6 +167,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 /* Blaulicht: beide Lampen im Wechsel, gut zwei Blitze je Sekunde. */
+.marker-vehicle .container-load { position: absolute; inset: 0; pointer-events: none; }
+.marker-vehicle .reverse-lights { stroke: #fff; stroke-width: 1.4; opacity: 0; }
+.marker-vehicle.reversing .reverse-lights { opacity: 1; }
 .marker-vehicle .lamps { fill: #2f7fe0; opacity: 0.55; }
 /* Der Lichtschein macht das Blaulicht auch bei kleiner Karte und bei eigenen Bildern sichtbar. */
 .marker-vehicle .beacon { position: absolute; top: -5px; display: none; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, #d8efff 0 12%, rgb(47 140 255 / 95%) 26%, rgb(28 110 255 / 45%) 50%, transparent 72%); pointer-events: none; }

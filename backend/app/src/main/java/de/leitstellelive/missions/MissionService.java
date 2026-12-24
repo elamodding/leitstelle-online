@@ -300,7 +300,7 @@ public class MissionService {
                     continue;
                 }
                 Turnout.Delay delay = delays.get(trip.vehicle.id());
-                Instant depart = delay == null ? alarmedAt : alarmedAt.plus(delay.time());
+                Instant depart = delay == null ? alarmedAt : alarmedAt.plus(delay.untilDeparture());
                 Instant arrive = depart.plusMillis(trip.route.timeMs());
                 if (!vehicles.tryUpdate(current, 3, missionId, trip.start, trip.route, depart, arrive)) {
                     rejected.add(trip.vehicle.id());
