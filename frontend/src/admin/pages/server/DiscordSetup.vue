@@ -83,13 +83,13 @@ async function save() {
 
 <template>
   <div v-if="state && bot && form">
-    <div class="tabbar">
+    <div class="tabbar pages">
       <button v-for="p in pages" :key="p.key" type="button" :aria-pressed="page === p.key" @click="page = p.key">{{ p.label }}</button>
     </div>
     <p v-if="changed && !editing" class="box" role="status">Du hast Änderungen noch nicht gespeichert. <button type="button" class="btn btn-small" :disabled="busy" @click="save">Speichern</button></p>
     <DiscordConnect v-if="page === 'bot'" :state="state" :active="active" :busy="busy" :changed="changed" :act="act" />
     <DiscordPortal v-else-if="page === 'portal'" :bot="bot" :names="state.options.roleNames" />
-    <form v-else @submit.prevent="save">
+    <form v-else class="settings" @submit.prevent="save">
       <DiscordStructure v-if="page === 'struktur'" v-model="form" />
       <DiscordRights v-else-if="page === 'rechte'" v-model="form" :rights="state.rights" />
       <DiscordLook v-else-if="page === 'aussehen'" v-model="form" />
@@ -105,5 +105,8 @@ async function save() {
 </template>
 
 <style scoped>
+.settings { display: grid; gap: 14px; }
+.settings :deep(p) { margin: 0; }
+.pages { margin-bottom: 14px; }
 .sticky { position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--brand-black, #000); z-index: 1; }
 </style>

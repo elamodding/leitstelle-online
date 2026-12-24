@@ -73,7 +73,7 @@ async function send() {
       <p v-if="!portal.incidents.length" class="muted">Bisher war kein Eingriff nötig.</p>
       <div v-else class="table-wrap tall">
         <table class="table">
-          <thead><tr><th>Wann</th><th>Mitglied</th><th>Art</th><th>Was</th><th>Von</th><th><span class="sr-only">Aktion</span></th></tr></thead>
+          <thead><tr><th>Wann</th><th>Mitglied</th><th>Art</th><th>Was</th><th>Von</th><th>Aktion</th></tr></thead>
           <tbody>
             <tr v-for="i in portal.incidents" :key="i.id">
               <td>{{ formatStamp(i.createdAt) }}</td><td>{{ i.user }}</td><td>{{ KINDS[i.kind] }}</td><td>{{ i.detail }}</td><td>{{ i.by }}</td>
@@ -89,7 +89,7 @@ async function send() {
       <p v-if="!portal.links.length" class="muted">Noch hat niemand sein Konto verknüpft.</p>
       <div v-else class="table-wrap tall">
         <table class="table">
-          <thead><tr><th>Spieler</th><th>Discord</th><th>Stufe</th><th>Seit</th><th><span class="sr-only">Aktion</span></th></tr></thead>
+          <thead><tr><th>Spieler</th><th>Discord</th><th>Stufe</th><th>Seit</th><th>Aktion</th></tr></thead>
           <tbody>
             <tr v-for="l in portal.links" :key="l.userId">
               <td><button type="button" class="link" @click="admin.go('spieler', l.userId)">{{ l.player }}</button></td><td>{{ l.discordName }}</td>

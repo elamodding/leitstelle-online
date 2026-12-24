@@ -57,6 +57,8 @@ export const serviceRows = (facts: ServerFacts) => Object.entries(facts.services
 
 /** Byte in GB mit einer Nachkommastelle. */
 export const gigabytes = (bytes: number) => formatNumber(Math.round((bytes / 2 ** 30) * 10) / 10)
+/** Kleines in MB, Großes in GB. */
+export const size = (bytes: number) => (bytes < 2 ** 30 ? `${formatNumber(Math.round(bytes / 2 ** 20))} MB` : `${gigabytes(bytes)} GB`)
 
 export const memoryRows = (facts: ServerFacts) => Object.entries(facts.memory ?? {})
   .map(([key, bytes]) => ({ key, label: SERVICES[key] ?? key, bytes })).sort((a, b) => b.bytes - a.bytes)

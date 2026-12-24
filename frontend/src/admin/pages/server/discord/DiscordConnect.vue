@@ -107,5 +107,6 @@ function choose(event: Event) {
 </template>
 
 <style scoped>
+a.btn { text-decoration: none; color: inherit; }
 .progress { max-height: 14rem; overflow: auto; }
 </style>

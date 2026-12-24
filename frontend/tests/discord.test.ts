@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { joinRole, LINES, ROLE_GROUPS, splitRole } from '@/admin/discord'
-import { gigabytes, memoryAdvice, memoryRows } from '@/admin/server'
+import { gigabytes, memoryAdvice, memoryRows, size } from '@/admin/server'
 import type { ServerFacts } from '@/admin/types'
 import defaults from '../../backend/app/src/main/resources/discord-defaults.json'
 
@@ -25,6 +25,8 @@ describe('Auslastung', () => {
     expect(memoryRows(facts).map((r) => r.label)).toEqual(['Spiel', 'Webserver'])
     expect(memoryRows({} as ServerFacts)).toEqual([])
     expect(gigabytes(1.55 * 2 ** 30)).toBe('1,6')
+    expect(size(5 * 2 ** 20)).toBe('5 MB')
+    expect(size(2 ** 31)).toBe('2 GB')
   })
   it('empfiehlt eine Aufteilung, die auf den Server passt', () => {
     for (const ram of [4, 8, 16, 64]) {

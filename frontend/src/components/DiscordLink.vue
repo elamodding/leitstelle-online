@@ -75,6 +75,7 @@ async function unlink() {
 <style scoped>
 .discord { display: grid; gap: 8px; border-top: 1px solid var(--line, #333); margin: 0 16px; padding: 14px 0 16px; }
 .discord h3, .discord p { margin: 0; }
+a.btn { text-decoration: none; color: inherit; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .code { display: block; margin-top: 6px; font: 700 1.5rem ui-monospace, monospace; letter-spacing: 0.15em; user-select: all; }
 </style>

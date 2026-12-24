@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
 import TimeChart from '../../charts/TimeChart.vue'
-import { gigabytes, heapGb, memoryAdvice, memoryRows } from '../../server'
+import { gigabytes, heapGb, memoryAdvice, memoryRows, size } from '../../server'
 import { useAdmin } from '../../store'
 import type { ServerFacts, ServerUsage, UsageSample } from '../../types'
 
@@ -42,7 +42,7 @@ async function clean() {
   if (!now || !usage.value) return
   const freed = usage.value.now.heap - now.heap
   usage.value.now = now
-  admin.notify(freed > 0 ? `${gigabytes(freed)} GB freigegeben` : 'Es gab nichts freizugeben')
+  admin.notify(freed > 0 ? `${size(freed)} freigegeben` : 'Es gab nichts freizugeben')
 }
 
 const now = computed(() => usage.value?.now)
@@ -81,7 +81,7 @@ const fitting = computed(() => props.facts !== undefined && advice.value !== und
       <section v-if="facts" class="box">
         <h2>Arbeitsspeicher je Dienst</h2>
         <dl v-if="services.length" class="facts">
-          <template v-for="s in services" :key="s.key"><dt>{{ s.label }}</dt><dd>{{ gigabytes(s.bytes) }} GB</dd></template>
+          <template v-for="s in services" :key="s.key"><dt>{{ s.label }}</dt><dd>{{ size(s.bytes) }}</dd></template>
         </dl>
         <p v-else class="muted">Die Werte je Dienst erscheinen nach dem nächsten Update.</p>
         <p class="muted">Darin steckt auch der Zwischenspeicher für Dateien, den das System bei Bedarf hergibt.</p>
@@ -94,27 +94,28 @@ const fitting = computed(() => props.facts !== undefined && advice.value !== und
       </section>
       <section class="box">
         <h2>Datenbank</h2>
-        <p>Insgesamt {{ gigabytes(now.database) }} GB. Die größten Tabellen:</p>
+        <p>Insgesamt {{ size(now.database) }}. Die größten Tabellen:</p>
         <dl class="facts">
-          <template v-for="t in usage.tables" :key="t.name"><dt>{{ t.name }}</dt><dd>{{ formatNumber(Math.round(t.size / 2 ** 20)) }} MB</dd></template>
+          <template v-for="t in usage.tables" :key="t.name"><dt>{{ t.name }}</dt><dd>{{ size(t.size) }}</dd></template>
         </dl>
       </section>
     </div>
-    <div class="tabbar" role="group" aria-label="Zeitraum">
+    <div class="tabbar periods" role="group" aria-label="Zeitraum">
       <button v-for="p in PERIODS" :key="p.days" type="button" :aria-pressed="days === p.days" @click="days = p.days">{{ p.label }}</button>
     </div>
     <p v-if="usage.samples.length < 2" class="muted">Der Verlauf füllt sich alle fünf Minuten.</p>
     <div v-else class="charts">
-      <TimeChart title="Prozessor" unit="%" kind="line" zero :data="cpu" />
-      <TimeChart title="Arbeitsspeicher" unit="GB" kind="line" zero :data="memory" />
-      <TimeChart title="Speicher des Spiels" unit="GB" kind="line" zero :data="heap" />
-      <TimeChart title="Festplatte" unit="GB" kind="line" zero :data="disk" />
-      <TimeChart title="Datenbank" unit="GB" kind="line" zero :data="database" />
+      <TimeChart title="Prozessor (%)" unit="%" kind="line" zero :data="cpu" />
+      <TimeChart title="Arbeitsspeicher (GB)" unit="GB" kind="line" zero :data="memory" />
+      <TimeChart title="Speicher des Spiels (GB)" unit="GB" kind="line" zero :data="heap" />
+      <TimeChart title="Festplatte (GB)" unit="GB" kind="line" zero :data="disk" />
+      <TimeChart title="Datenbank (GB)" unit="GB" kind="line" zero :data="database" />
     </div>
   </div>
 </template>
 
 <style scoped>
+.periods { margin: 14px 0; }
 .meter { margin-bottom: 0.75rem; }
 .meter-head { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 meter { width: 100%; height: 0.75rem; }

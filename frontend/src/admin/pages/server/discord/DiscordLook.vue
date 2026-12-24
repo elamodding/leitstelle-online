@@ -45,7 +45,7 @@ const FILTERS = { OFF: 'Aus', NO_ROLE: 'Bilder von Mitgliedern ohne Rolle prüfe
 </template>
 
 <style scoped>
-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset { display: grid; gap: 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset:disabled { opacity: 0.6; }
 .color { width: 4rem; padding: 2px; }
 </style>
