@@ -1,12 +1,12 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, Article, Building, DutyHours, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, Article, Building, DutyHours, GalleryEntry, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
   Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
-  DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, Icon, IpBlock, Login, LoginKind,
+  DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerLevel, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
-  Team, TextList, TicketOptions,
+  Team, TextList, TicketOptions, UploadedImage,
 } from './types'
 
 const ROOT = '/api/v1/admin'
@@ -138,6 +138,16 @@ export const adminApi = {
   resolveProfile: (userId: number, body: MeasureRequest) => post(`/moderation/profiles/${userId}/resolve`, body),
   measure: (userId: number, body: MeasureRequest) => post(`/moderation/players/${userId}`, body),
   deleteWarning: (userId: number, id: number) => remove(`/moderation/players/${userId}/warnings/${id}`),
+  graphics: () => get<GraphicsWork>('/moderation/graphics'),
+  publishedPacks: (q: string, page: number) => get<GalleryEntry[]>(`/moderation/graphics/packs${query({ q, page })}`),
+  approvePack: (id: number) => post(`/moderation/graphics/packs/${id}/approve`),
+  rejectPack: (id: number, reason: string) => post(`/moderation/graphics/packs/${id}/reject`, { reason }),
+  removePack: (id: number, reason: string) => post(`/moderation/graphics/packs/${id}/remove`, { reason }),
+  playerImages: (q: string, user: number, page: number) => get<UploadedImage[]>(`/moderation/graphics/images${query({ q, user, page })}`),
+  deletePlayerImage: (id: string, reason: string) => post(`/moderation/graphics/images/${id}/delete`, { reason }),
+  blockDesigner: (id: number, blocked: boolean, reason: string) => put(`/moderation/graphics/players/${id}/block`, { blocked, reason }),
+  closeGraphicsReport: ({ userId, packId }: { userId?: number | null; packId?: number | null }) =>
+    remove(`/moderation/graphics/reports${query({ user: userId ?? undefined, pack: packId ?? undefined })}`),
   words: () => get<string[]>('/moderation/words'),
   saveWords: (words: string[]) => put<string[]>('/moderation/words', { words }),
 

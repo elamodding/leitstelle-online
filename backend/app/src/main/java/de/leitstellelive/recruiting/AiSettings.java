@@ -79,8 +79,13 @@ public class AiSettings {
 
     /** Stellt dem eingerichteten Modell eine längere Aufgabe und verlangt ein JSON-Objekt als Antwort. */
     public JsonNode ask(String instructions, String text) throws IOException, InterruptedException {
+        return ask(instructions, text, 8000, Duration.ofSeconds(50));
+    }
+
+    /** @param maxTokens Grenze der Antwort, manche Modelle zählen ihre Überlegungen mit */
+    public JsonNode ask(String instructions, String text, int maxTokens, Duration timeout) throws IOException, InterruptedException {
         Config now = current();
-        return new AiClient(now.key, now.url).ask(now.model, instructions, text, 8000, Duration.ofSeconds(50));
+        return new AiClient(now.key, now.url).ask(now.model, instructions, text, maxTokens, timeout);
     }
 
     public void save(String key, String model, String url) {

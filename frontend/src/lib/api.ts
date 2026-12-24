@@ -6,6 +6,12 @@ import type {
   Article,
   Building,
   CallQuestion,
+  Designs,
+  GalleryEntry,
+  GraphicsOverview,
+  ImageKind,
+  PackContent,
+  StationDesign,
   CampaignOutcome,
   Coverage,
   Demolition,
@@ -250,6 +256,28 @@ export const api = {
   answerRadio: (messageId: number) => request<void>('POST', `/api/v1/radio/${messageId}/answer`),
   askCaller: (missionId: number, question: CallQuestion) =>
     request<void>('POST', `/api/v1/missions/${missionId}/call/questions`, { question }),
+  /** Eigene Worte an den Anrufer. */
+  tellCaller: (missionId: number, text: string) => request<void>('POST', `/api/v1/missions/${missionId}/call/talk`, { text }),
+  graphics: () => request<GraphicsOverview>('GET', '/api/v1/graphics'),
+  designs: () => request<Designs>('GET', '/api/v1/graphics/designs'),
+  uploadGraphic: (kind: ImageKind, name: string, file: File) =>
+    upload<{ id: string; overview: GraphicsOverview }>(`/api/v1/graphics/images?${new URLSearchParams({ kind, name })}`, file),
+  deleteGraphic: (id: string) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/images/${id}`),
+  createPack: (name: string) => request<{ id: number; overview: GraphicsOverview }>('POST', '/api/v1/graphics/packs', { name }),
+  savePack: (id: number, pack: { name: string; description: string; content: PackContent }) =>
+    request<GraphicsOverview>('PUT', `/api/v1/graphics/packs/${id}`, pack),
+  deletePack: (id: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/packs/${id}`),
+  submitPack: (id: number) => request<GraphicsOverview>('POST', `/api/v1/graphics/packs/${id}/submission`, { rights: true }),
+  withdrawPack: (id: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/packs/${id}/submission`),
+  choosePack: (packId: number | null) => request<GraphicsOverview>('PUT', '/api/v1/graphics/choice', { packId }),
+  designStation: ({ buildingId, ...design }: StationDesign) =>
+    request<GraphicsOverview>('PUT', `/api/v1/graphics/stations/${buildingId}`, design),
+  gallery: (q: string, page: number) =>
+    request<GalleryEntry[]>('GET', `/api/v1/graphics/gallery?${new URLSearchParams({ q, page: String(page) })}`),
+  adoptPack: (id: number) => request<GraphicsOverview>('POST', `/api/v1/graphics/gallery/${id}/adoption`),
+  dropPack: (id: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/gallery/${id}/adoption`),
+  reportGraphics: (target: { userId: number } | { packId: number }, reason: string) =>
+    request<void>('POST', '/api/v1/graphics/reports', { ...target, reason }),
   classifyCall: (missionId: number, template: string) =>
     request<void>('POST', `/api/v1/missions/${missionId}/call/classification`, { template }),
   statistics: (days: 1 | 7 | 30) => request<Statistics>('GET', `/api/v1/statistics?days=${days}`),

@@ -41,6 +41,9 @@ export const PROTOCOL_FIELDS: { key: ProtocolField; label: string }[] = [
 ]
 export const FIELD_LENGTH = 300
 
+/** In diese Felder gehört eine Antwort. Ohne erkennbares Thema ist es eine Bemerkung. */
+export const fieldsOf = (topics: CallQuestion[]): ProtocolField[] => (topics.length ? [...new Set(topics.map(fieldOf))] : ['NOTES'])
+
 /** Ergänzt ein Feld um eine Antwort. Steht sie schon darin, bleibt es unverändert. */
 export function noteDown(protocol: Protocol, field: ProtocolField, text: string): Protocol {
   const before = protocol[field]?.trim() ?? ''

@@ -42,6 +42,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
+| `graphics` | Bilder und Grafikpacks der Spieler (`GraphicsService`, `ImageStore`), Galerie und Freigabe (`GalleryService`) |
 | `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
 | `news` | Ankündigungen und Neuigkeiten |
 | `support` | Tickets |
@@ -186,6 +187,12 @@ Vor dem Abheben (`call_state` `RINGING`, `answered: false`) gibt der Server nur 
 das. Die Rückrufnummern stammen aus dem Bereich, den die Bundesnetzagentur für Film und Fernsehen freihält. Das
 Protokoll hat keinen Einfluss auf den Einsatz. Bei freigegebenen Einsätzen liest es der Verbund, deshalb läuft es durch
 den Wortfilter.
+
+Eigene Worte des Spielers (`call/talk`) beantwortet `CallerVoice`. Die KI bekommt das Meldebild, das bisherige Gespräch und den neuen Satz
+und liefert Antwort und angesprochene Themen. Die Anfrage läuft außerhalb der Transaktion, gespeichert wird nur, wenn das Gespräch dann noch
+läuft. Als Ort zählt eine Antwort erst, wenn die Adresse wirklich darin steht, sonst hängt der Server sie an. Bei Fehler, leerem Kontingent
+oder unbrauchbarer Antwort sucht `CallerVoice` das Thema per Stichwort und nimmt die feste Antwort; nach einem Fehler pausiert die KI eine
+Minute.
 
 ## Lagemeldungen
 
@@ -556,6 +563,16 @@ ein hochgeladenes. `content/IconService` nimmt nur PNG und JPEG an (kein SVG, da
 prüft die Bildgröße vor dem Entpacken und speichert das Bild neu berechnet als PNG in der Tabelle `icons`. So
 ist es Teil jedes Datenbank-Backups. Verwendete Symbole lassen sich nicht löschen.
 
+## Grafikpacks
+
+Bilder der Spieler liegen neu berechnet in `graphic_images`, ein Pack als JSON in `graphic_packs`. `PackContent` prüft und begrenzt jeden Wert,
+denn Farbe, Muster und Bildnummer landen im Browser in einer Stilangabe. Die Galerie zeigt eine Kopie der freigegebenen Fassung. Änderungen
+am eigenen Pack wirken dort erst nach neuer Freigabe.
+
+Der Snapshot enthält keine Gestaltung. Der Client lädt `graphics/designs` getrennt und nach jedem `graphics.changed`. `looksOf` in
+`frontend/src/lib/graphics.ts` löst auf, welches Bild gilt. Zuschneiden und Freistellen (`lib/imaging.ts`) laufen im Browser. Jedes Blitzmuster
+wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine Rechenzeit in JavaScript.
+
 ## Sperren und Gleichzeitigkeit
 
 Reihenfolge der Sperren:
@@ -567,9 +584,10 @@ Reihenfolge der Sperren:
 3. Einsätze, aufsteigend nach ID (`MissionRepository.lock`)
 4. Gebäude (`BuildingService.lock`)
 5. Fahrzeuge
-6. Generator-Auftrag des Spielers (Job `mission.generate`)
-7. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
-8. Verbundszeile mit der Kasse, ganz zuletzt
+6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`)
+7. Generator-Auftrag des Spielers (Job `mission.generate`)
+8. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
+9. Verbundszeile mit der Kasse, ganz zuletzt
 
 Für Schritt 1 dient eine eigene Sperre statt der Verbundszeile, weil die Kasse diese Zeile erst am Ende eines
 Einsatzes braucht. Nicht jeder Weg braucht alle Stufen.

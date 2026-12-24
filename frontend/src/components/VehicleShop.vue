@@ -48,6 +48,7 @@ const max = computed(() => ({
   crew: Math.max(1, ...available.value.map(crewOf)),
   speed: Math.max(0.1, ...available.value.map((t) => (isEquipment(t) ? 0 : t.speedFactor))),
 }))
+const pictureOf = (offer: Offer) => game.looks.vehicle(building.value?.userId ?? 0, props.id, offer.key)?.side
 const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
 const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map((key) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key).join(', ')
 const carriers = (offer: Offer) => (isEquipment(offer) ? nameList(offer.carriers, [...game.vehicleTypes.filter((t) => t.active), ...game.equipmentTypes], 12) : '')
@@ -143,7 +144,7 @@ async function buy(offer: Offer) {
 
     <div class="layout">
       <section v-if="selected" ref="detail" class="detail" aria-label="Datenblatt">
-        <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" /><VehicleDrawing v-else :type="selected" :max-water="max.water" /></div>
+        <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" /><VehicleDrawing v-else :type="selected" :max-water="max.water" :picture="pictureOf(selected)" /></div>
         <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
         <dl class="bars">
           <div v-for="bar in bars(selected)" :key="bar.key" :class="bar.key">
@@ -186,7 +187,7 @@ async function buy(offer: Offer) {
       <ul class="cards" :aria-label="categories.length > 1 ? group.name : 'Fahrzeuge'">
         <li v-for="type in group.types" :key="type.key">
           <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits || lock(type).length }" :aria-pressed="type.key === selected?.key" @click="choose(type)">
-            <span class="picture"><EquipmentDrawing v-if="isEquipment(type)" :kind="type.kind" /><VehicleDrawing v-else :type="type" :max-water="max.water" /></span>
+            <span class="picture"><EquipmentDrawing v-if="isEquipment(type)" :kind="type.kind" /><VehicleDrawing v-else :type="type" :max-water="max.water" :picture="pictureOf(type)" /></span>
             <span class="name"><strong>{{ type.shortName }}</strong><small v-if="count(type)">{{ count(type) }} vorhanden</small></span>
             <span class="mini">
               <span v-for="bar in bars(type).filter((b) => b.key !== 'speed')" :key="bar.key" :class="bar.key" :title="bar.label">

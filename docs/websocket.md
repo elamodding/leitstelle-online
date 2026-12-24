@@ -22,7 +22,7 @@ Stand: Version 0.9.3.
 | Ziel | Inhalt |
 |---|---|
 | `/user/queue/state` | eigene Änderungen und die des Verbunds |
-| `/topic/global` | Meldungen an alle (`maintenance`, `catalog.changed`, `world.changed`) |
+| `/topic/global` | Meldungen an alle (`maintenance`, `catalog.changed`, `world.changed`, `graphics.changed`) |
 | `/topic/admin` | [Lage für den Live-Leitstand](#topicadmin), nur Team |
 
 ## Umschlag
@@ -57,6 +57,7 @@ dann aktuellen Datensatz.
 | `alliance.buildingRemoved` | persönlich | `{ "id": 12 }` |
 | `alliance.updated` | persönlich | eigener Verbund (wie `GET /api/v1/alliance`, je Mitglied mit seinen Rechten) |
 | `alliance.treasury` | persönlich | `{ "version": 9, "treasury": 12240 }` |
+| `graphics.changed` | persönlich, global | `{ "everyone": false }`; Gestaltung im eigenen Verbund geändert, `GET /api/v1/graphics/designs` neu laden. An alle mit `true`, wenn sich ein Pack der Galerie geändert hat oder verschwunden ist |
 | `alliance.membership` | persönlich | `{}`; man ist beigetreten oder gehört keinem Verbund mehr an, Snapshot neu laden |
 | `alliance.requests` | persönlich | eigene Bewerbungen und Einladungen |
 | `alliance.radio` | persönlich | Funkmeldung eines anderen Mitglieds, nur bei eingeschaltetem Verbundsfunk |

@@ -79,7 +79,8 @@ public class ModerationService {
                 .param("below", below(viewer)).query(Long.class).single();
     }
 
-    private static List<String> below(Role viewer) {
+    /** Rollen, über die jemand mit dieser Rolle entscheiden darf. */
+    static List<String> below(Role viewer) {
         return Arrays.stream(Role.values()).filter(r -> viewer == Role.OWNER || r.ordinal() < viewer.ordinal())
                 .map(Role::name).toList();
     }

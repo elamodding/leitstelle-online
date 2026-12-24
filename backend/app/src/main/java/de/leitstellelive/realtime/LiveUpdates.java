@@ -19,6 +19,7 @@ import de.leitstellelive.core.GameEvents.ChatMessageChanged;
 import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
+import de.leitstellelive.core.GameEvents.DesignChanged;
 import de.leitstellelive.core.GameEvents.EventProgressChanged;
 import de.leitstellelive.core.GameEvents.InboxChanged;
 import de.leitstellelive.core.GameEvents.MaintenanceChanged;
@@ -311,6 +312,18 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(InboxChanged e) {
         send(e.userId(), "inbox.updated", Map.of("unread", inbox.unread(e.userId())));
+    }
+
+    /** Die Clients laden die Gestaltung selbst neu, sie kann groß sein. Nach einer Meldung an alle warten sie verschieden lange. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(DesignChanged e) {
+        if (e.userId() == null) {
+            sendGlobal("graphics.changed", Map.of("everyone", true));
+            return;
+        }
+        Set<Long> viewers = new HashSet<>(memberships.of(e.userId()).map(m -> memberships.memberIds(m.allianceId())).orElse(List.of()));
+        viewers.add(e.userId());
+        sendAll(viewers, "graphics.changed", Map.of("everyone", false));
     }
 
     /** Der Inhalt hängt vom Spieler ab, jeder Client lädt ihn deshalb selbst. */

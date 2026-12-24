@@ -213,3 +213,20 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; flex: none; }
 }
 .coverage-tile { image-rendering: pixelated; }
+
+/* Bilder aus Grafikpacks. Alle Maße der Leuchten hängen an der Breite des Bildes. */
+.pack-picture { position: relative; container-type: inline-size; }
+.pack-picture img { display: block; width: 100%; height: 100%; }
+.pack-picture .light { position: absolute; display: none; aspect-ratio: 1; translate: -50% -50%; min-width: 3px; border-radius: 50%; background: radial-gradient(#fff 10%, currentColor 70%); box-shadow: 0 0 max(6px, var(--size) * 90cqw) max(2.5px, var(--size) * 35cqw) currentColor; pointer-events: none; }
+.pack-picture .light-bar { aspect-ratio: 3.2; border-radius: 25%; }
+.pack-picture .light-flash { aspect-ratio: 1.8; border-radius: 20%; }
+.pack-picture.lit .light, .marker-vehicle.emergency .light { display: block; }
+.marker-vehicle > .pack > .pack-picture { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.marker-vehicle > .pack > .mirrored { transform: scaleX(-1); }
+.leaflet-container .leaflet-marker-pane .pack-picture img { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .pack-picture .light { animation: none !important; opacity: 0.75; } }
+/* Ein eigenes Symbol ersetzt das ganze Kartenzeichen. */
+.marker-custom, .marker-member.marker-custom { width: 36px; height: 36px; border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%)); }
+.marker-member.marker-custom { width: 28px; height: 28px; opacity: 1; }
+.leaflet-container .leaflet-marker-pane .marker-custom img { width: 100%; height: 100%; object-fit: contain; }
+.leaflet-container .station-banner { display: block; width: 220px; max-height: 88px; object-fit: cover; border-radius: 4px; }

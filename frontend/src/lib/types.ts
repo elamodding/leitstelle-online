@@ -27,6 +27,8 @@ export interface PlayerSettings {
   tutorial: boolean
   /** Die Fragen zur Spielweise stehen noch aus. */
   setup: boolean
+  /** Symbole, Banner und Fahrzeugbilder der anderen Verbundsmitglieder zeigen. */
+  foreignDesigns: boolean
 }
 
 /** Gelände, das ein Gebäude in der Nähe braucht. */
@@ -475,8 +477,8 @@ export interface EmergencyCall {
   /** Vorher klingelt es nur, `opening` und `options` sind dann leer. */
   answered: boolean
   opening: string
-  /** Bisher gestellte Fragen. */
-  answers: { question: CallQuestion; text: string }[]
+  /** Bisheriges Gespräch. `said` sind eigene Worte, sonst war es eine der vorgegebenen Fragen. */
+  answers: { topics: CallQuestion[]; said?: string | null; text: string }[]
   /** Stichworte zur Auswahl, nach der Einstufung leer. */
   options: { key: string; keyword: string; org: Org }[]
 }
@@ -689,7 +691,114 @@ export interface InboxMessage {
   read: boolean
 }
 
+export type LightShape = 'ROUND' | 'BAR' | 'FLASH'
+
+/** Leuchte auf einem Bild. Ort und Durchmesser im Verhältnis zum Bild, `pattern`: 16 Takte aus 0 und 1. */
+export interface Light {
+  x: number
+  y: number
+  size: number
+  shape: LightShape
+  color: string
+  pattern: string
+}
+
+export interface Picture {
+  image: string
+  /** Höhe im Verhältnis zur Breite, setzt der Server. */
+  ratio: number
+  /** Das Fahrzeug schaut auf dem Bild nach rechts. */
+  right: boolean
+  /** Größe auf der Karte, 1 = wie die mitgelieferten Fahrzeuge. */
+  size: number
+  /** Dauer eines Durchgangs durch das Blitzmuster in Millisekunden. */
+  cycle: number
+  lights: Light[]
+}
+
+/** `side`: von der Seite, `top`: von oben mit der Front nach oben, dreht sich auf der Karte mit. */
+export interface VehicleLook {
+  side?: Picture
+  top?: Picture
+}
+
+/** Inhalt eines Grafikpacks, jeweils je Schlüssel des Fahrzeug- oder Gebäudetyps. */
+export interface PackContent {
+  vehicles: Record<string, VehicleLook>
+  icons: Record<string, string>
+  banners: Record<string, string>
+}
+
+export type ImageKind = 'VEHICLE' | 'ICON' | 'BANNER'
+
+export interface GraphicImage {
+  id: string
+  kind: ImageKind
+  name: string
+  width: number
+  height: number
+  bytes: number
+  used: boolean
+}
+
+export interface OwnPack {
+  id: number
+  name: string
+  description: string
+  content: PackContent
+  updatedAt: string
+  submission?: 'PENDING' | 'REJECTED' | null
+  /** Begründung einer Ablehnung. */
+  reason?: string | null
+  published: boolean
+  /** So viele Spieler haben es übernommen. */
+  users: number
+}
+
+/** Gestaltung einer Wache, leere Felder heißen „wie im Konto“. */
+export interface StationDesign {
+  buildingId: number
+  packId?: number | null
+  icon?: string | null
+  banner?: string | null
+}
+
+export interface GraphicsOverview {
+  packs: OwnPack[]
+  adopted: { id: number; name: string; author: string; content: PackContent }[]
+  images: GraphicImage[]
+  /** Pack für das ganze Konto. */
+  packId?: number | null
+  stations: StationDesign[]
+  /** Das Team hat das Gestalten gesperrt. */
+  blocked: boolean
+}
+
+export interface GalleryEntry {
+  id: number
+  name: string
+  description: string
+  authorId: number
+  author: string
+  content: PackContent
+  users: number
+  adopted: boolean
+  /** Ersetzt eine schon freigegebene Fassung. */
+  update: boolean
+  updatedAt: string
+}
+
+/** Eigene Gestaltung und die der Verbundsmitglieder. */
+export interface Designs {
+  players: { userId: number; packId?: number | null; stations: StationDesign[] }[]
+  packs: { id: number; content: PackContent }[]
+}
+
 export interface Limits {
+  graphicPacks: number
+  graphicImages: number
+  graphicMegabytes: number
+  graphicLights: number
   maxBase: number
   maxPerBuilding: number
   /** Gehalt je Person und Stunde bei Wachen, die hauptamtlich besetzt sind, obwohl sie es nicht müssten. */
@@ -762,7 +871,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'aiRating'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating'
 
 /** Werbung des Verbunds auf dem Discord-Server. */
 export interface AllianceAd {
@@ -908,6 +1017,7 @@ export interface PublicConfig {
 }
 
 export type LiveEvent =
+  | { type: 'graphics.changed'; at: string; data: { everyone: boolean } }
   | { type: 'construction.finished'; at: string; data: { buildingId: number; building: string; work?: string } }
   | { type: 'campaign.finished'; at: string; data: { buildingId: number; building: string; joined: number; noSpace: boolean } }
   | { type: 'mission.created' | 'mission.updated' | 'mission.shared'; at: string; data: Mission }

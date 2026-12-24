@@ -77,6 +77,7 @@ public class TextController {
             new Definition("texts.call.injured", "Notruf: Zahl der Verletzten", "{anzahl}", 200, false),
             new Definition("texts.call.nobody", "Notruf: keine Verletzten", null, 200, false),
             new Definition("texts.call.callback", "Notruf: Name und Rückrufnummer", "{nummer}", 200, false),
+            new Definition("texts.call.misheard", "Notruf: Anrufer versteht die Frage nicht", null, 200, false),
             new Definition("texts.call.unknown", "Notruf: Verletzungen unbekannt", null, 200, false),
             new Definition("texts.radio.handedOver", "Funk: Übergabe beendet", null, 150, false),
             new Definition("texts.firstNames", "Vornamen für Personal und Patienten", null, 30, false),

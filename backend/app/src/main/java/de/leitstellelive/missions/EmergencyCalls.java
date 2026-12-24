@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import org.springframework.transaction.support.TransactionTemplate;
 import de.leitstellelive.moderation.TextFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.CallScript;
@@ -53,6 +54,16 @@ public class EmergencyCalls {
     }
 
     /**
+     * Ein Wortwechsel.
+     *
+     * @param topics worüber der Anrufer dabei Auskunft gibt, kann leer sein
+     * @param said   eigene Worte des Spielers, {@code null} bei einer vorgegebenen Frage
+     * @param reply  Antwort des Anrufers, {@code null} bei einer vorgegebenen Frage
+     */
+    record Turn(List<Question> topics, String said, String reply) {
+    }
+
+    /**
      * Beim Anlegen des Einsatzes festgeschrieben, Änderungen an den Vorlagen wirken nicht mehr.
      *
      * @param truth      Schlüssel der richtigen Vorlage
@@ -61,30 +72,40 @@ public class EmergencyCalls {
      * @param escalation beginnt erst mit der Einstufung zu laufen
      * @param answered   der Spieler hat abgehoben, vorher klingelt es nur
      * @param protocol   Notizen des Spielers
+     * @param talk       das Gespräch in seiner Reihenfolge
      */
     record Call(String truth, String opening, Map<Question, String> answers, List<Question> asked,
                 List<Option> options, Option chosen, Escalation escalation, Boolean answered,
-                Map<Field, String> protocol) {
-        /** Notrufe aus früheren Versionen kennen weder Klingeln noch Protokoll. */
+                Map<Field, String> protocol, List<Turn> talk) {
+        /** Notrufe aus früheren Versionen kennen weder Klingeln noch Protokoll noch eigene Fragen. */
         Call {
             answered = answered == null || answered;
             protocol = protocol == null ? Map.of() : protocol;
+            talk = talk == null ? asked.stream().map(q -> new Turn(List.of(q), null, null)).toList() : talk;
+        }
+
+        String reply(Turn turn) {
+            return turn.reply() != null ? turn.reply() : answers.getOrDefault(turn.topics().get(0), "Das weiß ich nicht.");
         }
 
         Call pickedUp() {
-            return new Call(truth, opening, answers, asked, options, chosen, escalation, true, protocol);
+            return new Call(truth, opening, answers, asked, options, chosen, escalation, true, protocol, talk);
         }
 
-        Call with(List<Question> nowAsked) {
-            return new Call(truth, opening, answers, nowAsked, options, chosen, escalation, answered, protocol);
+        Call with(Turn turn) {
+            List<Question> nowAsked = new ArrayList<>(asked);
+            turn.topics().stream().filter(q -> !asked.contains(q)).forEach(nowAsked::add);
+            List<Turn> nowTalk = new ArrayList<>(talk);
+            nowTalk.add(turn);
+            return new Call(truth, opening, answers, nowAsked, options, chosen, escalation, answered, protocol, nowTalk);
         }
 
         Call with(Option nowChosen) {
-            return new Call(truth, opening, answers, asked, options, nowChosen, escalation, answered, protocol);
+            return new Call(truth, opening, answers, asked, options, nowChosen, escalation, answered, protocol, talk);
         }
 
         Call with(Map<Field, String> nowProtocol) {
-            return new Call(truth, opening, answers, asked, options, chosen, escalation, answered, nowProtocol);
+            return new Call(truth, opening, answers, asked, options, chosen, escalation, answered, nowProtocol, talk);
         }
     }
 
@@ -100,11 +121,14 @@ public class EmergencyCalls {
     private final Json json;
     private final PatientDetails details;
     private final TextFilter filter;
+    private final CallerVoice voice;
+    private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
 
     EmergencyCalls(MissionRepository missions, PersonRepository persons, VehicleRepository vehicles,
                    RadioService radio, GameSettings settings, JobService jobs, Json json,
-                   PatientDetails details, TextFilter filter, ApplicationEventPublisher events) {
+                   PatientDetails details, TextFilter filter, CallerVoice voice, TransactionTemplate tx,
+                   ApplicationEventPublisher events) {
         this.missions = missions;
         this.persons = persons;
         this.vehicles = vehicles;
@@ -114,6 +138,8 @@ public class EmergencyCalls {
         this.json = json;
         this.details = details;
         this.filter = filter;
+        this.voice = voice;
+        this.tx = tx;
         this.events = events;
     }
 
@@ -165,7 +191,7 @@ public class EmergencyCalls {
         missions.setCall(missionId, CallState.RINGING, new Call(template.key(), script.opening(), answers, List.of(),
                 options.stream().map(t -> new Option(t.key(), t.keyword(), t.org(),
                         json.read(t.requirementsJson(), JsonNode.class), reward.applyAsLong(t.credits()),
-                        t.durationSeconds())).toList(), null, escalation, false, Map.of()), null);
+                        t.durationSeconds())).toList(), null, escalation, false, Map.of(), List.of()), null);
     }
 
     /** Aus dem Block, den die Bundesnetzagentur für erfundene Rufnummern freihält. */
@@ -209,17 +235,37 @@ public class EmergencyCalls {
         events.publishEvent(new MissionUpdated(userId, missionId));
     }
 
-    /** Stellt dem Anrufer eine Frage. Wiederholtes Fragen ändert nichts. */
+    /** Stellt dem Anrufer eine Frage. Wiederholtes Fragen ändert nichts, nur ein freies Gespräch zählt dabei nicht. */
     @Transactional
     public void ask(long userId, long missionId, Question question) {
         Mission mission = requireConnected(userId, missionId);
         Call call = mission.call();
-        if (call.asked().contains(question)) {
+        if (call.talk().stream().anyMatch(t -> t.said() == null && t.topics().contains(question))) {
             return;
         }
-        List<Question> asked = new ArrayList<>(call.asked());
-        asked.add(question);
-        save(userId, missionId, CallState.RINGING, call.with(asked));
+        save(userId, missionId, CallState.RINGING, call.with(new Turn(List.of(question), null, null)));
+    }
+
+    /**
+     * Sagt dem Anrufer etwas in eigenen Worten. Die Antwort kann von der KI kommen und einige Sekunden dauern, deshalb bleibt
+     * so lange keine Transaktion offen.
+     */
+    public void say(long userId, long missionId, String text) {
+        if (!settings.getBoolean("feature.callTalk")) {
+            throw ApiException.conflict("Eigene Fragen an den Anrufer sind gerade abgeschaltet.");
+        }
+        Mission mission = tx.execute(status -> requireTalking(userId, missionId));
+        Turn turn = voice.reply(mission.call(), mission.address(), text);
+        tx.executeWithoutResult(status ->
+                save(userId, missionId, CallState.RINGING, requireTalking(userId, missionId).call().with(turn)));
+    }
+
+    private Mission requireTalking(long userId, long missionId) {
+        Mission mission = requireConnected(userId, missionId);
+        if (mission.call().talk().stream().filter(t -> t.said() != null).count() >= settings.getLong("calls.maxTurns")) {
+            throw ApiException.conflict("Der Anrufer hat alles gesagt, was er weiß. Lege jetzt das Stichwort fest.");
+        }
+        return mission;
     }
 
     /** Legt das Stichwort fest. Danach lassen sich Fahrzeuge alarmieren. */
@@ -298,8 +344,7 @@ public class EmergencyCalls {
     static MissionView.CallView view(Mission mission) {
         Call call = mission.call();
         return new MissionView.CallView(mission.callState(), call.answered(), opening(call),
-                call.asked().stream().map(q -> new MissionView.Answer(q, call.answers().getOrDefault(q, "Das weiß ich nicht.")))
-                        .toList(),
+                call.talk().stream().map(t -> new MissionView.Answer(t.topics(), t.said(), call.reply(t))).toList(),
                 mission.callState() == CallState.RINGING && call.answered() ? call.options().stream()
                         .map(o -> new MissionView.Choice(o.key(), o.keyword(), o.org())).toList() : List.of());
     }

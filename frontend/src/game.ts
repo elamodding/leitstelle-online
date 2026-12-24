@@ -4,6 +4,7 @@ import { api, ApiError, viewedPlayer } from './lib/api'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
+import { looksOf } from './lib/graphics'
 import { poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
 import type {
@@ -13,6 +14,7 @@ import type {
   BuildingExtension, BuildingLevels,
   BuildingType,
   ChatMessage,
+  Designs,
   EquipmentType,
   Feature,
   LiveEvent,
@@ -65,6 +67,9 @@ type Dialog =
   | { kind: 'events' }
   | { kind: 'settings' }
   | { kind: 'statistics' }
+  | { kind: 'graphics' }
+  /** Gestaltung eines Verbundsmitglieds melden. */
+  | { kind: 'graphicsReport'; id: number; name: string }
   | { kind: 'report'; id: number; name: string }
   | { kind: 'alliance'; tab?: AllianceTab }
   | { kind: 'transport'; id: number; missionId?: number }
@@ -94,9 +99,9 @@ export const useGame = defineStore('game', () => {
       fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
       minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
       pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-      majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
+      majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, aiRating: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
   const limits = computed(() => world.value.limits)
@@ -122,6 +127,13 @@ export const useGame = defineStore('game', () => {
   const comrades = shallowRef(new Map<number, Vehicle>())
   /** Gebäude der anderen Mitglieder für die Karte. */
   const memberBuildings = shallowRef(new Map<number, MemberBuilding>())
+  const designs = shallowRef<Designs>({ players: [], packs: [] })
+  let designTimer: ReturnType<typeof setTimeout> | undefined
+  // Eigene Werte, damit nicht jede Buchung alle Kartenzeichen erneuert.
+  const ownId = computed(() => me.value?.id)
+  const foreignDesigns = computed(() => me.value?.settings.foreignDesigns ?? true)
+  /** Aussehen von Fahrzeugen und Wachen nach den Grafikpacks ihrer Besitzer. */
+  const looks = computed(() => looksOf(designs.value, ownId.value, foreignDesigns.value))
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
@@ -351,6 +363,7 @@ export const useGame = defineStore('game', () => {
     comrades.value = new Map(s.allianceVehicles.map((v) => [v.id, v]))
     memberBuildings.value = new Map(s.allianceBuildings.map((b) => [b.id, b]))
     mapId++
+    void loadDesigns()
     if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.alliance)) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
   }
@@ -365,8 +378,10 @@ export const useGame = defineStore('game', () => {
       const result = await api.world()
       if (id === worldId) {
         const switched = result.features.allianceMap !== world.value.features.allianceMap
+        const redesigned = result.features.graphicPacks !== world.value.features.graphicPacks
         world.value = result
         if (switched) void loadAllianceMap()
+        if (redesigned) void loadDesigns()
       }
     } catch (e) {
       handleSessionError(e)
@@ -392,6 +407,15 @@ export const useGame = defineStore('game', () => {
       const known = comrades.value.get(v.id) ?? before.get(v.id)
       return [v.id, known && known.version > v.version ? known : v]
     }))
+  }
+
+  let designId = 0
+  /** Grafikpacks und die Gestaltung der Wachen, eigene und die der anderen Mitglieder. */
+  async function loadDesigns() {
+    if (viewedPlayer) return
+    const id = ++designId
+    const loaded = await api.designs().catch((e) => void handleSessionError(e))
+    if (loaded && id === designId && JSON.stringify(loaded) !== JSON.stringify(designs.value)) designs.value = loaded
   }
 
   function markNewsRead() {
@@ -508,6 +532,11 @@ export const useGame = defineStore('game', () => {
         buildings.value.set(event.data.id, event.data)
         triggerRef(buildings)
         break
+      case 'graphics.changed':
+        // Nach einer Meldung an alle fragen nicht alle im selben Augenblick.
+        clearTimeout(designTimer)
+        designTimer = setTimeout(loadDesigns, event.data.everyone ? Math.random() * 5000 : 100)
+        break
       case 'alliance.vehicle':
         // Bei globalen Großlagen kommen hier auch die eigenen an.
         if (event.data.userId !== me.value?.id) putNewer(comrades, event.data)
@@ -525,7 +554,10 @@ export const useGame = defineStore('game', () => {
           const members = (a?: Alliance) => a?.members.map((m) => m.id).sort().join()
           const changed = members(alliance.value) !== members(event.data)
           alliance.value = treasury === undefined ? event.data : { ...event.data, treasury }
-          if (changed) void loadAllianceMap()
+          if (changed) {
+            void loadAllianceMap()
+            void loadDesigns()
+          }
         }
         break
       case 'alliance.treasury':
@@ -610,6 +642,9 @@ export const useGame = defineStore('game', () => {
     pending = null
     lastTransactionId = 0
     clearInterval(resyncTimer)
+    clearTimeout(designTimer)
+    designId++
+    designs.value = { players: [], packs: [] }
     disconnect?.()
     disconnect = undefined
     connected.value = false
@@ -710,7 +745,7 @@ export const useGame = defineStore('game', () => {
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comrades, memberBuildings, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }

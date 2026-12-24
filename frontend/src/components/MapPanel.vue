@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm } from '@/lib/format'
 import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
+import { imageUrl, mirrored, packHitch, packVehicleIcon } from '@/lib/graphics'
 import { buildingIcon, carIcon, containerIcon, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
@@ -51,9 +52,9 @@ const layers = {
   memberBuildings: L.layerGroup(),
   memberVehicles: L.layerGroup(),
 }
-type SiteMarker = L.Marker & { site?: boolean }
-const buildingMarkers = new Map<number, SiteMarker>()
-const memberMarkers = new Map<number, L.Marker & { look?: string }>()
+type LookMarker = L.Marker & { look?: string }
+const buildingMarkers = new Map<number, LookMarker>()
+const memberMarkers = new Map<number, LookMarker>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
 type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; hitch?: number; loading?: Loading }
@@ -185,38 +186,46 @@ function syncBuildings() {
   }
   for (const building of game.buildings.values()) {
     const site = isUnfinished(building)
-    const old = buildingMarkers.get(building.id)
-    if (old?.site === site) continue
-    // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
     const type = game.buildingType.get(building.typeId)
+    const custom = game.looks.icon(building.userId, building.id, type?.key)
+    const look = `${site}|${custom}`
+    const old = buildingMarkers.get(building.id)
+    if (old?.look === look) continue
+    // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
     const org = type?.org ?? 'fire'
     const layer = type?.capacity.beds ? layers.hospitals : layers.buildings
     if (old) for (const l of [layers.hospitals, layers.buildings]) l.removeLayer(old)
-    const marker: SiteMarker = L.marker([building.lat, building.lon], {
-      icon: icon(`<div class="marker-pin marker-building org-${org}${site ? ' marker-site' : ''}">${buildingIcon(type?.icon, org)}</div>`, '', 30),
+    const marker: LookMarker = L.marker([building.lat, building.lon], {
+      icon: icon(pinOf(custom, `org-${org}${site ? ' marker-site' : ''}`, type?.icon, org), '', custom ? 36 : 30),
       title: building.name,
     })
       .bindTooltip(label(site ? `${building.name}, im Bau` : building.name), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
-    marker.site = site
+    marker.look = look
     buildingMarkers.set(building.id, marker)
     layer.addLayer(marker)
   }
 }
+
+/** Zeichen eines Gebäudes, mit eigenem Symbol ohne Kasten darum. */
+const pinOf = (custom: string | undefined, classes: string, symbol: string | undefined, org: Org) =>
+  `<div class="marker-pin marker-building ${classes}${custom ? ' marker-custom' : ''}">${custom ? `<img src="${imageUrl(custom)}" alt="">` : buildingIcon(symbol, org)}</div>`
 
 /** Die Gebäude der anderen Mitglieder sind kleiner und lassen sich nur ansehen. */
 function syncMemberBuildings() {
   removeMissing(memberMarkers, game.memberBuildings, layers.memberBuildings)
   for (const building of game.memberBuildings.values()) {
     const owner = game.memberName(building.userId)
-    const look = [building.name, owner, building.lat, building.lon].join('|')
+    const type = game.buildingType.get(building.typeId)
+    const custom = game.looks.icon(building.userId, building.id, type?.key)
+    const banner = game.looks.banner(building.userId, building.id, type?.key)
+    const look = [building.name, owner, building.lat, building.lon, custom, banner].join('|')
     const old = memberMarkers.get(building.id)
     if (old?.look === look) continue
     if (old) layers.memberBuildings.removeLayer(old)
-    const type = game.buildingType.get(building.typeId)
     const org = type?.org ?? 'fire'
     const marker: L.Marker & { look?: string } = L.marker([building.lat, building.lon], {
-      icon: icon(`<div class="marker-pin marker-building marker-member org-${org}">${buildingIcon(type?.icon, org)}</div>`, '', 22),
+      icon: icon(pinOf(custom, `marker-member org-${org}`, type?.icon, org), '', custom ? 28 : 22),
       title: `${building.name} (${owner})`,
       zIndexOffset: -200,
     })
@@ -225,7 +234,15 @@ function syncMemberBuildings() {
         const box = document.createElement('div')
         const title = document.createElement('strong')
         title.textContent = building.name
+        if (banner) {
+          const image = document.createElement('img')
+          image.className = 'station-banner'
+          image.alt = ''
+          image.src = imageUrl(banner)
+          box.append(image)
+        }
         box.append(title, label(`${type?.name ?? 'Gebäude'} von ${owner}`))
+        if (custom || banner) box.append(reportButton(building.userId, owner))
         return box
       }, { closeButton: false, className: 'vehicle-menu', offset: [0, -6] })
     marker.look = look
@@ -273,6 +290,17 @@ function syncMissions() {
   started = true
 }
 
+function reportButton(id: number, name: string) {
+  const button = document.createElement('button')
+  button.className = 'btn btn-small'
+  button.textContent = 'Gestaltung melden'
+  button.addEventListener('click', () => {
+    map.closePopup()
+    game.dialog = { kind: 'graphicsReport', id, name }
+  })
+  return button
+}
+
 /** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. */
 const isMoving = (v: Vehicle) => [1, 3, 7, 8].includes(v.status) && !!v.route
 
@@ -288,12 +316,13 @@ function syncVehicles() {
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
     const type = game.vehicleType.get(vehicle.typeId)
+    const pack = game.looks.vehicle(vehicle.userId, vehicle.buildingId, type?.key)
     const org = type?.org ?? 'fire'
     const trailer = trailerOf(vehicle, game.equipmentType)
-    // Auf ein hochgeladenes Bild, meist von der Seite, passt der Behälter nicht.
-    const box = uploadedIcon(type?.icon) ? undefined : containerOf(vehicle, game.equipmentType)
+    // Auf ein hochgeladenes Bild passt der gezeichnete Behälter nicht.
+    const box = pack || uploadedIcon(type?.icon) ? undefined : containerOf(vehicle, game.equipmentType)
     const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: icon(vehicleIcon(type?.icon, org, box && containerIcon(box.key)) + (trailer ? trailerIcon(trailer.key, org) : ''), 'marker-vehicle', 26),
+      icon: icon((pack ? packVehicleIcon(pack) : vehicleIcon(type?.icon, org, box && containerIcon(box.key))) + (trailer ? trailerIcon(trailer.key, org) : ''), 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
@@ -307,7 +336,7 @@ function syncVehicles() {
         // Sonst liegt der Rufname doppelt hinter dem Menü.
         marker.closeTooltip()
       })
-    if (trailer) marker.hitch = hitchOf(type?.icon)
+    if (trailer) marker.hitch = (pack && packHitch(pack)) ?? hitchOf(type?.icon)
     if (box) marker.loading = LOADED
     vehicleMarkers.set(vehicle.id, marker)
     layers[vehicleLayer(vehicle.id)].addLayer(marker)
@@ -335,7 +364,8 @@ function vehicleMenu(id: number): HTMLElement {
   }
   menu.append(title, option('Verfolgen', () => startFollowing(id)))
   if (game.vehicles.has(id)) menu.append(option('Fahrzeug-Infos', () => (game.dialog = { kind: 'vehicle', id })))
-  else if (vehicle) title.after(label(`${game.vehicleType.get(vehicle.typeId)?.name ?? ''} von ${game.memberName(vehicle.userId)}`))
+  else if (vehicle && game.looks.vehicle(vehicle.userId, vehicle.buildingId, game.vehicleType.get(vehicle.typeId)?.key)) menu.append(reportButton(vehicle.userId, game.memberName(vehicle.userId)))
+  if (vehicle && !game.vehicles.has(id)) title.after(label(`${game.vehicleType.get(vehicle.typeId)?.name ?? ''} von ${game.memberName(vehicle.userId)}`))
   return menu
 }
 
@@ -498,6 +528,10 @@ function turnMarker(marker: VehicleMarker, bearing: number, passed: number) {
   const turn = ((bearing - (marker.heading ?? bearing) + 540) % 360) - 180
   marker.heading = (marker.heading ?? bearing) + turn * (1 - Math.exp(-passed / 120))
   const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
+  if (body?.dataset.right) {
+    const picture = body.firstElementChild!
+    picture.classList.toggle('mirrored', mirrored(marker.heading, body.dataset.right === '1', picture.classList.contains('mirrored')))
+  }
   if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)${marker.loading?.truck ? ` translateY(${marker.loading.truck.toFixed(2)}px)` : ''}`
 }
 
@@ -590,6 +624,14 @@ function toggleFullscreen() {
 watch(() => [...game.buildings.values()], () => {
   syncBuildings()
   syncResponders()
+})
+/** Fahrzeuge bekommen ihr Zeichen nur beim Ausrücken. Nach einer neuen Gestaltung entstehen alle neu. */
+watch(() => game.looks, () => {
+  syncBuildings()
+  syncMemberBuildings()
+  for (const marker of vehicleMarkers.values()) for (const layer of [layers.vehicles, layers.memberVehicles]) layer.removeLayer(marker)
+  vehicleMarkers.clear()
+  syncVehicles()
 })
 watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
 watch(() => [...game.missions.values()], syncMissions)

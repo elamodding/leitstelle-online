@@ -12,6 +12,7 @@ const scheme = ref(game.me?.settings.callsignScheme ?? '')
 const allianceRadio = ref(game.me?.settings.allianceRadio ?? true)
 const calls = ref(game.me?.settings.calls ?? 'SOME')
 const reports = ref(game.me?.settings.situationReports ?? false)
+const foreignDesigns = ref(game.me?.settings.foreignDesigns ?? true)
 const busy = ref(false)
 
 async function save() {
@@ -22,7 +23,7 @@ async function save() {
   const profile = await game.attempt(async () => {
     // Der Funk braucht danach einen neuen Stand, das übernimmt der Schalter im Spiel.
     if (radioChanged) await game.toggleAllianceRadio()
-    return api.saveSettings({ ...settings, allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, callsignScheme: scheme.value })
+    return api.saveSettings({ ...settings, allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
   })
   busy.value = false
   if (!profile) return
@@ -43,6 +44,7 @@ async function save() {
         <small class="muted">Vorhandene Fahrzeuge behalten ihren Namen. In den Fahrzeugdetails kannst du jeden Namen ändern.</small>
       </label>
       <label class="check"><input v-model="allianceRadio" type="checkbox" /> Funk der Verbundsmitglieder mithören</label>
+      <label v-if="game.has('graphicPacks')" class="check"><input v-model="foreignDesigns" type="checkbox" /> Symbole, Banner und Fahrzeugbilder der Verbundsmitglieder zeigen</label>
       <PlayStyleFields v-model:calls="calls" v-model:reports="reports" />
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>

@@ -5,21 +5,24 @@ import { adminApi } from '../api'
 import MeasureForm from '../components/MeasureForm.vue'
 import { formatUntil, isActive } from '../dates'
 import { useAdmin } from '../store'
-import type { MessageCase, ProfileCase, Subject } from '../types'
+import type { GraphicsWork, MessageCase, ProfileCase, Subject } from '../types'
 import { useUnsaved } from '../unsaved'
+import GraphicsTab from './moderation/GraphicsTab.vue'
 
 const REFRESH_MS = 15_000
 const admin = useAdmin()
 const messages = ref<MessageCase[]>()
+const graphics = ref<GraphicsWork>()
 const profiles = ref<ProfileCase[]>([])
 const words = ref('')
 const savedWords = ref('')
-const tab = ref<'reports' | 'words'>('reports')
+const tab = ref<'reports' | 'graphics' | 'words'>('reports')
 useUnsaved(() => words.value !== savedWords.value)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load() {
-  const result = await admin.attempt(adminApi.reports)
+  const [result, work] = await Promise.all([admin.attempt(adminApi.reports), admin.attempt(adminApi.graphics)])
+  if (work) graphics.value = work
   if (!result) return
   messages.value = result.messages
   profiles.value = result.profiles
@@ -55,10 +58,12 @@ const history = (s: Subject) => [
     <div class="page-head"><h1>Moderation</h1></div>
     <nav class="tabbar" aria-label="Bereiche">
       <button type="button" :aria-pressed="tab === 'reports'" @click="tab = 'reports'">Meldungen ({{ (messages?.length ?? 0) + profiles.length }})</button>
+      <button type="button" :aria-pressed="tab === 'graphics'" @click="tab = 'graphics'">Grafiken ({{ (graphics?.pending.length ?? 0) + (graphics?.reports.length ?? 0) }})</button>
       <button type="button" :aria-pressed="tab === 'words'" @click="tab = 'words'">Wortfilter</button>
     </nav>
 
-    <template v-if="tab === 'reports'">
+    <GraphicsTab v-if="tab === 'graphics'" v-model="graphics" />
+    <template v-else-if="tab === 'reports'">
       <article v-for="item in messages" :key="`m${item.messageId}`" class="box">
         <div class="page-head">
           <h2>Nachricht von {{ item.subject.name }}</h2>

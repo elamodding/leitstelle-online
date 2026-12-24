@@ -67,6 +67,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
         </button>
         <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
         <button class="btn" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }">Statistik</button>
+        <button v-if="game.has('graphicPacks') && !viewedPlayer" class="btn" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }">Grafikpacks</button>
         <AllianceMenu />
         <button class="btn" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }">
           Post<span v-if="game.inboxUnread" class="badge">{{ game.inboxUnread }}</span>

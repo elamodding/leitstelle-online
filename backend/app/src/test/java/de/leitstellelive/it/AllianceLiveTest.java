@@ -180,6 +180,20 @@ class AllianceLiveTest extends AllianceFixtures {
     }
 
     @Test
+    void designsReachTheAllianceAndNobodyElse() throws Exception {
+        List<Client> members = alliance(2);
+        Inbox artist = new Inbox(members.get(0));
+        Inbox comrade = new Inbox(members.get(1));
+        Inbox stranger = new Inbox(settled());
+        ok(put(members.get(0), "/api/v1/graphics/choice", Map.of()));
+        for (Inbox inbox : List.of(artist, comrade)) {
+            inbox.drain();
+            assertThat(inbox.of("graphics.changed")).hasSize(1);
+        }
+        assertNothing(stranger);
+    }
+
+    @Test
     void theMapOfMembersCanBeSwitchedOff() throws Exception {
         List<Client> a = alliance(2);
         long own = vehicle(a.get(0), home(a.get(0)));

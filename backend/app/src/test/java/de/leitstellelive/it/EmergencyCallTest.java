@@ -93,7 +93,7 @@ class EmergencyCallTest extends AllianceFixtures {
         ok(ask(player, mission, "WHAT"));
         ok(ask(player, mission, "INJURIES"));
         JsonNode answers = missionView(player, mission).at("/call/answers");
-        assertThat(answers).extracting(a -> a.get("question").asText()).containsExactly("WHAT", "INJURIES");
+        assertThat(answers).extracting(a -> a.at("/topics/0").asText()).containsExactly("WHAT", "INJURIES");
         assertThat(answers.get(0).get("text").asText()).isEqualTo(template(TRUTH).call().what());
         assertThat(settings.getStrings("texts.call.nobody")).contains(answers.get(1).get("text").asText());
         ok(ask(player, mission, "LOCATION"));

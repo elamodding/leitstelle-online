@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.graphics.GalleryService;
 import com.sun.management.OperatingSystemMXBean;
 import com.zaxxer.hikari.HikariDataSource;
 import de.leitstellelive.core.Sql;
@@ -54,6 +55,7 @@ class DashboardController {
 
     private final JdbcClient db;
     private final ModerationService moderation;
+    private final GalleryService gallery;
     private final Presence presence;
     private final JobService jobs;
     private final RoutingClient routing;
@@ -63,8 +65,9 @@ class DashboardController {
 
     DashboardController(JdbcClient db, Presence presence, JobService jobs, RoutingClient routing,
                         RequestStats requests, HikariDataSource pool, @Value("${app.version}") String version,
-                        ModerationService moderation) {
+                        ModerationService moderation, GalleryService gallery) {
         this.moderation = moderation;
+        this.gallery = gallery;
         this.db = db;
         this.presence = presence;
         this.jobs = jobs;
@@ -89,7 +92,7 @@ class DashboardController {
                                (SELECT coalesce(sum(credits), 0) FROM users) AS credits""")
                 .query((rs, i) -> new Tiles(presence.onlineCount(), rs.getLong("players"), rs.getLong("today"),
                         rs.getLong("week"), rs.getLong("missions"), rs.getDouble("alarms"), rs.getLong("alliances"),
-                        moderation.countOpen(admin.role()), rs.getLong("tickets"), rs.getLong("credits"))).single();
+                        moderation.countOpen(admin.role()) + gallery.countOpen(ModerationService.below(admin.role())), rs.getLong("tickets"), rs.getLong("credits"))).single();
         List<Sample> samples = db.sql("SELECT * FROM stats_samples WHERE at >= now() - interval '7 days' ORDER BY at")
                 .query((rs, i) -> new Sample(Sql.instant(rs, "at"), rs.getInt("online"), rs.getInt("open_missions"),
                         rs.getLong("credits_total"))).list();

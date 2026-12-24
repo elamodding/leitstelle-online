@@ -1,6 +1,7 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type {
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
+  GalleryEntry, ImageKind,
 } from '@/lib/types'
 
 export type Role = 'PLAYER' | 'SUPPORT' | 'CONTENT_EDITOR' | 'MODERATOR' | 'ADMIN' | 'OWNER'
@@ -746,4 +747,24 @@ export interface DiscordState {
     claimedBy?: string
     createdAt: string
   }[]
+}
+
+/** Offene Arbeit an Grafikpacks. */
+export interface GraphicsWork {
+  pending: GalleryEntry[]
+  reports: { userId?: number | null; packId?: number | null; name: string; reporters: { name: string; reason: string; at: string }[] }[]
+  usage: { images: number; bytes: number; packs: number; published: number }
+}
+
+export interface UploadedImage {
+  id: string
+  kind: ImageKind
+  name: string
+  userId: number
+  user: string
+  bytes: number
+  used: boolean
+  /** Der Spieler darf gerade nichts gestalten. */
+  blocked: boolean
+  createdAt: string
 }

@@ -54,6 +54,10 @@ class MissionController {
                                    fields) {
     }
 
+    record TalkRequest(@NotBlank(message = "Bitte sag dem Anrufer etwas.")
+                       @Size(max = 200, message = "Höchstens 200 Zeichen auf einmal.") String text) {
+    }
+
     record QuestionRequest(@NotNull(message = "Bitte wähle eine Frage.") EmergencyCalls.Question question) {
     }
 
@@ -88,6 +92,14 @@ class MissionController {
     void ask(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
              @Valid @RequestBody QuestionRequest body) {
         calls.ask(user.id(), id, body.question);
+    }
+
+    /** Eigene Worte an den Anrufer. */
+    @PostMapping("/call/talk")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void talk(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody TalkRequest body) {
+        limiter.check("calltalk:" + user.id(), 20, Duration.ofMinutes(1));
+        calls.say(user.id(), id, body.text.replaceAll("\\p{Cntrl}+", " ").strip());
     }
 
     @PostMapping("/call/answer")
