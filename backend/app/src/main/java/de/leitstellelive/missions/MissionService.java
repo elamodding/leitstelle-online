@@ -755,9 +755,10 @@ public class MissionService {
         return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
                 EmergencyCalls.opening(m.call()), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, 1, m.createdAt(), assigned.size(), 0, Map.of(),
-                status(requirements, Map.of(), List.of(), List.of()),
-                status(requirements, Map.of(), join(assigned, followers), List.of()),
-                rules.helpfulTypes(requirements, catalog.vehicleTypes()), List.of(), missions.reports(m.id()),
+                status(requirements.size(), requirements, Map.of(), List.of(), List.of()),
+                status(requirements.size(), requirements, Map.of(), join(assigned, followers), List.of()),
+                rules.helpfulTypes(requirements, catalog.vehicleTypes()),
+                rules.helpfulEquipment(requirements, catalog.equipmentTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), m.special(),
                 assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m),
                 m.call().protocol());
@@ -780,19 +781,21 @@ public class MissionService {
         return new MissionView(m.id(), m.version(), m.org(), m.keyword(), m.previousKeyword(), m.description(),
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.workSpeed(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
-                personnel, status(requirements, needs, onSite, transported),
-                status(requirements, needs, join(assigned, followers), transported),
-                rules.helpfulTypes(requirements, catalog.vehicleTypes()), people, missions.reports(m.id()), m.userId(),
+                personnel, status(m.requirements().size(), requirements, needs, onSite, transported),
+                status(m.requirements().size(), requirements, needs, join(assigned, followers), transported),
+                rules.helpfulTypes(requirements, catalog.vehicleTypes()),
+                rules.helpfulEquipment(requirements, catalog.equipmentTypes()), people, missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.special(), assigned.stream().map(Vehicle::id).toList(),
                 queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null,
                 m.call() == null ? Map.of() : m.call().protocol());
     }
 
-    private List<RequirementRule.Status> status(JsonNode requirements, Map<String, Integer> needs,
+    /** @param template so viele der Anforderungen stehen in der Vorlage */
+    private List<RequirementRule.Status> status(int template, JsonNode requirements, Map<String, Integer> needs,
                                                 List<Vehicle> here, List<Vehicle> transported) {
         List<Unit> counting = new ArrayList<>(units(here));
         counting.addAll(units(without(transported, here)));
-        return PersonCare.addNeeds(requirements, rules.evaluate(requirements, counting), needs, units(here), catalog);
+        return PersonCare.addNeeds(template, requirements, rules.evaluate(requirements, counting), needs, units(here), catalog);
     }
 
     /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */
@@ -822,7 +825,8 @@ public class MissionService {
     }
 
     List<Unit> units(List<Vehicle> list) {
-        return list.stream().map(v -> new Unit(catalog.vehicleType(v.typeId()), v.crew(), v.trainings())).toList();
+        return list.stream().map(v -> new Unit(catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings()),
+                v.crew(), v.trainings())).toList();
     }
 
     /** Zugriff haben der Besitzer und bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds. */

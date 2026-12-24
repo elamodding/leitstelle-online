@@ -77,6 +77,12 @@ public class PersonRepository {
                 .param("vehicle", vehicleId).param("state", state.name()).query(PersonRepository::map).optional();
     }
 
+    /** Großraumfahrzeuge haben mehrere Personen an Bord. */
+    List<Person> allOfVehicle(long vehicleId, State state) {
+        return db.sql(SELECT + "WHERE vehicle_id = :vehicle AND state = :state ORDER BY id")
+                .param("vehicle", vehicleId).param("state", state.name()).query(PersonRepository::map).list();
+    }
+
     void treat(long id, long vehicleId, Instant until) {
         db.sql("UPDATE mission_persons SET state = 'TREATING', vehicle_id = :vehicle, treated_until = :until "
                         + "WHERE id = :id")

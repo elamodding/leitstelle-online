@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -10,9 +11,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,12 +32,38 @@ class VehicleController {
     record StationRequest(@NotNull(message = "Die Wache fehlt.") Long buildingId) {
     }
 
+    record EquipmentRequest(@NotBlank(message = "Die Ausrüstung fehlt.") String type) {
+    }
+
+    /** @param vehicleId fehlt zum Abladen */
+    record LoadRequest(Long vehicleId) {
+    }
+
     private final VehicleService vehicles;
+    private final EquipmentService equipment;
     private final TextFilter filter;
 
-    VehicleController(VehicleService vehicles, TextFilter filter) {
+    VehicleController(VehicleService vehicles, EquipmentService equipment, TextFilter filter) {
         this.vehicles = vehicles;
+        this.equipment = equipment;
         this.filter = filter;
+    }
+
+    @PostMapping("/api/v1/buildings/{id}/equipment")
+    Building buyEquipment(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                          @Valid @RequestBody EquipmentRequest body) {
+        return equipment.buy(user.id(), id, body.type);
+    }
+
+    @PutMapping("/api/v1/equipment/{id}/vehicle")
+    Building load(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody LoadRequest body) {
+        return equipment.load(user.id(), id, body.vehicleId);
+    }
+
+    /** Ohne Erstattung. */
+    @DeleteMapping("/api/v1/equipment/{id}")
+    Building scrap(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return equipment.remove(user.id(), id);
     }
 
     @GetMapping("/api/v1/vehicles/{id}/missions")

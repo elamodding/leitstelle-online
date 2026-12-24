@@ -102,7 +102,7 @@ public class LiveController {
 
     /** Alles, was die Formulare zur Auswahl anbieten. */
     record Choices(List<Catalog.BuildingType> buildingTypes, List<Catalog.VehicleType> vehicleTypes,
-                   List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates) {
+                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates) {
     }
 
     private final AdminLive live;
@@ -139,7 +139,7 @@ public class LiveController {
     @GetMapping("/choices")
     @Requires({LIVE_VIEW, PLAYERS_VIEW, ALLIANCES, CONTENT, BULK})
     Choices choices() {
-        return new Choices(catalog.buildingTypes(), catalog.vehicleTypes(), catalog.roles(), catalog.trainings(),
+        return new Choices(catalog.buildingTypes(), catalog.vehicleTypes(), catalog.equipmentTypes(), catalog.roles(), catalog.trainings(),
                 Stream.concat(catalog.missionTemplates().stream().map(t -> reference(t, false)),
                         catalog.majorTemplates().stream().map(t -> reference(t, true))).toList());
     }

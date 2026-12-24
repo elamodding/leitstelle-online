@@ -239,9 +239,9 @@ public class MissionDevelopment {
     }
 
     private boolean isUnlocked(Mission mission, MissionTemplate template) {
-        Map<String, Integer> counts = new HashMap<>();
-        buildings.usableBy(mission.userId()).forEach(b -> counts.merge(catalog.buildingType(b.typeId()).key(), 1, Integer::sum));
-        return MissionGenerator.isUnlocked(template.unlock(), counts, (int) fleet(mission).stream()
+        List<StationProfile> usable = buildings.usableBy(mission.userId()).stream()
+                .map(b -> StationProfile.of(b, catalog)).toList();
+        return StationProfile.isUnlocked(template.unlock(), usable, (int) fleet(mission).stream()
                 .filter(v -> catalog.vehicleType(v.typeId()).org().equals(template.org())).count());
     }
 

@@ -2,11 +2,12 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { KIND_NAMES, lockedBy, storageOf } from '@/lib/equipment'
 import { formatFactor, formatNumber } from '@/lib/format'
-import { byCategory, categoryOf, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type ShopFilter, type ShopSort } from '@/lib/shop'
+import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { requiredText } from '@/lib/staff'
-import type { VehicleType } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import EquipmentDrawing from './EquipmentDrawing.vue'
 import VehicleDrawing from './VehicleDrawing.vue'
 
 const props = defineProps<{ id: number }>()
@@ -14,71 +15,98 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
 const filter = ref<ShopFilter>('all')
-const sort = ref<ShopSort>('price')
+const sort = ref<ShopSort>('list')
 const category = ref('')
-const chosen = ref<number>()
+const chosen = ref<string>()
 const bought = ref('')
 const detail = useTemplateRef<HTMLElement>('detail')
 
 const building = computed(() => game.buildings.get(props.id))
 const own = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.id))
 const slots = computed(() => building.value?.slots ?? 0)
-const full = computed(() => own.value.length >= slots.value)
+const station = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
+const used = computed(() => (building.value ? Math.min(game.usedSlots(building.value), own.value.length) : 0))
+const storage = computed(() => (building.value ? storageOf(building.value, station.value) : 0))
+const lock = (offer: Offer) => (building.value ? lockedBy(offer.key, building.value, station.value) : [])
 const credits = computed(() => game.me?.credits ?? 0)
-const available = computed(() => {
-  const key = game.buildingType.get(building.value?.typeId ?? 0)?.key ?? ''
-  return game.vehicleTypes.filter((t) => t.active && t.allowedBuildings.includes(key))
+const available = computed<Offer[]>(() => {
+  const key = station.value?.key ?? ''
+  return [...game.vehicleTypes, ...game.equipmentTypes].filter((t) => t.active && t.allowedBuildings.includes(key))
 })
+const rules = computed(() => ({ credits: credits.value, price: game.vehiclePrice, unlocked: (o: Offer) => !lock(o).length }))
 /** Filter ohne Unterschied bringen nichts, z. B. „Mit Wassertank“ auf einer Rettungswache. */
 const filters = computed(() => SHOP_FILTERS.filter((f) => f.key === 'all' || f.key === 'affordable'
-  || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'price', credits.value, game.vehiclePrice).length)))
+  || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'list', rules.value).length)))
 const sorts = computed(() => SHOP_SORTS.filter((s) => (s.key !== 'water' || max.value.water) && (s.key !== 'pump' || max.value.pump)))
-const categories = computed(() => byCategory(available.value).map((g) => g.name))
-const groups = computed(() => byCategory(shopOffers(available.value, filter.value, sort.value, credits.value, game.vehiclePrice)
+const categories = computed(() => byCategory(shopOffers(available.value, 'all', 'list', rules.value)).map((g) => g.name))
+const groups = computed(() => byCategory(shopOffers(available.value, filter.value, sort.value, rules.value)
   .filter((t) => !category.value || categoryOf(t) === category.value)))
-const selected = computed(() => available.value.find((t) => t.id === chosen.value) ?? groups.value[0]?.types[0])
+const selected = computed(() => available.value.find((t) => t.key === chosen.value) ?? groups.value[0]?.types[0])
 const max = computed(() => ({
   water: Math.max(0, ...available.value.map(waterOf)),
   pump: Math.max(0, ...available.value.map(pumpOf)),
-  crew: Math.max(1, ...available.value.map((t) => t.maxCrew)),
-  speed: Math.max(0.1, ...available.value.map((t) => t.speedFactor)),
+  crew: Math.max(1, ...available.value.map(crewOf)),
+  speed: Math.max(0.1, ...available.value.map((t) => (isEquipment(t) ? 0 : t.speedFactor))),
 }))
-const count = (type: VehicleType) => own.value.filter((v) => v.typeId === type.id).length
+const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
+const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map((key) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key).join(', ')
+const carriers = (offer: Offer) => (isEquipment(offer) ? nameList(offer.carriers, [...game.vehicleTypes.filter((t) => t.active), ...game.equipmentTypes], 12) : '')
 
-function bars(type: VehicleType) {
+function bars(type: Offer) {
   const { water, pump, crew, speed } = max.value
   const kmh = type.capabilities.speedKmh
   return [
     water > 0 && { key: 'water', short: 'Tank', label: 'Wassertank', text: waterOf(type) ? `${formatNumber(waterOf(type))} l` : 'keiner', share: waterOf(type) / water },
     pump > 0 && { key: 'pump', short: 'Pumpe', label: 'Pumpenleistung', text: pumpOf(type) ? `${formatNumber(pumpOf(type))} l/min` : 'keine', share: pumpOf(type) / pump },
-    { key: 'crew', short: 'Sitze', label: 'Besatzung', text: `${type.minCrew} bis ${type.maxCrew}`, share: type.maxCrew / crew },
-    { key: 'speed', short: 'Tempo', label: 'Tempo', text: kmh ? `${formatNumber(kmh)} km/h` : `${formatNumber(Math.round(type.speedFactor * 100))} %`, share: type.speedFactor / speed },
+    !isEquipment(type) && { key: 'crew', short: 'Sitze', label: 'Besatzung', text: `${type.minCrew} bis ${type.maxCrew}`, share: type.maxCrew / crew },
+    isEquipment(type) && type.minCrew > 0 && { key: 'crew', short: 'Bedient ab', label: 'Kräfte im Zugfahrzeug', text: `ab ${type.minCrew}`, share: type.minCrew / crew },
+    !isEquipment(type) && { key: 'speed', short: 'Tempo', label: 'Tempo', text: kmh ? `${formatNumber(kmh)} km/h` : `${formatNumber(Math.round(type.speedFactor * 100))} %`, share: type.speedFactor / speed },
   ].filter((b) => !!b)
 }
 
 /** Warum der Kauf gerade nicht geht. */
 const problem = computed(() => {
   if (!selected.value) return ''
-  const missing = game.vehiclePrice(selected.value) - credits.value
-  if (full.value) return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe.'
+  const offer = selected.value
+  const needed = lock(offer)
+  if (needed.length) return `Zuerst nötig: ${needed.map((e) => e.name).join(' oder ')}. Bauen kannst du sie unter „Ausbau“.`
+  const b = building.value!
+  if (isEquipment(offer) && offer.kind === 'MODULE') {
+    if (game.freeStorage(b) < offer.size) return 'Im Lager ist kein Platz mehr. Baue einen Lagerraum.'
+  } else if (isEquipment(offer)) {
+    if (!Number.isFinite(game.usedSlots(b, { equipment: offer.key }))) return `Kein Platz frei. Baue einen Stellplatz für ${offer.kind === 'TRAILER' ? 'Anhänger' : 'Abrollbehälter'}.`
+  }
+  const slotsNeeded = game.usedSlots(b, isEquipment(offer) ? { equipment: offer.key } : { vehicle: offer.key })
+  if (!(isEquipment(offer) && offer.kind === 'MODULE') && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
+    return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe.'
+  }
+  const missing = game.vehiclePrice(offer) - credits.value
   return missing > 0 ? `Dir fehlen noch ${formatNumber(missing)} Credits.` : ''
 })
 
-async function choose(type: VehicleType) {
-  chosen.value = type.id
+async function choose(type: Offer) {
+  chosen.value = type.key
   bought.value = ''
   await nextTick()
   // Am Handy steht das Datenblatt über der Liste.
   if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
-async function buy(type: VehicleType) {
+async function buy(offer: Offer) {
   busy.value = true
-  const vehicle = await game.attempt(() => api.buyVehicle(props.id, type.key))
-  if (vehicle) {
-    game.apply({ type: 'vehicle.status', at: '', data: vehicle })
-    chosen.value = type.id
-    bought.value = `${vehicle.callsign} steht jetzt auf der Wache.`
+  chosen.value = offer.key
+  if (isEquipment(offer)) {
+    const result = await game.attempt(() => api.buyEquipment(props.id, offer.key))
+    if (result) {
+      game.apply({ type: 'building.updated', at: '', data: result })
+      bought.value = `${offer.shortName} steht jetzt auf der Wache. Verladen kannst du es unter „Ausrüstung“.`
+    }
+  } else {
+    const vehicle = await game.attempt(() => api.buyVehicle(props.id, offer.key))
+    if (vehicle) {
+      game.apply({ type: 'vehicle.status', at: '', data: vehicle })
+      bought.value = `${vehicle.callsign} steht jetzt auf der Wache.`
+    }
   }
   busy.value = false
 }
@@ -88,8 +116,9 @@ async function buy(type: VehicleType) {
   <BaseDialog v-if="building" :title="`Fahrzeug kaufen: ${building.name}`" wide @close="emit('close')">
     <div class="summary">
       <p><span>Guthaben</span><strong>{{ formatNumber(credits) }} Credits</strong></p>
-      <p><span>Stellplätze</span><strong>{{ own.length }} von {{ slots }} belegt</strong></p>
-      <p class="slots" aria-hidden="true"><i v-for="n in Math.min(slots, 20)" :key="n" :class="{ used: n <= own.length }" /></p>
+      <p><span>Stellplätze</span><strong>{{ used }} von {{ slots }} belegt</strong></p>
+      <p v-if="storage"><span>Lager</span><strong>{{ storage - game.freeStorage(building) }} von {{ storage }} belegt</strong></p>
+      <p class="slots" aria-hidden="true"><i v-for="n in Math.min(slots, 20)" :key="n" :class="{ used: n <= used }" /></p>
     </div>
     <div class="tools">
       <div class="filters" role="group" aria-label="Fahrzeuge filtern">
@@ -105,7 +134,7 @@ async function buy(type: VehicleType) {
 
     <div class="layout">
       <section v-if="selected" ref="detail" class="detail" aria-label="Datenblatt">
-        <div class="stage"><VehicleDrawing :type="selected" :max-water="max.water" /></div>
+        <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" /><VehicleDrawing v-else :type="selected" :max-water="max.water" /></div>
         <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
         <dl class="bars">
           <div v-for="bar in bars(selected)" :key="bar.key" :class="bar.key">
@@ -123,6 +152,14 @@ async function buy(type: VehicleType) {
           </ul>
           <p class="muted">Die Leistung aller Fahrzeuge vor Ort zählt zusammen. Mehr als nötig pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
         </template>
+        <p v-if="roleNames(selected)"><span class="muted">Zählt als:</span> {{ roleNames(selected) }}</p>
+        <p v-if="(selected.capabilities.persons ?? 1) > 1"><span class="muted">Transport:</span> bis zu {{ selected.capabilities.persons }} Personen gleichzeitig</p>
+        <p v-if="selected.capabilities.waterBonus"><span class="muted">Löschwasser:</span> +{{ selected.capabilities.waterBonus }} % auf das Wasser aller Fahrzeuge vor Ort</p>
+        <p v-if="selected.capabilities.load"><span class="muted">Ladefläche:</span> {{ selected.capabilities.load }} Plätze für Rollcontainer</p>
+        <template v-if="isEquipment(selected)">
+          <p><span class="muted">{{ KIND_NAMES[selected.kind] }} für:</span> {{ carriers(selected) }}</p>
+          <p v-if="selected.size"><span class="muted">Braucht:</span> {{ selected.size }} {{ selected.size === 1 ? 'Lagerplatz' : 'Lagerplätze' }}</p>
+        </template>
         <p v-if="selected.requiredTrainings.length" class="note">Ausbildung nötig: {{ requiredText(selected, game.trainings) }}</p>
         <p v-if="count(selected)" class="muted">Auf dieser Wache vorhanden: {{ count(selected) }}</p>
         <div class="buy">
@@ -137,16 +174,16 @@ async function buy(type: VehicleType) {
       <section v-for="group in groups" :key="group.name">
       <h3 v-if="categories.length > 1">{{ group.name }} <small>{{ group.types.length }}</small></h3>
       <ul class="cards" :aria-label="categories.length > 1 ? group.name : 'Fahrzeuge'">
-        <li v-for="type in group.types" :key="type.id">
-          <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits }" :aria-pressed="type.id === selected?.id" @click="choose(type)">
-            <span class="picture"><VehicleDrawing :type="type" :max-water="max.water" /></span>
+        <li v-for="type in group.types" :key="type.key">
+          <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits || lock(type).length }" :aria-pressed="type.key === selected?.key" @click="choose(type)">
+            <span class="picture"><EquipmentDrawing v-if="isEquipment(type)" :kind="type.kind" /><VehicleDrawing v-else :type="type" :max-water="max.water" /></span>
             <span class="name"><strong>{{ type.shortName }}</strong><small v-if="count(type)">{{ count(type) }} vorhanden</small></span>
             <span class="mini">
               <span v-for="bar in bars(type).filter((b) => b.key !== 'speed')" :key="bar.key" :class="bar.key" :title="bar.label">
                 <span class="short">{{ bar.short }}</span>{{ bar.text }}<span class="track"><i :style="{ width: `${bar.share * 100}%` }" /></span>
               </span>
             </span>
-            <span class="price">{{ formatNumber(game.vehiclePrice(type)) }} Credits</span>
+            <span class="price">{{ formatNumber(game.vehiclePrice(type)) }} Credits<small v-if="lock(type).length">braucht {{ lock(type)[0]!.name }}</small></span>
           </button>
         </li>
       </ul>
@@ -206,6 +243,7 @@ async function buy(type: VehicleType) {
 .mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 8px; font-size: 12px; align-self: end; }
 .mini .track { margin-top: 3px; }
 .price { font-weight: 600; }
+.price small { display: block; color: var(--text-muted); font-weight: 400; }
 .short { display: block; color: var(--text-muted); font-size: 11px; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }

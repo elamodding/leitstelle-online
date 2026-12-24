@@ -89,7 +89,7 @@ public class CourseService implements JobHandler {
         }
         List<Member> members = personnel.findAll(memberIds);
         if (members.size() != memberIds.size() || members.stream().anyMatch(m -> m.userId() != userId
-                || !org(m).equals(training.org()))) {
+                || !catalog.isUseful(training, station(m)))) {
             throw ApiException.notFound("Mindestens eine Person passt nicht zu diesem Lehrgang.");
         }
         for (Member m : members) {
@@ -122,8 +122,8 @@ public class CourseService implements JobHandler {
         buildings.find(buildingId).ifPresent(buildings::changed);
     }
 
-    private String org(Member member) {
-        return catalog.buildingType(buildings.find(member.buildingId()).orElseThrow().typeId()).org();
+    private Catalog.BuildingType station(Member member) {
+        return catalog.buildingType(buildings.find(member.buildingId()).orElseThrow().typeId());
     }
 
     @Override

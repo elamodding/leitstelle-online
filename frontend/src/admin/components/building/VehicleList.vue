@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { baysOf, generalSlotsNeeded } from '@/lib/equipment'
 import type { Building, Vehicle } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -11,7 +12,14 @@ const admin = useAdmin()
 const type = ref('')
 const busy = ref(false)
 const own = computed(() => props.vehicles.filter((v) => v.buildingId === props.building.id))
-const full = computed(() => own.value.length >= props.building.slots)
+/** Belegte allgemeine Stellplätze, auf Wunsch mit einem weiteren Fahrzeug. Plätze aus Erweiterungen zählen nicht mit. */
+function usedSlots(building: Building, extra?: string): number {
+  const keys = props.vehicles.filter((v) => v.buildingId === building.id).map((v) => admin.vehicleType.get(v.typeId)?.key ?? '')
+  const equipment = building.equipment.map((e) => admin.equipmentType.get(e.typeId)).filter((t) => !!t && t.kind !== 'MODULE').map((t) => t!.key)
+  return generalSlotsNeeded(baysOf(building, admin.buildingType.get(building.typeId)), extra ? [...keys, extra] : keys, equipment)
+}
+const used = computed(() => Math.min(usedSlots(props.building), own.value.length))
+const full = computed(() => !!type.value && usedSlots(props.building, type.value) > Math.max(props.building.slots, used.value))
 const offers = computed(() => {
   const key = admin.buildingType.get(props.building.typeId)?.key ?? ''
   return (admin.choices?.vehicleTypes ?? []).filter((t) => t.active && t.allowedBuildings.includes(key))
@@ -19,10 +27,11 @@ const offers = computed(() => {
 
 /** Andere Wachen mit freiem Stellplatz, zu denen der Fahrzeugtyp passt. */
 function targets(vehicle: Vehicle): Building[] {
-  const allowed = admin.vehicleType.get(vehicle.typeId)?.allowedBuildings ?? []
+  const own = admin.vehicleType.get(vehicle.typeId)
+  const allowed = own?.allowedBuildings ?? []
   return props.buildings.filter((b) => b.id !== props.building.id
     && allowed.includes(admin.buildingType.get(b.typeId)?.key ?? '')
-    && props.vehicles.filter((v) => v.buildingId === b.id).length < b.slots)
+    && usedSlots(b, own?.key) <= b.slots)
 }
 
 async function add() {
@@ -33,7 +42,7 @@ async function add() {
 </script>
 
 <template>
-  <h3>Fahrzeuge <span class="muted">{{ own.length }} von {{ building.slots }}</span></h3>
+  <h3>Fahrzeuge <span class="muted">{{ own.length }}, {{ used }} von {{ building.slots }} Stellplätzen belegt</span></h3>
   <div v-if="own.length" class="scroll">
     <table class="table">
       <thead><tr><th>Status</th><th>Funkrufname</th><th>Typ</th><th class="num">Besatzung</th><th v-if="editable">Aktionen</th></tr></thead>
@@ -49,7 +58,7 @@ async function add() {
       <option v-for="t in offers" :key="t.key" :value="t.key">{{ t.shortName }} · {{ t.name }}</option>
     </select>
     <button class="btn" :disabled="busy || full || !type">Fahrzeug hinzufügen</button>
-    <span v-if="full" class="muted">Alle Stellplätze belegt</span>
+    <span v-if="full" class="muted">Dafür ist kein Stellplatz frei</span>
   </form>
 </template>
 

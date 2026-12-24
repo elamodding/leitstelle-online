@@ -4,23 +4,41 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.Map;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class MissionUnlockTest {
 
+    private static final StationProfile FIRE = new StationProfile(Set.of("feuerwache"), Set.of());
+    /** Mit Rettungsdienst zählt eine Feuerwache auch als Rettungswache. */
+    private static final StationProfile WITH_AMBULANCES =
+            new StationProfile(Set.of("feuerwache", "rettungswache"), Set.of("rettungsdienst"));
+
     @Test
     void emptyConditionIsAlwaysUnlocked() throws Exception {
-        assertThat(MissionGenerator.isUnlocked(json("{}"), Map.of(), 0)).isTrue();
+        assertThat(StationProfile.isUnlocked(json("{}"), List.of(), 0)).isTrue();
     }
 
     @Test
     void requiresBuildingsAndVehiclesTogether() throws Exception {
         JsonNode unlock = json("{\"buildings\":{\"feuerwache\":2},\"vehicles\":3}");
-        assertThat(MissionGenerator.isUnlocked(unlock, Map.of("feuerwache", 2), 3)).isTrue();
-        assertThat(MissionGenerator.isUnlocked(unlock, Map.of("feuerwache", 1), 3)).isFalse();
-        assertThat(MissionGenerator.isUnlocked(unlock, Map.of("feuerwache", 2), 2)).isFalse();
-        assertThat(MissionGenerator.isUnlocked(unlock, Map.of(), 10)).isFalse();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(FIRE, WITH_AMBULANCES), 3)).isTrue();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(FIRE), 3)).isFalse();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(FIRE, FIRE), 2)).isFalse();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(), 10)).isFalse();
+    }
+
+    @Test
+    void extensionsUnlockMissionsAndCountAsOtherBuildings() throws Exception {
+        JsonNode ambulance = json("{\"buildings\":{\"rettungswache\":1}}");
+        assertThat(StationProfile.isUnlocked(ambulance, List.of(FIRE), 0)).isFalse();
+        assertThat(StationProfile.isUnlocked(ambulance, List.of(WITH_AMBULANCES), 0)).isTrue();
+        JsonNode special = json("{\"buildings\":{\"feuerwache\":1},\"extensions\":[\"flughafen\",\"rettungsdienst\"]}");
+        assertThat(StationProfile.isUnlocked(special, List.of(FIRE), 0)).isFalse();
+        assertThat(StationProfile.isUnlocked(special, List.of(WITH_AMBULANCES), 0)).isTrue();
+        assertThat(FIRE.suits(special)).isFalse();
+        assertThat(WITH_AMBULANCES.suits(special)).isTrue();
     }
 
     private static JsonNode json(String text) throws Exception {

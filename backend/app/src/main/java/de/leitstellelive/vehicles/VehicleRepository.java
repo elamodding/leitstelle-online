@@ -31,11 +31,12 @@ public class VehicleRepository {
      * @param outOfService vom Spieler außer Dienst genommen
      * @param nextMissionIds Folgeeinsätze in der Reihenfolge, in der es sie anfährt, sobald es frei wird
      * @param unavailableUntil so lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung
+     * @param equipment    Typen der verladenen Ausrüstung
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
-                          List<Long> nextMissionIds, Instant unavailableUntil) {
+                          List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -44,7 +45,8 @@ public class VehicleRepository {
 
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
-                    arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil);
+                    arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
+                    equipment);
         }
 
         /** Letzter fester Standort. */
@@ -73,7 +75,8 @@ public class VehicleRepository {
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
-                         ORDER BY q.position) AS next_missions
+                         ORDER BY q.position) AS next_missions,
+                   ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
             FROM vehicles
             """;
 
@@ -247,6 +250,6 @@ public class VehicleRepository {
                 Sql.instant(rs, "depart_at"), Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"),
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
                 rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
-                Sql.instant(rs, "unavailable_until"));
+                Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()));
     }
 }

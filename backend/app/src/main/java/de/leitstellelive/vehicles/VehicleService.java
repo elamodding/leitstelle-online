@@ -54,13 +54,15 @@ public class VehicleService implements JobHandler {
     private final CallsignService callsigns;
     private final Journeys journeys;
     private final Turnout turnout;
+    private final EquipmentService equipment;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                           EconomyService economy, PersonnelService personnel, Prices prices,
-                          CallsignService callsigns, Journeys journeys, Turnout turnout, JobService jobs,
+                          CallsignService callsigns, Journeys journeys, Turnout turnout,
+                          EquipmentService equipment, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -72,6 +74,7 @@ public class VehicleService implements JobHandler {
         this.callsigns = callsigns;
         this.journeys = journeys;
         this.turnout = turnout;
+        this.equipment = equipment;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -126,14 +129,8 @@ public class VehicleService implements JobHandler {
                 .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
         Building building = buildings.find(buildingId).orElseThrow();
         // Inhalte können sich während des Baus ändern, daran darf er nicht hängen bleiben.
-        if (source != Source.ORDER
-                && !type.allowedBuildings().contains(catalog.buildingType(building.typeId()).key())) {
-            throw ApiException.badRequest("Dieses Fahrzeug passt nicht zu diesem Gebäude.");
-        }
-        long count = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id").param("id", buildingId)
-                .query(Long.class).single();
-        if (source != Source.ORDER && count >= building.slots()) {
-            throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
+        if (source != Source.ORDER) {
+            equipment.requireOffered(building, type.key(), type.allowedBuildings(), type.shortName());
         }
         if (source == Source.PURCHASE) {
             requireBasicVehicleFirst(userId, type);
@@ -141,6 +138,9 @@ public class VehicleService implements JobHandler {
         String callsign = suggestCallsign(userId, building, type);
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, building.position());
         db.sql("UPDATE vehicles SET bought_in = building_id WHERE id = :id").param("id", id).update();
+        if (source != Source.ORDER) {
+            equipment.requireRoom(building);
+        }
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
         if (source == Source.PURCHASE) {
@@ -156,8 +156,9 @@ public class VehicleService implements JobHandler {
      */
     private void requireBasicVehicleFirst(long userId, VehicleType type) {
         String basic = Catalog.BASIC_ROLES.get(type.org());
-        if (basic != null && !type.hasRole(basic) && vehicles.ofUser(userId).stream()
-                .noneMatch(v -> catalog.vehicleType(v.typeId()).hasRole(basic))) {
+        if (basic != null && !type.isBasic() && vehicles.ofUser(userId).stream()
+                .noneMatch(v -> catalog.vehicleType(v.typeId()).org().equals(type.org())
+                        && catalog.vehicleType(v.typeId()).isBasic())) {
             throw ApiException.conflict("Kaufe zuerst: " + catalog.role(basic).label()
                     + ". Ohne kannst du diese Einsätze nicht abschließen.");
         }
@@ -205,13 +206,8 @@ public class VehicleService implements JobHandler {
         if (vehicle.buildingId() != known.buildingId() || vehicle.status() != 2) {
             throw ApiException.conflict("Verlegen geht nur einsatzbereit auf der Wache (Status 2).");
         }
-        if (!catalog.vehicleType(vehicle.typeId()).allowedBuildings()
-                .contains(catalog.buildingType(target.typeId()).key())) {
-            throw ApiException.badRequest("Dieses Fahrzeug passt nicht zu diesem Gebäude.");
-        }
-        if (vehicles.ofBuilding(targetId).size() >= target.slots()) {
-            throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
-        }
+        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        equipment.requireOffered(target, type.key(), type.allowedBuildings(), type.shortName());
         Instant now = Sql.now();
         // Auch zum Verlegen fahren Freiwillige erst zur Wache, sonst ließe sich damit die Ausrückzeit umgehen.
         Turnout.Delay delay = turnout.roll(List.of(vehicle), now).get(vehicleId);
@@ -225,6 +221,8 @@ public class VehicleService implements JobHandler {
             events.publishEvent(new VehicleChanged(userId, vehicleId));
         }
         vehicles.setBuilding(vehicleId, targetId);
+        equipment.moveWith(vehicle, target);
+        equipment.requireRoom(buildings.find(targetId).orElseThrow());
         if (buildings.find(known.buildingId()).orElseThrow().volunteer()) {
             // Freiwillige ziehen nicht mit um, das Fahrzeug wird nur überführt.
             vehicles.setCrew(vehicleId, 0, Map.of(), 1);

@@ -2,11 +2,11 @@ package de.leitstellelive.missions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
-import de.leitstellelive.content.Catalog;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
@@ -16,8 +16,8 @@ import de.leitstellelive.missions.PersonRepository.Person;
 import de.leitstellelive.missions.PersonRepository.State;
 import de.leitstellelive.missions.RequirementRule.Status;
 import de.leitstellelive.radio.RadioService;
-import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -131,8 +131,8 @@ class PersonCare {
     }
 
     /**
-     * Gleicht die Versorgung mit den Fahrzeugen vor Ort ab: Ein Fahrzeug kümmert sich um genau eine Person, ein
-     * Notarzt um alle. Aufruf unter der Sperre des Einsatzes, immer wenn sich die Fahrzeuge vor Ort ändern.
+     * Gleicht die Versorgung mit den Fahrzeugen vor Ort ab: Ein Fahrzeug kümmert sich um eine Person, Großraumfahrzeuge
+     * um mehrere, ein Notarzt um alle. Aufruf unter der Sperre des Einsatzes, immer wenn sich die Fahrzeuge vor Ort ändern.
      */
     void update(long missionId, Instant now) {
         List<Person> list = persons.atScene(missionId);
@@ -142,7 +142,7 @@ class PersonCare {
         List<Vehicle> present = vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
         Set<Long> presentIds = present.stream().map(Vehicle::id).collect(Collectors.toSet());
         boolean doctor = present.stream().anyMatch(v -> hasRole(v, DOCTOR));
-        Set<Long> occupied = new HashSet<>();
+        Map<Long, Integer> occupied = new HashMap<>();
         List<Person> waiting = new ArrayList<>();
         for (Person p : list) {
             if (p.state() == State.WAITING) {
@@ -156,20 +156,40 @@ class PersonCare {
                 persons.interrupt(p.id(), remaining);
                 waiting.add(persons.find(p.id()).orElseThrow());
             } else {
-                occupied.add(p.vehicleId());
+                occupied.merge(p.vehicleId(), 1, Integer::sum);
             }
         }
         for (Person p : waiting) {
             if (p.waitsForDoctor() && !doctor) {
                 continue;
             }
-            present.stream().filter(v -> hasRole(v, p.role()) && !occupied.contains(v.id())).findFirst()
+            // Mit Sprechwunsch wartet ein Fahrzeug schon auf sein Ziel und nimmt niemanden mehr auf.
+            present.stream().filter(v -> v.status() == 4 && hasRole(v, p.role())
+                            && occupied.getOrDefault(v.id(), 0) < type(v).persons()).findFirst()
                     .ifPresent(v -> {
                         Instant until = now.plusMillis(p.remainingMs());
                         persons.treat(p.id(), v.id(), until);
                         jobs.schedule(TREATED_JOB, p.id(), until);
-                        occupied.add(v.id());
+                        occupied.merge(v.id(), 1, Integer::sum);
                     });
+        }
+        requestDestinations(missionId, present, now);
+    }
+
+    /** Sprechwunsch, sobald ein Fahrzeug alle seine Personen versorgt hat und jemand davon transportiert werden muss. */
+    private void requestDestinations(long missionId, List<Vehicle> present, Instant now) {
+        Map<Long, List<Person>> aboard = persons.atScene(missionId).stream().filter(p -> p.vehicleId() != null)
+                .collect(Collectors.groupingBy(Person::vehicleId));
+        for (Vehicle vehicle : present) {
+            List<Person> own = aboard.getOrDefault(vehicle.id(), List.of());
+            if (vehicle.status() != 4 || own.isEmpty() || own.stream().anyMatch(p -> p.state() != State.READY)) {
+                continue;
+            }
+            vehicles.update(vehicle, 5, vehicle.missionId(), vehicle.positionAt(now), null, null, null);
+            radio.send(vehicle.userId(), vehicle.id(), missionId, 5, "Sprechwunsch: Ziel für "
+                    + (own.get(0).kind() == Kind.PATIENT ? "Patiententransport" : "Gefangenentransport")
+                    + (own.size() == 1 ? "" : ", " + own.size() + " Personen"));
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         }
     }
 
@@ -197,9 +217,12 @@ class PersonCare {
             }
             persons.cancelTransport(p.id());
             if (p.state() == State.READY) {
-                radio.markHandled(p.vehicleId());
                 persons.leaveVehicle(p.id(), State.DONE);
                 Vehicle vehicle = vehicles.find(p.vehicleId()).orElseThrow();
+                if (vehicle.status() != 5 || persons.ofVehicle(vehicle.id(), State.READY).isPresent()) {
+                    continue;
+                }
+                radio.markHandled(vehicle.id());
                 vehicles.update(vehicle, 4, vehicle.missionId(), vehicle.position(), null, null, null);
                 events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
             }
@@ -246,20 +269,24 @@ class PersonCare {
     /**
      * Erhöht den Bedarf, wenn für die Personen vor Ort mehr Fahrzeuge fehlen als für die Vorlage. Fahrzeuge, die
      * schon jemanden abtransportiert haben, erfüllen zwar die Vorlage, helfen den übrigen Personen aber nicht.
+     * Großraumfahrzeuge zählen dabei für so viele Personen, wie sie aufnehmen.
      *
+     * @param template Zahl der Anforderungen aus der Vorlage. Dahinter steht nur, was allein die Personen brauchen
      * @param statuses Auswertung der mit {@link #withNeeds} ergänzten Anforderungen
      * @param here     Fahrzeuge, die sich um Personen kümmern können
      */
-    static List<Status> addNeeds(JsonNode requirements, List<Status> statuses, Map<String, Integer> needs,
+    static List<Status> addNeeds(int template, JsonNode requirements, List<Status> statuses, Map<String, Integer> needs,
                                  List<RequirementRule.Unit> here, Catalog catalog) {
         List<Status> result = new ArrayList<>(statuses);
         needs.forEach((role, count) -> {
             int i = indexOf(requirements, role);
             Status s = result.get(i);
-            long missing = Math.max(0, count - here.stream().filter(u -> u.type().hasRole(role)).count());
-            if (missing > s.missing()) {
-                result.set(i, new Status(s.category(), catalog.role(role).labelFor(missing), s.present() + missing,
-                        s.present()));
+            long places = here.stream().filter(u -> u.type().hasRole(role))
+                    .mapToLong(u -> role.equals(DOCTOR) ? 1 : u.type().persons()).sum();
+            long missing = Math.max(0, count - places);
+            if (i >= template ? missing != s.missing() : missing > s.missing()) {
+                result.set(i, new Status(s.category(), catalog.role(role).labelFor(missing == 0 ? count : missing),
+                        s.present() + missing, s.present()));
             }
         });
         return result;
@@ -277,7 +304,7 @@ class PersonCare {
 
     private Set<String> fleetRoles(long userId) {
         Set<String> roles = new HashSet<>();
-        staffed(userId).forEach(v -> catalog.vehicleType(v.typeId()).capabilities().path("roles")
+        staffed(userId).forEach(v -> type(v).capabilities().path("roles")
                 .forEach(r -> roles.add(r.asText())));
         return roles;
     }
@@ -298,7 +325,11 @@ class PersonCare {
     }
 
     private boolean hasRole(Vehicle vehicle, String role) {
-        return catalog.vehicleType(vehicle.typeId()).hasRole(role);
+        return type(vehicle).hasRole(role);
+    }
+
+    private Catalog.VehicleType type(Vehicle v) {
+        return catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings());
     }
 
     private static int count(PersonGroup group) {

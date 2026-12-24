@@ -59,7 +59,11 @@ public class TransportService {
 
     public enum Owner { OWN, ALLIANCE, MISSION }
 
-    public record Options(Person person, List<Destination> destinations) {
+    /**
+     * @param person  erste Person im Fahrzeug
+     * @param persons alle im Fahrzeug, bei einem Großraumfahrzeug mehrere
+     */
+    public record Options(Person person, List<Person> persons, List<Destination> destinations) {
     }
 
     private final PersonRepository persons;
@@ -113,14 +117,11 @@ public class TransportService {
         if (person.state() != State.TREATING || person.treatedUntil().isAfter(now)) {
             return;
         }
-        Vehicle vehicle = vehicles.find(person.vehicleId()).orElseThrow();
         if (person.needsTransport()) {
+            // Den Sprechwunsch sendet das Fahrzeug bei der Auswertung, wenn alle seine Personen versorgt sind.
             persons.ready(personId);
-            vehicles.update(vehicle, 5, vehicle.missionId(), vehicle.positionAt(now), null, null, null);
-            radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 5, "Sprechwunsch: Ziel für "
-                    + (person.kind() == Kind.PATIENT ? "Patiententransport" : "Gefangenentransport"));
-            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         } else {
+            Vehicle vehicle = vehicles.find(person.vehicleId()).orElseThrow();
             persons.leaveVehicle(personId, State.DONE);
             radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 4,
                     person.name() + " vor Ort versorgt, kein Transport");
@@ -131,23 +132,25 @@ public class TransportService {
     /** Mögliche Ziele für ein Fahrzeug mit Sprechwunsch, die besten zuerst. */
     public Options options(long userId, long vehicleId) {
         Vehicle vehicle = requireWaiting(userId, vehicleId);
-        Person person = requireReady(vehicle);
+        List<Person> aboard = requireReady(vehicle);
+        Person person = aboard.get(0);
         LatLon start = vehicle.positionAt(Sql.now());
         Catalog.VehicleType type = catalog.vehicleType(vehicle.typeId());
         List<Destination> destinations = places(userId, person).stream()
                 .filter(b -> capacity(b, person.kind()) > 0)
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
-                        .thenComparing(b -> !isSuitable(b, person))
+                        .thenComparing(b -> !isSuitable(b, aboard))
                         .thenComparingDouble(b -> airDistance(start, b.position())))
                 .limit(MAX_DESTINATIONS)
                 .map(b -> {
                     Journeys.TravelTime time = journeys.times(List.of(new Journeys.Start(type, start)),
                             b.position(), person.kind() == Kind.PATIENT).get(0);
                     int capacity = capacity(b, person.kind());
-                    return new Destination(b.id(), b.name(), isSuitable(b, person),
+                    return new Destination(b.id(), b.name(), isSuitable(b, aboard),
                             Math.max(0, capacity - b.occupied()), capacity,
                             time == null ? null : time.seconds(),
-                            time == null ? null : time.meters(), reward(b, person),
+                            time == null ? null : time.meters(),
+                            boarding(b, aboard).stream().mapToLong(p -> reward(b, p)).sum(),
                             b.allianceId() != null ? Owner.ALLIANCE : b.userId() == userId ? Owner.OWN
                                     : Owner.MISSION);
                 })
@@ -155,7 +158,7 @@ public class TransportService {
                         .thenComparing(d -> !d.suitable())
                         .thenComparing(Destination::seconds, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        return new Options(person, destinations);
+        return new Options(person, aboard, destinations);
     }
 
     /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
@@ -169,7 +172,7 @@ public class TransportService {
     /** Beantwortet den Sprechwunsch: Das Fahrzeug fährt mit der Person zum gewählten Gebäude. */
     public void depart(long userId, long vehicleId, long buildingId) {
         Vehicle known = requireWaiting(userId, vehicleId);
-        Person person = requireReady(known);
+        Person person = requireReady(known).get(0);
         Building target = places(userId, person).stream().filter(b -> b.id() == buildingId).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
         if (capacity(target, person.kind()) == 0) {
@@ -185,7 +188,8 @@ public class TransportService {
             memberships.hold(userId);
             missions.lock(person.missionId());
             Vehicle vehicle = requireWaiting(userId, vehicleId);
-            if (requireReady(vehicle).id() != person.id()) {
+            List<Person> aboard = requireReady(vehicle);
+            if (aboard.get(0).id() != person.id()) {
                 throw ApiException.conflict("Dieser Sprechwunsch ist bereits erledigt.");
             }
             // Zeilensperre, damit das letzte Bett nicht doppelt vergeben wird.
@@ -200,12 +204,17 @@ public class TransportService {
             }
             Instant now = Sql.now();
             Instant arrive = now.plusMillis(route.timeMs());
-            persons.transport(person.id(), buildingId);
+            List<Person> leaving = boarding(building, aboard);
+            leaving.forEach(p -> persons.transport(p.id(), buildingId));
+            // Für wen dort kein Platz mehr ist, der wartet an der Einsatzstelle auf ein anderes Fahrzeug.
+            aboard.stream().filter(p -> !leaving.contains(p)).forEach(p -> persons.interrupt(p.id(), 0));
             vehicles.update(vehicle, 7, null, start, route, now, arrive);
             missions.markTransported(person.missionId(), vehicleId);
             jobs.schedule(VehicleService.ARRIVE_JOB, vehicleId, arrive);
             radio.markHandled(vehicleId);
-            radio.send(userId, vehicleId, null, 7, (person.kind() == Kind.PATIENT ? "Patient" : "Gefangener")
+            radio.send(userId, vehicleId, null, 7, (leaving.size() > 1
+                    ? leaving.size() + (person.kind() == Kind.PATIENT ? " Patienten" : " Gefangene")
+                    : person.kind() == Kind.PATIENT ? "Patient" : "Gefangener")
                     + " aufgenommen, Ziel: " + building.name());
             events.publishEvent(new VehicleChanged(userId, vehicleId));
             buildings.changed(building);
@@ -216,13 +225,16 @@ public class TransportService {
     /** Ankunft am Transportziel (Status 7 → 8). Aufgerufen vom Ankunfts-Job. */
     @Transactional
     public void arrive(Vehicle vehicle) {
-        Person person = persons.ofVehicle(vehicle.id(), State.TRANSPORT).orElseThrow();
+        List<Person> aboard = persons.allOfVehicle(vehicle.id(), State.TRANSPORT);
+        Person person = aboard.get(0);
         missions.lock(person.missionId());
         Building target = buildings.find(person.buildingId()).orElseThrow();
         vehicles.update(vehicle, 8, null, target.position(), null, null, null);
-        persons.setState(person.id(), State.HANDOVER);
-        jobs.schedule(HANDOVER_JOB, person.id(),
-                Sql.now().plusSeconds(settings.getLong("transport.handoverSeconds")));
+        Instant handover = Sql.now().plusSeconds(settings.getLong("transport.handoverSeconds"));
+        aboard.forEach(p -> {
+            persons.setState(p.id(), State.HANDOVER);
+            jobs.schedule(HANDOVER_JOB, p.id(), handover);
+        });
         radio.send(vehicle.userId(), vehicle.id(), null, 8, "Am Transportziel: " + target.name());
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         missions.touch(person.missionId());
@@ -247,12 +259,17 @@ public class TransportService {
         persons.leaveVehicle(personId, State.ADMITTED);
         jobs.schedule(LEAVE_JOB, personId, now.plus(Duration.ofMinutes(settings.getLong(
                 person.kind() == Kind.PATIENT ? "transport.bedMinutes" : "transport.cellMinutes"))));
-        vehicleService.release(vehicle, now);
+        boolean empty = persons.ofVehicle(vehicle.id(), State.HANDOVER).isEmpty();
+        if (empty) {
+            vehicleService.release(vehicle, now);
+        }
         treasury.income(Map.of(vehicle.userId(),
                         "TEST".equals(mission.special()) ? 0 : reward(target, person)),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
-        radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.handedOver"));
+        if (empty) {
+            radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.handedOver"));
+        }
         missions.touch(person.missionId());
         events.publishEvent(new MissionUpdated(person.userId(), person.missionId()));
     }
@@ -279,9 +296,23 @@ public class TransportService {
         return vehicle;
     }
 
-    private Person requireReady(Vehicle vehicle) {
-        return persons.ofVehicle(vehicle.id(), State.READY)
-                .orElseThrow(() -> ApiException.conflict("Dieser Sprechwunsch ist bereits erledigt."));
+    /** Alle, die im Fahrzeug auf ihr Ziel warten, mindestens eine Person. */
+    private List<Person> requireReady(Vehicle vehicle) {
+        List<Person> aboard = persons.allOfVehicle(vehicle.id(), State.READY);
+        if (aboard.isEmpty()) {
+            throw ApiException.conflict("Dieser Sprechwunsch ist bereits erledigt.");
+        }
+        return aboard;
+    }
+
+    /** Wer im Gebäude noch Platz findet. Zuerst die, für die es dort die passende Fachabteilung gibt. */
+    private static List<Person> boarding(Building building, List<Person> aboard) {
+        int free = Math.max(0, capacity(building, aboard.get(0).kind()) - building.occupied());
+        return aboard.stream().sorted(Comparator.comparing((Person p) -> !isSuitable(building, p))).limit(free).toList();
+    }
+
+    private static boolean isSuitable(Building building, List<Person> aboard) {
+        return aboard.stream().allMatch(p -> isSuitable(building, p));
     }
 
     private long reward(Building target, Person person) {

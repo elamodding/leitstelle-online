@@ -4,6 +4,7 @@ import type { Org } from '@/lib/types'
 import { ORG_LABEL } from '../content-labels'
 import { useAdmin } from '../store'
 import type { MissionContent } from '../types'
+import KeyPicker from '../pages/content/KeyPicker.vue'
 import CallForm from './CallForm.vue'
 import PercentInput from './PercentInput.vue'
 import PersonGroupForm from './PersonGroupForm.vue'
@@ -30,7 +31,8 @@ function addReinforcement() {
     requirements: [{ type: 'vehicle', role: admin.choices?.roles[0]?.key ?? '', count: 1 }],
   })
 }
-function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number }) {
+const extensions = computed(() => (admin.choices?.buildingTypes ?? []).flatMap((t) => t.extensions.map((e) => ({ value: e.key, label: `${t.name}: ${e.name}` }))))
+function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }) {
   model.value.unlock = { ...model.value.unlock, ...change }
 }
 function setBuilding(key: string, count: number) {
@@ -99,6 +101,7 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
         <label v-for="type in admin.choices?.buildingTypes.filter((t) => t.baseSlots > 0)" :key="type.key" class="field">Ab Anzahl {{ type.name }}
           <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
         </label>
+        <KeyPicker class="full" legend="Nur an Wachen mit einer dieser Erweiterungen" :options="extensions" :model-value="model.unlock?.extensions" @update:model-value="setUnlock({ extensions: $event })" />
       </div>
     </fieldset>
   </div>

@@ -1,9 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { ExtensionData } from '../../content'
+import { useAdmin } from '../../store'
+import KeyPicker from './KeyPicker.vue'
 import ListField from './ListField.vue'
 import NumberField from './NumberField.vue'
 
 const extensions = defineModel<ExtensionData[]>({ required: true })
+const admin = useAdmin()
+const sameList = computed(() => extensions.value.map((e) => ({ value: e.key, label: e.name || e.key })))
+const addBay = (extension: ExtensionData) => (extension.bays ??= []).push({ count: 1, types: [] })
+function removeBay(extension: ExtensionData, index: number) {
+  extension.bays?.splice(index, 1)
+  if (!extension.bays?.length) delete extension.bays
+}
 const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
 </script>
 
@@ -26,8 +36,27 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <NumberField v-model="extension.premium" label="Preis in Premiumwährung (leer: nur Credits)" :min="0" />
     <NumberField v-model="extension.perBuildings" label="Nur in jedem x-ten Gebäude dieser Art" :min="0" />
     <NumberField v-model="extension.minBeds" label="Ab so vielen Betten" :min="0" />
-    <ListField v-model="extension.requires" label="Vorher nötige Erweiterungen (Schlüssel, stehen weiter oben)" />
-    <div class="actions full"><button type="button" class="btn btn-small" @click="extensions.splice(i, 1)">Erweiterung entfernen</button></div>
+    <NumberField v-model="extension.storage" label="Lagerplätze für Rollcontainer" :min="0" />
+    <label class="field">Bringt Einsätze wie
+      <select v-model="extension.countsAs" class="input">
+        <option :value="undefined">keine zusätzlichen</option>
+        <option v-for="t in admin.choices?.buildingTypes.filter((b) => b.baseSlots > 0)" :key="t.key" :value="t.key">{{ t.name }}</option>
+      </select>
+    </label>
+    <label class="field">Beschränkt die Wache auf Einsätze der Erweiterung
+      <select v-model="extension.specialization" class="input">
+        <option :value="undefined">nein</option>
+        <option v-for="o in sameList.filter((e) => e.value !== extension.key)" :key="o.value" :value="o.value">{{ o.label }}</option>
+      </select>
+    </label>
+    <KeyPicker v-model="extension.requires" class="full" legend="Vorher nötige Erweiterungen (stehen weiter oben)" :options="sameList.slice(0, i)" />
+    <KeyPicker v-model="extension.unlocks" class="full" legend="Schaltet Fahrzeuge und Ausrüstung frei" :options="admin.offers" />
+    <div v-for="(bay, n) in extension.bays" :key="n" class="actions full">
+      <NumberField v-model="bay.count" label="Eigene Plätze" :min="1" />
+      <KeyPicker :model-value="bay.types" legend="nur für" :options="admin.offers.filter((o) => o.kind !== 'MODULE')" @update:model-value="bay.types = $event ?? []" />
+      <button type="button" class="btn btn-small" @click="removeBay(extension, n)">Plätze entfernen</button>
+    </div>
+    <div class="actions full"><button type="button" class="btn btn-small" @click="addBay(extension)">Eigene Plätze hinzufügen</button><button type="button" class="btn btn-small" @click="extensions.splice(i, 1)">Erweiterung entfernen</button></div>
   </fieldset>
   <div class="actions"><button type="button" class="btn btn-small" @click="add">Erweiterung hinzufügen</button></div>
 </template>

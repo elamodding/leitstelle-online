@@ -1,0 +1,62 @@
+import type { Bay, Building, BuildingExtension, BuildingType, EquipmentType, Vehicle, VehicleType } from './types'
+
+export const KIND_NAMES: Record<EquipmentType['kind'], string> = { TRAILER: 'Anhänger', CONTAINER: 'Abrollbehälter', MODULE: 'Rollcontainer' }
+
+const builtExtensions = (building: Building, type?: BuildingType): BuildingExtension[] =>
+  type?.extensions.filter((e) => building.extensions.includes(e.key)) ?? []
+
+/** Plätze aus Erweiterungen, die nur bestimmte Fahrzeuge und Ausrüstung aufnehmen. */
+export const baysOf = (building: Building, type?: BuildingType): Bay[] => builtExtensions(building, type).flatMap((e) => e.bays)
+export const storageOf = (building: Building, type?: BuildingType) => builtExtensions(building, type).reduce((sum, e) => sum + e.storage, 0)
+
+/** Erweiterungen, von denen es für dieses Fahrzeug oder diese Ausrüstung eine braucht. Leer, wenn es schon geht. */
+export function lockedBy(key: string, building: Building, type?: BuildingType): BuildingExtension[] {
+  const needed = type?.extensions.filter((e) => e.unlocks.includes(key)) ?? []
+  return needed.some((e) => building.extensions.includes(e.key)) ? [] : needed
+}
+
+/**
+ * Wie viele Fahrzeuge einen allgemeinen Stellplatz brauchen, wenn alle möglichst auf ihren eigenen Plätzen stehen.
+ * Gleiche Regeln wie auf dem Server. Unendlich, wenn Anhänger oder Abrollbehälter keinen Platz finden.
+ */
+export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: string[]): number {
+  const places = bays.flatMap((b) => Array.from({ length: b.count }, () => b.types))
+  const taken: (string | undefined)[] = places.map(() => undefined)
+  function place(key: string, tried: Set<number>): boolean {
+    for (const [i, types] of places.entries()) {
+      if (tried.has(i) || !types.includes(key)) continue
+      tried.add(i)
+      const other = taken[i]
+      if (other === undefined || place(other, tried)) {
+        taken[i] = key
+        return true
+      }
+    }
+    return false
+  }
+  if (!equipment.every((key) => place(key, new Set()))) return Infinity
+  return vehicles.filter((key) => !place(key, new Set())).length
+}
+
+const usable = (type: EquipmentType, vehicle: Vehicle) =>
+  vehicle.crew >= type.minCrew && type.requiredTrainings.every((n) => (vehicle.trainings[n.key] ?? 0) >= n.count)
+
+/** Fahrzeugtyp samt den Funktionen der verladenen Ausrüstung, die seine Besatzung bedienen kann. */
+export function equippedType(type: VehicleType | undefined, vehicle: Vehicle, equipment: ReadonlyMap<number, EquipmentType>): VehicleType | undefined {
+  if (!type || !vehicle.equipment.length) return type
+  const loaded = vehicle.equipment.map((id) => equipment.get(id)).filter((e): e is EquipmentType => !!e && usable(e, vehicle))
+  if (!loaded.length) return type
+  const roles = new Set([type, ...loaded].flatMap((t) => t.capabilities.roles ?? []))
+  return { ...type, capabilities: { ...type.capabilities, roles: [...roles] } }
+}
+
+/** Warum sich die Ausrüstung nicht auf dieses Fahrzeug verladen lässt. Leer, wenn es geht. */
+export function loadProblem(item: EquipmentType, carrier: VehicleType, loaded: EquipmentType[]): string {
+  if (![carrier.key, ...loaded.map((l) => l.key)].some((key) => item.carriers.includes(key))) return 'passt nicht'
+  if (item.kind !== 'MODULE') {
+    return loaded.some((l) => l.kind === item.kind) ? `hat schon einen ${item.kind === 'TRAILER' ? 'Anhänger' : 'Abrollbehälter'}` : ''
+  }
+  const space = [carrier, ...loaded.filter((l) => l.kind === 'CONTAINER')].reduce((sum, t) => sum + (t.capabilities.load ?? 0), 0)
+  const used = loaded.filter((l) => l.kind === 'MODULE').reduce((sum, l) => sum + l.size, 0)
+  return space - used < item.size ? 'Ladefläche zu klein' : ''
+}

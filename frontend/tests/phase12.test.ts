@@ -9,7 +9,7 @@ const vehicle = (id: number, cost: number, capabilities = {}, requiredTrainings:
   ({ id, cost, maxCrew: id, capabilities, requiredTrainings }) as unknown as VehicleType
 const types = [vehicle(1, 9000, { water: 2000, pump: 1000 }), vehicle(2, 4500, { pump: 1000 }), vehicle(3, 32000, {}, [{}]), vehicle(4, 15000, { water: 5000, pump: 2400 })]
 const ids = (filter: Parameters<typeof shopOffers>[1], sort: Parameters<typeof shopOffers>[2]) =>
-  shopOffers(types, filter, sort, 10_000, (t) => t.cost).map((t) => t.id)
+  shopOffers(types, filter, sort, { credits: 10_000, price: (t) => t.cost, unlocked: () => true }).map((t) => t.id)
 
 describe('Fahrzeugkauf', () => {
   it('sorts by price ascending and by equipment descending', () => {

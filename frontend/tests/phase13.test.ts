@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import vehicleTypes from '@seed/vehicle-types.json'
 import { vehicleIcon } from '@/lib/icons'
-import { byCategory, CATEGORIES } from '@/lib/shop'
+import { byCategory } from '@/lib/shop'
 import { formatKm } from '@/lib/format'
 import { breathingNeed, notReadyReason } from '@/lib/staff'
 import type { Vehicle, VehicleType } from '@/lib/types'
@@ -33,19 +33,22 @@ describe('Blaulicht', () => {
 })
 
 describe('Kaufübersicht', () => {
-  const type = (id: number, category?: string) => ({ id, capabilities: { category } }) as VehicleType
+  const type = (id: number, category?: string, order?: number) => ({ id, capabilities: { category, order } }) as VehicleType
 
-  it('groups by category in a fixed order and keeps the order inside', () => {
-    const groups = byCategory([type(1), type(2, 'Tanklöschfahrzeuge'), type(3, 'Eigene'), type(5, 'Löschfahrzeuge'), type(4, 'Löschfahrzeuge')])
+  it('groups by category in the order of the list and keeps the order inside', () => {
+    const groups = byCategory([type(1), type(2, 'Tanklöschfahrzeuge', 2001), type(3, 'Eigene'), type(5, 'Löschfahrzeuge', 1002), type(4, 'Löschfahrzeuge', 1001)])
     expect(groups.map((g) => [g.name, g.types.map((t) => t.id)])).toEqual([
       ['Löschfahrzeuge', [5, 4]], ['Tanklöschfahrzeuge', [2]], ['Eigene', [3]], ['Weitere Fahrzeuge', [1]],
     ])
   })
 
-  it('knows the category of every fire vehicle', () => {
-    const fire = (vehicleTypes as { org: string; capabilities: { category?: string } }[]).filter((t) => t.org === 'fire')
+  it('knows category and place of every fire vehicle', () => {
+    const fire = (vehicleTypes as { org: string; capabilities: { category?: string; order?: number } }[]).filter((t) => t.org === 'fire')
     expect(fire.length).toBeGreaterThan(75)
-    for (const t of fire) expect(CATEGORIES).toContain(t.capabilities.category)
+    for (const t of fire) {
+      expect(t.capabilities.category).toBeTruthy()
+      expect(t.capabilities.order).toBeGreaterThan(0)
+    }
   })
 })
 

@@ -54,7 +54,7 @@ export function neededTrainings(mission: Mission, trainings: Training[]): Traini
   return trainings.filter((t) => labels.has(t.name))
 }
 
-/** Fahrzeugtypen, die eine auch mit den anfahrenden Kräften noch offene Anforderung erfüllen helfen. */
-export function neededTypes(mission: Mission): Set<number> {
-  return new Set(mission.withEnroute.flatMap((r, i) => (r.present < r.required ? (mission.helpfulTypes[i] ?? []) : [])))
+/** Fahrzeug- oder Ausrüstungstypen, die eine auch mit den anfahrenden Kräften noch offene Anforderung erfüllen helfen. */
+export function neededTypes(mission: Mission, helpful: number[][] = mission.helpfulTypes): Set<number> {
+  return new Set(mission.withEnroute.flatMap((r, i) => (r.present < r.required ? (helpful[i] ?? []) : [])))
 }

@@ -1,52 +1,72 @@
 import { formatFactor, formatNumber } from './format'
-import type { VehicleType } from './types'
+import type { EquipmentType, VehicleType } from './types'
 
-export const waterOf = (type: VehicleType) => Number(type.capabilities.water ?? 0)
-export const pumpOf = (type: VehicleType) => Number(type.capabilities.pump ?? 0)
+/** Was die Kaufübersicht anbietet: Fahrzeuge und die Ausrüstung, die sie mitnehmen. */
+export type Offer = VehicleType | EquipmentType
+export const isEquipment = (offer: Offer): offer is EquipmentType => 'kind' in offer
 
-export type ShopSort = 'price' | 'water' | 'pump' | 'crew'
+export const waterOf = (offer: Offer) => Number(offer.capabilities.water ?? 0)
+export const pumpOf = (offer: Offer) => Number(offer.capabilities.pump ?? 0)
+export const crewOf = (offer: Offer) => (isEquipment(offer) ? 0 : offer.maxCrew)
+const orderOf = (offer: Offer) => offer.capabilities.order ?? Infinity
+
+export type ShopSort = 'list' | 'price' | 'water' | 'pump' | 'crew'
 export const SHOP_SORTS: { key: ShopSort; label: string }[] = [
+  { key: 'list', label: 'Übersicht' },
   { key: 'price', label: 'Preis' },
   { key: 'water', label: 'Wassertank' },
   { key: 'pump', label: 'Pumpenleistung' },
   { key: 'crew', label: 'Besatzung' },
 ]
 
-export type ShopFilter = 'all' | 'affordable' | 'water' | 'pump' | 'untrained'
+export type ShopFilter = 'all' | 'unlocked' | 'affordable' | 'water' | 'pump' | 'untrained'
 export const SHOP_FILTERS: { key: ShopFilter; label: string }[] = [
   { key: 'all', label: 'Alle' },
+  { key: 'unlocked', label: 'Freigeschaltet' },
   { key: 'affordable', label: 'Bezahlbar' },
   { key: 'water', label: 'Mit Wassertank' },
   { key: 'pump', label: 'Mit Pumpe' },
   { key: 'untrained', label: 'Ohne Lehrgang' },
 ]
 
-/** Reihenfolge der Kategorien in der Kaufübersicht. Eigene Kategorien aus dem Admin-Bereich folgen danach. */
-export const CATEGORIES = ['Löschfahrzeuge', 'Tanklöschfahrzeuge', 'Hubrettungsfahrzeuge', 'Rüst- und Kranfahrzeuge', 'Gerätewagen',
-  'Logistikfahrzeuge', 'Wechselladerfahrzeuge', 'Führungs- und Mannschaftsfahrzeuge']
 const OTHER = 'Weitere Fahrzeuge'
-export const categoryOf = (type: VehicleType) => type.capabilities.category || OTHER
+export const categoryOf = (offer: Offer) => offer.capabilities.category || OTHER
 
-/** Fahrzeuge je Kategorie, die Reihenfolge innerhalb bleibt. Fahrzeuge ohne Kategorie stehen am Ende. */
-export function byCategory(types: VehicleType[]): { name: string; types: VehicleType[] }[] {
-  const groups = new Map<string, VehicleType[]>()
-  for (const type of types) groups.set(categoryOf(type), [...(groups.get(categoryOf(type)) ?? []), type])
-  const rank = (name: string) => (name === OTHER ? Infinity : CATEGORIES.includes(name) ? CATEGORIES.indexOf(name) : CATEGORIES.length)
-  return [...groups].map(([name, list]) => ({ name, types: list }))
-    .sort((a, b) => (rank(a.name) === rank(b.name) ? a.name.localeCompare(b.name, 'de') : rank(a.name) - rank(b.name)))
+/**
+ * Angebote je Kategorie, die Reihenfolge innerhalb bleibt. Die Kategorien folgen ihrer kleinsten Ordnungsnummer, die
+ * sich im Admin-Bereich ändern lässt. Was keine Kategorie hat, steht am Ende.
+ */
+export function byCategory<T extends Offer>(offers: T[]): { name: string; types: T[] }[] {
+  const groups = new Map<string, T[]>()
+  for (const offer of offers) groups.set(categoryOf(offer), [...(groups.get(categoryOf(offer)) ?? []), offer])
+  const rank = (name: string) => (name === OTHER ? 1 : 0)
+  const first = (list: T[]) => Math.min(...list.map(orderOf))
+  return [...groups].map(([name, types]) => ({ name, types, first: first(types) }))
+    .sort((a, b) => rank(a.name) - rank(b.name) || (a.first === b.first ? a.name.localeCompare(b.name, 'de') : a.first - b.first))
+    .map(({ name, types }) => ({ name, types }))
 }
 
-/** Preis aufsteigend, alles andere absteigend. Gleichstand entscheidet der Preis. */
-export function shopOffers(types: VehicleType[], filter: ShopFilter, sort: ShopSort, credits: number, price: (type: VehicleType) => number): VehicleType[] {
-  const shown: Record<ShopFilter, (type: VehicleType) => boolean> = {
+export interface ShopRules {
+  credits: number
+  price: (offer: Offer) => number
+  unlocked: (offer: Offer) => boolean
+}
+
+/** Übersicht und Preis aufsteigend, alles andere absteigend. Gleichstand entscheidet der Preis. */
+export function shopOffers<T extends Offer>(offers: T[], filter: ShopFilter, sort: ShopSort, { credits, price, unlocked }: ShopRules): T[] {
+  const shown: Record<ShopFilter, (offer: T) => boolean> = {
     all: () => true,
-    affordable: (t) => price(t) <= credits,
-    water: (t) => waterOf(t) > 0,
-    pump: (t) => pumpOf(t) > 0,
-    untrained: (t) => !t.requiredTrainings.length,
+    unlocked,
+    affordable: (o) => price(o) <= credits,
+    water: (o) => waterOf(o) > 0,
+    pump: (o) => pumpOf(o) > 0,
+    untrained: (o) => !o.requiredTrainings.length,
   }
-  const value: Record<ShopSort, (type: VehicleType) => number> = { price: () => 0, water: waterOf, pump: pumpOf, crew: (t) => t.maxCrew }
-  return types.filter(shown[filter]).sort((a, b) => value[sort](b) - value[sort](a) || price(a) - price(b) || a.id - b.id)
+  const list = offers.filter(shown[filter])
+  const byPrice = (a: T, b: T) => price(a) - price(b) || a.id - b.id
+  if (sort === 'list') return list.sort((a, b) => (orderOf(a) === orderOf(b) ? byPrice(a, b) : orderOf(a) - orderOf(b)))
+  const value: Record<Exclude<ShopSort, 'list'>, (offer: T) => number> = { price: () => 0, water: waterOf, pump: pumpOf, crew: crewOf }
+  return list.sort((a, b) => value[sort](b) - value[sort](a) || byPrice(a, b))
 }
 
 /** Übliche Abpump-Einsätze zum Vergleich, in Litern pro Minute. */
@@ -61,4 +81,10 @@ export function pumpEffect(pump: number, amount: number, maxFactor: number): str
   if (pump < amount) return `${formatNumber(Math.ceil(amount / pump))} Fahrzeuge nötig`
   const factor = Math.min(maxFactor, pump / amount)
   return factor > 1 ? `reicht, ${formatFactor(factor)}-mal so schnell` : 'reicht genau'
+}
+
+/** Kurznamen zu Schlüsseln, ab `limit` gekürzt. */
+export function nameList(keys: string[], types: Offer[], limit: number): string {
+  const names = keys.map((key) => types.find((t) => t.key === key)?.shortName ?? key)
+  return names.length > limit ? `${names.slice(0, limit).join(' / ')} und ${names.length - limit} weitere` : names.join(limit > 4 ? ', ' : ' / ')
 }

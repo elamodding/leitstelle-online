@@ -2,7 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { filterItems, KINDS, ORG_LABEL, ORGS, titleOf, type Filter } from '../../content'
 import type { ContentItem, ContentKind } from '../../types'
-import type { Org } from '@/lib/types'
+import { KIND_NAMES } from '@/lib/equipment'
+import type { EquipmentType, Org } from '@/lib/types'
 import BulkBar from './BulkBar.vue'
 import TransferBar from './TransferBar.vue'
 
@@ -30,7 +31,7 @@ function done() {
 <template>
   <div class="page-head">
     <input v-model="filter.q" class="input" type="search" placeholder="Name oder Schlüssel" aria-label="Inhalte durchsuchen" />
-    <select v-model="filter.org" class="input" aria-label="Organisation filtern">
+    <select v-if="kind !== 'equipment-types'" v-model="filter.org" class="input" aria-label="Organisation filtern">
       <option value="">Alle Organisationen</option>
       <option v-for="org in ORGS" :key="org" :value="org">{{ ORG_LABEL[org] }}</option>
     </select>
@@ -48,7 +49,7 @@ function done() {
       <thead>
         <tr>
           <th><input type="checkbox" :checked="allSelected" aria-label="Alle angezeigten wählen" @change="toggleAll" /></th>
-          <th>Name</th><th>Schlüssel</th><th>Organisation</th><th>Zustand</th><th class="num">Verwendet</th>
+          <th>Name</th><th>Schlüssel</th><th>{{ kind === 'equipment-types' ? 'Art' : 'Organisation' }}</th><th>Zustand</th><th class="num">Verwendet</th>
         </tr>
       </thead>
       <tbody>
@@ -56,7 +57,7 @@ function done() {
           <td><input v-model="selected" type="checkbox" :value="item.key" :aria-label="`${titleOf(item.data)} wählen`" /></td>
           <td><button type="button" class="link" @click="emit('open', item.key)">{{ titleOf(item.data) }}</button></td>
           <td class="muted">{{ item.key }}</td>
-          <td>{{ ORG_LABEL[item.data.org as Org] }}</td>
+          <td>{{ kind === 'equipment-types' ? KIND_NAMES[item.data.kind as EquipmentType['kind']] : ORG_LABEL[item.data.org as Org] }}</td>
           <td><span class="tag" :class="{ 'tag-good': item.active }">{{ item.active ? 'Aktiv' : 'Inaktiv' }}</span></td>
           <td class="num">{{ item.used }}</td>
         </tr>

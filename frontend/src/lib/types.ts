@@ -101,6 +101,68 @@ export interface BuildingExtension {
   premium: number
   /** Nur in jedem so vielten fertigen Gebäude dieses Typs möglich, 0 = in jedem. */
   perBuildings: number
+  /** Schlüssel der Fahrzeuge und Ausrüstung, die es hier erst mit dieser Erweiterung gibt. */
+  unlocks: string[]
+  /** Zusätzliche Plätze nur für bestimmte Fahrzeuge und Ausrüstung. */
+  bays: Bay[]
+  /** Lagerplätze für Rollcontainer. */
+  storage: number
+  /** Für die Einsätze dieses Gebäudetyps zählt das Gebäude mit. */
+  countsAs?: string
+  /** Auf die Einsätze dieser Erweiterung kann sich die Wache beschränken. */
+  specialization?: string
+}
+
+export interface Bay {
+  count: number
+  types: string[]
+}
+
+/** Anhänger, Abrollbehälter oder Rollcontainer. Verladen ergänzt es die Funktionen seines Fahrzeugs. */
+export interface EquipmentType {
+  id: number
+  key: string
+  name: string
+  shortName: string
+  kind: 'TRAILER' | 'CONTAINER' | 'MODULE'
+  cost: number
+  /** Lagerplätze und Ladefläche, nur bei Rollcontainern. */
+  size: number
+  /** Schlüssel der Fahrzeuge, bei Rollcontainern auch der Abrollbehälter, die es mitnehmen. */
+  carriers: string[]
+  capabilities: Capabilities
+  minCrew: number
+  requiredTrainings: { key: string; count: number }[]
+  allowedBuildings: string[]
+  active: boolean
+}
+
+export interface Equipment {
+  id: number
+  typeId: number
+  /** Fahrzeug, auf das es verladen ist. */
+  vehicleId?: number
+}
+
+export interface Capabilities {
+  roles?: string[]
+  /** Liter. */
+  water?: number
+  /** Liter pro Minute. */
+  pump?: number
+  /** Liter Sonderlöschmittel. */
+  foam?: number
+  /** So viel Prozent mehr bringt das Löschwasser aller Fahrzeuge vor Ort. */
+  waterBonus?: number
+  /** Ladefläche für Rollcontainer. */
+  load?: number
+  /** So viele Patienten oder Gefangene versorgt das Fahrzeug gleichzeitig. */
+  persons?: number
+  speedKmh?: number
+  category?: string
+  /** Platz in der Kaufübersicht, kleine Zahlen zuerst. */
+  order?: number
+  [key: string]: unknown
 }
 
 /** Lehrgang. `school` ist der Schlüssel des Gebäudetyps, `cost` gilt je Teilnehmer. */
@@ -132,8 +194,7 @@ export interface VehicleType {
   minCrew: number
   maxCrew: number
   speedFactor: number
-  /** `water` in Litern, `pump` in Litern pro Minute. */
-  capabilities: { roles?: string[]; water?: number; pump?: number; speedKmh?: number; category?: string; [key: string]: unknown }
+  capabilities: Capabilities
   cost: number
   allowedBuildings: string[]
   requiredTrainings: { key: string; count: number }[]
@@ -179,6 +240,9 @@ export interface Building {
   constructions: Construction[]
   /** Aufschlag in Prozent auf die Vergütung von Patienten, je Fachabteilung. */
   bonuses: Record<string, number>
+  equipment: Equipment[]
+  /** Erweiterung, die die Wache auf bestimmte Einsätze beschränkt. */
+  specialization?: string
 }
 
 export interface Construction {
@@ -305,6 +369,8 @@ export interface Vehicle {
   arriveAt?: string
   /** So lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung. */
   unavailableUntil?: string
+  /** Typen der verladenen Ausrüstung. */
+  equipment: number[]
   lat: number
   lon: number
   version: number
@@ -362,6 +428,8 @@ export interface TransportDestination {
 
 export interface TransportOptions {
   person: Person
+  /** Alle im Fahrzeug, bei Großraumfahrzeugen mehrere. */
+  persons: Person[]
   destinations: TransportDestination[]
 }
 
@@ -408,6 +476,8 @@ export interface Mission {
   withEnroute: RequirementStatus[]
   /** Je Anforderung (gleiche Reihenfolge) die Fahrzeugtypen, die etwas dazu beitragen. */
   helpfulTypes: number[][]
+  /** Ebenso für verladene Ausrüstung. */
+  helpfulEquipment: number[][]
   /** Patienten und Gefangene, auch bereits abtransportierte. */
   persons: Person[]
   /** Verlauf, neueste zuerst. */
@@ -544,6 +614,7 @@ export interface Snapshot {
   me: Profile
   buildingTypes: BuildingType[]
   vehicleTypes: VehicleType[]
+  equipmentTypes: EquipmentType[]
   vehicleRoles: VehicleRole[]
   trainings: Training[]
   aao: AaoPreset[]

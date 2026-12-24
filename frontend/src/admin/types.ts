@@ -1,6 +1,6 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type {
-  Article, Building, BuildingType, GameEvent, Member, Mission, Org, Rank, Route, Training, Transaction, Vehicle, VehicleRole, VehicleType,
+  Article, Building, BuildingType, GameEvent, Member, Mission, Org, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
 } from '@/lib/types'
 
 export type Role = 'PLAYER' | 'SUPPORT' | 'CONTENT_EDITOR' | 'MODERATOR' | 'ADMIN' | 'OWNER'
@@ -35,6 +35,7 @@ export interface TemplateRef {
 export interface Choices {
   buildingTypes: BuildingType[]
   vehicleTypes: VehicleType[]
+  equipmentTypes: EquipmentType[]
   roles: VehicleRole[]
   trainings: Training[]
   templates: TemplateRef[]
@@ -133,7 +134,7 @@ export interface MissionContent {
   requirements: Requirement[]
   durationSeconds: number
   credits: number
-  unlock?: { buildings?: Record<string, number>; vehicles?: number }
+  unlock?: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }
   locationTypes?: ('ADDRESS' | 'ROAD' | 'WATER' | 'MOUNTAIN' | 'COAST')[]
   weight?: number
   season?: string
@@ -342,7 +343,7 @@ export interface BulkOverview {
   finishedAt?: string
 }
 
-export type ContentKind = 'mission-templates' | 'vehicle-types' | 'building-types' | 'trainings'
+export type ContentKind = 'mission-templates' | 'vehicle-types' | 'equipment-types' | 'building-types' | 'trainings'
 
 /** Eintrag im Format der Seed-Dateien, Aufbau siehe seed/schema. */
 export type ContentData = { key: string } & Record<string, unknown>

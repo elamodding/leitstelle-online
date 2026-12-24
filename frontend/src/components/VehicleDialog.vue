@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { lockedBy } from '@/lib/equipment'
 import { formatDateTime } from '@/lib/format'
 import { breathingNeed, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
+import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 
 const props = defineProps<{ id: number }>()
@@ -46,7 +48,8 @@ const problem = computed(() => {
 /** Einsatzbereit, aber mit weniger Leuten als vorgesehen. */
 const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !m.course).length, type.value) : ''))
 const targets = computed(() => [...game.buildings.values()].filter((b) =>
-  b.id !== vehicle.value?.buildingId && type.value?.allowedBuildings.includes(game.buildingType.get(b.typeId)?.key ?? '')))
+  b.id !== vehicle.value?.buildingId && type.value?.allowedBuildings.includes(game.buildingType.get(b.typeId)?.key ?? '')
+  && !lockedBy(type.value.key, b, game.buildingType.get(b.typeId)).length))
 
 onMounted(async () => {
   history.value = await game.attempt(() => api.vehicleMissions(props.id)) ?? []
@@ -127,6 +130,11 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <button class="btn" :disabled="busy || !!draft || vehicle.status !== 2 || target === undefined">Verlegen</button>
       <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : volunteers ? 'Die Freiwilligen bleiben bei ihrer Wache.' : 'Die Besatzung zieht mit um.' }}</span>
     </form>
+
+    <template v-if="station && (vehicle.equipment.length || (home && station.equipment.length))">
+      <h3>Ausrüstung</h3>
+      <EquipmentSection :building="station" :type="game.buildingType.get(station.typeId)" :vehicle="vehicle" />
+    </template>
 
     <template v-if="volunteers && home">
       <h3>Besatzung <span class="muted">bis zu {{ vehicle.crew }} von {{ type.maxCrew }} Plätzen</span></h3>

@@ -1,11 +1,12 @@
 /** Reine Logik der Inhalts-Editoren, ohne DOM. */
-import type { Org, Terrain } from '@/lib/types'
+import type { Bay, Capabilities, EquipmentType, Org, Terrain } from '@/lib/types'
 import { ORG_LABEL } from './content-labels'
 import type { ContentData, ContentItem, ContentKind } from './types'
 
 export const KINDS: { key: ContentKind; label: string; single: string }[] = [
   { key: 'mission-templates', label: 'Einsätze', single: 'Einsatz' },
   { key: 'vehicle-types', label: 'Fahrzeuge', single: 'Fahrzeug' },
+  { key: 'equipment-types', label: 'Ausrüstung', single: 'Ausrüstung' },
   { key: 'building-types', label: 'Gebäude', single: 'Gebäude' },
   { key: 'trainings', label: 'Ausbildungen', single: 'Ausbildung' },
 ]
@@ -24,8 +25,21 @@ export interface VehicleData extends ContentData {
   cost?: number
   allowedBuildings: string[]
   requiredTrainings: { key: string; count?: number }[]
-  capabilities: { roles?: string[]; [key: string]: unknown }
+  capabilities: Capabilities
   icon: string
+}
+
+export interface EquipmentData extends ContentData {
+  name: string
+  shortName: string
+  kind: EquipmentType['kind']
+  cost?: number
+  size?: number
+  carriers: string[]
+  allowedBuildings: string[]
+  minCrew?: number
+  requiredTrainings: { key: string; count?: number }[]
+  capabilities: Capabilities
 }
 
 export interface ExtensionData {
@@ -44,6 +58,11 @@ export interface ExtensionData {
   bonus?: number
   premium?: number
   perBuildings?: number
+  unlocks?: string[]
+  bays?: Bay[]
+  storage?: number
+  countsAs?: string
+  specialization?: string
 }
 
 export interface BuildingData extends ContentData {
@@ -158,6 +177,7 @@ export function parseImport(text: string): { items: ContentData[] } | { error: s
 const SHAPES: Record<ContentKind, { lists: string[]; objects: string[] }> = {
   'mission-templates': { lists: ['requirements', 'locationTypes', 'escalations', 'reinforcements'], objects: ['unlock', 'patients', 'prisoners', 'call'] },
   'vehicle-types': { lists: ['allowedBuildings', 'requiredTrainings'], objects: ['capabilities'] },
+  'equipment-types': { lists: ['allowedBuildings', 'carriers', 'requiredTrainings'], objects: ['capabilities'] },
   'building-types': { lists: ['extensions'], objects: ['capacity'] },
   trainings: { lists: [], objects: [] },
 }
@@ -182,6 +202,7 @@ export function prepare(kind: ContentKind, source: ContentData): ContentData {
   const defaults: Record<ContentKind, Record<string, unknown>> = {
     'mission-templates': { requirements: [], locationTypes: ['ADDRESS'], unlock: {} },
     'vehicle-types': { allowedBuildings: [], requiredTrainings: [], capabilities: {} },
+    'equipment-types': { allowedBuildings: [], carriers: [], requiredTrainings: [], capabilities: {} },
     'building-types': { capacity: {}, extensions: [] },
     trainings: {},
   }
@@ -195,6 +216,7 @@ export function emptyData(kind: ContentKind): ContentData {
     'vehicle-types': {
       name: '', shortName: '', org: 'fire', minCrew: 1, maxCrew: 2, radioCode: '', speedFactor: 1, cost: 10000, icon: 'truck',
     },
+    'equipment-types': { name: '', shortName: '', kind: 'TRAILER', cost: 5000 },
     'building-types': { name: '', org: 'fire', cost: 50000, baseSlots: 2, icon: 'station-fire' },
     trainings: { name: '', org: 'fire', durationMinutes: 60, cost: 1000, school: '', description: '' },
   }

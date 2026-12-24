@@ -110,6 +110,15 @@ export const api = {
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
   buyVehicle: (buildingId: number, type: string) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
+  buyEquipment: (buildingId: number, type: string) =>
+    request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type }),
+  /** Ohne Fahrzeug wird abgeladen. */
+  loadEquipment: (id: number, vehicleId?: number) =>
+    request<Building>('PUT', `/api/v1/equipment/${id}/vehicle`, { vehicleId }),
+  scrapEquipment: (id: number) => request<Building>('DELETE', `/api/v1/equipment/${id}`),
+  /** Ohne Schlüssel kommen wieder alle Einsätze. */
+  specialize: (id: number, key?: string) =>
+    request<Building>('PUT', `/api/v1/buildings/${id}/specialization`, { key }),
   personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),

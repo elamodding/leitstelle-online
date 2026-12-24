@@ -49,6 +49,8 @@ public class BuildingService {
      * @param muster   laufende Anfahrt der Einsatzkräfte zur Wache, sonst {@code null}
      * @param level    Ausbaustufe, beginnt bei 0
      * @param bonuses  Aufschlag in Prozent auf die Vergütung von Patienten, je Fachabteilung
+     * @param equipment Anhänger, Abrollbehälter und Rollcontainer dieser Wache
+     * @param specialization Erweiterung, die die Wache auf bestimmte Einsätze beschränkt, sonst {@code null}
      * @param constructions laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
@@ -56,7 +58,8 @@ public class BuildingService {
                            List<String> departments, int occupied, int personnel, int personnelCapacity, int classrooms,
                            int seats, List<Course> courses, Long allianceId, boolean volunteer,
                            Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster,
-                           List<Construction> constructions, Map<String, Integer> bonuses) {
+                           List<Construction> constructions, Map<String, Integer> bonuses, List<Equipment> equipment,
+                           String specialization) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -71,6 +74,10 @@ public class BuildingService {
                 throw ApiException.conflict("Dieses Gebäude ist noch im Bau.");
             }
         }
+    }
+
+    /** @param vehicleId Fahrzeug, auf das sie verladen ist, sonst {@code null} */
+    public record Equipment(long id, long typeId, Long vehicleId) {
     }
 
     public enum Work { BUILDING, LEVEL, EXTENSION }
@@ -113,7 +120,7 @@ public class BuildingService {
     private static final double MAX_ROAD_DISTANCE = 300;
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
-                   ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.bonus_slots, b.volunteer,
+                   ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.specialization, b.bonus_slots, b.volunteer,
                    b.volunteer_changed_at, b.duty_seed, b.muster_json,
                    (SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'strength', c.strength, 'days', c.days,
                         'reason', c.reason, 'ratedBy', c.rated_by, 'joined', c.joined, 'startedAt', c.started_at,
@@ -129,7 +136,10 @@ public class BuildingService {
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.kind, 'key', c.key,
                         'vehicle', v.key, 'startedAt', c.started_at, 'endsAt', c.ends_at) ORDER BY c.ends_at, c.id), '[]')
                     FROM constructions c LEFT JOIN vehicle_types v ON v.id = c.vehicle_type_id
-                    WHERE c.building_id = b.id) AS constructions
+                    WHERE c.building_id = b.id) AS constructions,
+                   (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'typeId', e.type_id, 'vehicleId',
+                        e.vehicle_id) ORDER BY e.id), '[]')
+                    FROM equipment e WHERE e.building_id = b.id) AS equipment
             FROM buildings b
             """;
 
@@ -140,6 +150,9 @@ public class BuildingService {
     };
 
     private static final TypeReference<List<Construction>> CONSTRUCTIONS = new TypeReference<>() {
+    };
+
+    private static final TypeReference<List<Equipment>> EQUIPMENT = new TypeReference<>() {
     };
 
     private static final TypeReference<List<Course>> COURSES = new TypeReference<>() {
@@ -285,14 +298,14 @@ public class BuildingService {
         if (!known.containsAll(extensions)) {
             throw ApiException.badRequest("Diese Erweiterung gibt es hier nicht.");
         }
-        db.sql("UPDATE buildings SET name = :name, level = :level, extensions_json = :extensions::jsonb WHERE id = :id")
+        db.sql("UPDATE buildings SET name = :name, level = :level, extensions_json = :extensions::jsonb, "
+                        + "specialization = CASE WHEN jsonb_exists(:extensions::jsonb, specialization) "
+                        + "THEN specialization END WHERE id = :id")
                 .param("name", name.trim()).param("level", level)
                 .param("extensions", json.write(known.stream().filter(extensions::contains).toList()))
                 .param("id", id).update();
         Building after = find(id).orElseThrow();
-        long vehicles = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id").param("id", id)
-                .query(Long.class).single();
-        if (vehicles > after.slots() && after.slots() < before.slots()
+        if (!hasRoom(after) && hasRoom(before) || !hasStorage(after) && hasStorage(before)
                 || after.personnel() > after.personnelCapacity()
                 && after.personnelCapacity() < before.personnelCapacity()
                 || after.occupied() > after.beds() + after.cells()) {
@@ -300,6 +313,48 @@ public class BuildingService {
         }
         changed(after);
         return after;
+    }
+
+    /** Haben alle Fahrzeuge, Anhänger und Abrollbehälter dieser Wache einen Platz? */
+    public boolean hasRoom(Building building) {
+        return Parking.fits(building.slots(), built(building).flatMap(e -> e.bays().stream()).toList(),
+                db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.building_id = :id")
+                        .param("id", building.id()).query(String.class).list(),
+                equipmentTypes(building).filter(t -> t.kind() != Catalog.EquipmentKind.MODULE)
+                        .map(Catalog.EquipmentType::key).toList());
+    }
+
+    /** Passen alle Rollcontainer dieser Wache in ihr Lager? */
+    public boolean hasStorage(Building building) {
+        return equipmentTypes(building).filter(t -> t.kind() == Catalog.EquipmentKind.MODULE)
+                .mapToInt(Catalog.EquipmentType::size).sum() <= built(building).mapToInt(Catalog.Extension::storage).sum();
+    }
+
+    private Stream<Catalog.EquipmentType> equipmentTypes(Building building) {
+        return building.equipment().stream().map(e -> catalog.equipmentType(e.typeId()));
+    }
+
+    private Stream<Catalog.Extension> built(Building building) {
+        return building.unfinished() ? Stream.empty() : catalog.buildingType(building.typeId()).extensions().stream()
+                .filter(e -> building.extensions().contains(e.key()));
+    }
+
+    /**
+     * Beschränkt die Einsätze einer Wache auf eine Spezialisierung.
+     *
+     * @param key gebaute Erweiterung, {@code null} hebt die Beschränkung auf
+     */
+    @Transactional
+    public Building specialize(long userId, long buildingId, String key) {
+        Building building = lock(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
+        if (key != null && built(building).noneMatch(e -> e.key().equals(key) && e.specialization() != null)) {
+            throw ApiException.badRequest("Diese Spezialisierung hat die Wache nicht.");
+        }
+        db.sql("UPDATE buildings SET specialization = :key WHERE id = :id").param("key", key, Types.VARCHAR)
+                .param("id", buildingId).update();
+        changed(building);
+        return find(buildingId).orElseThrow();
     }
 
     /** Verlegt ein Gebäude. Fahrzeuge auf der Wache ziehen mit, die anderen kehren zum neuen Ort zurück. */
@@ -413,7 +468,8 @@ public class BuildingService {
     /** So hoch, dass es niemand zahlen kann, wenn auf keine dieser Wachen ein Grundfahrzeug passt. */
     private long cheapestBasicVehicle(List<Catalog.BuildingType> stations) {
         return catalog.vehicleTypes().stream().filter(v -> v.active() && v.isBasic()
-                        && stations.stream().anyMatch(s -> v.allowedBuildings().contains(s.key())))
+                        && stations.stream().anyMatch(s -> v.allowedBuildings().contains(s.key())
+                                && s.unlocking(v.key()).isEmpty()))
                 .mapToLong(v -> prices.vehicle(v.cost())).min().orElse(Long.MAX_VALUE / 2);
     }
 
@@ -478,7 +534,8 @@ public class BuildingService {
                 Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("volunteer"), staffingLock(rs),
                 rs.getString("campaign") == null ? null : json.read(rs.getString("campaign"), Campaign.class),
                 rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs),
-                constructions, ready == 0 ? Map.of() : bonuses(type, built));
+                constructions, ready == 0 ? Map.of() : bonuses(type, built),
+                json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"));
     }
 
     private static Map<String, Integer> bonuses(Catalog.BuildingType type, List<Catalog.Extension> built) {

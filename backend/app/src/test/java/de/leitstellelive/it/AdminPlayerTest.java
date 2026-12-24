@@ -141,7 +141,7 @@ class AdminPlayerTest extends AdminFixtures {
                 List.of("zugfuehrer"))));
         assertThat(detail(admin, player).get("personnel")).hasSize(before + 3);
         assertThat(admin.post(ADMIN + "/personnel", Map.of("buildingId", station, "count", 3, "trainings",
-                List.of("notarzt"))).status()).isEqualTo(400);
+                List.of("diensthund"))).status()).isEqualTo(400);
 
         Response taught = admin.post(ADMIN + "/players/" + player.id + "/trainings", Map.of("training", "zugfuehrer"));
         assertThat(taught.body().get("count").asInt()).isEqualTo(before);

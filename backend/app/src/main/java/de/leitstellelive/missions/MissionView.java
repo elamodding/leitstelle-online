@@ -10,6 +10,7 @@ import java.util.Map;
  * @param requirements    Stand mit den Fahrzeugen vor Ort
  * @param withEnroute     Stand, sobald auch alle anfahrenden und weiteralarmierten Fahrzeuge da sind (gleiche Reihenfolge)
  * @param helpfulTypes    je Anforderung die Fahrzeugtypen, die etwas dazu beitragen (gleiche Reihenfolge)
+ * @param helpfulEquipment wie {@code helpfulTypes}, für verladene Ausrüstung
  * @param persons         Patienten und Gefangene, auch bereits abtransportierte
  * @param reports         Verlauf, neueste zuerst
  * @param ownerId         Besitzer, bei Großlagen wer sie gestartet hat
@@ -29,7 +30,8 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           int durationSeconds, long workRemainingMs, Instant workEndsAt, double workSpeed, Instant createdAt,
                           int vehiclesEnroute, int vehiclesOnSite, Map<String, Integer> personnelOnSite,
                           List<RequirementRule.Status> requirements, List<RequirementRule.Status> withEnroute,
-                          List<List<Long>> helpfulTypes, List<PersonRepository.Person> persons,
+                          List<List<Long>> helpfulTypes, List<List<Long>> helpfulEquipment,
+                          List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
                           boolean major, String special, List<Long> vehicleIds, List<Queued> queued, CallView call,
                           Map<EmergencyCalls.Field, String> protocol) {

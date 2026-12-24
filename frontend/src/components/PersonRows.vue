@@ -9,15 +9,15 @@ const props = defineProps<{ mission: Mission; all?: boolean }>()
 const game = useGame()
 
 const persons = computed(() => props.mission.persons.filter((p) => props.all || isAtScene(p)))
-const hasRole = (vehicle: Vehicle, role: string) =>
-  game.vehicleType.get(vehicle.typeId)?.capabilities.roles?.includes(role) ?? false
+const hasRole = (vehicle: Vehicle, role: string) => game.typeOf(vehicle)?.capabilities.roles?.includes(role) ?? false
 const onSite = computed(() => game.vehiclesAt(props.mission).filter((v) => v.status === 4))
 const doctorOnSite = computed(() => onSite.value.some((v) => hasRole(v, DOCTOR)))
 
 /** Wartende, für die schon ein freies Fahrzeug vor Ort steht. Ihnen fehlt höchstens der Notarzt. */
 const served = computed(() => {
-  const busy = new Set(props.mission.persons.map((p) => p.vehicleId))
-  const free = onSite.value.filter((v) => !busy.has(v.id))
+  // Großraumfahrzeuge haben mehrere Plätze und kommen entsprechend oft vor.
+  const free = onSite.value.flatMap((v) => Array<Vehicle>(Math.max(0, (game.typeOf(v)?.capabilities.persons ?? 1)
+    - props.mission.persons.filter((p) => p.vehicleId === v.id).length)).fill(v))
   const result = new Set<number>()
   for (const person of props.mission.persons) {
     const index = person.state === 'WAITING' ? free.findIndex((v) => hasRole(v, person.role)) : -1

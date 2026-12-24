@@ -123,10 +123,9 @@ function choosePreset(preset: AaoPreset) {
     return
   }
   const { settings } = game.me
-  const typeOf = (v: Vehicle) => game.vehicleType.get(v.typeId)
   const free = candidates.value.filter((v) =>
-    availability(v, props.id) === 'free' && !selected.value.has(v.id) && inRange(typeOf(v), times.value.get(v.id), settings))
-  const { vehicles: found, missing: short } = chooseVehicles(preset, free, times.value, typeOf)
+    availability(v, props.id) === 'free' && !selected.value.has(v.id) && inRange(game.typeOf(v), times.value.get(v.id), settings))
+  const { vehicles: found, missing: short } = chooseVehicles(preset, free, times.value, game.typeOf)
   found.forEach(toggle)
   if (short.length) {
     game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes)}`, 'error')

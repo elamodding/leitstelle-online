@@ -1,0 +1,52 @@
+package de.leitstellelive.buildings;
+
+import de.leitstellelive.content.Catalog.Bay;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Verteilt Fahrzeuge und Ausrüstung auf Plätze. Allgemeine Stellplätze nehmen jedes Fahrzeug, aber keine Ausrüstung.
+ * Plätze aus Erweiterungen sind nur für bestimmte Typen da. Wer wo steht, wird nicht gespeichert, es zählt nur, ob es
+ * eine Aufteilung gibt, bei der alle unterkommen.
+ */
+public final class Parking {
+
+    private Parking() {
+    }
+
+    /**
+     * @param slots     allgemeine Stellplätze
+     * @param vehicles  Schlüssel der Fahrzeugtypen
+     * @param equipment Schlüssel der Anhänger und Abrollbehälter
+     */
+    public static boolean fits(int slots, List<Bay> bays, List<String> vehicles, List<String> equipment) {
+        List<List<String>> places = new ArrayList<>();
+        bays.forEach(b -> {
+            for (int i = 0; i < b.count(); i++) {
+                places.add(b.types());
+            }
+        });
+        String[] taken = new String[places.size()];
+        // Ausrüstung zuerst: Wer einmal einen Platz hat, behält beim Umräumen immer einen.
+        for (String key : equipment) {
+            if (!place(key, places, taken, new boolean[taken.length])) {
+                return false;
+            }
+        }
+        return vehicles.stream().filter(key -> !place(key, places, taken, new boolean[taken.length])).count() <= slots;
+    }
+
+    /** Sucht einen Platz und räumt dafür andere um, wenn sie woanders unterkommen. */
+    private static boolean place(String key, List<List<String>> places, String[] taken, boolean[] tried) {
+        for (int i = 0; i < taken.length; i++) {
+            if (!tried[i] && places.get(i).contains(key)) {
+                tried[i] = true;
+                if (taken[i] == null || place(taken[i], places, taken, tried)) {
+                    taken[i] = key;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

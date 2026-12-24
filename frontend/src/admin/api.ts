@@ -80,6 +80,11 @@ export const adminApi = {
   recallVehicle: (id: number) => post(`/vehicles/${id}/recall`),
   resetVehicle: (id: number) => post(`/vehicles/${id}/reset`),
   deleteVehicle: (id: number) => remove(`/vehicles/${id}`),
+  addEquipment: (buildingId: number, type: string) => post<Building>('/equipment', { buildingId, type }),
+  /** Ohne Fahrzeug wird abgeladen. */
+  loadEquipment: (buildingId: number, id: number, vehicleId?: number) =>
+    put<Building>(`/buildings/${buildingId}/equipment/${id}/vehicle`, { vehicleId }),
+  deleteEquipment: (buildingId: number, id: number) => remove(`/buildings/${buildingId}/equipment/${id}`),
   addPersonnel: (buildingId: number, count: number, trainings: string[]) =>
     post('/personnel', { buildingId, count, trainings }),
   teach: (id: number, training: string, ids?: number[]) =>

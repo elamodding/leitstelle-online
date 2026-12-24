@@ -63,9 +63,10 @@ public class VolunteerCrews {
         return type.org().equals("fire") ? (int) Math.min(settings.getLong("volunteer.minBreathing"), type.maxCrew()) : 0;
     }
 
-    /** Pflichtausbildungen samt Mindestzahl an AGT. */
-    private List<TrainingNeed> needs(VehicleType type) {
-        List<TrainingNeed> result = new ArrayList<>(type.requiredTrainings());
+    /** Pflichtausbildungen, auch die für verladene Ausrüstung, samt Mindestzahl an AGT. */
+    private List<TrainingNeed> needs(Vehicle vehicle) {
+        VehicleType type = type(vehicle);
+        List<TrainingNeed> result = new ArrayList<>(catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment()));
         if (breathing(type) > 0) {
             result.add(new TrainingNeed(Catalog.BREATHING_APPARATUS, breathing(type)));
         }
@@ -96,9 +97,9 @@ public class VolunteerCrews {
         Map<Vehicle, List<Member>> crews = new LinkedHashMap<>();
         for (Vehicle vehicle : leaving) {
             List<Member> crew = new ArrayList<>();
-            for (TrainingNeed need : needs(type(vehicle))) {
+            for (TrainingNeed need : needs(vehicle)) {
                 long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
-                board(pool, crew, missing, m -> m.trainings().contains(need.key()));
+                board(pool, crew, Math.min(missing, type(vehicle).maxCrew() - crew.size()), m -> m.trainings().contains(need.key()));
             }
             crews.put(vehicle, crew);
         }
@@ -175,7 +176,7 @@ public class VolunteerCrews {
                 break;
             }
             Map<String, Integer> own = new HashMap<>();
-            for (TrainingNeed need : needs(type)) {
+            for (TrainingNeed need : needs(vehicle)) {
                 int count = Math.min(crew, Math.min(need.count(), experts.getOrDefault(need.key(), 0)));
                 experts.merge(need.key(), -count, Integer::sum);
                 own.put(need.key(), count);

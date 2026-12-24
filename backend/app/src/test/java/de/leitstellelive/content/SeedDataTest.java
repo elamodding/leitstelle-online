@@ -25,7 +25,7 @@ class SeedDataTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @ParameterizedTest(name = "{0} matches its schema")
-    @ValueSource(strings = {"vehicle-types", "building-types", "mission-templates", "vehicle-roles", "trainings"})
+    @ValueSource(strings = {"vehicle-types", "equipment-types", "building-types", "mission-templates", "vehicle-roles", "trainings"})
     void seedMatchesSchema(String name) throws IOException {
         var schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
                 .getSchema(read("seed/schema/" + name + ".schema.json"));
@@ -35,7 +35,7 @@ class SeedDataTest {
     @Test
     void everyRequiredRoleIsProvidedByAVehicleType() throws IOException {
         Set<String> provided = new HashSet<>();
-        read("seed/vehicle-types.json")
+        carriers()
                 .forEach(v -> v.path("capabilities").path("roles").forEach(r -> provided.add(r.asText())));
         Set<String> required = new HashSet<>();
         read("seed/mission-templates.json").forEach(m -> {
@@ -108,7 +108,7 @@ class SeedDataTest {
     @Test
     void everyRequiredRoleCanBeBoughtInTheUnlockingBuildings() throws IOException {
         Map<String, Set<String>> rolesByBuilding = new HashMap<>();
-        read("seed/vehicle-types.json").forEach(v -> v.path("allowedBuildings").forEach(b -> v.path("capabilities")
+        carriers().forEach(v -> v.path("allowedBuildings").forEach(b -> v.path("capabilities")
                 .path("roles").forEach(r -> rolesByBuilding.computeIfAbsent(b.asText(), k -> new HashSet<>())
                         .add(r.asText()))));
         read("seed/mission-templates.json").forEach(m -> {
@@ -126,6 +126,53 @@ class SeedDataTest {
             }
             assertThat(buyable).as(m.get("key").asText()).containsAll(required);
         });
+    }
+
+    /** Funktionen liefern Fahrzeuge und die Ausrüstung, die sie mitnehmen. */
+    private static List<JsonNode> carriers() throws IOException {
+        List<JsonNode> result = new ArrayList<>();
+        read("seed/vehicle-types.json").forEach(result::add);
+        read("seed/equipment-types.json").forEach(result::add);
+        return result;
+    }
+
+    @Test
+    void extensionsOnlyNameThingsThatFitTheirBuilding() throws IOException {
+        Map<String, JsonNode> placeable = new HashMap<>();
+        carriers().forEach(v -> assertThat(placeable.put(v.get("key").asText(), v)).as(v.get("key").asText()).isNull());
+        read("seed/building-types.json").forEach(b -> {
+            Set<String> earlier = new HashSet<>();
+            b.path("extensions").forEach(e -> {
+                List<String> named = new ArrayList<>();
+                e.path("unlocks").forEach(k -> named.add(k.asText()));
+                e.path("bays").forEach(bay -> bay.path("types").forEach(k -> named.add(k.asText())));
+                assertThat(placeable.keySet()).as(e.get("key").asText()).containsAll(named);
+                named.forEach(k -> {
+                    List<String> allowed = new ArrayList<>();
+                    placeable.get(k).path("allowedBuildings").forEach(a -> allowed.add(a.asText()));
+                    assertThat(allowed).as(k).contains(b.get("key").asText());
+                });
+                e.path("requires").forEach(r -> assertThat(earlier).contains(r.asText()));
+                if (e.has("specialization")) {
+                    assertThat(earlier).contains(e.get("specialization").asText());
+                }
+                earlier.add(e.get("key").asText());
+            });
+        });
+    }
+
+    @Test
+    void everyEquipmentHasACarrierAtItsStation() throws IOException {
+        Map<String, JsonNode> all = new HashMap<>();
+        carriers().forEach(v -> all.put(v.get("key").asText(), v));
+        read("seed/equipment-types.json").forEach(q -> q.path("allowedBuildings").forEach(b -> {
+            List<String> stations = new ArrayList<>();
+            q.path("carriers").forEach(c -> {
+                assertThat(all).as(q.get("key").asText()).containsKey(c.asText());
+                all.get(c.asText()).path("allowedBuildings").forEach(a -> stations.add(a.asText()));
+            });
+            assertThat(stations).as(q.get("key").asText()).contains(b.asText());
+        }));
     }
 
     private static void collectRoles(JsonNode requirements, Set<String> roles) {

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "key": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "shortName": {
+        "type": "string",
+        "minLength": 1
+      },
+      "kind": {
+        "enum": [
+          "TRAILER",
+          "CONTAINER",
+          "MODULE"
+        ]
+      },
+      "cost": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "size": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "carriers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "minItems": 1
+      },
+      "allowedBuildings": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "minItems": 1
+      },
+      "minCrew": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "requiredTrainings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "key",
+            "count"
+          ]
+        }
+      },
+      "capabilities": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "load": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waterBonus": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "foam": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": {
+          "type": "number"
+        }
+      }
+    },
+    "required": [
+      "key",
+      "name",
+      "shortName",
+      "kind",
+      "cost",
+      "carriers",
+      "allowedBuildings",
+      "capabilities"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { ApiError } from '@/lib/api'
 import { adminApi } from './api'
+import type { EquipmentType } from '@/lib/types'
 import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type PageKey =
@@ -146,11 +147,17 @@ export const useAdmin = defineStore('admin', () => {
 
   const buildingType = computed(() => new Map(choices.value?.buildingTypes.map((t) => [t.id, t])))
   const vehicleType = computed(() => new Map(choices.value?.vehicleTypes.map((t) => [t.id, t])))
+  const equipmentType = computed(() => new Map(choices.value?.equipmentTypes.map((t) => [t.id, t])))
+  /** Fahrzeuge und Ausrüstung zur Auswahl über ihren Schlüssel, `kind` nur bei Ausrüstung. */
+  const offers = computed<{ value: string; label: string; kind?: EquipmentType['kind'] }[]>(() => [
+    ...(choices.value?.vehicleTypes ?? []).map((t) => ({ value: t.key, label: t.shortName })),
+    ...(choices.value?.equipmentTypes ?? []).map((t) => ({ value: t.key, label: t.shortName, kind: t.kind })),
+  ])
   const departments = computed(() => [...new Set(choices.value?.buildingTypes.flatMap((t) =>
     [...t.capacity.departments, ...t.extensions.flatMap((e) => e.departments)]))].sort())
 
   return {
     phase, session, choices, page, id, unsaved, mayLeave, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, notify, leave,
-    buildingType, vehicleType, departments,
+    buildingType, vehicleType, equipmentType, offers, departments,
   }
 })

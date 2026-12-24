@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { trainingName } from '@/lib/staff'
+import { trainingName, usefulAt } from '@/lib/staff'
 import type { Building, Member } from '@/lib/types'
 
 /** Lehrgänge einer Schule. Teilnehmer können aus mehreren Wachen kommen. */
@@ -27,7 +27,7 @@ const vehicleOf = (m: Member) => game.vehicles.get(m.vehicleId ?? 0)
 const available = computed(() => props.members.filter((m) => {
   const vehicle = vehicleOf(m)
   return training.value && !m.course && !m.trainings.includes(training.value.key)
-    && game.buildingType.get(stationOf(m)?.typeId ?? 0)?.org === training.value.org
+    && usefulAt(training.value, game.buildingType.get(stationOf(m)?.typeId ?? 0), [...game.vehicleTypes, ...game.equipmentTypes])
     && (!vehicle || vehicle.status === 2 || vehicle.status === 6)
 }))
 const chosen = computed(() => available.value.filter((m) => selected.value.has(m.id)))

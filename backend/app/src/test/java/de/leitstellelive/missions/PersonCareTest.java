@@ -1,6 +1,10 @@
 package de.leitstellelive.missions;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -118,15 +122,15 @@ class PersonCareTest {
         // Erfüllt durch ein Fahrzeug, das schon unterwegs ins Krankenhaus ist.
         List<Status> fulfilled = List.of(new Status("Fahrzeuge", "Rettungswagen", 1, 1));
 
-        Status none = PersonCare.addNeeds(requirements, fulfilled, Map.of("RTW", 2), List.of(), catalog).get(0);
+        Status none = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 2), List.of(), catalog).get(0);
         assertThat(none.required()).isEqualTo(3);
         assertThat(none.present()).isEqualTo(1);
 
-        Status one = PersonCare.addNeeds(requirements, fulfilled, Map.of("RTW", 2), List.of(unit("RTW")), catalog)
+        Status one = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 2), List.of(unit("RTW")), catalog)
                 .get(0);
         assertThat(one.required()).isEqualTo(2);
 
-        Status enough = PersonCare.addNeeds(requirements, fulfilled, Map.of("RTW", 1), List.of(unit("RTW")), catalog)
+        Status enough = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 1), List.of(unit("RTW")), catalog)
                 .get(0);
         assertThat(enough).isEqualTo(fulfilled.get(0));
     }
@@ -136,7 +140,7 @@ class PersonCareTest {
             Vehicle vehicle = mock(Vehicle.class);
             when(vehicle.typeId()).thenReturn((long) i);
             VehicleType type = type(roles[i]);
-            when(catalog.vehicleType(i)).thenReturn(type);
+            when(catalog.equipped(eq((long) i), any(), anyInt(), any())).thenReturn(type);
             return vehicle;
         }).toList();
         when(vehicles.ofUser(1)).thenReturn(list);
@@ -151,7 +155,7 @@ class PersonCareTest {
 
     private void trainedFleet(Vehicle... list) {
         VehicleType type = type("LF");
-        when(catalog.vehicleType(0)).thenReturn(type);
+        when(catalog.equipped(anyLong(), any(), anyInt(), any())).thenReturn(type);
         when(vehicles.ofUser(1)).thenReturn(List.of(list));
     }
 
@@ -169,6 +173,7 @@ class PersonCareTest {
             throw new IllegalStateException(e);
         }
         when(type.hasRole(role)).thenReturn(true);
+        when(type.persons()).thenReturn(1);
         return type;
     }
 

@@ -213,7 +213,7 @@ public class PersonnelService implements ApplicationRunner {
     /**
      * Gibt Personal ohne Lehrgang eine Ausbildung (Admin-Bereich). Wer sie hat oder gerade erwirbt, bleibt unverändert.
      *
-     * @param ids nur diese Personen, {@code null} für alle der passenden Organisation
+     * @param ids nur diese Personen, {@code null} für alle, die sie brauchen können
      * @return Zahl der neu Ausgebildeten
      */
     @Transactional
@@ -222,7 +222,7 @@ public class PersonnelService implements ApplicationRunner {
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
         int count = 0;
         for (Building listed : buildings.ofUser(userId)) {
-            if (!catalog.buildingType(listed.typeId()).org().equals(wanted.org())) {
+            if (!catalog.isUseful(wanted, catalog.buildingType(listed.typeId()))) {
                 continue;
             }
             buildings.lock(listed.id());
@@ -245,9 +245,9 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void requireTrainings(Building building, List<String> trainings) {
-        String org = catalog.buildingType(building.typeId()).org();
         for (String key : trainings) {
-            if (catalog.trainings().stream().noneMatch(t -> t.key().equals(key) && t.org().equals(org))) {
+            if (catalog.trainings().stream().noneMatch(t -> t.key().equals(key)
+                    && catalog.isUseful(t, catalog.buildingType(building.typeId())))) {
                 throw ApiException.badRequest("Die Ausbildung passt nicht zu dieser Wache.");
             }
         }
@@ -389,7 +389,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     /**
-     * Erst die Pflichtausbildungen, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung.
+     * Erst die Pflichtausbildungen, auch die für verladene Ausrüstung, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung.
      * Wer wenig Ausbildungen hat, kommt zuerst dran, damit Spezialisten für andere Fahrzeuge frei bleiben. Atemschutz
      * zählt dabei nicht als Spezialisierung, sondern wird bevorzugt. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
      * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
@@ -402,10 +402,10 @@ public class PersonnelService implements ApplicationRunner {
                 .sorted(Comparator.comparingInt((Member m) -> m.trainings().size() - (hasBreathing(m) ? 1 : 0))
                         .thenComparing(m -> !hasBreathing(m))).forEach(pool::add);
         List<Member> crew = new ArrayList<>();
-        for (TrainingNeed need : type.requiredTrainings()) {
+        for (TrainingNeed need : catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment())) {
             long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
             crew.addAll(pool.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
-                    .limit(Math.max(0, missing)).toList());
+                    .limit(Math.max(0, Math.min(missing, type.maxCrew() - crew.size()))).toList());
         }
         pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, type.maxCrew() - crew.size())).toList()
                 .forEach(crew::add);

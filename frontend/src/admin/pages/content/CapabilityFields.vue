@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAdmin } from '../../store'
-import { CATEGORIES } from '@/lib/shop'
+import type { Capabilities } from '@/lib/types'
 import NumberField from './NumberField.vue'
 
 /** Fähigkeiten außer den Funktionen: Name und Zahl, z. B. water 2000. */
 const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn', 'category'])
 /** Fähigkeiten mit fester Bedeutung im Spiel. */
-const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)' }
-const data = defineModel<{ roles?: string[]; [key: string]: unknown }>({ required: true })
+const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)',
+  foam: 'Sonderlöschmittel in Litern (foam)', waterBonus: 'Mehr Löschwasser in Prozent (waterBonus)', load: 'Ladefläche für Rollcontainer (load)',
+  persons: 'Patienten oder Gefangene gleichzeitig (persons)', order: 'Platz in der Kaufübersicht (order), kleine Zahlen zuerst' }
+/** `equipment`: ohne Angaben, die es nur bei Fahrzeugen gibt. */
+defineProps<{ equipment?: boolean }>()
+const data = defineModel<Capabilities>({ required: true })
 const admin = useAdmin()
 const name = ref('')
 const keys = computed(() => Object.keys(data.value).filter((k) => !FIXED.has(k)))
-const known = computed(() => [...new Set((admin.choices?.vehicleTypes ?? [])
-  .flatMap((t) => Object.keys(t.capabilities)).filter((k) => !FIXED.has(k)))])
+const all = computed(() => [...(admin.choices?.vehicleTypes ?? []), ...(admin.choices?.equipmentTypes ?? [])])
+const known = computed(() => [...new Set([...Object.keys(NAMES), ...all.value.flatMap((t) => Object.keys(t.capabilities))])].filter((k) => !FIXED.has(k)))
+const categories = computed(() => [...new Set(all.value.map((t) => t.capabilities.category).filter((c) => !!c))])
 
 function setAirborne(airborne: boolean) {
   if (airborne) Object.assign(data.value, { air: true, speedKmh: 220 })
@@ -46,14 +51,14 @@ function add() {
 <template>
   <h3>Fähigkeiten</h3>
   <div class="actions">
-    <label class="check"><input type="checkbox" :checked="data.air === true" @change="setAirborne(($event.target as HTMLInputElement).checked)" /> Luftfahrzeug, fliegt in gerader Linie</label>
-    <label class="check"><input type="checkbox" :checked="data.starter === true" @change="setStarter(($event.target as HTMLInputElement).checked)" /> Als erstes Fahrzeug beim Bau wählbar</label>
+    <label v-if="!equipment" class="check"><input type="checkbox" :checked="data.air === true" @change="setAirborne(($event.target as HTMLInputElement).checked)" /> Luftfahrzeug, fliegt in gerader Linie</label>
+    <label v-if="!equipment" class="check"><input type="checkbox" :checked="data.starter === true" @change="setStarter(($event.target as HTMLInputElement).checked)" /> Als erstes Fahrzeug beim Bau wählbar</label>
     <NumberField v-if="data.air" :model-value="amount('speedKmh')" label="Fluggeschwindigkeit in km/h" :min="50" @update:model-value="data.speedKmh = $event" />
     <label class="field">Kategorie in der Kaufübersicht
       <input class="input" list="vehicle-categories" maxlength="60" :value="data.category ?? ''" @change="setText('category', ($event.target as HTMLInputElement).value.trim())" />
     </label>
-    <datalist id="vehicle-categories"><option v-for="c in CATEGORIES" :key="c" :value="c" /></datalist>
-    <label class="field">Funkrufname nach Muster für
+    <datalist id="vehicle-categories"><option v-for="c in categories" :key="c" :value="c" /></datalist>
+    <label v-if="!equipment" class="field">Funkrufname nach Muster für
       <select class="input" :value="data.callsign ?? ''" @change="setText('callsign', ($event.target as HTMLSelectElement).value)">
         <option value="">die Organisation</option>
         <option value="seg">SEG und Betreuung</option>
@@ -61,7 +66,7 @@ function add() {
         <option value="police-air">Polizeihubschrauber</option>
       </select>
     </label>
-    <label class="field">Horn auf der Karte
+    <label v-if="!equipment" class="field">Horn auf der Karte
       <select class="input" :value="data.horn ?? ''" @change="setText('horn', ($event.target as HTMLSelectElement).value)">
         <option value="">Automatisch</option>
         <option value="air">Presslufthorn</option>

@@ -169,6 +169,14 @@
           "vehicles": {
             "type": "integer",
             "minimum": 1
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "minItems": 1
           }
         }
       },
