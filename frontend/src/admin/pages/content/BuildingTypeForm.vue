@@ -68,6 +68,7 @@ function removeStaff(index: number) {
     </label>
     <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Freiwillige oder Berufsfeuerwehr wählbar</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
+    <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>
   <h3>Ausbaustufen</h3>
   <label class="check"><input type="checkbox" :checked="!!data.capacity.levels" @change="setLevels(($event.target as HTMLInputElement).checked)" /> Ausbaubar, jede Stufe bringt einen Stellplatz</label>

@@ -389,10 +389,10 @@ class SharedMissionTest extends AllianceFixtures {
         eventually().until(() -> state(r.mission()).equals("ADMITTED"));
         eventually().until(() -> missionState(r.mission()).equals("DONE"));
 
-        // 300 für den Transport und die halbe Einsatzvergütung als Helfer-Anteil, jeweils abzüglich 10 %.
-        assertThat(credits(helper) - before).isEqualTo(270 + 450);
+        // 345 für den Transport (mit Aufschlag der Fachabteilung) und die halbe Einsatzvergütung als Helfer-Anteil, jeweils abzüglich 10 %.
+        assertThat(credits(helper) - before).isEqualTo(311 + 450);
         assertThat(credits(owner) - ownerBefore).isEqualTo(450);
-        assertThat(treasury(id) - treasury).isEqualTo(30 + 50 + 50);
+        assertThat(treasury(id) - treasury).isEqualTo(34 + 50 + 50);
     }
 
     @Test

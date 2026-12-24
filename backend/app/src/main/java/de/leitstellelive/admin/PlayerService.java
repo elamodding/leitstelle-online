@@ -149,16 +149,6 @@ public class PlayerService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void addPremium(long id, long amount) {
-        if (db.sql("UPDATE users SET premium_currency = premium_currency + :amount "
-                        + "WHERE id = :id AND premium_currency + :amount >= 0")
-                .param("amount", amount).param("id", id).update() == 0) {
-            throw ApiException.conflict("So viel Premiumwährung hat der Spieler nicht.");
-        }
-        events.publishEvent(new ProfileChanged(id));
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
     public void rename(long id, String name, String email) {
         try {
             db.sql("UPDATE users SET name = :name, email = :email WHERE id = :id").param("name", name.trim())

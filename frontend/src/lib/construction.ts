@@ -26,11 +26,23 @@ export function progress(construction: Construction, now: number): number {
 export const skipPrice = (construction: Construction, now: number, perMinute: number) =>
   Math.ceil(remaining(construction, now) / 60) * perMinute
 
-/** Warum sich eine Erweiterung noch nicht bauen lässt. */
-export function blocked(extension: BuildingExtension, building: Building, type: BuildingType): string | undefined {
+/**
+ * Warum sich eine Erweiterung noch nicht bauen lässt.
+ *
+ * @param all alle Gebäude, die der Spieler sieht
+ */
+export function blocked(extension: BuildingExtension, building: Building, type: BuildingType, all: Iterable<Building> = []): string | undefined {
   const missing = extension.requires.filter((key) => !building.extensions.includes(key))
     .map((key) => type.extensions.find((e) => e.key === key)?.name ?? key)
   if (missing.length) return `Zuerst nötig: ${missing.join(' und ')}`
   if (building.beds < extension.minBeds) return `Erst ab ${extension.minBeds} Betten`
+  if (extension.perBuildings) {
+    const same = [...all].filter((b) => b.typeId === building.typeId && b.allianceId === building.allianceId)
+    const finished = same.filter((b) => !isUnfinished(b)).length
+    const used = same.filter((b) => b.extensions.includes(extension.key) || b.constructions.some((c) => c.key === extension.key)).length
+    if (used >= Math.floor(finished / extension.perBuildings)) {
+      return `Eines je ${extension.perBuildings} fertige Gebäude dieser Art. Du hast ${finished}, ausgebaut: ${used}`
+    }
+  }
   return undefined
 }

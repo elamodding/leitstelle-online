@@ -34,10 +34,11 @@ public class Catalog {
      * @param volunteerOption der Spieler wählt zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr
      * @param buildMinutes Bauzeit eines neuen Gebäudes
      * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar
+     * @param bonus      Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in {@code departments}
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
-                           boolean volunteerOption, int buildMinutes, Levels levels) {
+                           boolean volunteerOption, int buildMinutes, Levels levels, int bonus) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
@@ -79,10 +80,13 @@ public class Catalog {
      * @param minutes  Bauzeit
      * @param requires Schlüssel der Erweiterungen, die vorher fertig sein müssen
      * @param minBeds  so viele Betten müssen vorher da sein
+     * @param bonus    Aufschlag in Prozent auf die Vergütung für Patienten ihrer Fachabteilungen
+     * @param premium  Preis in Premiumwährung, mit der sie sich statt mit Credits bezahlen lässt, 0 = nur Credits
+     * @param perBuildings nur in jedem so vielten fertigen Gebäude dieses Typs möglich, 0 = in jedem
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
-                            int minBeds) {
+                            int minBeds, int bonus, long premium, int perBuildings) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;

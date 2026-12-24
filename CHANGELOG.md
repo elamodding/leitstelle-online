@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.12.0
+
+Mehr Fachabteilungen fürs Krankenhaus, und der Server lässt sich vollständig im Admin-Bereich verwalten.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Neue Fachabteilungen: Gynäkologie, Urologie, Neurochirurgie und Kardiochirurgie
+- Fachabteilungen erhöhen die Vergütung für ihre Patienten: Innere Medizin, Chirurgie und Unfallchirurgie um 15 %, die
+  übrigen um 50 % (Pädiatrie ohne Aufschlag)
+- Diese Abteilungen kosten jetzt 70.000 Credits oder 15 Premium und brauchen 7 Tage Bauzeit. Das gilt auch für
+  Unfallchirurgie, Neurologie und Kardiologie. Dafür brauchen sie keine Intensivstation mehr. Schon gebaute bleiben
+- Großkrankenhaus: 10 weitere Betten für 200.000 Credits oder 50 Premium, Bauzeit 7 Tage, eines je fünf Krankenhäuser
+- Acht neue Einsätze für die neuen Abteilungen, von der Geburt bis zur Verlegung zur Herzoperation
+- Die Zielauswahl zeigt je Krankenhaus die tatsächliche Vergütung
+
+### Für Betreiber
+
+- Neue Seite „Server und KI“, nur für den Owner:
+  - KI einrichten, prüfen, ausprobieren und abschalten, auch mit anderem Anbieter. Das gilt sofort, ohne Neustart
+  - Zustand der Dienste, Festplatte und Arbeitsspeicher ansehen, Spiel neu starten
+  - Updates suchen, Änderungen lesen und installieren
+  - Domain, E-Mail-Adresse und Port ändern, Zertifikat holen, Server reparieren
+  - Arbeitsspeicher von Spiel und Routing ändern, Gebiet der Straßendaten wechseln
+  - Protokolle live ansehen und speichern, auch die Ausgabe laufender Aufträge
+- „Team und Rechte“: neue Teamkonten anlegen, das Passwort erzeugt der Server
+- Der KI-Schlüssel liegt jetzt in der Datenbank statt in der `.env`. Ein dort schon eingetragener gilt weiter, bis du die KI
+  neu einrichtest oder abschaltest. Backups der Datenbank enthalten ihn
+- Hast du das Krankenhaus im Editor bearbeitet, bleiben seine Werte. Es bekommt nur die neuen Abteilungen und das
+  Großkrankenhaus dazu. Bearbeitete Einsätze bleiben ganz unverändert. Aufschlag, Preis in Premiumwährung und die Grenze je
+  Gebäudezahl sind unter „Inhalte“ einstellbar
+- Neuer Befehl `leitstelle-live memory`. `leitstelle-live restart` wartet, bis das Spiel wieder antwortet
+- Nur noch auf dem Server gehen: Deinstallation, Update aus einer Datei und die Hilfe bei ausgesperrtem Owner
+
+- Neuer Befehl `leitstelle-live unlock` hebt die Sperre nach zu vielen Anmeldeversuchen auf
+
+### Behoben
+
+- „Zu viele Anfragen“ nennt jetzt die Wartezeit. Nach einer erfolgreichen Anmeldung beginnt die Zählung für diesen
+  Namen neu
+- Direkt nach dem Abruf wurde ein Fahrzeug bei der nächsten Alarmierung manchmal abgelehnt
+
 ## 0.11.0
 
 Bauzeiten, Ausbaustufen, Abriss, kostenlose KI und Hard-Reset. Stand 2026-12-23.

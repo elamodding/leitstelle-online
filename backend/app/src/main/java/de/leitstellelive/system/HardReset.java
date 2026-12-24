@@ -2,6 +2,7 @@ package de.leitstellelive.system;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.recruiting.AiSettings;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -34,7 +35,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Events und gesperrte Adressen"),
+        SETTINGS("Einstellungen, Events, gesperrte Adressen und der Zugang zur KI"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;
@@ -55,10 +56,12 @@ public class HardReset implements ApplicationRunner {
 
     private final JdbcClient db;
     private final GameSettings settings;
+    private final AiSettings ai;
 
-    HardReset(JdbcClient db, GameSettings settings) {
+    HardReset(JdbcClient db, GameSettings settings, AiSettings ai) {
         this.db = db;
         this.settings = settings;
+        this.ai = ai;
     }
 
     public static List<Choice> choices() {
@@ -110,7 +113,11 @@ public class HardReset implements ApplicationRunner {
                 case CONTENT -> clear("aao_presets", "mission_templates", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
-                case SETTINGS -> clear("events", "ip_blocks", "game_settings");
+                case SETTINGS -> {
+                    clear("events", "ip_blocks", "game_settings");
+                    // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
+                    ai.off();
+                }
                 case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "bulk_actions");
             }
         }
@@ -134,6 +141,9 @@ public class HardReset implements ApplicationRunner {
 
     /** Wer danach zu wenig für einen neuen Anfang hätte, bekommt wieder das Startkapital. */
     private void buildings(long startCredits) {
+        // Premiumwährung gibt es nur vom Team, deshalb kommt sie zurück.
+        db.sql("UPDATE users u SET premium_currency = u.premium_currency + b.paid FROM (SELECT user_id, sum(premium_paid) AS paid "
+                + "FROM buildings WHERE premium_paid > 0 GROUP BY user_id) b WHERE b.user_id = u.id").update();
         clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'building.construction', 'campaign.step', "
                 + "'course.finish', 'staff.salary', 'station.duty')");
         db.sql("""

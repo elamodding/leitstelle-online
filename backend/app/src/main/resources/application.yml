@@ -6,7 +6,9 @@ app:
   # Aufträge an leitstelle-live task und dessen Stand (siehe docs/architektur.md).
   task-requests: ${TASK_REQUESTS:/var/lib/leitstelle-live/requests}
   task-status: ${TASK_STATUS:/var/lib/leitstelle-live-tasks/status.json}
-  # Bewertung der Öffentlichkeitsarbeit durch eine KI. Ohne Schlüssel und Modell bewerten eingebaute Regeln.
+  # Neueste Version für die Seite „Server“ im Admin-Bereich.
+  release-url: ${RELEASE_URL:https://api.github.com/repos/elamodding/leitstelle-online/releases/latest}
+  # KI für die Öffentlichkeitsarbeit, solange im Admin-Bereich nichts eingerichtet ist. Ohne beides bewerten Regeln.
   ai:
     key: ${AI_API_KEY:}
     model: ${AI_MODEL:}

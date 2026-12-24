@@ -50,16 +50,16 @@ public class TransportService {
     /**
      * @param suitable passende Fachabteilung vorhanden (bei Gefangenen immer)
      * @param seconds  Fahrzeit, fehlt ohne Straßenverbindung
+     * @param credits  Vergütung, mit Aufschlag der Fachabteilung oder Abzug, wenn sie fehlt
      * @param owner    eigenes Gebäude, Verbundsgebäude oder das des Einsatzbesitzers
      */
     public record Destination(long buildingId, String name, boolean suitable, int free, int capacity, Long seconds,
-                              Long meters, Owner owner) {
+                              Long meters, long credits, Owner owner) {
     }
 
     public enum Owner { OWN, ALLIANCE, MISSION }
 
-    /** @param credits Vergütung bei passender Fachabteilung */
-    public record Options(Person person, long credits, long creditsUnsuitable, List<Destination> destinations) {
+    public record Options(Person person, List<Destination> destinations) {
     }
 
     private final PersonRepository persons;
@@ -147,7 +147,7 @@ public class TransportService {
                     return new Destination(b.id(), b.name(), isSuitable(b, person),
                             Math.max(0, capacity - b.occupied()), capacity,
                             time == null ? null : time.seconds(),
-                            time == null ? null : time.meters(),
+                            time == null ? null : time.meters(), reward(b, person),
                             b.allianceId() != null ? Owner.ALLIANCE : b.userId() == userId ? Owner.OWN
                                     : Owner.MISSION);
                 })
@@ -155,7 +155,7 @@ public class TransportService {
                         .thenComparing(d -> !d.suitable())
                         .thenComparing(Destination::seconds, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        return new Options(person, reward(person.kind(), true), reward(person.kind(), false), destinations);
+        return new Options(person, destinations);
     }
 
     /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
@@ -249,7 +249,7 @@ public class TransportService {
                 person.kind() == Kind.PATIENT ? "transport.bedMinutes" : "transport.cellMinutes"))));
         vehicleService.release(vehicle, now);
         treasury.income(Map.of(vehicle.userId(),
-                        "TEST".equals(mission.special()) ? 0 : reward(person.kind(), isSuitable(target, person))),
+                        "TEST".equals(mission.special()) ? 0 : reward(target, person)),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.handedOver"));
@@ -284,11 +284,13 @@ public class TransportService {
                 .orElseThrow(() -> ApiException.conflict("Dieser Sprechwunsch ist bereits erledigt."));
     }
 
-    private long reward(Kind kind, boolean suitable) {
-        long credits = kind == Kind.PRISONER ? settings.getLong("economy.prisonerCredits")
-                : Math.round(settings.getLong("economy.patientCredits")
-                        * (suitable ? 1 : settings.getDouble("economy.wrongDepartmentFactor")));
-        return missionService.reward(credits);
+    private long reward(Building target, Person person) {
+        if (person.kind() == Kind.PRISONER) {
+            return missionService.reward(settings.getLong("economy.prisonerCredits"));
+        }
+        int bonus = person.department() == null ? 0 : target.bonuses().getOrDefault(person.department(), 0);
+        return missionService.reward(Math.round(settings.getLong("economy.patientCredits")
+                * (isSuitable(target, person) ? 1 + bonus / 100.0 : settings.getDouble("economy.wrongDepartmentFactor"))));
     }
 
     private static int capacity(Building building, Kind kind) {

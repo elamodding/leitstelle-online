@@ -221,10 +221,11 @@ Gebäudetyp (`buildingTypes`):
   "icon": "hospital",
   "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
                 "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0,
-                "volunteerOption": false, "buildMinutes": 60 },
-  "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 40000, "slots": 0,
+                "volunteerOption": false, "buildMinutes": 60, "bonus": 15 },
+  "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 70000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0,
-                    "minutes": 120, "requires": [], "minBeds": 0 } ] }
+                    "minutes": 10080, "requires": [], "minBeds": 0, "bonus": 50, "premium": 15,
+                    "perBuildings": 0 } ] }
 ```
 
 `capacity` ist die Grundausstattung, `extensions` sind die kaufbaren Erweiterungen. `personnel` ist die
@@ -236,6 +237,9 @@ Umkreis von 10 km brauchen (sonst 400; 409, wenn der Server keine Geländedaten 
 `buildMinutes` und `minutes` sind Bauzeiten, sie gelten mal `limits.buildTimeFactor`. `requires` nennt Erweiterungen, die
 vorher fertig sein müssen, `minBeds` die nötigen Betten. Wachen haben `levels` (`{ "max", "cost", "minutes", "personnel" }`):
 Stufe n kostet und dauert n-mal so viel wie die erste und bringt einen Stellplatz und `personnel` Personalplätze.
+`bonus` ist der Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in `departments`. `premium` ist der
+Preis in Premiumwährung, mit der sich statt mit Credits bezahlen lässt (0: nur Credits). `perBuildings`: Die Erweiterung
+geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler oder Verbund (0: in jedem).
 `volunteerOption`: Beim Bau lässt sich zwischen Freiwilliger und Berufsfeuerwehr wählen.
 
 Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz mit THW und SEG), `water`, `mountain`, `sea`.
@@ -273,7 +277,7 @@ Gebäude:
 ```json
 { "id": 3, "userId": 7, "typeId": 1, "name": "Wache 1", "place": "Bremen",
   "lat": 53.08, "lon": 8.80, "level": 0, "slots": 1, "constructions": [],
-  "extensions": [], "beds": 0, "cells": 0, "departments": [], "occupied": 0,
+  "extensions": [], "beds": 0, "cells": 0, "departments": [], "bonuses": {}, "occupied": 0,
   "personnel": 12, "personnelCapacity": 40, "classrooms": 0, "seats": 0, "courses": [],
   "volunteer": true, "duty": false, "staffingLockedUntil": "2026-01-11T12:00:00Z",
   "campaign": { "id": 5, "kind": "PUBLIC", "strength": 4, "days": 3, "reason": "Eine starke Aktion mit klarem Plan.",
@@ -283,7 +287,7 @@ Gebäude:
 ```
 
 `extensions` enthält die Schlüssel der gebauten Erweiterungen. `slots`, `beds`, `cells` und `departments`
-rechnen diese ein. `occupied` zählt belegte Betten oder Zellen einschließlich der Transporte, die dorthin
+rechnen diese ein. `bonuses` nennt je Fachabteilung den Aufschlag in Prozent, z. B. `{ "Kardiologie": 50 }`. `occupied` zählt belegte Betten oder Zellen einschließlich der Transporte, die dorthin
 unterwegs sind. Krankenhäuser und Schulen haben keine Stellplätze (`slots: 0`). `personnel` ist die Zahl der
 Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceId` und `userId: 0`. `courses` enthält die laufenden Lehrgänge einer Schule:
 `{ "id": 4, "training": "gefahrgut", "participants": 3, "endsAt": "2026-01-10T15:00:00Z" }`.
@@ -399,7 +403,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | Feld | Inhalt |
 |---|---|
 | `limits` | Grenzwerte und Faktoren zur Anzeige, geprüft wird auf dem Server. `buildingFactor` und `vehicleFactor` enthalten den Rabatt laufender Events |
-| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403; `premium` betrifft nur die Anzeige |
+| `features` | abschaltbare Funktionen. Abgeschaltet antworten die betroffenen Aufrufe mit 403; ohne `premium` lässt sich keine Premiumwährung ausgeben (409) |
 | `snippets` | Textbausteine für Rückmeldungen |
 | `callsignSchemes` | Bundesländer mit Funkrufnamen-Schema |
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
@@ -465,17 +469,20 @@ Stunde aktiv war. Das Guthaben wird dadurch nie negativ.
 Beginnt den Bau einer Erweiterung aus `extensions` des Gebäudetyps. Jede gibt es je Gebäude einmal. Antwort: Gebäude.
 
 ```json
-{ "key": "kardiologie" }
+{ "key": "kardiologie", "premium": false }
 ```
+
+`premium: true` bezahlt mit Premiumwährung statt mit Credits. Das geht nur bei eigenen Gebäuden, bei Erweiterungen mit
+`premium` über 0 und eingeschalteter Funktion `premium`, sonst 409.
 
 | Gebäudetyp | `key` |
 |---|---|
-| `krankenhaus` | `intensivstation`, `kardiologie`, `unfallchirurgie`, `neurologie`, `paediatrie`, `bettenhaus` |
+| `krankenhaus` | `intensivstation`, `gynaekologie`, `urologie`, `unfallchirurgie`, `neurologie`, `neurochirurgie`, `kardiologie`, `kardiochirurgie`, `paediatrie`, `bettenhaus`, `grosskrankenhaus` |
 | `polizeirevier` | `zellentrakt` |
 | `feuerwehrschule`, `rettungsschule`, `polizeischule` | `lehrsaal`, `lehrsaal-2` (je ein weiterer Lehrsaal) |
 
 Fremdes oder unbekanntes Gebäude: 404. Gibt es die Erweiterung dort nicht: 400. Schon gebaut, Anforderung
-fehlt, zwei Bauarbeiten laufen schon oder Credits reichen nicht: 409.
+fehlt, zwei Bauarbeiten laufen schon, zu wenige Gebäude dieses Typs oder das Geld reicht nicht: 409.
 
 ### Ausbaustufen, Überspringen und Abriss
 
@@ -483,7 +490,7 @@ fehlt, zwei Bauarbeiten laufen schon oder Credits reichen nicht: 409.
 |---|---|
 | `POST /api/v1/buildings/{id}/level` | Beginnt die nächste Ausbaustufe. Antwort: Gebäude. Höchste Stufe, schon eine Stufe oder zwei Arbeiten im Bau: 409 |
 | `POST /api/v1/buildings/{id}/constructions/{construction}/skip` | Stellt sofort fertig: `limits.skipPerMinute` je angefangener Minute Restzeit, der Bau des ersten eigenen Gebäudes ist frei. Antwort: Gebäude |
-| `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "fee", "freeUntil" }` |
+| `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "premium", "fee", "freeUntil" }`, `refund` in Credits, `premium` in Premiumwährung |
 | `DELETE /api/v1/buildings/{id}?fee=0` | Reißt ab. `fee` ist die bestätigte Gebühr, ist sie inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind, Transporte dorthin laufen, ein Lehrgang läuft oder (vor `freeUntil`) Grundpersonal auf eine andere Wache verlegt ist |
 
 Bis `freeUntil` (`limits.refundHours`) ist der Abriss frei, alle Ausgaben für das Gebäude und dort gekaufte, noch dort stehende Fahrzeuge kommen zurück. Danach kostet er
@@ -827,13 +834,12 @@ erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden,
 
 ```json
 { "person": { },
-  "credits": 300, "creditsUnsuitable": 150,
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
-                      "seconds": 210, "meters": 3400, "owner": "OWN" } ] }
+                      "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ] }
 ```
 
-`person` ist aufgebaut wie in `persons` des Einsatzes. `credits` gilt bei passender, `creditsUnsuitable` bei
-fehlender Fachabteilung; bei Gefangenen sind beide gleich. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`
+`person` ist aufgebaut wie in `persons` des Einsatzes. `credits` ist die Vergütung an diesem Ziel: bei passender
+Fachabteilung mit deren Aufschlag, bei fehlender nur der Anteil `economy.wrongDepartmentFactor`. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`
 (Verbundsgebäude) oder `MISSION` (Gebäude des Einsatzbesitzers). Die Vergütung erhält, wem das Fahrzeug
 gehört, abzüglich der [Verbundsabgabe](#verbundskasse). Ohne Straßenverbindung fehlen `seconds` und
 `meters`.
@@ -1161,6 +1167,7 @@ Kein Recht nötig, nur eine Teamrolle.
 | `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`) |
+| `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |
 | `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
 | `PUT /players/{id}/role` | Owner | `{ "role": "SUPPORT" }`; eigene Rolle: 409. Beendet die Sitzungen |
 | `DELETE /players/{id}/second-factor` | Owner | zweiten Faktor zurücksetzen, beendet die Sitzungen |
@@ -1432,6 +1439,30 @@ letzten 48 Stunden ohne Großlagen und Admin-Einsätze:
 | `SHARED_IP` | Mitglied eines Verbunds mit gemeinsamer Adresse zu einem anderen Mitglied |
 | `DONATIONS` | in 7 Tagen ab 100.000 Credits gespendet und mindestens 80 % der Einnahmen |
 
+### Server und KI
+
+Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [System](#system).
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /server` | `version`, `startedAt`, `online`, `tasks` (wie bei System), `server` |
+| `GET /server/logs/{quelle}` | `{ "text" }`, die letzten Zeilen. Quellen: `APP`, `ROUTING`, `TASK`, `INSTALL`, `IMPORT`, `NGINX` |
+| `POST /server/restart` | Auftrag: Dienste neu starten |
+| `GET /server/release?fresh=true` | `current`, `latest`, `newer`, `notes`, `publishedAt`, `checkedAt`; ohne `fresh` bis zu 15 Minuten alt |
+| `POST /server/update` | Auftrag: neueste Version installieren. Läuft sie schon: 409 |
+| `POST /server/setup` | `{ "domain": "spiel.example.de", "email": "...", "port": 80 }`: Auftrag, Server neu einrichten. Leere Domain: nur IP-Adresse |
+| `POST /server/memory` | `{ "app": 4, "routing": 6 }` in GB |
+| `GET /ai` | `active`, `hasKey`, `model`, `url`, `today`, `perDay`, `last` (`at`, `rating` oder `error`) |
+| `POST /ai/models` | `{ "key", "url" }`: prüft den Schlüssel, Antwort Liste der Modelle |
+| `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
+| `DELETE /ai` | KI abschalten und Schlüssel löschen |
+| `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source" } }` oder `{ "at", "error" }` |
+
+- `server`: `services` (Zustand laut systemd), `domain`, `email`, `port`, `tls`, `certificateUntil`, `osmUrl`, `ramGb`,
+  `appHeap`, `routingHeap`, `diskFree`, `diskTotal`. Fehlt, wenn der Server keine Auskunft gibt.
+- `key` leer: der gespeicherte Schlüssel, nur bei unveränderter `url` (sonst 400). Keine Antwort enthält ihn. Lehnt der
+  Anbieter ab oder ist er nicht erreichbar: 409.
+
 ### System
 
 Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
@@ -1445,7 +1476,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `POST /system/backup` | Auftrag: Backup |
 | `POST /system/restore` | `{ "name": "db-2026-12-23_041700.dump", "confirm": "db-2026-12-23_041700.dump" }` |
 | `POST /system/reset` | `{ "parts": ["missions"], "confirm": "LÖSCHEN" }`: Hard-Reset, Teile aus `resetParts` |
-| `POST /system/routing` | Auftrag: Straßendaten neu importieren |
+| `POST /system/routing` | Auftrag: Straßendaten neu importieren, optional `{ "url": "https://download.geofabrik.de/…-latest.osm.pbf" }` für ein anderes Gebiet |
 
 - `maintenance`: ohne `at` sofort an bzw. aus; `enabled: true` mit `at` plant den Beginn (höchstens 30 Tage,
   sonst 400; schon an: 409). `enabled: false` hebt auch eine Planung auf.

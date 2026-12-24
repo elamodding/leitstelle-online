@@ -179,8 +179,8 @@ public class MissionService {
     }
 
     /**
-     * Alarmiert eigene Fahrzeuge zu einem eigenen Einsatz oder einem des Verbunds. Die Routen entstehen vor der Transaktion. Beim Speichern entscheidet die
-     * Versionsnummer jedes Fahrzeugs, ob es noch verfügbar ist.
+     * Alarmiert eigene Fahrzeuge zu einem eigenen Einsatz oder einem des Verbunds. Die Routen entstehen vor der Transaktion. Beim Speichern entscheidet
+     * der Zustand jedes gesperrten Fahrzeugs, ob es noch verfügbar ist.
      *
      * @param busy was mit Fahrzeugen geschieht, die gerade in einem anderen eigenen Einsatz gebunden sind
      */
@@ -242,16 +242,17 @@ public class MissionService {
             Instant alarmedAt = Sql.now();
             Map<Long, Turnout.Delay> delays = turnout.roll(trips.stream().map(Trip::vehicle).toList(), alarmedAt);
             for (Trip trip : trips) {
-                // Während der Routenberechnung kann der Folgeeinsatz abbestellt worden sein.
-                if (Objects.equals(trip.vehicle.nextMissionId(), missionId) && !Objects.equals(
-                        vehicles.lock(trip.vehicle.id()).orElseThrow().nextMissionId(), missionId)) {
+                // Während der Routenberechnung kann sich die Lage geändert haben. Eine bloße neue Version, etwa weil direkt nach
+                // dem Abruf die Rückfahrt begann, ist kein Hindernis.
+                Vehicle current = vehicles.lock(trip.vehicle.id()).orElse(null);
+                if (current == null || !sameSituation(trip.vehicle, current, missionId)) {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
                 Turnout.Delay delay = delays.get(trip.vehicle.id());
                 Instant depart = delay == null ? alarmedAt : alarmedAt.plus(delay.time());
                 Instant arrive = depart.plusMillis(trip.route.timeMs());
-                if (!vehicles.tryUpdate(trip.vehicle, 3, missionId, trip.start, trip.route, depart, arrive)) {
+                if (!vehicles.tryUpdate(current, 3, missionId, trip.start, trip.route, depart, arrive)) {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
@@ -259,7 +260,7 @@ public class MissionService {
                     missions.setVehicleState(trip.vehicle.missionId(), trip.vehicle.id(), "RELEASED");
                     left.add(trip.vehicle.missionId());
                 }
-                announceDropped(trip.vehicle, missionId);
+                announceDropped(current, missionId);
                 missions.assign(missionId, trip.vehicle.id(), alarmedAt, arrive);
                 jobs.schedule(VehicleService.ARRIVE_JOB, trip.vehicle.id(), arrive);
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
@@ -287,6 +288,12 @@ public class MissionService {
             }
         });
         return new AlarmResult(alarmed, queued, rejected);
+    }
+
+    /** Gilt noch, wovon die Berechnung der Route ausging? Ein abbestellter Folgeeinsatz alarmiert nicht mehr. */
+    private static boolean sameSituation(Vehicle before, Vehicle now, long missionId) {
+        return before.status() == now.status() && (now.status() != 2 || before.position().equals(now.position())) && Objects.equals(before.missionId(), now.missionId())
+                && (!Objects.equals(before.nextMissionId(), missionId) || Objects.equals(now.nextMissionId(), missionId));
     }
 
     /** Ein anderer Folgeeinsatz verliert dieses Fahrzeug. Er ist nicht gesperrt und behält deshalb seine Version. */

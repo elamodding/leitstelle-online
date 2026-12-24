@@ -5,22 +5,13 @@ import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { SystemOverview } from '../../types'
+import TaskReport from './TaskReport.vue'
 
 /** Backups und Straßendaten. Die Arbeit erledigt ein eigener Dienst auf dem Server. */
 const props = defineProps<{ tasks: SystemOverview['tasks']; routing: SystemOverview['routing'] }>()
 const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
-const TASKS: Record<string, string> = { backup: 'Backup', restore: 'Wiederherstellung', reset: 'Hard-Reset', routing: 'Neuimport der Straßendaten' }
 const status = computed(() => props.tasks.status)
-const report = computed(() => {
-  const s = status.value
-  if (props.tasks.waiting) return 'Ein Auftrag wartet auf seinen Start.'
-  if (!s?.state || !s.task) return ''
-  const name = TASKS[s.task] ?? s.task
-  if (s.state === 'RUNNING' && !props.tasks.busy) return `${name}: abgebrochen, der Server hat kein Ende gemeldet.`
-  if (s.state === 'RUNNING') return `${name} läuft${s.startedAt ? ` seit ${formatStamp(s.startedAt)}` : ''} …`
-  return `${name} ${s.state === 'DONE' ? 'abgeschlossen' : 'fehlgeschlagen'}${s.finishedAt ? ` am ${formatStamp(s.finishedAt)}` : ''}${s.message ? `: ${s.message}` : ''}`
-})
 const megabytes = (bytes: number) => `${(bytes / 2 ** 20).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`
 
 async function start(action: () => Promise<unknown>) {
@@ -33,13 +24,13 @@ async function start(action: () => Promise<unknown>) {
     <h2>Backups und Straßendaten</h2>
     <p v-if="!tasks.available" class="muted">Auf diesem Server fehlt der Dienst für Aufträge. Führe den Installer mit --repair aus oder nutze den Befehl leitstelle-live auf dem Server.</p>
     <template v-else>
-      <p v-if="report" role="status" :class="{ failed: !tasks.waiting && status?.state === 'FAILED' }">{{ report }}</p>
+      <TaskReport :tasks="tasks" />
       <div class="actions">
         <button class="btn" :disabled="tasks.busy" @click="start(adminApi.backup)">Backup jetzt erstellen</button>
         <ConfirmButton
           v-if="admin.isOwner" title="Neu importieren" word="STRASSENDATEN" :disabled="tasks.busy"
           text="Das Spiel lädt die Straßendaten neu und berechnet das Straßennetz. Für ganz Deutschland dauert das bis zu zwei Stunden, solange ist das Spiel nicht erreichbar."
-          @confirm="start(adminApi.rebuildRouting)"
+          @confirm="start(() => adminApi.rebuildRouting())"
         >
           Straßendaten neu importieren
         </ConfirmButton>
@@ -68,7 +59,3 @@ async function start(action: () => Promise<unknown>) {
     </template>
   </section>
 </template>
-
-<style scoped>
-.failed { color: #ff8787; }
-</style>

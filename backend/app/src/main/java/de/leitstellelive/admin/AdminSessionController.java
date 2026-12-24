@@ -108,6 +108,7 @@ class AdminSessionController {
         if (!users.useSecondFactor(user.id(), secret, step)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Der Code wurde schon benutzt. Warte auf den nächsten.");
         }
+        limiter.reset(attempts(user));
         session.removeAttribute(PENDING_SECRET);
         session.setAttribute(AdminAccess.VERIFIED_AT, System.currentTimeMillis());
         logins.add(user.id(), LoginLog.Kind.ADMIN, request);
@@ -122,6 +123,10 @@ class AdminSessionController {
     }
 
     private void limit(SessionUser user) {
-        limiter.check("admin-factor:" + user.id(), 8, Duration.ofMinutes(15));
+        limiter.check(attempts(user), 8, Duration.ofMinutes(15));
+    }
+
+    private static String attempts(SessionUser user) {
+        return "admin-factor:" + user.id();
     }
 }

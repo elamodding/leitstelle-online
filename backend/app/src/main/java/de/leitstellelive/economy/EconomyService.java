@@ -2,6 +2,7 @@ package de.leitstellelive.economy;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
+import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.Sql;
 import java.time.Instant;
 import java.util.List;
@@ -37,6 +38,17 @@ public class EconomyService {
                 .param("user", userId).param("amount", amount).param("balance", balance).param("reason", reason)
                 .param("refType", refType).param("refId", refId).query(Long.class).single();
         events.publishEvent(new CreditsChanged(userId, transactionId, balance, amount, reason));
+    }
+
+    /** Ändert die Premiumwährung. Sie hat keinen eigenen Kontoauszug. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void bookPremium(long userId, long amount) {
+        if (db.sql("UPDATE users SET premium_currency = premium_currency + :amount "
+                        + "WHERE id = :id AND premium_currency + :amount >= 0")
+                .param("amount", amount).param("id", userId).update() == 0) {
+            throw ApiException.conflict("So viel Premiumwährung ist nicht auf dem Konto.");
+        }
+        events.publishEvent(new ProfileChanged(userId));
     }
 
     /** Kontoauszug, neueste Buchung zuerst, seitenweise über die letzte gelesene ID. */

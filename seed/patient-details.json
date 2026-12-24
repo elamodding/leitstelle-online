@@ -753,6 +753,65 @@
         "history": "Nein, kerngesund.",
         "medication": "Nein, keine."
       }
+    },
+    "rd-geburt": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 41,
+      "illness": {
+        "minAge": 20,
+        "maxAge": 41,
+        "history": "Nein, die Schwangerschaft lief bisher ohne Probleme.",
+        "medication": "Nur Folsäure und Eisen."
+      }
+    },
+    "rd-schwangerschaft-blutung": {
+      "profile": "awake",
+      "minAge": 19,
+      "maxAge": 42,
+      "illness": {
+        "minAge": 19,
+        "maxAge": 42,
+        "history": "Nein, die Schwangerschaft lief bisher ohne Probleme.",
+        "medication": "Nur Folsäure und Eisen."
+      }
+    },
+    "rd-nierenkolik": {
+      "profile": "awake",
+      "minAge": 28,
+      "maxAge": 65
+    },
+    "rd-harnverhalt": {
+      "profile": "awake",
+      "minAge": 62,
+      "maxAge": 88,
+      "illness": {
+        "minAge": 62,
+        "maxAge": 88,
+        "history": "Eine vergrößerte Prostata.",
+        "medication": "Ja, Tabletten für die Prostata."
+      }
+    },
+    "rd-kopfverletzung": {
+      "profile": "dazed",
+      "minAge": 45,
+      "maxAge": 86
+    },
+    "rd-ruecken-taubheit": {
+      "profile": "awake",
+      "minAge": 30,
+      "maxAge": 64
+    },
+    "rd-brustriss": {
+      "profile": "awake",
+      "minAge": 55,
+      "maxAge": 80,
+      "illness": {
+        "minAge": 55,
+        "maxAge": 80,
+        "history": "Bluthochdruck, seit vielen Jahren.",
+        "medication": "Ja, Blutdrucktabletten, aber die vergisst er oft."
+      }
     }
   }
 }

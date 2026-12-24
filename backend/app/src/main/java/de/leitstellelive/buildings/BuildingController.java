@@ -50,7 +50,7 @@ class BuildingController {
     record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type) {
     }
 
-    record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key) {
+    record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key, boolean premium) {
     }
 
     private final ConstructionService constructions;
@@ -82,7 +82,7 @@ class BuildingController {
     @PostMapping("/{id}/extensions")
     BuildingService.Building extend(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                     @Valid @RequestBody ExtendRequest body) {
-        return constructions.extend(user.id(), id, body.key);
+        return constructions.extend(user.id(), id, body.key, body.premium);
     }
 
     @PostMapping("/{id}/level")

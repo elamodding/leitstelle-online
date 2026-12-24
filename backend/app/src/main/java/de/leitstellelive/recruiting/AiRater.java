@@ -3,10 +3,12 @@ package de.leitstellelive.recruiting;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.recruiting.Rating.Source;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,43 +42,66 @@ public class AiRater {
 
     private static final Logger log = LoggerFactory.getLogger(AiRater.class);
 
-    private final AiClient client;
-    private final String model;
+    /** @param error Ursache in Worten, {@code null} bei Erfolg */
+    public record Attempt(Instant at, Rating rating, String error) {
+    }
 
-    AiRater(@Value("${app.ai.key}") String key, @Value("${app.ai.model}") String model,
-            @Value("${app.ai.url}") String url) {
-        this.model = model;
-        this.client = key.isBlank() || model.isBlank() ? null : new AiClient(key, url);
+    private final Supplier<AiSettings.Config> settings;
+    private volatile Attempt last;
+
+    @Autowired
+    AiRater(AiSettings settings) {
+        this(settings::current);
+    }
+
+    AiRater(Supplier<AiSettings.Config> settings) {
+        this.settings = settings;
     }
 
     /** Hat der Betreiber einen Schlüssel und ein Modell hinterlegt? */
     public boolean active() {
-        return client != null;
+        return settings.get().active();
+    }
+
+    /** Der letzte Versuch seit dem Start oder {@code null}. */
+    public Attempt last() {
+        return last;
     }
 
     /** Leer, wenn keine brauchbare Bewertung zustande kommt, etwa weil das kostenlose Kontingent erschöpft ist. */
     Optional<Rating> rate(String text) {
-        if (client == null) {
-            return Optional.empty();
-        }
+        return active() ? Optional.ofNullable(attempt(text).rating) : Optional.empty();
+    }
+
+    /** Fragt die KI. Nur mit {@link #active()} sinnvoll. */
+    public Attempt attempt(String text) {
+        AiSettings.Config config = settings.get();
+        Attempt result;
         try {
-            JsonNode verdict = client.ask(model, INSTRUCTIONS, text);
+            JsonNode verdict = new AiClient(config.key(), config.url()).ask(config.model(), INSTRUCTIONS, text);
             String reason = verdict.path("reason").asText();
             if (!verdict.path("strength").isInt() || reason.isBlank()) {
-                log.warn("Bewertung durch die KI ohne brauchbares Ergebnis");
-                return Optional.empty();
+                result = failed("Das Modell liefert keine brauchbare Bewertung.");
+            } else {
+                int strength = Math.max(0, Math.min(Rating.MAX_STRENGTH, verdict.path("strength").asInt()));
+                result = new Attempt(Instant.now(), new Rating(strength, shorten(reason), Source.AI), null);
             }
-            return Optional.of(new Rating(Math.max(0, Math.min(Rating.MAX_STRENGTH, verdict.path("strength").asInt())),
-                    shorten(reason), Source.AI));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
-        } catch (IOException | IllegalArgumentException e) {
-            // Nur die Art des Fehlers, eine Meldung könnte Text des Spielers enthalten.
-            log.warn("Bewertung durch die KI gescheitert: {}",
-                    e instanceof AiClient.StatusException status ? status.getMessage() : e.getClass().getSimpleName());
-            return Optional.empty();
+            return failed("Die Abfrage wurde abgebrochen.");
+        } catch (IOException e) {
+            result = failed(AiSettings.explain(e));
+        } catch (IllegalArgumentException e) {
+            result = failed("Schlüssel oder Adresse des Anbieters sind ungültig.");
         }
+        last = result;
+        return result;
+    }
+
+    private static Attempt failed(String error) {
+        // Nur die Art des Fehlers, eine Meldung der Bibliothek könnte Text des Spielers enthalten.
+        log.warn("Bewertung durch die KI gescheitert: {}", error);
+        return new Attempt(Instant.now(), null, error);
     }
 
     private static String shorten(String reason) {

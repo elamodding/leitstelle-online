@@ -4,6 +4,7 @@ import { adminApi } from '../api'
 import TargetSearch from '../components/TargetSearch.vue'
 import { ROLE_LABEL, useAdmin } from '../store'
 import type { Named, Role, Team } from '../types'
+import NewMember from './team/NewMember.vue'
 import TeamMembers from './team/TeamMembers.vue'
 import TeamMatrix from './team/TeamMatrix.vue'
 
@@ -36,16 +37,19 @@ async function assign() {
   <section class="page">
     <div class="page-head"><h1>Team und Rechte</h1></div>
     <template v-if="admin.isOwner && team">
-      <form class="box" @submit.prevent="assign">
-        <h2>Rolle vergeben</h2>
-        <div class="fields">
-          <TargetSearch v-model="player" kind="players" label="Spieler" />
-          <label class="field">Rolle
-            <select v-model="role" class="input"><option v-for="r in STAFF" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option></select>
-          </label>
-        </div>
-        <div class="actions"><button class="btn btn-primary" :disabled="busy || !player || player.id === admin.session?.id">Vergeben</button></div>
-      </form>
+      <div class="boxes">
+        <form class="box" @submit.prevent="assign">
+          <h2>Vorhandenem Spieler eine Rolle geben</h2>
+          <div class="fields">
+            <TargetSearch v-model="player" kind="players" label="Spieler" />
+            <label class="field">Rolle
+              <select v-model="role" class="input"><option v-for="r in STAFF" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option></select>
+            </label>
+          </div>
+          <div class="actions"><button class="btn btn-primary" :disabled="busy || !player || player.id === admin.session?.id">Vergeben</button></div>
+        </form>
+        <NewMember :roles="STAFF" @changed="load" />
+      </div>
       <TeamMembers :members="team.members" @changed="load" />
       <TeamMatrix :team="team" :reload="load" />
     </template>

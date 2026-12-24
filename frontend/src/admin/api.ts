@@ -1,11 +1,11 @@
 import { request, upload } from '@/lib/api'
 import type { Article, Building, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerLevel, PlayerRow,
-  Position, ProfileCase, Requirement, Restrictions, Role, Setting, SettingValues, Situation, Suspicion, SystemOverview,
+  Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
   Team, TextList, TicketOptions,
 } from './types'
 
@@ -63,6 +63,8 @@ export const adminApi = {
   newPassword: (id: number) => post<{ password: string }>(`/players/${id}/password`),
   message: (id: number, title: string, text: string) => post(`/players/${id}/messages`, { title, text }),
   deletePlayer: (id: number) => remove(`/players/${id}`),
+  createMember: (login: { name: string; email: string }, role: Role) =>
+    post<{ id: number; password: string }>('/team/members', { login, role }),
   setRole: (id: number, role: Role) => put(`/players/${id}/role`, { role }),
   resetSecondFactor: (id: number) => remove(`/players/${id}/second-factor`),
 
@@ -179,7 +181,22 @@ export const adminApi = {
   backup: () => post('/system/backup'),
   restore: (name: string) => post('/system/restore', { name, confirm: name }),
   hardReset: (parts: string[], confirm: string) => post('/system/reset', { parts, confirm }),
-  rebuildRouting: () => post('/system/routing'),
+  rebuildRouting: (url?: string) => post('/system/routing', { url }),
+
+  server: () => get<ServerState>('/server'),
+  serverLog: (source: ServerLog) => get<{ text: string }>(`/server/logs/${source}`),
+  restartServer: () => post('/server/restart'),
+  release: (fresh: boolean) => get<Release>(`/server/release${query({ fresh })}`),
+  updateServer: () => post('/server/update'),
+  setupServer: (body: { domain: string; email: string; port: number }) => post('/server/setup', body),
+  setMemory: (app: number, routing: number) => post('/server/memory', { app, routing }),
+
+  ai: () => get<AiState>('/ai'),
+  aiModels: (key: string, url: string) => post<string[]>('/ai/models', { key, url }),
+  saveAi: (body: { key: string; url: string; model: string }) => put<AiState>('/ai', body),
+  aiOff: () => remove<AiState>('/ai'),
+  testAi: (text: string) => post<AiAttempt>('/ai/test', { text }),
+
 
   team: () => get<Team>('/team'),
   savePermissions: (role: Role, permissions: Permission[]) => put(`/team/roles/${role}`, { permissions }),

@@ -23,7 +23,6 @@ import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -62,6 +61,10 @@ public class SystemController {
     record ResetRequest(@NotNull(message = "Die Auswahl fehlt.") List<String> parts, String confirm) {
     }
 
+    /** @param url Ausschnitt von Geofabrik, leer für das bisherige Gebiet */
+    record RoutingRequest(String url) {
+    }
+
     private static final String RESET_WORD = "LÖSCHEN";
     private static final Duration MAX_PLAN = Duration.ofDays(30);
 
@@ -72,11 +75,11 @@ public class SystemController {
     private final JobService jobs;
     private final ServerTasks tasks;
     private final AuditService audit;
-    private final TransactionTemplate tx;
+    private final ServerOrders orders;
 
     SystemController(SettingsService settings, GameSettings values, MaintenanceService maintenance,
                      RoutingClient routing, JobService jobs, ServerTasks tasks, AuditService audit,
-                     TransactionTemplate tx) {
+                     ServerOrders orders) {
         this.settings = settings;
         this.values = values;
         this.maintenance = maintenance;
@@ -84,7 +87,7 @@ public class SystemController {
         this.jobs = jobs;
         this.tasks = tasks;
         this.audit = audit;
-        this.tx = tx;
+        this.orders = orders;
     }
 
     @GetMapping
@@ -137,7 +140,7 @@ public class SystemController {
 
     @PostMapping("/backup")
     void backup(@AuthenticationPrincipal SessionUser admin) {
-        order(admin, "Backup angefordert", "backup", null, tasks::backup);
+        orders.place(admin, "Backup angefordert", "backup", null, tasks::backup);
     }
 
     /** Ersetzt den Spielstand. Das darf nur der Owner. */
@@ -147,7 +150,7 @@ public class SystemController {
         if (!body.name.equals(body.confirm)) {
             throw ApiException.badRequest("Gib zur Bestätigung den Namen des Backups ein.");
         }
-        order(admin, "Wiederherstellung angefordert", "restore", body.name, () -> tasks.restore(body.name));
+        orders.place(admin, "Wiederherstellung angefordert", "restore", body.name, () -> tasks.restore(body.name));
     }
 
     /** Löscht ausgewählte Teile des Spielstands. Das darf nur der Owner. */
@@ -159,21 +162,14 @@ public class SystemController {
         }
         var parts = HardReset.parse(body.parts);
         String names = parts.stream().map(HardReset.Part::key).collect(Collectors.joining(", "));
-        order(admin, "Hard-Reset angefordert", "reset", names, () -> tasks.reset(parts));
+        orders.place(admin, "Hard-Reset angefordert", "reset", names, () -> tasks.reset(parts));
     }
 
-    /** Lädt die Straßendaten neu und berechnet das Straßennetz. Das darf nur der Owner. */
+    /** Lädt die Straßendaten neu und berechnet das Straßennetz, auf Wunsch für ein anderes Gebiet. Das darf nur der Owner. */
     @PostMapping("/routing")
     @Requires
-    void routing(@AuthenticationPrincipal SessionUser admin) {
-        order(admin, "Neuimport der Straßendaten angefordert", "routing", null, tasks::routing);
-    }
-
-    /** Ohne Eintrag im Audit-Log kein Auftrag, und ohne Auftrag kein Eintrag. */
-    private void order(SessionUser admin, String action, String id, String name, Runnable task) {
-        tx.executeWithoutResult(status -> {
-            audit.log(admin, action, new Target("system", id, name), null);
-            task.run();
-        });
+    void routing(@AuthenticationPrincipal SessionUser admin, @RequestBody(required = false) RoutingRequest body) {
+        String url = body == null ? null : body.url;
+        orders.place(admin, "Neuimport der Straßendaten angefordert", "routing", url, () -> tasks.routing(url));
     }
 }

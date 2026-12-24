@@ -45,6 +45,26 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
+    void tooManyAttemptsNameTheWaitingTimeAndASuccessStartsAgain() {
+        Client player = player();
+        Client other = new Client();
+        Map<String, String> wrong = Map.of("login", player.name, "password", "falsches-passwort");
+        Map<String, String> right = Map.of("login", player.name, "password", PASSWORD);
+        for (int round = 0; round < 2; round++) {
+            for (int i = 0; i < 7; i++) {
+                assertThat(other.post("/api/v1/auth/login", wrong).status()).isEqualTo(401);
+            }
+            assertThat(other.post("/api/v1/auth/login", right).status()).isEqualTo(200);
+        }
+        for (int i = 0; i < 8; i++) {
+            other.post("/api/v1/auth/login", wrong);
+        }
+        var blocked = other.post("/api/v1/auth/login", right);
+        assertThat(blocked.status()).isEqualTo(429);
+        assertThat(blocked.body().get("message").asText()).isEqualTo("Zu viele Anfragen. Bitte warte noch 15 Minuten.");
+    }
+
+    @Test
     void duplicateNameIsRejectedCaseInsensitively() {
         Client player = player();
         var response = new Client().post("/api/v1/auth/register", Map.of("name", player.name.toUpperCase(),

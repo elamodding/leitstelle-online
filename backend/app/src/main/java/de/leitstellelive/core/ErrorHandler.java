@@ -11,6 +11,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Einheitliches Fehlerformat: {@code {"message": "..."}}. Interne Details bleiben im Log. */
 @RestControllerAdvice
@@ -29,8 +30,9 @@ class ErrorHandler {
         return body(400, error == null ? "Ungültige Eingabe." : error.getDefaultMessage());
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<Map<String, String>> unreadable(HttpMessageNotReadableException e) {
+    /** Unlesbarer Inhalt oder ein unbekannter Wert in der Adresse. */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    ResponseEntity<Map<String, String>> unreadable(Exception e) {
         return body(400, "Ungültige Anfrage.");
     }
 

@@ -131,24 +131,92 @@ class ConstructionTest extends AllianceFixtures {
     }
 
     @Test
-    void hospitalBuildsTwoDepartmentsAtOnceAndNeedsTheRequiredOnesFirst() {
+    void hospitalBuildsTwoDepartmentsAtOnceAndNeedsEnoughBedsForPediatrics() {
         Client player = rich();
         long hospital = finished(player, "krankenhaus");
         long before = credits(player);
-        assertThat(extend(player, hospital, "unfallchirurgie").status()).isEqualTo(409);
         assertThat(extend(player, hospital, "paediatrie").status()).as("zu wenige Betten").isEqualTo(409);
         ok(extend(player, hospital, "intensivstation"));
         assertThat(extend(player, hospital, "intensivstation").status()).isEqualTo(409);
-        assertThat(extend(player, hospital, "unfallchirurgie").status()).as("noch im Bau").isEqualTo(409);
         ok(extend(player, hospital, "kardiologie"));
         assertThat(extend(player, hospital, "bettenhaus").status()).as("höchstens zwei").isEqualTo(409);
-        assertThat(credits(player)).isEqualTo(before - 45_000 - 40_000);
+        assertThat(credits(player)).isEqualTo(before - 45_000 - 70_000);
         assertThat(state(player, hospital).get("beds").asInt()).isEqualTo(8);
 
         due(hospital);
         eventually().until(() -> state(player, hospital).get("constructions").isEmpty());
         assertThat(state(player, hospital).get("beds").asInt()).isEqualTo(8 + 4 + 2);
+        assertThat(state(player, hospital).get("bonuses").toString())
+                .isEqualTo("{\"Chirurgie\":15,\"Innere Medizin\":15,\"Kardiologie\":50}");
         ok(extend(player, hospital, "unfallchirurgie"));
+    }
+
+    @Test
+    void anExtensionCanRequireAnother() {
+        String old = db.sql("SELECT extensions_json::text FROM building_types WHERE key = 'krankenhaus'")
+                .query(String.class).single();
+        try {
+            db.sql("UPDATE building_types SET extensions_json = (SELECT jsonb_agg(CASE WHEN e ->> 'key' = 'urologie' "
+                    + "THEN e || '{\"requires\": [\"intensivstation\"]}' ELSE e END) FROM jsonb_array_elements("
+                    + "extensions_json) e) WHERE key = 'krankenhaus'").update();
+            catalog.reload();
+            Client player = rich();
+            long hospital = finished(player, "krankenhaus");
+            assertThat(extend(player, hospital, "urologie").status()).isEqualTo(409);
+            Response order = extend(player, hospital, "intensivstation");
+            assertThat(extend(player, hospital, "urologie").status()).as("noch im Bau").isEqualTo(409);
+            ok(skip(player, order));
+            ok(extend(player, hospital, "urologie"));
+        } finally {
+            db.sql("UPDATE building_types SET extensions_json = :old::jsonb WHERE key = 'krankenhaus'").param("old", old)
+                    .update();
+            catalog.reload();
+        }
+    }
+
+    @Test
+    void onlyEveryFifthHospitalBecomesALargeOne() {
+        Client player = rich();
+        long first = finished(player, "krankenhaus");
+        long second = finished(player, "krankenhaus");
+        finished(player, "krankenhaus");
+        finished(player, "krankenhaus");
+        db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+        assertThat(extend(player, first, "grosskrankenhaus").status()).isEqualTo(409);
+        assertThat(credits(player)).as("nichts abgebucht").isEqualTo(1_000_000);
+        finished(player, "krankenhaus");
+        db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+        var a = CompletableFuture.supplyAsync(() -> extend(player, first, "grosskrankenhaus").status());
+        var b = CompletableFuture.supplyAsync(() -> extend(player, second, "grosskrankenhaus").status());
+        assertThat(List.of(a.join(), b.join())).containsExactlyInAnyOrder(200, 409);
+        assertThat(credits(player)).isEqualTo(800_000);
+    }
+
+    @Test
+    void premiumPaysForADepartmentAndComesBackWithAnEarlyDemolition() {
+        Client player = rich();
+        long hospital = finished(player, "krankenhaus");
+        long before = credits(player);
+        Map<String, Object> order = Map.of("key", "urologie", "premium", true);
+        String path = "/api/v1/buildings/" + hospital;
+        db.sql("UPDATE users SET premium_currency = 14 WHERE id = :id").param("id", player.id).update();
+        assertThat(player.post(path + "/extensions", order).status()).isEqualTo(409);
+        db.sql("UPDATE users SET premium_currency = 20 WHERE id = :id").param("id", player.id).update();
+        assertThat(player.post(path + "/extensions", Map.of("key", "bettenhaus", "premium", true)).status())
+                .as("nur gegen Credits").isEqualTo(409);
+        settings.set("feature.premium", false);
+        assertThat(player.post(path + "/extensions", order).status()).as("abgeschaltet").isEqualTo(409);
+        settings.set("feature.premium", true);
+        ok(player.post(path + "/extensions", order));
+        assertThat(premium(player)).isEqualTo(5);
+        assertThat(credits(player)).isEqualTo(before);
+        assertThat(player.get(path + "/demolition").body().get("premium").asLong()).isEqualTo(15);
+        ok(demolish(player, hospital, 0));
+        assertThat(premium(player)).isEqualTo(20);
+    }
+
+    private long premium(Client player) {
+        return db.sql("SELECT premium_currency FROM users WHERE id = :id").param("id", player.id).query(Long.class).single();
     }
 
     @Test
@@ -259,7 +327,7 @@ class ConstructionTest extends AllianceFixtures {
                 .map(k -> CompletableFuture.supplyAsync(() -> extend(player, hospital, k).status())).toList();
         assertThat(orders.stream().map(CompletableFuture::join)).containsExactlyInAnyOrder(200, 200, 409);
         assertThat(state(player, hospital).get("constructions")).hasSize(2);
-        assertThat(before - credits(player)).isIn(85_000L, 90_000L, 95_000L);
+        assertThat(before - credits(player)).isIn(115_000L, 95_000L, 120_000L);
 
         db.sql("DELETE FROM constructions WHERE building_id = :id").param("id", hospital).update();
         db.sql("UPDATE buildings SET extensions_json = '[]' WHERE id = :id").param("id", hospital).update();
