@@ -40,7 +40,7 @@ class RuleRater {
         String[] words = SEPARATORS.split(text.toLowerCase(Locale.GERMAN));
         String plain = " " + String.join(" ", words) + " ";
         if (rules.harmful.stream().anyMatch(w -> plain.contains(" " + w))) {
-            return new Rating(0, "Mit Druck, Täuschung oder Gefahren gewinnt ihr niemanden für die Feuerwehr.",
+            return new Rating(0, "Mit Druck, Täuschung oder Gefahren gewinnt ihr niemanden für das Ehrenamt.",
                     Source.RULES);
         }
         Set<String> distinct = new TreeSet<>(List.of(words));

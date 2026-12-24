@@ -88,7 +88,7 @@ async function test() {
 
     <form class="box" @submit.prevent="models.length ? save() : check()">
       <h2>{{ state.active ? 'Schlüssel oder Modell ändern' : 'Einrichten' }}</h2>
-      <p class="muted">Voreingestellt ist Groq, dessen kostenloser Tarif reicht. Lege bei <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com</a> ein Konto und unter „API Keys“ einen Schlüssel an. Ohne Zahlungsdaten entstehen keine Kosten.</p>
+      <p class="muted">Voreingestellt ist <strong>Groq</strong> mit q. Das ist nicht „Grok“ von xAI, das Geld kostet. Der kostenlose Tarif von Groq hat eine Grenze je Tag, für die Bewertungen reicht das. Lege bei <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com</a> ein Konto und unter „API Keys“ einen Schlüssel an. Ohne hinterlegte Zahlungsdaten entstehen keine Kosten. Ganz ohne KI bewerten feste Regeln, auch das kostet nichts.</p>
       <label class="field">API-Schlüssel
         <input v-model="key" class="input" type="password" autocomplete="off" maxlength="300" :required="needsKey" :placeholder="needsKey ? '' : 'gespeichert, nur zum Ändern ausfüllen'" @input="models = []" />
       </label>

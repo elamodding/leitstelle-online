@@ -533,8 +533,8 @@ cmd_ai() {
     *) die "Aufruf: leitstelle-live ai oder ai off" ;;
   esac
   cat <<'HILFE'
-Eine KI kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist. Voreingestellt ist der Anbieter Groq.
-Sein kostenloser Tarif reicht dafür. Lege unter https://console.groq.com/keys ein Konto und einen API-Schlüssel an und
+Eine KI kann beurteilen, wie sinnvoll eine Öffentlichkeitsarbeit ist. Voreingestellt ist der Anbieter Groq
+(mit q, nicht das kostenpflichtige Grok von xAI). Sein kostenloser Tarif reicht dafür. Lege unter https://console.groq.com/keys ein Konto und einen API-Schlüssel an und
 hinterlege dort keine Zahlungsdaten, dann entstehen keine Kosten.
 Ist das Gratis-Kontingent aufgebraucht, bewerten feste Regeln weiter.
 Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt.

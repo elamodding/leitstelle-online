@@ -160,6 +160,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-responder > div { display: grid; place-items: center; width: 16px; height: 16px; scale: var(--vehicle-scale, 1); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%)); }
 .marker-vehicle > div { position: relative; width: 26px; height: 26px; scale: var(--vehicle-scale, 1); filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%)); }
 
+/* Der Anhänger hängt am selben Zeichen, liegt aber unter dem Zugfahrzeug und dreht sich für sich. */
+.marker-vehicle > .trailer { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

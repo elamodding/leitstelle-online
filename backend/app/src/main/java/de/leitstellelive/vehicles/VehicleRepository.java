@@ -15,6 +15,7 @@ import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongPredicate;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -55,10 +56,15 @@ public class VehicleRepository {
                     equipment, duty, offDuty);
         }
 
-        /** Für andere Mitglieder: nur, was die Karte zeigt, ohne Besatzung, Dienstzeit und eigene Einsätze. */
-        public Vehicle forMembers() {
+        /**
+         * Für andere Mitglieder: nur, was die Karte zeigt, ohne Besatzung, Dienstzeit und eigene Einsätze.
+         *
+         * @param visible welche Ausrüstung auf der Karte zu sehen ist
+         */
+        public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
-                    lat, lon, version, Map.of(), false, List.of(), null, List.of(), null, false);
+                    lat, lon, version, Map.of(), false, List.of(), null,
+                    equipment.stream().filter(visible::test).toList(), null, false);
         }
 
         /** Letzter fester Standort. */

@@ -75,6 +75,21 @@ export function carIcon(seed: number): string {
     + `<path d="M2.8 7.4q3.2-2.2 6.4 0l-.7 2q-2.5-1.1-5 0zM3.2 15.4q2.8 1.2 5.6 0l-.6-1.6q-2.2.7-4.4 0z" ${GLASS}/></svg></div>`
 }
 
+/** Anhänger von oben, die Deichsel zeigt nach Norden zum Zugfahrzeug. */
+const TRAILER_FRAME = '<path d="M12 0v3M12 1.5 8.6 7M12 1.5 15.4 7" fill="none" stroke="#c9ced3" stroke-width="1.2" stroke-linecap="round"/><path d="M6.6 13.4v4.4M17.4 13.4v4.4" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>'
+const TRAILER_LOADS = {
+  box: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx="1" fill="var(--org)" stroke="#fff" stroke-width="1.2"/><path d="M12 8.4v10.8M9.4 11h5.2M9.4 16.4h5.2" stroke="#fff" stroke-opacity=".6"/>',
+  boat: '<rect x="8" y="6.4" width="8" height="14.6" fill="#5b636b"/><path d="M12 4.6c3 2.6 4 5.6 4 9V21H8v-7.4c0-3.4 1-6.4 4-9z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 12h4v5.6h-4z" fill="#5b636b"/>',
+  flatbed: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx=".6" fill="#5b636b" stroke="#fff" stroke-width="1.1"/><path d="M9 8h6v2.4H9z" fill="#d9a400"/><rect x="9.2" y="10.6" width="5.6" height="8.6" rx="1" fill="#f5c400" stroke="#111" stroke-width=".5"/><path d="M10.2 13.4h3.6v2.4h-3.6z" fill="#0d1a24"/>',
+}
+
+/** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
+export function trailerIcon(key: string, org: Org): string {
+  const load = /mzb|mzab|schlb|srb/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : 'box'
+  return `<div class="trailer org-${org}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
+    + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
+}
+
 /** Lichtschein links und rechts, nur auf Blaulichtfahrten zu sehen. */
 const BEACONS = '<i class="beacon"></i><i class="beacon"></i>'
 

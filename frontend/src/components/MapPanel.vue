@@ -8,10 +8,11 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm } from '@/lib/format'
-import { buildingIcon, carIcon, orgIcon, vehicleIcon } from '@/lib/icons'
+import { buildingIcon, carIcon, orgIcon, trailerIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
+import { hitchOf, pull, trailerOf, trailerTransform, type Tow } from '@/lib/trailer'
 import type { Building, BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
@@ -54,7 +55,8 @@ const buildingMarkers = new Map<number, SiteMarker>()
 const memberMarkers = new Map<number, L.Marker & { look?: string }>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
-type VehicleMarker = L.Marker & { heading?: number }
+type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; hitch?: number }
+let vehicleScale = 1
 const vehicleMarkers = new Map<number, VehicleMarker>()
 /** Dieses Fahrzeug bleibt in der Kartenmitte. */
 const followed = ref<number>()
@@ -285,8 +287,10 @@ function syncVehicles() {
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
     const type = game.vehicleType.get(vehicle.typeId)
+    const org = type?.org ?? 'fire'
+    const trailer = trailerOf(vehicle, game.equipmentType)
     const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: icon(vehicleIcon(type?.icon, type?.org ?? 'fire'), 'marker-vehicle', 26),
+      icon: icon(vehicleIcon(type?.icon, org) + (trailer ? trailerIcon(trailer.key, org) : ''), 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
@@ -300,6 +304,7 @@ function syncVehicles() {
         // Sonst liegt der Rufname doppelt hinter dem Menü.
         marker.closeTooltip()
       })
+    if (trailer) marker.hitch = hitchOf(type?.icon)
     vehicleMarkers.set(vehicle.id, marker)
     layers[vehicleLayer(vehicle.id)].addLayer(marker)
   }
@@ -345,7 +350,8 @@ watch(followed, (id) => {
 
 /** Aus der Nähe sind Fahrzeuge größer zu sehen. */
 function scaleVehicles() {
-  container.value?.style.setProperty('--vehicle-scale', String(Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))))
+  vehicleScale = Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))
+  container.value?.style.setProperty('--vehicle-scale', String(vehicleScale))
 }
 
 function drawRoute() {
@@ -455,7 +461,16 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   element?.classList.toggle('emergency', isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)
   turnMarker(marker, drive.bearing, passed)
+  if (marker.hitch !== undefined) pullTrailer(marker, marker.hitch)
   return elapsed >= 0 ? drive : undefined
+}
+
+function pullTrailer(marker: VehicleMarker, hitch: number) {
+  const heading = marker.heading ?? 0
+  const zoom = map.getZoom()
+  marker.tow = pull(marker.tow, map.project(marker.getLatLng(), zoom), heading, zoom, hitch, vehicleScale)
+  const trailer = marker.getElement()?.querySelector<HTMLElement>('.trailer')
+  if (trailer) trailer.style.transform = trailerTransform(marker.tow, heading, hitch)
 }
 
 /** Kurven fährt das Symbol weich, auf dem kürzeren Weg. */
