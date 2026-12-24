@@ -259,7 +259,7 @@ public class TransportService {
         vehicles.update(escort, 7, null, escort.position(), route, depart, arrive);
         missions.markTransported(missionId, escort.id());
         jobs.schedule(VehicleService.ARRIVE_JOB, escort.id(), arrive);
-        radio.send(escort.userId(), escort.id(), null, 7, settings.text("texts.radio.escort").replace("{ziel}", target.name()));
+        radio.send(escort.userId(), escort.id(), null, 7, radio.line("texts.radio.escort").replace("{ziel}", target.name()));
         events.publishEvent(new VehicleChanged(escort.userId(), escort.id()));
     }
 
@@ -278,7 +278,7 @@ public class TransportService {
             return;
         }
         vehicleService.release(vehicle, Sql.now());
-        radio.send(vehicle.userId(), vehicleId, null, 1, settings.text("texts.radio.handedOver"));
+        radio.send(vehicle.userId(), vehicleId, null, 1, radio.line("texts.radio.handedOver"));
     }
 
     /** Ankunft am Transportziel (Status 7 → 8). Aufgerufen vom Ankunfts-Job. */
@@ -331,7 +331,7 @@ public class TransportService {
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         if (empty) {
-            radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.handedOver"));
+            radio.send(vehicle.userId(), vehicle.id(), null, 1, radio.line("texts.radio.handedOver"));
         }
         missions.touch(person.missionId());
         events.publishEvent(new MissionUpdated(person.userId(), person.missionId()));

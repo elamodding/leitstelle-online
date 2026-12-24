@@ -1,5 +1,6 @@
 package de.leitstellelive.it;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.leitstellelive.buildings.BuildingService.Building;
@@ -204,6 +205,29 @@ class OrganisationTest extends StaffFixtures {
                 Integer.class)).isEqualTo(2);
         assertThat(value("SELECT extract(epoch FROM arrive_at - depart_at)::int FROM vehicles WHERE id = :id",
                 helicopter, Integer.class)).isBetween(22, 28);
+    }
+
+    /** München liegt gut 500 km von Berlin entfernt. */
+    @Test
+    void onlyHelicoptersAnswerFromAcrossTheCountry() {
+        Client player = experienced(5);
+        long ambulance = vehicle(player, building(player, "rettungswache", "Rettung"), "rtw");
+        long helicopter = vehicle(player, build(player, "luftrettungsstation", BERLIN).body().get("id").asLong(), "rth");
+        long mission = mission(player, 60, 100);
+        db.sql("UPDATE vehicles SET geom = ST_SetSRID(ST_MakePoint(11.58, 48.14), 4326)::geography WHERE user_id = :id")
+                .param("id", player.id).update();
+
+        JsonNode times = player.get("/api/v1/missions/" + mission + "/travel-times").body();
+        assertThat(times).hasSize(1);
+        assertThat(times.get(0).get("vehicleId").asLong()).isEqualTo(helicopter);
+        assertThat(times.get(0).get("meters").asLong()).isGreaterThan(450_000);
+        JsonNode result = player.alarm(mission, helicopter, ambulance).body();
+        assertThat(result.get("alarmed").toString()).isEqualTo("[" + helicopter + "]");
+        assertThat(result.get("rejected").toString()).isEqualTo("[" + ambulance + "]");
+
+        db.sql("UPDATE vehicles SET geom = ST_SetSRID(ST_MakePoint(12.37, 51.34), 4326)::geography WHERE id = :id")
+                .param("id", ambulance).update();
+        assertThat(player.alarm(mission, ambulance).body().get("alarmed")).as("Leipzig ist nah genug").hasSize(1);
     }
 
     @Test

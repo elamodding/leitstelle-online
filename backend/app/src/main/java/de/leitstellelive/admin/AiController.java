@@ -1,5 +1,8 @@
 package de.leitstellelive.admin;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.PathVariable;
+import de.leitstellelive.radio.RadioLines;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
@@ -23,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Einrichtung der KI für die Öffentlichkeitsarbeit. Nur für den Owner, der Schlüssel wird nie zurückgegeben. */
+/** Einrichtung der KI für die Öffentlichkeitsarbeit und neue Funksprüche. Nur für den Owner, der Schlüssel wird nie zurückgegeben. */
 @RestController
 @ConditionalOnWebApplication
 @RequestMapping("/api/v1/admin/ai")
@@ -62,13 +65,18 @@ class AiController {
     private final CampaignService campaigns;
     private final GameSettings values;
     private final AuditService audit;
+    private final RadioLines lines;
+    private final TransactionTemplate tx;
 
-    AiController(AiSettings settings, AiRater rater, CampaignService campaigns, GameSettings values, AuditService audit) {
+    AiController(AiSettings settings, AiRater rater, CampaignService campaigns, GameSettings values, AuditService audit,
+                 RadioLines lines, TransactionTemplate tx) {
         this.settings = settings;
         this.rater = rater;
         this.campaigns = campaigns;
         this.values = values;
         this.audit = audit;
+        this.lines = lines;
+        this.tx = tx;
     }
 
     @GetMapping
@@ -125,6 +133,37 @@ class AiController {
             throw ApiException.badRequest("Für eine andere Adresse gib den API-Schlüssel neu ein.");
         }
         return now.key();
+    }
+
+    /** @param last letzter Versuch seit dem Start */
+    record Lines(List<RadioLines.Line> lines, RadioLines.Run last) {
+    }
+
+    /** Funksprüche, die die KI geschrieben hat. */
+    @GetMapping("/radio")
+    Lines radio() {
+        return new Lines(lines.all(), lines.last());
+    }
+
+    /** Schreibt sofort neue Funksprüche. Während der Abfrage bleibt keine Transaktion offen. */
+    @PostMapping("/radio")
+    Lines writeRadio(@AuthenticationPrincipal SessionUser admin) {
+        if (!rater.active()) {
+            throw ApiException.conflict("Richte die KI zuerst ein.");
+        }
+        RadioLines.Run run = lines.write();
+        tx.executeWithoutResult(status -> audit.log(admin, "Funksprüche schreiben lassen", new Target("system", "ai", null), run.added()));
+        return radio();
+    }
+
+    @DeleteMapping("/radio/{id}")
+    @Transactional
+    public Lines deleteRadio(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        String text = lines.delete(id);
+        if (text != null) {
+            audit.log(admin, "Funkspruch der KI gelöscht", new Target("system", "ai", null), null, text, null);
+        }
+        return radio();
     }
 
     private static Map<String, String> visible(AiSettings.Config config) {

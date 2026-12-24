@@ -11,13 +11,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -104,7 +102,7 @@ public class VehicleRepository {
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
-                   crew_trainings_json, out_of_service, unavailable_until, duty_from, duty_to, duty_days,
+                   crew_trainings_json, out_of_service, unavailable_until, duty_json,
                    doctor_pickup, doctor_due, doctor_aboard,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
@@ -286,12 +284,8 @@ public class VehicleRepository {
     }
 
     public void setDuty(long id, DutyHours duty) {
-        db.sql("UPDATE vehicles SET duty_from = :from, duty_to = :to, duty_days = :days::int[], version = version + 1 "
-                        + "WHERE id = :id")
-                .param("from", duty == null ? null : duty.from(), Types.TIME).param("to", duty == null ? null : duty.to(), Types.TIME)
-                .param("days", duty == null ? null : duty.days().stream().map(String::valueOf)
-                        .collect(Collectors.joining(",", "{", "}")), Types.VARCHAR)
-                .param("id", id).update();
+        db.sql("UPDATE vehicles SET duty_json = :duty::jsonb, version = version + 1 WHERE id = :id")
+                .param("duty", duty == null ? null : json.write(duty), Types.VARCHAR).param("id", id).update();
     }
 
     /** Ohne Besatzung bis zu diesem Zeitpunkt, siehe {@code PersonnelService.refresh}. */
@@ -312,9 +306,8 @@ public class VehicleRepository {
     }
 
     private Vehicle map(ResultSet rs, int row) throws SQLException {
-        LocalTime from = rs.getObject("duty_from", LocalTime.class);
-        DutyHours duty = from == null ? null : new DutyHours(from, rs.getObject("duty_to", LocalTime.class),
-                List.of((Integer[]) rs.getArray("duty_days").getArray()));
+        String hours = rs.getString("duty_json");
+        DutyHours duty = hours == null ? null : json.read(hours, DutyHours.class);
         return new Vehicle(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getLong("type_id"),
                 rs.getString("callsign"), rs.getInt("crew"), rs.getInt("status"),
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),

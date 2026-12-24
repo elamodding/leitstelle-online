@@ -621,6 +621,15 @@ export interface AiState {
   last?: AiAttempt
 }
 
+/** Ein Funkspruch, den die KI geschrieben hat. key ist der Schlüssel der festen Texte zum selben Anlass. */
+export interface RadioLine { id: number; key: string; text: string; createdAt: string }
+
+export interface RadioLines {
+  lines: RadioLine[]
+  /** Letzter Versuch seit dem Start. */
+  last?: { at: string; added: number; error?: string }
+}
+
 export type DiscordStatus = 'OFF' | 'CONNECTING' | 'ONLINE' | 'ERROR'
 
 export interface DiscordOptions {

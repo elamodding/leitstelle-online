@@ -10,7 +10,7 @@ const model = defineModel<number>({ required: true })
       v-for="value in options" :key="value" type="button" class="btn btn-small" :class="{ on: model === value }"
       :aria-pressed="model === value" @click="model = value"
     >
-      {{ value === 0 ? 'unbegrenzt' : `${value} km` }}
+      {{ value }} km
     </button>
   </fieldset>
 </template>

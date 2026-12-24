@@ -51,11 +51,16 @@ class AiClient {
 
     /** Verlangt ein JSON-Objekt als Antwort. Leer, wenn das Modell nicht regulär fertig wurde. */
     JsonNode ask(String model, String instructions, String text) throws IOException, InterruptedException {
-        String body = mapper.writeValueAsString(Map.of("model", model, "max_tokens", MAX_TOKENS,
+        return ask(model, instructions, text, MAX_TOKENS, TIMEOUT);
+    }
+
+    /** @param maxTokens Grenze der Antwort, manche Modelle zählen ihre Überlegungen mit */
+    JsonNode ask(String model, String instructions, String text, int maxTokens, Duration timeout) throws IOException, InterruptedException {
+        String body = mapper.writeValueAsString(Map.of("model", model, "max_tokens", maxTokens,
                 "response_format", Map.of("type", "json_object"),
                 "messages", List.of(Map.of("role", "system", "content", instructions),
                         Map.of("role", "user", "content", text))));
-        JsonNode choice = send(request("/chat/completions").header("Content-Type", "application/json")
+        JsonNode choice = send(request("/chat/completions").timeout(timeout).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build()).path("choices").path(0);
         return choice.path("finish_reason").asText().equals("stop")
                 ? mapper.readTree(choice.path("message").path("content").asText()) : mapper.missingNode();

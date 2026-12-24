@@ -1,5 +1,7 @@
 package de.leitstellelive.recruiting;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Duration;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.ShortCache;
 import java.io.IOException;
@@ -75,6 +77,12 @@ public class AiSettings {
         }
     }
 
+    /** Stellt dem eingerichteten Modell eine längere Aufgabe und verlangt ein JSON-Objekt als Antwort. */
+    public JsonNode ask(String instructions, String text) throws IOException, InterruptedException {
+        Config now = current();
+        return new AiClient(now.key, now.url).ask(now.model, instructions, text, 8000, Duration.ofSeconds(50));
+    }
+
     public void save(String key, String model, String url) {
         checkKey(key);
         if (model == null || !MODEL.matcher(model).matches()) {
@@ -116,7 +124,7 @@ public class AiSettings {
     }
 
     /** Ursache in Worten, ohne Inhalte der Anfrage oder Antwort. */
-    static String explain(IOException e) {
+    public static String explain(IOException e) {
         if (!(e instanceof AiClient.StatusException answer)) {
             return e instanceof com.fasterxml.jackson.core.JacksonException
                     ? "Der Anbieter antwortet anders als erwartet. Stimmt die Adresse?" : "Der Anbieter ist nicht erreichbar.";

@@ -533,6 +533,10 @@ Spiel dabei neu, meldet die Seite das und verbindet sich von selbst wieder.
 Der Reiter zeigt auch Verbrauch und letzten Fehler. Die Tagesgrenze steht unter „Wirtschaft“. „KI abschalten“ löscht den
 Schlüssel, danach bewerten feste Regeln.
 
+Dieselbe KI schreibt ab und zu neue Funksprüche, solange gespielt wird. Unter „Neue Funksprüche“ siehst du sie nach Anlass sortiert,
+löschst unpassende und lässt mit „Jetzt neue schreiben“ sofort welche schreiben. Abschalter, Abstand, Anteil am Funk und Vorrat stehen
+unter „System“. Deine festen Texte unter „Texte“ bleiben, wie sie sind, und kommen weiter vor.
+
 ### Discord-Bot
 
 Der Bot läuft im Spiel mit. Er legt auf deinem Discord-Server Rollen und Kanäle an, nimmt Tickets an und meldet Neuigkeiten.

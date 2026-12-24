@@ -110,7 +110,7 @@ public class SituationReports {
             return null;
         }
         boolean first = earlier.isEmpty();
-        radio.announce(vehicle.userId(), speaker.id(), mission.id(), settings.text("texts.radio.request"),
+        radio.announce(vehicle.userId(), speaker.id(), mission.id(), radio.line("texts.radio.request"),
                 first ? Request.SITUATION : Request.PROGRESS);
         return first ? next(mission, now) : null;
     }

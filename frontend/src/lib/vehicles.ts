@@ -1,8 +1,8 @@
 import type { Mission, PlayerSettings, Training, TravelTime, Vehicle, VehicleType } from './types'
 
-export const DISTANCES = [1, 5, 10, 20, 40, 50, 100, 200, 300, 400]
-/** 0 = unbegrenzt */
-export const AIR_DISTANCES = [50, 100, 200, 500, 1000, 0]
+export const DISTANCES = [1, 5, 10, 20, 40, 50, 100, 200, 250]
+/** Der letzte Wert zeigt alle Fahrzeuge im erlaubten Umkreis, auch wenn die Straße dorthin länger ist. */
+const ALL = DISTANCES[DISTANCES.length - 1]!
 
 export interface VehicleTab {
   key: string
@@ -41,13 +41,26 @@ export function availability(vehicle: Vehicle, missionId: number): Availability 
 
 /** Ohne bekannte Strecke bleibt das Fahrzeug sichtbar, die Tabelle nennt dann den Grund. */
 export function withinDistance(time: TravelTime | undefined, maxKm: number): boolean {
-  return !time || maxKm === 0 || time.meters <= maxKm * 1000
+  return !time || maxKm >= ALL || time.meters <= maxKm * 1000
 }
 
-/** Prüft die vom Spieler gewählte größte Entfernung, getrennt für Boden- und Luftfahrzeuge. */
+/** Prüft die vom Spieler gewählte größte Entfernung. Luftfahrzeuge kommen von überall. */
 export function inRange(type: VehicleType | undefined, time: TravelTime | undefined, settings: PlayerSettings): boolean {
-  return withinDistance(time, isAirborne(type) ? settings.maxAirDistanceKm : settings.maxDistanceKm)
+  return isAirborne(type) || withinDistance(time, settings.maxDistanceKm)
 }
+
+type Point = { lat: number; lon: number }
+
+/** Luftlinie in Metern, wie sie auch der Server rechnet. */
+export function airlineMeters(a: Point, b: Point): number {
+  const north = (b.lat - a.lat) * 111_320
+  const east = (b.lon - a.lon) * 111_320 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180)
+  return Math.hypot(north, east)
+}
+
+/** Nimmt der Server eine Alarmierung über diese Entfernung an? */
+export const inReach = (type: VehicleType | undefined, from: Point, to: Point, maxRoadKm: number) =>
+  isAirborne(type) || airlineMeters(from, to) <= maxRoadKm * 1000
 
 /** Ausbildungen, die auch mit den anfahrenden Kräften noch fehlen. */
 export function neededTrainings(mission: Mission, trainings: Training[]): Training[] {

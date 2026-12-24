@@ -8,59 +8,72 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * Dienstzeit eines Fahrzeugs in deutscher Ortszeit. Liegt das Ende vor dem Beginn, geht der Dienst über Mitternacht.
+ * Dienstzeiten eines Fahrzeugs in deutscher Ortszeit, für jeden Wochentag eine eigene.
  *
- * @param days Tage, an denen der Dienst beginnt, 1 = Montag bis 7 = Sonntag
+ * @param days nach Wochentagen geordnet, fehlende Tage sind dienstfrei
  */
-public record DutyHours(@JsonFormat(pattern = "HH:mm") LocalTime from, @JsonFormat(pattern = "HH:mm") LocalTime to,
-                        List<Integer> days) {
+public record DutyHours(List<Day> days) {
+
+    /**
+     * Liegt das Ende nicht nach dem Beginn, geht der Dienst über Mitternacht, bei gleichen Zeiten 24 Stunden lang.
+     *
+     * @param day Tag, an dem der Dienst beginnt, 1 = Montag bis 7 = Sonntag
+     */
+    public record Day(int day, @JsonFormat(pattern = "HH:mm") LocalTime from, @JsonFormat(pattern = "HH:mm") LocalTime to) {
+
+        private Instant begin(LocalDate date) {
+            return ZonedDateTime.of(date, from, ZONE).toInstant();
+        }
+
+        private Instant end(LocalDate date) {
+            return ZonedDateTime.of(to.isAfter(from) ? date : date.plusDays(1), to, ZONE).toInstant();
+        }
+    }
+
+    private record Shift(Instant begin, Instant end) {
+    }
 
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
-    /** Für Eingaben von Spielern und Team. */
-    public static DutyHours checked(LocalTime from, LocalTime to, Collection<Integer> days) {
-        if (from == null || to == null || days == null || days.isEmpty()
-                || days.stream().anyMatch(d -> d == null || d < 1 || d > 7)) {
-            throw ApiException.badRequest("Bitte gib Beginn, Ende und mindestens einen Wochentag an.");
+    /**
+     * Für Eingaben von Spielern und Team.
+     *
+     * @return {@code null} ohne Angabe, dann rund um die Uhr
+     */
+    public static DutyHours checked(List<Day> days) {
+        if (days == null) {
+            return null;
         }
-        LocalTime start = from.truncatedTo(ChronoUnit.MINUTES);
-        LocalTime end = to.truncatedTo(ChronoUnit.MINUTES);
-        if (start.equals(end)) {
-            throw ApiException.badRequest("Beginn und Ende der Dienstzeit dürfen nicht gleich sein.");
+        if (days.isEmpty() || days.stream().anyMatch(d -> d == null || d.day < 1 || d.day > 7 || d.from == null || d.to == null)) {
+            throw ApiException.badRequest("Bitte gib für mindestens einen Wochentag Beginn und Ende an.");
         }
-        return new DutyHours(start, end, days.stream().distinct().sorted().toList());
+        if (days.stream().map(Day::day).distinct().count() < days.size()) {
+            throw ApiException.badRequest("Jeder Wochentag kann nur eine Dienstzeit haben.");
+        }
+        return new DutyHours(days.stream().map(d -> new Day(d.day, d.from.truncatedTo(ChronoUnit.MINUTES), d.to.truncatedTo(ChronoUnit.MINUTES)))
+                .sorted(Comparator.comparingInt(Day::day)).toList());
     }
 
     public boolean contains(Instant now) {
-        LocalDate today = now.atZone(ZONE).toLocalDate();
-        return Stream.of(today.minusDays(1), today).filter(this::starts)
-                .anyMatch(day -> !now.isBefore(begin(day)) && now.isBefore(end(day)));
+        return shifts(now, 0).anyMatch(s -> !now.isBefore(s.begin) && now.isBefore(s.end));
     }
 
-    /** Nächster Beginn oder nächstes Ende. */
+    /** Nächster Beginn oder nächstes Ende eines Dienstes. */
     public Instant nextChange(Instant now) {
-        LocalDate today = now.atZone(ZONE).toLocalDate();
-        return IntStream.rangeClosed(-1, 8).mapToObj(today::plusDays).filter(this::starts)
-                .flatMap(day -> Stream.of(begin(day), end(day))).filter(t -> t.isAfter(now))
+        return shifts(now, 8).flatMap(s -> Stream.of(s.begin, s.end)).filter(t -> t.isAfter(now))
                 .min(Comparator.naturalOrder()).orElseThrow();
     }
 
-    private boolean starts(LocalDate day) {
-        return days.contains(day.getDayOfWeek().getValue());
-    }
-
-    private Instant begin(LocalDate day) {
-        return ZonedDateTime.of(day, from, ZONE).toInstant();
-    }
-
-    private Instant end(LocalDate day) {
-        return ZonedDateTime.of(to.isAfter(from) ? day : day.plusDays(1), to, ZONE).toInstant();
+    /** Dienste, die gestern oder später beginnen, bis {@code ahead} Tage nach heute. */
+    private Stream<Shift> shifts(Instant now, int ahead) {
+        LocalDate today = now.atZone(ZONE).toLocalDate();
+        return IntStream.rangeClosed(-1, ahead).mapToObj(today::plusDays).flatMap(date -> days.stream()
+                .filter(d -> d.day == date.getDayOfWeek().getValue()).map(d -> new Shift(d.begin(date), d.end(date))));
     }
 }

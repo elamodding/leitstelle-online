@@ -115,7 +115,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "gameSpeed": 1,
-  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "",
+  "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false } }
 ```
 
@@ -141,14 +141,13 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
+{ "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
   "situationReports": true, "tutorial": false, "setup": false }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
 |---|---|---|---|
-| `maxDistanceKm` | größte Fahrstrecke angezeigter Fahrzeuge im Einsatzfenster | 1, 5, 10, 20, 40, 50, 100, 200, 300, 400 | 50 |
-| `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
+| `maxDistanceKm` | größte Fahrstrecke angezeigter Bodenfahrzeuge im Einsatzfenster, 250 = alle im erlaubten Umkreis | 1, 5, 10, 20, 40, 50, 100, 200, 250 | 50 |
 | `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
@@ -688,16 +687,17 @@ Ausrücken, bleibt alles unverändert: 409.
 ### PUT /api/v1/vehicles/{id}/duty
 
 ```json
-{ "from": "06:00", "to": "16:45", "days": [1, 2, 3, 4, 5], "scope": "STATION" }
+{ "days": [{ "day": 1, "from": "06:00", "to": "16:45" }, { "day": 6, "from": "08:00", "to": "13:00" }], "scope": "STATION" }
 ```
 
-Dienstzeit in deutscher Ortszeit. `days`: Tage, an denen der Dienst beginnt (1 = Montag bis 7 = Sonntag). Liegt `to` vor `from`,
-endet er am nächsten Tag. Ohne `from` und `to` gilt wieder rund um die Uhr. `scope`: `VEHICLE` (Vorgabe), `STATION` (alle
-desselben Typs auf der Wache) oder `ALL` (alle eigenen desselben Typs). Antwort: Liste der geänderten Fahrzeuge.
+Dienstzeiten in deutscher Ortszeit, für jeden Wochentag eine eigene. `day`: Tag, an dem der Dienst beginnt (1 = Montag bis 7 =
+Sonntag), fehlende Tage sind dienstfrei. Liegt `to` nicht nach `from`, endet er am nächsten Tag, gleiche Zeiten sind 24 Stunden. Ohne
+`days` gilt wieder rund um die Uhr. `scope`: `VEHICLE` (Vorgabe), `STATION` (alle desselben Typs auf der Wache) oder `ALL` (alle
+eigenen desselben Typs). Antwort: Liste der geänderten Fahrzeuge.
 
-Fahrzeuge haben dann `duty` (`from`, `to`, `days`), dazu immer `offDuty`. Außerhalb der Dienstzeit stehen sie im Status 6, und eine
+Fahrzeuge haben dann `duty` (`days`), dazu immer `offDuty`. Außerhalb der Dienstzeit stehen sie im Status 6, und eine
 Alarmierung landet in `rejected`. Laufende und vorgemerkte Einsätze erledigen sie noch. Beginn und Ende meldet `vehicle.status`.
-Gleiche oder fehlende Zeiten und keine Tage: 400. Geht auch unterwegs.
+Leere Liste, doppelte Tage oder fehlende Zeiten: 400. Geht auch unterwegs.
 
 ### PUT /api/v1/vehicles/{id}/doctor
 
@@ -779,6 +779,8 @@ Spieler können keine Einsätze anlegen. Sie entstehen auf dem Server, auch durc
 
 Alarmiert 1 bis 50 eigene Fahrzeuge zu einem eigenen Einsatz, einem freigegebenen Einsatz oder einer Großlage
 des Verbunds. Dasselbe Zugriffsrecht gilt für `recall`, `reports` und `travel-times`. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
+Bodenfahrzeuge dürfen höchstens `limits.maxRoadKm` (250) Kilometer Luftlinie entfernt sein, sonst landen sie in `rejected`. Für Luftfahrzeuge gibt es
+keine Grenze.
 
 ```json
 { "vehicleIds": [11, 12, 13], "redirect": false, "followUp": true }
@@ -832,7 +834,7 @@ und Spieler (429). Fremde oder unbekannte Einsätze: 404, beendete: 409.
 
 Fahrzeiten zum Einsatzort, schnellstes zuerst, für alle verfügbaren eigenen Fahrzeuge und für jene, die bei
 einem anderen eigenen Einsatz auf Anfahrt oder vor Ort sind. `meters` ist die Fahrstrecke. Fahrzeuge ohne
-Straßenverbindung und solche in Status 6 fehlen.
+Straßenverbindung, jenseits von `limits.maxRoadKm` und solche in Status 6 fehlen.
 
 ```json
 [ { "vehicleId": 11, "seconds": 160, "meters": 2400 } ]
@@ -1539,6 +1541,9 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /ai/models` | `{ "key", "url" }`: prüft den Schlüssel, Antwort Liste der Modelle |
 | `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
 | `DELETE /ai` | KI abschalten und Schlüssel löschen |
+| `GET /ai/radio` | Funksprüche der KI: `lines` (`id`, `key` der festen Texte zum selben Anlass, `text`, `createdAt`) und `last` (`at`, `added`, `error`) |
+| `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI 409 |
+| `DELETE /ai/radio/{id}` | einen Funkspruch löschen |
 | `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source" } }` oder `{ "at", "error" }` |
 | `GET /discord` | `bot`, `options`, `defaults`, `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
@@ -1589,6 +1594,9 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 2 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
 | `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |
+| `missions.maxRoadKm` | 10 bis 250 |
+| `turnout.containerSeconds` | 0 bis 300 |
+| `radio.ai` / `radio.aiHours` / `radio.aiShare` / `radio.aiKeep` | Schalter / 1 bis 168 / 0 bis 100 / 5 bis 200 |
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |
 | `alliance.maxMajors` / `alliance.majorMinMembers` | 1 bis 10 / 1 bis 50 |

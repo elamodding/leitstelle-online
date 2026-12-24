@@ -233,6 +233,10 @@ public class MissionService {
             // Auf der Rückfahrt startet die Route an der aktuellen Position, nicht an der Wache.
             LatLon start = follows ? missions.find(lastStop(vehicle)).orElseThrow().position()
                     : vehicle.positionAt(now);
+            if (!inReach(vehicle, start, mission)) {
+                rejected.add(vehicle.id());
+                continue;
+            }
             if (!follows && doctors.needed(vehicle)) {
                 doctors.route(vehicle, start, mission.position()).ifPresentOrElse(
                         d -> trips.add(new Trip(vehicle, start, d.route(), d.doctor())), () -> rejected.add(vehicle.id()));
@@ -326,7 +330,7 @@ public class MissionService {
                     }
                 }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
-                        settings.text(delay == null || delay.kind() == Turnout.Kind.CREW ? "texts.radio.accepted"
+                        radio.line(delay == null || delay.kind() == Turnout.Kind.CREW ? "texts.radio.accepted"
                                 : delay.kind() == Turnout.Kind.DUTY ? "texts.radio.duty" : "texts.radio.turnout"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
@@ -429,7 +433,7 @@ public class MissionService {
         radio.markHandled(vehicleId);
         personnel.refresh(vehicleId);
         if (vehicles.find(vehicleId).orElseThrow().status() == 2) {
-            radio.send(vehicle.userId(), vehicleId, null, 2, settings.text("texts.radio.readyAgain"));
+            radio.send(vehicle.userId(), vehicleId, null, 2, radio.line("texts.radio.readyAgain"));
         }
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
     }
@@ -549,7 +553,7 @@ public class MissionService {
                 // Sonst ließe sich mit Abbrechen und neuem Alarm so lange würfeln, bis genug Leute kommen.
                 pause(vehicle, now);
             } else {
-                radio.send(vehicle.userId(), vehicle.id(), missionId, 1, settings.text("texts.radio.aborted"));
+                radio.send(vehicle.userId(), vehicle.id(), missionId, 1, radio.line("texts.radio.aborted"));
             }
         }
         return dropFollowers(missionId, filter) || !list.isEmpty();
@@ -574,7 +578,7 @@ public class MissionService {
     private Vehicle board(Vehicle vehicle) {
         vehicles.boardDoctor(vehicle.id());
         doctors.pay(vehicle);
-        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 3, settings.text("texts.radio.doctor"));
+        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 3, radio.line("texts.radio.doctor"));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         return vehicles.find(vehicle.id()).orElseThrow();
     }
@@ -597,7 +601,7 @@ public class MissionService {
         LatLon position = vehicle.positionAt(vehicle.arriveAt());
         vehicles.update(vehicle, 4, missionId, position, null, null, null);
         missions.setVehicleState(missionId, vehicleId, "ON_SITE");
-        radio.send(vehicle.userId(), vehicleId, missionId, 4, settings.text("texts.radio.arrived"));
+        radio.send(vehicle.userId(), vehicleId, missionId, 4, radio.line("texts.radio.arrived"));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         events.publishEvent(new VehicleArrived(vehicle.userId(), vehicleId, missionId));
         missions.markArrival(missionId, vehicle.arriveAt());
@@ -683,7 +687,7 @@ public class MissionService {
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
-            radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.finished"));
+            radio.send(vehicle.userId(), vehicle.id(), null, 1, radio.line("texts.radio.finished"));
         }
         dropFollowers(missionId, v -> true);
         missions.close(missionId, State.DONE, now);
@@ -769,7 +773,8 @@ public class MissionService {
         Mission mission = requireOpen(missions.find(missionId), userId);
         Instant now = Sql.now();
         List<Vehicle> free = vehicles.ofUser(userId).stream()
-                .filter(v -> v.isAvailableFor(missionId) || isElsewhere(v, missionId) && v.onDutyFor(missionId)).toList();
+                .filter(v -> v.isAvailableFor(missionId) || isElsewhere(v, missionId) && v.onDutyFor(missionId))
+                .filter(v -> inReach(v, v.positionAt(now), mission)).toList();
         List<Journeys.TravelTime> times = journeys.times(free.stream().map(v -> new Journeys.Start(
                 catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), true);
         Map<Long, Duration> delays = turnout.expected(free, now);
@@ -788,6 +793,12 @@ public class MissionService {
         }
         result.sort(java.util.Comparator.comparingLong(TravelTime::seconds));
         return result;
+    }
+
+    /** Bodenfahrzeuge nur bis zu einer festen Luftlinie, Luftfahrzeuge über die ganze Karte. */
+    private boolean inReach(Vehicle vehicle, LatLon from, Mission mission) {
+        return catalog.vehicleType(vehicle.typeId()).isAirborne()
+                || LocationFinder.distance(from, mission.position()) <= settings.getLong("missions.maxRoadKm") * 1000;
     }
 
     public Optional<MissionView> view(long missionId) {

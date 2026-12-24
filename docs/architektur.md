@@ -504,6 +504,11 @@ gelten `AI_API_KEY`, `AI_MODEL` und `AI_URL` aus der `.env`, eine Zeile mit leer
 steht dort lesbar, weil das Backend ihn senden muss, und verlässt es nur zum Anbieter: API, Audit-Log und Protokolle nennen ihn
 nie. Wird die Adresse geändert, verlangt der Server den Schlüssel neu, sonst ließe er sich an eine fremde Adresse schicken.
 
+`radio/RadioLines` wählt den Wortlaut jedes Funkspruchs: feste Texte des Teams (`texts.radio.*`) oder Fassungen aus `radio_lines`, die die
+KI geschrieben hat. Von diesen kommt der seit dem Start seltenste zuerst. Geschrieben wird im eigenen Thread, nur wenn in der letzten Stunde
+gefunkt wurde, für acht Anlässe reihum. Angenommen werden nur Texte ohne Zahlen, mit denselben Platzhaltern wie ein fester Text und ohne
+gesperrte Wörter. Schlägt eine Anfrage fehl, bleibt der Vorrat, der nächste Versuch kommt nach einer Stunde.
+
 ## Moderation und Wortfilter
 
 `moderation/TextFilter` liest die Liste `moderation.words` und baut daraus einen regulären Ausdruck für ganze
@@ -700,6 +705,9 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `turnout.emsMinSeconds`, `turnout.emsMaxSeconds` | 10, 30 | Ausrückzeit im Rettungsdienst |
 | `turnout.policeMinSeconds`, `turnout.policeMaxSeconds` | 5, 15 | Ausrückzeit der Polizei |
 | `turnout.otherMinSeconds`, `turnout.otherMaxSeconds` | 15, 35 | Ausrückzeit aller übrigen Organisationen |
+| `turnout.containerSeconds` | 15 | so lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf |
+| `missions.maxRoadKm` | 250 | größte Luftlinie bei der Alarmierung von Bodenfahrzeugen, Luftfahrzeuge haben keine Grenze |
+| `radio.ai`, `radio.aiHours`, `radio.aiShare`, `radio.aiKeep` | an, 3, 60, 40 | Funksprüche der KI: Schalter, Abstand in Stunden, Anteil in Prozent, Vorrat je Anlass |
 | `feature.allianceMap` | `true` | Gebäude und Fahrzeuge der Verbandsmitglieder auf der Karte |
 | `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
 | `volunteer.minBreathing` | 2 | AGT, die ein Fahrzeug der Freiwilligen zum Ausrücken braucht |

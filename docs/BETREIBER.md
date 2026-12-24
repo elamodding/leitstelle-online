@@ -10,6 +10,11 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - Rückfragen zu knappen Werbeaktionen abschaltbar (`campaigns.questions`)
 - Notarzt vom Krankenhaus: Preis (`economy.doctorCost`) und Halt (`transport.doctorSeconds`) einstellbar, Begleitung durch das NEF
   abschaltbar (`transport.escort`). Übergabe- und Liegezeiten stehen jetzt ebenfalls im Admin-Bereich
+- Die KI schreibt neue Funksprüche, solange gespielt wird. Liste, Löschen und „Jetzt neue schreiben“ stehen beim Einrichten der KI, Schalter,
+  Abstand und Anteil unter „System“ (`radio.*`). Jeder Lauf ist eine Anfrage an den Anbieter, in der Vorgabe höchstens acht am Tag
+- Bodenfahrzeuge sind höchstens 250 km weit alarmierbar, kleinere Werte sind einstellbar (`missions.maxRoadKm`)
+- Zeit zum Aufziehen eines Abrollbehälters einstellbar (`turnout.containerSeconds`)
+- Schnittstelle: Die Dienstzeit eines Fahrzeugs hat jetzt je Wochentag eine Zeile (`duty.days`), die Einstellung `maxAirDistanceKm` entfällt
 - Aus „SEG-Standort“ wird der „Ortsverband Rettungsdienst“. Bestehende sind ab jetzt ehrenamtlich, die Besitzer können das ändern
 - Das Update liest die Kartendaten neu ein, für die Adresssuche und die Krankenhäuser. Dafür braucht es rund 9 GB freien Platz und
   den Download. Backups enthalten das Straßenverzeichnis nicht

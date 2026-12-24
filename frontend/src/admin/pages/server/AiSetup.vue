@@ -7,6 +7,7 @@ import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { AiAttempt, AiState } from '../../types'
+import AiRadio from './AiRadio.vue'
 
 const admin = useAdmin()
 const state = ref<AiState>()
@@ -76,10 +77,10 @@ async function test() {
 <template>
   <div v-if="state" class="boxes">
     <section class="box">
-      <h2>KI für die Öffentlichkeitsarbeit</h2>
+      <h2>KI für Öffentlichkeitsarbeit und Funk</h2>
       <p>
         <span class="tag" :class="{ 'tag-good': state.active }">{{ state.active ? 'eingeschaltet' : 'aus' }}</span>
-        {{ state.active ? 'Eine KI beurteilt, wie sinnvoll eine Aktion ist. Fällt sie aus, bewerten feste Regeln.' : 'Zurzeit bewerten feste Regeln.' }}
+        {{ state.active ? 'Eine KI beurteilt, wie sinnvoll eine Aktion ist. Fällt sie aus, bewerten feste Regeln. Dazu schreibt sie neue Funksprüche.' : 'Zurzeit bewerten feste Regeln, und der Funk nutzt deine festen Texte.' }}
       </p>
       <dl v-if="state.active" class="facts">
         <dt>Modell</dt><dd>{{ state.model }}</dd>
@@ -90,7 +91,7 @@ async function test() {
       <div v-if="state.active" class="actions">
         <ConfirmButton title="KI abschalten" text="Der gespeicherte Schlüssel wird gelöscht, danach bewerten feste Regeln." :disabled="busy" @confirm="off">KI abschalten</ConfirmButton>
       </div>
-      <p class="muted">Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt. Nenne das in deiner Datenschutzerklärung.</p>
+      <p class="muted">Von Spielern wird nur der Text übertragen, den sie zu einer Aktion schreiben. Nenne das in deiner Datenschutzerklärung.</p>
     </section>
 
     <form class="box" @submit.prevent="models.length ? save() : check()">
@@ -127,5 +128,7 @@ async function test() {
         <template v-else>{{ result.error }}</template>
       </p>
     </form>
+
+    <AiRadio :active="state.active" />
   </div>
 </template>

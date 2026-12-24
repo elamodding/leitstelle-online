@@ -13,10 +13,8 @@ export interface Profile {
 }
 
 export interface PlayerSettings {
-  /** Größte Fahrstrecke freier Fahrzeuge im Einsatzfenster. */
+  /** Größte Fahrstrecke freier Bodenfahrzeuge im Einsatzfenster, 250 = alle im erlaubten Umkreis. */
   maxDistanceKm: number
-  /** Wie oben für Luftfahrzeuge, 0 = unbegrenzt. */
-  maxAirDistanceKm: number
   /** Verbundsfunk: Meldungen der anderen Mitglieder mithören. */
   allianceRadio: boolean
   /** Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache. */
@@ -353,12 +351,17 @@ export interface Route {
   emergency?: boolean
 }
 
-/** Dienstzeit in deutscher Ortszeit, Uhrzeiten wie „06:00“. */
-export interface DutyHours {
+/** Dienst an einem Wochentag in deutscher Ortszeit, Uhrzeiten wie „06:00“. */
+export interface DutyDay {
+  /** Tag, an dem der Dienst beginnt, 1 = Montag bis 7 = Sonntag. */
+  day: number
   from: string
   to: string
-  /** Tage, an denen der Dienst beginnt, 1 = Montag bis 7 = Sonntag. */
-  days: number[]
+}
+
+/** Dienstzeiten nach Wochentagen geordnet, fehlende Tage sind dienstfrei. */
+export interface DutyHours {
+  days: DutyDay[]
 }
 
 /** Nur dieses Fahrzeug, alle desselben Typs auf der Wache oder alle desselben Typs. */
@@ -689,6 +692,8 @@ export interface Limits {
   campaignCost: number
   /** Preis für einen Notarzt vom Krankenhaus. */
   doctorCost: number
+  /** Bodenfahrzeuge lassen sich höchstens so weit alarmieren (Luftlinie), Luftfahrzeuge unbegrenzt. */
+  maxRoadKm: number
   /** So lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf. */
   containerSeconds: number
   /** Neue Leute je Tag und Stärke im Mittel. */

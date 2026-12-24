@@ -39,10 +39,22 @@ public class RadioService {
 
     private final JdbcClient db;
     private final ApplicationEventPublisher events;
+    private final RadioLines lines;
 
-    public RadioService(JdbcClient db, ApplicationEventPublisher events) {
+    public RadioService(JdbcClient db, ApplicationEventPublisher events, RadioLines lines) {
         this.db = db;
         this.events = events;
+        this.lines = lines;
+    }
+
+    /** Einer der hinterlegten Funksprüche oder eine neue Fassung davon. */
+    public String line(String key) {
+        return lines.pick(key);
+    }
+
+    /** {@code {name}} darin wird durch {@code value} ersetzt. */
+    public String line(String key, String name, String value) {
+        return line(key).replace("{" + name + "}", value);
     }
 
     public void send(long userId, long vehicleId, Long missionId, int status, String text) {

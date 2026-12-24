@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.staff.ShiftService;
 import de.leitstellelive.users.Role;
-import java.time.LocalTime;
+import de.leitstellelive.core.Json;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -21,17 +21,23 @@ class DutyHoursFlowTest extends AdminFixtures {
 
     @Autowired
     ShiftService shifts;
+    @Autowired
+    Json json;
 
     private static String in(int hours) {
         return ZonedDateTime.now(ZoneId.of("Europe/Berlin")).plusHours(hours).format(DateTimeFormatter.ofPattern("HH:mm"));
     }
 
+    private static Map<String, Object> hours(String from, String to) {
+        return Map.of("days", DAILY.stream().map(d -> Map.of("day", d, "from", from, "to", to)).toList());
+    }
+
     private static Map<String, Object> off() {
-        return Map.of("from", in(3), "to", in(6), "days", DAILY);
+        return hours(in(3), in(6));
     }
 
     private static Map<String, Object> on() {
-        return Map.of("from", in(-3), "to", in(6), "days", DAILY);
+        return hours(in(-3), in(6));
     }
 
     private JsonNode duty(Client player, long vehicle, Map<String, Object> body) {
@@ -57,7 +63,7 @@ class DutyHoursFlowTest extends AdminFixtures {
 
         JsonNode changed = duty(player, vehicle, off()).get(0);
         assertThat(changed.get("offDuty").asBoolean()).isTrue();
-        assertThat(changed.get("duty").get("from").asText()).isEqualTo(in(3));
+        assertThat(changed.get("duty").get("days").get(6).get("from").asText()).isEqualTo(in(3));
         assertThat(fms(vehicle)).isEqualTo(6);
         assertThat(jobs(vehicle)).isEqualTo(1);
         assertThat(player.alarm(mission, vehicle).body().get("rejected")).hasSize(1);
@@ -116,13 +122,13 @@ class DutyHoursFlowTest extends AdminFixtures {
         Client player = player();
         long vehicle = vehicle(player, station(player));
         duty(player, vehicle, off());
-        db.sql("UPDATE vehicles SET duty_from = :from WHERE id = :id").param("from", LocalTime.parse(in(-3)))
+        db.sql("UPDATE vehicles SET duty_json = :duty::jsonb WHERE id = :id").param("duty", json.write(on()))
                 .param("id", vehicle).update();
         db.sql("UPDATE jobs SET run_at = now() WHERE type = 'vehicle.duty' AND ref_id = :id").param("id", vehicle).update();
         eventually().until(vehicleStatus(vehicle), s -> s == 2);
         eventually().until(() -> jobs(vehicle) == 1);
 
-        db.sql("UPDATE vehicles SET duty_from = :from WHERE id = :id").param("from", LocalTime.parse(in(3)))
+        db.sql("UPDATE vehicles SET duty_json = :duty::jsonb WHERE id = :id").param("duty", json.write(off()))
                 .param("id", vehicle).update();
         db.sql("DELETE FROM jobs WHERE type = 'vehicle.duty' AND ref_id = :id").param("id", vehicle).update();
         shifts.settle();
@@ -139,15 +145,15 @@ class DutyHoursFlowTest extends AdminFixtures {
         Client stranger = player();
         long foreign = vehicle(stranger, station(stranger));
 
-        assertThat(duty(player, first, Map.of("from", in(3), "to", in(6), "days", DAILY, "scope", "ALL"))).hasSize(2);
+        assertThat(duty(player, first, Map.of("days", off().get("days"), "scope", "ALL"))).hasSize(2);
 
         assertThat(fms(second)).isEqualTo(6);
         assertThat(fms(foreign)).isEqualTo(2);
         assertThat(player.send("PUT", "/api/v1/vehicles/" + foreign + "/duty", off(), true).status()).isEqualTo(404);
         assertThat(player.send("PUT", "/api/v1/vehicles/" + first + "/duty",
-                Map.of("from", "06:00", "to", "06:00", "days", DAILY), true).status()).isEqualTo(400);
+                Map.of("days", List.of()), true).status()).isEqualTo(400);
         assertThat(player.send("PUT", "/api/v1/vehicles/" + first + "/duty",
-                Map.of("from", "25:00", "to", "06:00", "days", DAILY), true).status()).isEqualTo(400);
+                hours("25:00", "06:00"), true).status()).isEqualTo(400);
     }
 
     @Test

@@ -34,8 +34,7 @@ public class UserService {
     /**
      * Persönliche Einstellungen.
      *
-     * @param maxDistanceKm    größte Fahrstrecke freier Fahrzeuge im Einsatzfenster
-     * @param maxAirDistanceKm dasselbe für Luftfahrzeuge, 0 = unbegrenzt
+     * @param maxDistanceKm    größte Fahrstrecke freier Bodenfahrzeuge im Einsatzfenster, 250 = alle
      * @param allianceRadio    Verbundsfunk: Meldungen der anderen Mitglieder mithören
      * @param callsignScheme   Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache
      * @param calls            welche Einsätze als Notruf eingehen, den der Spieler selbst abfragt
@@ -43,17 +42,17 @@ public class UserService {
      * @param tutorial         die Einführung für neue Spieler läuft
      * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
      */
-    public record Settings(Integer maxDistanceKm, Integer maxAirDistanceKm, Boolean allianceRadio,
+    public record Settings(Integer maxDistanceKm, Boolean allianceRadio,
                            String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
                            Boolean setup) {
-        private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, 300, 400);
-        private static final Set<Integer> AIR_DISTANCES = Set.of(0, 50, 100, 200, 500, 1000);
+        private static final int MAX_DISTANCE = 250;
+        private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, MAX_DISTANCE);
 
         /** Fehlende oder unzulässige Werte (z. B. aus älteren Versionen) werden zu Vorgaben. */
         public Settings {
-            maxDistanceKm = maxDistanceKm != null && DISTANCES.contains(maxDistanceKm) ? maxDistanceKm : 50;
-            maxAirDistanceKm = maxAirDistanceKm != null && AIR_DISTANCES.contains(maxAirDistanceKm)
-                    ? maxAirDistanceKm : 0;
+            // Vor 0.21.0 ging es bis 400 km.
+            maxDistanceKm = maxDistanceKm == null ? 50 : Math.min(maxDistanceKm, MAX_DISTANCE);
+            maxDistanceKm = DISTANCES.contains(maxDistanceKm) ? maxDistanceKm : 50;
             allianceRadio = allianceRadio == null || allianceRadio;
             calls = calls == null ? Calls.SOME : calls;
             situationReports = situationReports != null && situationReports;

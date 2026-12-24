@@ -121,7 +121,7 @@ public class HardReset implements ApplicationRunner {
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
                     clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
-                            "discord_posts");
+                            "discord_posts", "radio_lines");
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
                     ai.off();
                 }

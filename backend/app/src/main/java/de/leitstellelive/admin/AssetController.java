@@ -27,7 +27,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -210,8 +209,8 @@ public class AssetController {
         return after;
     }
 
-    /** Ohne {@code from} und {@code to} rund um die Uhr. */
-    record DutyRequest(LocalTime from, LocalTime to, List<Integer> days) {
+    /** Ohne {@code days} rund um die Uhr. */
+    record DutyRequest(List<DutyHours.Day> days) {
     }
 
     @PutMapping("/vehicles/{id}/duty")
@@ -219,7 +218,7 @@ public class AssetController {
     @Transactional
     public Vehicle duty(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody DutyRequest body) {
         Vehicle before = vehicle(admin, id);
-        DutyHours duty = body.from == null && body.to == null ? null : DutyHours.checked(body.from, body.to, body.days);
+        DutyHours duty = DutyHours.checked(body.days);
         Vehicle after = shifts.set(before.userId(), id, duty, ShiftService.Scope.VEHICLE).get(0);
         log(admin, "Dienstzeit geändert", after, before.duty(), after.duty());
         return after;

@@ -6,10 +6,10 @@ import { arrangeMissions, type MissionPhase, type MissionSort } from '@/lib/miss
 import { useSorting } from '@/lib/sorting'
 import type { Building, Mission, RequirementStatus, Vehicle, VehicleType } from '@/lib/types'
 import {
-  AIR_DISTANCES,
   availability,
   DISTANCES,
   inRange,
+  inReach,
   isAirborne,
   neededTypes,
   VEHICLE_TABS,
@@ -127,26 +127,33 @@ describe('vehicles', () => {
     expect(availability({ ...vehicle(4, 7), nextMissionIds: [8] }, 5)).toBe('busy')
   })
 
-  it('limits by driving distance, 0 meaning unlimited', () => {
+  it('limits by driving distance, the last step showing all', () => {
     const time = { vehicleId: 1, seconds: 1, meters: 10_000 }
     expect(withinDistance(time, 10)).toBe(true)
     expect(withinDistance(time, 5)).toBe(false)
-    expect(withinDistance(time, 0)).toBe(true)
+    expect(withinDistance({ ...time, meters: 320_000 }, 250)).toBe(true)
     expect(withinDistance(undefined, 1)).toBe(true)
   })
 
-  it('applies the ground or air limit depending on the vehicle', () => {
-    const settings = { maxDistanceKm: 5, maxAirDistanceKm: 0, allianceRadio: false, callsignScheme: '', calls: 'SOME', situationReports: false, setup: false, tutorial: false } as const
+  it('limits ground vehicles only', () => {
+    const settings = { maxDistanceKm: 5, allianceRadio: false, callsignScheme: '', calls: 'SOME', situationReports: false, setup: false, tutorial: false } as const
     const time = { vehicleId: 1, seconds: 1, meters: 10_000 }
     expect(inRange(type('fire'), time, settings)).toBe(false)
     expect(inRange(undefined, time, settings)).toBe(false)
     expect(inRange(type('ems', [], { air: true }), time, settings)).toBe(true)
-    expect(inRange(type('ems', [], { air: true }), time, { maxDistanceKm: 400, maxAirDistanceKm: 5, allianceRadio: false, callsignScheme: '', calls: 'SOME', situationReports: false, setup: false, tutorial: false })).toBe(false)
+  })
+
+  it('lets only helicopters cross the whole map', () => {
+    const berlin = { lat: 52.52, lon: 13.4 }
+    const munich = { lat: 48.14, lon: 11.58 }
+    const leipzig = { lat: 51.34, lon: 12.37 }
+    expect(inReach(type('fire'), berlin, munich, 250)).toBe(false)
+    expect(inReach(type('fire'), berlin, leipzig, 250)).toBe(true)
+    expect(inReach(type('ems', [], { air: true }), berlin, munich, 250)).toBe(true)
   })
 
   it('offers exactly the distances the server accepts', () => {
-    expect(DISTANCES).toEqual([1, 5, 10, 20, 40, 50, 100, 200, 300, 400])
-    expect([...AIR_DISTANCES].sort((a, b) => a - b)).toEqual([0, 50, 100, 200, 500, 1000])
+    expect(DISTANCES).toEqual([1, 5, 10, 20, 40, 50, 100, 200, 250])
   })
 
   it('assigns vehicle types to tabs', () => {

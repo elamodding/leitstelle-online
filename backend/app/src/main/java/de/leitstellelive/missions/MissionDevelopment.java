@@ -158,7 +158,7 @@ public class MissionDevelopment {
                 "Lage verschärft: aus „" + mission.keyword() + "“ wird „" + target.keyword() + "“.", now);
         onSite(missionId).stream().findFirst().ifPresent(v ->
                 radio.send(v.userId(), v.id(), missionId, 4,
-                        settings.text("texts.radio.escalated", "lage", target.keyword())));
+                        radio.line("texts.radio.escalated", "lage", target.keyword())));
         service.evaluate(missionId, now);
     }
 
@@ -189,7 +189,7 @@ public class MissionDevelopment {
         missions.addReport(missionId, null, extra.text() + " Nachgefordert: " + wanted + ".", now);
         onSite(missionId).stream().findFirst().ifPresent(v ->
                 radio.send(v.userId(), v.id(), missionId, 4,
-                        settings.text("texts.radio.reinforcement", "kräfte", wanted)));
+                        radio.line("texts.radio.reinforcement", "kräfte", wanted)));
         service.evaluate(missionId, now);
         return null;
     }

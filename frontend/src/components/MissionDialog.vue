@@ -6,7 +6,7 @@ import { formatDuration, formatFactor, formatMoment } from '@/lib/format'
 import { SPECIAL_LABEL, missingLines, progressOf, waitsForTransport } from '@/lib/mission'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
-import { AIR_DISTANCES, availability, DISTANCES, inRange, type Availability } from '@/lib/vehicles'
+import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar from './AaoBar.vue'
 import BaseDialog from './BaseDialog.vue'
@@ -62,7 +62,8 @@ const enroute = computed(() => involved.value.filter((v) => v.status === 3))
 const queued = computed(() => vehicles.value.filter((v) => v.nextMissionIds.includes(props.id)))
 const queuedOthers = computed(() => mission.value?.queued.filter((v) => !game.isMine(v)) ?? [])
 const ems = computed(() => assigned.value.filter((v) => game.vehicleType.get(v.typeId)?.org === 'ems'))
-const candidates = computed(() => vehicles.value.filter((v) => availability(v, props.id)))
+const candidates = computed(() => vehicles.value.filter((v) =>
+  mission.value && availability(v, props.id) && inReach(game.typeOf(v), v, mission.value, game.limits.maxRoadKm)))
 const missing = computed(() => missingLines(mission.value?.requirements ?? []))
 const progress = computed(() => (mission.value ? progressOf(mission.value, game.now) : 0))
 /** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt. */
@@ -293,8 +294,7 @@ function onClick(event: MouseEvent) {
         </template>
 
         <template v-if="game.me">
-          <DistanceFilter label="Maximale Entfernung der Fahrzeuge" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
-          <DistanceFilter label="Maximale Entfernung der Luftfahrzeuge" :options="AIR_DISTANCES" :model-value="game.me.settings.maxAirDistanceKm" @update:model-value="saveDistance({ maxAirDistanceKm: $event })" />
+          <DistanceFilter label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
         </template>
       </div>
 
