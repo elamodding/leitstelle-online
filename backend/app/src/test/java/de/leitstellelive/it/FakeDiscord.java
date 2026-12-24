@@ -1,0 +1,331 @@
+package de.leitstellelive.it;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** Nachgestelltes Discord: die nötigen REST-Aufrufe und eine einfache Gateway-Verbindung. Der Bot nutzt die echte Bibliothek. */
+final class FakeDiscord implements AutoCloseable {
+
+    record Call(String method, String path, String body) {
+    }
+
+    static final String TOKEN = "MTAwMDAwMDAwMDAwMDAwMDAx" + ".GtEsTx" + ".abcdefghijklmnopqrstuvwxyz0123456789AB";
+    static final String BOT = "100000000000000001";
+    static final String GUILD = "200000000000000001";
+    static final String OWNER = "300000000000000001";
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HttpServer rest;
+    private final ServerSocket gateway;
+    /** Echte Kennungen enthalten die Uhrzeit, die Bibliothek prüft daran den Ablauf. */
+    private final AtomicLong ids = new AtomicLong(System.currentTimeMillis() - 1420070400000L << 22);
+    private final AtomicLong sequence = new AtomicLong();
+    final List<Call> calls = new CopyOnWriteArrayList<>();
+    final Map<String, ObjectNode> channels = new ConcurrentHashMap<>();
+    final Map<String, ObjectNode> roles = new ConcurrentHashMap<>();
+    final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
+    volatile boolean keepChannels;
+    volatile long botPermissions = ~0L >>> 10;
+    private volatile Socket client;
+
+    FakeDiscord(int port, int gatewayPort) throws IOException {
+        InetAddress local = InetAddress.getLoopbackAddress();
+        gateway = new ServerSocket(gatewayPort, 5, local);
+        rest = HttpServer.create(new InetSocketAddress(local, port), 0);
+        rest.setExecutor(Executors.newCachedThreadPool());
+        rest.createContext("/", this::handle);
+        rest.start();
+        Thread thread = new Thread(this::accept, "fake-gateway");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private String id() {
+        return String.valueOf(ids.incrementAndGet());
+    }
+
+    private void handle(HttpExchange exchange) throws IOException {
+        String path = exchange.getRequestURI().getPath().replaceFirst("^/api/v10", "");
+        String method = exchange.getRequestMethod();
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String answer;
+        int status = 200;
+        if (!("Bot " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))
+                && !path.startsWith("/interactions") && !path.startsWith("/webhooks")) {
+            status = 401;
+            answer = "{\"message\": \"401: Unauthorized\", \"code\": 0}";
+        } else {
+            calls.add(new Call(method, path, body));
+            JsonNode result;
+            try {
+                // Der Verlauf passt immer auf die erste Seite.
+                String query = exchange.getRequestURI().getQuery();
+                result = query != null && query.contains("before=") && !query.contains("before=0") ? mapper.createArrayNode()
+                        : answer(method, path, body);
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+                throw e;
+            }
+            answer = result == null ? "" : result.toString();
+            status = result == null ? 204 : result.has("code") ? 404 : 200;
+        }
+        byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(bytes);
+        }
+    }
+
+    private JsonNode answer(String method, String path, String body) throws IOException {
+        String[] parts = path.substring(1).split("/");
+        if (path.equals("/applications/@me")) {
+            return mapper.readTree("{\"id\": \"" + BOT + "\", \"name\": \"Funkbot\", \"flags\": " + (1 << 19) + "}");
+        }
+        if (path.startsWith("/gateway")) {
+            return mapper.readTree("{\"url\": \"ws://127.0.0.1:" + gateway.getLocalPort() + "\", \"shards\": 1, "
+                    + "\"session_start_limit\": {\"total\": 1000, \"remaining\": 999, \"reset_after\": 0, \"max_concurrency\": 1}}");
+        }
+        if (path.equals("/users/@me")) {
+            return user(BOT, "Funkbot", true);
+        }
+        if (path.endsWith("/commands")) {
+            return mapper.createArrayNode();
+        }
+        if (method.equals("POST") && path.endsWith("/roles")) {
+            ObjectNode role = (ObjectNode) mapper.readTree(body);
+            role.put("id", id()).put("position", 1).put("managed", false).put("mentionable", false);
+            role.set("colors", mapper.createObjectNode().put("primary_color", 0));
+            roles.put(role.get("id").asText(), role);
+            return role;
+        }
+        if (method.equals("POST") && path.endsWith("/channels") && parts[0].equals("guilds")) {
+            ObjectNode channel = (ObjectNode) mapper.readTree(body);
+            channel.put("id", id()).put("position", channels.size()).put("guild_id", GUILD).put("bitrate", 64000)
+                    .put("user_limit", 0);
+            channels.put(channel.get("id").asText(), channel);
+            return channel;
+        }
+        if (path.equals("/users/@me/channels")) {
+            return mapper.readTree("{\"id\": \"" + id() + "\", \"type\": 1, \"recipients\": ["
+                    + user(mapper.readTree(body).get("recipient_id").asText(), "Lena", false) + "]}");
+        }
+        if (parts[0].equals("channels") && parts.length > 2 && parts[2].equals("messages")) {
+            List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
+            if (method.equals("GET")) {
+                List<ObjectNode> newest = new ArrayList<>(list);
+                java.util.Collections.reverse(newest);
+                return mapper.valueToTree(newest);
+            }
+            if (method.equals("PATCH")) {
+                return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()
+                        .orElseGet(() -> mapper.createObjectNode().put("message", "Unknown Message").put("code", 10008));
+            }
+            ObjectNode message = message(parts[1], BOT, "Funkbot", body.startsWith("{") ? mapper.readTree(body).path("content").asText()
+                    : "Datei");
+            if (body.startsWith("{") && mapper.readTree(body).has("embeds")) {
+                mapper.readTree(body).get("embeds").forEach(e -> message.withArray("embeds").add(((ObjectNode) e).put("type", "rich")));
+            }
+            list.add(message);
+            return message;
+        }
+        if (parts[0].equals("channels") && method.equals("DELETE") && parts.length == 2) {
+            return keepChannels ? mapper.createObjectNode().put("message", "Missing Permissions").put("code", 50013)
+                    : channels.remove(parts[1]);
+        }
+        if (parts[0].equals("interactions")) {
+            return mapper.readTree("{\"interaction\": {\"id\": \"" + parts[1] + "\", \"type\": 3}, "
+                    + "\"resource\": {\"type\": 5}}");
+        }
+        if (parts[0].equals("webhooks")) {
+            return message(GUILD, BOT, "Funkbot", "");
+        }
+        return null;
+    }
+
+    private JsonNode user(String id, String name, boolean bot) throws IOException {
+        return mapper.readTree("{\"id\": \"" + id + "\", \"username\": \"" + name + "\", \"discriminator\": \"0\", \"bot\": " + bot + "}");
+    }
+
+    private ObjectNode message(String channel, String author, String name, String content) throws IOException {
+        ObjectNode message = (ObjectNode) mapper.readTree("{\"type\": 0, \"timestamp\": \"2026-12-24T12:00:00+00:00\", \"tts\": false, "
+                + "\"mention_everyone\": false, \"mentions\": [], \"mention_roles\": [], \"attachments\": [], \"embeds\": [], "
+                + "\"pinned\": false, \"flags\": 0}");
+        message.put("id", id()).put("channel_id", channel).put("content", content).set("author", user(author, name, author.equals(BOT)));
+        return message;
+    }
+
+    /** Ein Mitglied schreibt in einen Kanal. */
+    void write(String channel, String user, String text) throws IOException {
+        messages.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(message(channel, user, "Lena", text));
+    }
+
+    /** Klick, Formular oder Befehl eines Mitglieds. */
+    void interact(int type, String user, List<String> memberRoles, String channel, String data) throws IOException {
+        ObjectNode event = mapper.createObjectNode().put("version", 1).put("id", id()).put("token", "t" + id())
+                .put("application_id", BOT).put("type", type).put("guild_id", GUILD).put("channel_id", channel)
+                .put("locale", "de").put("guild_locale", "de").put("app_permissions", "0").put("context", 0);
+        event.set("authorizing_integration_owners", mapper.createObjectNode());
+        event.set("entitlements", mapper.createArrayNode());
+        event.set("guild", mapper.createObjectNode().put("id", GUILD));
+        event.set("channel", channels.get(channel));
+        event.set("data", mapper.readTree(data));
+        ObjectNode member = mapper.createObjectNode().put("joined_at", "2026-12-01T12:00:00+00:00").put("permissions", "0")
+                .put("deaf", false).put("mute", false).put("flags", 0);
+        member.set("user", user(user, "Lena", false));
+        member.set("roles", mapper.valueToTree(memberRoles));
+        event.set("member", member);
+        if (type == 3) {
+            event.set("message", message(channel, BOT, "Funkbot", ""));
+        }
+        dispatch("INTERACTION_CREATE", event);
+    }
+
+    private void accept() {
+        while (!gateway.isClosed()) {
+            try {
+                Socket socket = gateway.accept();
+                client = socket;
+                Thread thread = new Thread(() -> serve(socket), "fake-gateway-client");
+                thread.setDaemon(true);
+                thread.start();
+            } catch (IOException e) {
+                return;
+            }
+        }
+    }
+
+    private void serve(Socket socket) {
+        try (socket) {
+            DataInputStream in = new DataInputStream(socket.getInputStream());
+            StringBuilder head = new StringBuilder();
+            while (head.indexOf("\r\n\r\n") < 0) {
+                head.append((char) in.readUnsignedByte());
+            }
+            String key = head.toString().lines().filter(l -> l.toLowerCase().startsWith("sec-websocket-key:")).findFirst()
+                    .orElseThrow().split(":", 2)[1].strip();
+            String accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1")
+                    .digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII)));
+            socket.getOutputStream().write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                    + "Sec-WebSocket-Accept: " + accept + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            send(socket, "{\"op\": 10, \"d\": {\"heartbeat_interval\": 30000}}");
+            while (true) {
+                int first = in.readUnsignedByte();
+                int second = in.readUnsignedByte();
+                long length = second & 127;
+                length = length == 126 ? in.readUnsignedShort() : length == 127 ? in.readLong() : length;
+                byte[] mask = in.readNBytes(4);
+                byte[] data = in.readNBytes((int) length);
+                for (int i = 0; i < data.length; i++) {
+                    data[i] ^= mask[i % 4];
+                }
+                if ((first & 15) == 8) {
+                    return;
+                }
+                JsonNode message = mapper.readTree(data);
+                if (message.path("op").asInt() == 1) {
+                    send(socket, "{\"op\": 11}");
+                } else if (message.path("op").asInt() == 2) {
+                    dispatch("READY", mapper.readTree("{\"v\": 10, \"session_id\": \"s\", \"resume_gateway_url\": \"ws://127.0.0.1:"
+                            + gateway.getLocalPort() + "\", \"user\": " + user(BOT, "Funkbot", true) + ", \"private_channels\": [], "
+                            + "\"guilds\": [{\"id\": \"" + GUILD + "\", \"unavailable\": true}], \"application\": {\"id\": \"" + BOT
+                            + "\", \"flags\": 0}}"));
+                    // Ohne GUILDS schickt auch das echte Discord keine Server.
+                    if ((message.path("d").path("intents").asLong() & 1) != 0) {
+                        dispatch("GUILD_CREATE", guild(GUILD, "Testleitstelle", roles.values(), channels.values()));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Verbindung beendet.
+        }
+    }
+
+    /** Jemand lädt den Bot auf einen anderen Server ein. */
+    void joinOther() throws IOException {
+        dispatch("GUILD_CREATE", guild("210000000000000001", "Fremder Server", List.of(), List.of()));
+    }
+
+    private JsonNode guild(String id, String name, Collection<ObjectNode> roles, Collection<ObjectNode> channels)
+            throws IOException {
+        ObjectNode guild = (ObjectNode) mapper.readTree("""
+                {"owner_id": "%s", "region": "", "afk_timeout": 300, "verification_level": 1,
+                 "default_message_notifications": 0, "explicit_content_filter": 0, "mfa_level": 0, "features": [],
+                 "emojis": [], "stickers": [], "threads": [], "presences": [], "voice_states": [], "scheduled_events": [],
+                 "guild_scheduled_events": [], "stage_instances": [], "soundboard_sounds": [], "premium_tier": 0, "nsfw_level": 0,
+                 "system_channel_flags": 0, "preferred_locale": "de", "member_count": 2, "large": false, "unavailable": false,
+                 "premium_progress_bar_enabled": false, "joined_at": "2026-12-01T12:00:00+00:00"}""".formatted(OWNER));
+        guild.put("id", id).put("name", name);
+        List<JsonNode> all = new ArrayList<>(roles);
+        all.add(mapper.readTree("{\"id\": \"" + id + "\", \"name\": \"@everyone\", \"permissions\": \"1024\", \"position\": 0, "
+                + "\"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": false, \"mentionable\": false}"));
+        all.add(mapper.readTree("{\"id\": \"250000000000000001\", \"name\": \"Funkbot\", \"permissions\": \"" + botPermissions
+                + "\", \"position\": 90, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
+        guild.set("roles", mapper.valueToTree(all));
+        guild.set("channels", mapper.valueToTree(channels));
+        guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\"], "
+                + "\"joined_at\": \"2026-12-01T12:00:00+00:00\", \"deaf\": false, \"mute\": false, \"flags\": 0}]"));
+        return guild;
+    }
+
+    private void dispatch(String type, JsonNode data) throws IOException {
+        ObjectNode message = mapper.createObjectNode().put("op", 0).put("t", type).put("s", sequence.incrementAndGet());
+        message.set("d", data);
+        send(client, message.toString());
+    }
+
+    private static void send(Socket socket, String text) throws IOException {
+        byte[] data = text.getBytes(StandardCharsets.UTF_8);
+        ByteBuffer frame = ByteBuffer.allocate(data.length + 10).put((byte) 0x81);
+        if (data.length < 126) {
+            frame.put((byte) data.length);
+        } else if (data.length < 65536) {
+            frame.put((byte) 126).putShort((short) data.length);
+        } else {
+            frame.put((byte) 127).putLong(data.length);
+        }
+        frame.put(data);
+        synchronized (socket) {
+            socket.getOutputStream().write(frame.array(), 0, frame.position());
+        }
+    }
+
+    ObjectNode channel(String name) {
+        return channels.values().stream().filter(c -> c.get("name").asText().equals(name)).findFirst().orElse(null);
+    }
+
+    ObjectNode role(String name) {
+        return roles.values().stream().filter(r -> r.get("name").asText().equals(name)).findFirst().orElse(null);
+    }
+
+    @Override
+    public void close() throws IOException {
+        rest.stop(0);
+        gateway.close();
+        if (client != null) {
+            client.close();
+        }
+    }
+}

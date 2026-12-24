@@ -620,3 +620,49 @@ export interface AiState {
   perDay: number
   last?: AiAttempt
 }
+
+export type DiscordStatus = 'OFF' | 'CONNECTING' | 'ONLINE' | 'ERROR'
+
+export interface DiscordOptions {
+  tickets: boolean
+  /** Offene Tickets je Mitglied. */
+  maxOpen: number
+  topics: { label: string; hint: string }[]
+  news: boolean
+  releases: boolean
+  roles: string[]
+  layout: string
+  welcome: string
+  rules: string
+  roleText: string
+  ticketIntro: string
+  ticketReply: string
+}
+
+export interface DiscordState {
+  bot: {
+    status: DiscordStatus
+    error?: string
+    name?: string
+    invite?: string
+    /** Darf der Bot Texte lesen? */
+    content: boolean
+    servers: { id: string; name: string }[]
+    server?: string
+    ready: boolean
+    running: boolean
+    progress: string[]
+  }
+  options: DiscordOptions
+  defaults: DiscordOptions
+  tickets: {
+    id: number
+    guildId: string
+    channelId: string
+    user: string
+    topic: string
+    subject: string
+    claimedBy?: string
+    createdAt: string
+  }[]
+}

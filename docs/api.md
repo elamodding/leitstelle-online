@@ -1497,11 +1497,21 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
 | `DELETE /ai` | KI abschalten und Schlüssel löschen |
 | `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source" } }` oder `{ "at", "error" }` |
+| `GET /discord` | `bot`, `options`, `defaults`, `tickets` (offene) |
+| `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
+| `DELETE /discord` | Bot abschalten und Token löschen, die Einstellungen bleiben |
+| `POST /discord/reconnect` | neu verbinden |
+| `PUT /discord/server` | `{ "server": "…" }`: Server wählen, Kennung aus `bot.servers` |
+| `PUT /discord/options` | `tickets`, `maxOpen`, `topics` (`label`, `hint`), `news`, `releases`, `roles`, `layout`, `welcome`, `rules`, `roleText`, `ticketIntro`, `ticketReply`, alle Pflicht |
+| `POST /discord/setup` | Rollen, Kanäle und Texte anlegen, läuft im Hintergrund |
 
 - `server`: `services` (Zustand laut systemd), `domain`, `email`, `port`, `tls`, `certificateUntil`, `osmUrl`, `ramGb`,
   `appHeap`, `routingHeap`, `diskFree`, `diskTotal`. Fehlt, wenn der Server keine Auskunft gibt.
 - `key` leer: der gespeicherte Schlüssel, nur bei unveränderter `url` (sonst 400). Keine Antwort enthält ihn. Lehnt der
   Anbieter ab oder ist er nicht erreichbar: 409.
+- `bot`: `status` (`OFF`, `CONNECTING`, `ONLINE`, `ERROR`), `error`, `name`, `invite` (Link), `content` (darf Texte lesen),
+  `servers`, `server`, `ready` (eingerichtet), `running` und `progress` der Einrichtung. Keine Antwort enthält den Token.
+  Lehnt Discord ihn ab: 400, nicht erreichbar: 409. Alle Aufrufe unter `/discord` antworten wie `GET /discord`.
 
 ### System
 

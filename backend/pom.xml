@@ -18,6 +18,7 @@
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <graphhopper.version>11.0</graphhopper.version>
+    <jda.version>6.8.0</jda.version>
   </properties>
   <modules>
     <module>routing</module>

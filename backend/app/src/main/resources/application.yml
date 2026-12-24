@@ -8,6 +8,9 @@ app:
   task-status: ${TASK_STATUS:/var/lib/leitstelle-live-tasks/status.json}
   # Neueste Version für die Seite „Server“ im Admin-Bereich.
   release-url: ${RELEASE_URL:https://api.github.com/repos/elamodding/leitstelle-online/releases/latest}
+  # Discord-Bot, eingerichtet wird er im Admin-Bereich.
+  discord-url: ${DISCORD_URL:https://discord.com/api}
+  discord-gateway: ${DISCORD_GATEWAY:wss://gateway.discord.gg/}
   # KI für die Öffentlichkeitsarbeit, solange im Admin-Bereich nichts eingerichtet ist. Ohne beides bewerten Regeln.
   ai:
     key: ${AI_API_KEY:}

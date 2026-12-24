@@ -1,0 +1,37 @@
+{
+  "tickets": true,
+  "maxOpen": 2,
+  "topics": [
+    {
+      "label": "Frage zum Spiel",
+      "hint": "Was möchtest du wissen?"
+    },
+    {
+      "label": "Fehler melden",
+      "hint": "Was hast du gemacht, was ist passiert, welcher Browser?"
+    },
+    {
+      "label": "Konto",
+      "hint": "Worum geht es? Bitte nie dein Passwort nennen."
+    },
+    {
+      "label": "Spieler melden",
+      "hint": "Wen betrifft es und was ist vorgefallen?"
+    }
+  ],
+  "news": true,
+  "releases": true,
+  "roles": [
+    "Feuerwehr",
+    "Rettungsdienst",
+    "Polizei",
+    "THW",
+    "Verbundssuche"
+  ],
+  "layout": "# Gemeinschaft\nallgemein: Alles rund um das Spiel\nvorstellung: Wer du bist und wo deine erste Wache steht\nbilder: Bildschirmfotos aus deiner Leitstelle\noff-topic: Alles andere\n\n# Einsatzwissen\nfeuerwehr: Löschfahrzeuge, Erweiterungen, Lehrgänge\nrettungsdienst: Rettungswagen, Notarzt, Krankenhäuser\npolizei: Streife, Zellen, Bereitschaftspolizei\nthw: Fachgruppen und Technische Züge\naao-und-taktik: Alarmvorlagen und Tipps\n\n# Verbünde\nverbund-suche: Verbund sucht Mitglieder, Spieler sucht Verbund\ngroßlagen: Gemeinsame Großlagen absprechen\n\n# Hilfe\nfragen: Hilfe von Spielern für Spieler\nvorschläge: Ideen für das Spiel, ein Vorschlag je Nachricht\n\n# Funkkreise\n+ Funkkreis 1\n+ Funkkreis 2\n+ Großlage\n\n# Team (team)\nteam-chat: Interne Absprachen\n+ Besprechung",
+  "welcome": "**Willkommen in der Leitstelle!**\n\nIn Leitstelle-Live baust du Wachen, kaufst Fahrzeuge und schickst sie auf echten Straßen zu Einsätzen. Du fängst mit Feuerwehr, Polizei, THW oder Rettungsdienst an.\n\n• Lies zuerst die Regeln\n• Wähle unter „rollen“, was dich interessiert\n• Hilfe vom Team bekommst du über ein Ticket\n\n**Wichtig:** Das hier ist ein Spiel. Bei einem echten Notfall wähle 112 oder 110.",
+  "rules": "**Regeln**\n\n1. Geht freundlich miteinander um. Beleidigungen, Hetze und Belästigung haben hier keinen Platz.\n2. Keine Werbung und kein Spam, auch nicht per Direktnachricht.\n3. Teilt keine privaten Daten, weder eigene noch fremde.\n4. Keine Bilder oder Details von echten Einsätzen, auf denen Personen erkennbar sind.\n5. Keine verbotenen, gewaltverherrlichenden oder nicht jugendfreien Inhalte.\n6. Nutzt den passenden Kanal.\n7. Fehler im Spiel meldet ihr, statt sie auszunutzen.\n8. Das Team darf Nachrichten entfernen und Mitglieder ausschließen.",
+  "roleText": "Wähle, was dich interessiert. Ein zweiter Klick nimmt die Rolle wieder weg.",
+  "ticketIntro": "**Hilfe vom Team**\n\nWähle, worum es geht. Danach öffnet sich ein eigener Kanal, den nur du und das Team sehen. Beim Schließen speichert das Team den Verlauf in einem internen Kanal.",
+  "ticketReply": "Danke für dein Ticket! Das Team meldet sich hier. Bilder und weitere Angaben kannst du einfach anhängen."
+}

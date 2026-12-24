@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.17.0
+
+Ein Discord-Bot richtet einen Discord-Server für das Spiel ein und verwaltet dort Tickets.
+Stand 2026-12-24.
+
+### Für Betreiber
+
+- Neuer Reiter „Discord“ unter „Server und KI“: Token eintragen, Bot einladen, „Jetzt einrichten“. Der Bot legt Rollen, Kanäle,
+  Regeln und Begrüßung an. Ein weiterer Lauf ergänzt nur, was fehlt
+- Tickets: Knopf je Thema, Formular, eigener Kanal für Mitglied und Team, übernehmen, weitere Mitglieder dazuholen,
+  schließen mit gespeichertem Verlauf
+- Rollen zur Selbstwahl, `/status` mit Spielern online, laufenden Einsätzen und Version
+- Neuigkeiten aus dem Spiel und neue Versionen erscheinen von selbst in Discord
+- Themen, Rollen, Kanäle und alle Texte sind im Admin-Bereich einstellbar
+- Der Server muss dafür `discord.com` und `gateway.discord.gg` erreichen. Ohne Token bleibt der Bot aus
+
 ## 0.16.0
 
 Neuer Einstieg: Spieler fangen mit Feuerwehr, Polizei, THW oder Rettungsdienst an.

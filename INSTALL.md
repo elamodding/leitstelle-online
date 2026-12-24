@@ -23,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.16.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.17.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.16.0.run
+sudo bash /root/leitstelle-live-installer-0.17.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.16.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.17.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -114,7 +114,7 @@ Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel
 oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
 
 ```bash
-sudo bash leitstelle-live-installer-0.16.0.run --port 8090 --domain spiel.example.de --email admin@example.de
+sudo bash leitstelle-live-installer-0.17.0.run --port 8090 --domain spiel.example.de --email admin@example.de
 ```
 
 Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
@@ -236,7 +236,15 @@ sudo leitstelle-live reset
 Ein Menü fragt ab, was gelöscht wird: Einsätze, Gebäude, Verbände, Kontostände, Chats, Tickets, Spielerkonten, Teamkonten,
 eigene Inhalte, Einstellungen, Protokolle oder alles. Zur Bestätigung tippst du LÖSCHEN. Vorher entsteht ein Backup, während
 des Löschens ist das Spiel kurz gestoppt. Danach müssen sich alle neu anmelden. Hast du die Teamkonten gelöscht, legst du mit
-`leitstelle-live create-admin` ein neues Admin-Konto an. Mit den Einstellungen verschwindet auch der Zugang zur KI. Straßendaten und Adressen bleiben immer erhalten.
+`leitstelle-live create-admin` ein neues Admin-Konto an. Mit den Einstellungen verschwinden auch die Zugänge zu KI und Discord. Straßendaten und Adressen bleiben immer erhalten.
+
+### Discord-Bot
+
+Auf Wunsch richtet das Spiel einen Discord-Server ein und verwaltet dort Tickets, Schritt für Schritt im
+[Admin-Handbuch](docs/ADMIN-HANDBUCH.md#discord-bot). Der Server braucht dafür ausgehend `discord.com`, `gateway.discord.gg` und
+weitere Adressen unter `discord.gg` auf Port 443. Der Token steht in der Datenbank und damit auch in deren Backups. Von einem Ticket speichert
+das Spiel Name und Kennung bei Discord, Thema und Betreff und löscht sie 90 Tage nach dem Schließen; der Verlauf bleibt in Discord.
+Nenne das in deiner Datenschutzerklärung.
 
 ### KI für die Öffentlichkeitsarbeit
 
@@ -301,6 +309,7 @@ Aufgaben ausführt und den Stand für den Admin-Bereich schreibt. Backup und War
 | Server und KI: Domain und HTTPS | Installer mit `--repair --domain --email --port` |
 | Server und KI: Arbeitsspeicher | `leitstelle-live memory` |
 | Server und KI: Dienste, Protokolle | `leitstelle-live status`, `leitstelle-live logs -f` und die Protokolle unter `/var/log` |
+| Server und KI: Discord-Bot | nur im Admin-Bereich |
 | Server und KI: KI | `leitstelle-live ai`, `leitstelle-live ai off` |
 | Team und Rechte: Neues Teamkonto, 2FA zurücksetzen | `leitstelle-live create-admin`, `reset-2fa` |
 | Spielerakte: Neues Passwort | `leitstelle-live reset-password` |
@@ -402,7 +411,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.16.0.run --repair
+sudo bash leitstelle-live-installer-0.17.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -410,7 +419,7 @@ sudo bash leitstelle-live-installer-0.16.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.16.0.run \
+sudo bash leitstelle-live-installer-0.17.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -474,8 +483,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.16.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.16.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.17.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.17.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

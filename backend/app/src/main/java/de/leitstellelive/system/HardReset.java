@@ -36,7 +36,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Events, gesperrte Adressen und der Zugang zur KI"),
+        SETTINGS("Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI und Discord"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;
@@ -117,7 +117,8 @@ public class HardReset implements ApplicationRunner {
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
-                    clear("events", "ip_blocks", "game_settings");
+                    clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
+                            "discord_posts");
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
                     ai.off();
                 }
