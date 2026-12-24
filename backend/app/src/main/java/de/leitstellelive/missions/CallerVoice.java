@@ -68,8 +68,13 @@ class CallerVoice {
 
     private static final Map<Question, Pattern> HINTS = new EnumMap<>(Question.class);
 
+    /** „Wo tut es weh?“ und „Ich bin gleich vor Ort“ fragen nicht nach dem Notfallort. */
+    private static final String WO = "\\bwo\\W*$|\\bwo (genau|denn|bitte|ungefähr)\\W*$|\\bvon wo\\b|\\bwo (genau |denn |bitte |ungefähr |jetzt |gerade )*"
+            + "(sind (sie|wir|ihr)|seid ihr|bist du|ist (das|es|der (notfall|unfall|einsatz|brand)|die (unfall|einsatz)|hier|passiert)|befind|brennt|liegt|"
+            + "steh|war|passiert|rufen|sollen|müssen|braucht|brauchen|wird)";
+
     static {
-        hint(Question.LOCATION, "\\bwo\\b|adresse|\\bstra(ß|ss)e|hausnummer|\\bort\\b|notfallort|unfallort|standort|wohin");
+        hint(Question.LOCATION, WO + "|adresse|\\bstra(ß|ss)e|hausnummer|(?<!\\bvor )\\bort\\b|notfallort|unfallort|standort|wohin");
         hint(Question.WHAT, "was (ist|genau|sehen|brennt|passiert)|passiert|\\blos\\b|vorgefallen|geschehen|beschreib|schildern|brennt|\\bfeuer\\b|\\brauch\\b");
         hint(Question.COUNT, "wie ?viele|anzahl|weitere (personen|betroffene|verletzte)|noch jemand");
         hint(Question.INJURIES, "verletz|blut|schmerz|wunde|wo tut|beschwerden|symptom");
@@ -168,7 +173,7 @@ class CallerVoice {
                 }
             }
         }
-        boolean named = !address.isBlank() && reply.toLowerCase().contains(address.toLowerCase());
+        boolean named = !address.isBlank() && reply.toLowerCase().contains(address.split(",")[0].toLowerCase());
         if (named) {
             topics.add(Question.LOCATION);
         } else if (topics.contains(Question.LOCATION)) {

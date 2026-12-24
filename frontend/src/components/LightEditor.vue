@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
-import { opposite, PRESETS, STEPS } from '@/lib/graphics'
+import { mapWidth, opposite, PRESETS, STEPS } from '@/lib/graphics'
 import type { Light, LightShape, Picture } from '@/lib/types'
 import PackPicture from './PackPicture.vue'
 
@@ -94,7 +94,7 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
       <p class="muted">{{ lights.length ? 'Tippe ins Bild für eine weitere Leuchte. Vorhandene lassen sich ziehen.' : 'Tippe im Bild auf die Stelle, an der das Blaulicht sitzt.' }} {{ lights.length }} von {{ game.limits.graphicLights }} Leuchten.</p>
       <div class="road" aria-hidden="true">
         <span class="muted">So groß auf der Karte</span>
-        <span class="mini" :style="{ width: `${view === 'side' ? 44 * picture.size : (30 * picture.size) / picture.ratio}px` }"><PackPicture :picture="picture" :lit="lit" /></span>
+        <span class="mini" :style="{ width: `${mapWidth(picture, view)}px` }"><PackPicture :picture="picture" :lit="lit" /></span>
       </div>
     </div>
 

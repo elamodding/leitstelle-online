@@ -56,7 +56,7 @@ public class GraphicsAdminController {
 
     @GetMapping
     Work work(@AuthenticationPrincipal SessionUser admin) {
-        return new Work(gallery.pending(admin.id()), gallery.reports(), gallery.usage());
+        return new Work(gallery.pending(admin.id()), gallery.reports(ModerationService.below(admin.role())), gallery.usage());
     }
 
     @GetMapping("/packs")
@@ -76,12 +76,14 @@ public class GraphicsAdminController {
     @PostMapping("/packs/{id}/reject")
     @Transactional
     public void reject(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
+        requireMayJudge(admin, gallery.find(id).authorId());
         audit.log(admin, "Grafikpack abgelehnt", target(gallery.reject(id, body.reason.trim())), body.reason.trim(), null, null);
     }
 
     @PostMapping("/packs/{id}/remove")
     @Transactional
     public void remove(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
+        requireMayJudge(admin, gallery.find(id).authorId());
         Entry pack = gallery.remove(id, body.reason.trim());
         audit.log(admin, "Grafikpack aus der Galerie genommen", target(pack), body.reason.trim(), pack.content(), null);
     }
@@ -95,6 +97,7 @@ public class GraphicsAdminController {
     @PostMapping("/images/{id}/delete")
     @Transactional
     public void deleteImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
+        requireMayJudge(admin, gallery.ownerOf(id));
         GalleryService.UploadedImage image = gallery.deleteImage(id, body.reason.trim());
         audit.log(admin, "Bild eines Spielers gelöscht", new Target("player", image.userId(), image.user()), body.reason.trim(), image, null);
     }
@@ -103,8 +106,7 @@ public class GraphicsAdminController {
     @Transactional
     public void block(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody BlockRequest body) {
         Account account = players.account(id);
-        AdminAccess.requireRankOver(admin, id, account.role());
-        requireOther(admin, id);
+        requireMayJudge(admin, id);
         gallery.setBlocked(id, body.blocked, body.reason.trim());
         audit.log(admin, body.blocked ? "Gestalten gesperrt" : "Gestalten wieder erlaubt", PlayerController.target(account),
                 body.reason.trim(), null, null);
@@ -118,9 +120,7 @@ public class GraphicsAdminController {
         if ((user == null) == (pack == null)) {
             throw ApiException.badRequest("Die Meldung fehlt.");
         }
-        if (user != null) {
-            requireOther(admin, user);
-        }
+        requireMayJudge(admin, user != null ? user : gallery.find(pack).authorId());
         gallery.closeReports(user, pack);
         audit.log(admin, "Meldung zur Gestaltung erledigt", user != null ? PlayerController.target(players.account(user))
                 : target(gallery.find(pack)), null);
@@ -128,6 +128,12 @@ public class GraphicsAdminController {
 
     private static Target target(Entry pack) {
         return new Target("graphic_pack", pack.id(), pack.name());
+    }
+
+    /** Über Teammitglieder entscheiden nur höhere Ränge. */
+    private void requireMayJudge(SessionUser admin, long userId) {
+        requireOther(admin, userId);
+        AdminAccess.requireRankOver(admin, userId, players.account(userId).role());
     }
 
     /** Niemand entscheidet über sich selbst. Nur beim Owner steht niemand darüber. */

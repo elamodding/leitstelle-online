@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.leitstellelive.missions.EmergencyCalls.Question;
@@ -9,6 +10,17 @@ class CallerVoiceTest {
 
     private static void means(String said, Question... topics) {
         assertThat(CallerVoice.topics(said)).as(said).containsExactly(topics);
+    }
+
+    @Test
+    void onlyQuestionsAboutThePlaceRevealTheAddress() {
+        for (String said : List.of("Wo tut es ihm weh?", "Wo blutet er?", "Sind Sie selbst vor Ort?", "Der Rettungswagen ist gleich vor Ort.")) {
+            assertThat(CallerVoice.topics(said)).as(said).doesNotContain(Question.LOCATION);
+        }
+        for (String said : List.of("Wo sind Sie?", "Wo genau?", "Wo ist das?", "Wo befinden Sie sich gerade?", "Wo brennt es denn?",
+                "Wo wird Hilfe gebraucht?", "Von wo rufen Sie an?", "Wo ist der Notfallort?", "An welchem Ort sind Sie?", "Wo?")) {
+            assertThat(CallerVoice.topics(said)).as(said).contains(Question.LOCATION);
+        }
     }
 
     @Test

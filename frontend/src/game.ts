@@ -129,8 +129,11 @@ export const useGame = defineStore('game', () => {
   const memberBuildings = shallowRef(new Map<number, MemberBuilding>())
   const designs = shallowRef<Designs>({ players: [], packs: [] })
   let designTimer: ReturnType<typeof setTimeout> | undefined
+  // Eigene Werte, damit nicht jede Buchung alle Kartenzeichen erneuert.
+  const ownId = computed(() => me.value?.id)
+  const foreignDesigns = computed(() => me.value?.settings.foreignDesigns ?? true)
   /** Aussehen von Fahrzeugen und Wachen nach den Grafikpacks ihrer Besitzer. */
-  const looks = computed(() => looksOf(designs.value, me.value?.id, me.value?.settings.foreignDesigns ?? true))
+  const looks = computed(() => looksOf(designs.value, ownId.value, foreignDesigns.value))
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
@@ -412,7 +415,7 @@ export const useGame = defineStore('game', () => {
     if (viewedPlayer) return
     const id = ++designId
     const loaded = await api.designs().catch((e) => void handleSessionError(e))
-    if (loaded && id === designId) designs.value = loaded
+    if (loaded && id === designId && JSON.stringify(loaded) !== JSON.stringify(designs.value)) designs.value = loaded
   }
 
   function markNewsRead() {

@@ -49,15 +49,19 @@ const pictureHtml = (picture: Picture, width: number) =>
   `<div class="pack-picture" style="width:${width.toFixed(1)}px;aspect-ratio:1/${picture.ratio}"><img src="${imageUrl(picture.image)}" alt="" draggable="false">`
   + `${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}</div>`
 
+/** Breite auf der Karte. Falsch herum fotografierte Bilder werden nicht größer als ein Fahrzeug lang ist. */
+export const mapWidth = (picture: Picture, view: keyof VehicleLook) =>
+  (view === 'top' ? TOP_LENGTH * Math.min(1, 1 / picture.ratio) : SIDE_WIDTH * Math.min(1, 1 / picture.ratio)) * picture.size
+
 /** Fahrzeug auf der Karte. Von oben dreht es sich mit, von der Seite steht es aufrecht und wird nur gespiegelt. */
 export function packVehicleIcon(look: VehicleLook): string {
-  if (look.top) return `<div class="pack">${pictureHtml(look.top, (TOP_LENGTH * look.top.size) / look.top.ratio)}</div>`
+  if (look.top) return `<div class="pack">${pictureHtml(look.top, mapWidth(look.top, 'top'))}</div>`
   const side = look.side!
-  return `<div class="pack upright" data-right="${side.right ? 1 : 0}">${pictureHtml(side, SIDE_WIDTH * side.size)}</div>`
+  return `<div class="pack upright" data-right="${side.right ? 1 : 0}">${pictureHtml(side, mapWidth(side, 'side'))}</div>`
 }
 
 /** Abstand der Anhängerkupplung von der Mitte des Bildes. */
-export const packHitch = (look: VehicleLook) => (look.top ? (TOP_LENGTH * look.top.size) / 2 - 1.5 : undefined)
+export const packHitch = (look: VehicleLook) => (look.top ? (mapWidth(look.top, 'top') * look.top.ratio) / 2 - 1.5 : undefined)
 
 /**
  * Soll ein Bild von der Seite gespiegelt sein? Fast genau nach Norden oder Süden bleibt es, wie es war, sonst klappte es in

@@ -151,7 +151,7 @@ class GraphicsTest extends AdminFixtures {
 
         assertThat(save(player, pack, content(uploaded(other, "VEHICLE"))).status()).as("fremdes Bild").isEqualTo(400);
         assertThat(save(player, pack, content(uploaded(player, "ICON"))).status()).as("falsche Art").isEqualTo(400);
-        assertThat(save(player, pack, Map.of("vehicles", Map.of("gibt-es-nicht", Map.of("side", picture(image, List.of()))))).status()).isEqualTo(400);
+        assertThat(upload(player, "VEHICLE", image(1000, 20, false, "png")).status()).as("Strich").isEqualTo(400);
         for (Map.Entry<String, Object> bad : Map.<String, Object>of("x", 1.2, "size", 0.9, "color", "red;}", "pattern", "10",
                 "y", -0.1).entrySet()) {
             Map<String, Object> light = new HashMap<>(light());
@@ -161,6 +161,8 @@ class GraphicsTest extends AdminFixtures {
         }
         assertThat(save(other, pack, content(image)).status()).as("fremdes Pack").isEqualTo(404);
         assertThat(delete(player, API + "/images/" + image).status()).as("steckt im Pack").isEqualTo(409);
+        assertThat(save(player, pack, Map.of("vehicles", Map.of("gibt-es-nicht", Map.of("side", picture(image, List.of()))))).body()
+                .at("/packs/0/content/vehicles")).as("gelöschte Typen fallen weg").isEmpty();
         assertThat(choose(other, pack).status()).as("fremdes Pack").isEqualTo(404);
         ok(delete(player, API + "/packs/" + pack));
         ok(delete(player, API + "/images/" + image));
@@ -264,6 +266,28 @@ class GraphicsTest extends AdminFixtures {
         settings.set("feature.graphicGallery", false);
         assertThat(fan.get(API + "/gallery").status()).isEqualTo(409);
         assertThat(submit(artist, pack).status()).isEqualTo(409);
+    }
+
+    /** Meldungen über Teammitglieder sehen und bearbeiten nur höhere Ränge, der Gemeldete selbst erst recht nicht. */
+    @Test
+    void reportsAboutTheTeamStayWithHigherRanks() throws Exception {
+        List<Client> alliance = alliance(2);
+        Client artist = alliance.get(0);
+        filled(artist);
+        ok(alliance.get(1).post(API + "/reports", Map.of("userId", artist.id, "reason", "Geheimer Grund")));
+        users.setRole(artist.id, Role.MODERATOR);
+        login(artist);
+        enrol(artist);
+        Client colleague = admin(Role.MODERATOR);
+        String image = artist.get(API).body().get("images").get(0).get("id").asText();
+        for (Client client : List.of(artist, colleague)) {
+            assertThat(client.get(TEAM).body().get("reports").toString()).doesNotContain("Geheimer Grund");
+            assertThat(delete(client, TEAM + "/reports?user=" + artist.id).status()).isIn(403, 409);
+            assertThat(client.post(TEAM + "/images/" + image + "/delete", Map.of("reason", "Test")).status()).isIn(403, 409);
+        }
+        Client above = admin(Role.ADMIN);
+        assertThat(above.get(TEAM).body().get("reports").toString()).contains("Geheimer Grund");
+        ok(delete(above, TEAM + "/reports?user=" + artist.id));
     }
 
     @Test

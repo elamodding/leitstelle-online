@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
-import { useGraphics } from '@/graphics'
+import { packDrafts, useGraphics } from '@/graphics'
 import { api } from '@/lib/api'
 import { imageUrl } from '@/lib/graphics'
 import { ORG_NAMES } from '@/lib/orgs'
@@ -25,9 +25,16 @@ const VIEWS: { key: View; label: string; hint: string }[] = [
 
 const game = useGame()
 const { overview, busy, run } = useGraphics()
-const name = ref(props.pack.name)
-const description = ref(props.pack.description)
-const content = ref<PackContent>(JSON.parse(JSON.stringify(props.pack.content)) as PackContent)
+const draft = packDrafts.get(props.pack.id)
+const name = ref(draft?.name ?? props.pack.name)
+const description = ref(draft?.description ?? props.pack.description)
+const content = ref<PackContent>(draft?.content ?? (JSON.parse(JSON.stringify(props.pack.content)) as PackContent))
+const state = () => ({ name: name.value, description: description.value, content: content.value })
+if (draft) dirty.value = true
+watch([name, description, content], () => {
+  dirty.value = true
+  packDrafts.set(props.pack.id, state())
+}, { deep: true, flush: 'sync' })
 const area = ref<Area>('vehicles')
 const query = ref('')
 const onlyDesigned = ref(false)
@@ -51,7 +58,6 @@ const others = computed(() => Object.entries(content.value.vehicles).flatMap(([k
 }))
 
 function setPicture(next: Picture | undefined) {
-  dirty.value = true
   const rest = without(content.value.vehicles, vehicleKey.value)
   const changed = { ...look.value, [view.value]: next }
   content.value = { ...content.value, vehicles: changed.side || changed.top ? { ...rest, [vehicleKey.value]: changed } : rest }
@@ -67,7 +73,6 @@ function pickVehicle() {
   }
 }
 function setSymbol(kind: 'icons' | 'banners', key: string, id: string | undefined) {
-  dirty.value = true
   const rest = without(content.value[kind], key)
   content.value = { ...content.value, [kind]: id ? { ...rest, [key]: id } : rest }
 }
@@ -78,15 +83,20 @@ function picked(id: string) {
   picking.value = undefined
 }
 async function save() {
+  const sent = JSON.stringify(state())
   if (!await run(() => api.savePack(props.pack.id, { name: name.value.trim(), description: description.value.trim(), content: content.value }))) return
-  dirty.value = false
+  // Was während des Speicherns dazukam, bleibt offen.
+  if (JSON.stringify(state()) === sent) {
+    dirty.value = false
+    packDrafts.delete(props.pack.id)
+  }
   game.toast('Grafikpack gespeichert', 'success')
 }
 </script>
 
 <template>
   <div class="editor">
-    <form class="head" @submit.prevent="save" @input="dirty = true">
+    <form class="head" @submit.prevent="save">
       <button type="button" class="btn" @click="emit('back')">Zurück</button>
       <label>Name <input v-model="name" class="input" maxlength="40" required /></label>
       <label class="long">Beschreibung <input v-model="description" class="input" maxlength="300" placeholder="Steht in der Galerie, falls du das Pack teilst" /></label>

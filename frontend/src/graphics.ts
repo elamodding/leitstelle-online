@@ -1,16 +1,21 @@
 import { computed, ref } from 'vue'
 import { useGame } from './game'
 import { api } from './lib/api'
-import type { GraphicsOverview } from './lib/types'
+import type { GraphicsOverview, PackContent } from './lib/types'
 
 const overview = ref<GraphicsOverview>()
+let owner: number | undefined
 const busy = ref(false)
+/** Ungespeicherte Packs. Sie überstehen auch, dass ein Notruf das Fenster ersetzt. */
+export const packDrafts = new Map<number, { name: string; description: string; content: PackContent }>()
 
 /** Eigene Packs, Bilder und die Gestaltung der Wachen. Jede Änderung antwortet mit dem neuen Gesamtstand. */
 export function useGraphics() {
   const game = useGame()
 
   async function load() {
+    if (owner !== game.me?.id) overview.value = undefined
+    owner = game.me?.id
     const loaded = await game.attempt(api.graphics)
     if (loaded) overview.value = loaded
   }

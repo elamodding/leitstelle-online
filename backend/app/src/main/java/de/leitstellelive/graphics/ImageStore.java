@@ -42,6 +42,8 @@ public class ImageStore {
     }
 
     static final int MAX_UPLOAD_MB = 4;
+    /** Ein Strich von einem Pixel ergäbe auf der Karte ein riesiges Bild. */
+    private static final int MAX_ASPECT = 10;
 
     /** Ob ein Bild noch irgendwo steckt. Der Text der Nummer kommt in keinem anderen Feld vor. */
     static final String USED = """
@@ -82,7 +84,11 @@ public class ImageStore {
 
     /** Rechnen gehört vor die Transaktion, es dauert länger als alles andere. */
     static Images.Encoded encode(Kind kind, byte[] upload) {
-        return Images.encode(upload, MAX_UPLOAD_MB, kind.width, kind.height);
+        Images.Encoded image = Images.encode(upload, MAX_UPLOAD_MB, kind.width, kind.height);
+        if (Math.max(image.width(), image.height()) > MAX_ASPECT * Math.min(image.width(), image.height())) {
+            throw ApiException.badRequest("Das Bild ist zu schmal. Eine Seite darf höchstens " + MAX_ASPECT + "-mal so lang sein wie die andere.");
+        }
+        return image;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

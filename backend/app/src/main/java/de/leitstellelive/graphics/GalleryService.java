@@ -143,6 +143,7 @@ public class GalleryService {
     /** Legt ein übernommenes Pack wieder ab, auch bei den Wachen. */
     @Transactional
     public void drop(long userId, long packId) {
+        graphics.hold(packId);
         graphics.lock(userId);
         db.sql("DELETE FROM graphic_adoptions WHERE user_id = :user AND pack_id = :pack").param("user", userId).param("pack", packId).update();
         db.sql("UPDATE user_graphics SET pack_id = NULL WHERE user_id = :user AND pack_id = :pack AND EXISTS (SELECT 1 FROM graphic_packs p "
@@ -180,8 +181,10 @@ public class GalleryService {
                 .query((rs, i) -> entry(rs)).list();
     }
 
-    public long pendingCount() {
-        return db.sql("SELECT count(*) FROM graphic_packs WHERE state = 'PENDING'").query(Long.class).single();
+    /** Offene Einreichungen und gemeldete Fälle. @param roles Rollen der Betroffenen, die zählen */
+    public long countOpen(List<String> roles) {
+        return db.sql("SELECT (SELECT count(*) FROM graphic_packs WHERE state = 'PENDING') + (SELECT count(*) FROM (SELECT DISTINCT r.user_id, "
+                        + "r.pack_id" + REPORTS + ") c)").param("roles", roles).query(Long.class).single();
     }
 
     /** Sperrt den Verfasser, danach ist der Stand des Packs fest. */
@@ -241,12 +244,15 @@ public class GalleryService {
         return entry;
     }
 
+    /** Meldungen samt dem Konto, um dessen Gestaltung es geht. */
+    private static final String REPORTS = " FROM graphic_reports r LEFT JOIN graphic_packs p ON p.id = r.pack_id "
+            + "JOIN users u ON u.id = coalesce(r.user_id, p.user_id) AND u.role IN (:roles)";
+
+    /** @param roles Rollen der Betroffenen, deren Fälle zu sehen sind */
     @Transactional(readOnly = true)
-    public List<ReportCase> reports() {
-        return db.sql("""
-                        SELECT r.user_id, r.pack_id, coalesce(u.name, p.name) AS name, min(r.id) AS first FROM graphic_reports r
-                        LEFT JOIN users u ON u.id = r.user_id LEFT JOIN graphic_packs p ON p.id = r.pack_id
-                        GROUP BY r.user_id, r.pack_id, u.name, p.name ORDER BY first LIMIT 50""")
+    public List<ReportCase> reports(List<String> roles) {
+        return db.sql("SELECT r.user_id, r.pack_id, coalesce(p.name, u.name) AS name, min(r.id) AS first" + REPORTS
+                        + " GROUP BY r.user_id, r.pack_id, u.name, p.name ORDER BY first LIMIT 50").param("roles", roles)
                 .query((rs, i) -> new ReportCase(Sql.nullableLong(rs, "user_id"), Sql.nullableLong(rs, "pack_id"), rs.getString("name"),
                         List.of())).list().stream().map(c -> new ReportCase(c.userId, c.packId, c.name, reporters(c))).toList();
     }
@@ -289,11 +295,15 @@ public class GalleryService {
                 .query((rs, i) -> new Usage(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
     }
 
+    public long ownerOf(UUID image) {
+        return db.sql("SELECT user_id FROM graphic_images WHERE id = :id").param("id", image).query(Long.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
+    }
+
     /** @return Besitzer und Name des Bildes */
     @Transactional(propagation = Propagation.MANDATORY)
     public UploadedImage deleteImage(UUID id, String reason) {
-        long owner = db.sql("SELECT user_id FROM graphic_images WHERE id = :id").param("id", id).query(Long.class).optional()
-                .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
+        long owner = ownerOf(id);
         graphics.lock(owner);
         UploadedImage image = db.sql("SELECT i.kind, i.name, i.bytes, i.created_at, u.name AS owner FROM graphic_images i "
                         + "JOIN users u ON u.id = i.user_id WHERE i.id = :id").param("id", id)

@@ -235,12 +235,12 @@ public class EmergencyCalls {
         events.publishEvent(new MissionUpdated(userId, missionId));
     }
 
-    /** Stellt dem Anrufer eine Frage. Wiederholtes Fragen ändert nichts. */
+    /** Stellt dem Anrufer eine Frage. Wiederholtes Fragen ändert nichts, nur ein freies Gespräch zählt dabei nicht. */
     @Transactional
     public void ask(long userId, long missionId, Question question) {
         Mission mission = requireConnected(userId, missionId);
         Call call = mission.call();
-        if (call.asked().contains(question)) {
+        if (call.talk().stream().anyMatch(t -> t.said() == null && t.topics().contains(question))) {
             return;
         }
         save(userId, missionId, CallState.RINGING, call.with(new Turn(List.of(question), null, null)));

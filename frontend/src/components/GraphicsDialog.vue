@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
-import { useGraphics } from '@/graphics'
+import { packDrafts, useGraphics } from '@/graphics'
 import { api } from '@/lib/api'
 import { imageUrl, previewOf, summaryOf } from '@/lib/graphics'
 import type { ImageKind, OwnPack } from '@/lib/types'
@@ -27,10 +27,17 @@ const dirty = ref(false)
 /** Rückfragen stehen beim Pack selbst, das Einreichen braucht außerdem die Zusage zu den Rechten. */
 const asking = ref<{ id: number; what: 'delete' | 'submit' | 'withdraw' }>()
 const rights = ref(false)
-const used = computed(() => (overview.value?.images ?? []).reduce((sum, i) => sum + i.bytes, 0) / 1024 / 1024)
-onMounted(load)
+const used = computed(() => (overview.value?.images ?? []).reduce((sum, i) => sum + i.bytes, 0) / 1_000_000)
+onMounted(async () => {
+  await load()
+  editing.value = overview.value?.packs.find((p) => packDrafts.has(p.id))?.id
+})
 
-const mayLeave = () => !dirty.value || window.confirm('Die letzten Änderungen am Grafikpack sind nicht gespeichert. Trotzdem verlassen?')
+function mayLeave() {
+  if (dirty.value && !window.confirm('Die letzten Änderungen am Grafikpack sind nicht gespeichert. Trotzdem verlassen?')) return false
+  if (editing.value !== undefined) packDrafts.delete(editing.value)
+  return true
+}
 function edit(id: number | undefined) {
   if (editing.value !== undefined && !mayLeave()) return
   dirty.value = false

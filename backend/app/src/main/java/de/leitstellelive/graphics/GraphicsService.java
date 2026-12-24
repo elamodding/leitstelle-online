@@ -148,8 +148,8 @@ public class GraphicsService {
     }
 
     /**
-     * Ordnet alle Änderungen an Bildern und Packs eines Spielers nacheinander. Das Konto kommt zuerst, so wie beim Löschen
-     * des Kontos.
+     * Ordnet alle Änderungen an Bildern und Packs eines Spielers nacheinander. Gebäude und Packs ({@link #hold}) sperrt
+     * man vorher, das Löschen eines Kontos geht genauso vor.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lock(long userId) {
@@ -268,12 +268,13 @@ public class GraphicsService {
 
     @Transactional
     public void design(long userId, Station station) {
-        hold(station.packId);
-        begin(userId);
+        requireActive();
         if (db.sql("SELECT 1 FROM buildings WHERE id = :id AND user_id = :user FOR KEY SHARE").param("id", station.buildingId)
                 .param("user", userId).query(Integer.class).optional().isEmpty()) {
             throw ApiException.notFound("Diese Wache gehört dir nicht.");
         }
+        hold(station.packId);
+        begin(userId);
         requireUsable(userId, station.packId);
         requireImage(userId, station.icon, Kind.ICON);
         requireImage(userId, station.banner, Kind.BANNER);

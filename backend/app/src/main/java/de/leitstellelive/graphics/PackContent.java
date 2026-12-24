@@ -70,7 +70,7 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
 
     /**
      * Prüft alles, was vom Client kommt, und rundet die Werte. Aus Farbe und Muster entstehen später Stilangaben,
-     * deshalb ist hier nur die eine erlaubte Schreibweise gültig.
+     * deshalb ist hier nur die eine erlaubte Schreibweise gültig. Typen, die das Team inzwischen gelöscht hat, fallen weg.
      *
      * @param images Bilder des Spielers
      */
@@ -80,9 +80,8 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
         }
         Map<String, VehicleLook> looks = new TreeMap<>();
         vehicles.forEach((key, look) -> {
-            require(vehicleTypes.contains(key), "Einen Fahrzeugtyp aus dem Pack gibt es nicht.");
             require(look != null, "Ein Fahrzeug im Pack ist leer.");
-            if (look.side != null || look.top != null) {
+            if (vehicleTypes.contains(key) && (look.side != null || look.top != null)) {
                 looks.put(key, new VehicleLook(picture(look.side, images, maxLights), picture(look.top, images, maxLights)));
             }
         });
@@ -90,11 +89,14 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
     }
 
     private static Map<String, UUID> checked(Map<String, UUID> source, String kind, Set<String> types, Map<UUID, Known> images) {
+        Map<String, UUID> result = new TreeMap<>();
         source.forEach((key, image) -> {
-            require(types.contains(key), "Einen Gebäudetyp aus dem Pack gibt es nicht.");
-            image(image, kind, images);
+            if (types.contains(key)) {
+                image(image, kind, images);
+                result.put(key, image);
+            }
         });
-        return new TreeMap<>(source);
+        return result;
     }
 
     private static Known image(UUID id, String kind, Map<UUID, Known> images) {

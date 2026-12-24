@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fieldsOf } from '@/lib/call'
-import { looksOf, mirrored, opposite, packHitch, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
+import { looksOf, mapWidth, mirrored, opposite, packHitch, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
 import { boundsOf, erase } from '@/lib/imaging'
 import type { Designs, PackContent, Picture } from '@/lib/types'
 
@@ -52,7 +52,9 @@ describe('Gestaltung', () => {
   })
 
   it('setzt den Anhänger hinter ein Bild von oben', () => {
-    expect(packHitch({ top: { ...picture('a'), size: 2 } })).toBe(28.5)
+    expect(packHitch({ top: { ...picture('a'), ratio: 2, size: 2 } })).toBe(28.5)
+    expect(mapWidth({ ...picture('a'), ratio: 0.1, size: 2.5 }, 'top')).toBe(75)
+    expect(mapWidth({ ...picture('a'), ratio: 10, size: 2.5 }, 'side')).toBe(11)
     expect(packHitch({ side: picture('a') })).toBeUndefined()
   })
 

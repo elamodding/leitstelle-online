@@ -63,6 +63,8 @@ Statustext als `message`.
 | [Tickets](#tickets): anlegen und antworten zusammen | 10 je 10 Minuten und Spieler |
 | [Profil melden](#spieler-melden) | 10 je Stunde und Spieler |
 | [Notruf](#notruf): eigene Worte | 20 je Minute und Spieler |
+| [Grafikpacks](#grafikpacks): Bilder hochladen | 120 je Stunde und Spieler |
+| Grafikpacks: einreichen / melden | je 10 je Stunde und Spieler |
 | [Statistik](#statistik-und-abdeckung) / Abdeckung | 60 / 40 je Minute und Spieler |
 | zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
@@ -1202,7 +1204,7 @@ antworten mit der Übersicht.
 | `GET /` | Übersicht: `packs` (eigene), `adopted` (aus der Galerie), `images`, `packId` (für das ganze Konto), `stations`, `blocked` |
 | `GET /designs` | `{ "players", "packs" }`: angewendete Gestaltung von sich und dem Verbund, für die Karte |
 | `GET /images/{id}` | Bild, dauerhaft im Cache |
-| `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG. `kind`: `VEHICLE`, `ICON`, `BANNER`. Antwort: `{ "id", "overview" }` |
+| `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG, höchstens zehnmal so lang wie breit. `kind`: `VEHICLE`, `ICON`, `BANNER`. Antwort: `{ "id", "overview" }` |
 | `DELETE /images/{id}` | eigenes Bild löschen, verwendet: 409 |
 | `POST /packs` | `{ "name" }`, Antwort: `{ "id", "overview" }` |
 | `PUT /packs/{id}` | `{ "name", "description", "content" }` |
@@ -1223,7 +1225,7 @@ antworten mit der Übersicht.
   "icons": { "feuerwache": "5b60…" }, "banners": { } }
 ```
 
-- Schlüssel sind Fahrzeug- und Gebäudetypen. Ein Fahrzeug hat `side`, `top` (Front nach oben) oder beides
+- Schlüssel sind Fahrzeug- und Gebäudetypen, unbekannte lässt der Server weg. Ein Fahrzeug hat `side`, `top` (Front nach oben) oder beides
 - `ratio`: Höhe durch Breite, setzt der Server. `right`: Die Seitenansicht schaut nach rechts. `size` auf der Karte 0,5 bis 2,5
 - `x`, `y`, `size` einer Leuchte sind Anteile der Bildbreite und -höhe. `pattern` sind 16 Takte, `cycle` deren Dauer zusammen in ms
 - Vorrang: Einstellung der Wache, Pack der Wache, Pack des Kontos, mitgelieferte Grafik

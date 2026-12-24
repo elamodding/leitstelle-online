@@ -584,9 +584,10 @@ Reihenfolge der Sperren:
 3. Einsätze, aufsteigend nach ID (`MissionRepository.lock`)
 4. Gebäude (`BuildingService.lock`)
 5. Fahrzeuge
-6. Generator-Auftrag des Spielers (Job `mission.generate`)
-7. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
-8. Verbundszeile mit der Kasse, ganz zuletzt
+6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`)
+7. Generator-Auftrag des Spielers (Job `mission.generate`)
+8. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
+9. Verbundszeile mit der Kasse, ganz zuletzt
 
 Für Schritt 1 dient eine eigene Sperre statt der Verbundszeile, weil die Kasse diese Zeile erst am Ende eines
 Einsatzes braucht. Nicht jeder Weg braucht alle Stufen.

@@ -27,7 +27,7 @@ const busy = ref(false)
 const questions = useTemplateRef<HTMLElement>('questions')
 const choices = useTemplateRef<HTMLElement>('choices')
 const call = computed(() => props.mission.call!)
-const asked = computed(() => new Set(call.value.answers.flatMap((a) => a.topics)))
+const asked = computed(() => new Set(call.value.answers.flatMap((a) => (a.said ? [] : a.topics))))
 const located = computed(() => asked.value.has('LOCATION'))
 const ringingFor = computed(() => Math.max(0, (game.now - new Date(props.mission.createdAt).getTime()) / 1000))
 
