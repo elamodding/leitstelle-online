@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.21.0
+
+### Für Betreiber
+
+- KI: Anbieter zur Wahl (Google Gemini, Mistral, Groq, eigener Server), im Admin-Bereich und mit `sudo leitstelle-live ai`
+- Rückfragen zu knappen Werbeaktionen abschaltbar (`campaigns.questions`)
+- Notarzt vom Krankenhaus: Preis (`economy.doctorCost`) und Halt (`transport.doctorSeconds`) einstellbar, Begleitung durch das NEF
+  abschaltbar (`transport.escort`). Übergabe- und Liegezeiten stehen jetzt ebenfalls im Admin-Bereich
+- Aus „SEG-Standort“ wird der „Ortsverband Rettungsdienst“. Bestehende sind ab jetzt ehrenamtlich, die Besitzer können das ändern
+- Das Update liest die Kartendaten neu ein, für die Adresssuche und die Krankenhäuser. Dafür braucht es rund 9 GB freien Platz und
+  den Download. Backups enthalten das Straßenverzeichnis nicht
+- Die Datenbankmigrationen ab V28 laufen automatisch
+
 ## 0.20.0
 
 ### Für Betreiber

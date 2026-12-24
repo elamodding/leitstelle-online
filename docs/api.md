@@ -247,9 +247,10 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken.
-`volunteerOption`: Beim Bau lässt sich zwischen Freiwilliger und Berufsfeuerwehr wählen.
+`volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
+dort trotzdem kein Gehalt.
 
-Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz mit THW und SEG), `water`, `mountain`, `sea`.
+Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz), `water`, `mountain`, `sea`.
 
 Fahrzeugtyp (`vehicleTypes`):
 
@@ -348,6 +349,9 @@ Besatzung oder eine Pflichtausbildung aus `requiredTrainings` fehlt. Mit weniger
 unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug weiteralarmiert ist, in der Reihenfolge,
 in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
+
+`doctorPickup`: holt ohne eigenen Notarzt einen im Krankenhaus ab. Während der Anfahrt dorthin nennt `doctorDue`, wann er
+zusteigt, danach ist `doctorAboard` bis zur Rückkehr wahr und er zählt in `crew` und `trainings` mit.
 
 Bei Freiwilligen Feuerwehren nennen `crew` und `trainings` auf der Wache, wer höchstens mitfahren könnte. Beim Alarm
 wird die Besatzung ausgelost. Sind darunter weniger als `limits.minBreathing` AGT, kommt zur Abfahrtszeit eine Funkmeldung
@@ -695,6 +699,18 @@ Fahrzeuge haben dann `duty` (`from`, `to`, `days`), dazu immer `offDuty`. Außer
 Alarmierung landet in `rejected`. Laufende und vorgemerkte Einsätze erledigen sie noch. Beginn und Ende meldet `vehicle.status`.
 Gleiche oder fehlende Zeiten und keine Tage: 400. Geht auch unterwegs.
 
+### PUT /api/v1/vehicles/{id}/doctor
+
+Legt fest, ob das Fahrzeug ohne eigenen Notarzt bei Alarm einen im nächsten Krankenhaus abholt. Es braucht dann einen
+Notfallsanitäter und einen freien Platz. Jede Abholung kostet `limits.doctorCost` Credits, gebucht beim Einstieg. Antwort: Fahrzeug.
+
+```json
+{ "pickup": true }
+```
+
+Fahrzeug braucht keinen Notarzt oder fliegt: 400. Nicht auf der Wache: 409. Bei der Alarmierung landet das Fahrzeug ohne
+erreichbares Krankenhaus in `rejected`. Reichen die Credits nicht: 409, mit anderen Fahrzeugen zusammen ebenfalls `rejected`.
+
 ### PUT /api/v1/vehicles/{id}/service
 
 Nimmt ein Fahrzeug außer Dienst (Status 6) oder wieder in Dienst. Zeiten: siehe [Dienstzeit](#put-apiv1vehiclesidduty). Antwort: Fahrzeug.
@@ -894,9 +910,11 @@ erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden,
 ```json
 { "person": { }, "persons": [ { } ],
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
-                      "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ] }
+                      "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ],
+  "escort": "Rettung Bremen 1/82-1" }
 ```
 
+`escort` ist der Rufname des Notarztfahrzeugs, das bei schweren Verletzungen mitfährt, und fehlt sonst.
 `persons` sind alle im Fahrzeug, bei Großraumfahrzeugen mehrere, `person` ist die erste davon, beide aufgebaut wie in
 `persons` des Einsatzes. Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle. `credits` ist die Vergütung an diesem Ziel: bei passender
 Fachabteilung mit deren Aufschlag, bei fehlender nur der Anteil `economy.wrongDepartmentFactor`. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`

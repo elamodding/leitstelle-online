@@ -9,15 +9,23 @@ export const requiredText = (type: Pick<VehicleType, 'requiredTrainings'>, train
   type.requiredTrainings.map((n) => `${n.count} ${trainingName(n.key, trainings)}`).join(', ')
 
 /** Warum ein Fahrzeug mit dieser Besatzung nicht ausrücken kann. Leer, wenn es das kann. */
-export function crewProblem(crew: number, present: Record<string, number>, type: VehicleType, trainings: Training[]): string {
+export function crewProblem(crew: number, present: Record<string, number>, type: VehicleType, trainings: Training[], pickup = false): string {
   const parts: string[] = []
   if (crew < 1) parts.push('Keine Besatzung')
-  const missing = type.requiredTrainings
+  const missing = needs(type, present, pickup)
     .filter((n) => (present[n.key] ?? 0) < n.count)
     .map((n) => `${n.count - (present[n.key] ?? 0)} ${trainingName(n.key, trainings)}`)
   if (missing.length) parts.push(`Fehlende Ausbildungen: ${missing.join(', ')}`)
+  if (pickup && crew >= type.maxCrew && !present[DOCTOR]) parts.push('Für den Notarzt muss ein Platz frei bleiben')
   return parts.join(' · ')
 }
+
+const DOCTOR = 'notarzt'
+/** Holt der Spieler den Notarzt im Krankenhaus ab, genügt bis dahin ein Notfallsanitäter. */
+const needs = (type: VehicleType, present: Record<string, number>, pickup: boolean) => type.requiredTrainings
+  .map((n) => (pickup && n.key === DOCTOR && !present[DOCTOR] ? { key: 'notfallsanitaeter', count: 1 } : n))
+/** Braucht einen Notarzt und kann ihn unterwegs aufnehmen. */
+export const canPickUpDoctor = (type: VehicleType) => !type.capabilities.air && type.requiredTrainings.some((n) => n.key === DOCTOR)
 
 /** Rückt mit weniger Leuten aus als vorgesehen. Bei Einsätzen fehlen sie dann. */
 export const understaffed = (crew: number, type: VehicleType) =>
@@ -42,7 +50,7 @@ export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, 
   if (vehicle.status !== 6 || !type) return ''
   if (vehicle.outOfService) return 'Außer Dienst'
   if (vehicle.offDuty) return offDutyText(vehicle)
-  const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings)
+  const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup)
   if (problem) return problem
   if ((vehicle.trainings[BREATHING] ?? 0) < breathingNeed(type, minimum)) {
     return `Auf der Wache gibt es keine ${breathingNeed(type, minimum)} AGT`

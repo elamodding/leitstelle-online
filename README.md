@@ -15,7 +15,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Feuerwehrschule, Rettungsdienstschule und Polizeischule bauen (nur in Deutschland, nahe einer befahrbaren
   Straße)
 - Einstieg mit Feuerwehr, Polizei, THW oder Rettungsdienst, beim THW mit einem von sieben Fachbereichen
-- THW-Ortsverband ab dem ersten Gebäude; SEG-Standort, Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
+- THW-Ortsverband ab dem ersten Gebäude; Ortsverband des Rettungsdienstes, Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
   Polizeihubschrauberstaffel, jeweils ab drei bzw. fünf eigenen Gebäuden; Wasser-, Berg- und Seenotrettung nur nahe
   an Gewässern, Bergen oder der Küste. Dazu vier weitere Schulen
 - Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Abriss mit Erstattung in den ersten 24 Stunden

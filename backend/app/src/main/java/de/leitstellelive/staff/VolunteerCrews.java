@@ -1,5 +1,6 @@
 package de.leitstellelive.staff;
 
+import de.leitstellelive.vehicles.DoctorPickup;
 import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
@@ -66,11 +67,24 @@ public class VolunteerCrews {
     /** Pflichtausbildungen, auch die für verladene Ausrüstung, samt Mindestzahl an AGT. */
     private List<TrainingNeed> needs(Vehicle vehicle) {
         VehicleType type = type(vehicle);
-        List<TrainingNeed> result = new ArrayList<>(catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment()));
+        boolean pickup = fetchesDoctor(vehicle);
+        List<TrainingNeed> result = new ArrayList<>(catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment()).stream()
+                .map(n -> pickup && n.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : n).toList());
         if (breathing(type) > 0) {
             result.add(new TrainingNeed(Catalog.BREATHING_APPARATUS, breathing(type)));
         }
         return result;
+    }
+
+    /** Die Wache hat keinen Notarzt, das Fahrzeug nimmt unterwegs einen auf. */
+    private boolean fetchesDoctor(Vehicle vehicle) {
+        return vehicle.doctorPickup() && DoctorPickup.suits(type(vehicle))
+                && vehicle.trainings().getOrDefault(DoctorPickup.DOCTOR, 0) == 0;
+    }
+
+    /** Plätze für die Leute der Wache. Einer bleibt frei, wenn unterwegs ein Notarzt zusteigt. */
+    private int seats(Vehicle vehicle) {
+        return type(vehicle).maxCrew() - (fetchesDoctor(vehicle) ? 1 : 0);
     }
 
     /** Reicht diese Besatzung zum Ausrücken? */
@@ -99,13 +113,13 @@ public class VolunteerCrews {
             List<Member> crew = new ArrayList<>();
             for (TrainingNeed need : needs(vehicle)) {
                 long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
-                board(pool, crew, Math.min(missing, type(vehicle).maxCrew() - crew.size()), m -> m.trainings().contains(need.key()));
+                board(pool, crew, Math.min(missing, seats(vehicle) - crew.size()), m -> m.trainings().contains(need.key()));
             }
             crews.put(vehicle, crew);
         }
         List<Member> rest = pool;
-        crews.forEach((vehicle, crew) -> board(rest, crew, type(vehicle).minCrew() - crew.size(), m -> true));
-        crews.forEach((vehicle, crew) -> board(rest, crew, type(vehicle).maxCrew() - crew.size(), m -> true));
+        crews.forEach((vehicle, crew) -> board(rest, crew, Math.min(type(vehicle).minCrew(), seats(vehicle)) - crew.size(), m -> true));
+        crews.forEach((vehicle, crew) -> board(rest, crew, seats(vehicle) - crew.size(), m -> true));
         crews.forEach((vehicle, crew) -> {
             personnel.assign(personnel.ofVehicle(vehicle.id()).stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
@@ -136,8 +150,8 @@ public class VolunteerCrews {
     /** Auf der Wache: höchstens so viele Leute mit diesen Ausbildungen könnten mitfahren. */
     Vehicle potential(Vehicle vehicle) {
         List<Member> members = personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> !m.inCourse()).toList();
-        int crew = Math.min(type(vehicle).maxCrew(), members.size());
         Map<String, Integer> trainings = PersonnelService.countTrainings(members);
+        int crew = Math.min(seats(vehicle.withCrew(0, trainings)), members.size());
         trainings.replaceAll((key, count) -> Math.min(count, crew));
         return vehicle.withCrew(crew, trainings);
     }
@@ -171,7 +185,7 @@ public class VolunteerCrews {
         Map<Vehicle, Map<String, Integer>> trainings = new HashMap<>();
         for (Vehicle vehicle : list) {
             VehicleType type = type(vehicle);
-            int crew = Math.min(people, type.minCrew());
+            int crew = Math.min(people, Math.min(type.minCrew(), seats(vehicle)));
             if (crew == 0) {
                 break;
             }
@@ -187,8 +201,7 @@ public class VolunteerCrews {
         }
         List<Vehicle> result = new ArrayList<>();
         for (Map.Entry<Vehicle, Integer> entry : crews.entrySet()) {
-            VehicleType type = type(entry.getKey());
-            int more = Math.min(people, type.maxCrew() - entry.getValue());
+            int more = Math.min(people, seats(entry.getKey()) - entry.getValue());
             people -= more;
             int crew = entry.getValue() + more;
             Map<String, Integer> own = trainings.get(entry.getKey());

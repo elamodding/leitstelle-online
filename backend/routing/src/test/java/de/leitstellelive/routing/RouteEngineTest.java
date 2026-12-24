@@ -178,7 +178,7 @@ class RouteEngineTest {
         try (var in = new GZIPInputStream(Files.newInputStream(target))) {
             assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> l.startsWith("T")))
                     .containsExactlyInAnyOrder("T\tCOAST\t\t\t\t50.1\t11.0", "T\tWATER\tMustersee\t\t\t50.2\t11.0",
-                            "T\tMOUNTAIN\tHoher Kopf\t\t\t50.5\t11.0");
+                            "T\tMOUNTAIN\tHoher Kopf\t\t\t50.5\t11.0", "T\tHOSPITAL\tMusterklinik\t\t\t50.0\t11.05");
         }
     }
 }

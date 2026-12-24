@@ -72,6 +72,7 @@ public class WorldService {
                 "courseFactor", settings.getDouble("trainings.durationFactor")));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
+        limits.put("doctorCost", settings.getLong("economy.doctorCost"));
         limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));
         limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
         limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));

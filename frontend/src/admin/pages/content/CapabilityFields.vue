@@ -61,7 +61,7 @@ function add() {
     <label v-if="!equipment" class="field">Funkrufname nach Muster für
       <select class="input" :value="data.callsign ?? ''" @change="setText('callsign', ($event.target as HTMLSelectElement).value)">
         <option value="">die Organisation</option>
-        <option value="seg">SEG und Betreuung</option>
+        <option value="seg">Ortsverband Rettungsdienst</option>
         <option value="air">Rettungshubschrauber</option>
         <option value="police-air">Polizeihubschrauber</option>
       </select>

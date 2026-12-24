@@ -6,8 +6,8 @@ import { useAdmin } from '../../store'
 import type { CallsignScheme } from '../../types'
 import { useUnsaved } from '../../unsaved'
 
-/** Neben den Organisationen haben die SEG und die Hubschrauber eigene Muster. */
-const GROUPS = { ...ORG_LABEL, seg: 'SEG und Betreuung', air: 'Rettungshubschrauber', 'police-air': 'Polizeihubschrauber' }
+/** Neben den Organisationen haben die Ortsverbände des Rettungsdienstes und die Hubschrauber eigene Muster. */
+const GROUPS = { ...ORG_LABEL, seg: 'Ortsverband Rettungsdienst', air: 'Rettungshubschrauber', 'police-air': 'Polizeihubschrauber' }
 type Group = keyof typeof GROUPS
 
 const admin = useAdmin()

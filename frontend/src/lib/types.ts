@@ -389,6 +389,12 @@ export interface Vehicle {
   /** Fehlt bei Fahrzeugen, die rund um die Uhr im Dienst sind. */
   duty?: DutyHours
   offDuty: boolean
+  /** Holt ohne eigenen Notarzt bei Alarm einen im Krankenhaus ab. */
+  doctorPickup: boolean
+  /** Dann steigt er dort zu. */
+  doctorDue?: string
+  /** Ein geliehener Notarzt ist an Bord. */
+  doctorAboard: boolean
   lat: number
   lon: number
   version: number
@@ -448,6 +454,8 @@ export interface TransportOptions {
   person: Person
   /** Alle im Fahrzeug, bei Großraumfahrzeugen mehrere. */
   persons: Person[]
+  /** Rufname des Notarztfahrzeugs, das mitfährt. */
+  escort?: string
   destinations: TransportDestination[]
 }
 
@@ -679,6 +687,8 @@ export interface Limits {
   salaryPerHour: number
   /** Preis der Werbung je Tag und Stärke. */
   campaignCost: number
+  /** Preis für einen Notarzt vom Krankenhaus. */
+  doctorCost: number
   /** Neue Leute je Tag und Stärke im Mittel. */
   campaignMembers: number
   /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */

@@ -90,6 +90,14 @@ class PersonnelController {
         return personnel.autoAssign(user.id(), id);
     }
 
+    record DoctorRequest(boolean pickup) {
+    }
+
+    @PutMapping("/vehicles/{id}/doctor")
+    Vehicle doctor(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DoctorRequest body) {
+        return personnel.setDoctorPickup(user.id(), id, body.pickup);
+    }
+
     @PutMapping("/vehicles/{id}/service")
     Vehicle service(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                     @Valid @RequestBody ServiceRequest body) {

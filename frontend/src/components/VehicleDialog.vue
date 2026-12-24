@@ -4,8 +4,8 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { dutyText, offDutyText } from '@/lib/duty'
 import { lockedBy } from '@/lib/equipment'
-import { formatDateTime } from '@/lib/format'
-import { breathingNeed, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
+import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
+import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -45,7 +45,7 @@ const shown = computed(() => (home.value ? pool.value : assigned.value))
 const problem = computed(() => {
   if (!type.value) return ''
   const ready = pool.value.filter((m) => crew.value.has(m.id) && !m.course)
-  return crewProblem(ready.length, countTrainings(ready), type.value, game.trainings)
+  return crewProblem(ready.length, countTrainings(ready), type.value, game.trainings, vehicle.value?.doctorPickup)
 })
 /** Einsatzbereit, aber mit weniger Leuten als vorgesehen. */
 const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !m.course).length, type.value) : ''))
@@ -96,6 +96,7 @@ async function saveDuty() {
   }
   busy.value = false
 }
+const toggleDoctor = () => run(() => api.setDoctorPickup(props.id, !vehicle.value?.doctorPickup), true)
 const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
 async function rename() {
   const name = callsign.value.trim()
@@ -114,6 +115,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
       <span v-if="reason || vehicle.offDuty" class="note">{{ reason || offDutyText(vehicle) }}</span>
+      <span v-if="vehicle.doctorDue" class="note">holt am Krankenhaus einen Notarzt ab, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
+      <span v-else-if="vehicle.doctorAboard" class="note">Notarzt vom Krankenhaus an Bord</span>
     </p>
     <form class="bar" @submit.prevent="rename">
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
@@ -164,6 +167,15 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     <template v-if="station && (vehicle.equipment.length || (home && station.equipment.length))">
       <h3>Ausrüstung</h3>
       <EquipmentSection :building="station" :type="game.buildingType.get(station.typeId)" :vehicle="vehicle" />
+    </template>
+
+    <template v-if="canPickUpDoctor(type)">
+      <h3>Notarzt</h3>
+      <label v-if="canPickUpDoctor(type)" class="text doctor">
+        <input type="checkbox" :checked="vehicle.doctorPickup" :disabled="busy || !home" @change="toggleDoctor" />
+        Notarzt bei Alarm im nächsten Krankenhaus abholen
+        <span class="muted">Dann genügt ein Notfallsanitäter, ein Platz bleibt frei. Kostet {{ formatNumber(game.limits.doctorCost) }} Credits je Abholung. Mit eigenem Notarzt an Bord fährt es direkt.</span>
+      </label>
     </template>
 
     <template v-if="volunteers && home">
@@ -225,4 +237,6 @@ ul { margin: 0; padding: 0 10px 6px; max-height: 34vh; overflow: auto; list-styl
 .next li { padding: 3px 0; }
 .next div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 li label { display: flex; gap: 6px; padding: 2px 0; }
+.doctor { display: block; }
+.doctor .muted { display: block; margin: 4px 0 0 24px; }
 </style>

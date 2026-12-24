@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.vehicles.DoctorPickup;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import de.leitstellelive.alliances.Memberships;
@@ -63,6 +64,7 @@ public class MissionService {
     private static final Logger log = LoggerFactory.getLogger(MissionService.class);
     static final String FINISH_JOB = "mission.finish";
     static final String NOT_READY_JOB = "vehicle.notReady";
+    static final String DOCTOR_JOB = "vehicle.doctor";
     static final String READY_AGAIN_JOB = "vehicle.readyAgain";
     static final String EXPIRE_JOB = "mission.expire";
     private static final int MAX_VEHICLES_PER_ALARM = 50;
@@ -88,7 +90,8 @@ public class MissionService {
     public record TravelTime(long vehicleId, long seconds, long meters) {
     }
 
-    private record Trip(Vehicle vehicle, LatLon start, Route route) {
+    /** @param doctor Millisekunden nach der Abfahrt, zu denen der Notarzt am Krankenhaus zusteigt, {@code null} ohne Umweg */
+    private record Trip(Vehicle vehicle, LatLon start, Route route, Long doctor) {
     }
 
     private final MissionRepository missions;
@@ -102,6 +105,7 @@ public class MissionService {
     private final Journeys journeys;
     private final Turnout turnout;
     private final CrewReport crewReport;
+    private final DoctorPickup doctors;
     private final VolunteerCrews crews;
     private final PersonnelService personnel;
     private final BuildingService buildings;
@@ -116,7 +120,7 @@ public class MissionService {
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, Catalog catalog,
-                   Journeys journeys, Turnout turnout, CrewReport crewReport, VolunteerCrews crews,
+                   Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
@@ -131,6 +135,7 @@ public class MissionService {
         this.journeys = journeys;
         this.turnout = turnout;
         this.crewReport = crewReport;
+        this.doctors = doctors;
         this.crews = crews;
         this.personnel = personnel;
         this.buildings = buildings;
@@ -228,6 +233,11 @@ public class MissionService {
             // Auf der Rückfahrt startet die Route an der aktuellen Position, nicht an der Wache.
             LatLon start = follows ? missions.find(lastStop(vehicle)).orElseThrow().position()
                     : vehicle.positionAt(now);
+            if (!follows && doctors.needed(vehicle)) {
+                doctors.route(vehicle, start, mission.position()).ifPresentOrElse(
+                        d -> trips.add(new Trip(vehicle, start, d.route(), d.doctor())), () -> rejected.add(vehicle.id()));
+                continue;
+            }
             Optional<Route> route = routes.computeIfAbsent(
                     new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
                     s -> journeys.route(s.type(), s.position(), mission.position(), true));
@@ -236,8 +246,17 @@ public class MissionService {
             } else if (follows) {
                 followers.add(vehicle);
             } else {
-                trips.add(new Trip(vehicle, start, route.get()));
+                trips.add(new Trip(vehicle, start, route.get(), null));
             }
+        }
+        List<Trip> pickups = trips.stream().filter(t -> t.doctor != null).toList();
+        if (!pickups.isEmpty() && !doctors.affordable(userId, pickups.size())) {
+            if (pickups.size() == trips.size() && followers.isEmpty()) {
+                throw ApiException.conflict("Der Notarzt vom Krankenhaus kostet " + doctors.cost()
+                        + " Credits je Fahrzeug, dafür reicht dein Guthaben nicht.");
+            }
+            trips.removeAll(pickups);
+            pickups.forEach(t -> rejected.add(t.vehicle.id()));
         }
 
         turnout.prepare(trips.stream().map(Trip::vehicle).filter(v -> v.status() == 2).toList());
@@ -270,7 +289,8 @@ public class MissionService {
                 // Während der Routenberechnung kann sich die Lage geändert haben. Eine bloße neue Version, etwa weil direkt nach
                 // dem Abruf die Rückfahrt begann, ist kein Hindernis.
                 Vehicle current = vehicles.lock(trip.vehicle.id()).orElse(null);
-                if (current == null || !sameSituation(trip.vehicle, current, missionId)) {
+                if (current == null || !sameSituation(trip.vehicle, current, missionId)
+                        || doctors.needed(current) != (trip.doctor != null)) {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
@@ -285,6 +305,10 @@ public class MissionService {
                 if (!vehicles.tryUpdate(current, 3, missionId, trip.start, trip.route, depart, arrive)) {
                     rejected.add(trip.vehicle.id());
                     continue;
+                }
+                if (trip.doctor != null) {
+                    vehicles.setDoctorDue(current.id(), depart.plusMillis(trip.doctor));
+                    jobs.schedule(DOCTOR_JOB, current.id(), depart.plusMillis(trip.doctor));
                 }
                 if (trip.vehicle.missionId() != null) {
                     missions.setVehicleState(trip.vehicle.missionId(), trip.vehicle.id(), "RELEASED");
@@ -347,7 +371,8 @@ public class MissionService {
     }
 
     private boolean canLeave(Vehicle vehicle) {
-        return crews.canLeave(catalog.vehicleType(vehicle.typeId()), vehicle.crew(), vehicle.trainings());
+        return crews.canLeave(catalog.vehicleType(vehicle.typeId()), vehicle.crew(), vehicle.trainings())
+                || doctors.needed(vehicle);
     }
 
     /**
@@ -530,6 +555,30 @@ public class MissionService {
         return dropFollowers(missionId, filter) || !list.isEmpty();
     }
 
+    /** Halt am Krankenhaus beendet: Der Notarzt steigt zu und kostet Credits. Nach einem Abbruch vorher geschieht nichts. */
+    @Transactional
+    public void pickUpDoctor(long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).orElse(null);
+        if (known == null || known.doctorDue() == null || known.missionId() == null || known.doctorDue().isAfter(Sql.now())) {
+            return;
+        }
+        missions.lock(known.missionId()).orElseThrow();
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        if (known.doctorDue().equals(vehicle.doctorDue()) && doctors.needed(vehicle)) {
+            board(vehicle);
+            missions.touch(vehicle.missionId());
+            missions.find(vehicle.missionId()).ifPresent(m -> events.publishEvent(new MissionUpdated(m.userId(), m.id())));
+        }
+    }
+
+    private Vehicle board(Vehicle vehicle) {
+        vehicles.boardDoctor(vehicle.id());
+        doctors.pay(vehicle);
+        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 3, settings.text("texts.radio.doctor"));
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+        return vehicles.find(vehicle.id()).orElseThrow();
+    }
+
     /** Fahrzeug erreicht die Einsatzstelle. Aufgerufen vom Ankunfts-Job. */
     @Transactional
     public void arrive(long missionId, long vehicleId) {
@@ -540,6 +589,10 @@ public class MissionService {
         if (vehicle.status() != 3 || !Long.valueOf(missionId).equals(vehicle.missionId())
                 || vehicle.arriveAt() == null || vehicle.arriveAt().isAfter(now)) {
             return;
+        }
+        if (vehicle.doctorDue() != null && doctors.needed(vehicle)) {
+            // Nach einem Stillstand des Servers kann dieser Job vor dem am Krankenhaus laufen.
+            vehicle = board(vehicle);
         }
         LatLon position = vehicle.positionAt(vehicle.arriveAt());
         vehicles.update(vehicle, 4, missionId, position, null, null, null);
@@ -722,7 +775,12 @@ public class MissionService {
         Map<Long, Duration> delays = turnout.expected(free, now);
         List<TravelTime> result = new ArrayList<>();
         for (int i = 0; i < free.size(); i++) {
+            Vehicle vehicle = free.get(i);
             Journeys.TravelTime time = times.get(i);
+            if (time != null && doctors.needed(vehicle)) {
+                time = doctors.route(vehicle, vehicle.positionAt(now), mission.position())
+                        .map(d -> new Journeys.TravelTime(d.route().timeMs() / 1000, Math.round(d.route().distance()))).orElse(null);
+            }
             if (time != null) {
                 long delay = delays.getOrDefault(free.get(i).id(), Duration.ZERO).toSeconds();
                 result.add(new TravelTime(free.get(i).id(), time.seconds() + delay, time.meters()));

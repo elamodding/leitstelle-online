@@ -93,6 +93,27 @@ final class MissionJobs {
     }
 
     @Component
+    static class DoctorHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        DoctorHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return MissionService.DOCTOR_JOB;
+        }
+
+        @Override
+        public Instant run(long vehicleId) {
+            missions.pickUpDoctor(vehicleId);
+            return null;
+        }
+    }
+
+    @Component
     static class NotReadyHandler implements JobHandler {
 
         private final MissionService missions;

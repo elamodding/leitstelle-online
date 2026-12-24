@@ -167,6 +167,8 @@ export const api = {
   /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */
   setDuty: (vehicleId: number, duty: DutyHours | undefined, scope: DutyScope) =>
     request<Vehicle[]>('PUT', `/api/v1/vehicles/${vehicleId}/duty`, { ...duty, scope }),
+  setDoctorPickup: (vehicleId: number, pickup: boolean) =>
+    request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/doctor`, { pickup }),
   setOutOfService: (vehicleId: number, outOfService: boolean) =>
     request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/service`, { outOfService }),
   relocate: (vehicleId: number, buildingId: number) =>

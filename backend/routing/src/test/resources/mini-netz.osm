@@ -22,6 +22,8 @@
   <node id="33" lat="50.0" lon="11.04"/>
   <node id="34" lat="50.01" lon="11.04"/>
   <node id="35" lat="49.99" lon="11.04"/>
+  <node id="36" lat="50.0" lon="11.05"><tag k="amenity" v="hospital"/><tag k="name" v="Musterklinik"/></node>
+  <node id="37" lat="50.0" lon="11.06"><tag k="amenity" v="hospital"/><tag k="name" v="Kurklinik"/><tag k="emergency" v="no"/></node>
   <way id="100"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="name" v="Teststraße"/></way>
   <way id="101"><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/><tag k="maxspeed" v="100"/><tag k="name" v="Bundesstraße"/></way>
   <way id="102"><nd ref="1"/><nd ref="3"/><tag k="highway" v="track"/></way>

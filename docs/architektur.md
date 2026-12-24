@@ -117,6 +117,8 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
 | `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
 | `person.treated` | Ende der Versorgung einer Person |
+| `vehicle.doctor` | Der Notarzt steigt am Krankenhaus zu |
+| `vehicle.escorted` | Das begleitende Notarztfahrzeug ist nach der Übergabe wieder frei |
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
 | `course.finish` | Ende eines Lehrgangs |
@@ -193,12 +195,23 @@ aktuellen Stand. Das Fahrzeug bleibt in Status 4: Status 5 ist in der Datenbank 
 Fahrzeug aus der Arbeit nehmen. Die 5 zeigt nur der Client (`statusOf`). Verlässt das Fahrzeug die Stelle, verfällt der
 Sprechwunsch.
 
+## Notarzt vom Krankenhaus
+
+`vehicles.doctor_pickup` wählt der Spieler. Fehlt dann der eigene Notarzt, genügt ein Notfallsanitäter (`DoctorPickup.ready`).
+Beim Alarm hängt `Route.then` zwei Straßenrouten mit einem Halt aneinander: zum am schnellsten erreichbaren Krankenhaus (drei
+nächste aus `terrain` mit Art `HOSPITAL`, eigenen und Verbundsgebäuden im Umkreis von 80 km) und weiter zum Einsatz.
+`doctor_due` und der Job `vehicle.doctor` lassen den Notarzt zusteigen, erst dann kostet es Credits. Jede neue Fahrt löscht
+`doctor_due`. Auf der Wache wird die Besatzung neu berechnet, damit ist er wieder weg.
+
+Muss ein Patient mit Notarztpflicht ins Krankenhaus, fährt ein freies NEF mit (`TransportService.escort`), außer es ist das letzte
+und jemand an der Einsatzstelle wartet noch auf einen Notarzt. Es hat Status 7 und 8 ohne Personen an Bord.
+
 ## Ausrückzeit und ehrenamtliche Wachen
 
 `Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf der Wache steht, auch beim
 Verlegen. Hauptamtliche Kräfte brauchen eine kurze, je Organisation einstellbare Zeit (`turnout.*`), je Fahrzeug neu
-gewürfelt. Ehrenamtlich besetzt sind Freiwillige Feuerwehren und THW-Ortsverbände, wenn der Spieler das beim Bau gewählt
-hat (`capacity.volunteerOption`). Dort kommen die Leute erst zur Wache.
+gewürfelt. Ehrenamtlich besetzt sind Freiwillige Feuerwehren, THW-Ortsverbände, Ortsverbände des Rettungsdienstes
+und Rettungswachen, wenn der Spieler das beim Bau gewählt hat (`capacity.volunteerOption`). Dort kommen die Leute erst zur Wache.
 
 Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu 30 Wohnorte mit echter Straßenroute zur Wache, einmal
 berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim ersten Alarm wird die Ausrückzeit gewürfelt, und die
@@ -513,7 +526,7 @@ in Frage kommt (Gebäudetyp, `countsAs`, Erweiterungen, Spezialisierung).
 `vehicles/CallsignService` vergibt beim Fahrzeugkauf den Namen aus dem Muster der Organisation. Das Land kommt
 aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates`, vereinfachte Grenzen aus
 `seed/geo/states.geojson`). Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
-`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. SEG und Hubschrauber haben eigene Muster, die
+`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. Ortsverbände des Rettungsdienstes (`seg`) und Hubschrauber haben eigene Muster, die
 `capabilities.callsign` des Fahrzeugtyps wählt.
 
 ## Symbole

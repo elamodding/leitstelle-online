@@ -38,12 +38,16 @@ public class VehicleRepository {
      * @param equipment    Typen der verladenen Ausrüstung
      * @param duty         Dienstzeit, {@code null} für rund um die Uhr
      * @param offDuty      gerade außerhalb der Dienstzeit
+     * @param doctorPickup holt ohne eigenen Notarzt einen im Krankenhaus ab, siehe {@link DoctorPickup}
+     * @param doctorDue    dann steigt er am Krankenhaus zu
+     * @param doctorAboard ein geliehener Notarzt gehört zur Besatzung
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
                           List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment,
-                          DutyHours duty, boolean offDuty) {
+                          DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
+                          boolean doctorAboard) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -53,7 +57,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard);
         }
 
         /**
@@ -64,7 +68,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false);
         }
 
         /** Letzter fester Standort. */
@@ -101,6 +105,7 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_from, duty_to, duty_days,
+                   doctor_pickup, doctor_due, doctor_aboard,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
@@ -194,7 +199,7 @@ public class VehicleRepository {
 
     /**
      * Setzt den Bewegungszustand mit optimistischer Sperre. Eine neue Alarmierung (Status 3) nimmt diesen Einsatz aus
-     * der Warteschlange, die Ankunft auf der Wache (Status 2) leert sie.
+     * der Warteschlange, die Ankunft auf der Wache (Status 2) leert sie. Eine noch offene Abholung des Notarztes verfällt.
      *
      * @return false, wenn das Fahrzeug seit dem Lesen verändert wurde
      */
@@ -203,7 +208,8 @@ public class VehicleRepository {
         boolean updated = db.sql("""
                         UPDATE vehicles SET status = :status, current_mission_id = :mission,
                             geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
-                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1
+                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1,
+                            doctor_due = NULL, doctor_aboard = doctor_aboard AND :status <> 2
                         WHERE id = :id AND version = :version""")
                 .param("status", status).param("mission", missionId)
                 .param("lat", position.lat()).param("lon", position.lon())
@@ -261,6 +267,24 @@ public class VehicleRepository {
                 .param("out", outOfService).param("id", id).update();
     }
 
+    public void setDoctorPickup(long id, boolean pickup) {
+        db.sql("UPDATE vehicles SET doctor_pickup = :pickup, version = version + 1 WHERE id = :id")
+                .param("pickup", pickup).param("id", id).update();
+    }
+
+    /** Die Fahrt führt über ein Krankenhaus. Gleich nach {@link #tryUpdate} in derselben Transaktion aufrufen. */
+    public void setDoctorDue(long id, Instant due) {
+        db.sql("UPDATE vehicles SET doctor_due = :due WHERE id = :id").param("due", ts(due)).param("id", id).update();
+    }
+
+    /** Der Notarzt steigt zu. Er zählt bis zur Rückkehr auf die Wache zur Besatzung. */
+    public void boardDoctor(long id) {
+        db.sql("UPDATE vehicles SET crew = crew + 1, doctor_due = NULL, doctor_aboard = true, version = version + 1, "
+                        + "crew_trainings_json = crew_trainings_json || jsonb_build_object(CAST(:key AS text), "
+                        + "coalesce((crew_trainings_json ->> :key)::int, 0) + 1) WHERE id = :id")
+                .param("key", DoctorPickup.DOCTOR).param("id", id).update();
+    }
+
     public void setDuty(long id, DutyHours duty) {
         db.sql("UPDATE vehicles SET duty_from = :from, duty_to = :to, duty_days = :days::int[], version = version + 1 "
                         + "WHERE id = :id")
@@ -298,6 +322,7 @@ public class VehicleRepository {
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
                 rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
                 Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
-                duty, duty != null && !duty.contains(Sql.now()));
+                duty, duty != null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
+                Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"));
     }
 }
