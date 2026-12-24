@@ -812,6 +812,251 @@
         "history": "Bluthochdruck, seit vielen Jahren.",
         "medication": "Ja, Blutdrucktabletten, aber die vergisst er oft."
       }
+    },
+    "h1-kind-auto": {
+      "profile": "child",
+      "minAge": 1,
+      "maxAge": 2
+    },
+    "rd-allergie": {
+      "profile": "dyspnea",
+      "minAge": 35,
+      "maxAge": 48,
+      "illness": {
+        "minAge": 35,
+        "maxAge": 48,
+        "history": "Auf Wespen reagiert sie immer stark.",
+        "medication": "Ein Notfallset, das liegt aber zu Hause."
+      }
+    },
+    "rd-verschluckt": {
+      "profile": "child",
+      "minAge": 2,
+      "maxAge": 2
+    },
+    "rd-verbruehung": {
+      "profile": "awake",
+      "minAge": 17,
+      "maxAge": 17
+    },
+    "rd-stromunfall": {
+      "profile": "dazed",
+      "minAge": 28,
+      "maxAge": 45
+    },
+    "rd-nasenbluten": {
+      "profile": "awake",
+      "minAge": 78,
+      "maxAge": 88,
+      "illness": {
+        "minAge": 78,
+        "maxAge": 88,
+        "history": "Vorhofflimmern, das Herz ist aus dem Takt.",
+        "medication": "Ein Blutverdünner, jeden Tag."
+      }
+    },
+    "rd-panikattacke": {
+      "profile": "dyspnea",
+      "minAge": 18,
+      "maxAge": 26
+    },
+    "rd-herzrasen": {
+      "profile": "awake",
+      "minAge": 45,
+      "maxAge": 60
+    },
+    "rd-herzinfarkt": {
+      "profile": "awake",
+      "minAge": 52,
+      "maxAge": 70,
+      "illness": {
+        "minAge": 52,
+        "maxAge": 70,
+        "history": "Hoher Blutdruck seit Jahren.",
+        "medication": "Tabletten gegen den Blutdruck."
+      }
+    },
+    "rd-schulsport": {
+      "profile": "awake",
+      "minAge": 12,
+      "maxAge": 14
+    },
+    "rd-epilepsie": {
+      "profile": "unconscious",
+      "minAge": 22,
+      "maxAge": 40
+    },
+    "rd-asthma": {
+      "profile": "dyspnea",
+      "minAge": 13,
+      "maxAge": 15,
+      "illness": {
+        "minAge": 13,
+        "maxAge": 15,
+        "history": "Asthma, seit sie klein ist.",
+        "medication": "Ihr Notfallspray, heute schon viermal."
+      }
+    },
+    "rd-dehydriert": {
+      "profile": "dazed",
+      "minAge": 80,
+      "maxAge": 93
+    },
+    "rd-zeltlager": {
+      "profile": "awake",
+      "minAge": 8,
+      "maxAge": 14
+    },
+    "rd-konzert": {
+      "profile": "dazed",
+      "minAge": 16,
+      "maxAge": 30
+    },
+    "rd-saeugling": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "rd-vergiftung-pilze": {
+      "profile": "dazed",
+      "minAge": 35,
+      "maxAge": 72
+    },
+    "kt-dialyse": {
+      "profile": "awake",
+      "minAge": 66,
+      "maxAge": 88,
+      "illness": {
+        "minAge": 66,
+        "maxAge": 88,
+        "history": "Die Nieren arbeiten nicht mehr.",
+        "medication": "Eine ganze Liste, die liegt in der Mappe."
+      }
+    },
+    "kt-entlassung": {
+      "profile": "awake",
+      "minAge": 68,
+      "maxAge": 90
+    },
+    "b1-e-bike": {
+      "profile": "smoke",
+      "minAge": 20,
+      "maxAge": 75
+    },
+    "b2-bus": {
+      "profile": "smoke",
+      "minAge": 14,
+      "maxAge": 80
+    },
+    "b3-dachstuhl": {
+      "profile": "smoke",
+      "minAge": 25,
+      "maxAge": 80
+    },
+    "b3-hochhaus": {
+      "profile": "smoke",
+      "minAge": 5,
+      "maxAge": 88
+    },
+    "b3-schule": {
+      "profile": "smoke",
+      "minAge": 8,
+      "maxAge": 11
+    },
+    "b3-pflegeheim": {
+      "profile": "smoke",
+      "minAge": 76,
+      "maxAge": 96
+    },
+    "b3-restaurant": {
+      "profile": "smoke",
+      "minAge": 20,
+      "maxAge": 55
+    },
+    "b2-buero": {
+      "profile": "smoke",
+      "minAge": 22,
+      "maxAge": 62
+    },
+    "b2-roller-durchfahrt": {
+      "profile": "smoke",
+      "minAge": 5,
+      "maxAge": 60
+    },
+    "gg-kohlenmonoxid": {
+      "profile": "dazed",
+      "minAge": 6,
+      "maxAge": 60
+    },
+    "gg-chlor-bad": {
+      "profile": "dyspnea",
+      "minAge": 10,
+      "maxAge": 70
+    },
+    "gg-ammoniak": {
+      "profile": "dyspnea",
+      "minAge": 20,
+      "maxAge": 60
+    },
+    "was-sup": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 55
+    },
+    "was-steg": {
+      "profile": "awake",
+      "minAge": 66,
+      "maxAge": 74
+    },
+    "was-kanu": {
+      "profile": "awake",
+      "minAge": 12,
+      "maxAge": 15
+    },
+    "was-wehr-kajak": {
+      "profile": "unconscious",
+      "minAge": 20,
+      "maxAge": 50
+    },
+    "was-tauchunfall": {
+      "profile": "dazed",
+      "minAge": 40,
+      "maxAge": 50
+    },
+    "berg-huette": {
+      "profile": "awake",
+      "minAge": 64,
+      "maxAge": 64
+    },
+    "berg-felsspalte": {
+      "profile": "awake",
+      "minAge": 22,
+      "maxAge": 55
+    },
+    "see-fischer-krank": {
+      "profile": "awake",
+      "minAge": 29,
+      "maxAge": 29
+    },
+    "see-kitesurfer": {
+      "profile": "awake",
+      "minAge": 19,
+      "maxAge": 48
+    },
+    "see-feuer-yacht": {
+      "profile": "smoke",
+      "minAge": 25,
+      "maxAge": 65
+    },
+    "seg-volkslauf": {
+      "profile": "dazed",
+      "minAge": 20,
+      "maxAge": 60
+    },
+    "bahn-tunnel": {
+      "profile": "awake",
+      "minAge": 30,
+      "maxAge": 82
     }
   }
 }

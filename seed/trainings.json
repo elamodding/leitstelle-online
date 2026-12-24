@@ -48,5 +48,6 @@
   {"key": "logistik-verpflegung", "name": "Logistik-Verpflegung", "org": "thw", "durationMinutes": 150, "cost": 2500, "school": "katastrophenschutzschule", "description": "Vermittelt, wie ein Versorgungspunkt für Hunderte Helfer betrieben wird."},
   {"key": "thw-verpflegungshelfer", "name": "Verpflegungshelfer THW", "org": "thw", "durationMinutes": 60, "cost": 800, "school": "katastrophenschutzschule", "description": "Lehrt Hygiene, Zubereitung und Ausgabe in der Feldküche."},
   {"key": "brueckenbau", "name": "Brückenbau", "org": "thw", "durationMinutes": 210, "cost": 4000, "school": "katastrophenschutzschule", "description": "Schult Montage und Belastungsprobe von Behelfsbrücken."},
-  {"key": "kranfuehrer", "name": "Kranführer", "org": "thw", "durationMinutes": 180, "cost": 3500, "school": "katastrophenschutzschule", "description": "Berechtigt zum Bedienen des Mobilkrans und zum Berechnen von Traglasten."}
+  {"key": "kranfuehrer", "name": "Kranführer", "org": "thw", "durationMinutes": 180, "cost": 3500, "school": "katastrophenschutzschule", "description": "Berechtigt zum Bedienen des Mobilkrans und zum Berechnen von Traglasten."},
+  {"key": "analytische-task-force", "name": "Analytische Task Force", "org": "fire", "durationMinutes": 240, "cost": 5500, "school": "feuerwehrschule", "description": "Schult das Bestimmen unbekannter Stoffe mit Fernerkundung und mobilem Labor. Für ELW ATF und GW ATF nötig."}
 ]

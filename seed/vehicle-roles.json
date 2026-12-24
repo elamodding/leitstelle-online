@@ -83,5 +83,10 @@
   {"key": "FUELA", "label": "Führungs- und Lageanhänger", "labelPlural": "Führungs- und Lageanhänger"},
   {"key": "BRUECKE", "label": "Brückenbautrupp", "labelPlural": "Brückenbautrupps"},
   {"key": "THWKRAN", "label": "Mobilkran", "labelPlural": "Mobilkräne"},
-  {"key": "PLATTFORM", "label": "Plattformanhänger", "labelPlural": "Plattformanhänger"}
+  {"key": "PLATTFORM", "label": "Plattformanhänger", "labelPlural": "Plattformanhänger"},
+  {"key": "KLEIN", "label": "Kleinalarm- oder Löschfahrzeug", "labelPlural": "Kleinalarm- oder Löschfahrzeuge"},
+  {"key": "ERKUNDER", "label": "CBRN-Erkundungsfahrzeug", "labelPlural": "CBRN-Erkundungsfahrzeuge"},
+  {"key": "ELWATF", "label": "Einsatzleitwagen ATF", "labelPlural": "Einsatzleitwagen ATF"},
+  {"key": "GWATF", "label": "Gerätewagen ATF", "labelPlural": "Gerätewagen ATF"},
+  {"key": "TELE", "label": "Teleskopstapler", "labelPlural": "Teleskopstapler"}
 ]

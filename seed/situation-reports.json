@@ -157,7 +157,9 @@
         "fire"
       ],
       "words": [
-        "gefahr"
+        "gefahr",
+        "gasgeruch",
+        "gasleitung"
       ],
       "first": [
         "Wir halten Abstand und Windrichtung im Blick. Der erste Trupp rüstet sich mit Schutzanzügen aus.",
@@ -203,7 +205,14 @@
       ],
       "words": [
         "katze",
-        "tier"
+        "tier",
+        "vogel",
+        "schwan",
+        "hund steckt",
+        "kuh",
+        "reh im",
+        "schlange",
+        "bienen"
       ],
       "first": [
         "Unser Schützling beobachtet uns sehr misstrauisch. Wir nähern uns langsam.",
@@ -310,7 +319,9 @@
         "brand",
         "brennt",
         "feuer",
-        "flammen"
+        "flammen",
+        "brennen",
+        "explosion"
       ],
       "first": [
         "Dichter Rauch, Flammen sichtbar. Der Angriffstrupp geht unter Atemschutz vor.",
