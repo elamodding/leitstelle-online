@@ -63,6 +63,10 @@ async function start() {
         <p>Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
       </details>
       <details>
+        <summary>Wie funktionieren Folgeeinsätze?</summary>
+        <p>Im Reiter „Weiteralarmieren“ merkst du ein beschäftigtes Fahrzeug für bis zu {{ game.limits.followUps }} weitere Einsätze vor. Es fährt sie der Reihe nach an. Warten zwei Einsätze gegenseitig auf ihre Fahrzeuge, kommt keiner voran: Ziehe dann eines sofort ab oder schicke ein weiteres.</p>
+      </details>
+      <details>
         <summary>Was sind AGT?</summary>
         <p>Atemschutzgeräteträger. Bei Bränden müssen genug davon vor Ort sein. Das Personal einer neuen Feuerwache hat die Ausbildung, angeworbene Kräfte brauchen erst den Lehrgang in der Feuerwehrschule. Bei Freiwilligen sind nicht immer alle einsatzbereit. Wie viele dabei sind, meldet das Fahrzeug auf der Anfahrt über Funk.</p>
       </details>

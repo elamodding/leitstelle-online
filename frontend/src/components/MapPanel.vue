@@ -234,6 +234,9 @@ function syncVehicles() {
     })
       .bindTooltip(label(vehicle.callsign), { direction: 'top', offset: [0, -12] })
       .bindPopup(() => vehicleMenu(vehicle.id), { closeButton: false, className: 'vehicle-menu', offset: [0, -8] })
+      // Ins Bild rücken nur beim Öffnen, sonst zöge das fahrende Fahrzeug die Karte mit.
+      .on('popupopen', (e) => (e.popup.options.autoPan = false))
+      .on('popupclose', (e) => (e.popup.options.autoPan = true))
       .on('click', () => {
         game.selectedVehicleId = vehicle.id
         // Sonst liegt der Rufname doppelt hinter dem Menü.
@@ -470,6 +473,7 @@ watch(() => game.focus, (f) => {
   map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom()))
 })
 watch(visible, () => {
+  if (!visible.vehicles) followed.value = undefined
   for (const key of ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles'] as const) {
     if (visible[key]) layers[key].addTo(map)
     else layers[key].remove()

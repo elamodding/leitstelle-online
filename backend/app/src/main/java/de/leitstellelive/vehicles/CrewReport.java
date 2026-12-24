@@ -70,7 +70,10 @@ public class CrewReport implements JobHandler {
         jobs.schedule(JOB, vehicle.id(), depart.plusMillis(Math.round(Duration.between(depart, arrive).toMillis() * share)));
     }
 
-    /** Dieselben Fahrzeuge, bei Freiwilligen nur mit den AGT, die bei jedem Alarm sicher dabei sind. */
+    /**
+     * Dieselben Fahrzeuge, bei Freiwilligen nur mit den AGT, die bei jedem Alarm sicher dabei sind. Unterwegs steht die
+     * Zahl schon fest.
+     */
     public List<Vehicle> cautious(List<Vehicle> list) {
         if (list.isEmpty()) {
             return list;
@@ -79,7 +82,7 @@ public class CrewReport implements JobHandler {
                 .param("ids", list.stream().map(Vehicle::buildingId).distinct().toList()).query(Long.class).list());
         return list.stream().map(v -> {
             int trained = v.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0);
-            if (trained == 0 || !volunteers.contains(v.buildingId())) {
+            if (trained == 0 || !v.atStation() || !volunteers.contains(v.buildingId())) {
                 return v;
             }
             Map<String, Integer> trainings = new HashMap<>(v.trainings());

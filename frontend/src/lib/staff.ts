@@ -26,6 +26,10 @@ export const BREATHING = 'agt'
 export const crewText = (vehicle: Vehicle) =>
   vehicle.trainings[BREATHING] ? `${vehicle.crew}, ${vehicle.trainings[BREATHING]} AGT` : String(vehicle.crew)
 
+/** Steht auf der Wache und könnte noch Leute gebrauchen. */
+export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
+  !vehicle.outOfService && (vehicle.status === 6 || (vehicle.status === 2 && vehicle.crew < (type?.minCrew ?? 0)))
+
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[]): string {
   if (vehicle.status !== 6 || !type) return ''
   return vehicle.outOfService ? 'Außer Dienst' : crewProblem(vehicle.crew, vehicle.trainings, type, trainings)

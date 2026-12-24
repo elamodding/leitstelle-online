@@ -47,6 +47,8 @@ class FleetMissionTest extends StaffFixtures {
         // Bei Freiwilligen kommt vielleicht nur die Hälfte.
         db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
         assertThat(possible(player)).doesNotContain("b2-pkw").contains("b1-boeschung");
+        db.sql("UPDATE vehicles SET status = 4 WHERE id = :id").param("id", vehicle).update();
+        assertThat(possible(player)).as("vor Ort steht die Zahl fest").contains("b2-pkw");
     }
 
     /** Auch das kleinste erste Fahrzeug einer Freiwilligen Feuerwehr bekommt Einsätze. */

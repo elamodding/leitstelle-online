@@ -38,8 +38,8 @@ function bearing(a: [number, number], b: [number, number]): number {
   return (degrees + 360) % 360
 }
 
-/** Anfahrt mit Blaulicht. Vor 0.13.0 gestartete Fahrten verraten es nur über den Status. */
-export const isEmergency = (vehicle: Vehicle) => vehicle.route?.emergency ?? vehicle.status === 3
+/** Anfahrt mit Blaulicht. */
+export const isEmergency = (vehicle: Vehicle) => vehicle.route?.emergency ?? false
 
 /** So lange vor und nach einer Kreuzung ist das Fahrzeug langsamer, in Millisekunden. */
 const BRAKE_MS = 4000

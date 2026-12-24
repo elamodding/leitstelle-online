@@ -147,8 +147,16 @@ class UpgradeTest extends StaffFixtures {
             old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) "
                     + "SELECT b.user_id, b.id, t.id, t.key, 1, 6, b.geom FROM buildings b, vehicle_types t "
                     + "WHERE b.name = 'feuerwache' AND t.key IN ('lf-20', 'gw-gefahrgut')").update();
+            old.sql("INSERT INTO missions (user_id, org, keyword, description, address, geom, requirements_json, credits, "
+                    + "duration_seconds, work_remaining_ms, created_at) SELECT id, 'fire', 'x', 'x', 'x', "
+                    + "ST_SetSRID(ST_MakePoint(11, 50), 4326)::geography, '[]', 1, 1, 1, now() FROM users").update();
+            old.sql("UPDATE vehicles SET next_mission_id = (SELECT id FROM missions) WHERE callsign = 'lf-20'").update();
 
             Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT v.callsign FROM vehicle_queue q JOIN vehicles v ON v.id = q.vehicle_id "
+                    + "JOIN missions m ON m.id = q.mission_id").query(String.class).list())
+                    .as("vorgemerkter Folgeeinsatz bleibt").containsExactly("lf-20");
 
             assertThat(old.sql("SELECT name || trainings_json FROM personnel").query(String.class).list())
                     .containsExactlyInAnyOrder("feuerwache[\"agt\"]", "rettungswache[]");

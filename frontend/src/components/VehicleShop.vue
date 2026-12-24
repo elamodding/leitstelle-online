@@ -33,7 +33,7 @@ const filters = computed(() => SHOP_FILTERS.filter((f) => f.key === 'all' || f.k
   || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'price', credits.value, game.vehiclePrice).length)))
 const sorts = computed(() => SHOP_SORTS.filter((s) => (s.key !== 'water' || max.value.water) && (s.key !== 'pump' || max.value.pump)))
 const offers = computed(() => shopOffers(available.value, filter.value, sort.value, credits.value, game.vehiclePrice))
-const selected = computed(() => offers.value.find((t) => t.id === chosen.value) ?? offers.value[0])
+const selected = computed(() => available.value.find((t) => t.id === chosen.value) ?? offers.value[0])
 const max = computed(() => ({
   water: Math.max(0, ...available.value.map(waterOf)),
   pump: Math.max(0, ...available.value.map(pumpOf)),
@@ -66,7 +66,7 @@ async function choose(type: VehicleType) {
   bought.value = ''
   await nextTick()
   // Am Handy steht das Datenblatt über der Liste.
-  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
 async function buy(type: VehicleType) {

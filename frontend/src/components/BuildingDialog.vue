@@ -4,7 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { crewText, notReadyReason } from '@/lib/staff'
+import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -63,7 +63,9 @@ async function switchStaffing() {
   busy.value = false
 }
 
-const reason = (vehicle: Vehicle) => notReadyReason(vehicle, game.vehicleType.get(vehicle.typeId), game.trainings)
+const typeOf = (vehicle: Vehicle) => game.vehicleType.get(vehicle.typeId)
+const reason = (vehicle: Vehicle) => notReadyReason(vehicle, typeOf(vehicle), game.trainings)
+  || (wantsCrew(vehicle, typeOf(vehicle)) && understaffed(vehicle.crew, typeOf(vehicle)!)) || ''
 
 async function fill(vehicle: Vehicle) {
   busy.value = true
@@ -134,7 +136,7 @@ const departments = computed(() => building.value?.departments
             <td>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</td>
             <td class="num" data-label="Besatzung">{{ crewText(vehicle) }}</td>
             <td class="num">
-              <button v-if="vehicle.status === 6 && !vehicle.outOfService" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
+              <button v-if="wantsCrew(vehicle, typeOf(vehicle))" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
               <button class="btn btn-small" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id, from: id }">Details</button>
             </td>
           </tr>
