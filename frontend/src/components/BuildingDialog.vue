@@ -18,6 +18,7 @@ import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import MusterLine from './MusterLine.vue'
 import StaffSection from './StaffSection.vue'
+import { staffingNames } from '@/lib/volunteers'
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
@@ -56,7 +57,8 @@ const chosen = ref<Tab>()
 const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : 'overview'))
 const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
-/** Wechsel zwischen Freiwilliger und Berufsfeuerwehr. */
+const names = computed(() => staffingNames(type.value?.org))
+/** Wechsel zwischen Ehrenamt und Hauptamt. */
 const type = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
 const locked = computed(() => (new Date(building.value?.staffingLockedUntil ?? 0).getTime() - game.now) / 1000)
 const switchable = computed(() => locked.value <= 0 && !building.value?.campaign && vehicles.value.every((v) => v.status === 2 || v.status === 6))
@@ -116,10 +118,10 @@ const departments = computed(() => building.value?.departments
         <p v-if="building.departments.length" class="text">Fachabteilungen: {{ departments }}</p>
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
-        <p><strong>{{ building.volunteer ? 'Freiwillige Feuerwehr' : 'Berufsfeuerwehr' }}</strong>
-          {{ building.volunteer ? 'ohne Gehalt, die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : `mit ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
+        <p><strong>{{ building.volunteer ? names.volunteer : names.professional }}</strong>
+          {{ building.volunteer ? '· ohne Gehalt, die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : `· ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
         <button class="btn btn-small" :disabled="busy || !switchable" @click="switchStaffing" @blur="switching = false">
-          {{ switching ? 'Wirklich umstellen?' : `Auf ${building.volunteer ? 'Berufsfeuerwehr' : 'Freiwillige Feuerwehr'} umstellen` }}
+          {{ switching ? 'Wirklich umstellen?' : `Umstellen auf: ${building.volunteer ? names.professional : names.volunteer}` }}
         </button>
         <small class="muted">
           <template v-if="locked > 0">Nächster Wechsel in {{ formatDuration(locked) }}</template>

@@ -144,6 +144,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-major { outline: 3px solid var(--brand-red); outline-offset: 2px; }
 .marker-special { box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
 .marker-building { border-radius: 5px; background: var(--org); }
+.marker-member { width: 22px; height: 22px; opacity: 0.8; border-style: dashed; }
 .marker-site { opacity: 0.75; outline: 2px dashed #e0a526; outline-offset: 1px; }
 .marker-cluster-count {
   display: grid;

@@ -67,7 +67,7 @@ function removeStaff(index: number) {
         <option value="COAST">Meeresküste</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Freiwillige oder Berufsfeuerwehr wählbar</label>
+    <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Ehrenamtlich oder hauptamtlich wählbar</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
     <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>

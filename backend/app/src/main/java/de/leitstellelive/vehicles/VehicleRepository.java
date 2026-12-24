@@ -33,7 +33,7 @@ public class VehicleRepository {
      * @param trainings    wie viele Personen der Besatzung welche Ausbildung haben
      * @param outOfService vom Spieler außer Dienst genommen
      * @param nextMissionIds Folgeeinsätze in der Reihenfolge, in der es sie anfährt, sobald es frei wird
-     * @param unavailableUntil so lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung
+     * @param unavailableUntil so lange fehlt einer Wache mit Ehrenamtlichen nach einem Alarm die Besatzung
      * @param equipment    Typen der verladenen Ausrüstung
      * @param duty         Dienstzeit, {@code null} für rund um die Uhr
      * @param offDuty      gerade außerhalb der Dienstzeit
@@ -53,6 +53,12 @@ public class VehicleRepository {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
                     equipment, duty, offDuty);
+        }
+
+        /** Für andere Mitglieder: nur, was die Karte zeigt, ohne Besatzung, Dienstzeit und eigene Einsätze. */
+        public Vehicle forMembers() {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
+                    lat, lon, version, Map.of(), false, List.of(), null, List.of(), null, false);
         }
 
         /** Letzter fester Standort. */
@@ -140,6 +146,14 @@ public class VehicleRepository {
         return db.sql(SELECT + "WHERE user_id <> :user AND current_mission_id IN (SELECT m.id FROM missions m "
                         + "JOIN alliance_members a ON a.alliance_id = m.alliance_id "
                         + "WHERE a.user_id = :user AND m.state = 'OPEN') ORDER BY id")
+                .param("user", userId).query(this::map).list();
+    }
+
+    /** Fahrzeuge anderer Mitglieder, die gerade irgendwohin unterwegs sind. */
+    public List<Vehicle> movingOfComrades(long userId) {
+        return db.sql(SELECT + "WHERE user_id <> :user AND route_json IS NOT NULL AND user_id IN (SELECT m.user_id "
+                        + "FROM alliance_members me JOIN alliance_members m ON m.alliance_id = me.alliance_id "
+                        + "WHERE me.user_id = :user) ORDER BY id")
                 .param("user", userId).query(this::map).list();
     }
 

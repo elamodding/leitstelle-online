@@ -66,7 +66,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'staff', title: 'Personal und Lehrgänge', text: 'Ohne Besatzung fährt nichts, und Spezialfahrzeuge brauchen Fachkräfte.',
-      points: ['Neue Leute gewinnst du mit Werbung, bei Freiwilligen mit Öffentlichkeitsarbeit.', 'In einer Schule schickst du sie auf Lehrgänge, auch in Schulen deines Verbunds.', 'Freiwillige fahren nach dem Alarm erst zur Wache, eine Berufsfeuerwehr rückt sofort aus und bekommt Gehalt.'],
+      points: ['Neue Leute gewinnst du mit Werbung, bei Ehrenamtlichen mit Öffentlichkeitsarbeit.', 'In einer Schule schickst du sie auf Lehrgänge, auch in Schulen deines Verbunds.', 'Ehrenamtliche fahren nach dem Alarm erst zur Wache. Berufsfeuerwehr und hauptamtliches THW sind schneller draußen, bekommen aber Gehalt.'],
       icon: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3.5 2.6 3.5 5.5',
     },
     {

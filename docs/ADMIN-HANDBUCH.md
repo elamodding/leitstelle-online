@@ -361,7 +361,7 @@ Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, 
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
 Personal gewinnen Spieler nur über Werbung. Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
-Ausrückzeiten der Freiwilligen Feuerwehren unter „System“. Dort steht auch, welcher Anteil der Leute bei jedem Alarm
+Ausrückzeiten der ehrenamtlichen und der hauptamtlichen Wachen unter „System“. Dort steht auch, welcher Anteil der Leute bei jedem Alarm
 mindestens kommt, wie viele AGT ein Fahrzeug zum Ausrücken braucht (Vorgabe 2, 0 schaltet die Regel ab) und wie lange es
 sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewertet auf Wunsch eine KI, siehe
 [INSTALL.md](../INSTALL.md#ki-für-die-öffentlichkeitsarbeit). „Bewertungen durch die KI in 24 Stunden“ begrenzt die

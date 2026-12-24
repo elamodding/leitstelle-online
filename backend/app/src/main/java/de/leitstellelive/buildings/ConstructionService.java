@@ -1,5 +1,6 @@
 package de.leitstellelive.buildings;
 
+import de.leitstellelive.core.GameEvents.StaffArrived;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Construction;
 import de.leitstellelive.buildings.BuildingService.Plan;
@@ -218,6 +219,9 @@ public class ConstructionService implements JobHandler {
         if (building.constructions().stream().anyMatch(c -> key.equals(c.key()))) {
             throw ApiException.conflict("Diese Erweiterung ist schon im Bau.");
         }
+        if (building.allianceId() != null && extension.station()) {
+            throw ApiException.conflict("Fahrzeuge gibt es nur in eigenen Gebäuden, nicht in denen des Verbunds.");
+        }
         requireCapacity(building);
         List<String> missing = offers.stream().filter(e -> extension.requires().contains(e.key())
                 && !building.extensions().contains(e.key())).map(Extension::name).toList();
@@ -321,8 +325,12 @@ public class ConstructionService implements JobHandler {
                 db.sql("UPDATE buildings SET extensions_json = extensions_json || to_jsonb(:key::text) "
                                 + "WHERE id = :id AND NOT jsonb_exists(extensions_json, :key)")
                         .param("key", construction.key()).param("id", building.id()).update();
-                if (catalog.buildingType(building.typeId()).extensions().stream()
-                        .anyMatch(e -> e.key().equals(construction.key()) && e.specialization() != null)) {
+                Extension extension = catalog.buildingType(building.typeId()).extensions().stream()
+                        .filter(e -> e.key().equals(construction.key())).findFirst().orElse(null);
+                if (extension != null && extension.staff() > 0 && building.allianceId() == null) {
+                    events.publishEvent(new StaffArrived(building.id(), extension.staff()));
+                }
+                if (extension != null && extension.specialization() != null) {
                     // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.
                     db.sql("UPDATE buildings SET specialization = coalesce(specialization, :key) WHERE id = :id")
                             .param("key", construction.key()).param("id", building.id()).update();

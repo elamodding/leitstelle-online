@@ -1,5 +1,6 @@
 package de.leitstellelive.alliances;
 
+import de.leitstellelive.system.AllianceMap;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.ConstructionService.Demolition;
 import de.leitstellelive.core.ApiException;
@@ -105,14 +106,16 @@ class AllianceController {
     private final AllianceService alliances;
     private final TreasuryService treasury;
     private final AllianceBuildingService buildings;
+    private final AllianceMap map;
     private final RateLimiter limiter;
     private final TextFilter filter;
 
     AllianceController(AllianceService alliances, TreasuryService treasury, AllianceBuildingService buildings,
-                       RateLimiter limiter, TextFilter filter) {
+                       AllianceMap map, RateLimiter limiter, TextFilter filter) {
         this.alliances = alliances;
         this.treasury = treasury;
         this.buildings = buildings;
+        this.map = map;
         this.limiter = limiter;
         this.filter = filter;
     }
@@ -155,6 +158,12 @@ class AllianceController {
     @GetMapping("/alliance")
     AllianceService.View own(@AuthenticationPrincipal SessionUser user) {
         return alliances.view(user.id()).orElseThrow(() -> ApiException.notFound("Du gehörst keinem Verbund an."));
+    }
+
+    /** Gebäude und Fahrzeuge der anderen Mitglieder für die Karte. */
+    @GetMapping("/alliance/map")
+    AllianceMap.View map(@AuthenticationPrincipal SessionUser user) {
+        return map.of(user.id());
     }
 
     @DeleteMapping("/alliance")

@@ -4,6 +4,7 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Muster;
 import de.leitstellelive.buildings.BuildingService.Responder;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.routing.LatLon;
@@ -18,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -28,27 +30,34 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ausrückzeit: Zu einer Freiwilligen Feuerwehr fahren die Leute erst zur Wache, ihre Fahrzeuge stehen nach dem Alarm
- * noch kurz dort. Während eines Dienstes sind schon Leute da, dann geht es schneller. Eine Berufsfeuerwehr rückt
- * sofort aus, ebenso jedes Fahrzeug, das schon unterwegs ist.
+ * Ausrückzeit. Zu einer Freiwilligen Feuerwehr und einem ehrenamtlichen THW fahren die Leute erst zur Wache, ihre
+ * Fahrzeuge stehen nach dem Alarm noch kurz dort. Während eines Dienstes sind schon Leute da, dann geht es schneller.
+ * Hauptamtliche Kräfte sind immer auf der Wache, müssen aber auch erst zum Fahrzeug. Nur was schon unterwegs ist,
+ * fährt sofort weiter.
  */
 @Component
 public class Turnout {
 
-    /** @param duty die Kräfte sind wegen eines Dienstes schon auf der Wache */
-    public record Delay(Duration time, boolean duty) {
+    /** Worauf ein Fahrzeug vor der Abfahrt wartet: Leute von zu Hause, Leute im Dienst oder die Wachbesatzung. */
+    public enum Kind {
+        HOME, DUTY, CREW
+    }
+
+    public record Delay(Duration time, Kind kind) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(Turnout.class);
     /** So nah an der Wache gilt ein gerade erst zurückgerufenes Fahrzeug als noch nicht ausgerückt (Grad, ~30 m). */
     private static final double AT_STATION = 0.0003;
-    /** Höchstens so viele Anfahrten sind auf der Karte zu sehen. */
-    private static final int MAX_HOMES = 8;
-    private static final int HOME_ATTEMPTS = 14;
+    /** So viele verschiedene Anfahrtswege merkt sich eine Wache. Kommen mehr Leute, teilen sich einige einen Weg. */
+    private static final int MAX_HOMES = 30;
+    private static final int HOME_ATTEMPTS = 45;
+    /** Höchstens so viele Anfahrten merkt sich eine laufende Alarmierung, die ältesten fallen zuerst weg. */
+    private static final int MAX_RESPONDERS = 80;
     private static final int HOME_MIN_METERS = 350;
     private static final int HOME_MAX_METERS = 1600;
     private static final int MAX_SNAP_METERS = 250;
-    private static final int MAX_POINTS = 60;
+    private static final int MAX_POINTS = 24;
     private static final double METERS_PER_DEGREE = 111_320;
     /** Umziehen und Einsteigen, nachdem die letzte Kraft eingetroffen ist. */
     private static final long DRESSING_MS = 5000;
@@ -56,11 +65,13 @@ public class Turnout {
     private final BuildingService buildings;
     private final RoutingClient routing;
     private final GameSettings settings;
+    private final Catalog catalog;
 
-    Turnout(BuildingService buildings, RoutingClient routing, GameSettings settings) {
+    Turnout(BuildingService buildings, RoutingClient routing, GameSettings settings, Catalog catalog) {
         this.buildings = buildings;
         this.routing = routing;
         this.settings = settings;
+        this.catalog = catalog;
     }
 
     /**
@@ -68,8 +79,9 @@ public class Turnout {
      * vor die Transaktion. Ohne Ergebnis läuft der Alarm trotzdem, nur ohne Anzeige der Anfahrt.
      */
     public void prepare(Collection<Vehicle> vehicles) {
-        for (Building station : volunteerStations(vehicles).values()) {
-            if (buildings.homes(station.id()) != null) {
+        Set<Long> used = vehicles.stream().map(Vehicle::buildingId).collect(Collectors.toSet());
+        for (Building station : stations(vehicles).values()) {
+            if (!station.volunteer() || !used.contains(station.id()) || buildings.homes(station.id()) != null) {
                 continue;
             }
             try {
@@ -99,61 +111,60 @@ public class Turnout {
     }
 
     /**
-     * Ausrückzeiten für eine Alarmierung. Alle Fahrzeuge einer Wache rücken zusammen aus, und wer während der Anfahrt
-     * dazukommt, wartet nur noch deren Rest ab. Fehlt = sofort. Sperrt die Wachen, also nach den Einsätzen und vor
-     * den Fahrzeugen aufrufen.
+     * Ausrückzeiten für eine Alarmierung. Fahrzeuge einer Wache mit Ehrenamtlichen warten gemeinsam auf ihre Leute,
+     * hauptamtlich besetzte rücken einzeln aus. Fehlt = sofort. Sperrt die Wachen, also nach den Einsätzen und vor den
+     * Fahrzeugen aufrufen.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Map<Long, Delay> roll(Collection<Vehicle> vehicles, Instant now) {
-        Map<Long, Building> stations = volunteerStations(vehicles);
-        Map<Long, Delay> result = waiting(vehicles, now);
+        Map<Long, Building> stations = stations(vehicles);
+        Map<Long, Delay> result = waiting(vehicles, stations, now);
         Map<Long, List<Vehicle>> leaving = leaving(vehicles, stations, now);
         for (long id : new TreeSet<>(leaving.keySet())) {
-            Building station = buildings.lock(id).orElseThrow();
-            Delay delay;
-            if (station.muster() != null) {
-                delay = new Delay(Duration.between(now, station.muster().readyAt()), false);
+            Range range = range(buildings.lock(id).orElseThrow());
+            if (range.kind == Kind.CREW) {
+                leaving.get(id).stream().filter(v -> range.max > 0)
+                        .forEach(v -> result.put(v.id(), new Delay(range.roll(), Kind.CREW)));
             } else {
-                String kind = station.duty() ? "duty" : "turnout";
-                long min = settings.getLong("volunteer." + kind + "MinSeconds");
-                long max = Math.max(min, settings.getLong("volunteer." + kind + "MaxSeconds"));
-                delay = new Delay(Duration.ofSeconds(ThreadLocalRandom.current().nextLong(min, max + 1)),
-                        station.duty());
-                if (!station.duty()) {
-                    int people = leaving.get(id).stream().mapToInt(Vehicle::crew).sum();
-                    buildings.setMuster(station, new Muster(now, now.plus(delay.time),
-                            responders(buildings.homes(id), people, now, delay.time.toMillis() - DRESSING_MS)));
-                }
+                Delay delay = new Delay(range.roll(), range.kind);
+                leaving.get(id).forEach(v -> result.put(v.id(), delay));
             }
-            leaving.get(id).forEach(v -> result.put(v.id(), delay));
         }
         return result;
     }
 
-    /** Zeigt bei einem neuen Alarm nur so viele Leute auf der Anfahrt, wie auch kommen. Die Wache muss gesperrt sein. */
+    /**
+     * Schickt die Leute, die zu einem Alarm kommen, auf den Weg zur Wache. Wer noch zu einem früheren unterwegs ist,
+     * fährt weiter. Die Wache muss gesperrt sein.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void attend(long stationId, Instant alarmedAt, int people) {
-        Building station = buildings.find(stationId).orElseThrow();
-        Muster muster = station.muster();
-        if (muster != null && muster.alarmedAt().equals(alarmedAt) && muster.responders().size() > people) {
-            buildings.setMuster(station, new Muster(alarmedAt, muster.readyAt(), muster.responders().subList(0, people)));
+    public void attend(long stationId, Instant now, Delay delay, int people) {
+        if (delay == null || delay.kind != Kind.HOME) {
+            return;
         }
+        Building station = buildings.find(stationId).orElseThrow();
+        Muster running = station.muster();
+        Instant ready = now.plus(delay.time);
+        List<Responder> coming = new ArrayList<>(running == null ? List.of() : running.responders());
+        coming.addAll(responders(buildings.homes(stationId), people, now, delay.time.toMillis() - DRESSING_MS));
+        buildings.setMuster(station, new Muster(running == null ? now : running.alarmedAt(),
+                running == null || ready.isAfter(running.readyAt()) ? ready : running.readyAt(),
+                coming.subList(Math.max(0, coming.size() - MAX_RESPONDERS), coming.size())));
     }
 
     /** Verteilt die Ankünfte über die Wartezeit, die letzte Kraft trifft kurz vor dem Ausrücken ein. */
     static List<Responder> responders(List<Route> homes, int people, Instant alarm, long windowMs) {
-        if (homes == null || windowMs <= 0) {
+        if (homes == null || homes.isEmpty() || windowMs <= 0) {
             return List.of();
         }
         List<Route> order = new ArrayList<>(homes);
         Collections.shuffle(order);
-        int count = Math.min(order.size(), people);
         ThreadLocalRandom random = ThreadLocalRandom.current();
         List<Responder> result = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            long arrive = (long) (windowMs * (0.5 + 0.5 * (i + 1) / count));
+        for (int i = 0; i < people; i++) {
+            long arrive = (long) (windowMs * (0.5 + 0.5 * (i + 1) / people));
             long earliest = (long) (windowMs * random.nextDouble(0.05, 0.25));
-            Route route = order.get(i);
+            Route route = order.get(i % order.size());
             // Wer weit weg wohnt, fährt zügiger, damit die Ankunft zur Ausrückzeit passt.
             Route drive = route.faster(Math.max(1, (double) route.timeMs() / (arrive - earliest)));
             Instant arriveAt = alarm.plusMillis(arrive);
@@ -164,32 +175,55 @@ public class Turnout {
 
     /** Mittlere Ausrückzeiten für die Anzeige der Anfahrtszeit. */
     public Map<Long, Duration> expected(Collection<Vehicle> vehicles, Instant now) {
-        Map<Long, Building> stations = volunteerStations(vehicles);
+        Map<Long, Building> stations = stations(vehicles);
         Map<Long, Duration> result = new HashMap<>();
-        waiting(vehicles, now).forEach((id, delay) -> result.put(id, delay.time));
+        waiting(vehicles, stations, now).forEach((id, delay) -> result.put(id, delay.time));
         leaving(vehicles, stations, now).forEach((id, group) -> {
-            Building station = stations.get(id);
-            Duration time = station.muster() != null ? Duration.between(now, station.muster().readyAt())
-                    : Duration.ofSeconds(mean(station.duty() ? "duty" : "turnout"));
+            Duration time = Duration.ofSeconds(range(stations.get(id)).mean());
             group.forEach(v -> result.put(v.id(), time));
         });
         return result;
     }
 
-    public int meanSeconds() {
-        return mean("turnout");
+    /** Mittlere Ausrückzeit einer Wache in Sekunden, Dienste nicht mitgerechnet. */
+    public int meanSeconds(Building station) {
+        return (station.volunteer() ? range("volunteer.turnout", Kind.HOME) : range(station)).mean();
     }
 
-    private int mean(String kind) {
-        long min = settings.getLong("volunteer." + kind + "MinSeconds");
-        return (int) (min + Math.max(min, settings.getLong("volunteer." + kind + "MaxSeconds"))) / 2;
+    private record Range(Kind kind, long min, long max) {
+        Duration roll() {
+            return Duration.ofSeconds(ThreadLocalRandom.current().nextLong(min, max + 1));
+        }
+
+        int mean() {
+            return (int) (min + max) / 2;
+        }
     }
 
-    /** Umgeleitet oder beim Verlegen alarmiert, während die Leute noch zur Wache fahren: Der Rest der Wartezeit bleibt. */
-    private static Map<Long, Delay> waiting(Collection<Vehicle> vehicles, Instant now) {
+    private Range range(Building station) {
+        if (station.volunteer()) {
+            return station.duty() ? range("volunteer.duty", Kind.DUTY) : range("volunteer.turnout", Kind.HOME);
+        }
+        return range(switch (catalog.buildingType(station.typeId()).org()) {
+            case "fire" -> "turnout.fire";
+            case "ems" -> "turnout.ems";
+            case "police" -> "turnout.police";
+            default -> "turnout.other";
+        }, Kind.CREW);
+    }
+
+    private Range range(String key, Kind kind) {
+        long min = settings.getLong(key + "MinSeconds");
+        return new Range(kind, min, Math.max(min, settings.getLong(key + "MaxSeconds")));
+    }
+
+    /** Umgeleitet oder beim Verlegen alarmiert, bevor es abgefahren ist: Der Rest der Wartezeit bleibt. */
+    private static Map<Long, Delay> waiting(Collection<Vehicle> vehicles, Map<Long, Building> stations, Instant now) {
         Map<Long, Delay> result = new HashMap<>();
         vehicles.stream().filter(v -> (v.status() == 3 || v.status() == 1) && v.departAt() != null && v.departAt().isAfter(now))
-                .forEach(v -> result.put(v.id(), new Delay(Duration.between(now, v.departAt()), false)));
+                .forEach(v -> result.put(v.id(), new Delay(Duration.between(now, v.departAt()),
+                        stations.containsKey(v.buildingId()) && stations.get(v.buildingId()).volunteer() ? Kind.HOME
+                                : Kind.CREW)));
         return result;
     }
 
@@ -206,11 +240,11 @@ public class Turnout {
         return Math.abs(a.lat() - b.lat()) < AT_STATION && Math.abs(a.lon() - b.lon()) < AT_STATION;
     }
 
-    private Map<Long, Building> volunteerStations(Collection<Vehicle> vehicles) {
+    private Map<Long, Building> stations(Collection<Vehicle> vehicles) {
         Map<Long, Building> result = new HashMap<>();
         // Alle Fahrzeuge gehören demselben Spieler.
-        vehicles.stream().findFirst().ifPresent(first -> buildings.ofUser(first.userId()).stream()
-                .filter(Building::volunteer).forEach(b -> result.put(b.id(), b)));
+        vehicles.stream().findFirst().ifPresent(first -> buildings.ofUser(first.userId())
+                .forEach(b -> result.put(b.id(), b)));
         return result;
     }
 }

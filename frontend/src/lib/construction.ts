@@ -32,6 +32,7 @@ export const skipPrice = (construction: Construction, now: number, perMinute: nu
  * @param all alle Gebäude, die der Spieler sieht
  */
 export function blocked(extension: BuildingExtension, building: Building, type: BuildingType, all: Iterable<Building> = []): string | undefined {
+  if (building.allianceId && (extension.slots || extension.bays.length || extension.countsAs)) return 'Nur in eigenen Gebäuden'
   const missing = extension.requires.filter((key) => !building.extensions.includes(key))
     .map((key) => type.extensions.find((e) => e.key === key)?.name ?? key)
   if (missing.length) return `Zuerst nötig: ${missing.join(' und ')}`

@@ -52,7 +52,9 @@ dann aktuellen Datensatz.
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
-| `alliance.vehicle` | persönlich | Fahrzeug eines anderen Mitglieds in einem Einsatz des Verbunds, mit oder ohne Route |
+| `alliance.vehicle` | persönlich | Fahrzeug eines anderen Mitglieds. Außerhalb von Einsätzen des Verbunds ohne Besatzung, Ausbildungen, Dienstzeit, Ausrüstung und Einsätze |
+| `alliance.building` | persönlich | neues oder geändertes Gebäude eines anderen Mitglieds: `{ id, userId, typeId, name, lat, lon }` |
+| `alliance.buildingRemoved` | persönlich | `{ "id": 12 }` |
 | `alliance.updated` | persönlich | eigener Verbund (wie `GET /api/v1/alliance`, je Mitglied mit seinen Rechten) |
 | `alliance.treasury` | persönlich | `{ "version": 9, "treasury": 12240 }` |
 | `alliance.membership` | persönlich | `{}`; man ist beigetreten oder gehört keinem Verbund mehr an, Snapshot neu laden |

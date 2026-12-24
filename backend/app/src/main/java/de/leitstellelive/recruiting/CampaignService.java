@@ -144,8 +144,8 @@ public class CampaignService implements JobHandler {
             throw ApiException.notFound("Wache nicht gefunden.");
         }
         if (building.volunteer() != volunteer) {
-            throw ApiException.conflict(volunteer ? "Öffentlichkeitsarbeit gibt es nur bei Freiwilligen Feuerwehren."
-                    : "Eine Freiwillige Feuerwehr wirbt nicht mit Credits, sondern mit Öffentlichkeitsarbeit.");
+            throw ApiException.conflict(volunteer ? "Öffentlichkeitsarbeit gibt es nur bei ehrenamtlichen Wachen."
+                    : "Eine ehrenamtliche Wache wirbt nicht mit Credits, sondern mit Öffentlichkeitsarbeit.");
         }
         if (building.campaign() != null) {
             throw ApiException.conflict("Auf dieser Wache läuft schon eine Personalwerbung.");

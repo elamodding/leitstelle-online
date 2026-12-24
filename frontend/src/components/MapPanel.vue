@@ -12,7 +12,7 @@ import { buildingIcon, carIcon, orgIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
-import type { BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
+import type { Building, BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
 import UiIcon from './UiIcon.vue'
@@ -23,7 +23,16 @@ const game = useGame()
 const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
 const layerMenu = ref(false)
-const visible = reactive({ buildings: true, hospitals: true, missions: true, alliance: true, vehicles: true })
+/** Fahrzeuge der anderen Mitglieder: alle, nur die in freigegebenen Einsätzen oder keine. */
+type MemberMode = 'always' | 'shared' | 'off'
+const storedMode = localStorage.getItem('memberVehicles')
+const memberMode = ref<MemberMode>(storedMode === 'shared' || storedMode === 'off' ? storedMode : 'always')
+/** Ohne die gemeinsame Karte meldet der Server andere Fahrzeuge nur zu freigegebenen Einsätzen. */
+const onlyShared = computed(() => memberMode.value === 'shared' || !game.has('allianceMap'))
+/** Ausgeschaltete Ebenen bleiben auch beim nächsten Besuch aus. */
+const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'memberBuildings', 'memberVehicles'] as const
+const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
+const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidden.includes(key)])) as Record<(typeof LAYER_KEYS)[number], boolean>)
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
@@ -37,9 +46,12 @@ const layers = {
   /** Einsätze anderer Mitglieder und Großlagen. */
   alliance: missionCluster(),
   vehicles: L.layerGroup(),
+  memberBuildings: L.layerGroup(),
+  memberVehicles: L.layerGroup(),
 }
 type SiteMarker = L.Marker & { site?: boolean }
 const buildingMarkers = new Map<number, SiteMarker>()
+const memberMarkers = new Map<number, L.Marker & { look?: string }>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
 type VehicleMarker = L.Marker & { heading?: number }
@@ -92,7 +104,7 @@ onMounted(async () => {
   }).addTo(map)
   map.attributionControl.setPrefix('Leaflet')
   L.control.scale({ imperial: false }).addTo(map)
-  Object.values(layers).forEach((layer) => layer.addTo(map))
+  showLayers()
   map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
     if (game.placing) {
@@ -111,6 +123,7 @@ onMounted(async () => {
   observer.observe(container.value!)
 
   syncBuildings()
+  syncMemberBuildings()
   syncMissions()
   syncVehicles()
   responderLayer.addTo(layers.vehicles)
@@ -184,6 +197,36 @@ function syncBuildings() {
   }
 }
 
+/** Die Gebäude der anderen Mitglieder sind kleiner und lassen sich nur ansehen. */
+function syncMemberBuildings() {
+  removeMissing(memberMarkers, game.memberBuildings, layers.memberBuildings)
+  for (const building of game.memberBuildings.values()) {
+    const owner = game.memberName(building.userId)
+    const look = [building.name, owner, building.lat, building.lon].join('|')
+    const old = memberMarkers.get(building.id)
+    if (old?.look === look) continue
+    if (old) layers.memberBuildings.removeLayer(old)
+    const type = game.buildingType.get(building.typeId)
+    const org = type?.org ?? 'fire'
+    const marker: L.Marker & { look?: string } = L.marker([building.lat, building.lon], {
+      icon: icon(`<div class="marker-pin marker-building marker-member org-${org}">${buildingIcon(type?.icon, org)}</div>`, '', 22),
+      title: `${building.name} (${owner})`,
+      zIndexOffset: -200,
+    })
+      .bindTooltip(label(`${building.name}, ${owner}`), { direction: 'top', offset: [0, -10] })
+      .bindPopup(() => {
+        const box = document.createElement('div')
+        const title = document.createElement('strong')
+        title.textContent = building.name
+        box.append(title, label(`${type?.name ?? 'Gebäude'} von ${owner}`))
+        return box
+      }, { closeButton: false, className: 'vehicle-menu', offset: [0, -6] })
+    marker.look = look
+    memberMarkers.set(building.id, marker)
+    layers.memberBuildings.addLayer(marker)
+  }
+}
+
 /** Die Einsätze vom Anfang stehen einfach da, nur spätere setzen sichtbar auf. */
 let started = false
 
@@ -227,8 +270,13 @@ function syncMissions() {
 const isMoving = (v: Vehicle) => [1, 3, 7, 8].includes(v.status) && !!v.route
 
 function syncVehicles() {
-  const outside = new Map([...game.vehicles, ...game.comradeVehicles].filter(([, v]) => isMoving(v)))
-  removeMissing(vehicleMarkers, outside, layers.vehicles)
+  const outside = new Map([...game.vehicles, ...(onlyShared.value ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
+  for (const [id, marker] of vehicleMarkers) {
+    if (outside.has(id)) continue
+    layers.vehicles.removeLayer(marker)
+    layers.memberVehicles.removeLayer(marker)
+    vehicleMarkers.delete(id)
+  }
   if (followed.value !== undefined && !outside.has(followed.value)) followed.value = undefined
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
@@ -238,7 +286,7 @@ function syncVehicles() {
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
-      .bindTooltip(label(vehicle.callsign), { direction: 'top', offset: [0, -12] })
+      .bindTooltip(label(game.vehicles.has(vehicle.id) ? vehicle.callsign : `${vehicle.callsign}, ${game.memberName(vehicle.userId)}`), { direction: 'top', offset: [0, -12] })
       .bindPopup(() => vehicleMenu(vehicle.id), { closeButton: false, className: 'vehicle-menu', offset: [0, -8] })
       // Ins Bild rücken nur beim Öffnen, sonst zöge das fahrende Fahrzeug die Karte mit.
       .on('popupopen', (e) => (e.popup.options.autoPan = false))
@@ -249,10 +297,12 @@ function syncVehicles() {
         marker.closeTooltip()
       })
     vehicleMarkers.set(vehicle.id, marker)
-    layers.vehicles.addLayer(marker)
+    layers[vehicleLayer(vehicle.id)].addLayer(marker)
   }
   drawRoute()
 }
+
+const vehicleLayer = (id: number) => (game.vehicles.has(id) ? 'vehicles' : 'memberVehicles')
 
 /** Auswahl nach dem Klick auf ein Fahrzeug. */
 function vehicleMenu(id: number): HTMLElement {
@@ -309,11 +359,11 @@ function drawRoute() {
 function animate(time: number) {
   const slow = time - lastSlow > 200
   let horn: { kind: Horn; volume: number } | undefined
-  if (visible.vehicles) {
+  if (visible.vehicles || visible.memberVehicles) {
     const now = game.serverNow()
     for (const [id, marker] of vehicleMarkers) {
       const vehicle = game.findVehicle(id)
-      if (!vehicle) continue
+      if (!vehicle || !visible[vehicleLayer(id)]) continue
       const drive = moveMarker(marker, vehicle, now, time - lastFrame)
       if (id === followed.value) {
         keepCentered(marker)
@@ -356,7 +406,7 @@ function show(marker: L.Marker, visible: boolean) {
   if (element) element.style.display = visible ? '' : 'none'
 }
 
-/** Einsatzkräfte einer Freiwilligen Feuerwehr auf dem Weg zur Wache. */
+/** Ehrenamtliche Einsatzkräfte auf dem Weg zur Wache. */
 function syncResponders() {
   responders.clear()
   responderLayer.clearLayers()
@@ -393,7 +443,7 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
     return undefined
   }
   const elapsed = now - new Date(vehicle.departAt).getTime()
-  // Solange die Freiwilligen noch zur Wache fahren, ist das Fahrzeug nicht ausgerückt.
+  // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt.
   show(marker, elapsed >= 0)
   const drive = driveAt(vehicle.route, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
@@ -463,7 +513,8 @@ watch(ready, () => {
 const touch = window.matchMedia('(hover: none)').matches
 /** Am Handy angetippte Stelle, die noch bestätigt werden muss. */
 const spot = ref<{ lat: number; lon: number }>()
-const radiusOf = (type?: BuildingType) => (!type?.baseSlots ? 0 : type.capacity.terrain ? game.limits.terrainRadius : game.limits.missionRadius)
+/** @param building ein Gebäude, das erst durch Erweiterungen Stellplätze hat, etwa ein Krankenhaus mit Rettungswache, zählt mit */
+const radiusOf = (type?: BuildingType, building?: Building) => (!type || !type.baseSlots && !(building?.slots && !building.allianceId) ? 0 : type.capacity.terrain ? game.limits.terrainRadius : game.limits.missionRadius)
 /** Einsatzradius des Gebäudes, das gerade platziert wird. 0 bei Gebäuden ohne eigene Einsätze. */
 const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : 0))
 const reachLayer = L.layerGroup()
@@ -484,8 +535,8 @@ watch([() => game.placing, placeRadius], () => {
   if (placing?.kind !== 'building' || !placeRadius.value) return void reachLayer.remove()
   for (const building of game.buildings.values()) {
     const type = game.buildingType.get(building.typeId)
-    if (type?.org !== placing.type.org || !radiusOf(type)) continue
-    L.circle([building.lat, building.lon], { radius: radiusOf(type), color: '#fff', weight: 1, dashArray: '5 6', fillColor: '#fff', fillOpacity: 0.07, interactive: false }).addTo(reachLayer)
+    if (type?.org !== placing.type.org || !radiusOf(type, building)) continue
+    L.circle([building.lat, building.lon], { radius: radiusOf(type, building), color: '#fff', weight: 1, dashArray: '5 6', fillColor: '#fff', fillOpacity: 0.07, interactive: false }).addTo(reachLayer)
   }
   reachLayer.addTo(map)
 })
@@ -501,20 +552,30 @@ watch(() => [...game.buildings.values()], () => {
   syncBuildings()
   syncResponders()
 })
+watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
 watch(() => [...game.missions.values()], syncMissions)
-watch(() => [...game.vehicles.values(), ...game.comradeVehicles.values()], syncVehicles)
+watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
 watch(() => game.focus, (f) => {
   if (!f) return
   followed.value = undefined
   map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom()))
 })
-watch(visible, () => {
-  if (!visible.vehicles) followed.value = undefined
-  for (const key of ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles'] as const) {
+function showLayers() {
+  for (const key of LAYER_KEYS) {
     if (visible[key]) layers[key].addTo(map)
     else layers[key].remove()
   }
+}
+watch([memberMode, () => game.world.features.allianceMap], () => {
+  localStorage.setItem('memberVehicles', memberMode.value)
+  visible.memberVehicles = memberMode.value !== 'off'
+  syncVehicles()
+})
+watch(visible, () => {
+  if (followed.value !== undefined && !visible[vehicleLayer(followed.value)]) followed.value = undefined
+  localStorage.setItem('hiddenLayers', LAYER_KEYS.filter((key) => !visible[key]).join())
+  showLayers()
 })
 </script>
 
@@ -530,6 +591,14 @@ watch(visible, () => {
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
+        <label v-if="game.alliance && game.has('allianceMap')"><input v-model="visible.memberBuildings" type="checkbox" /> Gebäude der Mitglieder</label>
+        <label v-if="game.alliance" class="members">Fahrzeuge der Mitglieder
+          <select :value="onlyShared && memberMode === 'always' ? 'shared' : memberMode" class="input" @change="memberMode = ($event.target as HTMLSelectElement).value as MemberMode">
+            <option v-if="game.has('allianceMap')" value="always">Immer anzeigen</option>
+            <option value="shared">Nur in freigegebenen Einsätzen</option>
+            <option value="off">Nicht anzeigen</option>
+          </select>
+        </label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
       </div></Transition>
     </div>
@@ -557,7 +626,8 @@ watch(visible, () => {
 .control { position: absolute; z-index: 1000; }
 .fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .layers { right: 10px; top: 10px; text-align: right; }
-.menu { margin-top: 4px; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.menu { width: max-content; margin: 4px 0 0 auto; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.members { display: grid; gap: 4px; }
 .menu-enter-active, .menu-leave-active { transition: opacity var(--quick), translate var(--quick) var(--ease); }
 .menu-enter-from, .menu-leave-to { opacity: 0; translate: 0 -6px; }
 .hint-enter-active, .hint-leave-active { transition: opacity var(--calm), translate var(--calm) var(--ease); }

@@ -144,6 +144,10 @@
               "type": "string",
               "pattern": "^[a-z0-9-]+$"
             },
+            "staff": {
+              "type": "integer",
+              "minimum": 0
+            },
             "specialization": {
               "type": "string",
               "pattern": "^[a-z0-9-]+$"

@@ -73,12 +73,12 @@ function toggleFilter(key: Filter) {
           <OrgIcon :org="orgOf(building)" :size="14" />
           {{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
-            <template v-if="building.volunteer">FF · </template>
+            <template v-if="building.volunteer">{{ orgOf(building) === 'fire' ? 'FF' : 'Ehrenamt' }} · </template>
             <template v-if="building.constructions.length"><span class="work">{{ isUnfinished(building) ? 'im Bau' : 'Ausbau' }}, noch {{ formatDuration(remaining(building.constructions[0]!, game.now)) }}</span> </template>
             <template v-if="building.slots">{{ Math.min(game.usedSlots(building), vehicles.length) }}/{{ building.slots }}</template>
             <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>
             <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
-            <template v-if="building.beds"> Betten {{ building.occupied }}/{{ building.beds }}</template>
+            <template v-if="building.beds"><template v-if="building.slots"> · </template>Betten {{ building.occupied }}/{{ building.beds }}</template>
             <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>
           </span>
         </button>

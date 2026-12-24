@@ -163,7 +163,7 @@ class StationTest extends StaffFixtures {
         Instant ready = Instant.parse(view.at("/muster/readyAt").asText());
         assertThat(Duration.between(ready, departAt(vehicle)).abs()).isLessThan(Duration.ofMillis(5));
         JsonNode responders = view.at("/muster/responders");
-        assertThat(responders).hasSize(8).allSatisfy(r -> {
+        assertThat(responders).hasSize(9).allSatisfy(r -> {
             Instant depart = Instant.parse(r.get("departAt").asText());
             Instant arrive = Instant.parse(r.get("arriveAt").asText());
             assertThat(depart).isAfter(Instant.parse(view.at("/muster/alarmedAt").asText())).isBefore(arrive);
@@ -171,12 +171,73 @@ class StationTest extends StaffFixtures {
             assertThat(r.at("/route/points").size()).isGreaterThan(1);
         });
 
-        // Wer später dazukommt, wartet nur den Rest der Anfahrt ab.
+        // Für den nächsten Alarm fahren weitere Leute an, mit eigener Ausrückzeit.
         db.sql("UPDATE buildings SET bonus_slots = 3 WHERE id = :id").param("id", station).update();
         personnel.grant(station, 6, List.of());
         long second = bought(player, station, "tsf");
+        Instant later = Instant.now();
         player.alarm(mission(player, 30, 100), second);
-        assertThat(Duration.between(ready, departAt(second)).abs()).isLessThan(Duration.ofMillis(5));
+        assertThat(Duration.between(later, departAt(second)).toSeconds()).isBetween(59L, 62L);
+        JsonNode after = building(player, station);
+        assertThat(after.at("/muster/responders")).hasSize(9 + crew(second));
+        assertThat(Duration.between(Instant.parse(after.at("/muster/readyAt").asText()), departAt(second)).abs())
+                .isLessThan(Duration.ofMillis(5));
+    }
+
+    /** Auf der Wache sind sie schon, der Weg zum Fahrzeug braucht trotzdem einen Moment. */
+    @Test
+    void professionalsNeedAMomentToo() {
+        settings.set("turnout.fireMinSeconds", 20);
+        settings.set("turnout.fireMaxSeconds", 40);
+        settings.set("turnout.emsMinSeconds", 5);
+        settings.set("turnout.emsMaxSeconds", 5);
+        Client player = player();
+        db.sql("UPDATE users SET credits = 500000 WHERE id = :id").param("id", player.id).update();
+        long station = build(player, "feuerwache", "lf-20", false).body().get("id").asLong();
+        long ambulance = only(build(player, "rettungswache", "rtw", false).body().get("id").asLong());
+        travelMillis = 60_000;
+        Instant before = Instant.now();
+        player.alarm(mission(player, 30, 100), only(station), ambulance);
+        assertThat(Duration.between(before, departAt(only(station))).toMillis()).isBetween(19_900L, 43_000L);
+        assertThat(Duration.between(before, departAt(ambulance)).toMillis()).isBetween(4_900L, 8_000L);
+        assertThat(building(player, station).has("muster")).isFalse();
+
+        // Verlegen und gleich alarmieren spart die Ausrückzeit nicht.
+        long other = build(player, "feuerwache", "lf-20", false).body().get("id").asLong();
+        long moved = only(other);
+        db.sql("UPDATE buildings SET bonus_slots = 3 WHERE id = :id").param("id", station).update();
+        Instant start = Instant.now();
+        Response relocated = player.send("PUT", "/api/v1/vehicles/" + moved + "/station", Map.of("buildingId", station), true);
+        assertThat(relocated.status()).as("%s", relocated.body()).isEqualTo(200);
+        player.alarm(mission(player, 30, 100), moved);
+        assertThat(Duration.between(start, departAt(moved)).toMillis()).isBetween(19_900L, 43_000L);
+    }
+
+    @Test
+    void theThwIsVolunteerOrProfessional() {
+        settings.set("volunteer.turnoutMinSeconds", 60);
+        settings.set("volunteer.turnoutMaxSeconds", 60);
+        Client player = player();
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Weg", 5));
+        Map<String, Object> body = new HashMap<>(Map.of("type", "thw-ortsverband", "name", "OV", "lat", BERLIN.lat(),
+                "lon", BERLIN.lon(), "volunteer", true, "area", "bergung", "vehicle", "gkw"));
+        Response built = client(player, body);
+        assertThat(built.status()).as("%s", built.body()).isEqualTo(200);
+        assertThat(built.body().get("volunteer").asBoolean()).isTrue();
+        long station = built.body().get("id").asLong();
+        onDuty(station, false);
+        player.alarm(mission(player, 30, 100), only(station));
+        assertThat(departAt(only(station))).isAfter(Instant.now().plusSeconds(50));
+        assertThat(building(player, station).at("/muster/responders")).isNotEmpty();
+        // Atemschutz gibt es nur bei der Feuerwehr, die Rückmeldung nennt ihn hier nicht.
+        assertThat(player.get("/api/v1/state").body().get("radio").toString()).doesNotContain("Atemschutz");
+
+        body.put("volunteer", false);
+        assertThat(client(player(), body).body().get("volunteer").asBoolean()).isFalse();
+    }
+
+    private Response client(Client client, Map<String, Object> body) {
+        return client.post("/api/v1/buildings", body);
     }
 
     @Test

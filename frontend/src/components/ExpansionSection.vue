@@ -20,7 +20,7 @@ const inProgress = (extension: BuildingExtension) => props.building.construction
 const names = (keys: string[], limit = 4) => nameList(keys, [...game.vehicleTypes, ...game.equipmentTypes], limit)
 const benefit = (e: BuildingExtension) => [
   e.slots && `+${e.slots} ${e.slots === 1 ? 'Stellplatz' : 'Stellplätze'}`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
-  e.personnel && `+${e.personnel} Personal`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
+  e.personnel && `+${e.personnel} Personalplätze${e.staff ? `, ${e.staff} davon gleich besetzt` : ''}`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
   e.storage && `+${e.storage} Lagerplätze`,
   e.bays.length && `Eigene Plätze: ${e.bays.map((b) => `${b.count}× ${names(b.types)}`).join(', ')}`,
   e.unlocks.length && `Schaltet frei: ${names(e.unlocks, 40)}`,

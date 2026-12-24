@@ -49,7 +49,7 @@ export const START_OPTIONS: StartOption[] = [
   {
     org: 'thw', station: 'thw-ortsverband', title: 'THW',
     text: 'Abstützen, räumen, pumpen und Strom liefern. Viel Technik für besondere Lagen.',
-    points: ['Du wählst einen Fachbereich zum Start', 'Dazu ein passendes Fahrzeug', 'Große Mannschaft von Anfang an'],
+    points: ['Du wählst einen Fachbereich zum Start', 'Dazu ein passendes Fahrzeug', 'Ehrenamtlich oder hauptamtlich besetzt'],
     scene: 'Dein Trupp ist da und arbeitet. Im Einsatzfenster siehst du, wie weit ihr seid und ob etwas fehlt.',
   },
   {

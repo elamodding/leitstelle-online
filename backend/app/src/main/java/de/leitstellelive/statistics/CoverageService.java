@@ -54,7 +54,7 @@ class CoverageService {
         double speed = journeys.roadSpeed(true);
         List<Source> sources = fastest.entrySet().stream().filter(e -> own.containsKey(e.getKey()))
                 .map(e -> new Source(own.get(e.getKey()).position().lat(), own.get(e.getKey()).position().lon(),
-                        speed * e.getValue(), own.get(e.getKey()).volunteer() ? turnout.meanSeconds() : 0))
+                        speed * e.getValue(), turnout.meanSeconds(own.get(e.getKey()))))
                 .sorted(Comparator.comparingDouble(Source::lat).thenComparingDouble(Source::lon)).toList();
         return routing.coverage(userId, sources, 60 * minutes);
     }

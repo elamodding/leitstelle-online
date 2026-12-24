@@ -1,0 +1,287 @@
+# Änderungen für Betreiber und Team
+
+Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
+
+## 0.20.0
+
+### Für Betreiber
+
+- Ausrückzeiten der hauptamtlichen Kräfte je Organisation unter „System“ einstellbar (`turnout.*`)
+- Schalter „Gebäude und Fahrzeuge der Mitglieder auf der Karte“ (`feature.allianceMap`)
+- Die Wahl zwischen ehrenamtlich und hauptamtlich lässt sich für jeden Gebäudetyp einschalten
+- Erweiterungen können Personal mitbringen („Personen, die damit anfangen“)
+- Die Änderungsliste und die Discord-Meldung zu einer neuen Version enthalten nur noch Punkte für Spieler. Alles für Betreiber und
+  Team steht in dieser Datei
+- Schnittstelle: `GET /api/v1/alliance/map`, neue Meldungen `alliance.building` und `alliance.buildingRemoved`
+
+## 0.19.0
+
+### Für Betreiber
+
+- „Leeren und neu aufbauen“ löscht nach einer Sicherheitsabfrage alle Kanäle und Rollen und legt den Server dann neu an. Fehlt dem Bot
+  ein Recht dafür, löscht er nichts und nennt den Grund. „Nur ergänzen“ löscht wie bisher nichts
+- Emojis in den Namen von Bereichen, Kanälen, Rollen und Knöpfen, eigene Farben für die Rollen
+- Alle Nachrichten des Bots sind Embeds mit Überschrift, Farbe und Logo: Willkommen, Regeln, Rollen, Tickets, Protokoll, Neuigkeiten
+  und Antworten. Die Farbe ist einstellbar
+- Wer die bisherigen Vorgaben gespeichert hatte, bekommt die neuen. Eigene Texte bleiben
+- Wem der Discord-Server gehört, der bekommt nach dem Neuaufbau gleich die Rolle „Leitung“
+
+## 0.18.0
+
+### Für Betreiber
+
+- Dienstzeiten lassen sich auch im Admin-Bereich beim Fahrzeug eines Spielers ändern
+- Schnittstelle: `PUT /api/v1/vehicles/{id}/duty`, Fahrzeuge kennen `duty` und `offDuty`
+
+## 0.17.0
+
+### Für Betreiber
+
+- Neuer Reiter „Discord“ unter „Server und KI“: Token eintragen, Bot einladen, „Jetzt einrichten“. Der Bot legt Rollen, Kanäle,
+  Regeln und Begrüßung an. Ein weiterer Lauf ergänzt nur, was fehlt
+- Tickets: Knopf je Thema, Formular, eigener Kanal für Mitglied und Team, übernehmen, weitere Mitglieder dazuholen,
+  schließen mit gespeichertem Verlauf
+- Rollen zur Selbstwahl, `/status` mit Spielern online, laufenden Einsätzen und Version
+- Neuigkeiten aus dem Spiel und neue Versionen erscheinen von selbst in Discord
+- Themen, Rollen, Kanäle und alle Texte sind im Admin-Bereich einstellbar
+- Der Server muss dafür `discord.com` und `gateway.discord.gg` erreichen. Ohne Token bleibt der Bot aus
+
+## 0.16.0
+
+### Für Betreiber
+
+- Fachbereiche zum Start lassen sich unter „Inhalte“, „Gebäude“ bearbeiten, erste Fahrzeuge über den Haken „Als erstes
+  Fahrzeug beim Bau wählbar“. Mit „Ab eigenen Gebäuden“ größer als 0 steht eine Organisation nicht zur Wahl
+- Selbst geänderte Mindestzahlen für den THW-Ortsverband bleiben beim Update bestehen
+- Schnittstelle: `POST /api/v1/buildings` kennt `area`, der Katalog `capacity.startAreas`
+
+## 0.15.1
+
+### Für Betreiber
+
+- Premiumwährung und „Premium bis“ sind aus Spielerakte, Inhalten und Einstellungen verschwunden
+- Vorhandene Guthaben sind nicht mehr sichtbar und nicht mehr nutzbar, bleiben aber unverändert in der Datenbank
+- Neue Einstellung „Längste Bauzeit in Stunden“ unter „Wirtschaft“, „Bauen“. Sie gilt auch für selbst angepasste Gebäude
+- Alarmvorlagen mit einem Boots-Gespann suchen jetzt nach der Funktion des Bootes
+- Die alten Gespanne bleiben als abgeschaltete Fahrzeugtypen unter „Inhalte“ stehen
+- Schnittstelle: `currency` beim Buchen und alle Felder mit `premium` entfallen
+
+## 0.15.0
+
+### Für Betreiber
+
+- Neuer Bereich „Ausrüstung“ unter „Inhalte“, dort lässt sich jede Eigenschaft ändern
+- Erweiterungen können Fahrzeuge freischalten, eigene Plätze und Lagerplätze bringen und eine Wache spezialisieren,
+  Einsatzvorlagen können eine Erweiterung verlangen
+- In der Spielerakte lässt sich Ausrüstung hinzufügen, verladen und entfernen
+- Die Reihenfolge im Kaufmenü steht je Fahrzeug unter „Fähigkeiten“ (`order`)
+- Selbst geänderte Fahrzeuge behalten beim Update ihre Kategorie und Funktionen. Ein neuer Import der Straßendaten ist nicht nötig
+
+## 0.14.0
+
+### Für Betreiber
+
+- Neue Einstellungen unter „System“: Anteil der Leute, die mindestens kommen, nötige AGT und Dauer der Pause. Der
+  bisherige Anteil einsatzbereiter AGT entfällt
+- Zwei neue Funksprüche unter „Texte“
+- Fahrzeuge haben eine Kategorie für die Kaufübersicht, sie steht im Admin-Bereich beim Fahrzeug unter „Fähigkeiten“
+- Der Einsatzradius sinkt beim Update auf 3000 m, wenn er noch auf 6000 m steht. Ändern lässt er sich unter „System“
+- Beim Update lösen sich die festen Besatzungen der Freiwilligen Feuerwehren von selbst auf. Ein neuer Import der
+  Straßendaten ist nicht nötig
+
+## 0.13.0
+
+### Für Betreiber
+
+- Neue Einstellung unter „Wirtschaft“, wie viel schneller mehr Pumpenleistung höchstens abpumpt
+- Neue Einstellungen: Folgeeinsätze je Fahrzeug, Anteil der AGT bei Freiwilligen. Der Funkspruch zur Besatzung steht
+  unter „Texte“
+- Beim Update bekommen alle vorhandenen Feuerwehrleute den AGT-Lehrgang, unterbesetzte Fahrzeuge werden einsatzbereit
+- Fahrzeugtypen: Horn wählbar, Wassertank und Pumpenleistung sind klar beschriftet
+- Beim Update bekommen vorhandene Löschfahrzeuge eine Pumpenleistung und fünf Einsätze eine Anforderung daran. Von dir
+  bearbeitete Einsätze bleiben unverändert
+- Ein neuer Import der Straßendaten ist nicht nötig
+
+## 0.12.0
+
+### Für Betreiber
+
+- Neue Seite „Server und KI“, nur für den Owner:
+  - KI einrichten, prüfen, ausprobieren und abschalten, auch mit anderem Anbieter. Das gilt sofort, ohne Neustart
+  - Zustand der Dienste, Festplatte und Arbeitsspeicher ansehen, Spiel neu starten
+  - Updates suchen, Änderungen lesen und installieren
+  - Domain, E-Mail-Adresse und Port ändern, Zertifikat holen, Server reparieren
+  - Arbeitsspeicher von Spiel und Routing ändern, Gebiet der Straßendaten wechseln
+  - Protokolle live ansehen und speichern, auch die Ausgabe laufender Aufträge
+- „Team und Rechte“: neue Teamkonten anlegen, das Passwort erzeugt der Server
+- Der KI-Schlüssel liegt jetzt in der Datenbank statt in der `.env`. Ein dort schon eingetragener gilt weiter, bis du die KI
+  neu einrichtest oder abschaltest. Backups der Datenbank enthalten ihn
+- Hast du das Krankenhaus im Editor bearbeitet, bleiben seine Werte. Es bekommt nur die neuen Abteilungen und das
+  Großkrankenhaus dazu. Bearbeitete Einsätze bleiben ganz unverändert. Aufschlag, Preis in Premiumwährung und die Grenze je
+  Gebäudezahl sind unter „Inhalte“ einstellbar
+- Neuer Befehl `leitstelle-live memory`. `leitstelle-live restart` wartet, bis das Spiel wieder antwortet
+- Nur noch auf dem Server gehen: Deinstallation, Update aus einer Datei und die Hilfe bei ausgesperrtem Owner
+
+- Neuer Befehl `leitstelle-live unlock` hebt die Sperre nach zu vielen Anmeldeversuchen auf
+
+## 0.11.0
+
+### Für Betreiber
+
+- **Die KI für die Öffentlichkeitsarbeit läuft jetzt über Groq**, dort gibt es einen kostenlosen Tarif. Ein Schlüssel von
+  Anthropic wird nicht mehr benutzt: Richte die KI mit `leitstelle-live ai` neu ein, bis dahin gelten feste Regeln
+- Hard-Reset: ausgewählte Teile des Spielstands oder wirklich alles löschen, im Admin-Bereich unter „System“ oder mit
+  `leitstelle-live reset`. Vorher entsteht ein Backup
+- Wachen, deren Stufe im Admin-Bereich erhöht wurde, behalten ihre Stellplätze, aber nicht die zusätzlichen Zellen.
+  Im Admin-Bereich bearbeitete Gebäudetypen bekommen Bauzeit und Stufen erst, wenn du sie dort einträgst
+- Bauzeiten, Preis fürs Überspringen und Abriss sind unter „Wirtschaft“ einstellbar, Stufen und Anforderungen unter „Inhalte“
+
+## 0.10.0
+
+### Für Betreiber
+
+- `leitstelle-live ai` richtet auf Wunsch eine KI für die Bewertung der Öffentlichkeitsarbeit ein, siehe
+  [INSTALL.md](INSTALL.md#ki-für-die-öffentlichkeitsarbeit). Ohne sie gelten feste Regeln
+- Gehalt, Werbung und Ausrückzeiten sind im Admin-Bereich einstellbar. `economy.hireCost` entfällt
+
+## 0.9.2
+
+### Für Betreiber
+
+- Download und Berechnung der Routing-Daten zeigen laufend den Gesamtfortschritt, den aktuellen Abschnitt und die
+  Dauer. Meldet sich der Import länger als 90 Sekunden nicht, steht das dabei
+- Das ausführliche Protokoll des Imports steht in `/var/log/leitstelle-live/import.log`
+
+## 0.9.1
+
+### Für Betreiber
+
+- Neue Installer-Option `--port`: Sind 80 und 443 schon belegt, zum Beispiel durch einen Proxy in Docker, läuft das
+  Spiel auf einem eigenen Port dahinter. Der vorhandene Proxy übernimmt TLS (siehe INSTALL.md)
+- Der Installer erkennt belegte interne Ports (8080, 8990, 5432, 6379) vor der Installation und nennt bei belegtem
+  Port 80 oder 443 den Ausweg
+- INSTALL.md nennt für das Update auf 0.9.0 oder neuer den richtigen Speicherbedarf: rund 10 GB
+
+## 0.9.0
+
+### Für das Team
+
+- Im Formular für Gebäudetypen: Mindestzahl eigener Gebäude und nötiges Gelände. Für Fahrzeugtypen: Luftfahrzeug mit
+  Fluggeschwindigkeit und eigenes Muster für den Funkrufnamen. Für Einsätze: Ufer, Berg und Küste als Ort
+- Funkrufnamen-Muster für die neuen Organisationen, die SEG und die Hubschrauber
+
+### Für Betreiber
+
+- Die Datenbankmigration V10 läuft automatisch
+- Das erste Update auf 0.9.0 lädt die OSM-Daten noch einmal (rund 4,5 GB) und liest Ufer, Berge und Küste aus. Das
+  Spiel läuft dabei weiter, der Routing-Graph bleibt unverändert. Schlägt der Schritt fehl, bleibt das Update gültig;
+  nur Wasser-, Berg- und Seenotrettung lassen sich bis zum nächsten Versuch nicht bauen
+
+## 0.8.0
+
+### Für das Team
+
+- Meldebilder an 72 mitgelieferten Einsatzvorlagen, bearbeitbar unter „Inhalte“; Sätze des Anrufers unter „Texte“
+- Einsätze aus dem Leitstand auf Wunsch als Notruf
+- Neue Einstellungen für Anteil und Zuschlag der Notrufe, Hilfsfrist und Nachtzeit, dazu ein Schalter für die
+  Notrufabfrage
+
+### Für Betreiber
+
+- Die Datenbankmigration V9 läuft automatisch. Meldebilder werden beim Start ergänzt, auch bei bearbeiteten Vorlagen
+- Backend und Routing-Dienst müssen dieselbe Version haben, der Installer aktualisiert beide
+
+## 0.7.0
+
+### Für das Team
+
+- Neue Seiten: Texte und Symbole, Wirtschaft, Events, Moderation, Kommunikation, Tickets, Sicherheit, System
+- Gemeldete Nachrichten und Profile bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren
+- Preise, Vergütung und Spieleinstellungen ohne Neustart ändern, Funktionen abschalten, Kartengrenzen setzen
+- Eigene Symbole für Gebäude und Fahrzeuge, pflegbare Textbausteine und Funkrufnamen
+- Auffälligkeiten (schnelle oder gleichförmige Alarmierung, Dauerbetrieb, Mehrfachkonten, Spendenflüsse) und
+  IP-Sperren
+- Wartung planen, hängende Aufgaben neu starten, Backups anstoßen und wiederherstellen
+- Neue Rechte je Rolle: Moderatoren bearbeiten Meldungen, Support bearbeitet Tickets; die Seite „System“ hat
+  zunächst nur der Owner
+
+### Für Betreiber
+
+- Die Datenbankmigration V8 läuft automatisch
+- Neuer Dienst `leitstelle-live-task` für Backup, Wiederherstellung und Neuimport aus dem Admin-Bereich; das
+  Spiel selbst bekommt keine Systemrechte. Details in [INSTALL.md](INSTALL.md#aufträge-aus-dem-admin-bereich)
+- Die Schnittstelle ändert sich: `limits` und `majorTemplates` im Snapshot liegen jetzt unter
+  `world`
+- Die Grenzen der Bundesländer werden mitgeliefert, die Einsatzvorlagen und Funkrufnamen beim Start ergänzt
+
+## 0.6.0
+
+### Für das Team
+
+- Verwaltung unter `/admin` mit Rollenrechten und zweitem Faktor (Authenticator-App)
+- Dashboard mit Kennzahlen, Verläufen und Systemzustand
+- Live-Leitstand: Lage aller Spieler, Einsätze sofort oder geplant für Spieler, Verbund (Großlage), Region oder
+  alle, laufende Einsätze und Fahrzeuge steuern
+- Spielerverwaltung mit Leseansicht, Verbundsverwaltung, Massenaktionen
+- Inhalts-Editor für Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen mit Prüfung, Testlauf, Versionen
+  und Import/Export
+- Audit-Log
+- Handbuch: [docs/ADMIN-HANDBUCH.md](docs/ADMIN-HANDBUCH.md)
+
+### Für Betreiber
+
+- Die Datenbankmigration V7 läuft automatisch
+- Jedes Teammitglied richtet beim ersten Öffnen von `/admin` den zweiten Faktor ein
+- Neuer Befehl `leitstelle-live reset-2fa`
+- Das Geheimnis der Authenticator-Apps steht in der Datenbank: Sicherungen vertraulich behandeln
+- Anmeldung beginnt immer eine neue Sitzung
+
+## 0.5.0
+
+### Für Betreiber
+
+- Die Datenbankmigration V6 läuft automatisch
+- Der Zentralgewahrsam, die Großlagen und die Einstellungen `alliance.*` werden beim Start ergänzt.
+  Krankenhäuser und Schulen erhalten die neue Angabe, dass auch Verbünde sie bauen dürfen
+- Chatnachrichten werden nach 30 Tagen gelöscht, gemeldete nicht
+
+## 0.4.0
+
+### Für Betreiber
+
+- Die Datenbankmigration V5 läuft automatisch
+- Vorhandene Wachen erhalten beim ersten Start Grundpersonal und ihre Fahrzeuge volle Besatzungen samt
+  Pflichtausbildungen. Niemand muss etwas tun
+- Lehrgänge, Gebäude, Fahrzeuge, Vorlagen und die Einstellungen `economy.hireCost` und
+  `trainings.durationFactor` werden beim Start ergänzt. Neue Felder vorhandener Gebäude- und Fahrzeugtypen
+  werden nachgefüllt, geänderte Werte bleiben
+
+## 0.3.0
+
+### Für Betreiber
+
+- Die Datenbankmigration V4 läuft automatisch
+- Neue Gebäude, Fahrzeuge, Vorlagen und Spieleinstellungen werden beim Start ergänzt; vorhandene Vorlagen
+  erhalten die Angaben zu Patienten nachgetragen
+- Offene Sprechwünsche werden nicht wie andere Funkmeldungen nach einem Tag gelöscht
+
+## 0.2.0
+
+### Für Betreiber
+
+- Die Datenbankmigration V3 läuft automatisch
+- Eskalationen und Nachforderungen der mitgelieferten Vorlagen werden auch bei bereits vorhandenen Vorlagen
+  nachgetragen; einmal gesetzte Werte überschreibt ein Update nicht
+- Offene Live-Verbindungen enden bei Sperre, Passwort- oder Rollenwechsel binnen rund 10 Sekunden
+- Der Release-Workflow ergänzt ein vorhandenes Release, statt abzubrechen
+
+## 0.1.0
+
+### Für Betreiber
+
+- Installation auf Debian 12 aus einer Datei, interaktiv oder mit `--non-interactive`
+- Update mit automatischem Backup und Rollback, auch nach einem Abbruch
+- Verwaltungsbefehl `leitstelle-live` (Status, Logs, Backup, Restore, Teamkonten, Passwort neu setzen, Wartungsmodus, Update)
+- Tägliches Backup mit 14 Tagen Aufbewahrung
+- TLS per Let's Encrypt, Firewall, Kachel-Cache
+- Eigener Routing-Dienst, Ortssuche und Einsatzadressen aus dem OSM-Import

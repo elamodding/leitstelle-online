@@ -5,7 +5,7 @@ import { formatDuration } from '@/lib/format'
 import type { Building } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 
-/** Zeigt, ob in einer Freiwilligen Feuerwehr gerade Dienst ist oder Leute anfahren. */
+/** Zeigt, ob auf einer ehrenamtlichen Wache gerade Dienst ist oder Leute anfahren. */
 const props = defineProps<{ building: Building }>()
 const game = useGame()
 const muster = computed(() => musterOf(props.building, game.now))

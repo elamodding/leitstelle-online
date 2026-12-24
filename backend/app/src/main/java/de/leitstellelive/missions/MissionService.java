@@ -48,6 +48,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -259,8 +260,9 @@ public class MissionService {
             Set<Long> left = new TreeSet<>();
             Instant alarmedAt = Sql.now();
             // Unter der Sperre der Wache, sonst stiege jemand in zwei Fahrzeuge zugleich.
-            Set<Long> volunteers = new TreeSet<>(crews.volunteers(trips.stream().map(t -> t.vehicle.buildingId()).toList()));
-            volunteers.forEach(buildings::lock);
+            Set<Long> stations = trips.stream().map(t -> t.vehicle.buildingId()).collect(Collectors.toCollection(TreeSet::new));
+            stations.forEach(buildings::lock);
+            Set<Long> volunteers = new TreeSet<>(crews.volunteers(stations));
             Map<Long, List<Long>> draws = new TreeMap<>();
             Set<Long> leaving = new HashSet<>();
             Map<Long, Turnout.Delay> delays = turnout.roll(trips.stream().map(Trip::vehicle).toList(), alarmedAt);
@@ -300,13 +302,17 @@ public class MissionService {
                     }
                 }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
-                        settings.text(delay == null ? "texts.radio.accepted"
-                                : delay.duty() ? "texts.radio.duty" : "texts.radio.turnout"));
+                        settings.text(delay == null || delay.kind() == Turnout.Kind.CREW ? "texts.radio.accepted"
+                                : delay.kind() == Turnout.Kind.DUTY ? "texts.radio.duty" : "texts.radio.turnout"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
-            draws.forEach((station, ids) -> turnout.attend(station, alarmedAt, crews.draw(station,
-                    vehicles.findAll(ids), ids.stream().map(delays::get).anyMatch(d -> d != null && d.duty()))));
+            draws.forEach((station, ids) -> {
+                // Alle Fahrzeuge einer Wache mit Ehrenamtlichen warten gleich lang.
+                Turnout.Delay delay = delays.get(ids.get(0));
+                turnout.attend(station, alarmedAt, delay, crews.draw(station, vehicles.findAll(ids),
+                        delay != null && delay.kind() == Turnout.Kind.DUTY));
+            });
             for (Vehicle vehicle : vehicles.findAll(alarmed)) {
                 if (leaving.contains(vehicle.id()) && !canLeave(vehicle)) {
                     // Erst zur Abfahrt steht fest, dass niemand mehr kommt.
@@ -345,7 +351,7 @@ public class MissionService {
     }
 
     /**
-     * Eine Freiwillige Feuerwehr bekommt ihr Fahrzeug nicht besetzt: Es meldet sich über Funk ab, bleibt auf der Wache
+     * Eine Wache mit Ehrenamtlichen bekommt ihr Fahrzeug nicht besetzt: Es meldet sich über Funk ab, bleibt auf der Wache
      * und ist eine Weile nicht einsatzbereit. Aufgerufen, wenn es hätte abfahren sollen.
      */
     void notReady(long vehicleId) {
@@ -377,9 +383,8 @@ public class MissionService {
     private void pause(Vehicle vehicle, Instant now) {
         Instant until = now.plus(Duration.ofMinutes(settings.getLong("volunteer.pauseMinutes")));
         vehicles.setUnavailable(vehicle.id(), until);
-        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 5, settings.text("texts.radio.notReady", "agt",
-                        String.valueOf(vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0)))
-                .replace("{rufname}", vehicle.callsign()).replace("{kräfte}", String.valueOf(vehicle.crew())));
+        radio.send(vehicle.userId(), vehicle.id(), vehicle.missionId(), 5,
+                crewReport.text("texts.radio.notReady", vehicle));
         jobs.schedule(READY_AGAIN_JOB, vehicle.id(), until);
     }
 
