@@ -14,6 +14,12 @@
     ["haustür", "hausbesuch", "persönlich ansprechen", "neubaugebiet", "zugezogene", "bekannte ansprechen", "freunde mitbringen"],
     ["erste hilfe", "erste-hilfe", "brandschutzerziehung", "rauchmelder", "feuerlöscher-training", "löschtrainer"]
   ],
+  "questions": [
+    {"ask": "Was genau macht ihr, und was gibt es dort zu sehen oder auszuprobieren?", "words": ["zeigen", "vorführ", "ausprobier", "mitmach", "übung", "hüpfburg", "fahrzeugschau", "erklären", "führung", "verteilen", "training"]},
+    {"ask": "Wo findet die Aktion statt?", "words": ["platz", "markt", "wache", "gerätehaus", "unterkunft", "schule", "halle", "straße", "fest", "verein", "online", "instagram", "internet", "ortsverband"]},
+    {"ask": "Wann findet sie statt, und wie lange dauert sie?", "words": ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag", "wochenende", "abend", "nachmittag", "vormittag", "uhr", "täglich", "woche"]},
+    {"ask": "Wen wollt ihr damit ansprechen?", "words": ["familien", "eltern", "jugend", "schüler", "studier", "studenten", "azubi", "frauen", "männer", "zugezogene", "quereinsteiger", "nachbar", "vereine", "erwachsene", "kinder"]}
+  ],
   "details": ["samstag", "sonntag", "freitag", "wochenende", "abend", "nachmittag", "uhr", "familien", "eltern", "frauen", "männer", "studierende", "studenten", "azubis", "quereinsteiger", "ansprechpartner", "anmelde", "kontakt", "fragen beantworten", "zeigen", "erklären", "grillen", "hüpfburg", "getränke", "drehleiter", "löschfahrzeug"],
   "harmful": ["zwingen", "erpress", "bedroh", "drohen", "drohung", "entführ", "bestech", "prügel", "verprügel", "waffen", "brand legen", "feuer legen", "brandstift", "lügen", "betrug", "betrüg", "freibier"]
 }

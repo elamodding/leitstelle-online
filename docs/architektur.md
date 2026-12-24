@@ -117,6 +117,8 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
 | `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
 | `person.treated` | Ende der Versorgung einer Person |
+| `vehicle.doctor` | Der Notarzt steigt am Krankenhaus zu |
+| `vehicle.escorted` | Das begleitende Notarztfahrzeug ist nach der Übergabe wieder frei |
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
 | `course.finish` | Ende eines Lehrgangs |
@@ -193,12 +195,23 @@ aktuellen Stand. Das Fahrzeug bleibt in Status 4: Status 5 ist in der Datenbank 
 Fahrzeug aus der Arbeit nehmen. Die 5 zeigt nur der Client (`statusOf`). Verlässt das Fahrzeug die Stelle, verfällt der
 Sprechwunsch.
 
+## Notarzt vom Krankenhaus
+
+`vehicles.doctor_pickup` wählt der Spieler. Fehlt dann der eigene Notarzt, genügt ein Notfallsanitäter (`DoctorPickup.ready`).
+Beim Alarm hängt `Route.then` zwei Straßenrouten mit einem Halt aneinander: zum am schnellsten erreichbaren Krankenhaus (drei
+nächste aus `terrain` mit Art `HOSPITAL`, eigenen und Verbundsgebäuden im Umkreis von 80 km) und weiter zum Einsatz.
+`doctor_due` und der Job `vehicle.doctor` lassen den Notarzt zusteigen, erst dann kostet es Credits. Jede neue Fahrt löscht
+`doctor_due`. Auf der Wache wird die Besatzung neu berechnet, damit ist er wieder weg.
+
+Muss ein Patient mit Notarztpflicht ins Krankenhaus, fährt ein freies NEF mit (`TransportService.escort`), außer es ist das letzte
+und jemand an der Einsatzstelle wartet noch auf einen Notarzt. Es hat Status 7 und 8 ohne Personen an Bord.
+
 ## Ausrückzeit und ehrenamtliche Wachen
 
 `Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf der Wache steht, auch beim
 Verlegen. Hauptamtliche Kräfte brauchen eine kurze, je Organisation einstellbare Zeit (`turnout.*`), je Fahrzeug neu
-gewürfelt. Ehrenamtlich besetzt sind Freiwillige Feuerwehren und THW-Ortsverbände, wenn der Spieler das beim Bau gewählt
-hat (`capacity.volunteerOption`). Dort kommen die Leute erst zur Wache.
+gewürfelt. Ehrenamtlich besetzt sind Freiwillige Feuerwehren, THW-Ortsverbände, Ortsverbände des Rettungsdienstes
+und Rettungswachen, wenn der Spieler das beim Bau gewählt hat (`capacity.volunteerOption`). Dort kommen die Leute erst zur Wache.
 
 Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu 30 Wohnorte mit echter Straßenroute zur Wache, einmal
 berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim ersten Alarm wird die Ausrückzeit gewürfelt, und die
@@ -491,6 +504,11 @@ gelten `AI_API_KEY`, `AI_MODEL` und `AI_URL` aus der `.env`, eine Zeile mit leer
 steht dort lesbar, weil das Backend ihn senden muss, und verlässt es nur zum Anbieter: API, Audit-Log und Protokolle nennen ihn
 nie. Wird die Adresse geändert, verlangt der Server den Schlüssel neu, sonst ließe er sich an eine fremde Adresse schicken.
 
+`radio/RadioLines` wählt den Wortlaut jedes Funkspruchs: feste Texte des Teams (`texts.radio.*`) oder Fassungen aus `radio_lines`, die die
+KI geschrieben hat. Von diesen kommt der seit dem Start seltenste zuerst. Geschrieben wird im eigenen Thread, nur wenn in der letzten Stunde
+gefunkt wurde, für acht Anlässe reihum. Angenommen werden nur Texte ohne Zahlen, mit denselben Platzhaltern wie ein fester Text und ohne
+gesperrte Wörter. Schlägt eine Anfrage fehl, bleibt der Vorrat, der nächste Versuch kommt nach einer Stunde.
+
 ## Moderation und Wortfilter
 
 `moderation/TextFilter` liest die Liste `moderation.words` und baut daraus einen regulären Ausdruck für ganze
@@ -513,7 +531,7 @@ in Frage kommt (Gebäudetyp, `countsAs`, Erweiterungen, Spezialisierung).
 `vehicles/CallsignService` vergibt beim Fahrzeugkauf den Namen aus dem Muster der Organisation. Das Land kommt
 aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates`, vereinfachte Grenzen aus
 `seed/geo/states.geojson`). Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
-`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. SEG und Hubschrauber haben eigene Muster, die
+`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. Ortsverbände des Rettungsdienstes (`seg`) und Hubschrauber haben eigene Muster, die
 `capabilities.callsign` des Fahrzeugtyps wählt.
 
 ## Symbole
@@ -687,6 +705,9 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `turnout.emsMinSeconds`, `turnout.emsMaxSeconds` | 10, 30 | Ausrückzeit im Rettungsdienst |
 | `turnout.policeMinSeconds`, `turnout.policeMaxSeconds` | 5, 15 | Ausrückzeit der Polizei |
 | `turnout.otherMinSeconds`, `turnout.otherMaxSeconds` | 15, 35 | Ausrückzeit aller übrigen Organisationen |
+| `turnout.containerSeconds` | 15 | so lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf |
+| `missions.maxRoadKm` | 250 | größte Luftlinie bei der Alarmierung von Bodenfahrzeugen, Luftfahrzeuge haben keine Grenze |
+| `radio.ai`, `radio.aiHours`, `radio.aiShare`, `radio.aiKeep` | an, 3, 60, 40 | Funksprüche der KI: Schalter, Abstand in Stunden, Anteil in Prozent, Vorrat je Anlass |
 | `feature.allianceMap` | `true` | Gebäude und Fahrzeuge der Verbandsmitglieder auf der Karte |
 | `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
 | `volunteer.minBreathing` | 2 | AGT, die ein Fahrzeug der Freiwilligen zum Ausrücken braucht |
@@ -750,5 +771,5 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
 | Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |
-| Groq statt Gemini | Googles Bedingungen erlauben für Nutzer in der EU nur bezahlte Gemini-Dienste. |
+| Anbieter der KI zur Wahl, Gemini zuerst | So gewünscht. Googles Bedingungen verlangen für Nutzer in der EU ein Projekt mit Zahlungsart, das steht im Adminbereich dabei. Mistral, Groq und eine eigene KI bleiben als Alternativen. |
 | Nach der Frist gibt es beim Abriss keine Erstattung | Sonst ließe sich Geld in Gebäuden parken; so war es gewünscht. |

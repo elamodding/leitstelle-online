@@ -160,10 +160,16 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-responder > div { display: grid; place-items: center; width: 16px; height: 16px; scale: var(--vehicle-scale, 1); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%)); }
 .marker-vehicle > div { position: relative; width: 26px; height: 26px; scale: var(--vehicle-scale, 1); filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%)); }
 
+/* Der Anhänger hängt am selben Zeichen, liegt aber unter dem Zugfahrzeug und dreht sich für sich. */
+.marker-vehicle > .trailer { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 /* Blaulicht: beide Lampen im Wechsel, gut zwei Blitze je Sekunde. */
+.marker-vehicle .container-load { position: absolute; inset: 0; pointer-events: none; }
+.marker-vehicle .reverse-lights { stroke: #fff; stroke-width: 1.4; opacity: 0; }
+.marker-vehicle.reversing .reverse-lights { opacity: 1; }
 .marker-vehicle .lamps { fill: #2f7fe0; opacity: 0.55; }
 /* Der Lichtschein macht das Blaulicht auch bei kleiner Karte und bei eigenen Bildern sichtbar. */
 .marker-vehicle .beacon { position: absolute; top: -5px; display: none; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, #d8efff 0 12%, rgb(47 140 255 / 95%) 26%, rgb(28 110 255 / 45%) 50%, transparent 72%); pointer-events: none; }

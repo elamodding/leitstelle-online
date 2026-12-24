@@ -2,17 +2,18 @@
 import { computed, onMounted, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
+import { AI_PROVIDERS, OTHER, preferredModel, providerOf } from '../../ai'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { AiAttempt, AiState } from '../../types'
+import AiRadio from './AiRadio.vue'
 
-const GROQ = 'https://api.groq.com/openai/v1'
-const PREFERRED = 'openai/gpt-oss-120b'
 const admin = useAdmin()
 const state = ref<AiState>()
 const key = ref('')
-const url = ref(GROQ)
+const url = ref(AI_PROVIDERS[0]!.url)
+const provider = computed(() => providerOf(url.value))
 const models = ref<string[]>([])
 const model = ref('')
 const sample = ref('Am Samstag zeigen wir von 10 bis 14 Uhr am Marktplatz unser Löschfahrzeug, Kinder dürfen spritzen und unser Wehrführer berät Interessierte.')
@@ -23,7 +24,8 @@ const needsKey = computed(() => !state.value?.hasKey || url.value.trim() !== sta
 
 function show(next: AiState) {
   state.value = next
-  url.value = next.url
+  // Ohne Schlüssel steht hier nur eine Vorgabe des Servers, dann gilt der Vorschlag.
+  url.value = next.hasKey ? next.url : AI_PROVIDERS[0]!.url
   model.value = next.model
   models.value = []
   key.value = ''
@@ -39,11 +41,17 @@ onMounted(async () => {
   if (now) show(now)
 })
 
+function choose(event: Event) {
+  const key = (event.target as HTMLSelectElement).value
+  url.value = AI_PROVIDERS.find((p) => p.key === key)?.url ?? ''
+  models.value = []
+}
+
 async function check() {
   const found = await act(() => adminApi.aiModels(key.value.trim(), url.value.trim()))
   if (!found) return
   models.value = found
-  if (!found.includes(model.value)) model.value = found.includes(PREFERRED) ? PREFERRED : ''
+  if (!found.includes(model.value)) model.value = preferredModel(url.value, found)
   admin.notify('Der Schlüssel funktioniert')
 }
 async function save() {
@@ -69,10 +77,10 @@ async function test() {
 <template>
   <div v-if="state" class="boxes">
     <section class="box">
-      <h2>KI für die Öffentlichkeitsarbeit</h2>
+      <h2>KI für Öffentlichkeitsarbeit und Funk</h2>
       <p>
         <span class="tag" :class="{ 'tag-good': state.active }">{{ state.active ? 'eingeschaltet' : 'aus' }}</span>
-        {{ state.active ? 'Eine KI beurteilt, wie sinnvoll eine Aktion ist. Fällt sie aus, bewerten feste Regeln.' : 'Zurzeit bewerten feste Regeln.' }}
+        {{ state.active ? 'Eine KI beurteilt, wie sinnvoll eine Aktion ist. Fällt sie aus, bewerten feste Regeln. Dazu schreibt sie neue Funksprüche.' : 'Zurzeit bewerten feste Regeln, und der Funk nutzt deine festen Texte.' }}
       </p>
       <dl v-if="state.active" class="facts">
         <dt>Modell</dt><dd>{{ state.model }}</dd>
@@ -83,20 +91,24 @@ async function test() {
       <div v-if="state.active" class="actions">
         <ConfirmButton title="KI abschalten" text="Der gespeicherte Schlüssel wird gelöscht, danach bewerten feste Regeln." :disabled="busy" @confirm="off">KI abschalten</ConfirmButton>
       </div>
-      <p class="muted">Übertragen wird nur der Text, den der Spieler zu seiner Aktion schreibt. Nenne das in deiner Datenschutzerklärung.</p>
+      <p class="muted">Von Spielern wird nur der Text übertragen, den sie zu einer Aktion schreiben. Nenne das in deiner Datenschutzerklärung.</p>
     </section>
 
     <form class="box" @submit.prevent="models.length ? save() : check()">
       <h2>{{ state.active ? 'Schlüssel oder Modell ändern' : 'Einrichten' }}</h2>
-      <p class="muted">Voreingestellt ist Groq, dessen kostenloser Tarif reicht. Lege bei <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com</a> ein Konto und unter „API Keys“ einen Schlüssel an. Ohne Zahlungsdaten entstehen keine Kosten.</p>
+      <label class="field">Anbieter
+        <select :value="provider?.key ?? OTHER" class="input" @change="choose">
+          <option v-for="p in AI_PROVIDERS" :key="p.key" :value="p.key">{{ p.name }}</option>
+          <option :value="OTHER">Anderer Anbieter …</option>
+        </select>
+      </label>
+      <label v-if="!provider" class="field">Adresse der OpenAI-kompatiblen Schnittstelle <input v-model="url" class="input" type="url" maxlength="200" required placeholder="https://" @input="models = []" /></label>
+      <p v-if="provider" class="muted">{{ provider.cost }}</p>
+      <p v-if="provider?.keys"><a :href="provider.keys" target="_blank" rel="noopener noreferrer">Schlüssel bei {{ provider.name }} anlegen</a></p>
+      <p class="muted">Ganz ohne KI bewerten feste Regeln, das kostet nichts.</p>
       <label class="field">API-Schlüssel
         <input v-model="key" class="input" type="password" autocomplete="off" maxlength="300" :required="needsKey" :placeholder="needsKey ? '' : 'gespeichert, nur zum Ändern ausfüllen'" @input="models = []" />
       </label>
-      <details>
-        <summary>Anderer Anbieter</summary>
-        <label class="field">Adresse der OpenAI-kompatiblen Schnittstelle <input v-model="url" class="input" type="url" maxlength="200" required @input="models = []" /></label>
-        <p v-if="url !== GROQ"><button type="button" class="link" @click="url = GROQ; models = []">Wieder Groq verwenden</button></p>
-      </details>
       <label v-if="models.length" class="field">Modell (ein Sprachmodell, keines für Audio)
         <select v-model="model" class="input" required><option value="" disabled>Bitte wählen</option><option v-for="m in models" :key="m" :value="m">{{ m }}</option></select>
       </label>
@@ -116,5 +128,7 @@ async function test() {
         <template v-else>{{ result.error }}</template>
       </p>
     </form>
+
+    <AiRadio :active="state.active" />
   </div>
 </template>

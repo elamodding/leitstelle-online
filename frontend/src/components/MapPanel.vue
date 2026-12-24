@@ -8,10 +8,12 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm } from '@/lib/format'
-import { buildingIcon, carIcon, orgIcon, vehicleIcon } from '@/lib/icons'
+import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
+import { buildingIcon, carIcon, containerIcon, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
+import { hitchOf, pull, trailerOf, trailerTransform, type Tow } from '@/lib/trailer'
 import type { Building, BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
@@ -54,7 +56,8 @@ const buildingMarkers = new Map<number, SiteMarker>()
 const memberMarkers = new Map<number, L.Marker & { look?: string }>()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
-type VehicleMarker = L.Marker & { heading?: number }
+type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; hitch?: number; loading?: Loading }
+let vehicleScale = 1
 const vehicleMarkers = new Map<number, VehicleMarker>()
 /** Dieses Fahrzeug bleibt in der Kartenmitte. */
 const followed = ref<number>()
@@ -118,6 +121,10 @@ onMounted(async () => {
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
   map.on('dragstart', () => (followed.value = undefined))
   map.on('zoomend', scaleVehicles)
+  map.on('moveend', () => {
+    const { lat, lng } = map.getCenter()
+    game.mapCenter = { lat, lon: lng }
+  })
   scaleVehicles()
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container.value!)
@@ -281,8 +288,12 @@ function syncVehicles() {
   for (const vehicle of outside.values()) {
     if (vehicleMarkers.has(vehicle.id)) continue
     const type = game.vehicleType.get(vehicle.typeId)
+    const org = type?.org ?? 'fire'
+    const trailer = trailerOf(vehicle, game.equipmentType)
+    // Auf ein hochgeladenes Bild, meist von der Seite, passt der Behälter nicht.
+    const box = uploadedIcon(type?.icon) ? undefined : containerOf(vehicle, game.equipmentType)
     const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: icon(vehicleIcon(type?.icon, type?.org ?? 'fire'), 'marker-vehicle', 26),
+      icon: icon(vehicleIcon(type?.icon, org, box && containerIcon(box.key)) + (trailer ? trailerIcon(trailer.key, org) : ''), 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
@@ -296,6 +307,8 @@ function syncVehicles() {
         // Sonst liegt der Rufname doppelt hinter dem Menü.
         marker.closeTooltip()
       })
+    if (trailer) marker.hitch = hitchOf(type?.icon)
+    if (box) marker.loading = LOADED
     vehicleMarkers.set(vehicle.id, marker)
     layers[vehicleLayer(vehicle.id)].addLayer(marker)
   }
@@ -341,7 +354,8 @@ watch(followed, (id) => {
 
 /** Aus der Nähe sind Fahrzeuge größer zu sehen. */
 function scaleVehicles() {
-  container.value?.style.setProperty('--vehicle-scale', String(Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))))
+  vehicleScale = Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))
+  container.value?.style.setProperty('--vehicle-scale', String(vehicleScale))
 }
 
 function drawRoute() {
@@ -443,15 +457,40 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
     return undefined
   }
   const elapsed = now - new Date(vehicle.departAt).getTime()
-  // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt.
-  show(marker, elapsed >= 0)
+  // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
+  const loadingMs = marker.loading ? game.world.limits.containerSeconds * 1000 : 0
+  const visible = elapsed >= -loadingMs
+  show(marker, visible)
+  if (marker.loading && visible) showLoading(marker, elapsed < 0 ? loadingAt(1 + elapsed / loadingMs) : LOADED)
   const drive = driveAt(vehicle.route, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
   const element = marker.getElement()
-  element?.classList.toggle('emergency', isEmergency(vehicle))
+  element?.classList.toggle('emergency', elapsed >= 0 && isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)
   turnMarker(marker, drive.bearing, passed)
+  if (marker.hitch !== undefined) pullTrailer(marker, marker.hitch)
   return elapsed >= 0 ? drive : undefined
+}
+
+function showLoading(marker: VehicleMarker, now: Loading) {
+  const element = marker.getElement()
+  if (!element || (marker.loading === now && element.dataset.loaded)) return
+  marker.loading = now
+  // Leaflet baut das Symbol beim Ein- und Ausblenden der Ebene neu, dann fehlt die Marke.
+  element.dataset.loaded = now === LOADED ? '1' : ''
+  element.classList.toggle('reversing', now.reversing)
+  const box = element.querySelector<HTMLElement>('.container-load')
+  if (box) box.style.transform = `translateY(${now.box.toFixed(2)}px) scale(${now.scale.toFixed(3)})`
+  const arm = element.querySelector<SVGElement>('.hook-arm')
+  if (arm) arm.style.transform = `translateY(${(now.arm * 9).toFixed(2)}px)`
+}
+
+function pullTrailer(marker: VehicleMarker, hitch: number) {
+  const heading = marker.heading ?? 0
+  const zoom = map.getZoom()
+  marker.tow = pull(marker.tow, map.project(marker.getLatLng(), zoom), heading, zoom, hitch, vehicleScale)
+  const trailer = marker.getElement()?.querySelector<HTMLElement>('.trailer')
+  if (trailer) trailer.style.transform = trailerTransform(marker.tow, heading, hitch)
 }
 
 /** Kurven fährt das Symbol weich, auf dem kürzeren Weg. */
@@ -459,7 +498,7 @@ function turnMarker(marker: VehicleMarker, bearing: number, passed: number) {
   const turn = ((bearing - (marker.heading ?? bearing) + 540) % 360) - 180
   marker.heading = (marker.heading ?? bearing) + turn * (1 - Math.exp(-passed / 120))
   const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
-  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)`
+  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)${marker.loading?.truck ? ` translateY(${marker.loading.truck.toFixed(2)}px)` : ''}`
 }
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
@@ -556,10 +595,23 @@ watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMe
 watch(() => [...game.missions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], syncVehicles)
 watch(() => game.selectedVehicleId, drawRoute)
+/** Gefundene Adresse */
+let pin: L.Marker | undefined
 watch(() => game.focus, (f) => {
   if (!f) return
   followed.value = undefined
   map.setView([f.lat, f.lon], Math.max(f.zoom, map.getZoom()))
+  pin?.remove()
+  pin = undefined
+  if (!f.pin) return
+  const label = document.createElement('span')
+  label.textContent = f.pin
+  pin = L.marker([f.lat, f.lon], { icon: L.divIcon({ className: 'found', html: '<span></span>', iconSize: [28, 38], iconAnchor: [14, 38] }), interactive: false, zIndexOffset: 2000 })
+    .bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -38] }).addTo(map)
+  if (game.placing) {
+    showReach(L.latLng(f.lat, f.lon))
+    spot.value = { lat: f.lat, lon: f.lon }
+  }
 })
 function showLayers() {
   for (const key of LAYER_KEYS) {
@@ -611,9 +663,9 @@ watch(visible, () => {
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
     </div></Transition>
     <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
-      <template v-if="spot">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. Tippe woanders hin, um sie zu verschieben.
+      <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
         <button class="btn btn-small btn-primary" @click="emit('place', spot)">Hier bauen</button></template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>
@@ -623,6 +675,7 @@ watch(visible, () => {
 .map { position: relative; height: 100%; min-height: 0; isolation: isolate; }
 .canvas { height: 100%; }
 .placing .canvas { cursor: crosshair; }
+.canvas :deep(.found span) { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; background: var(--brand-red); border: 3px solid #fff; border-radius: 50% 50% 50% 0; rotate: -45deg; box-shadow: 0 1px 5px #0009; }
 .control { position: absolute; z-index: 1000; }
 .fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .layers { right: 10px; top: 10px; text-align: right; }

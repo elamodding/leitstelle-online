@@ -121,7 +121,7 @@ public class HardReset implements ApplicationRunner {
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
                     clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
-                            "discord_posts");
+                            "discord_posts", "radio_lines");
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
                     ai.off();
                 }
@@ -139,12 +139,14 @@ public class HardReset implements ApplicationRunner {
         clear("deployments", "radio_messages", "vehicle_queue", "missions", "event_progress",
                 "jobs WHERE type LIKE 'mission.%' AND type <> 'mission.generate' OR type LIKE 'person.%' "
                         + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%'");
+        List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard ORDER BY id").query(Long.class).list();
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
         db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 AND v.unavailable_until IS NULL "
                 + "OR v.out_of_service OR v.crew = 0 AND NOT b.volunteer THEN 6 ELSE 2 END, current_mission_id = NULL, "
-                + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, "
+                + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, doctor_due = NULL, doctor_aboard = false, "
                 + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
         db.sql("UPDATE buildings SET muster_json = NULL WHERE muster_json IS NOT NULL").update();
+        borrowed.forEach(personnel::refresh);
         personnel.settleVolunteers();
         shifts.settle();
     }

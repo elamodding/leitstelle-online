@@ -59,6 +59,7 @@ public class Catalog {
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
      * @param volunteerOption der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung
+     * @param freeStaff  Hauptamtliche kosten trotz dieser Wahl kein Gehalt
      * @param startAreas Fachbereiche, von denen der Spieler beim Bau einen wählt, leer = keine Auswahl
      * @param buildMinutes Bauzeit eines neuen Gebäudes
      * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar
@@ -66,7 +67,7 @@ public class Catalog {
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
-                           boolean volunteerOption, List<StartArea> startAreas, int buildMinutes, Levels levels,
+                           boolean volunteerOption, boolean freeStaff, List<StartArea> startAreas, int buildMinutes, Levels levels,
                            int bonus) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;

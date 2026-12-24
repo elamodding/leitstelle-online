@@ -158,7 +158,7 @@ class LiveUpdates {
             sendAll(partners, "alliance.vehicle", v);
             Set<Long> others = new HashSet<>(allianceMap.watchers(e.userId()));
             partners.forEach(others::remove);
-            sendAll(others, "alliance.vehicle", v.forMembers());
+            sendAll(others, "alliance.vehicle", allianceMap.onMap(v));
         });
     }
 

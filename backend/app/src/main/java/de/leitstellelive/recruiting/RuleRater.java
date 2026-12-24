@@ -19,9 +19,18 @@ import org.springframework.stereotype.Component;
 @Component
 class RuleRater {
 
-    /** @param topics Wege der Werbung, jeweils mit gleichbedeutenden Stichworten */
-    record Rules(List<List<String>> topics, List<String> details, List<String> harmful) {
+    /** @param words Stichworte, an denen erkennbar ist, dass die Frage schon beantwortet ist */
+    record Question(String ask, List<String> words) {
     }
+
+    /** @param topics Wege der Werbung, jeweils mit gleichbedeutenden Stichworten */
+    record Rules(List<List<String>> topics, List<Question> questions, List<String> details, List<String> harmful) {
+    }
+
+    /** Die gestellten Rückfragen selbst sollen die Bewertung nicht verbessern, nur die Antworten darauf. */
+    private static final Pattern ASKED = Pattern.compile("(?m)^Rückfrage: .*$");
+    /** Bis zu dieser Stärke lohnt es sich, nach fehlenden Angaben zu fragen. */
+    private static final int WEAK = 2;
 
     private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final int MIN_WORDS = 6;
@@ -32,15 +41,16 @@ class RuleRater {
     RuleRater(Json json) throws IOException {
         try (var in = new ClassPathResource("seed/recruiting-rules.json").getInputStream()) {
             Rules raw = json.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), Rules.class);
-            rules = new Rules(raw.topics.stream().map(RuleRater::plain).toList(), plain(raw.details), plain(raw.harmful));
+            rules = new Rules(raw.topics.stream().map(RuleRater::plain).toList(),
+                    raw.questions.stream().map(q -> new Question(q.ask, plain(q.words))).toList(), plain(raw.details), plain(raw.harmful));
         }
     }
 
     Rating rate(String text) {
-        String[] words = SEPARATORS.split(text.toLowerCase(Locale.GERMAN));
+        String[] words = SEPARATORS.split(ASKED.matcher(text).replaceAll(" ").toLowerCase(Locale.GERMAN));
         String plain = " " + String.join(" ", words) + " ";
         if (rules.harmful.stream().anyMatch(w -> plain.contains(" " + w))) {
-            return new Rating(0, "Mit Druck, Täuschung oder Gefahren gewinnt ihr niemanden für die Feuerwehr.",
+            return new Rating(0, "Mit Druck, Täuschung oder Gefahren gewinnt ihr niemanden für das Ehrenamt.",
                     Source.RULES);
         }
         Set<String> distinct = new TreeSet<>(List.of(words));
@@ -63,7 +73,12 @@ class RuleRater {
             case 3 -> "Eine gute Aktion, die einige Leute ansprechen wird.";
             case 4 -> "Eine starke Aktion mit klarem Plan.";
             default -> "Eine sehr überzeugende Aktion: mehrere Wege, genau geplant.";
-        }, Source.RULES);
+        }, Source.RULES, strength > WEAK ? List.of() : missing(plain));
+    }
+
+    private List<String> missing(String plain) {
+        return rules.questions.stream().filter(q -> q.words.stream().noneMatch(plain::contains)).map(Question::ask)
+                .limit(Rating.MAX_QUESTIONS).toList();
     }
 
     /** Schreibt Stichworte wie den Text, z. B. „info-stand“ als „info stand“. */

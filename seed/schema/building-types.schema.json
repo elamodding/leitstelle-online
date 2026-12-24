@@ -255,6 +255,9 @@
           "volunteerOption": {
             "type": "boolean"
           },
+          "freeStaff": {
+            "type": "boolean"
+          },
           "buildMinutes": {
             "type": "integer",
             "minimum": 0

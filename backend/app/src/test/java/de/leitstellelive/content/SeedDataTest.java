@@ -105,6 +105,23 @@ class SeedDataTest {
 
     /** Was eine Vorlage sicher verlangt, muss in den Gebäuden kaufbar sein, die sie freischalten. Großlagen startet
      *  der Verbund ohne solche Bedingung, für sie zählen alle Gebäude. */
+    /** Verlangte Kräfte müssen aus einem Gebäude kommen können, das den Einsatz freischaltet. */
+    @Test
+    void requiredPersonnelComesFromTheUnlockingBuildings() throws IOException {
+        Map<String, Set<String>> orgs = new HashMap<>();
+        read("seed/vehicle-types.json").forEach(v -> v.get("allowedBuildings")
+                .forEach(b -> orgs.computeIfAbsent(b.asText(), k -> new HashSet<>()).add(v.get("org").asText())));
+        read("seed/mission-templates.json").forEach(m -> {
+            Set<String> available = new HashSet<>();
+            m.path("unlock").path("buildings").fieldNames().forEachRemaining(b -> available.addAll(orgs.getOrDefault(b, Set.of())));
+            m.path("requirements").forEach(r -> {
+                if (r.path("type").asText().equals("personnel") && r.has("org") && !available.isEmpty()) {
+                    assertThat(available).as(m.get("key").asText()).contains(r.get("org").asText());
+                }
+            });
+        });
+    }
+
     @Test
     void everyRequiredRoleCanBeBoughtInTheUnlockingBuildings() throws IOException {
         Map<String, Set<String>> rolesByBuilding = new HashMap<>();

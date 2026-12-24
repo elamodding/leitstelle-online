@@ -2,6 +2,7 @@ package de.leitstellelive.routing;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 
 /**
  * Route als Polyline mit Zeitstempel je Stützpunkt.
@@ -45,6 +46,21 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             scaled[i] = Math.round(times[i] / factor);
         }
         return new Route(distance, scaled[scaled.length - 1], points, scaled, junctions, emergency);
+    }
+
+    /** Hängt nach einem Halt eine weitere Fahrt an. */
+    public Route then(long haltMs, Route next) {
+        double[][] all = Arrays.copyOf(points, points.length + next.points.length);
+        long[] at = Arrays.copyOf(times, all.length);
+        int[] crossings = Arrays.copyOf(junctions, junctions.length + next.junctions.length);
+        for (int i = 0; i < next.points.length; i++) {
+            all[points.length + i] = next.points[i];
+            at[times.length + i] = timeMs + haltMs + next.times[i];
+        }
+        for (int i = 0; i < next.junctions.length; i++) {
+            crossings[junctions.length + i] = points.length + next.junctions[i];
+        }
+        return new Route(distance + next.distance, timeMs + haltMs + next.timeMs, all, at, crossings, next.emergency);
     }
 
     public Route withEmergency(boolean emergency) {

@@ -289,7 +289,7 @@ public class EmergencyCalls {
                     + mission.keyword() + "“.", now);
             vehicles.ofMission(id).stream().filter(Vehicle::atScene).findFirst().ifPresent(v ->
                     radio.send(v.userId(), v.id(), id, 4,
-                            settings.text("texts.radio.callWrong", "lage", mission.keyword())));
+                            radio.line("texts.radio.callWrong", "lage", mission.keyword())));
         }
         return missions.find(id).orElseThrow();
     }

@@ -88,6 +88,7 @@ abstract class IntegrationTest {
         settings.set("construction.timeFactor", 0);
         // Hauptamtliche rücken in den meisten Tests sofort aus.
         for (String org : List.of("fire", "ems", "police", "other")) {
+            settings.set("turnout.containerSeconds", 0);
             settings.set("turnout." + org + "MinSeconds", 0);
             settings.set("turnout." + org + "MaxSeconds", 0);
         }

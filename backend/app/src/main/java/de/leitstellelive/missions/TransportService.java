@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import java.util.Optional;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.buildings.BuildingService.Building;
@@ -43,6 +44,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class TransportService {
 
     static final String HANDOVER_JOB = "person.handover";
+    static final String ESCORT_JOB = "vehicle.escorted";
+    /** So viel später als der Patient fährt das begleitende Notarztfahrzeug los. */
+    private static final int ESCORT_GAP_SECONDS = 2;
     static final String LEAVE_JOB = "person.leave";
     /** Jedes Ziel kostet eine Abfrage beim Routing-Dienst. */
     private static final int MAX_DESTINATIONS = 15;
@@ -62,8 +66,9 @@ public class TransportService {
     /**
      * @param person  erste Person im Fahrzeug
      * @param persons alle im Fahrzeug, bei einem Großraumfahrzeug mehrere
+     * @param escort  Rufname des Notarztfahrzeugs, das bei schweren Verletzungen mitfährt
      */
-    public record Options(Person person, List<Person> persons, List<Destination> destinations) {
+    public record Options(Person person, List<Person> persons, List<Destination> destinations, String escort) {
     }
 
     private final PersonRepository persons;
@@ -158,7 +163,7 @@ public class TransportService {
                         .thenComparing(d -> !d.suitable())
                         .thenComparing(Destination::seconds, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        return new Options(person, aboard, destinations);
+        return new Options(person, aboard, destinations, escort(vehicle, aboard).map(Vehicle::callsign).orElse(null));
     }
 
     /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
@@ -210,6 +215,7 @@ public class TransportService {
             aboard.stream().filter(p -> !leaving.contains(p)).forEach(p -> persons.interrupt(p.id(), 0));
             vehicles.update(vehicle, 7, null, start, route, now, arrive);
             missions.markTransported(person.missionId(), vehicleId);
+            escort(vehicle, leaving).ifPresent(e -> accompany(e, person.missionId(), building, route, now));
             jobs.schedule(VehicleService.ARRIVE_JOB, vehicleId, arrive);
             radio.markHandled(vehicleId);
             radio.send(userId, vehicleId, null, 7, (leaving.size() > 1
@@ -222,10 +228,67 @@ public class TransportService {
         });
     }
 
+    /**
+     * Bei schweren Verletzungen begleitet ein Notarztfahrzeug den Transport. Hat das Fahrzeug selbst einen Notarzt oder
+     * wartet an der Einsatzstelle noch jemand auf den letzten, fährt es allein.
+     */
+    private Optional<Vehicle> escort(Vehicle carrier, List<Person> leaving) {
+        if (carrier.missionId() == null || !settings.getBoolean("transport.escort")
+                || leaving.stream().noneMatch(p -> p.kind() == Kind.PATIENT && p.needsDoctor())
+                || hasDoctor(carrier)) {
+            return Optional.empty();
+        }
+        List<Vehicle> doctors = vehicles.ofMission(carrier.missionId()).stream()
+                .filter(v -> v.atScene() && hasDoctor(v)).toList();
+        if (doctors.size() < 2 && persons.atScene(carrier.missionId()).stream().anyMatch(Person::waitsForDoctor)) {
+            return Optional.empty();
+        }
+        // Wer selbst jemanden versorgt oder transportieren soll, bleibt.
+        return doctors.stream().filter(v -> v.status() == 4 && !catalog.vehicleType(v.typeId()).isAirborne()
+                        && persons.ofVehicle(v.id(), State.TREATING).isEmpty() && persons.ofVehicle(v.id(), State.READY).isEmpty())
+                .min(Comparator.comparing(v -> v.userId() != carrier.userId()));
+    }
+
+    private boolean hasDoctor(Vehicle vehicle) {
+        return catalog.vehicleType(vehicle.typeId()).hasRole(PersonCare.DOCTOR);
+    }
+
+    private void accompany(Vehicle escort, long missionId, Building target, Route route, Instant now) {
+        Instant depart = now.plusSeconds(ESCORT_GAP_SECONDS);
+        Instant arrive = depart.plusMillis(route.timeMs());
+        vehicles.update(escort, 7, null, escort.position(), route, depart, arrive);
+        missions.markTransported(missionId, escort.id());
+        jobs.schedule(VehicleService.ARRIVE_JOB, escort.id(), arrive);
+        radio.send(escort.userId(), escort.id(), null, 7, radio.line("texts.radio.escort").replace("{ziel}", target.name()));
+        events.publishEvent(new VehicleChanged(escort.userId(), escort.id()));
+    }
+
+    /** Die Begleitung ist am Krankenhaus. Bis zum Ende der Übergabe bleibt sie dort. */
+    private void arriveEscort(Vehicle vehicle) {
+        vehicles.update(vehicle, 8, null, vehicle.positionAt(vehicle.arriveAt()), null, null, null);
+        jobs.schedule(ESCORT_JOB, vehicle.id(), Sql.now().plusSeconds(settings.getLong("transport.handoverSeconds")));
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+    }
+
+    /** Übergabe beendet, das begleitende Fahrzeug ist wieder frei. */
+    @Transactional
+    public void escorted(long vehicleId) {
+        Vehicle vehicle = vehicles.lock(vehicleId).orElse(null);
+        if (vehicle == null || vehicle.status() != 8 || persons.ofVehicle(vehicleId, State.HANDOVER).isPresent()) {
+            return;
+        }
+        vehicleService.release(vehicle, Sql.now());
+        radio.send(vehicle.userId(), vehicleId, null, 1, radio.line("texts.radio.handedOver"));
+    }
+
     /** Ankunft am Transportziel (Status 7 → 8). Aufgerufen vom Ankunfts-Job. */
     @Transactional
     public void arrive(Vehicle vehicle) {
         List<Person> aboard = persons.allOfVehicle(vehicle.id(), State.TRANSPORT);
+        if (aboard.isEmpty()) {
+            arriveEscort(vehicle);
+            return;
+        }
         Person person = aboard.get(0);
         missions.lock(person.missionId());
         Building target = buildings.find(person.buildingId()).orElseThrow();
@@ -268,7 +331,7 @@ public class TransportService {
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         if (empty) {
-            radio.send(vehicle.userId(), vehicle.id(), null, 1, settings.text("texts.radio.handedOver"));
+            radio.send(vehicle.userId(), vehicle.id(), null, 1, radio.line("texts.radio.handedOver"));
         }
         missions.touch(person.missionId());
         events.publishEvent(new MissionUpdated(person.userId(), person.missionId()));
@@ -380,6 +443,27 @@ public class TransportService {
         @Override
         public Instant run(long personId) {
             transports.handOver(personId);
+            return null;
+        }
+    }
+
+    @Component
+    static class EscortHandler implements JobHandler {
+
+        private final TransportService transports;
+
+        EscortHandler(TransportService transports) {
+            this.transports = transports;
+        }
+
+        @Override
+        public String type() {
+            return ESCORT_JOB;
+        }
+
+        @Override
+        public Instant run(long vehicleId) {
+            transports.escorted(vehicleId);
             return null;
         }
     }

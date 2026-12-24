@@ -72,6 +72,7 @@ public class WorldService {
                 "courseFactor", settings.getDouble("trainings.durationFactor")));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
+        limits.put("doctorCost", settings.getLong("economy.doctorCost"));
         limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));
         limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
         limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));
@@ -79,6 +80,8 @@ public class WorldService {
             limits.put(org + "TurnoutMin", settings.getLong("turnout." + org + "MinSeconds"));
             limits.put(org + "TurnoutMax", settings.getLong("turnout." + org + "MaxSeconds"));
         }
+        limits.put("containerSeconds", settings.getLong("turnout.containerSeconds"));
+        limits.put("maxRoadKm", settings.getLong("missions.maxRoadKm"));
         limits.put("minBreathing", settings.getLong("volunteer.minBreathing"));
         limits.put("pauseMinutes", settings.getLong("volunteer.pauseMinutes"));
         limits.put("buildTimeFactor", settings.getDouble("construction.timeFactor"));

@@ -1,5 +1,7 @@
 package de.leitstellelive.vehicles;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
+import java.util.HashSet;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Muster;
 import de.leitstellelive.buildings.BuildingService.Responder;
@@ -43,7 +45,19 @@ public class Turnout {
         HOME, DUTY, CREW
     }
 
-    public record Delay(Duration time, Kind kind) {
+    /**
+     * @param time bis die Besatzung bereit ist
+     * @param load Aufziehen eines Abrollbehälters, erst danach fährt das Fahrzeug ab
+     */
+    public record Delay(Duration time, Kind kind, Duration load) {
+
+        Delay(Duration time, Kind kind) {
+            this(time, kind, Duration.ZERO);
+        }
+
+        public Duration untilDeparture() {
+            return time.plus(load);
+        }
     }
 
     private static final Logger log = LoggerFactory.getLogger(Turnout.class);
@@ -66,12 +80,14 @@ public class Turnout {
     private final RoutingClient routing;
     private final GameSettings settings;
     private final Catalog catalog;
+    private final JdbcClient db;
 
-    Turnout(BuildingService buildings, RoutingClient routing, GameSettings settings, Catalog catalog) {
+    Turnout(BuildingService buildings, RoutingClient routing, GameSettings settings, Catalog catalog, JdbcClient db) {
         this.buildings = buildings;
         this.routing = routing;
         this.settings = settings;
         this.catalog = catalog;
+        this.db = db;
     }
 
     /**
@@ -130,6 +146,11 @@ public class Turnout {
                 leaving.get(id).forEach(v -> result.put(v.id(), delay));
             }
         }
+        Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
+        for (long id : containers(vehicles)) {
+            Delay delay = result.getOrDefault(id, new Delay(Duration.ZERO, Kind.CREW));
+            result.put(id, new Delay(delay.time, delay.kind, load));
+        }
         return result;
     }
 
@@ -182,7 +203,17 @@ public class Turnout {
             Duration time = Duration.ofSeconds(range(stations.get(id)).mean());
             group.forEach(v -> result.put(v.id(), time));
         });
+        Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
+        containers(vehicles).forEach(id -> result.merge(id, load, Duration::plus));
         return result;
+    }
+
+    /** Fahrzeuge auf der Wache, die vor der Abfahrt noch einen Abrollbehälter aufziehen. */
+    private Set<Long> containers(Collection<Vehicle> vehicles) {
+        List<Long> parked = vehicles.stream().filter(v -> v.status() == 2).map(Vehicle::id).toList();
+        return parked.isEmpty() ? Set.of() : new HashSet<>(db.sql("SELECT e.vehicle_id FROM equipment e JOIN equipment_types t "
+                + "ON t.id = e.type_id WHERE t.kind = 'CONTAINER' AND e.vehicle_id IN (:ids)").param("ids", parked)
+                .query(Long.class).list());
     }
 
     /** Mittlere Ausrückzeit einer Wache in Sekunden, Dienste nicht mitgerechnet. */

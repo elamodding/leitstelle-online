@@ -13,10 +13,8 @@ export interface Profile {
 }
 
 export interface PlayerSettings {
-  /** Größte Fahrstrecke freier Fahrzeuge im Einsatzfenster. */
+  /** Größte Fahrstrecke freier Bodenfahrzeuge im Einsatzfenster, 250 = alle im erlaubten Umkreis. */
   maxDistanceKm: number
-  /** Wie oben für Luftfahrzeuge, 0 = unbegrenzt. */
-  maxAirDistanceKm: number
   /** Verbundsfunk: Meldungen der anderen Mitglieder mithören. */
   allianceRadio: boolean
   /** Bundesland, dessen Funkrufnamen neue Fahrzeuge bekommen, leer = nach Lage der Wache. */
@@ -58,6 +56,8 @@ export interface BuildingType {
     terrain?: Terrain
     /** Der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung. */
     volunteerOption: boolean
+    /** Hauptamtliche kosten hier kein Gehalt. */
+    freeStaff: boolean
     /** Fachbereiche, von denen der Spieler beim Bau einen wählt. */
     startAreas: { key: string; name: string; text?: string; extension?: string; vehicles: string[] }[]
     /** Bauzeit eines neuen Gebäudes. */
@@ -289,8 +289,11 @@ export interface Campaign {
 export interface CampaignOutcome {
   started: boolean
   strength: number
-  reason: string
+  /** Fehlt, solange Rückfragen offen sind. */
+  reason?: string
   ratedBy: 'AI' | 'RULES'
+  /** Rückfragen, bevor es eine Bewertung gibt, sonst leer. */
+  questions: string[]
   building: Building
 }
 
@@ -348,12 +351,17 @@ export interface Route {
   emergency?: boolean
 }
 
-/** Dienstzeit in deutscher Ortszeit, Uhrzeiten wie „06:00“. */
-export interface DutyHours {
+/** Dienst an einem Wochentag in deutscher Ortszeit, Uhrzeiten wie „06:00“. */
+export interface DutyDay {
+  /** Tag, an dem der Dienst beginnt, 1 = Montag bis 7 = Sonntag. */
+  day: number
   from: string
   to: string
-  /** Tage, an denen der Dienst beginnt, 1 = Montag bis 7 = Sonntag. */
-  days: number[]
+}
+
+/** Dienstzeiten nach Wochentagen geordnet, fehlende Tage sind dienstfrei. */
+export interface DutyHours {
+  days: DutyDay[]
 }
 
 /** Nur dieses Fahrzeug, alle desselben Typs auf der Wache oder alle desselben Typs. */
@@ -384,6 +392,12 @@ export interface Vehicle {
   /** Fehlt bei Fahrzeugen, die rund um die Uhr im Dienst sind. */
   duty?: DutyHours
   offDuty: boolean
+  /** Holt ohne eigenen Notarzt bei Alarm einen im Krankenhaus ab. */
+  doctorPickup: boolean
+  /** Dann steigt er dort zu. */
+  doctorDue?: string
+  /** Ein geliehener Notarzt ist an Bord. */
+  doctorAboard: boolean
   lat: number
   lon: number
   version: number
@@ -443,6 +457,8 @@ export interface TransportOptions {
   person: Person
   /** Alle im Fahrzeug, bei Großraumfahrzeugen mehrere. */
   persons: Person[]
+  /** Rufname des Notarztfahrzeugs, das mitfährt. */
+  escort?: string
   destinations: TransportDestination[]
 }
 
@@ -674,6 +690,12 @@ export interface Limits {
   salaryPerHour: number
   /** Preis der Werbung je Tag und Stärke. */
   campaignCost: number
+  /** Preis für einen Notarzt vom Krankenhaus. */
+  doctorCost: number
+  /** Bodenfahrzeuge lassen sich höchstens so weit alarmieren (Luftlinie), Luftfahrzeuge unbegrenzt. */
+  maxRoadKm: number
+  /** So lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf. */
+  containerSeconds: number
   /** Neue Leute je Tag und Stärke im Mittel. */
   campaignMembers: number
   /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */
@@ -834,8 +856,11 @@ export interface Transaction {
 
 export interface Place {
   name: string
+  /** Art des Orts, `street` für eine Straße oder `address` für ein Haus */
   kind: string
   postcode: string
+  /** Ort einer Straße oder Adresse */
+  city: string | null
   lat: number
   lon: number
 }

@@ -1,5 +1,6 @@
 package de.leitstellelive.staff;
 
+import de.leitstellelive.vehicles.DoctorPickup;
 import de.leitstellelive.core.GameEvents.StaffArrived;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
@@ -341,7 +342,7 @@ public class PersonnelService implements ApplicationRunner {
         fill(vehicle);
         Vehicle after = changed(vehicle);
         VehicleType type = catalog.vehicleType(vehicle.typeId());
-        if (!type.canRespond(after.crew(), after.trainings())) {
+        if (!type.canRespond(after.crew(), after.trainings()) && !DoctorPickup.ready(after, type, after.crew(), after.trainings())) {
             throw ApiException.conflict("Auf der Wache fehlen freie Kräfte." + (type.requiredTrainings().isEmpty() ? ""
                     : type.requiredTrainings().stream().map(n -> n.count() + " mit " + catalog.trainingName(n.key()))
                     .collect(Collectors.joining(", ", " Nötig sind mindestens ", "."))));
@@ -384,6 +385,22 @@ public class PersonnelService implements ApplicationRunner {
         return changed(vehicle);
     }
 
+    /** Holt ohne eigenen Notarzt bei Alarm einen im Krankenhaus ab. */
+    @Transactional
+    public Vehicle setDoctorPickup(long userId, long vehicleId, boolean pickup) {
+        Vehicle vehicle = lockVehicle(userId, vehicleId);
+        if (!DoctorPickup.suits(catalog.vehicleType(vehicle.typeId()))) {
+            throw ApiException.badRequest("Dieses Fahrzeug braucht keinen Notarzt.");
+        }
+        vehicles.setDoctorPickup(vehicleId, pickup);
+        Vehicle after = changed(vehicle);
+        if (after.status() == 6 && !after.outOfService() && !volunteers.isVolunteer(vehicle.buildingId())) {
+            fill(after);
+            after = changed(after);
+        }
+        return after;
+    }
+
     /**
      * Leitet Besatzung und Status aus dem Personal ab. Unterwegs bleibt alles, wie es ist, der nächste Aufruf folgt
      * dann bei der Rückkehr. Die Fahrzeugsperre sorgt dafür, dass dabei keine Änderung verloren geht.
@@ -398,8 +415,9 @@ public class PersonnelService implements ApplicationRunner {
         if (volunteers.isVolunteer(vehicle.buildingId())) {
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             Vehicle potential = volunteers.potential(vehicle);
-            setCrew(vehicle, potential.crew(), potential.trainings(), volunteers.canLeave(
-                    catalog.vehicleType(vehicle.typeId()), potential.crew(), potential.trainings())
+            VehicleType type = catalog.vehicleType(vehicle.typeId());
+            setCrew(vehicle, potential.crew(), potential.trainings(), (volunteers.canLeave(type, potential.crew(), potential.trainings())
+                    || DoctorPickup.ready(vehicle, type, potential.crew(), potential.trainings()))
                     && (vehicle.unavailableUntil() == null || !vehicle.unavailableUntil().isAfter(Sql.now())));
         } else {
             setCrew(vehicle, assigned);
@@ -409,8 +427,9 @@ public class PersonnelService implements ApplicationRunner {
     private void setCrew(Vehicle vehicle, List<Member> assigned) {
         List<Member> crew = assigned.stream().filter(m -> !m.inCourse()).toList();
         Map<String, Integer> trainings = countTrainings(crew);
+        VehicleType type = catalog.vehicleType(vehicle.typeId());
         setCrew(vehicle, crew.size(), trainings,
-                catalog.vehicleType(vehicle.typeId()).canRespond(crew.size(), trainings));
+                type.canRespond(crew.size(), trainings) || DoctorPickup.ready(vehicle, type, crew.size(), trainings));
     }
 
     private void setCrew(Vehicle vehicle, int crew, Map<String, Integer> trainings, boolean canLeave) {
@@ -435,15 +454,21 @@ public class PersonnelService implements ApplicationRunner {
                 .sorted(Comparator.comparingInt((Member m) -> m.trainings().size() - (hasBreathing(m) ? 1 : 0))
                         .thenComparing(m -> !hasBreathing(m))).forEach(pool::add);
         List<Member> crew = new ArrayList<>();
-        for (TrainingNeed need : catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment())) {
+        // Ohne eigenen Notarzt fährt ein Notfallsanitäter, und ein Platz bleibt frei.
+        boolean pickup = vehicle.doctorPickup() && DoctorPickup.suits(type)
+                && pool.stream().noneMatch(m -> m.trainings().contains(DoctorPickup.DOCTOR));
+        int seats = type.maxCrew() - (pickup ? 1 : 0);
+        for (TrainingNeed listed : catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment())) {
+            TrainingNeed need = pickup && listed.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : listed;
             long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
             crew.addAll(pool.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
-                    .limit(Math.max(0, Math.min(missing, type.maxCrew() - crew.size()))).toList());
+                    .limit(Math.max(0, Math.min(missing, seats - crew.size()))).toList());
         }
-        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, type.maxCrew() - crew.size())).toList()
+        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, seats - crew.size())).toList()
                 .forEach(crew::add);
-        if (crew.size() <= type.maxCrew() && type.canRespond(crew.size(), countTrainings(crew))) {
-            assigned.stream().filter(Member::inCourse).limit(type.maxCrew() - crew.size()).forEach(crew::add);
+        if (crew.size() <= seats && (type.canRespond(crew.size(), countTrainings(crew))
+                || DoctorPickup.ready(vehicle, type, crew.size(), countTrainings(crew)))) {
+            assigned.stream().filter(Member::inCourse).limit(seats - crew.size()).forEach(crew::add);
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
         }

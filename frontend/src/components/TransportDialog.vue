@@ -61,6 +61,7 @@ async function send(destination: TransportDestination) {
         </template>
         <template v-else><strong>{{ options.person.name }}</strong><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
       </p>
+      <p v-if="options?.escort" class="person">Wegen der schweren Verletzungen begleitet <strong>{{ options.escort }}</strong> den Transport und ist nach der Übergabe wieder frei.</p>
       <p v-if="failed && !options" class="empty">Die Ziele konnten nicht geladen werden. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>
       <p v-else-if="!options" class="empty">Ziele und Fahrzeiten werden geladen …</p>
       <template v-else-if="options.destinations.length">

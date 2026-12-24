@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.21.0
+
+Adresssuche auf der Karte, sichtbare Anhänger und Abrollbehälter, Ortsverbände für den Rettungsdienst.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Über der Karte suchst du jede Adresse mit Straße, Hausnummer und Ort, auch beim Bauen
+- Zugfahrzeuge ziehen ihre Anhänger sichtbar hinter sich her. Wechsellader holen den Abrollbehälter erst auf und fahren dann los
+- Neues Fahrzeug KEF (Kleineinsatzfahrzeug) mit vier eigenen Einsätzen
+- Neu: Ortsverband Rettungsdienst, zum Beispiel für GW-San, ELW und MTW. Aus dem bisherigen SEG-Standort wird dieser Ortsverband,
+  bestehende sind ab jetzt ehrenamtlich. Ortsverbände und Rettungswachen besetzt du ehrenamtlich oder hauptamtlich
+- Fehlt dir Notarztpersonal, fährt das NEF gegen Credits erst zum nächsten Krankenhaus und holt dort eine Notärztin oder einen
+  Notarzt ab
+- Bei schweren Verletzungen begleitet das NEF den Transport bis ins Krankenhaus
+- Dienstzeiten stellst du jetzt für jeden Wochentag einzeln ein, auch ganz ohne Dienst an einem Tag
+- Hubschrauber sind auf der ganzen Karte alarmierbar, alle anderen Fahrzeuge bis 250 km Luftlinie
+- Ist eine Werbeaktion zu knapp beschrieben, bekommst du Rückfragen, bevor sie bewertet wird
+- Mehr Abwechslung im Funk
+
 ## 0.20.0
 
 Über 180 neue Einsätze, neue Fahrzeuge und die Wachen deines Verbands auf der Karte.

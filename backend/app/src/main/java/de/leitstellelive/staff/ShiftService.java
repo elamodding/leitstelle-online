@@ -119,7 +119,7 @@ public class ShiftService implements JobHandler, ApplicationRunner {
 
     /** Nach einem Start oder Hard-Reset: Status und geplante Wechsel passen wieder zur Uhrzeit. */
     public void settle() {
-        db.sql("SELECT id FROM vehicles WHERE duty_from IS NOT NULL ORDER BY id").query(Long.class).list()
+        db.sql("SELECT id FROM vehicles WHERE duty_json IS NOT NULL ORDER BY id").query(Long.class).list()
                 .forEach(id -> tx.executeWithoutResult(status -> {
                     Vehicle vehicle = lock(id);
                     if (vehicle != null && vehicle.duty() != null) {

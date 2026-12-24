@@ -709,19 +709,19 @@ setup_routing() {
   ok "Routing-Graph und Ortsdaten importiert"
 }
 
-# Versionen vor 0.9.0 haben kein Gelände (Ufer, Berge, Küste) eingelesen. Das holt ein Update nach, während das Spiel
-# schon läuft. Ein Fehler ist kein Grund für ein Rollback: Es fehlen dann nur die Wachen, die Gelände brauchen.
+# Versionen vor 0.9.0 haben kein Gelände (Ufer, Berge, Küste) eingelesen, Versionen vor 0.21.0 keine Straßen für die
+# Adresssuche. Das holt ein Update nach, während das Spiel schon läuft. Ein Fehler ist kein Grund für ein Rollback.
 refresh_geodata() {
-  step "Geländedaten"
-  if [[ $(sql -d "$DB" -c 'SELECT EXISTS (SELECT 1 FROM terrain)') == t ]]; then
-    ok "Geländedaten sind vorhanden"
+  step "Ortsdaten"
+  if [[ $(sql -d "$DB" -c 'SELECT EXISTS (SELECT 1 FROM terrain) AND EXISTS (SELECT 1 FROM streets)') == t ]]; then
+    ok "Ortsdaten sind vorhanden"
     return
   fi
-  info "Lese Ufer, Berge und Küste aus den OSM-Daten. Das Spiel läuft dabei weiter."
+  info "Lese Adressen, Ufer, Berge und Küste aus den OSM-Daten. Das Spiel läuft dabei weiter."
   if (load_geodata); then
-    ok "Orte und Gelände importiert"
+    ok "Orte, Adressen und Gelände importiert"
   else
-    warn "Die Geländedaten fehlen noch. Wasser-, Berg- und Seenotrettung lassen sich erst danach bauen: Führe das Update erneut aus."
+    warn "Die Ortsdaten sind noch nicht vollständig. Bis dahin findet die Suche keine Adressen, und nach einem Update von einer Version vor 0.9.0 fehlt das Gelände für Wasser-, Berg- und Seenotrettung. Führe das Update erneut aus."
   fi
 }
 
@@ -731,8 +731,8 @@ enough_space() {
   size=$(osm_size)
   loaded=$(stat -c %s "$1" 2>/dev/null || echo 0)
   free=$(df --output=avail -B1 "$DATA" | tail -1)
-  if ((free < size - loaded + 5000000000)); then
-    warn "Für die Geländedaten sind unter $DATA zu wenig Bytes frei: $free, nötig sind $((size - loaded + 5000000000))."
+  if ((free < size - loaded + 9000000000)); then
+    warn "Für die Ortsdaten sind unter $DATA zu wenig Bytes frei: $free, nötig sind $((size - loaded + 9000000000))."
     return 1
   fi
 }

@@ -115,7 +115,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "gameSpeed": 1,
-  "settings": { "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "",
+  "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false } }
 ```
 
@@ -141,14 +141,13 @@ Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: 
 Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
-{ "maxDistanceKm": 50, "maxAirDistanceKm": 0, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
+{ "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
   "situationReports": true, "tutorial": false, "setup": false }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
 |---|---|---|---|
-| `maxDistanceKm` | größte Fahrstrecke angezeigter Fahrzeuge im Einsatzfenster | 1, 5, 10, 20, 40, 50, 100, 200, 300, 400 | 50 |
-| `maxAirDistanceKm` | dasselbe für Luftfahrzeuge, 0 = unbegrenzt | 0, 50, 100, 200, 500, 1000 | 0 |
+| `maxDistanceKm` | größte Fahrstrecke angezeigter Bodenfahrzeuge im Einsatzfenster, 250 = alle im erlaubten Umkreis | 1, 5, 10, 20, 40, 50, 100, 200, 250 | 50 |
 | `allianceRadio` | Verbundsfunk mithören | `true`, `false` | `true` |
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
@@ -247,9 +246,10 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken.
-`volunteerOption`: Beim Bau lässt sich zwischen Freiwilliger und Berufsfeuerwehr wählen.
+`volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
+dort trotzdem kein Gehalt.
 
-Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz mit THW und SEG), `water`, `mountain`, `sea`.
+Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz), `water`, `mountain`, `sea`.
 
 Fahrzeugtyp (`vehicleTypes`):
 
@@ -348,6 +348,9 @@ Besatzung oder eine Pflichtausbildung aus `requiredTrainings` fehlt. Mit weniger
 unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug weiteralarmiert ist, in der Reihenfolge,
 in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
+
+`doctorPickup`: holt ohne eigenen Notarzt einen im Krankenhaus ab. Während der Anfahrt dorthin nennt `doctorDue`, wann er
+zusteigt, danach ist `doctorAboard` bis zur Rückkehr wahr und er zählt in `crew` und `trainings` mit.
 
 Bei Freiwilligen Feuerwehren nennen `crew` und `trainings` auf der Wache, wer höchstens mitfahren könnte. Beim Alarm
 wird die Besatzung ausgelost. Sind darunter weniger als `limits.minBreathing` AGT, kommt zur Abfahrtszeit eine Funkmeldung
@@ -454,12 +457,15 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 
 ## Orte
 
-### GET /api/v1/places?q={text}
+### GET /api/v1/places?q={text}&lat={lat}&lon={lon}
 
-Orte, deren Name mit der Eingabe beginnt (mindestens 2 Zeichen, höchstens 8 Treffer).
+Orte, Straßen und Adressen (mindestens 2 Zeichen, höchstens 8 Treffer): „Bremen“, „Hauptstr.“, „Goethestraße 5a, 95444
+Bayreuth“ oder „Am Markt Celle“. `lat` und `lon` sind freiwillig, gleichnamige Straßen in der Nähe kommen dann zuerst.
+`kind` ist die Art des Orts, `street` oder `address`. Hat eine Straße die gesuchte Hausnummer nicht, kommt sie als
+`street`. `city` steht nur bei Straßen und Adressen.
 
 ```json
-[ { "name": "Bremen", "kind": "city", "postcode": "", "lat": 53.08, "lon": 8.80 } ]
+[ { "name": "Bremen", "kind": "city", "postcode": "", "city": null, "lat": 53.08, "lon": 8.80 } ]
 ```
 
 ## Gebäude und Fahrzeuge
@@ -634,13 +640,17 @@ Läuft schon eine, oder ist die Wache voll: 409.
 |---|---|
 | `POST /api/v1/buildings/{id}/advertising` | `{ "strength": 2, "days": 3 }`: bezahlte Werbung, Stärke 1 bis 5, 1 bis 3 Tage, `limits.campaignCost` × Stärke × Tage Credits. Antwort: Gebäude. Nicht bei Freiwilligen Feuerwehren (409) |
 | `POST /api/v1/buildings/{id}/public-relations` | `{ "description": "...", "days": 3 }`: kostenlose Öffentlichkeitsarbeit einer Freiwilligen Feuerwehr, 20 bis 800 Zeichen. Eine frühere Beschreibung noch einmal: 409. Höchstens 10 je Stunde |
+| `POST /api/v1/buildings/{id}/public-relations/answers` | `{ "answers": ["...", ""] }`: Antworten auf die Rückfragen in deren Reihenfolge, je höchstens 400 Zeichen, leer ist erlaubt. Danach steht die Bewertung fest. Ohne offene Rückfragen: 409 |
 
 Die Antwort der Öffentlichkeitsarbeit nennt die Bewertung. Bei `started: false` war die Aktion nicht sinnvoll genug,
 es beginnt nichts, und man kann es gleich noch einmal versuchen.
 
 ```json
-{ "started": true, "strength": 4, "reason": "Eine starke Aktion mit klarem Plan.", "ratedBy": "RULES", "building": { } }
+{ "started": true, "strength": 4, "reason": "Eine starke Aktion mit klarem Plan.", "ratedBy": "RULES", "questions": [], "building": { } }
 ```
+
+Reicht die Beschreibung nicht aus, enthält `questions` ein bis drei Rückfragen, `reason` fehlt, und es beginnt noch nichts. Eine neue
+Beschreibung ersetzt offene Rückfragen. `campaigns.questions` schaltet sie ab.
 
 Bewertet wird durch eine KI (`features.aiRating`) oder nach festen Regeln, auch wenn die KI ausfällt.
 
@@ -677,16 +687,29 @@ Ausrücken, bleibt alles unverändert: 409.
 ### PUT /api/v1/vehicles/{id}/duty
 
 ```json
-{ "from": "06:00", "to": "16:45", "days": [1, 2, 3, 4, 5], "scope": "STATION" }
+{ "days": [{ "day": 1, "from": "06:00", "to": "16:45" }, { "day": 6, "from": "08:00", "to": "13:00" }], "scope": "STATION" }
 ```
 
-Dienstzeit in deutscher Ortszeit. `days`: Tage, an denen der Dienst beginnt (1 = Montag bis 7 = Sonntag). Liegt `to` vor `from`,
-endet er am nächsten Tag. Ohne `from` und `to` gilt wieder rund um die Uhr. `scope`: `VEHICLE` (Vorgabe), `STATION` (alle
-desselben Typs auf der Wache) oder `ALL` (alle eigenen desselben Typs). Antwort: Liste der geänderten Fahrzeuge.
+Dienstzeiten in deutscher Ortszeit, für jeden Wochentag eine eigene. `day`: Tag, an dem der Dienst beginnt (1 = Montag bis 7 =
+Sonntag), fehlende Tage sind dienstfrei. Liegt `to` nicht nach `from`, endet er am nächsten Tag, gleiche Zeiten sind 24 Stunden. Ohne
+`days` gilt wieder rund um die Uhr. `scope`: `VEHICLE` (Vorgabe), `STATION` (alle desselben Typs auf der Wache) oder `ALL` (alle
+eigenen desselben Typs). Antwort: Liste der geänderten Fahrzeuge.
 
-Fahrzeuge haben dann `duty` (`from`, `to`, `days`), dazu immer `offDuty`. Außerhalb der Dienstzeit stehen sie im Status 6, und eine
+Fahrzeuge haben dann `duty` (`days`), dazu immer `offDuty`. Außerhalb der Dienstzeit stehen sie im Status 6, und eine
 Alarmierung landet in `rejected`. Laufende und vorgemerkte Einsätze erledigen sie noch. Beginn und Ende meldet `vehicle.status`.
-Gleiche oder fehlende Zeiten und keine Tage: 400. Geht auch unterwegs.
+Leere Liste, doppelte Tage oder fehlende Zeiten: 400. Geht auch unterwegs.
+
+### PUT /api/v1/vehicles/{id}/doctor
+
+Legt fest, ob das Fahrzeug ohne eigenen Notarzt bei Alarm einen im nächsten Krankenhaus abholt. Es braucht dann einen
+Notfallsanitäter und einen freien Platz. Jede Abholung kostet `limits.doctorCost` Credits, gebucht beim Einstieg. Antwort: Fahrzeug.
+
+```json
+{ "pickup": true }
+```
+
+Fahrzeug braucht keinen Notarzt oder fliegt: 400. Nicht auf der Wache: 409. Bei der Alarmierung landet das Fahrzeug ohne
+erreichbares Krankenhaus in `rejected`. Reichen die Credits nicht: 409, mit anderen Fahrzeugen zusammen ebenfalls `rejected`.
 
 ### PUT /api/v1/vehicles/{id}/service
 
@@ -756,6 +779,8 @@ Spieler können keine Einsätze anlegen. Sie entstehen auf dem Server, auch durc
 
 Alarmiert 1 bis 50 eigene Fahrzeuge zu einem eigenen Einsatz, einem freigegebenen Einsatz oder einer Großlage
 des Verbunds. Dasselbe Zugriffsrecht gilt für `recall`, `reports` und `travel-times`. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
+Bodenfahrzeuge dürfen höchstens `limits.maxRoadKm` (250) Kilometer Luftlinie entfernt sein, sonst landen sie in `rejected`. Für Luftfahrzeuge gibt es
+keine Grenze.
 
 ```json
 { "vehicleIds": [11, 12, 13], "redirect": false, "followUp": true }
@@ -809,7 +834,7 @@ und Spieler (429). Fremde oder unbekannte Einsätze: 404, beendete: 409.
 
 Fahrzeiten zum Einsatzort, schnellstes zuerst, für alle verfügbaren eigenen Fahrzeuge und für jene, die bei
 einem anderen eigenen Einsatz auf Anfahrt oder vor Ort sind. `meters` ist die Fahrstrecke. Fahrzeuge ohne
-Straßenverbindung und solche in Status 6 fehlen.
+Straßenverbindung, jenseits von `limits.maxRoadKm` und solche in Status 6 fehlen.
 
 ```json
 [ { "vehicleId": 11, "seconds": 160, "meters": 2400 } ]
@@ -887,9 +912,11 @@ erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden,
 ```json
 { "person": { }, "persons": [ { } ],
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
-                      "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ] }
+                      "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ],
+  "escort": "Rettung Bremen 1/82-1" }
 ```
 
+`escort` ist der Rufname des Notarztfahrzeugs, das bei schweren Verletzungen mitfährt, und fehlt sonst.
 `persons` sind alle im Fahrzeug, bei Großraumfahrzeugen mehrere, `person` ist die erste davon, beide aufgebaut wie in
 `persons` des Einsatzes. Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle. `credits` ist die Vergütung an diesem Ziel: bei passender
 Fachabteilung mit deren Aufschlag, bei fehlender nur der Anteil `economy.wrongDepartmentFactor`. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`
@@ -1375,7 +1402,8 @@ Recht `ECONOMY`.
 | `economy.wrongDepartmentFactor` | 0 bis 1 |
 | `construction.maxHours` | 1 bis 720 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
-| `staff.salaryPerHour` | 0 bis 100.000 |
+| `staff.salaryPerHour`, `economy.doctorCost` | 0 bis 100.000 |
+| `campaigns.questions` | Wahrheitswert |
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |
@@ -1513,7 +1541,10 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /ai/models` | `{ "key", "url" }`: prüft den Schlüssel, Antwort Liste der Modelle |
 | `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
 | `DELETE /ai` | KI abschalten und Schlüssel löschen |
-| `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source" } }` oder `{ "at", "error" }` |
+| `GET /ai/radio` | Funksprüche der KI: `lines` (`id`, `key` der festen Texte zum selben Anlass, `text`, `createdAt`) und `last` (`at`, `added`, `error`) |
+| `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI oder während eines anderen Laufs 409 |
+| `DELETE /ai/radio/{id}` | einen Funkspruch löschen |
+| `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source", "questions" } }` oder `{ "at", "error" }` |
 | `GET /discord` | `bot`, `options`, `defaults`, `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
 | `DELETE /discord` | Bot abschalten und Token löschen, die Einstellungen bleiben |
@@ -1563,6 +1594,12 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 2 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
 | `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |
+| `missions.maxRoadKm` | 10 bis 250 |
+| `turnout.containerSeconds` | 0 bis 300 |
+| `transport.doctorSeconds` / `transport.handoverSeconds` | 0 bis 600 / 1 bis 3600 |
+| `transport.bedMinutes`, `transport.cellMinutes` | 1 bis 10.000 |
+| `transport.escort` | Wahrheitswert |
+| `radio.ai` / `radio.aiHours` / `radio.aiShare` / `radio.aiKeep` | Schalter / 1 bis 168 / 0 bis 100 / 5 bis 200 |
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |
 | `alliance.maxMajors` / `alliance.majorMinMembers` | 1 bis 10 / 1 bis 50 |

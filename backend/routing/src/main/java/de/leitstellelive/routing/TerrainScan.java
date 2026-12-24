@@ -17,10 +17,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Sucht Ufer, Berge und Küste für die Einsätze der Wasser-, Berg- und Seenotrettung. In der OSM-Datei stehen Punkte
+ * Sucht Ufer, Berge und Küste für die Einsätze der Wasser-, Berg- und Seenotrettung und Krankenhäuser, an denen ein
+ * Notarzt zusteigen kann. In der OSM-Datei stehen Punkte
  * vor Wegen und Wege vor Relationen, deshalb merkt sich ein Vorlauf, welche Punkte gebraucht werden.
  *
- * <p>Zeilenformat: {@code T  Art  Name  (leer)  (leer)  lat  lon} mit den Arten WATER, MOUNTAIN und COAST.
+ * <p>Zeilenformat: {@code T  Art  Name  (leer)  (leer)  lat  lon} mit den Arten WATER, MOUNTAIN, COAST und HOSPITAL.
  */
 final class TerrainScan {
 
@@ -42,7 +43,8 @@ final class TerrainScan {
     private TerrainScan() {
     }
 
-    static TerrainScan of(Path osmFile, Consumer<Phase> progress) throws Exception {
+    /** @param ways bekommt nebenbei jeden Weg, damit die große Datei nicht noch einmal gelesen werden muss */
+    static TerrainScan of(Path osmFile, Consumer<Phase> progress, Consumer<ReaderWay> ways) throws Exception {
         TerrainScan scan = new TerrainScan();
         // Große Seen sind Relationen, deren Uferlinien selbst keine Angaben tragen.
         LongObjectHashMap<String> shores = new LongObjectHashMap<>();
@@ -58,12 +60,15 @@ final class TerrainScan {
         progress.accept(Phase.TERRAIN);
         read(osmFile, new SkipOptions(true, false, true), element -> {
             if (element instanceof ReaderWay way) {
+                ways.accept(way);
                 Mark mark = classify(way);
                 if (mark == null && shores.containsKey(way.getId())) {
                     mark = new Mark("WATER", shores.get(way.getId()));
                 }
                 if (mark != null) {
-                    for (int i = 0; i < way.getNodes().size(); i += STEP) {
+                    // Von einem Krankenhaus genügt ein Punkt.
+                    int end = mark.kind.equals("HOSPITAL") ? 1 : way.getNodes().size();
+                    for (int i = 0; i < end; i += STEP) {
                         scan.marks.put(way.getNodes().get(i), mark);
                     }
                 }
@@ -92,7 +97,14 @@ final class TerrainScan {
                 .contains(e.getTag("water", ""));
     }
 
+    private static boolean isHospital(ReaderElement e) {
+        return "hospital".equals(e.getTag("amenity")) && !name(e).isEmpty() && !"no".equals(e.getTag("emergency"));
+    }
+
     private static Mark classify(ReaderWay way) {
+        if (isHospital(way)) {
+            return new Mark("HOSPITAL", name(way));
+        }
         String natural = way.getTag("natural", "");
         String waterway = way.getTag("waterway", "");
         if (natural.equals("coastline")) {
@@ -105,6 +117,9 @@ final class TerrainScan {
     }
 
     private static Mark classify(ReaderNode node) {
+        if (node.hasTags() && isHospital(node)) {
+            return new Mark("HOSPITAL", name(node));
+        }
         if (!node.hasTags() || !PEAKS.contains(node.getTag("natural", "")) || name(node).isEmpty()) {
             return null;
         }
@@ -128,7 +143,7 @@ final class TerrainScan {
         }
         String cell = mark.kind + Math.round(node.getLat() * 100) + "/" + Math.round(node.getLon() * 66);
         if (perCell.merge(cell, 1, Integer::sum) <= MAX_PER_CELL) {
-            GeodataExtractor.write(out, "T", mark.kind, mark.name, "", "", node);
+            GeodataExtractor.write(out, "T", mark.kind, mark.name, "", "", node.getLat(), node.getLon());
             written++;
         }
     }

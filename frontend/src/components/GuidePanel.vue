@@ -66,7 +66,7 @@ async function start() {
       </details>
       <details>
         <summary>Welche Organisationen kann ich wann bauen?</summary>
-        <p>Mit Feuerwehr, Polizei, THW und Rettungsdienst kannst du sofort anfangen. Beim ersten THW-Ortsverband wählst du einen Fachbereich, der gleich dabei ist. SEG, Wasser-, Berg- und Seenotrettung kommen später dazu: Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
+        <p>Mit Feuerwehr, Polizei, THW und Rettungsdienst kannst du sofort anfangen. Beim ersten THW-Ortsverband wählst du einen Fachbereich, der gleich dabei ist. Ortsverband des Rettungsdienstes, Wasser-, Berg- und Seenotrettung kommen später dazu: Wie viele eigene Gebäude du vorher brauchst, steht im Baumenü. Die Wasserrettung braucht ein Gewässer in der Nähe, die Bergrettung Berge oder Felsen, die Seenotrettung die Küste.</p>
       </details>
       <details>
         <summary>Wie funktionieren Folgeeinsätze?</summary>

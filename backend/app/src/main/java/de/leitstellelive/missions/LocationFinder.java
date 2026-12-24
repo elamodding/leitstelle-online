@@ -115,7 +115,7 @@ class LocationFinder {
     /** Luftlinie in Metern, für den Umkreis einer Wache genau genug. */
     static double distance(LatLon a, LatLon b) {
         double north = (b.lat() - a.lat()) * 111_320;
-        double east = (b.lon() - a.lon()) * 111_320 * Math.cos(Math.toRadians(a.lat()));
+        double east = (b.lon() - a.lon()) * 111_320 * Math.cos(Math.toRadians((a.lat() + b.lat()) / 2));
         return Math.hypot(north, east);
     }
 

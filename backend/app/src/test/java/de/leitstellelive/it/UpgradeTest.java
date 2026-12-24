@@ -510,4 +510,33 @@ class UpgradeTest extends StaffFixtures {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
     }
+
+    /** V32 gibt jedem gewählten Wochentag die bisherige Dienstzeit. */
+    @Test
+    void migrationKeepsDutyHours() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("31").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7)").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT (SELECT id FROM users), min(id), 'Wache', "
+                    + "ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography FROM building_types").update();
+            old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom, duty_from, duty_to, duty_days) "
+                    + "SELECT b.user_id, b.id, (SELECT min(id) FROM vehicle_types), 'KTW', 2, 2, b.geom, '06:00'::time, '16:45'::time, '{6,1}'::int[] "
+                    + "FROM buildings b UNION ALL SELECT b.user_id, b.id, (SELECT min(id) FROM vehicle_types), 'RTW', 2, 2, b.geom, "
+                    + "NULL, NULL, NULL FROM buildings b").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT duty_json = '{\"days\": [{\"day\": 1, \"from\": \"06:00\", \"to\": \"16:45\"}, "
+                    + "{\"day\": 6, \"from\": \"06:00\", \"to\": \"16:45\"}]}' FROM vehicles WHERE callsign = 'KTW'")
+                    .query(Boolean.class).single()).isTrue();
+            assertThat(old.sql("SELECT duty_json IS NULL FROM vehicles WHERE callsign = 'RTW'").query(Boolean.class).single()).isTrue();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
 }

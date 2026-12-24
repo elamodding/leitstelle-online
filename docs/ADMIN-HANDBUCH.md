@@ -345,7 +345,7 @@ geleert wurde, bleibt leer.
   einen Platzhalter, zum Beispiel `{lage}` bei der Eskalation; die Seite nennt ihn. Dazu gehören auch die
   Antworten des Anrufers zu Ort und Verletzten
 - **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei,
-  Katastrophenschutz, Wasser-, Berg- und Seenotrettung, SEG und Hubschrauber. Platzhalter
+  Katastrophenschutz, Wasser-, Berg- und Seenotrettung, Ortsverband Rettungsdienst und Hubschrauber. Platzhalter
   `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}` (Pflicht), `{nr:2}` füllt auf zwei Stellen auf. Gilt nur
   für neu gekaufte Fahrzeuge
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter
@@ -361,6 +361,11 @@ Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, 
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
 Personal gewinnen Spieler nur über Werbung. Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
+Notarzt vom Krankenhaus: Ohne eigenen Notarzt holt ein Fahrzeug auf Wunsch des Spielers unterwegs einen ab. Der Preis (Vorgabe
+500 Credits) steht unter „Wirtschaft“, die Dauer des Halts unter „System“, „Transport“. Dort schaltest du auch ab, dass ein NEF
+schwer Verletzte ins Krankenhaus begleitet, und stellst Übergabe- und Liegezeiten ein. Die Krankenhäuser stammen aus den
+Kartendaten, dazu kommen eigene und die des Verbunds.
+
 Ausrückzeiten der ehrenamtlichen und der hauptamtlichen Wachen unter „System“. Dort steht auch, welcher Anteil der Leute bei jedem Alarm
 mindestens kommt, wie viele AGT ein Fahrzeug zum Ausrücken braucht (Vorgabe 2, 0 schaltet die Regel ab) und wie lange es
 sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewertet auf Wunsch eine KI, siehe
@@ -519,13 +524,18 @@ Spiel dabei neu, meldet die Seite das und verbindet sich von selbst wieder.
 
 ### KI einrichten
 
-1. Beim Anbieter Groq ein Konto ohne Zahlungsdaten und unter „API Keys“ einen Schlüssel anlegen
-2. Reiter „KI“: Schlüssel eintragen, „Schlüssel prüfen und Modelle laden“
-3. Modell wählen (`openai/gpt-oss-120b` ist vorausgewählt, wenn es das gibt), „Speichern und einschalten“
+1. Reiter „KI“: Anbieter wählen (Google Gemini, Mistral, Groq, eigene KI auf dem Server oder ein anderer). Darunter steht, was er
+   kostet und wo es den Schlüssel gibt
+2. Schlüssel eintragen, „Schlüssel prüfen und Modelle laden“
+3. Modell wählen, ein passendes ist meist vorgewählt, „Speichern und einschalten“
 4. Mit „Bewerten lassen“ einen Text ausprobieren
 
 Der Reiter zeigt auch Verbrauch und letzten Fehler. Die Tagesgrenze steht unter „Wirtschaft“. „KI abschalten“ löscht den
 Schlüssel, danach bewerten feste Regeln.
+
+Dieselbe KI schreibt ab und zu neue Funksprüche, solange gespielt wird. Unter „Neue Funksprüche“ siehst du sie nach Anlass sortiert,
+löschst unpassende und lässt mit „Jetzt neue schreiben“ sofort welche schreiben. Abschalter, Abstand, Anteil am Funk und Vorrat stehen
+unter „System“. Deine festen Texte unter „Texte“ bleiben, wie sie sind, und kommen weiter vor.
 
 ### Discord-Bot
 

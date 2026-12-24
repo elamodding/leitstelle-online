@@ -23,16 +23,16 @@ Verbindungsabbruch sie nicht beendet.
 
 ```bash
 # Auf meinem PC:
-scp leitstelle-live-installer-0.20.0.run root@MEIN-SERVER:/root/
+scp leitstelle-live-installer-0.21.0.run root@MEIN-SERVER:/root/
 
 # Auf dem Server – der eine Befehl:
-sudo bash /root/leitstelle-live-installer-0.20.0.run
+sudo bash /root/leitstelle-live-installer-0.21.0.run
 ```
 
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.20.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.21.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.
@@ -114,7 +114,7 @@ Belegt schon ein anderer Webserver oder Proxy die Ports 80 und 443 (zum Beispiel
 oder Caddy in Docker), bekommt das Spiel einen eigenen Port:
 
 ```bash
-sudo bash leitstelle-live-installer-0.20.0.run --port 8090 --domain spiel.example.de --email admin@example.de
+sudo bash leitstelle-live-installer-0.21.0.run --port 8090 --domain spiel.example.de --email admin@example.de
 ```
 
 Leite dann im vorhandenen Proxy die Domain an das Spiel weiter:
@@ -165,8 +165,8 @@ Ablauf: Datenbank sichern, neue Version nach `releases/` kopieren, Symlink `curr
 systemd-Units und Nginx-Einbindung erneuern, bei geändertem Routing-Format den Graphen neu berechnen
 (das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung.
 
-Beim ersten Update auf 0.9.0 oder neuer lädt der Installer danach noch einmal die OSM-Daten und liest daraus Ufer, Berge und
-Küste für die Wasser-, Berg- und Seenotrettung. Das Spiel läuft schon wieder, plane für Deutschland trotzdem
+Beim ersten Update auf 0.21.0 oder neuer lädt der Installer danach noch einmal die OSM-Daten und liest daraus Straßen und
+Hausnummern für die Adresssuche und die Krankenhäuser. Das Spiel läuft schon wieder, plane für Deutschland trotzdem
 etwas Zeit und rund 10 GB freien Speicher ein (Download und Reserve). Misslingt dieser Schritt, meldet der Installer es am Ende. Das Update bleibt
 gültig; ein erneuter Aufruf derselben Installer-Datei holt den Schritt nach.
 
@@ -249,12 +249,17 @@ Nenne das in deiner Datenschutzerklärung.
 ### KI für die Öffentlichkeitsarbeit
 
 Freiwillige Feuerwehren gewinnen Mitglieder mit selbst beschriebenen Aktionen. Ohne weitere Einrichtung bewertet das
-Spiel sie nach festen Regeln. Auf Wunsch übernimmt das eine KI beim Anbieter [Groq](https://console.groq.com/keys), dessen
-kostenloser Tarif dafür reicht:
+Spiel sie nach festen Regeln. Auf Wunsch übernimmt das eine KI. Zur Wahl stehen:
 
-1. Konto anlegen, keine Zahlungsdaten hinterlegen, dann entstehen keine Kosten
-2. Unter „API Keys“ einen Schlüssel erstellen
-3. Im Admin-Bereich unter „Server und KI“, „KI“ eintragen, prüfen, Modell wählen und speichern
+| Anbieter | Kosten |
+|---|---|
+| [Google Gemini](https://aistudio.google.com/apikey) | Für Angebote an Nutzer in der EU verlangt Google ein [Projekt mit Zahlungsart](https://ai.google.dev/gemini-api/terms). Bei kurzen Texten bleibt der Verbrauch klein. |
+| [Mistral](https://console.mistral.ai/api-keys) | Anbieter aus der EU. Ob dein Konto Gratis-Anfragen enthält, steht dort unter den Nutzungsgrenzen. |
+| [Groq](https://console.groq.com/keys) (nicht Grok von xAI) | Gratis-Tarif mit [Tagesgrenze](https://console.groq.com/docs/rate-limits) |
+| Ollama auf dem eigenen Server | kostenlos, braucht einige GB Arbeitsspeicher |
+
+1. Beim Anbieter einen Schlüssel erstellen
+2. Im Admin-Bereich unter „Server und KI“, „KI“ Anbieter wählen, Schlüssel eintragen, prüfen, Modell wählen und speichern
 
 Dasselbe geht auf dem Server:
 
@@ -263,7 +268,7 @@ sudo leitstelle-live ai
 ```
 
 Beides gilt nach wenigen Sekunden ohne Neustart. Schlüssel und Modell stehen in der Datenbank und damit auch in deren Backups;
-angezeigt wird der Schlüssel nirgends mehr. Ist das Gratis-Kontingent verbraucht oder `api.groq.com` nicht erreichbar, gelten die festen
+angezeigt wird der Schlüssel nirgends mehr. Ist das Kontingent verbraucht oder der Anbieter nicht erreichbar, gelten die festen
 Regeln. Übertragen wird nur der Text der Aktion, kein Name und keine Adresse. Nenne das in deiner Datenschutzerklärung.
 
 Andere Anbieter mit derselben Schnittstelle (OpenAI-kompatibel) trägst du im Admin-Bereich unter „Anderer Anbieter“ ein. `AI_URL`,
@@ -411,7 +416,7 @@ AAAA) auf diesen Server zeigt und Port 80 von außen erreichbar ist (auch in der
 Dann:
 
 ```bash
-sudo bash leitstelle-live-installer-0.20.0.run --repair
+sudo bash leitstelle-live-installer-0.21.0.run --repair
 ```
 
 ### Zu wenig RAM beim Routing-Import
@@ -419,7 +424,7 @@ sudo bash leitstelle-live-installer-0.20.0.run --repair
 Verwende ein Bundesland. Während der Erstinstallation:
 
 ```bash
-sudo bash leitstelle-live-installer-0.20.0.run \
+sudo bash leitstelle-live-installer-0.21.0.run \
   --osm-url https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf
 ```
 
@@ -483,8 +488,8 @@ offen sein. Datenbank, Redis, Backend und Routing lauschen nur lokal.
 ## Entfernen
 
 ```bash
-sudo bash leitstelle-live-installer-0.20.0.run --uninstall            # Daten bleiben
-sudo bash leitstelle-live-installer-0.20.0.run --uninstall --purge    # alles löschen
+sudo bash leitstelle-live-installer-0.21.0.run --uninstall            # Daten bleiben
+sudo bash leitstelle-live-installer-0.21.0.run --uninstall --purge    # alles löschen
 ```
 
 Pakete, Firewall-Regeln und Zertifikate bleiben in beiden Fällen bestehen.

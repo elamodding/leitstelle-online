@@ -20,7 +20,14 @@ const addStaff = () => (data.value.capacity.staff ??= []).push({ count: 1, train
 
 function setVolunteerOption(on: boolean) {
   if (on) data.value.capacity.volunteerOption = true
-  else delete data.value.capacity.volunteerOption
+  else {
+    delete data.value.capacity.volunteerOption
+    delete data.value.capacity.freeStaff
+  }
+}
+function setFreeStaff(on: boolean) {
+  if (on) data.value.capacity.freeStaff = true
+  else delete data.value.capacity.freeStaff
 }
 
 function setLevels(on: boolean) {
@@ -68,6 +75,7 @@ function removeStaff(index: number) {
       </select>
     </label>
     <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Ehrenamtlich oder hauptamtlich wählbar</label>
+    <label v-if="data.capacity.volunteerOption" class="check"><input type="checkbox" :checked="data.capacity.freeStaff" @change="setFreeStaff(($event.target as HTMLInputElement).checked)" /> Hauptamtliche kosten hier kein Gehalt</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
     <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>

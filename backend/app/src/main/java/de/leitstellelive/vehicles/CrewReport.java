@@ -56,7 +56,7 @@ public class CrewReport implements JobHandler {
     /** Nur bei der Feuerwehr ist von Atemschutz die Rede. Für alle anderen gibt es zu jedem Text eine eigene Fassung. */
     public String text(String key, Vehicle vehicle) {
         boolean fire = catalog.vehicleType(vehicle.typeId()).org().equals("fire");
-        return settings.text(fire ? key : key + "Other", "agt",
+        return radio.line(fire ? key : key + "Other", "agt",
                         String.valueOf(vehicle.trainings().getOrDefault(Catalog.BREATHING_APPARATUS, 0)))
                 .replace("{rufname}", vehicle.callsign()).replace("{kräfte}", String.valueOf(vehicle.crew()));
     }

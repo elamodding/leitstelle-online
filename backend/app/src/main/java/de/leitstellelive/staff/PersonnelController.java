@@ -10,7 +10,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -41,8 +40,8 @@ class PersonnelController {
     record ServiceRequest(@NotNull(message = "Die Angabe fehlt.") Boolean outOfService) {
     }
 
-    /** Ohne {@code from} und {@code to} rund um die Uhr. */
-    record DutyRequest(LocalTime from, LocalTime to, List<Integer> days, ShiftService.Scope scope) {
+    /** Ohne {@code days} rund um die Uhr. */
+    record DutyRequest(List<DutyHours.Day> days, ShiftService.Scope scope) {
     }
 
     record CourseRequest(@NotBlank(message = "Der Lehrgang fehlt.") String training,
@@ -90,6 +89,14 @@ class PersonnelController {
         return personnel.autoAssign(user.id(), id);
     }
 
+    record DoctorRequest(boolean pickup) {
+    }
+
+    @PutMapping("/vehicles/{id}/doctor")
+    Vehicle doctor(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DoctorRequest body) {
+        return personnel.setDoctorPickup(user.id(), id, body.pickup);
+    }
+
     @PutMapping("/vehicles/{id}/service")
     Vehicle service(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                     @Valid @RequestBody ServiceRequest body) {
@@ -99,7 +106,7 @@ class PersonnelController {
     /** Antwort: alle geänderten Fahrzeuge. */
     @PutMapping("/vehicles/{id}/duty")
     List<Vehicle> duty(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DutyRequest body) {
-        DutyHours duty = body.from == null && body.to == null ? null : DutyHours.checked(body.from, body.to, body.days);
+        DutyHours duty = DutyHours.checked(body.days);
         return shifts.set(user.id(), id, duty, body.scope == null ? ShiftService.Scope.VEHICLE : body.scope);
     }
 }

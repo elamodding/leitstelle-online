@@ -122,7 +122,7 @@ export const api = {
   saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),
   transactions: (before?: number) =>
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
-  places: (query: string) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}`),
+  places: (query: string, near?: { lat: number; lon: number }) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`),
   /** `vehicle`: Schlüssel des ersten Fahrzeugs, das im selben Schritt gekauft wird. */
   build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string, area?: string) =>
     request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle, area }),
@@ -132,6 +132,8 @@ export const api = {
     request<Building>('POST', `/api/v1/buildings/${id}/advertising`, { strength, days }),
   publicRelations: (id: number, description: string, days: number) =>
     request<CampaignOutcome>('POST', `/api/v1/buildings/${id}/public-relations`, { description, days }),
+  answerRelations: (id: number, answers: string[]) =>
+    request<CampaignOutcome>('POST', `/api/v1/buildings/${id}/public-relations/answers`, { answers }),
   extendBuilding: (id: number, key: string) =>
     request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key }),
   raiseBuilding: (building: Building) => request<Building>('POST', `${site(building)}/level`),
@@ -165,6 +167,8 @@ export const api = {
   /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */
   setDuty: (vehicleId: number, duty: DutyHours | undefined, scope: DutyScope) =>
     request<Vehicle[]>('PUT', `/api/v1/vehicles/${vehicleId}/duty`, { ...duty, scope }),
+  setDoctorPickup: (vehicleId: number, pickup: boolean) =>
+    request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/doctor`, { pickup }),
   setOutOfService: (vehicleId: number, outOfService: boolean) =>
     request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/service`, { outOfService }),
   relocate: (vehicleId: number, buildingId: number) =>

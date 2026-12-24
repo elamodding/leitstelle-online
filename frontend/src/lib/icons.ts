@@ -62,8 +62,31 @@ const CAR_SVG = topView(CAR_BODY, CAR_GLASS, [10, 14, 11], 19.8)
 export const HELICOPTER_SVG =
   '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="10" r="9.5" fill="#fff" fill-opacity=".55" stroke="#111" stroke-width=".6"/><path d="M12 3.5c2.6 0 4 2.4 4 5.5 0 3-1.2 5-2.7 5.6L13 21h2.2v2H8.8v-2H11l-.3-6.4C9.2 14 8 12 8 9c0-3.1 1.4-5.5 4-5.5z" fill="var(--org)" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M5.5 3.5l13 13M18.5 3.5l-13 13" stroke="#111" stroke-width="1.3" stroke-linecap="round"/></svg>'
 
+/** Wechsellader ohne Behälter: Führerhaus, Rahmen mit Rollen und der Hakenarm, der sich ausfahren lässt. */
+const SWAP_SVG = topView('<rect x="7.5" y="1.5" width="9" height="6.5" rx="1.6"/>',
+  `${TRUCK_GLASS}<path d="M9.4 8.4v13.8M14.6 8.4v13.8" stroke="#39424b" stroke-width="1.8"/><path d="M9.4 12.4h5.2M9.4 16.6h5.2M9.4 21h5.2" stroke="#7b858f" stroke-width="1.1"/>`
+  + '<path d="M7.6 13.6v2.8M7.6 18v2.8M16.4 13.6v2.8M16.4 18v2.8" stroke="#111" stroke-width="1.5" stroke-linecap="round"/><path class="reverse-lights" d="M9 22.4h1.4M13.6 22.4H15"/>',
+  [9.2, 14.8, 6.3], 22).replace('</svg>', '<path class="hook-arm" d="M12 9v5.4M10.8 14.4h2.4" stroke="#f5c400" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>')
+
+/** Abrollbehälter von oben, genau auf dem Rahmen des Wechselladers. Oben sitzt der Bügel für den Haken. */
+const CONTAINER_FRAME = '<path d="M10.6 8.7V7.9h2.8v.8" fill="none" stroke="#f5c400" stroke-width="1"/>'
+const CONTAINER_LOADS = {
+  box: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="var(--org)" stroke="#fff" stroke-width="1.1"/><path d="M7.6 11.4h8.8M7.6 14.2h8.8M7.6 17h8.8M7.6 19.8h8.8" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>',
+  tank: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="#39424b" stroke="#fff" stroke-width=".9"/><rect x="8" y="9.7" width="8" height="11.9" rx="3.6" fill="var(--org)" stroke="#fff" stroke-width=".9"/><circle cx="12" cy="13" r="1.2" fill="#fff" fill-opacity=".85"/><circle cx="12" cy="18" r="1.2" fill="#fff" fill-opacity=".85"/>',
+  boat: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="#39424b" stroke="#fff" stroke-width=".9"/><path d="M12 9.4c2.4 2.2 3.4 4.4 3.4 7v5.2H8.6v-5.2c0-2.6 1-4.8 3.4-7z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1"/><path d="M10.4 15h3.2v4h-3.2z" fill="#5b636b"/>',
+  flat: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".5" fill="#8a6b46" stroke="#fff" stroke-width="1"/><path d="M9.4 9v13.3M12 9v13.3M14.6 9v13.3" stroke="#5f4a30" stroke-width=".7"/><rect x="8.2" y="10.4" width="3.4" height="4.2" fill="#c9ced3" stroke="#39424b" stroke-width=".5"/><rect x="12.4" y="15.6" width="3.4" height="4.6" fill="#c9ced3" stroke="#39424b" stroke-width=".5"/>',
+  power: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="var(--org)" stroke="#fff" stroke-width="1.1"/><path d="M8.6 10.6h6.8M8.6 12h6.8M8.6 13.4h6.8" stroke="#111" stroke-opacity=".65" stroke-width=".8"/><path d="m12.8 14.8-3 3.4h2.2l-.8 3 3-3.6h-2.2z" fill="#f5c400"/>',
+}
+
+/** @param key Schlüssel des Behälters, danach richtet sich das Aussehen */
+export function containerIcon(key: string): string {
+  const load = /tank|loesch|wasser|waldbrand/.test(key) ? 'tank' : /mzb/.test(key) ? 'boat' : /nea/.test(key) ? 'power'
+    : /^ab-(l|schiene|telestapler|schlauch)$/.test(key) ? 'flat' : 'box'
+  return `<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${CONTAINER_LOADS[load]}${CONTAINER_FRAME}</svg></div>`
+}
+
 const TOP_VIEWS: Record<string, string> = {
-  helicopter: HELICOPTER_SVG, ladder: LADDER_SVG, ambulance: AMBULANCE_SVG, car: CAR_SVG,
+  helicopter: HELICOPTER_SVG, ladder: LADDER_SVG, ambulance: AMBULANCE_SVG, car: CAR_SVG, swap: SWAP_SVG,
 }
 
 const CAR_COLORS = ['#e8e8e8', '#9aa3ad', '#3f6ea8', '#a83a3a', '#3b3f45', '#c9b26a']
@@ -75,12 +98,31 @@ export function carIcon(seed: number): string {
     + `<path d="M2.8 7.4q3.2-2.2 6.4 0l-.7 2q-2.5-1.1-5 0zM3.2 15.4q2.8 1.2 5.6 0l-.6-1.6q-2.2.7-4.4 0z" ${GLASS}/></svg></div>`
 }
 
+/** Anhänger von oben, die Deichsel zeigt nach Norden zum Zugfahrzeug. */
+const TRAILER_FRAME = '<path d="M12 0v3M12 1.5 8.6 7M12 1.5 15.4 7" fill="none" stroke="#c9ced3" stroke-width="1.2" stroke-linecap="round"/><path d="M6.6 13.4v4.4M17.4 13.4v4.4" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>'
+const TRAILER_LOADS = {
+  box: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx="1" fill="var(--org)" stroke="#fff" stroke-width="1.2"/><path d="M12 8.4v10.8M9.4 11h5.2M9.4 16.4h5.2" stroke="#fff" stroke-opacity=".6"/>',
+  boat: '<rect x="8" y="6.4" width="8" height="14.6" fill="#5b636b"/><path d="M12 4.6c3 2.6 4 5.6 4 9V21H8v-7.4c0-3.4 1-6.4 4-9z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 12h4v5.6h-4z" fill="#5b636b"/>',
+  flatbed: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx=".6" fill="#5b636b" stroke="#fff" stroke-width="1.1"/><path d="M9 8h6v2.4H9z" fill="#d9a400"/><rect x="9.2" y="10.6" width="5.6" height="8.6" rx="1" fill="#f5c400" stroke="#111" stroke-width=".5"/><path d="M10.2 13.4h3.6v2.4h-3.6z" fill="#0d1a24"/>',
+}
+
+/** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
+export function trailerIcon(key: string, org: Org): string {
+  const load = /mzb|mzab|schlb|srb/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : 'box'
+  return `<div class="trailer org-${org}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
+    + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
+}
+
 /** Lichtschein links und rechts, nur auf Blaulichtfahrten zu sehen. */
 const BEACONS = '<i class="beacon"></i><i class="beacon"></i>'
 
-/** Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite. */
-export function vehicleIcon(icon: string | undefined, org: Org): string {
+/**
+ * Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite.
+ *
+ * @param load Abrollbehälter, der sich mit dem Fahrzeug dreht
+ */
+export function vehicleIcon(icon: string | undefined, org: Org, load = ''): string {
   const url = uploadedIcon(icon)
   return url ? `<div class="org-${org} upright">${image(url)}${BEACONS}</div>`
-    : `<div class="org-${org}">${TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG}${BEACONS}</div>`
+    : `<div class="org-${org}">${TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG}${load}${BEACONS}</div>`
 }
