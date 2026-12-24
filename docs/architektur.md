@@ -50,6 +50,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
 | `geo` | Deutschlandgrenze, Kartengrenzen (`PlayArea`), Bundesländer, Ortssuche, Adressen, Import |
+| `discord` | Discord-Bot: Verbindung, Einrichtung des Servers, Tickets, Meldungen |
 | `realtime` | WebSocket, Live-Updates, Anwesenheit, Trennen ungültiger Verbindungen (`LiveSessions`) |
 | `statistics` | Hilfsfrist, Auslastung, Rangliste (`StatisticsService`), Gebietsabdeckung (`CoverageService`) |
 | `system` | Snapshot, Spielwelt (`WorldService`), Konfiguration, Gesundheit, `/internal`, Wartungsmodus, Aufträge an den Server |
@@ -732,5 +733,6 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Gehalt nur für Stunden, in denen der Spieler aktiv war | Eine Pause soll das Guthaben nicht aufbrauchen. |
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
+| Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |
 | Groq statt Gemini | Googles Bedingungen erlauben für Nutzer in der EU nur bezahlte Gemini-Dienste. |
 | Nach der Frist gibt es beim Abriss keine Erstattung | Sonst ließe sich Geld in Gebäuden parken; so war es gewünscht. |

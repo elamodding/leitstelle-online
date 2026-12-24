@@ -24,6 +24,14 @@
     <dependency>
       <groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>1.5.6</version>
     </dependency>
+    <!-- Discord-Bot, ohne die Teile für Sprachübertragung. -->
+    <dependency>
+      <groupId>net.dv8tion</groupId><artifactId>JDA</artifactId><version>${jda.version}</version>
+      <exclusions>
+        <exclusion><groupId>club.minnced</groupId><artifactId>opus-java</artifactId></exclusion>
+        <exclusion><groupId>com.google.crypto.tink</groupId><artifactId>tink</artifactId></exclusion>
+      </exclusions>
+    </dependency>
   </dependencies>
   <build>
     <finalName>leitstelle-live</finalName>

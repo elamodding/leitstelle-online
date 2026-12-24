@@ -1,0 +1,313 @@
+package de.leitstellelive.discord;
+
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.discord.DiscordSettings.Options;
+import de.leitstellelive.discord.DiscordSettings.Topic;
+import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.User;
+import net.dv8tion.jda.api.entities.channel.concrete.Category;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.modals.Modal;
+import net.dv8tion.jda.api.requests.restaction.ChannelAction;
+import net.dv8tion.jda.api.utils.FileUpload;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Tickets auf Discord: je Ticket ein Kanal, den nur das Mitglied und das Team sehen. */
+@Component
+public class DiscordTickets {
+
+    /** @param channelId als Text, weil JavaScript so große Zahlen nicht genau darstellt */
+    public record Ticket(long id, String guildId, String channelId, String user, String topic, String subject, String claimedBy,
+                         Instant createdAt) {
+    }
+
+    private record Row(long id, long userId, String user, String topic, String subject) {
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordTickets.class);
+    private static final DateTimeFormatter STAMP =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"));
+    private static final int MAX_MESSAGES = 5000;
+
+    private final JdbcClient db;
+    private final DiscordSettings settings;
+    /** Kanäle, die gerade geschlossen werden. */
+    private final Set<Long> closing = ConcurrentHashMap.newKeySet();
+
+    DiscordTickets(JdbcClient db, DiscordSettings settings) {
+        this.db = db;
+        this.settings = settings;
+    }
+
+    public List<Ticket> open() {
+        return db.sql("SELECT * FROM discord_tickets WHERE closed_at IS NULL AND channel_id IS NOT NULL ORDER BY id LIMIT 200")
+                .query((rs, i) -> new Ticket(rs.getLong("id"), rs.getString("guild_id"), rs.getString("channel_id"),
+                        rs.getString("user_name"), rs.getString("topic"), rs.getString("subject"), rs.getString("claimed_by"),
+                        Sql.instant(rs, "created_at"))).list();
+    }
+
+    boolean isStaff(Member member) {
+        if (member == null) {
+            return false;
+        }
+        long guild = member.getGuild().getIdLong();
+        return member.hasPermission(Permission.MANAGE_CHANNEL) || DiscordSetup.STAFF.stream()
+                .map(s -> settings.object(guild, s.key())).filter(OptionalLong::isPresent)
+                .anyMatch(id -> member.getUnsortedRoles().stream().anyMatch(r -> r.getIdLong() == id.getAsLong()));
+    }
+
+    /** Fragen zu einem neuen Ticket. */
+    Modal form(Topic topic) {
+        return Modal.create("ticket:new:" + topic.label(), topic.label()).addComponents(
+                Label.of("Betreff", TextInput.create("subject", TextInputStyle.SHORT).setRequiredRange(3, 100).build()),
+                Label.of("Beschreibung", topic.hint().isBlank() ? null : topic.hint(),
+                        TextInput.create("text", TextInputStyle.PARAGRAPH).setRequiredRange(5, 2000).build())).build();
+    }
+
+    Modal closing() {
+        return Modal.create("ticket:closing", "Ticket schließen").addComponents(Label.of("Abschließende Nachricht",
+                "Freiwillig. Sie geht auch als Direktnachricht an das Mitglied.",
+                TextInput.create("reason", TextInputStyle.PARAGRAPH).setRequired(false).setMaxLength(1000).build())).build();
+    }
+
+    /** @return Antwort für das Mitglied, wenn es kein weiteres Ticket öffnen darf */
+    Optional<String> refusal(Guild guild, User user, Options options) {
+        if (!options.tickets() || settings.object(guild.getIdLong(), DiscordSetup.TICKETS).isEmpty()) {
+            return Optional.of("Tickets sind zurzeit abgeschaltet.");
+        }
+        return openOf(guild, user) >= options.maxOpen()
+                ? Optional.of("Du hast schon " + options.maxOpen() + " offene Tickets. Schreib bitte dort weiter.") : Optional.empty();
+    }
+
+    private long openOf(Guild guild, User user) {
+        return db.sql("SELECT count(*) FROM discord_tickets WHERE guild_id = :guild AND user_id = :user AND closed_at IS NULL")
+                .param("guild", guild.getIdLong()).param("user", user.getIdLong()).query(Long.class).single();
+    }
+
+    /** Die Zählung und der Eintrag gehören zusammen, sonst öffnen schnelle Klicks zu viele. */
+    private synchronized Optional<Long> reserve(Guild guild, User user, Options options, String topic, String subject) {
+        if (openOf(guild, user) >= options.maxOpen()) {
+            return Optional.empty();
+        }
+        return Optional.of(db.sql("INSERT INTO discord_tickets (guild_id, user_id, user_name, topic, subject) "
+                        + "VALUES (:guild, :user, :name, :topic, :subject) RETURNING id")
+                .param("guild", guild.getIdLong()).param("user", user.getIdLong()).param("name", user.getName())
+                .param("topic", topic).param("subject", subject).query(Long.class).single());
+    }
+
+    /** @return Antwort für das Mitglied */
+    String create(Guild guild, Member member, Options options, String topic, String subject, String text) {
+        Optional<String> refusal = refusal(guild, member.getUser(), options);
+        if (refusal.isPresent()) {
+            return refusal.get();
+        }
+        Category category = guild.getCategoryById(settings.object(guild.getIdLong(), DiscordSetup.TICKETS).orElseThrow());
+        if (category == null || category.getChannels().size() >= 50) {
+            return "Gerade ist kein Platz für neue Tickets. Bitte versuch es später noch einmal.";
+        }
+        Optional<Long> reserved = reserve(guild, member.getUser(), options, topic, subject);
+        if (reserved.isEmpty()) {
+            return "Du hast schon genug offene Tickets.";
+        }
+        long id = reserved.get();
+        TextChannel channel;
+        try {
+            // Ausdrücklich gesperrt, auch wenn jemand die Rechte des Bereichs geändert hat.
+            ChannelAction<TextChannel> action = guild.createTextChannel(name(id), category).setTopic(topic + ": " + subject)
+                    .addPermissionOverride(guild.getPublicRole(), Set.of(), Set.of(Permission.VIEW_CHANNEL))
+                    .addPermissionOverride(member, DiscordSetup.TALK, Set.of())
+                    .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
+            for (DiscordSetup.StaffRole staff : DiscordSetup.STAFF) {
+                OptionalLong role = settings.object(guild.getIdLong(), staff.key());
+                if (role.isPresent() && guild.getRoleById(role.getAsLong()) != null) {
+                    action.addRolePermissionOverride(role.getAsLong(), DiscordSetup.TALK, Set.of());
+                }
+            }
+            channel = action.complete();
+        } catch (RuntimeException e) {
+            db.sql("DELETE FROM discord_tickets WHERE id = :id").param("id", id).update();
+            throw e;
+        }
+        db.sql("UPDATE discord_tickets SET channel_id = :channel WHERE id = :id").param("channel", channel.getIdLong())
+                .param("id", id).update();
+        channel.sendMessage(member.getAsMention() + " " + options.ticketReply())
+                .setAllowedMentions(Set.of(Message.MentionType.USER))
+                .addEmbeds(new EmbedBuilder().setTitle(cut(topic + ": " + subject, 250)).setDescription(text).setColor(0x1565C0)
+                        .setFooter("Von " + member.getEffectiveName()).build())
+                .addComponents(ActionRow.of(Button.success("ticket:claim", "Übernehmen"),
+                        Button.danger("ticket:close", "Schließen"))).complete();
+        log(guild).ifPresent(log -> log.sendMessage("Neues Ticket " + channel.getAsMention())
+                .setAllowedMentions(Set.of()).addEmbeds(new EmbedBuilder().setTitle(cut(topic + ": " + subject, 250))
+                        .setDescription("Von " + member.getAsMention()).build()).queue());
+        return "Dein Ticket ist offen: " + channel.getAsMention();
+    }
+
+    private Optional<Row> at(long channelId) {
+        return db.sql("SELECT * FROM discord_tickets WHERE channel_id = :id AND closed_at IS NULL").param("id", channelId)
+                .query(DiscordTickets::row).optional();
+    }
+
+    private static Row row(ResultSet rs, int i) throws SQLException {
+        return new Row(rs.getLong("id"), rs.getLong("user_id"), rs.getString("user_name"), rs.getString("topic"),
+                rs.getString("subject"));
+    }
+
+    boolean mayClose(Member member, long channelId) {
+        return at(channelId).filter(t -> t.userId == member.getIdLong() || isStaff(member)).isPresent();
+    }
+
+    String claim(Member member, TextChannel channel) {
+        if (!isStaff(member)) {
+            return "Das kann nur das Team.";
+        }
+        if (db.sql("UPDATE discord_tickets SET claimed_by = :name WHERE channel_id = :id AND closed_at IS NULL")
+                .param("name", member.getEffectiveName()).param("id", channel.getIdLong()).update() == 0) {
+            return "Hier ist kein offenes Ticket.";
+        }
+        channel.sendMessage(member.getAsMention() + " kümmert sich um dieses Ticket.").setAllowedMentions(Set.of()).queue();
+        return "Du hast das Ticket übernommen.";
+    }
+
+    /** Nimmt weitere Mitglieder in ein Ticket auf oder entfernt sie. */
+    String share(Member staff, TextChannel channel, Member other, boolean add) {
+        Optional<Row> ticket = at(channel.getIdLong());
+        if (!isStaff(staff)) {
+            return "Das kann nur das Team.";
+        }
+        if (ticket.isEmpty() || other == null) {
+            return ticket.isEmpty() ? "Hier ist kein offenes Ticket." : "Dieses Mitglied ist nicht auf dem Server.";
+        }
+        if (add) {
+            channel.upsertPermissionOverride(other).setAllowed(DiscordSetup.TALK).complete();
+            return other.getAsMention() + " kann das Ticket jetzt lesen und mitschreiben.";
+        }
+        if (other.getIdLong() == ticket.get().userId || other.equals(channel.getGuild().getSelfMember())) {
+            return "Dieses Mitglied gehört fest zum Ticket.";
+        }
+        var override = channel.getPermissionOverride(other);
+        if (override != null) {
+            override.delete().complete();
+        }
+        return other.getAsMention() + " ist nicht mehr im Ticket.";
+    }
+
+    /** Speichert den Verlauf im Protokoll und löscht danach den Kanal. Ohne Protokoll bleibt das Ticket offen. */
+    String close(Member member, TextChannel channel, String reason, boolean contentAllowed) throws Exception {
+        if (!closing.add(channel.getIdLong())) {
+            return "Das Ticket wird schon geschlossen.";
+        }
+        try {
+            return finish(member, channel, reason, contentAllowed);
+        } finally {
+            closing.remove(channel.getIdLong());
+        }
+    }
+
+    private String finish(Member member, TextChannel channel, String reason, boolean contentAllowed) throws Exception {
+        Optional<Row> found = at(channel.getIdLong());
+        if (found.isEmpty() || !mayClose(member, channel.getIdLong())) {
+            return "Das können nur das Team und wer das Ticket eröffnet hat.";
+        }
+        Row ticket = found.get();
+        Optional<TextChannel> log = log(channel.getGuild());
+        if (log.isEmpty()) {
+            return "Der Kanal für das Protokoll fehlt. Das Team muss den Server im Admin-Bereich neu einrichten.";
+        }
+        List<Message> messages = new ArrayList<>(channel.getIterableHistory().takeAsync(MAX_MESSAGES).get());
+        Collections.reverse(messages);
+        EmbedBuilder summary = new EmbedBuilder().setTitle(cut("Ticket " + ticket.id + " geschlossen: " + ticket.subject, 250))
+                .addField("Thema", ticket.topic, true).addField("Von", "<@" + ticket.userId + "> (" + ticket.user + ")", true)
+                .addField("Geschlossen von", member.getAsMention(), true);
+        if (!reason.isBlank()) {
+            summary.setDescription(reason);
+        }
+        log.get().sendMessageEmbeds(summary.build()).setAllowedMentions(Set.of())
+                .addFiles(FileUpload.fromData(transcript(ticket, messages, contentAllowed).getBytes(StandardCharsets.UTF_8),
+                        name(ticket.id) + ".txt")).complete();
+        db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = :by WHERE id = :id")
+                .param("by", member.getEffectiveName()).param("id", ticket.id).update();
+        if (member.getIdLong() != ticket.userId) {
+            notifyOwner(channel, ticket, reason);
+        }
+        channel.delete().reason("Ticket geschlossen").complete();
+        return null;
+    }
+
+    /** Wer Direktnachrichten abgeschaltet hat, bekommt keine. */
+    private static void notifyOwner(TextChannel channel, Row ticket, String reason) {
+        try {
+            String text = "Dein Ticket „" + ticket.subject + "“ auf " + channel.getGuild().getName() + " ist geschlossen.";
+            channel.getJDA().openPrivateChannelById(ticket.userId).complete()
+                    .sendMessage(reason.isBlank() ? text : text + "\n\n" + reason).setAllowedMentions(Set.of()).complete();
+        } catch (RuntimeException e) {
+            LOG.debug("Keine Direktnachricht möglich");
+        }
+    }
+
+    static String transcript(Row ticket, List<Message> messages, boolean contentAllowed) {
+        StringBuilder text = new StringBuilder("Ticket " + ticket.id + ", " + ticket.topic + ": " + ticket.subject + "\nVon "
+                + ticket.user + "\n");
+        if (!contentAllowed) {
+            text.append("Hinweis: Dem Bot fehlt der „Message Content Intent“, deshalb fehlen Texte der Mitglieder.\n");
+        }
+        for (Message m : messages) {
+            text.append("\n[").append(STAMP.format(m.getTimeCreated())).append("] ").append(m.getAuthor().getName()).append(": ")
+                    .append(m.getContentDisplay());
+            m.getEmbeds().stream().filter(e -> e.getDescription() != null)
+                    .forEach(e -> text.append("\n    ").append(e.getDescription().replace("\n", "\n    ")));
+            m.getAttachments().forEach(a -> text.append("\n    Anhang: ").append(a.getFileName()));
+        }
+        return text.append('\n').toString();
+    }
+
+    void channelDeleted(long channelId) {
+        db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Kanal gelöscht' WHERE channel_id = :id "
+                + "AND closed_at IS NULL").param("id", channelId).update();
+    }
+
+    /** Gleicht nach einem Neustart ab, welche Kanäle es noch gibt, und vergisst alte Tickets. */
+    void reconcile(Guild guild) {
+        open().stream().filter(t -> t.guildId.equals(guild.getId()) && guild.getTextChannelById(t.channelId) == null)
+                .forEach(t -> channelDeleted(Long.parseLong(t.channelId)));
+        db.sql("DELETE FROM discord_tickets WHERE channel_id IS NULL AND created_at < now() - interval '1 hour' "
+                + "OR closed_at < now() - interval '90 days'").update();
+    }
+
+    private Optional<TextChannel> log(Guild guild) {
+        OptionalLong id = settings.object(guild.getIdLong(), DiscordSetup.LOG);
+        return id.isPresent() ? Optional.ofNullable(guild.getTextChannelById(id.getAsLong())) : Optional.empty();
+    }
+
+    private static String name(long id) {
+        return String.format("ticket-%04d", id);
+    }
+
+    static String cut(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max - 1) + "…";
+    }
+}

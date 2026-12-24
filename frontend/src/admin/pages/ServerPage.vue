@@ -5,6 +5,7 @@ import { adminApi } from '../api'
 import { useAdmin } from '../store'
 import type { ServerState } from '../types'
 import AiSetup from './server/AiSetup.vue'
+import DiscordSetup from './server/DiscordSetup.vue'
 import ServerAddress from './server/ServerAddress.vue'
 import ServerLogs from './server/ServerLogs.vue'
 import ServerPower from './server/ServerPower.vue'
@@ -14,7 +15,7 @@ import TaskReport from './system/TaskReport.vue'
 
 /** Alles, was sonst nur die Konsole des Servers kann. */
 const TABS = [
-  { key: 'dienste', label: 'Dienste' }, { key: 'ki', label: 'KI' }, { key: 'update', label: 'Updates' },
+  { key: 'dienste', label: 'Dienste' }, { key: 'ki', label: 'KI' }, { key: 'discord', label: 'Discord' }, { key: 'update', label: 'Updates' },
   { key: 'adresse', label: 'Domain und HTTPS' }, { key: 'leistung', label: 'Speicher und Straßendaten' },
   { key: 'protokolle', label: 'Protokolle' },
 ]
@@ -75,6 +76,7 @@ const reload = () => location.reload()
         <button v-for="t in TABS" :key="t.key" type="button" :aria-pressed="tab === t.key" @click="admin.go('server', t.key)">{{ t.label }}</button>
       </div>
       <AiSetup v-if="tab === 'ki'" />
+      <DiscordSetup v-else-if="tab === 'discord'" />
       <ServerUpdate v-else-if="tab === 'update'" :version="state.version" :busy="busy" @start="order(adminApi.updateServer)" />
       <ServerLogs v-else-if="tab === 'protokolle'" :running="state.tasks.busy" />
       <p v-else-if="!state.server" class="muted">Der Server gibt gerade keine Auskunft.</p>

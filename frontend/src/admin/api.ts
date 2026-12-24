@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { Article, Building, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, DiscordOptions, DiscordState, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerLevel, PlayerRow,
@@ -201,6 +201,14 @@ export const adminApi = {
   saveAi: (body: { key: string; url: string; model: string }) => put<AiState>('/ai', body),
   aiOff: () => remove<AiState>('/ai'),
   testAi: (text: string) => post<AiAttempt>('/ai/test', { text }),
+
+  discord: () => get<DiscordState>('/discord'),
+  discordToken: (token: string) => put<DiscordState>('/discord/token', { token }),
+  discordOff: () => remove<DiscordState>('/discord'),
+  discordReconnect: () => post<DiscordState>('/discord/reconnect'),
+  discordServer: (server: string) => put<DiscordState>('/discord/server', { server }),
+  saveDiscord: (options: DiscordOptions) => put<DiscordState>('/discord/options', options),
+  discordSetup: () => post<DiscordState>('/discord/setup'),
 
 
   team: () => get<Team>('/team'),
