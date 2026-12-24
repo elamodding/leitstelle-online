@@ -211,6 +211,7 @@ sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen
 | Nachricht | Betreff und Text ins Postfach |
 | Gebäude | anlegen, Name, Ausbaustufe (0 bis 20) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
 | Fahrzeuge | hinzufügen, umbenennen, versetzen (nur Status 2), zurückrufen, zurücksetzen, löschen |
+| Ausrüstung | Anhänger, Abrollbehälter und Rollcontainer hinzufügen, verladen, entfernen, alles ohne Kosten |
 | Personal | Personal ohne Werbung einstellen, Ausbildungen ohne Lehrgang vergeben, laufende Lehrgänge sofort beenden |
 | Konto löschen | endgültig, Bestätigung durch Eingabe des Namens |
 
@@ -304,6 +305,20 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
   gefordert pumpt schneller ab. Wie viel schneller höchstens, steht unter „Wirtschaft“, „Einsätze“
 - Fahrzeugtyp, „Horn auf der Karte“: Automatisch haben große Fahrzeuge von Feuerwehr und THW ein Presslufthorn, alle
   anderen ein E-Horn
+
+### Ausrüstung, Erweiterungen und Kaufmenü
+
+- „Ausrüstung“ sind Anhänger, Abrollbehälter und Rollcontainer. Verladen gibt sie ihrem Fahrzeug ihre Funktionen und Werte dazu,
+  aber nur, wenn genug Kräfte und die nötigen Ausbildungen im Fahrzeug sind
+- „Schaltet Fahrzeuge und Ausrüstung frei“ an einer Erweiterung sperrt diese Typen, bis sie gebaut ist. Nennen mehrere
+  Erweiterungen denselben Typ, genügt eine davon. Vorhandene Fahrzeuge bleiben
+- „Eigene Plätze“ nehmen nur die gewählten Typen auf. Anhänger und Abrollbehälter stehen nur dort, Rollcontainer brauchen
+  Lagerplätze
+- „Bringt Einsätze wie“ lässt die Wache für die Einsätze eines anderen Gebäudetyps mitzählen
+- Einsatzvorlage, „Nur an Wachen mit einer dieser Erweiterungen“: Der Einsatz entsteht nur in deren Umkreis
+- Die Reihenfolge im Kaufmenü bestimmt die Fähigkeit `order` (kleine Zahlen zuerst), eine Kategorie steht an der Stelle ihres
+  ersten Fahrzeugs. Weitere Fähigkeiten: `load` (Ladefläche für Rollcontainer), `persons` (Personen je Transport), `waterBonus`
+  (mehr Löschwasser in Prozent), `foam` (Sonderlöschmittel)
 
 ### Inaktiv statt löschen
 

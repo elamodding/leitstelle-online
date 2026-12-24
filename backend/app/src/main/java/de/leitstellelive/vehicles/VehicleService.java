@@ -168,10 +168,13 @@ public class VehicleService implements JobHandler {
     private String suggestCallsign(long userId, Building building, VehicleType type) {
         long stationNumber = db.sql("SELECT count(*) FROM buildings WHERE user_id = :user AND id <= :id")
                 .param("user", userId).param("id", building.id()).query(Long.class).single();
-        long sameType = db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id AND type_id = :type")
-                .param("id", building.id()).param("type", type.id()).query(Long.class).single();
+        // Verschiedene Typen können dieselbe Kennung haben, z. B. WLF und GW-L2.
+        long sameCode = db.sql("SELECT count(*) FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
+                        + "WHERE v.building_id = :id AND t.org = :org AND t.radio_code = :code")
+                .param("id", building.id()).param("org", type.org()).param("code", type.radioCode())
+                .query(Long.class).single();
         String place = building.place().isEmpty() ? building.name() : building.place();
-        return callsigns.suggest(userId, building.position(), type, place, stationNumber, sameType + 1);
+        return callsigns.suggest(userId, building.position(), type, place, stationNumber, sameCode + 1);
     }
 
     public record MissionEntry(long missionId, String keyword, String address, Instant alarmedAt, String state) {

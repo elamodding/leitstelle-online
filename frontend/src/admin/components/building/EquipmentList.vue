@@ -52,7 +52,7 @@ const remove = (item: Equipment) => change('Ausrüstung entfernt', () => adminAp
             <td>
               <select v-if="editable" class="input" :value="item.vehicleId ?? ''" :disabled="busy" :aria-label="`${typeOf(item)?.shortName} verladen auf`" @change="load(item, $event)">
                 <option value="">nicht verladen</option>
-                <option v-for="v in targets(item)" :key="v.id" :value="v.id">{{ v.callsign }}</option>
+                <option v-for="v in targets(item)" :key="v.id" :value="v.id">{{ v.callsign }} · {{ admin.vehicleType.get(v.typeId)?.shortName }}</option>
               </select>
               <template v-else>{{ carrierOf(item)?.callsign ?? 'nicht verladen' }}</template>
             </td>

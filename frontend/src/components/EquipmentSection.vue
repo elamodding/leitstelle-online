@@ -67,7 +67,7 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
           <span v-if="away(item)" class="muted">unterwegs mit {{ carrierOf(item)?.callsign }}</span>
           <select v-else class="input" :value="item.vehicleId ?? ''" :disabled="busy" :aria-label="`${typeOf(item)!.shortName} verladen auf`" @change="select(item, $event)">
             <option value="">steht auf der Wache</option>
-            <option v-for="v in choices(item)" :key="v.id" :value="v.id" :disabled="!!problem(item, v)">{{ v.callsign }}{{ problem(item, v) ? ` (${problem(item, v)})` : '' }}</option>
+            <option v-for="v in choices(item)" :key="v.id" :value="v.id" :disabled="!!problem(item, v)">{{ v.callsign }} · {{ game.vehicleType.get(v.typeId)?.shortName }}{{ problem(item, v) ? ` (${problem(item, v)})` : '' }}</option>
           </select>
           <button class="btn btn-small" :disabled="busy || away(item)" :aria-label="`${typeOf(item)!.shortName} ausmustern`" @click="scrap(item)" @blur="scrapping = undefined">
             {{ scrapping === item.id ? 'Ohne Erstattung ausmustern?' : 'Ausmustern' }}
@@ -85,5 +85,5 @@ ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; }
 .name { flex: 1 1 200px; }
 .name small { display: block; }
-.input { max-width: 100%; }
+.input { width: auto; min-width: 220px; max-width: 100%; }
 </style>

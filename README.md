@@ -18,9 +18,10 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Polizeihubschrauberstaffel, jeweils ab drei bzw. fünf eigenen Gebäuden; Wasser-, Berg- und Seenotrettung nur nahe
   an Gewässern, Bergen oder der Küste. Dazu vier weitere Schulen
 - Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Abriss mit Erstattung in den ersten 24 Stunden
-- Erweiterungen: acht Fachabteilungen mit Aufschlag auf die Vergütung, Bettenhaus und Großkrankenhaus (Krankenhaus), Zellentrakt (Polizeirevier), Lehrsäle
-  (Schulen)
-- 59 Fahrzeugtypen (darunter TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
+- Erweiterungen für Feuerwache (z. B. Rettungsdienst, Wasserrettung, Werk- und Flughafenfeuerwehr, Bahnrettung, Waldbrand),
+  Polizeirevier, THW-Ortsverband, Krankenhaus und Schulen. Sie schalten Fahrzeuge frei, bringen eigene Plätze und Einsätze
+- Ausrüstung: 57 Anhänger, Abrollbehälter und Rollcontainer zum Verladen auf passende Fahrzeuge
+- 161 Fahrzeugtypen (darunter TSF-W, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
   GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen, Rettungs- und Polizeihubschrauber,
   Boote auf Anhängern), Kauf in einem großen Fenster mit Zeichnung, Wassertank, Pumpenleistung, Filtern und Vergleich;
   Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
@@ -28,7 +29,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   nehmen (Status 6 bei „außer Dienst“, ohne Besatzung oder bei fehlender Pflichtausbildung), Atemschutzgeräteträger
 - Weiteralarmieren: bis zu fünf Folgeeinsätze je Fahrzeug
 - Es entstehen nur Einsätze, die der eigene Fuhrpark mit Fahrzeugen, Personal, Wasser und Pumpen schaffen kann
-- 27 Lehrgänge in sieben Schulen, Dauer in Echtzeit
+- 50 Lehrgänge in sieben Schulen, Dauer in Echtzeit
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
