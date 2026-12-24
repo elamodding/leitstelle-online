@@ -177,14 +177,15 @@ public class VehicleService implements JobHandler {
     /**
      * Fast jeder Einsatz einer Organisation braucht ihr Grundfahrzeug, und Fahrzeuge lassen sich nicht verkaufen.
      * Ohne diese Regel könnte ein neuer Spieler alle Credits verbrauchen und käme nie zu einem lösbaren Einsatz.
-     * Zum Katastrophenschutz gehört auch der SEG-Standort, dessen Einsätze ohne GKW auskommen. Dort genügt das
-     * Grundfahrzeug irgendeiner Organisation.
+     * Die Einsätze des Ortsverbands des Rettungsdienstes kommen ohne RTW aus, und auch beim THW lässt sich mit einem anderen
+     * Fachbereich anfangen. Dort genügt das Grundfahrzeug irgendeiner Organisation.
      */
     private void requireBasicVehicleFirst(long userId, VehicleType type) {
         String basic = Catalog.BASIC_ROLES.get(type.org());
+        boolean any = type.org().equals("thw") || type.callsignGroup().equals("seg");
         if (basic != null && !type.isBasic() && vehicles.ofUser(userId).stream()
                 .map(v -> catalog.vehicleType(v.typeId()))
-                .noneMatch(v -> v.isBasic() && (v.org().equals(type.org()) || type.org().equals("thw")))) {
+                .noneMatch(v -> v.isBasic() && (v.org().equals(type.org()) || any))) {
             throw ApiException.conflict("Kaufe zuerst: " + catalog.role(basic).label()
                     + ". Ohne kannst du diese Einsätze nicht abschließen.");
         }

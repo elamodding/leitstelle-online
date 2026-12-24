@@ -83,6 +83,7 @@ export interface BuildingData extends ContentData {
     departments?: string[]
     bonus?: number
     volunteerOption?: boolean
+    freeStaff?: boolean
     startAreas?: { key: string; name: string; text?: string; extension?: string; vehicles?: string[] }[]
     buildMinutes?: number
     levels?: { max?: number; cost?: number; minutes?: number; personnel?: number }

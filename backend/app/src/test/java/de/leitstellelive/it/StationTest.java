@@ -111,7 +111,7 @@ class StationTest extends StaffFixtures {
         assertThat(build(player, "feuerwache", "rw", false).status()).isEqualTo(400);
         assertThat(build(player, "feuerwache", "gibt-es-nicht", false).status()).isEqualTo(400);
         assertThat(build(player, "rettungswache", "tsf", false).status()).isEqualTo(400);
-        assertThat(build(player, "rettungswache", null, true).status()).isEqualTo(400);
+        assertThat(build(player, "polizeirevier", null, true).status()).isEqualTo(400);
         db.sql("UPDATE users SET credits = 55000 WHERE id = :id").param("id", player.id).update();
         assertThat(build(player, "feuerwache", "hlf-20", false).status()).isEqualTo(409);
 

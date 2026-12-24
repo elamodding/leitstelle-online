@@ -59,7 +59,8 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     public void run(ApplicationArguments args) {
         db.sql("SELECT DISTINCT b.user_id FROM buildings b JOIN building_types t ON t.id = b.type_id "
                         + "WHERE b.user_id IS NOT NULL AND NOT b.volunteer "
-                        + "AND (t.properties_json->>'volunteerOption')::boolean")
+                        + "AND (t.properties_json->>'volunteerOption')::boolean "
+                        + "AND NOT coalesce((t.properties_json->>'freeStaff')::boolean, false)")
                 .query(Long.class).list().forEach(this::plan);
     }
 
@@ -84,8 +85,8 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     }
 
     private boolean paid(Building building) {
-        return building.allianceId() == null && !building.volunteer()
-                && catalog.buildingType(building.typeId()).capacity().volunteerOption();
+        var capacity = catalog.buildingType(building.typeId()).capacity();
+        return building.allianceId() == null && !building.volunteer() && capacity.volunteerOption() && !capacity.freeStaff();
     }
 
     @Override

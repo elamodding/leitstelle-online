@@ -15,7 +15,8 @@ const game = useGame()
 const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
 /** Ehrenamtlich oder hauptamtlich, nur bei Wachen mit dieser Auswahl. */
 const choosable = computed(() => props.type.capacity.volunteerOption && !props.alliance)
-const volunteer = ref(true)
+// Ohne Gehalt ist hauptamtlich der übliche Anfang.
+const volunteer = ref(!props.type.capacity.freeStaff)
 const names = staffingNames(props.type.org)
 const own = [...game.buildings.values()].filter((b) => !b.allianceId)
 /** Das allererste Gebäude. Ohne Fahrzeug ginge es danach nicht weiter. */
@@ -82,9 +83,9 @@ async function build() {
         <fieldset>
           <legend>Wer besetzt die Wache?</legend>
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="true" />
-            <span>{{ names.volunteer }}<small class="muted">Kein Gehalt. Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
+            <span>{{ names.volunteer }}<small class="muted">{{ type.capacity.freeStaff ? '' : 'Kein Gehalt. ' }}Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="false" />
-            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}, kostet aber {{ game.limits.salaryPerHour }} Credits Gehalt je Person und Stunde, in der du spielst. Neues Personal bringt bezahlte Werbung.</small></span></label>
+            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '. Gehalt fällt hier nicht an.' : `, kostet aber ${game.limits.salaryPerHour} Credits Gehalt je Person und Stunde, in der du spielst.` }} Neues Personal bringt bezahlte Werbung.</small></span></label>
         </fieldset>
       </template>
       <fieldset v-if="areas.length > 1">

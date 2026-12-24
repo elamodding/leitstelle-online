@@ -119,7 +119,7 @@ const departments = computed(() => building.value?.departments
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
         <p><strong>{{ building.volunteer ? names.volunteer : names.professional }}</strong>
-          {{ building.volunteer ? '· ohne Gehalt, die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : `· ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
+          {{ building.volunteer ? '· die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : type.capacity.freeStaff ? '· feste Besatzungen, ohne Gehalt.' : `· ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
         <button class="btn btn-small" :disabled="busy || !switchable" @click="switchStaffing" @blur="switching = false">
           {{ switching ? 'Wirklich umstellen?' : `Umstellen auf: ${building.volunteer ? names.professional : names.volunteer}` }}
         </button>

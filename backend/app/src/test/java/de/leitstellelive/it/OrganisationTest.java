@@ -69,12 +69,29 @@ class OrganisationTest extends StaffFixtures {
 
     @Test
     void specialStationsNeedEarlierBuildings() {
-        Client player = experienced(2);
-        Response early = build(player, "seg-standort", BERLIN);
+        Client player = experienced(4);
+        Response early = build(player, "luftrettungsstation", BERLIN);
         assertThat(early.status()).isEqualTo(409);
         assertThat(early.body().toString()).contains("fehlen noch 1");
-        building(player, "feuerwache", "Dritte");
-        assertThat(build(player, "seg-standort", BERLIN).status()).isEqualTo(200);
+        building(player, "feuerwache", "Fünfte");
+        assertThat(build(player, "luftrettungsstation", BERLIN).status()).isEqualTo(200);
+    }
+
+    @Test
+    void medicalServiceHasStationsRunByVolunteers() {
+        Client player = experienced(1);
+        vehicle(player, db.sql("SELECT id FROM buildings WHERE user_id = :id").param("id", player.id).query(Long.class).single(), "tsf");
+        for (String type : List.of("seg-standort", "rettungswache")) {
+            Response built = player.post("/api/v1/buildings", Map.of("type", type, "name", "Ehrenamt", "lat", BERLIN.lat(),
+                    "lon", BERLIN.lon(), "volunteer", true));
+            assertThat(built.status()).as("%s", built.body()).isEqualTo(200);
+            assertThat(built.body().get("volunteer").asBoolean()).isTrue();
+        }
+        long base = value("SELECT id FROM buildings WHERE user_id = :id AND type_id = (SELECT id FROM building_types WHERE key = 'seg-standort')",
+                player.id, Long.class);
+        db.sql("DELETE FROM constructions WHERE building_id = :id").param("id", base).update();
+        // Kein RTW nötig: Das Löschfahrzeug ist schon ein Grundfahrzeug.
+        assertThat(player.buy(base, "gw-san").status()).isEqualTo(200);
     }
 
     @Test

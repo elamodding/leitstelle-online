@@ -58,6 +58,8 @@ export interface BuildingType {
     terrain?: Terrain
     /** Der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung. */
     volunteerOption: boolean
+    /** Hauptamtliche kosten hier kein Gehalt. */
+    freeStaff: boolean
     /** Fachbereiche, von denen der Spieler beim Bau einen wählt. */
     startAreas: { key: string; name: string; text?: string; extension?: string; vehicles: string[] }[]
     /** Bauzeit eines neuen Gebäudes. */
