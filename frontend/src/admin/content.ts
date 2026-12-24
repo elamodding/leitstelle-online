@@ -62,6 +62,7 @@ export interface ExtensionData {
   storage?: number
   countsAs?: string
   specialization?: string
+  staff?: number
 }
 
 export interface BuildingData extends ContentData {

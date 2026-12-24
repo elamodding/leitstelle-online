@@ -1,4 +1,40 @@
-import type { AaoPreset, DutyHours, DutyScope, Alliance, AllianceSummary, Article, Building, Demolition, CallQuestion, CampaignOutcome, Coverage, Org, Statistics, InboxMessage, Member, OwnRequest, Rank, TreasuryEntry, Place, PlayerEvent, PlayerSettings, Profile, Protocol, PublicConfig, Snapshot, Ticket, TicketCategory, TicketThread, Transaction, TransportOptions, TravelTime, Vehicle, VehicleMission, World } from './types'
+import type {
+  AaoPreset,
+  Alliance,
+  AllianceSummary,
+  Article,
+  Building,
+  CallQuestion,
+  CampaignOutcome,
+  Coverage,
+  Demolition,
+  DutyHours,
+  DutyScope,
+  InboxMessage,
+  Member,
+  MemberBuilding,
+  Org,
+  OwnRequest,
+  Place,
+  PlayerEvent,
+  PlayerSettings,
+  Profile,
+  Protocol,
+  PublicConfig,
+  Rank,
+  Snapshot,
+  Statistics,
+  Ticket,
+  TicketCategory,
+  TicketThread,
+  Transaction,
+  TransportOptions,
+  TravelTime,
+  TreasuryEntry,
+  Vehicle,
+  VehicleMission,
+  World,
+} from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -163,6 +199,7 @@ export const api = {
   /** Bewerbung zurückziehen oder Einladung ablehnen. */
   withdrawRequest: (id: number) => request<OwnRequest[]>('DELETE', `/api/v1/alliances/${id}/request`),
   joinAlliance: (id: number) => request<Alliance>('POST', `/api/v1/alliances/${id}/join`),
+  allianceMap: () => request<{ buildings: MemberBuilding[]; vehicles: Vehicle[] }>('GET', '/api/v1/alliance/map'),
   dissolveAlliance: () => request<void>('DELETE', '/api/v1/alliance'),
   saveAllianceProfile: (profile: { name: string; tag: string; description: string; rules: string }) =>
     request<Alliance>('PUT', '/api/v1/alliance/profile', profile),

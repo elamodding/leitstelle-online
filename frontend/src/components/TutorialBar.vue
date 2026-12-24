@@ -47,8 +47,8 @@ const message = computed<{ title: string; text: string }>(() => {
       return { title: 'An der Einsatzstelle', text: option.value?.scene ?? 'Im Einsatzfenster siehst du, wie weit die Arbeit ist.' }
     default:
       return { title: 'Alarmiert!', text: volunteers.value
-        ? 'Deine Freiwilligen fahren erst zur Wache, dann rückt das Fahrzeug aus. Auf der Karte kannst du es anklicken und verfolgen.'
-        : 'Dein Fahrzeug rückt aus. Auf der Karte kannst du es anklicken und verfolgen.' }
+        ? 'Deine Ehrenamtlichen fahren erst zur Wache, dann rückt das Fahrzeug aus. Auf der Karte kannst du es anklicken und verfolgen.'
+        : 'Deine Leute gehen zum Fahrzeug und rücken gleich aus. Auf der Karte kannst du es anklicken und verfolgen.' }
   }
 })
 

@@ -28,6 +28,7 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <NumberField v-model="extension.minutes" label="Bauzeit in Minuten" :min="0" />
     <NumberField v-model="extension.slots" label="Stellplätze" :min="0" />
     <NumberField v-model="extension.personnel" label="Personalplätze" :min="0" />
+    <NumberField v-model="extension.staff" label="Personen, die damit anfangen" :min="0" />
     <NumberField v-model="extension.beds" label="Betten" :min="0" />
     <NumberField v-model="extension.cells" label="Zellen" :min="0" />
     <NumberField v-model="extension.classrooms" label="Lehrsäle" :min="0" />

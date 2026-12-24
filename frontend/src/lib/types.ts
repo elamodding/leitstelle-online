@@ -56,7 +56,7 @@ export interface BuildingType {
     /** So viele eigene Gebäude braucht ein Spieler vorher. */
     minBuildings: number
     terrain?: Terrain
-    /** Der Spieler wählt zwischen Freiwilliger und Berufsfeuerwehr. */
+    /** Der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung. */
     volunteerOption: boolean
     /** Fachbereiche, von denen der Spieler beim Bau einen wählt. */
     startAreas: { key: string; name: string; text?: string; extension?: string; vehicles: string[] }[]
@@ -110,6 +110,8 @@ export interface BuildingExtension {
   countsAs?: string
   /** Auf die Einsätze dieser Erweiterung kann sich die Wache beschränken. */
   specialization?: string
+  /** So viele Personen fangen an, sobald die Erweiterung fertig ist. */
+  staff: number
 }
 
 export interface Bay {
@@ -226,14 +228,14 @@ export interface Building {
   /** Höchstzahl der Teilnehmer je Lehrgang. */
   seats: number
   courses: Course[]
-  /** Freiwillige Feuerwehr: kein Gehalt, dafür fahren die Leute erst zur Wache. */
+  /** Freiwillige Feuerwehr oder ehrenamtliches THW: kein Gehalt, dafür fahren die Leute erst zur Wache. */
   volunteer: boolean
-  /** Bis dahin ist kein Wechsel zwischen Freiwilliger und Berufsfeuerwehr möglich. */
+  /** Bis dahin ist kein Wechsel der Besetzung möglich. */
   staffingLockedUntil?: string
   campaign?: Campaign
   /** Gerade ist Dienst, es sind also schon Leute auf der Wache. */
   duty: boolean
-  /** Laufende Anfahrt der Freiwilligen zur Wache. */
+  /** Laufende Anfahrt der Ehrenamtlichen zur Wache. */
   muster?: Muster
   /** Laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung. */
   constructions: Construction[]
@@ -375,7 +377,7 @@ export interface Vehicle {
   route?: Route
   departAt?: string
   arriveAt?: string
-  /** So lange fehlt einer Freiwilligen Feuerwehr nach einem Alarm die Besatzung. */
+  /** So lange fehlt einer ehrenamtlichen Wache nach einem Alarm die Besatzung. */
   unavailableUntil?: string
   /** Typen der verladenen Ausrüstung. */
   equipment: number[]
@@ -620,6 +622,16 @@ export interface MajorTemplate {
   requirements: RequirementStatus[]
 }
 
+/** Gebäude eines anderen Mitglieds, nur für die Karte. */
+export interface MemberBuilding {
+  id: number
+  userId: number
+  typeId: number
+  name: string
+  lat: number
+  lon: number
+}
+
 export interface Snapshot {
   serverTime: string
   me: Profile
@@ -636,8 +648,10 @@ export interface Snapshot {
   world: World
   alliance?: Alliance
   allianceRequests: OwnRequest[]
-  /** Fahrzeuge anderer Mitglieder in Einsätzen des Verbunds. */
+  /** Fahrzeuge anderer Mitglieder, die unterwegs sind oder in Einsätzen des Verbunds. */
   allianceVehicles: Vehicle[]
+  /** Fertige Gebäude der anderen Mitglieder. Leer, wenn das Team die gemeinsame Karte abgeschaltet hat. */
+  allianceBuildings: MemberBuilding[]
   allianceRadio: RadioMessage[]
   /** Älteste zuerst. */
   chat: ChatMessage[]
@@ -656,15 +670,24 @@ export interface InboxMessage {
 export interface Limits {
   maxBase: number
   maxPerBuilding: number
-  /** Gehalt je Person und Stunde bei Berufsfeuerwehren. */
+  /** Gehalt je Person und Stunde bei Wachen, die hauptamtlich besetzt sind, obwohl sie es nicht müssten. */
   salaryPerHour: number
   /** Preis der Werbung je Tag und Stärke. */
   campaignCost: number
   /** Neue Leute je Tag und Stärke im Mittel. */
   campaignMembers: number
-  /** Ausrückzeit einer Freiwilligen Feuerwehr in Sekunden. */
+  /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */
   turnoutMin: number
   turnoutMax: number
+  /** Dasselbe für hauptamtliche Kräfte. `other` gilt für alle übrigen Organisationen. */
+  fireTurnoutMin: number
+  fireTurnoutMax: number
+  emsTurnoutMin: number
+  emsTurnoutMax: number
+  policeTurnoutMin: number
+  policeTurnoutMax: number
+  otherTurnoutMin: number
+  otherTurnoutMax: number
   /** So viele Atemschutzgeräteträger braucht ein Fahrzeug der Freiwilligen zum Ausrücken. */
   minBreathing: number
   /** Minuten im Status 6, wenn sich keine Besatzung fand. */
@@ -673,7 +696,7 @@ export interface Limits {
   missionRadius: number
   /** Dasselbe für Wachen, deren Einsätze am Wasser, an der Küste oder in den Bergen liegen. */
   terrainRadius: number
-  /** Stunden zwischen zwei Wechseln von Freiwilliger und Berufsfeuerwehr. */
+  /** Stunden zwischen zwei Wechseln der Besetzung. */
   switchHours: number
   /** 0 = Bauten sind sofort fertig. */
   buildTimeFactor: number
@@ -709,7 +732,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'majorMissions' | 'tickets' | 'emergencyCalls' | 'aiRating'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'tickets' | 'emergencyCalls' | 'aiRating'
 
 export type EventTheme = 'NONE' | 'WINTER' | 'NEW_YEAR' | 'CARNIVAL' | 'EASTER' | 'SUMMER' | 'AUTUMN' | 'HALLOWEEN' | 'STORM'
 
@@ -834,6 +857,8 @@ export type LiveEvent =
   | { type: 'alliance.membership'; at: string; data: Record<string, never> }
   | { type: 'alliance.requests'; at: string; data: OwnRequest[] }
   | { type: 'alliance.vehicle'; at: string; data: Vehicle }
+  | { type: 'alliance.building'; at: string; data: MemberBuilding }
+  | { type: 'alliance.buildingRemoved'; at: string; data: { id: number } }
   | { type: 'alliance.radio'; at: string; data: RadioMessage }
   | { type: 'chat.message'; at: string; data: ChatMessage }
   | { type: 'vehicle.status' | 'vehicle.route'; at: string; data: Vehicle }

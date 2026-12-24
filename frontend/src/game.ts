@@ -17,6 +17,7 @@ import type {
   Feature,
   LiveEvent,
   MajorTemplate,
+  MemberBuilding,
   Mission,
   OwnRequest,
   Profile,
@@ -90,11 +91,12 @@ export const useGame = defineStore('game', () => {
   const world = shallowRef<World>({
     limits: {
       maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+      fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
       minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
       pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
       majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
-    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, emergencyCalls: true, aiRating: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, tickets: true, emergencyCalls: true, aiRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
   const limits = computed(() => world.value.limits)
@@ -118,6 +120,8 @@ export const useGame = defineStore('game', () => {
   /** Hinweis des Teams, bleibt bis zum Schließen stehen. */
   const notice = ref('')
   const comrades = shallowRef(new Map<number, Vehicle>())
+  /** Gebäude der anderen Mitglieder für die Karte. */
+  const memberBuildings = shallowRef(new Map<number, MemberBuilding>())
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
@@ -207,7 +211,7 @@ export const useGame = defineStore('game', () => {
     }
     return result
   })
-  const findVehicle = (id: number) => vehicles.value.get(id) ?? comradeVehicles.value.get(id)
+  const findVehicle = (id: number) => vehicles.value.get(id) ?? comrades.value.get(id)
   /** Alle Fahrzeuge eines Einsatzes, eigene und fremde. */
   const vehiclesAt = (mission: Mission) => {
     const others = mission.vehicleIds.map((id) => comradeVehicles.value.get(id)).filter((v) => v !== undefined)
@@ -342,6 +346,8 @@ export const useGame = defineStore('game', () => {
     chat.value = s.chat
     inboxUnread.value = s.inboxUnread
     comrades.value = new Map(s.allianceVehicles.map((v) => [v.id, v]))
+    memberBuildings.value = new Map(s.allianceBuildings.map((b) => [b.id, b]))
+    mapId++
     if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.alliance)) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
   }
@@ -354,7 +360,11 @@ export const useGame = defineStore('game', () => {
     worldLoading = true
     try {
       const result = await api.world()
-      if (id === worldId) world.value = result
+      if (id === worldId) {
+        const switched = result.features.allianceMap !== world.value.features.allianceMap
+        world.value = result
+        if (switched) void loadAllianceMap()
+      }
     } catch (e) {
       handleSessionError(e)
     } finally {
@@ -364,6 +374,21 @@ export const useGame = defineStore('game', () => {
   /** Kam gerade etwas Neueres an, darf eine noch laufende Abfrage es nicht mit älterem Stand überschreiben. */
   function renewWorld() {
     if (worldLoading) void loadWorld()
+  }
+
+  let mapId = 0
+  /** Mitglieder sind dazugekommen oder gegangen, oder das Team hat die gemeinsame Karte umgeschaltet. */
+  async function loadAllianceMap() {
+    const id = ++mapId
+    const before = comrades.value
+    const map = await api.allianceMap().catch((e) => void handleSessionError(e))
+    if (!map || id !== mapId) return
+    memberBuildings.value = new Map(map.buildings.map((b) => [b.id, b]))
+    // Während der Abfrage kann schon ein neuerer Stand angekommen sein.
+    comrades.value = new Map(map.vehicles.map((v) => {
+      const known = comrades.value.get(v.id) ?? before.get(v.id)
+      return [v.id, known && known.version > v.version ? known : v]
+    }))
   }
 
   function markNewsRead() {
@@ -480,10 +505,20 @@ export const useGame = defineStore('game', () => {
       case 'alliance.vehicle':
         putNewer(comrades, event.data)
         break
+      case 'alliance.building':
+        memberBuildings.value.set(event.data.id, event.data)
+        triggerRef(memberBuildings)
+        break
+      case 'alliance.buildingRemoved':
+        if (memberBuildings.value.delete(event.data.id)) triggerRef(memberBuildings)
+        break
       case 'alliance.updated':
         if (event.data.id !== alliance.value?.id || event.data.version >= alliance.value.version) {
           const treasury = event.data.version < treasuryVersion ? alliance.value?.treasury : undefined
+          const members = (a?: Alliance) => a?.members.map((m) => m.id).sort().join()
+          const changed = members(alliance.value) !== members(event.data)
           alliance.value = treasury === undefined ? event.data : { ...event.data, treasury }
+          if (changed) void loadAllianceMap()
         }
         break
       case 'alliance.treasury':
@@ -668,7 +703,7 @@ export const useGame = defineStore('game', () => {
     placing, focus, selectedVehicleId, sound, now, maxMissions, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comrades, memberBuildings, comradeVehicles, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }

@@ -33,7 +33,7 @@ export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
   !vehicle.outOfService && ((vehicle.status === 6 && !vehicle.offDuty)
     || ((vehicle.status === 2 || vehicle.status === 6) && vehicle.crew < (type?.minCrew ?? 0)))
 
-/** Mindestzahl an AGT bei Freiwilligen. Fahrzeuge mit weniger Plätzen brauchen entsprechend weniger. */
+/** Mindestzahl an AGT bei einer Freiwilligen Feuerwehr. Fahrzeuge mit weniger Plätzen brauchen entsprechend weniger. */
 export const breathingNeed = (type: VehicleType, minimum: number) =>
   type.org === 'fire' ? Math.min(minimum, type.maxCrew) : 0
 

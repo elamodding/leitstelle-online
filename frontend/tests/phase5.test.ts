@@ -184,13 +184,32 @@ describe('live events of the alliance', () => {
     expect(game.dialog).toBeNull()
   })
 
-  it('keeps vehicles of others visible only while they belong to a mission', () => {
+  it('shows vehicles of others on the map and lists them at their mission', () => {
     const game = signedIn()
     game.apply({ type: 'alliance.vehicle', at, data: { id: 5, version: 2, userId: 2 } as Vehicle })
-    expect(game.findVehicle(5)).toBeUndefined()
+    expect(game.findVehicle(5)?.userId).toBe(2)
+    expect(game.comradeVehicles.size).toBe(0)
     game.apply({ type: 'mission.shared', at, data: mission(1, { ownerId: 2, allianceId: 7, vehicleIds: [5] }) })
     game.apply({ type: 'alliance.vehicle', at, data: { id: 5, version: 1, userId: 3 } as Vehicle })
     expect(game.findVehicle(5)?.userId).toBe(2)
+    expect(game.comradeVehicles.size).toBe(1)
+  })
+
+  it('keeps the buildings of members up to date', async () => {
+    const game = signedIn()
+    const map = vi.spyOn(api, 'allianceMap').mockResolvedValue({ buildings: [], vehicles: [] })
+    const building = { id: 9, userId: 2, typeId: 1, name: 'Wache Nord', lat: 52, lon: 13 }
+    game.apply({ type: 'alliance.updated', at, data: alliance(3) })
+    await vi.waitFor(() => expect(map).toHaveBeenCalledTimes(1))
+    game.apply({ type: 'alliance.updated', at, data: alliance(4) })
+    expect(map).toHaveBeenCalledTimes(1)
+    game.apply({ type: 'alliance.building', at, data: building })
+    expect(game.memberBuildings.get(9)?.name).toBe('Wache Nord')
+    game.apply({ type: 'alliance.buildingRemoved', at, data: { id: 9 } })
+    expect(game.memberBuildings.size).toBe(0)
+    game.apply({ type: 'alliance.building', at, data: building })
+    game.apply({ type: 'alliance.updated', at, data: alliance(5, { members: [] }) })
+    await vi.waitFor(() => expect(game.memberBuildings.size).toBe(0))
   })
 
   it('reloads everything when the membership changes', async () => {

@@ -25,7 +25,7 @@ export const JOB_LABEL: Record<string, string> = {
   'vehicle.return': 'Fahrzeuge kehren zurück', 'person.treated': 'Behandlung abschließen', 'person.handover': 'Übergabe am Zielort',
   'person.leave': 'Belegte Plätze freigeben', 'course.finish': 'Lehrgänge abschließen', 'deployment.start': 'Admin-Einsätze starten',
   'deployment.item': 'Admin-Einsätze verteilen', 'admin.bulk': 'Massenaktionen und Nachrichten', 'world.refresh': 'Events und Ankündigungen umschalten',
-  'system.maintenance': 'Wartung beginnen', 'building.construction': 'Bauarbeiten abschließen', 'station.duty': 'Dienste der Freiwilligen',
+  'system.maintenance': 'Wartung beginnen', 'building.construction': 'Bauarbeiten abschließen', 'station.duty': 'Dienste der Ehrenamtlichen',
   'campaign.step': 'Personalwerbung', 'staff.salary': 'Gehälter abbuchen', 'mission.situation': 'Lagemeldungen',
   'vehicle.next': 'Fahrzeuge fahren weiter',
 }

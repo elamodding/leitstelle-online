@@ -6,15 +6,17 @@ import { formatNumber, formatSpan } from '@/lib/format'
 import { TERRAIN_HINTS } from '@/lib/orgs'
 import { startAreas, starterVehicles } from '@/lib/tutorial'
 import type { BuildingType } from '@/lib/types'
+import { professionalTurnout, staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
 
 const props = defineProps<{ type: BuildingType; alliance: boolean; position: { lat: number; lon: number } }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
-/** Freiwillige oder Berufsfeuerwehr, nur bei Wachen mit dieser Auswahl. */
+/** Ehrenamtlich oder hauptamtlich, nur bei Wachen mit dieser Auswahl. */
 const choosable = computed(() => props.type.capacity.volunteerOption && !props.alliance)
 const volunteer = ref(true)
+const names = staffingNames(props.type.org)
 const own = [...game.buildings.values()].filter((b) => !b.allianceId)
 /** Das allererste Gebäude. Ohne Fahrzeug ginge es danach nicht weiter. */
 const first = !props.alliance && !own.length
@@ -80,9 +82,9 @@ async function build() {
         <fieldset>
           <legend>Wer besetzt die Wache?</legend>
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="true" />
-            <span>Freiwillige Feuerwehr<small class="muted">Kein Gehalt. Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
+            <span>{{ names.volunteer }}<small class="muted">Kein Gehalt. Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="false" />
-            <span>Berufsfeuerwehr<small class="muted">Rückt sofort aus, kostet aber {{ game.limits.salaryPerHour }} Credits Gehalt je Person und Stunde, in der du spielst. Neues Personal bringt bezahlte Werbung.</small></span></label>
+            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}, kostet aber {{ game.limits.salaryPerHour }} Credits Gehalt je Person und Stunde, in der du spielst. Neues Personal bringt bezahlte Werbung.</small></span></label>
         </fieldset>
       </template>
       <fieldset v-if="areas.length > 1">

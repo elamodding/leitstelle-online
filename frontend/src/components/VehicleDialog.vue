@@ -30,7 +30,7 @@ const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0
 const home = computed(() => vehicle.value?.status === 2 || vehicle.value?.status === 6)
 const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
 
-/** Freiwillige haben keine feste Besatzung, solange das Fahrzeug auf der Wache steht. */
+/** Ehrenamtliche haben keine feste Besatzung, solange das Fahrzeug auf der Wache steht. */
 const volunteers = computed(() => !!station.value?.volunteer)
 const breathing = computed(() => (type.value ? breathingNeed(type.value, game.limits.minBreathing) : 0))
 
@@ -158,7 +158,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
         </select>
       </label>
       <button class="btn" :disabled="busy || !!draft || vehicle.status !== 2 || target === undefined">Verlegen</button>
-      <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : volunteers ? 'Die Freiwilligen bleiben bei ihrer Wache.' : 'Die Besatzung zieht mit um.' }}</span>
+      <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : volunteers ? 'Die Ehrenamtlichen bleiben bei ihrer Wache.' : 'Die Besatzung zieht mit um.' }}</span>
     </form>
 
     <template v-if="station && (vehicle.equipment.length || (home && station.equipment.length))">
@@ -169,7 +169,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     <template v-if="volunteers && home">
       <h3>Besatzung <span class="muted">bis zu {{ vehicle.crew }} von {{ type.maxCrew }} Plätzen</span></h3>
       <p class="text">
-        Bei einer Freiwilligen Feuerwehr entscheidet sich bei jedem Alarm neu, wer kommt und mitfährt.
+        Auf einer ehrenamtlichen Wache entscheidet sich bei jedem Alarm neu, wer kommt und mitfährt.
         <template v-if="breathing">Zum Ausrücken braucht das Fahrzeug mindestens {{ breathing }} AGT<template v-if="type.requiredTrainings.length"> und {{ requiredText(type, game.trainings) }}</template>.</template>
         Finden sich nicht genug Leute, meldet es sich über Funk ab und ist {{ game.limits.pauseMinutes }} Minuten nicht einsatzbereit.
       </p>

@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
 import type { Building, CampaignOutcome } from '@/lib/types'
 
-/** Neues Personal: bezahlte Werbung oder, bei einer Freiwilligen Feuerwehr, selbst erdachte Öffentlichkeitsarbeit. */
+/** Neues Personal: bezahlte Werbung oder, bei ehrenamtlichen Wachen, selbst erdachte Öffentlichkeitsarbeit. */
 const props = defineProps<{ building: Building }>()
 const game = useGame()
 const STRENGTHS = ['Aushang', 'Anzeigen', 'Regionale Kampagne', 'Große Kampagne', 'Kampagne im ganzen Land']
