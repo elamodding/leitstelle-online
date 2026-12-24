@@ -55,7 +55,6 @@ watch(() => game.me?.credits ?? 0, (target) => {
       <button class="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
-      <span v-if="game.has('premium') && game.me?.premiumCurrency" class="premium" title="Premiumwährung">{{ formatNumber(game.me.premiumCurrency) }} <span class="unit">Premium</span></span>
       <button class="btn toggle" :aria-expanded="open" aria-controls="menu" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
         Menü<span v-if="unread" class="badge">{{ unread }}</span>
       </button>
@@ -106,7 +105,6 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .theme-autumn { background: linear-gradient(45deg, transparent 46%, #e8590c3d 47% 53%, transparent 54%) 0 0 / 29px 23px, #1f1108; }
 .theme-halloween { background: radial-gradient(circle at 50% 50%, #fd7e1440 4px, transparent 4.5px) 0 0 / 58px 23px, #180b1f; }
 .theme-storm { background: repeating-linear-gradient(105deg, #a5d8ff1f 0 1px, transparent 1px 9px), #0d1620; }
-.premium { color: #ffd43b; font-variant-numeric: tabular-nums; }
 .admin { color: inherit; text-decoration: none; }
 .offline { color: var(--fms-3); }
 .links { display: contents; }

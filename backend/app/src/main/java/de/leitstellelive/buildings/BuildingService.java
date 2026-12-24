@@ -318,11 +318,20 @@ public class BuildingService {
 
     /** Haben alle Fahrzeuge, Anhänger und Abrollbehälter dieser Wache einen Platz? */
     public boolean hasRoom(Building building) {
+        return hasRoom(building, true);
+    }
+
+    /** Haben alle Fahrzeuge einen Platz? Überzählige Anhänger aus früheren Versionen stören dabei nicht. */
+    public boolean hasVehicleRoom(Building building) {
+        return hasRoom(building, false);
+    }
+
+    private boolean hasRoom(Building building, boolean strict) {
         return Parking.fits(building.slots(), built(building).flatMap(e -> e.bays().stream()).toList(),
                 db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.building_id = :id")
                         .param("id", building.id()).query(String.class).list(),
-                equipmentTypes(building).filter(t -> t.kind() != Catalog.EquipmentKind.MODULE)
-                        .map(Catalog.EquipmentType::key).toList());
+                equipmentTypes(building).filter(catalog.buildingType(building.typeId())::needsBay)
+                        .map(Catalog.EquipmentType::key).toList(), strict);
     }
 
     /** Passen alle Rollcontainer dieser Wache in ihr Lager? */

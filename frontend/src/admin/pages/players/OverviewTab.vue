@@ -31,8 +31,6 @@ async function remove() {
         <dt>Nummer</dt><dd>{{ account.id }}</dd>
         <dt>E-Mail</dt><dd>{{ account.email }}</dd>
         <dt>Credits</dt><dd>{{ formatNumber(account.credits) }}</dd>
-        <dt>Premiumwährung</dt><dd>{{ formatNumber(account.premiumCurrency) }}</dd>
-        <dt>Premium bis</dt><dd>{{ account.premiumUntil ? formatStamp(account.premiumUntil) : '–' }}</dd>
         <dt>Registriert</dt><dd>{{ formatStamp(account.createdAt) }}</dd>
         <dt>Zuletzt aktiv</dt><dd>{{ account.lastSeen ? formatStamp(account.lastSeen) : '–' }}</dd>
         <dt>Sperre</dt><dd>{{ account.bannedUntil ? formatUntil(account.bannedUntil) : '–' }}<template v-if="account.banReason"> ({{ account.banReason }})</template></dd>

@@ -139,8 +139,9 @@ public class VehicleService implements JobHandler {
         long id = vehicles.insert(userId, buildingId, type.id(), callsign, building.position());
         db.sql("UPDATE vehicles SET bought_in = building_id WHERE id = :id").param("id", id).update();
         if (source != Source.ORDER) {
-            equipment.requireRoom(building);
+            equipment.requireVehicleRoom(building);
         }
+        equipment.coupleWaiting(buildingId, vehicles.find(id).orElseThrow());
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
         if (source == Source.PURCHASE) {

@@ -33,6 +33,15 @@ public class Catalog {
             return needed.isEmpty() || needed.stream().anyMatch(e -> built.contains(e.key()));
         }
 
+        /**
+         * Abrollbehälter stehen immer auf eigenen Plätzen, Anhänger nur in Gebäuden, die welche dafür haben. Sonst
+         * stehen sie bei ihrem Zugfahrzeug.
+         */
+        public boolean needsBay(EquipmentType type) {
+            return type.kind() == EquipmentKind.CONTAINER || type.kind() == EquipmentKind.TRAILER
+                    && extensions.stream().flatMap(e -> e.bays().stream()).anyMatch(b -> b.types().contains(type.key()));
+        }
+
         /** Erweiterungen, von denen es für dieses Fahrzeug oder diese Ausrüstung mindestens eine braucht. */
         public List<Extension> unlocking(String key) {
             return extensions.stream().filter(e -> e.unlocks().contains(key)).toList();
@@ -99,7 +108,6 @@ public class Catalog {
      * @param requires Schlüssel der Erweiterungen, die vorher fertig sein müssen
      * @param minBeds  so viele Betten müssen vorher da sein
      * @param bonus    Aufschlag in Prozent auf die Vergütung für Patienten ihrer Fachabteilungen
-     * @param premium  Preis in Premiumwährung, mit der sie sich statt mit Credits bezahlen lässt, 0 = nur Credits
      * @param perBuildings nur in jedem so vielten fertigen Gebäude dieses Typs möglich, 0 = in jedem
      * @param unlocks  Schlüssel der Fahrzeuge und Ausrüstung, die es in diesem Gebäude erst mit der Erweiterung gibt
      * @param bays     zusätzliche Plätze nur für bestimmte Fahrzeuge und Ausrüstung
@@ -109,7 +117,7 @@ public class Catalog {
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
-                            int minBeds, int bonus, long premium, int perBuildings, List<String> unlocks,
+                            int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization) {
         public Extension {
             requires = requires == null ? List.of() : requires;

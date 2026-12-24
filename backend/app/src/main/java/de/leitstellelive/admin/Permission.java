@@ -7,7 +7,7 @@ public enum Permission {
     LIVE_CONTROL("Einsätze erzeugen und steuern, Fahrzeuge zurückholen"),
     PLAYERS_VIEW("Spieler ansehen"),
     PLAYERS_EDIT("Gebäude, Fahrzeuge, Personal und Verbund von Spielern ändern"),
-    PLAYERS_MONEY("Credits und Premiumwährung ändern"),
+    PLAYERS_MONEY("Credits ändern"),
     PLAYERS_ACCOUNT("Sperren, stummschalten, Notizen und Nachrichten"),
     PLAYERS_LOGIN("Name, E-Mail-Adresse und Passwort ändern"),
     PLAYERS_DELETE("Konten löschen"),

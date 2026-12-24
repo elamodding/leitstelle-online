@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 /** Spieler verwalten: Geld, Konto, Gebäude, Fahrzeuge, Personal, Massenaktionen. */
 class AdminPlayerTest extends AdminFixtures {
 
-    private Response money(Client admin, Client player, String currency, String mode, long amount) {
+    private Response money(Client admin, Client player, String mode, long amount) {
         return admin.post(ADMIN + "/players/" + player.id + "/money",
-                Map.of("currency", currency, "mode", mode, "amount", amount, "reason", "Ausgleich"));
+                Map.of("mode", mode, "amount", amount, "reason", "Ausgleich"));
     }
 
     @Test
@@ -22,21 +22,18 @@ class AdminPlayerTest extends AdminFixtures {
         Client admin = admin(Role.ADMIN);
         Client player = player();
         long before = credits(player);
-        ok(money(admin, player, "CREDITS", "ADD", 1000));
-        ok(money(admin, player, "CREDITS", "SUBTRACT", 400));
+        ok(money(admin, player, "ADD", 1000));
+        ok(money(admin, player, "SUBTRACT", 400));
         assertThat(credits(player)).isEqualTo(before + 600);
-        ok(money(admin, player, "CREDITS", "SET", 77));
+        ok(money(admin, player, "SET", 77));
         assertThat(credits(player)).isEqualTo(77);
-        assertThat(money(admin, player, "CREDITS", "SUBTRACT", 78).status()).isEqualTo(409);
-        ok(money(admin, player, "PREMIUM", "ADD", 5));
-        assertThat(money(admin, player, "PREMIUM", "SUBTRACT", 6).status()).isEqualTo(409);
-        assertThat(admin.post(ADMIN + "/players/" + player.id + "/money", Map.of("currency", "CREDITS", "mode", "ADD",
+        assertThat(money(admin, player, "SUBTRACT", 78).status()).isEqualTo(409);
+        assertThat(admin.post(ADMIN + "/players/" + player.id + "/money", Map.of("mode", "ADD",
                 "amount", 1, "reason", " ")).status()).isEqualTo(400);
 
         JsonNode detail = detail(admin, player);
         assertThat(detail.at("/transactions/0/reason").asText()).isEqualTo("Admin-Buchung: Ausgleich");
-        assertThat(detail.at("/account/premiumCurrency").asLong()).isEqualTo(5);
-        JsonNode entry = audit(admin, "player", player.id).get(1);
+        JsonNode entry = audit(admin, "player", player.id).get(0);
         assertThat(entry.get("before").asLong()).isEqualTo(before + 600);
         assertThat(entry.get("after").asLong()).isEqualTo(77);
         assertThat(entry.get("reason").asText()).isEqualTo("Ausgleich");
@@ -246,7 +243,7 @@ class AdminPlayerTest extends AdminFixtures {
         long mission = mission(member, 300, 100);
         travelMillis = 60_000;
         ok(member.alarm(mission, vehicle));
-        ok(money(admin, member, "CREDITS", "ADD", 1));
+        ok(money(admin, member, "ADD", 1));
         assertThat(delete(admin, ADMIN + "/players/" + group.get(0).id).status()).as("Leitung mit Mitgliedern")
                 .isEqualTo(409);
         ok(delete(admin, ADMIN + "/players/" + member.id));

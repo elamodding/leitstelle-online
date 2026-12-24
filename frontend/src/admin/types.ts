@@ -211,8 +211,6 @@ export interface Account {
   email: string
   role: Role
   credits: number
-  premiumCurrency: number
-  premiumUntil?: string
   createdAt: string
   lastSeen?: string
   bannedUntil?: string
@@ -223,7 +221,7 @@ export interface Account {
 }
 
 /** Vom Team gesetzte Einschränkungen und Notizen eines Kontos. */
-export type Restrictions = Pick<Account, 'bannedUntil' | 'banReason' | 'mutedUntil' | 'premiumUntil' | 'notes'>
+export type Restrictions = Pick<Account, 'bannedUntil' | 'banReason' | 'mutedUntil' | 'notes'>
 
 export interface PlayerDetail {
   account: Account

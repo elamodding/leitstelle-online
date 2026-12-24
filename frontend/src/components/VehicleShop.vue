@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { KIND_NAMES, lockedBy, storageOf } from '@/lib/equipment'
+import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
 import { formatFactor, formatNumber } from '@/lib/format'
 import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { requiredText } from '@/lib/staff'
@@ -52,6 +52,10 @@ const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment 
 const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map((key) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key).join(', ')
 const carriers = (offer: Offer) => (isEquipment(offer) ? nameList(offer.carriers, [...game.vehicleTypes.filter((t) => t.active), ...game.equipmentTypes], 12) : '')
 
+/** An dieses Fahrzeug kommt der Anhänger beim Kauf. */
+const towing = (offer: Offer) => (building.value && isEquipment(offer) && offer.kind === 'TRAILER'
+  ? freeTowVehicle(offer, own.value, building.value, game.vehicleType, game.equipmentType) : undefined)
+
 function bars(type: Offer) {
   const { water, pump, crew, speed } = max.value
   const kmh = type.capabilities.speedKmh
@@ -73,11 +77,13 @@ const problem = computed(() => {
   const b = building.value!
   if (isEquipment(offer) && offer.kind === 'MODULE') {
     if (game.freeStorage(b) < offer.size) return 'Im Lager ist kein Platz mehr. Baue einen Lagerraum.'
-  } else if (isEquipment(offer)) {
+  } else if (isEquipment(offer) && needsBay(offer, station.value)) {
     if (!Number.isFinite(game.usedSlots(b, { equipment: offer.key }))) return `Kein Platz frei. Baue einen Stellplatz für ${offer.kind === 'TRAILER' ? 'Anhänger' : 'Abrollbehälter'}.`
   }
+  const roomy = isEquipment(offer) && !needsBay(offer, station.value)
+  if (roomy && offer.kind === 'TRAILER' && !towing(offer)) return 'Dafür steht kein freies Zugfahrzeug auf der Wache.'
   const slotsNeeded = game.usedSlots(b, isEquipment(offer) ? { equipment: offer.key } : { vehicle: offer.key })
-  if (!(isEquipment(offer) && offer.kind === 'MODULE') && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
+  if (!roomy && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
     return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe.'
   }
   const missing = game.vehiclePrice(offer) - credits.value
@@ -99,7 +105,10 @@ async function buy(offer: Offer) {
     const result = await game.attempt(() => api.buyEquipment(props.id, offer.key))
     if (result) {
       game.apply({ type: 'building.updated', at: '', data: result })
-      bought.value = `${offer.shortName} steht jetzt auf der Wache. Verladen kannst du es unter „Ausrüstung“.`
+      const newest = result.equipment.reduce((a, e) => (e.id > a.id ? e : a))
+      const tow = newest.vehicleId ? game.vehicles.get(newest.vehicleId) : undefined
+      bought.value = tow ? `${offer.shortName} hängt jetzt fest an ${tow.callsign} und rückt mit aus.`
+        : `${offer.shortName} steht jetzt auf der Wache. ${offer.kind === 'TRAILER' ? 'Ein Zugfahrzeug' : 'Ein Fahrzeug'} gibst du ihm unter „Ausrüstung“.`
     }
   } else {
     const vehicle = await game.attempt(() => api.buyVehicle(props.id, offer.key))
@@ -158,6 +167,7 @@ async function buy(offer: Offer) {
         <p v-if="selected.capabilities.load"><span class="muted">Ladefläche:</span> {{ selected.capabilities.load }} Plätze für Rollcontainer</p>
         <template v-if="isEquipment(selected)">
           <p><span class="muted">{{ KIND_NAMES[selected.kind] }} für:</span> {{ carriers(selected) }}</p>
+          <p v-if="selected.kind === 'TRAILER'" class="muted">Rückt nicht allein aus, sondern immer mit seinem Zugfahrzeug.<template v-if="towing(selected)"> Kommt an {{ towing(selected)!.callsign }}.</template></p>
           <p v-if="selected.size"><span class="muted">Braucht:</span> {{ selected.size }} {{ selected.size === 1 ? 'Lagerplatz' : 'Lagerplätze' }}</p>
         </template>
         <p v-if="selected.requiredTrainings.length" class="note">Ausbildung nötig: {{ requiredText(selected, game.trainings) }}</p>

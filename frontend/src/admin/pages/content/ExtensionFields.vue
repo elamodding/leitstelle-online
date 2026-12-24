@@ -33,7 +33,6 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <NumberField v-model="extension.classrooms" label="Lehrsäle" :min="0" />
     <ListField v-model="extension.departments" label="Fachabteilungen" />
     <NumberField v-model="extension.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
-    <NumberField v-model="extension.premium" label="Preis in Premiumwährung (leer: nur Credits)" :min="0" />
     <NumberField v-model="extension.perBuildings" label="Nur in jedem x-ten Gebäude dieser Art" :min="0" />
     <NumberField v-model="extension.minBeds" label="Ab so vielen Betten" :min="0" />
     <NumberField v-model="extension.storage" label="Lagerplätze für Rollcontainer" :min="0" />

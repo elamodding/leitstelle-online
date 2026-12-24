@@ -55,7 +55,7 @@ export const adminApi = {
   player: (id: number) => get<PlayerDetail>(`/players/${id}`),
   playerTransactions: (id: number, before: number) =>
     get<Transaction[]>(`/players/${id}/transactions${query({ before })}`),
-  money: (id: number, body: { currency: 'CREDITS' | 'PREMIUM'; mode: 'ADD' | 'SUBTRACT' | 'SET'; amount: number; reason: string }) =>
+  money: (id: number, body: { mode: 'ADD' | 'SUBTRACT' | 'SET'; amount: number; reason: string }) =>
     post<Account>(`/players/${id}/money`, body),
   saveAccount: (id: number, body: Restrictions & { before: Restrictions }) =>
     put<Account>(`/players/${id}/account`, body),

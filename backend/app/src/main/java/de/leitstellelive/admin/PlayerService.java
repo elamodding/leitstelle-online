@@ -38,8 +38,8 @@ public class PlayerService {
     }
 
     /** @param secondFactor eine Authenticator-App ist eingerichtet */
-    public record Account(long id, String name, String email, Role role, long credits, long premiumCurrency,
-                          Instant premiumUntil, Instant createdAt, Instant lastSeen, Instant bannedUntil,
+    public record Account(long id, String name, String email, Role role, long credits,
+                          Instant createdAt, Instant lastSeen, Instant bannedUntil,
                           String banReason, Instant mutedUntil, String notes, boolean secondFactor) {
     }
 
@@ -105,7 +105,7 @@ public class PlayerService {
     Account account(long id) {
         return db.sql("SELECT * FROM users WHERE id = :id").param("id", id).query((rs, i) -> new Account(id,
                 rs.getString("name"), rs.getString("email"), Role.valueOf(rs.getString("role")),
-                rs.getLong("credits"), rs.getLong("premium_currency"), Sql.instant(rs, "premium_until"),
+                rs.getLong("credits"),
                 Sql.instant(rs, "created_at"), Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"),
                 rs.getString("ban_reason"), Sql.instant(rs, "muted_until"), rs.getString("admin_notes"),
                 rs.getString("totp_secret") != null)).optional()
@@ -159,19 +159,17 @@ public class PlayerService {
         events.publishEvent(new ProfileChanged(id));
     }
 
-    /** Sperren, Stummschaltung, Premium und Notizen. {@code null} hebt eine Frist auf. */
+    /** Sperren, Stummschaltung und Notizen. {@code null} hebt eine Frist auf. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void restrict(long id, Instant bannedUntil, String banReason, Instant mutedUntil, Instant premiumUntil,
-                         String notes) {
+    public void restrict(long id, Instant bannedUntil, String banReason, Instant mutedUntil, String notes) {
         db.sql("UPDATE users SET banned_until = :banned, ban_reason = :reason, muted_until = :muted, "
-                        + "premium_until = :premium, admin_notes = :notes, "
+                        + "admin_notes = :notes, "
                         // Eine Sperre beendet auch laufende Sitzungen.
                         + "session_version = session_version + CASE WHEN CAST(:banned AS timestamptz) > now() "
                         + "THEN 1 ELSE 0 END WHERE id = :id")
                 .param("banned", Sql.ts(bannedUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("reason", banReason, java.sql.Types.VARCHAR)
                 .param("muted", Sql.ts(mutedUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("premium", Sql.ts(premiumUntil), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("notes", notes).param("id", id).update();
     }
 

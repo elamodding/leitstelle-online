@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
-import { baysOf, equippedType, generalSlotsNeeded, storageOf } from './lib/equipment'
+import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
 import { poseAt } from './lib/route'
@@ -86,11 +86,11 @@ export const useGame = defineStore('game', () => {
   const world = shallowRef<World>({
     limits: {
       maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
-      minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
+      minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
       pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
       majorMinMembers: 0, maxMajors: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
-    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, premium: true, emergencyCalls: true, aiRating: false },
+    features: { chat: true, allianceBuildings: true, majorMissions: true, tickets: true, emergencyCalls: true, aiRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
   })
   const limits = computed(() => world.value.limits)
@@ -162,8 +162,9 @@ export const useGame = defineStore('game', () => {
    */
   function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string } = {}): number {
     const own = [...vehicles.value.values()].filter((v) => v.buildingId === building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
-    const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && t.kind !== 'MODULE').map((t) => t!.key)
-    return generalSlotsNeeded(baysOf(building, buildingType.value.get(building.typeId)),
+    const station = buildingType.value.get(building.typeId)
+    const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
+    return generalSlotsNeeded(baysOf(building, station),
       extra.vehicle ? [...own, extra.vehicle] : own, extra.equipment ? [...placed, extra.equipment] : placed)
   }
   /** Freie Lagerplätze für Rollcontainer. */
@@ -187,7 +188,7 @@ export const useGame = defineStore('game', () => {
   }
   const levelPrice = (levels: BuildingLevels, level: number) => Math.round(levels.cost * level * limits.value.buildingFactor)
   /** Bauzeit in Sekunden. */
-  const buildSeconds = (minutes: number) => Math.round(minutes * 60 * limits.value.buildTimeFactor)
+  const buildSeconds = (minutes: number) => Math.min(Math.round(minutes * 60 * limits.value.buildTimeFactor), limits.value.buildMaxHours * 3600)
   /** Preis eines Fahrzeugs oder einer Ausrüstung. */
   const vehiclePrice = (type: { cost: number }) => Math.round(type.cost * limits.value.vehicleFactor)
 

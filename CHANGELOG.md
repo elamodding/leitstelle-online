@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.15.1
+
+Kürzere Bauzeiten, Anhänger gehören fest zu einem Zugfahrzeug, und die Premiumwährung ist entfernt.
+Stand 2026-12-24.
+
+### Für Spieler
+
+- Kein Bau dauert mehr länger als 12 Stunden. Erweiterungen mit bisher 7, 5, 3 und 2 Tagen brauchen jetzt 12, 8, 5 und 3
+  Stunden. Laufende Bauarbeiten enden spätestens 12 Stunden nach ihrem Beginn
+- Anhänger lassen sich nicht mehr einzeln alarmieren. Auch Mehrzweckboot und Seenotrettungsboote sind jetzt Anhänger und
+  rücken mit ihrem Zugfahrzeug aus
+- Ein gekaufter Anhänger kommt sofort an ein passendes Fahrzeug auf der Wache. Umhängen geht unter „Ausrüstung“
+- Das MZF hat jetzt eine Ladefläche mit 15 Plätzen und nimmt dieselben Rollcontainer mit wie das MTF-L
+- Das Einsatzfenster zeigt bei jedem Fahrzeug, was es mitnimmt
+- Neues Zugfahrzeug für die Seenotrettung (ZF-See). Der Lkw mit Netzersatzanlage des THW heißt jetzt „Lkw NEA 50“
+- Vorhandene Boots-Gespanne werden zu Zugfahrzeug und Anhänger, Besatzung und laufende Einsätze bleiben. Das Mehrzweckboot
+  hängt dann an einem GW-Wasser. Feuerwachen bekommen den nötigen Anhänger-Stellplatz geschenkt
+- Erweiterungen lassen sich nur noch mit Credits bauen, die Preise in Credits bleiben gleich
+
+### Für Betreiber
+
+- Premiumwährung und „Premium bis“ sind aus Spielerakte, Inhalten und Einstellungen verschwunden
+- Vorhandene Guthaben sind nicht mehr sichtbar und nicht mehr nutzbar, bleiben aber unverändert in der Datenbank
+- Neue Einstellung „Längste Bauzeit in Stunden“ unter „Wirtschaft“, „Bauen“. Sie gilt auch für selbst angepasste Gebäude
+- Alarmvorlagen mit einem Boots-Gespann suchen jetzt nach der Funktion des Bootes
+- Die alten Gespanne bleiben als abgeschaltete Fahrzeugtypen unter „Inhalte“ stehen
+- Schnittstelle: `currency` beim Buchen und alle Felder mit `premium` entfallen
+
 ## 0.15.0
 
 Alle Fahrzeuge und Erweiterungen der Fahrzeugtabelle für Feuerwehr, Rettungsdienst, Polizei und THW, dazu Anhänger,

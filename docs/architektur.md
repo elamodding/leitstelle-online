@@ -673,6 +673,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
 | `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |
 | `construction.timeFactor` | 1.0 | Faktor auf alle Bauzeiten, 0 = sofort fertig |
+| `construction.maxHours` | 12 | Kein Bau dauert länger, auch mit Faktor |
 | `construction.skipPerMinute` | 500 | Preis je angefangener Minute beim Überspringen |
 | `demolition.refundHours` | 24 | Frist für kostenlosen Abriss mit voller Erstattung |
 | `demolition.feePercent` | 10 | Gebühr danach in Prozent des Baupreises, je Ausbau |
@@ -704,7 +705,7 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 
 | Abweichung | Begründung |
 |---|---|
-| Boote fahren als Gespann über Straßen ans Ufer | Bodenfahrzeuge müssen auf Straßen fahren, gerade Linien sind nur Luftfahrzeugen erlaubt. Ein Netz aus Wasserstraßen gibt es nicht. |
+| Boote fahren als Anhänger ihres Zugfahrzeugs über Straßen ans Ufer | Bodenfahrzeuge müssen auf Straßen fahren, gerade Linien sind nur Luftfahrzeugen erlaubt. Ein Netz aus Wasserstraßen gibt es nicht. |
 | Neue Organisationen erst ab drei, Hubschrauber ab fünf eigenen Gebäuden | Anfänger sollen zuerst Feuerwehr, Rettungsdienst oder Polizei aufbauen. |
 | Verbundsereignisse gehen einzeln an jedes Mitglied über `/user/queue/state` statt über ein gemeinsames Topic | Entfernte Mitglieder bekommen sofort nichts mehr, und die Reihenfolge zu den eigenen Ereignissen bleibt erhalten. |
 | Jobs liegen in PostgreSQL statt in Redis | Zustandsänderung und Folge-Job werden in einer Transaktion gespeichert. |

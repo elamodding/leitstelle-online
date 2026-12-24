@@ -49,11 +49,10 @@ public class ConstructionService implements JobHandler {
      * Folgen eines Abrisses.
      *
      * @param refund    Erstattung aller Ausgaben für das Gebäude und dort gekaufte Fahrzeuge
-     * @param premium   Erstattung der dafür ausgegebenen Premiumwährung
      * @param fee       Kosten des Abrisses
      * @param freeUntil bis dahin ist er kostenlos und wird alles erstattet
      */
-    public record Demolition(long refund, long premium, long fee, Instant freeUntil) {
+    public record Demolition(long refund, long fee, Instant freeUntil) {
     }
 
     static final String JOB = "building.construction";
@@ -132,15 +131,12 @@ public class ConstructionService implements JobHandler {
                 .filter(b -> catalog.buildingType(b.typeId()).baseSlots() > 0).count();
     }
 
-    /** @param premium mit Premiumwährung statt mit Credits bezahlen */
     @Transactional
-    public Building extend(long userId, long buildingId, String key, boolean premium) {
+    public Building extend(long userId, long buildingId, String key) {
         Building building = own(userId, buildingId);
         buildings.changed(building);
-        extend(building, key, premium ? null : account(userId));
-        if (!premium) {
-            buildings.requireFirstVehicleAffordable(userId);
-        }
+        extend(building, key, account(userId));
+        buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();
     }
 
@@ -197,11 +193,7 @@ public class ConstructionService implements JobHandler {
                 catalog.buildingType(building.typeId()).capacity().buildMinutes());
     }
 
-    /**
-     * Baut eine Erweiterung, z. B. eine Fachabteilung oder zusätzliche Betten.
-     *
-     * @param account {@code null} = der Besitzer zahlt mit Premiumwährung, das geht nur bei eigenen Gebäuden
-     */
+    /** Baut eine Erweiterung, z. B. eine Fachabteilung oder zusätzliche Betten. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void extend(Building building, String key, Account account) {
         List<Extension> offers = catalog.buildingType(building.typeId()).extensions();
@@ -227,25 +219,10 @@ public class ConstructionService implements JobHandler {
         // Ohne Gewässer in der Nähe bekäme eine Feuerwache mit Wasserrettung keine Einsätze dafür.
         catalog.buildingTypes().stream().filter(t -> t.key().equals(extension.countsAs()))
                 .forEach(t -> buildings.requireTerrain(t, extension.name(), building.position()));
-        String reason = "Erweiterung: " + extension.name() + ", " + building.name();
-        if (account == null) {
-            payPremium(building, extension.premium(), reason);
-        } else {
-            account.book(-prices.building(extension.cost()), reason, "building", building.id());
-        }
+        account.book(-prices.building(extension.cost()), "Erweiterung: " + extension.name() + ", " + building.name(),
+                "building", building.id());
         requireShare(building, extension);
         begin(building, Work.EXTENSION, key, null, extension.minutes());
-    }
-
-    private void payPremium(Building building, long price, String reason) {
-        if (price <= 0 || !settings.getBoolean("feature.premium")) {
-            throw ApiException.conflict("Das lässt sich nicht mit Premiumwährung bezahlen.");
-        }
-        economy.bookPremium(building.userId(), -price);
-        // Ohne Credits, damit der Bau trotzdem im Kontoauszug steht.
-        economy.book(building.userId(), 0, reason + " (" + price + " Premium)", "building", building.id());
-        db.sql("UPDATE buildings SET premium_paid = premium_paid + :price WHERE id = :id").param("price", price)
-                .param("id", building.id()).update();
     }
 
     /**
@@ -296,8 +273,9 @@ public class ConstructionService implements JobHandler {
 
     private void begin(Building building, Work kind, String key, VehicleType vehicle, int minutes) {
         Instant now = Sql.now();
-        Instant endsAt = now.plus(Duration.ofSeconds(Math.round(minutes * 60
-                * settings.getDouble("construction.timeFactor"))));
+        long seconds = Math.min(Math.round(minutes * 60 * settings.getDouble("construction.timeFactor")),
+                settings.getLong("construction.maxHours") * 3600);
+        Instant endsAt = now.plusSeconds(seconds);
         long id = db.sql("INSERT INTO constructions (building_id, kind, key, vehicle_type_id, started_at, ends_at) "
                         + "VALUES (:building, :kind, :key, :vehicle, :start, :end) RETURNING id")
                 .param("building", building.id()).param("kind", kind.name()).param("key", key, Types.VARCHAR)
@@ -357,12 +335,11 @@ public class ConstructionService implements JobHandler {
                 .query((rs, i) -> Sql.instant(rs, "created_at")).single();
         Instant freeUntil = built.plus(Duration.ofHours(settings.getLong("demolition.refundHours")));
         if (freeUntil.isAfter(Sql.now())) {
-            return new Demolition(Math.max(0, paid(building, built)), db.sql("SELECT premium_paid FROM buildings WHERE id = :id")
-                    .param("id", building.id()).query(Long.class).single(), 0, freeUntil);
+            return new Demolition(Math.max(0, paid(building, built)), 0, freeUntil);
         }
         long price = prices.building(catalog.buildingType(building.typeId()).cost());
         int stages = 1 + building.level() + building.extensions().size();
-        return new Demolition(0, 0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
+        return new Demolition(0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
     }
 
     /** Fahrzeuge und Ausrüstung zählen nur, wenn sie hier gekauft wurden und noch hier stehen. */
@@ -399,13 +376,9 @@ public class ConstructionService implements JobHandler {
         }
         buildings.delete(building.id());
         if (result.refund() > 0) {
-            account.book(result.refund(), "Erstattung nach Abriss: " + building.name()
-                    + (result.premium() > 0 ? " (und " + result.premium() + " Premium)" : ""), "refund", building.id());
+            account.book(result.refund(), "Erstattung nach Abriss: " + building.name(), "refund", building.id());
         } else if (result.fee() > 0) {
             account.book(-result.fee(), "Abriss: " + building.name(), "demolition", building.id());
-        }
-        if (result.premium() > 0) {
-            economy.bookPremium(building.userId(), result.premium());
         }
     }
 

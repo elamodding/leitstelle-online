@@ -49,7 +49,7 @@ Vorgabe nach der Installation bzw. dem Update:
 | Einsätze erzeugen und steuern, Fahrzeuge zurückholen | ja | | | |
 | Spieler ansehen | ja | ja | | ja |
 | Gebäude, Fahrzeuge, Personal und Verbund von Spielern ändern | ja | | | |
-| Credits und Premiumwährung ändern | ja | | | |
+| Credits ändern | ja | | | |
 | Sperren, stummschalten, Notizen und Nachrichten | ja | ja | | |
 | Name, E-Mail-Adresse und Passwort ändern | ja | | | |
 | Konten löschen | ja | | | |
@@ -205,8 +205,8 @@ sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen
 
 | Bereich | Aufgaben |
 |---|---|
-| Geld | Credits oder Premiumwährung buchen (dazu, abziehen, setzen), Begründung Pflicht, kein Stand unter 0 |
-| Sperre und Notizen | Sperre befristet oder dauerhaft mit Grund, Stummschaltung bis Zeitpunkt, Premium bis, interne Notizen |
+| Geld | Credits buchen (dazu, abziehen, setzen), Begründung Pflicht, kein Stand unter 0 |
+| Sperre und Notizen | Sperre befristet oder dauerhaft mit Grund, Stummschaltung bis Zeitpunkt, interne Notizen |
 | Anmeldung | Name und E-Mail-Adresse ändern, neues Passwort erzeugen (nur einmal sichtbar, selbst weitergeben) |
 | Nachricht | Betreff und Text ins Postfach |
 | Gebäude | anlegen, Name, Ausbaustufe (0 bis 20) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
@@ -220,8 +220,6 @@ Einschränkungen:
 - Sich selbst sperren oder löschen ist nicht möglich
 - Gebäude lassen sich nur löschen, wenn alle zugehörigen Fahrzeuge auf der Wache sind und kein Transport
   dorthin läuft. Fahrzeuge lassen sich nur auf der Wache löschen, die Besatzung bleibt
-- Mit Premiumwährung bezahlen Spieler einzelne Erweiterungen, z. B. Fachabteilungen. Unter „System“ lässt sie sich
-  abschalten. „Premium bis“ hat im Spiel noch keine Wirkung
 
 ### Leseansicht
 
@@ -312,8 +310,9 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
   aber nur, wenn genug Kräfte und die nötigen Ausbildungen im Fahrzeug sind
 - „Schaltet Fahrzeuge und Ausrüstung frei“ an einer Erweiterung sperrt diese Typen, bis sie gebaut ist. Nennen mehrere
   Erweiterungen denselben Typ, genügt eine davon. Vorhandene Fahrzeuge bleiben
-- „Eigene Plätze“ nehmen nur die gewählten Typen auf. Anhänger und Abrollbehälter stehen nur dort, Rollcontainer brauchen
-  Lagerplätze
+- „Eigene Plätze“ nehmen nur die gewählten Typen auf. Abrollbehälter stehen nur dort, Rollcontainer brauchen
+  Lagerplätze. Anhänger stehen nur dort, wenn der Gebäudetyp irgendeinen Platz für sie hat, sonst bei ihrem Zugfahrzeug
+- Anhänger lassen sich nicht einzeln alarmieren. Beim Kauf kommen sie an das erste passende Zugfahrzeug auf der Wache
 - „Bringt Einsätze wie“ lässt die Wache für die Einsätze eines anderen Gebäudetyps mitzählen
 - Einsatzvorlage, „Nur an Wachen mit einer dieser Erweiterungen“: Der Einsatz entsteht nur in deren Umkreis
 - Die Reihenfolge im Kaufmenü bestimmt die Fähigkeit `order` (kleine Zahlen zuerst), eine Kategorie steht an der Stelle ihres
@@ -363,11 +362,11 @@ sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewert
 [INSTALL.md](../INSTALL.md#ki-für-die-öffentlichkeitsarbeit). „Bewertungen durch die KI in 24 Stunden“ begrenzt die
 Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
-Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), der Preis fürs Überspringen je Minute, die Frist für
+Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), die längste Bauzeit (12 Stunden), der Preis fürs Überspringen je Minute, die Frist für
 den kostenlosen Abriss und dessen Gebühr danach. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.
-Dort stehen auch je Erweiterung der Aufschlag für Patienten einer Fachabteilung, der Preis in Premiumwährung und die Grenze
+Dort stehen auch je Erweiterung der Aufschlag für Patienten einer Fachabteilung und die Grenze
 „nur in jedem x-ten Gebäude“. Diese Grenze gilt beim Baubeginn, ein späterer
-Abriss anderer Gebäude ändert nichts mehr. Premiumwährung bekommen Spieler nur von dir (Spielerakte), kaufen lässt sie sich nicht.
+Abriss anderer Gebäude ändert nichts mehr.
 
 Vor dem Ändern lohnt der Blick darunter:
 
@@ -503,7 +502,7 @@ zwangsläufig mit verschwindet, ist fest angehakt, zum Beispiel Einsätze beim L
 
 Registrierung, Startguthaben, kostenlose erste Wachen, höchste Spielgeschwindigkeit, Einsatzradius und
 -dauer, Hilfsfrist, Grenzen für Verbünde und Großlagen, Kartengrenzen (Bauen und Einsätze) und Schalter für Chat,
-Verbundsgebäude, Großlagen, Tickets, Premium-Anzeige und Notrufabfrage.
+Verbundsgebäude, Großlagen, Tickets und Notrufabfrage.
 
 Der Einsatzradius legt fest, wie weit Einsätze von einer Wache entfernt liegen, voreingestellt sind 3000 m. Beim Bauen
 sehen Spieler ihn als Kreis auf der Karte. Wasser-, Berg- und Seenotrettung decken das 2,5-Fache ab, mindestens 10 km.

@@ -49,13 +49,10 @@ public class PlayerController {
 
     private static final long MAX_AMOUNT = 1_000_000_000_000L;
 
-    enum Currency { CREDITS, PREMIUM }
-
     /** ADD bucht {@code amount} dazu, SUBTRACT zieht ihn ab, SET setzt den Kontostand. */
     enum Mode { ADD, SUBTRACT, SET }
 
-    record MoneyRequest(@NotNull(message = "Die Währung fehlt.") Currency currency,
-                        @NotNull(message = "Die Buchungsart fehlt.") Mode mode,
+    record MoneyRequest(@NotNull(message = "Die Buchungsart fehlt.") Mode mode,
                         @PositiveOrZero(message = "Der Betrag darf nicht negativ sein.")
                         @Max(value = MAX_AMOUNT, message = "Der Betrag ist zu hoch.") long amount,
                         @NotBlank(message = "Bitte gib eine Begründung an.")
@@ -65,17 +62,17 @@ public class PlayerController {
     /** @param bannedUntil Zeitpunkt, bei dauerhafter Sperre {@link UserService#FOREVER} */
     record RestrictRequest(Instant bannedUntil,
                            @Size(max = 300, message = "Die Begründung ist zu lang.") String banReason,
-                           Instant mutedUntil, Instant premiumUntil,
+                           Instant mutedUntil,
                            @NotNull(message = "Die Notizen fehlen.")
                            @Size(max = 5000, message = "Die Notizen sind zu lang.") String notes,
                            Restrictions before) {
     }
 
     /** Stand, von dem die Bearbeitung ausging. Weicht er vom gespeicherten ab, wird sie abgelehnt. */
-    record Restrictions(Instant bannedUntil, String banReason, Instant mutedUntil, Instant premiumUntil, String notes) {
+    record Restrictions(Instant bannedUntil, String banReason, Instant mutedUntil, String notes) {
 
         static Restrictions of(Account a) {
-            return new Restrictions(a.bannedUntil(), a.banReason(), a.mutedUntil(), a.premiumUntil(), a.notes());
+            return new Restrictions(a.bannedUntil(), a.banReason(), a.mutedUntil(), a.notes());
         }
     }
 
@@ -143,21 +140,14 @@ public class PlayerController {
                          @Valid @RequestBody MoneyRequest body) {
         players.lock(id);
         Account before = manage(admin, id);
-        boolean credits = body.currency == Currency.CREDITS;
-        long balance = credits ? before.credits() : before.premiumCurrency();
         long amount = switch (body.mode) {
             case ADD -> body.amount;
             case SUBTRACT -> -body.amount;
-            case SET -> body.amount - balance;
+            case SET -> body.amount - before.credits();
         };
-        if (credits) {
-            players.bookCredits(id, amount, body.reason);
-        } else {
-            economy.bookPremium(id, amount);
-        }
+        players.bookCredits(id, amount, body.reason);
         Account after = players.account(id);
-        audit.log(admin, credits ? "Credits gebucht" : "Premiumwährung gebucht", target(before), body.reason, balance,
-                credits ? after.credits() : after.premiumCurrency());
+        audit.log(admin, "Credits gebucht", target(before), body.reason, before.credits(), after.credits());
         return after;
     }
 
@@ -178,8 +168,7 @@ public class PlayerController {
             throw ApiException.conflict("Über dich selbst entscheidet jemand anderes.");
         }
         players.restrict(id, body.bannedUntil, body.bannedUntil == null || body.banReason == null
-                || body.banReason.isBlank() ? null : body.banReason.trim(), body.mutedUntil, body.premiumUntil,
-                body.notes.trim());
+                || body.banReason.isBlank() ? null : body.banReason.trim(), body.mutedUntil, body.notes.trim());
         Account after = players.account(id);
         audit.log(admin, "Konto geändert", target(before), body.banReason, restrictions(before), restrictions(after));
         return after;
@@ -189,7 +178,6 @@ public class PlayerController {
         Map<String, Object> result = new java.util.LinkedHashMap<>();
         result.put("bannedUntil", a.bannedUntil());
         result.put("mutedUntil", a.mutedUntil());
-        result.put("premiumUntil", a.premiumUntil());
         result.put("notes", a.notes());
         return result;
     }

@@ -59,6 +59,10 @@ public class EquipmentService {
             throw ApiException.conflict("Diese Ausrüstung wird nicht mehr angeboten.");
         }
         long id = add(userId, buildingId, type);
+        if (type.kind() == EquipmentKind.TRAILER && !coupled(id)
+                && !catalog.buildingType(buildings.find(buildingId).orElseThrow().typeId()).needsBay(type)) {
+            throw ApiException.conflict("Für " + type.shortName() + " steht hier kein freies Zugfahrzeug auf der Wache.");
+        }
         economy.book(userId, -prices.vehicle(type.cost()), "Ausrüstung: " + type.shortName(), "equipment", id);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();
@@ -84,8 +88,40 @@ public class EquipmentService {
                 .param("user", userId).param("building", buildingId).param("type", type.id())
                 .query(Long.class).single();
         requireRoom(buildings.find(buildingId).orElseThrow());
+        if (type.kind() == EquipmentKind.TRAILER) {
+            couple(buildingId, id);
+        }
         events.publishEvent(new BuildingChanged(userId, buildingId));
         return id;
+    }
+
+    /** Gibt einem Anhänger das erste passende Zugfahrzeug auf der Wache. Das Gebäude muss gesperrt sein. */
+    private void couple(long buildingId, long equipmentId) {
+        Building building = buildings.find(buildingId).orElseThrow();
+        EquipmentType type = catalog.equipmentType(item(building, equipmentId).typeId());
+        for (Vehicle known : vehicles.ofUser(building.userId())) {
+            if (known.buildingId() == buildingId && known.atStation() && problem(building, type, known) == null
+                    && vehicles.lock(known.id()).filter(Vehicle::atStation).isPresent()) {
+                setVehicle(equipmentId, known.id());
+                events.publishEvent(new VehicleChanged(building.userId(), known.id()));
+                return;
+            }
+        }
+    }
+
+    /** Hängt einem neuen Fahrzeug einen Anhänger an, der auf der Wache noch auf eines wartet. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void coupleWaiting(long buildingId, Vehicle vehicle) {
+        Building building = buildings.find(buildingId).orElseThrow();
+        building.equipment().stream().filter(e -> e.vehicleId() == null)
+                .filter(e -> catalog.equipmentType(e.typeId()).kind() == EquipmentKind.TRAILER)
+                .filter(e -> problem(building, catalog.equipmentType(e.typeId()), vehicle) == null)
+                .findFirst().ifPresent(e -> setVehicle(e.id(), vehicle.id()));
+    }
+
+    private boolean coupled(long equipmentId) {
+        return db.sql("SELECT vehicle_id IS NOT NULL FROM equipment WHERE id = :id").param("id", equipmentId)
+                .query(Boolean.class).single();
     }
 
     private Building lockOwn(long userId, long buildingId) {
@@ -103,6 +139,13 @@ public class EquipmentService {
             throw ApiException.conflict(name + ": Dafür brauchst du hier zuerst die Erweiterung "
                     + station.unlocking(key).stream().map(Extension::name).collect(Collectors.joining(" oder "))
                     + ".");
+        }
+    }
+
+    /** Aufruf nach dem Einfügen eines Fahrzeugs, das Gebäude muss gesperrt sein. */
+    void requireVehicleRoom(Building building) {
+        if (!buildings.hasVehicleRoom(building)) {
+            throw ApiException.conflict("Alle Stellplätze dieser Wache sind belegt.");
         }
     }
 
@@ -190,6 +233,14 @@ public class EquipmentService {
     }
 
     private void requireFits(Building building, EquipmentType type, Vehicle vehicle) {
+        String problem = problem(building, type, vehicle);
+        if (problem != null) {
+            throw ApiException.conflict(problem);
+        }
+    }
+
+    /** Warum sich die Ausrüstung nicht auf dieses Fahrzeug verladen lässt, {@code null} wenn es geht. */
+    private String problem(Building building, EquipmentType type, Vehicle vehicle) {
         VehicleType carrier = catalog.vehicleType(vehicle.typeId());
         List<Equipment> loaded = building.equipment().stream()
                 .filter(e -> Objects.equals(e.vehicleId(), vehicle.id())).toList();
@@ -197,16 +248,17 @@ public class EquipmentService {
                 .collect(Collectors.toSet());
         keys.add(carrier.key());
         if (type.carriers().stream().noneMatch(keys::contains)) {
-            throw ApiException.conflict(type.shortName() + " passt nicht zu " + carrier.shortName() + ".");
+            return type.shortName() + " passt nicht zu " + carrier.shortName() + ".";
         }
         if (type.kind() == EquipmentKind.MODULE) {
             if (freeLoad(vehicle, loaded) < type.size()) {
-                throw ApiException.conflict("Auf der Ladefläche ist nicht genug Platz für " + type.shortName() + ".");
+                return "Auf der Ladefläche ist nicht genug Platz für " + type.shortName() + ".";
             }
         } else if (loaded.stream().anyMatch(e -> catalog.equipmentType(e.typeId()).kind() == type.kind())) {
-            throw ApiException.conflict(type.kind() == EquipmentKind.TRAILER
-                    ? "Dieses Fahrzeug zieht schon einen Anhänger." : "Dieses Fahrzeug trägt schon einen Abrollbehälter.");
+            return type.kind() == EquipmentKind.TRAILER
+                    ? "Dieses Fahrzeug zieht schon einen Anhänger." : "Dieses Fahrzeug trägt schon einen Abrollbehälter.";
         }
+        return null;
     }
 
     /** Freie Ladefläche für Rollcontainer, negativ wenn zu viel verladen ist. */

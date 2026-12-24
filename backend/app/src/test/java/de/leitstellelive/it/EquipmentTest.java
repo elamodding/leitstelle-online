@@ -131,6 +131,13 @@ class EquipmentTest extends StaffFixtures {
         assertThat(load(player, oil, truck).status()).isEqualTo(200);
         assertThat(load(player, breathing, truck).status()).as("10 von 20 sind belegt").isEqualTo(409);
         assertThat(load(player, storm, truck).status()).isEqualTo(200);
+
+        long multi = bought(player, station, "mzf");
+        assertThat(load(player, breathing, multi).status()).as("passt nicht ins MZF").isEqualTo(409);
+        assertThat(load(player, oil, null).status()).isEqualTo(200);
+        assertThat(load(player, oil, multi).status()).isEqualTo(200);
+        assertThat(load(player, storm, null).status()).isEqualTo(200);
+        assertThat(load(player, storm, multi).status()).as("10 von 15 sind belegt").isEqualTo(409);
     }
 
     @Test
@@ -145,6 +152,50 @@ class EquipmentTest extends StaffFixtures {
         assertThat(load(player, oil, wlf).status()).isEqualTo(200);
         assertThat(load(player, flat, null).status()).isEqualTo(200);
         assertThat(carrier(oil)).isNull();
+    }
+
+    @Test
+    void trailersGetTheirVehicleWhenBought() {
+        Client player = rich();
+        long station = fireStation(player, "anhaenger-stellplatz-1", "anhaenger-stellplatz-2");
+        long lf = value("SELECT id FROM vehicles WHERE building_id = :id", station, Long.class);
+        long first = equipped(player, station, "anh-schlauch");
+        assertThat(carrier(first)).isEqualTo(lf);
+        long second = equipped(player, station, "anh-schlauch");
+        assertThat(carrier(second)).as("jedes Fahrzeug zieht nur einen").isNull();
+        long next = bought(player, station, "lf-10");
+        assertThat(carrier(second)).as("wartender Anhänger kommt ans neue Fahrzeug").isEqualTo(next);
+        // Aus einem Update kann ein Anhänger zu viel stammen. Fahrzeuge lassen sich trotzdem kaufen.
+        db.sql("INSERT INTO equipment (user_id, building_id, type_id) SELECT user_id, building_id, type_id FROM equipment "
+                + "WHERE id = :id").param("id", second).update();
+        assertThat(player.buy(station, "lf-10").status()).isEqualTo(200);
+        assertThat(equip(player, station, "anh-schlauch").status()).isEqualTo(409);
+    }
+
+    @Test
+    void boatsAreTrailersThatLeaveWithTheirVehicle() {
+        Client player = rich();
+        fireStation(player);
+        // Ohne Geländedaten lässt sich an der Küste nicht bauen.
+        long station = building(player, "feuerwache", "Hafen");
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'seenotrettungsstation') "
+                + "WHERE id = :id").param("id", station).update();
+        assertThat(equip(player, station, "anh-srb").status()).as("ohne Zugfahrzeug").isEqualTo(409);
+        assertThat(player.buy(station, "srb-gespann").status()).isBetween(400, 409);
+        long tow = bought(player, station, "zf-see");
+        long boat = equipped(player, station, "anh-srb");
+        assertThat(carrier(boat)).isEqualTo(tow);
+        assertThat(equip(player, station, "anh-srb").status()).as("zieht schon eines").isEqualTo(409);
+        staff(station, 5);
+        assertThat(auto(player, tow).status()).isEqualTo(200);
+        assertThat(generator.possible(player.id)).anyMatch(t -> t.key().equals("see-motorboot-antrieb"));
+        long mission = mission(player, "[{\"type\":\"vehicle\",\"role\":\"SRB\",\"count\":1}]", 600, 100,
+                PersonGroup.NONE, PersonGroup.NONE);
+        travelMillis = 50;
+        player.alarm(mission, tow);
+        awaitStatus(tow, 4);
+        assertThat(requirement(player.get("/api/v1/state").body().get("missions").get(0), "requirements",
+                "Seenotrettungsboot").get("present").asInt()).isEqualTo(1);
     }
 
     @Test
