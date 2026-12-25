@@ -66,6 +66,7 @@ const served = computed(() => {
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; background: var(--surface-3); border-radius: 6px; }
 .name { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
 .name small { display: block; }
+.kind, .name :deep(.tag) { margin-right: 5px; }
 .kind { padding: 0 5px; border-radius: 6px; background: var(--org); color: #fff; font-size: 11px; }
 .bar { flex: 0 1 90px; height: 8px; background: var(--track); border-radius: 6px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--mission-working); transition: width 0.5s linear; }

@@ -127,7 +127,8 @@ public class MissionControl {
         for (int i = 0; i < add.count(); i++) {
             if (patients) {
                 care.addPatient(mission.userId(), missionId, "", mission.keyword() + ' ' + mission.description(),
-                        add.department() == null ? List.of() : List.of(add.department()), add.needsDoctor(), transport, "RTW", TREATMENT_MS);
+                        add.department() == null ? List.of() : List.of(add.department()), add.needsDoctor(), transport, "RTW",
+                        TREATMENT_MS, true);
             } else {
                 persons.insert(mission.userId(), missionId, Kind.PRISONER, settings.randomName(), null, false, true, "FUSTW",
                         TREATMENT_MS, null, 3);

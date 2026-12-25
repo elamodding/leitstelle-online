@@ -63,8 +63,13 @@ class PatientConditions {
         return key == null ? null : byKey.get(key);
     }
 
-    /** Ein Krankheitsbild, das zu Meldebild und Fachabteilungen passt. Leichte sind häufiger als schwere. */
-    Condition draw(String template, String text, List<String> departments) {
+    /**
+     * Ein Krankheitsbild, das zu Meldebild und Fachabteilungen passt. Leichte sind häufiger als schwere.
+     *
+     * @param further nicht die erste Person dieses Einsatzes. Ohne feste Krankheitsbilder kommen dann auch allgemeine vor,
+     *                sonst hätten alle dasselbe
+     */
+    Condition draw(String template, String text, List<String> departments, boolean further) {
         List<Condition> fitting = file.conditions.stream().filter(c -> departments.isEmpty()
                 || c.departments.stream().anyMatch(departments::contains)).toList();
         List<String> fixed = file.templates.getOrDefault(template, List.of());
@@ -76,7 +81,9 @@ class PatientConditions {
         if (found.isEmpty()) {
             return null;
         }
-        List<Condition> weighted = found.stream().flatMap(c -> Collections.nCopies(c.severity, c).stream()).toList();
+        Stream<Condition> general = further && fixed.isEmpty()
+                ? fitting.stream().filter(c -> c.words == null && !found.contains(c)) : Stream.empty();
+        List<Condition> weighted = Stream.concat(found.stream(), general).flatMap(c -> Collections.nCopies(c.severity, c).stream()).toList();
         return weighted.get(ThreadLocalRandom.current().nextInt(weighted.size()));
     }
 

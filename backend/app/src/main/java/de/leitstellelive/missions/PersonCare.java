@@ -144,7 +144,7 @@ class PersonCare {
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
                 addPatient(userId, missionId, template.key(), describe(template), patients.departments(),
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
-                        hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients));
+                        hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients), i > 1);
             }
         }
         PersonGroup prisoners = template.prisoners();
@@ -162,8 +162,8 @@ class PersonCare {
      * Krankentransporten ist die Diagnose längst gestellt.
      */
     void addPatient(long userId, long missionId, String template, String text, List<String> departments, boolean doctor,
-                    boolean transport, String role, long treatmentMs) {
-        PatientConditions.Condition condition = TRANSFERS.contains(role) ? null : conditions.draw(template, text, departments);
+                    boolean transport, String role, long treatmentMs, boolean further) {
+        PatientConditions.Condition condition = TRANSFERS.contains(role) ? null : conditions.draw(template, text, departments, further);
         List<String> fitting = condition == null ? departments
                 : departments.stream().filter(condition.departments()::contains).toList();
         int severity = condition == null ? 3 : doctor ? Math.min(2, condition.severity()) : condition.severity();

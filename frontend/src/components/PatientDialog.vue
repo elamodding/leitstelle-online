@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { DOCTOR, SEVERITY, SEVERITY_TEXT, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
+import { DOCTOR, SEVERITY_TEXT, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
 import type { CareCourse, PatientFile, TransportDestination } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import DestinationTable from './DestinationTable.vue'
@@ -135,7 +135,7 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
         <button v-if="person.targetId" class="btn btn-small undo" :disabled="busy" @click="announce()">Anmeldung zurücknehmen</button>
       </section>
 
-      <p v-if="person.condition && !person.measures" class="muted">Ohne Entscheidung behandelt die Besatzung selbst, das kostet dich nichts. Gute Entscheidungen bringen bis zu 20 % mehr{{ person.severity ? `, Sichtung ${SEVERITY[person.severity]}` : '' }}.</p>
+      <p v-if="person.condition && !person.measures" class="muted">Ohne Entscheidung behandelt die Besatzung selbst, das kostet dich nichts. Gute Entscheidungen bringen bis zu {{ leaves ? 20 : 10 }} % mehr.</p>
     </div>
   </BaseDialog>
 </template>
@@ -166,7 +166,7 @@ h3 .muted { font-size: 13px; font-weight: 400; }
 .courses { margin-bottom: 0; }
 .choice { display: grid; gap: 2px; align-content: center; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--quick), border-color var(--quick); }
 .choice:hover:not(:disabled) { background: var(--hover); }
-.choice:disabled { cursor: default; }
+.choice:disabled { cursor: default; opacity: 1; }
 .choice small { color: var(--text-muted); }
 .choice.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-strong) 35%, var(--surface-2)); }
 .choice.good { border-color: #2f9e44; }
