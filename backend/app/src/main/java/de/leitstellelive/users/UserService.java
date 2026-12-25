@@ -4,6 +4,7 @@ import static de.leitstellelive.core.Sql.ts;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
+import de.leitstellelive.core.GameEvents.PaceChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.UserRegistered;
 import de.leitstellelive.core.GameSettings;
@@ -32,9 +33,23 @@ public class UserService {
      *
      * @param rankPoints Punkte für den Rang
      */
-    public record Profile(long id, String name, Role role, long credits, long rankPoints, int gameSpeed,
-                          Settings settings) {
+    public record Profile(long id, String name, Role role, long credits, long rankPoints, double gameSpeed,
+                          Tempo tempo, Settings settings) {
     }
+
+    /**
+     * Wie schnell es im Spiel zugeht, neben der Häufigkeit neuer Einsätze.
+     *
+     * @param work       Arbeitstempo am Einsatzort, 1 = normal
+     * @param maxWaiting so viele eigene Einsätze dürfen unbearbeitet warten, bis keine neuen mehr kommen, 0 = unbegrenzt
+     * @param pauseAway  keine neuen Einsätze, sobald der Spieler nicht mehr im Spiel ist
+     */
+    public record Tempo(double work, int maxWaiting, boolean pauseAway) {
+    }
+
+    /** Wählbare Häufigkeiten neuer Einsätze, 0 = Pause. Das Frontend kennt sie auch ({@code lib/tempo.ts}). */
+    private static final Set<Double> SPEEDS = Set.of(0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0);
+    private static final Set<Double> WORK_TEMPOS = Set.of(0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0);
 
     /**
      * Persönliche Einstellungen.
@@ -207,23 +222,62 @@ public class UserService {
     }
 
     public Profile profile(long id) {
-        return db.sql("SELECT id, name, role, credits, rank_points, game_speed, settings_json FROM users WHERE id = :id")
+        return db.sql("SELECT id, name, role, credits, rank_points, game_speed, settings_json, work_tempo, max_waiting, "
+                        + "pause_away FROM users WHERE id = :id")
                 .param("id", id).query((rs, i) -> new Profile(rs.getLong(1), rs.getString(2),
-                        Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getInt(6),
+                        Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getDouble(6),
+                        new Tempo(rs.getDouble(8), rs.getInt(9), rs.getBoolean(10)),
                         json.read(rs.getString(7), Settings.class))).optional()
                 .orElseThrow(() -> ApiException.notFound("Konto nicht gefunden."));
     }
 
     @Transactional
-    public void setGameSpeed(long id, int speed) {
-        if (speed > settings.getLong("game.maxSpeed")) {
-            throw ApiException.conflict("Diese Geschwindigkeit ist zurzeit nicht erlaubt.");
-        }
+    public void setGameSpeed(long id, double speed) {
+        check(SPEEDS, speed, "game.maxSpeed");
         int changed = db.sql("UPDATE users SET game_speed = :speed WHERE id = :id AND game_speed <> :speed")
                 .param("speed", speed).param("id", id).update();
         if (changed > 0) {
             events.publishEvent(new SettingsChanged(id));
         }
+    }
+
+    @Transactional
+    public void setTempo(long id, double speed, Tempo tempo) {
+        Profile profile = profile(id);
+        Tempo before = profile.tempo;
+        // Was schon gewählt war, darf bleiben, auch wenn die Grenze inzwischen niedriger liegt.
+        if (tempo.work != before.work) {
+            check(WORK_TEMPOS, tempo.work, "game.maxWorkSpeed");
+        }
+        if (speed != profile.gameSpeed) {
+            check(SPEEDS, speed, "game.maxSpeed");
+        }
+        db.sql("UPDATE users SET game_speed = :speed, work_tempo = :work, max_waiting = :waiting, pause_away = :away WHERE id = :id")
+                .param("speed", speed).param("work", tempo.work).param("waiting", tempo.maxWaiting)
+                .param("away", tempo.pauseAway).param("id", id).update();
+        events.publishEvent(new SettingsChanged(id));
+        if (tempo.work != before.work) {
+            events.publishEvent(new PaceChanged(id));
+        }
+    }
+
+    private void check(Set<Double> allowed, double value, String limit) {
+        if (!allowed.contains(value)) {
+            throw ApiException.badRequest("Ungültige Geschwindigkeit.");
+        }
+        if (value > settings.getDouble(limit)) {
+            throw ApiException.conflict("Diese Geschwindigkeit ist zurzeit nicht erlaubt.");
+        }
+    }
+
+    /** Arbeitstempo am Einsatzort: das des Servers mal das gewählte, begrenzt auf das erlaubte. */
+    public double workTempo(long id) {
+        double chosen = db.sql("SELECT work_tempo FROM users WHERE id = :id").param("id", id).query(Double.class).optional().orElse(1.0);
+        return serverWorkTempo() * Math.min(chosen, settings.getDouble("game.maxWorkSpeed"));
+    }
+
+    public double serverWorkTempo() {
+        return settings.getDouble("missions.workFactor");
     }
 
     /** Wünscht dieser Spieler zu jedem Einsatz eine Lagemeldung per Sprechwunsch? */

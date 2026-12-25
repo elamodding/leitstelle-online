@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { inkOn } from '@/lib/ranks'
 import { adminApi } from '../../api'
+import { byArea } from '../../staff'
 import { useAdmin } from '../../store'
 import type { Permission, Role, Team } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -14,7 +15,7 @@ const name = ref('')
 const color = ref('')
 const permissions = ref<Permission[]>([])
 const busy = ref(false)
-const ranks = computed(() => [...props.team.ranks].reverse())
+const areas = computed(() => byArea(props.team.ranks))
 const current = computed(() => props.team.ranks.find((r) => r.role === selected.value))
 const members = (role: Role) => props.team.members.filter((m) => m.role === role).length
 const fixed = computed(() => selected.value === 'OWNER')
@@ -52,17 +53,22 @@ async function save() {
 <template>
   <h2>Teamränge und Rechte</h2>
   <p class="muted">
-    Oben steht der höchste Rang. Wer Spieler verwaltet, kommt nur an Konten mit niedrigerem Rang heran. Namen und Farben gelten auch im Spiel und auf Discord.
+    Oben steht der höchste Rang, in jedem Bereich die Leitung. Wer Spieler verwaltet, kommt nur an Konten mit niedrigerem Rang heran. Namen und Farben gelten auch im Spiel und auf Discord.
   </p>
   <div class="ranks">
-    <ul>
-      <li v-for="r in ranks" :key="r.role">
-        <button type="button" :aria-pressed="r.role === selected" @click="choose(r.role)">
-          <span class="staff" :style="{ background: r.color, color: inkOn(r.color) }">{{ r.name }}</span>
-          <span class="muted">{{ members(r.role) || '' }}</span>
-        </button>
-      </li>
-    </ul>
+    <div class="areas">
+      <section v-for="a in areas" :key="a.name">
+        <h3 class="muted">{{ a.name }}</h3>
+        <ul>
+          <li v-for="r in a.ranks" :key="r.role">
+            <button type="button" :aria-pressed="r.role === selected" @click="choose(r.role)">
+              <span class="staff" :style="{ background: r.color, color: inkOn(r.color) }">{{ r.name }}</span>
+              <span class="muted">{{ members(r.role) || '' }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
     <form v-if="current" class="box" @submit.prevent="save">
       <div class="fields">
         <label class="field">Name <input v-model="name" class="input" maxlength="40" required /></label>
@@ -84,6 +90,8 @@ async function save() {
 
 <style scoped>
 .ranks { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.areas { display: grid; gap: 12px; }
+h3 { margin: 0 0 4px; font-size: 13px; }
 ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 li button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; background: var(--surface-2); border: 0; border-left: 3px solid transparent; text-align: left; }
 li button:hover { background: var(--surface-3); }

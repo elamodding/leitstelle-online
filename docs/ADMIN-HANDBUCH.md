@@ -6,7 +6,7 @@ Verwaltung von Leitstelle-Live, Stand Version 0.9.3. Technische Angaben: [API](a
 ## Zugang
 
 - Adresse: `/admin`, im Spiel über den Knopf „Admin“ in der Kopfzeile (nur für Teamkonten sichtbar)
-- Voraussetzung: Teamrolle (Support, Content-Editor, Moderator, Admin oder Owner). Ohne Teamrolle meldet der
+- Voraussetzung: Teamrolle (Support, Content-Team, Moderator, Admin oder Owner). Ohne Teamrolle meldet der
   Server „nicht gefunden“, die Seite zeigt „Kein Zugang“
 - Anmeldung wie im Spiel, danach zusätzlich ein sechsstelliger Code aus einer Authenticator-App
 - Erstes Teamkonto (Owner): vom Installer angelegt, weitere über die Seite „Team und Rechte“ oder
@@ -40,28 +40,32 @@ In beiden Fällen enden alle Sitzungen des Kontos. Beim nächsten Besuch wird di
 Der Owner hat immer alle Rechte. Name, Farbe und Rechte der anderen Teamränge ändert nur der Owner („Team und Rechte“, Abschnitt
 „Teamränge und Rechte“). Neue Rechte melden alle Mitglieder des Rangs ab, ein neuer Name nicht.
 
-Die 17 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installation bzw. dem Update:
+Die 18 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installation bzw. dem Update:
 
 | Rang | Rechte zu Beginn |
 |---|---|
 | Owner | alle |
-| Stellvertretende Projektleitung, Leitender Admin | wie Admin, dazu „System“ |
+| Co-Owner, Admin-Leitung | wie Admin, dazu „System“ |
 | Admin | siehe Tabelle unten |
 | Entwicklung | Dashboard, Leitstand ansehen, Inhalte, System, Audit-Log |
-| Moderationsleitung | wie Erfahrener Moderator, dazu Verbünde, Ankündigungen, Sicherheit, Audit-Log |
-| Erfahrener Moderator | wie Moderator, dazu Tickets |
+| Moderations-Leitung | wie Senior-Moderator, dazu Ankündigungen, Sicherheit, Audit-Log |
+| Senior-Moderator | wie Moderator, dazu Verbünde |
 | Moderator | siehe Tabelle unten |
-| Moderator auf Probe | Dashboard, Spieler ansehen, Meldungen bearbeiten |
-| Community-Management | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events, Booster |
+| Test-Moderator | Dashboard, Spieler ansehen, Meldungen bearbeiten |
+| Support-Leitung | wie Supporter, dazu sperren und stummschalten, Meldungen, Verbünde |
+| Senior-Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
+| Test-Supporter | Dashboard, Spieler ansehen, Tickets |
+| Community-Leitung | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events, Booster |
 | Eventteam | Dashboard, Leitstand ansehen und steuern, Events, Booster |
 | Content-Leitung | Dashboard, Inhalte, Wirtschaft, Events, Booster |
-| Content-Editor, Grafikteam | Dashboard, Inhalte |
-| Erfahrener Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
-| Supporter auf Probe | Tickets |
+| Content-Team, Grafikteam | Dashboard, Inhalte |
+
+Die Ränge sind nach Bereichen geordnet: Leitung und Administration, Technik, Moderation, Support, Community, Inhalte. In jedem Bereich
+steht die Leitung oben und der Einstieg unten.
 
 Die Ränge mit vielen Rechten im Einzelnen:
 
-| Recht | Admin | Moderator | Content-Editor | Supporter |
+| Recht | Admin | Moderator | Content-Team | Supporter |
 |---|---|---|---|---|
 | Dashboard und Systemzustand ansehen | ja | ja | ja | ja |
 | Live-Leitstand ansehen | ja | ja | | ja |
@@ -79,13 +83,13 @@ Die Ränge mit vielen Rechten im Einzelnen:
 | Events planen, Booster vergeben | ja | | | |
 | Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren | ja | ja | | |
 | Ankündigungen, Neuigkeiten und Rundnachrichten | ja | | | |
-| Tickets bearbeiten | ja | | | ja |
+| Tickets bearbeiten | ja | ja | | ja |
 | Auffälligkeiten, Anmeldungen und IP-Sperren | ja | | | |
 | Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
 | Audit-Log ansehen | ja | | | |
 
 Nur der Owner: Ränge vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
-wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Stellvertretung, Leitender Admin und Entwicklung.
+wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Co-Owner, Admin-Leitung und Entwicklung.
 
 Rangschutz: Wer nicht Owner ist, kann Konten gleichen oder höheren Ranges nicht ändern (Ausnahme: das eigene
 Konto). Es gilt die Reihenfolge der Tabelle oben. Nicht erfasst: Postfachnachrichten,
@@ -692,12 +696,18 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
 | Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
+| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Zahlen in der Kanalliste, Vorschläge, Umfragen |
+| Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
 | TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
 
 Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
-Stufe 2, die Beschreibung eine eingeschaltete Community-Funktion. Die Rechte „Administrator“, „Rollen verwalten“ und „Kanäle verwalten“ vergibt
-der Bot nie.
+Stufe 2, die Beschreibung eine eingeschaltete Community-Funktion. Die Rechte „Administrator“, „Rollen verwalten“ und „Kanäle verwalten“ gibt
+der Bot niemandem außer sich selbst.
+
+**Rolle des Bots:** Ist der Bot auf dem Server „Administrator“, legt er „Leitstellen-Bot“ mit diesem Recht an und gibt sie sich. Fehlt ihm das
+Recht, steht es unter „Bot und Aufbau“, dann lädst du ihn über den Knopf dort einmal neu ein. Discord erlaubt einem Bot keine Rolle über seiner
+höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinstellungen nach ganz oben, seine eigene folgt direkt darunter.
 
 | Was | Wie es funktioniert |
 |---|---|
@@ -707,12 +717,17 @@ der Bot nie.
 | Konto verknüpfen | Der Spieler holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht |
 | Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
 | Rollen für Ränge | legt der Bot selbst an und hält Name, Farbe und Reihenfolge aktuell. Sie haben keine Rechte: Wer moderieren soll, braucht weiter „Leitung“, „Moderation“ oder „Support“ |
+| Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |
+| Eigene Sprachkanäle | Wer „Kanal öffnen“ betritt, landet im eigenen Kanal. Knöpfe im Chat des Kanals: umbenennen, Plätze, schließen, übernehmen. Ist er leer, verschwindet er |
+| Stufen | Punkte für Nachrichten (mit Pause dazwischen) und Minuten im Gespräch, nicht für das Team unter sich, nicht allein und nicht stumm. Jede Stufe bringt verknüpften Spielern einmal Credits, manche eine Rolle |
+| Tagesquiz, Blitzalarm | Beim Quiz zählt die erste Antwort, aufgelöst wird nach 23 Stunden, eine Stunde vor der nächsten Frage. Den Blitzalarm bekommt, wer zuerst drückt |
+| Gewinnspiele | Mitmachen können nur verknüpfte Spieler. Zum Ende zieht der Bot die Gewinner und schreibt Credits und Booster gut |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
 | Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |
 | Neue Registrierungen | Name, Zeitpunkt und Zahl der Spieler erscheinen sofort in „registrierungen“. Den Kanal sehen nur Leitung, Moderation und Support. Teamkonten, die der Admin-Bereich anlegt, zählen nicht. Abschalten: „Kanäle und Texte“ |
 | Neue TikToks | Der Bot liest alle paar Minuten die öffentliche Profil-Einbettung von TikTok, ohne Zugang und Schlüssel. Gemeldet wird, was nach dem Einschalten entsteht, jedes Video einmal. Kommen mehrere zugleich, benachrichtigt nur das neueste. Private Accounts gehen nicht. Gibt TikTok keine Liste heraus, steht der Grund unter „TikTok“, der Bot versucht es in größeren Abständen weiter, und du meldest ein Video dort mit seinem Link |
-| Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt |
+| Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt. Darunter steht ein Knopf zur Beitrittsseite des Verbunds. Er braucht die Domain des Servers oder die Adresse unter „Aussehen“, frühere Werbung bekommt ihn nachträglich |
 | Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
 
 | Befehl | Für wen |
@@ -801,6 +816,8 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
   Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
 - Registrierungen: Name und Zeitpunkt stehen im Team-Kanal „registrierungen“, E-Mail- und IP-Adressen nie. Löschst du ein Konto, bleibt die
   Nachricht auf Discord stehen, bis das Team sie dort löscht
+- Stufen: Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch je Mitglied, keine Inhalte. Quiz und Gewinnspiele: wer
+  mitgemacht hat
 - Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist.
   Schaltest du es ab oder löschst das Konto, entfernt der Bot die Kanäle, sobald er verbunden ist
 

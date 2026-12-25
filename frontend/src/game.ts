@@ -1,3 +1,4 @@
+import { resumeSpeed } from '@/lib/tempo'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
@@ -31,6 +32,7 @@ import type {
   Rewards,
   Right,
   Snapshot,
+  Tempo,
   Training,
   Vehicle,
   VehicleRole,
@@ -73,6 +75,8 @@ type Dialog =
   | { kind: 'intro' }
   | { kind: 'events' }
   | { kind: 'rewards' }
+  /** Häufigkeit neuer Einsätze und Arbeitstempo. */
+  | { kind: 'tempo' }
   | { kind: 'settings' }
   | { kind: 'layout' }
   | { kind: 'statistics' }
@@ -81,7 +85,7 @@ type Dialog =
   /** Gestaltung eines Verbundsmitglieds melden. */
   | { kind: 'graphicsReport'; id: number; name: string }
   | { kind: 'report'; id: number; name: string }
-  | { kind: 'alliance'; tab?: AllianceTab }
+  | { kind: 'alliance'; tab?: AllianceTab; join?: number }
   | { kind: 'transport'; id: number; missionId?: number }
   /** Patientenakte. `back` führt nach dem Schließen zurück ins Einsatzfenster. */
   | { kind: 'patient'; id: number; missionId: number; back: boolean }
@@ -99,7 +103,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0, airHornCost: 0,
+  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, maxWorkSpeed: 2, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
 const NO_REWARDS: Rewards = {
@@ -753,12 +757,21 @@ export const useGame = defineStore('game', () => {
     phase.value = 'login'
   }
 
-  async function cycleSpeed() {
+  async function setTempo(change: Partial<Tempo & { speed: number }>) {
     if (!me.value) return
-    const order = [1, 2, 0].filter((s) => s <= limits.value.maxSpeed)
-    const next = order[(order.indexOf(me.value.gameSpeed) + 1) % order.length] ?? 1
-    const profile = await attempt(() => api.setSpeed(next))
+    const profile = await attempt(() => api.setTempo({ ...me.value!.tempo, speed: me.value!.gameSpeed, ...change }))
     if (profile) me.value = profile
+  }
+
+  /** Hält neue Einsätze an. Danach geht es so häufig weiter wie vorher. */
+  async function togglePause() {
+    if (!me.value) return
+    const running = me.value.gameSpeed
+    const next = running ? 0 : resumeSpeed(localStorage.getItem('speed'), limits.value.maxSpeed)
+    const profile = await attempt(() => api.setSpeed(next))
+    if (!profile) return
+    if (running) localStorage.setItem('speed', String(running))
+    me.value = profile
   }
 
   function toggleSound() {
@@ -865,7 +878,7 @@ export const useGame = defineStore('game', () => {
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
-    serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
+    serverNow, toast, attempt, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,

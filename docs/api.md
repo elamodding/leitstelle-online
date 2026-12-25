@@ -118,6 +118,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "rankPoints": 0, "gameSpeed": 1,
+  "tempo": { "work": 1, "maxWaiting": 0, "pauseAway": false },
   "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false,
                 "learning": false, "lessons": [] } }
@@ -133,11 +134,21 @@ Eigenes Profil.
 
 ### PUT /api/v1/me/speed
 
-Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. Antwort: Profil. Über
+Häufigkeit neuer Einsätze: 0 (Pause), 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5 oder 10. Anderes: 400. Antwort: Profil. Über
 `limits.maxSpeed` (Einstellung `game.maxSpeed`): 409.
 
 ```json
 { "speed": 2 }
+```
+
+### PUT /api/v1/me/tempo
+
+Alles zum Einsatztempo auf einmal: Häufigkeit wie oben, `work` Arbeitstempo am Einsatzort (0.5, 0.75, 1, 1.5, 2, 3 oder 5, höchstens
+`limits.maxWorkSpeed`), `maxWaiting` keine neuen Einsätze ab so vielen wartenden (0 bis 100, 0 = keine Grenze), `pauseAway` ohne offenes
+Spiel keine neuen. Antwort: Profil.
+
+```json
+{ "speed": 1.5, "work": 2, "maxWaiting": 10, "pauseAway": true }
 ```
 
 ### PUT /api/v1/me/settings
@@ -1068,6 +1079,7 @@ Entfernen), `RANKS` (Ränge vergeben), `FINANCE` (Abgabe, Gebäude ohne Lehrsäl
 | Aufruf | Wirkung | Antwort |
 |---|---|---|
 | `GET /api/v1/alliances?q=` | höchstens 30 Verbünde, deren Name die Eingabe enthält oder deren Kürzel so beginnt; ohne `q` die größten | `{ id, name, tag, description, members, taxPercent, leader }` |
+| `GET /api/v1/alliances/{id}` | ein Verbund für seine Beitrittsseite `/?verbund={id}`; unbekannt: 404 | wie ein Eintrag der Suche |
 | `POST /api/v1/alliances` | Verbund gründen: `{ "name", "tag", "description" }` | eigener Verbund |
 | `POST /api/v1/alliances/{id}/application` | bewerben: `{ "text": "..." }` (höchstens 500 Zeichen, darf leer sein) | eigene Anfragen |
 | `DELETE /api/v1/alliances/{id}/request` | Bewerbung zurückziehen oder Einladung ablehnen | eigene Anfragen |
@@ -1783,6 +1795,9 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `GET /discord/tiktok` | `checkedAt`, `error`, `hint` (warum niemand benachrichtigt würde), `videos` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `POST /discord/tiktok/check` | sofort nach neuen Videos sehen, Antwort wie `GET`. Meldungen aus oder Bot nicht verbunden: 409 |
 | `POST /discord/tiktok/posts` | `{ "link" }`: dieses Video melden, auch ein älteres. Kein TikTok-Link: 400, kein Kanal: 409, Antwort wie `GET` |
+| `GET /discord/giveaways` | Gewinnspiele, neueste zuerst: `id`, `title`, `text`, `credits`, `booster`, `winners`, `createdBy`, `createdAt`, `endsAt`, `endedAt`, `cancelled`, `entries`, `won` (Namen) |
+| `POST /discord/giveaways` | `{ "title", "text", "credits", "booster", "winners", "endsAt" }`: starten, `booster` wie beim Vergeben oder weglassen. Ohne Preis: 400, ohne Kanal: 409, Antwort wie `GET` |
+| `DELETE /discord/giveaways/{id}` | absagen, niemand gewinnt. Schon vorbei: 409, Antwort wie `GET` |
 | `DELETE /discord/links/{spieler}` | Verknüpfung lösen, Antwort wie `GET /discord/portal` |
 | `DELETE /discord/incidents/{id}` | Eintrag der Moderation löschen, Antwort wie `GET /discord/portal` |
 | `GET /server/usage?days=1` | `now`, `samples` (Mittelwerte, höchstens rund 300), `tables` (`name`, `size`); 1 bis 90 Tage. Je Messung `at`, `cpu` (Prozent), `memory`, `memoryTotal`, `heap`, `heapMax`, `disk`, `diskTotal`, `database` in Byte |
@@ -1827,7 +1842,8 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 |---|---|
 | `system.registrationOpen` | `true`, `false` |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
-| `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 2 |
+| `game.freeStations` / `game.maxSpeed` / `game.maxWorkSpeed` | 0 bis 10 / 1 bis 10 / 1 bis 5 |
+| `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
 | `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |
 | `missions.maxRoadKm` | 10 bis 250 |

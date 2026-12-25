@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame, type AllianceTab } from '@/game'
 import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
+import AllianceJoin from './AllianceJoin.vue'
 import AllianceMajors from './AllianceMajors.vue'
 import AllianceMembers from './AllianceMembers.vue'
 import AllianceOverview from './AllianceOverview.vue'
@@ -11,7 +12,7 @@ import AllianceSearch from './AllianceSearch.vue'
 import AllianceTreasury from './AllianceTreasury.vue'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps<{ initial?: AllianceTab }>()
+const props = defineProps<{ initial?: AllianceTab; join?: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 
@@ -35,13 +36,17 @@ watch(() => game.alliance?.id, () => (chosen.value = 'overview'))
 /** Auch ein verlorenes Recht setzt zurück, damit der Reiter nicht später von selbst zurückspringt. */
 watch(current, (tab) => (chosen.value = tab))
 
+/** Verbund aus einem Link, bis die Seite verlassen wird. Im eigenen gibt es nichts beizutreten. */
+const joining = ref(props.join)
+watch(() => game.alliance?.id, (id) => id && (joining.value = undefined))
 const applications = computed(() => game.alliance?.requests.filter((r) => r.kind === 'APPLICATION').length ?? 0)
-const title = computed(() => (game.alliance ? `${game.alliance.name} [${game.alliance.tag}]` : 'Verbund'))
+const title = computed(() => (joining.value && joining.value !== game.alliance?.id ? 'Verbund beitreten' : game.alliance ? `${game.alliance.name} [${game.alliance.tag}]` : 'Verbund'))
 </script>
 
 <template>
   <BaseDialog :title="title" @close="emit('close')">
-    <AllianceSearch v-if="!game.alliance" />
+    <AllianceJoin v-if="joining && joining !== game.alliance?.id" :id="joining" @leave="joining = undefined" />
+    <AllianceSearch v-else-if="!game.alliance" />
     <!-- Der Schlüssel verwirft Eingaben, sobald es ein anderer Verbund ist. -->
     <div v-else :key="game.alliance.id">
       <nav class="tabs" aria-label="Verbundseiten">

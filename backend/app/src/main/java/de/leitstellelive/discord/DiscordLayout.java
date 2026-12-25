@@ -14,7 +14,8 @@ import java.util.Set;
  */
 record DiscordLayout(List<Section> sections) {
 
-    enum Access { OPEN, READ, TEAM }
+    /** {@code SHOW} zeigt nur einen Namen, betreten kann ihn niemand. */
+    enum Access { OPEN, READ, TEAM, SHOW }
 
     /** @param topic {@code null} bei Sprachkanälen */
     record Channel(String name, String topic, Access access) {

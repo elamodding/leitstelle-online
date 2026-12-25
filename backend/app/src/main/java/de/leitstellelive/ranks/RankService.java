@@ -3,6 +3,7 @@ package de.leitstellelive.ranks;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.users.Role;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -34,6 +35,12 @@ public class RankService {
     }
 
     public record StaffRank(Role role, String name, String color) {
+
+        /** Bereich des Teams, zum Gruppieren in Listen. */
+        @JsonProperty
+        public String area() {
+            return role.area().label();
+        }
     }
 
     /** Diese Buchungen zählen als Punkte. */

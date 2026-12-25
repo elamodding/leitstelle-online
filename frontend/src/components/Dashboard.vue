@@ -37,6 +37,7 @@ import SetupDialog from './SetupDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import RewardDialog from './RewardDialog.vue'
+import TempoDialog from './TempoDialog.vue'
 import RankUpCard from './RankUpCard.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
@@ -87,6 +88,15 @@ watch(() => game.placing, (placing) => {
 watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
   if (placing || focus !== oldFocus) tab.value = 'map'
 })
+
+/** `/?verbund=5` aus der Verbandswerbung öffnet die Beitrittsseite, sobald kein anderes Fenster offen ist. */
+const invited = ref(Number(new URLSearchParams(location.search).get('verbund')) || undefined)
+watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occupied, me]) => {
+  if (!invited.value || occupied || !me || viewedPlayer) return
+  game.dialog = { kind: 'alliance', join: invited.value }
+  invited.value = undefined
+  history.replaceState(history.state, '', location.pathname)
+}, { immediate: true })
 
 const menu = ref(false)
 const reload = () => location.reload()
@@ -214,7 +224,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
-    <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
+    <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" :join="game.dialog.join" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <StartDialog v-else-if="game.dialog?.kind === 'start'" @close="game.dialog = null" />
     <IntroDialog v-else-if="game.dialog?.kind === 'intro'" @close="game.dialog = null" />
@@ -222,6 +232,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <GoalsDialog v-else-if="game.dialog?.kind === 'goals'" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
+    <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
     <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />

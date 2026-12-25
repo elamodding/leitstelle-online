@@ -17,8 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/me")
 class MeController {
 
-    record SpeedRequest(@Min(value = 0, message = "Ungültige Geschwindigkeit.")
-                        @Max(value = 2, message = "Ungültige Geschwindigkeit.") int speed) {
+    record SpeedRequest(double speed) {
+    }
+
+    record TempoRequest(double speed, double work, @Min(value = 0, message = "Ungültige Grenze.")
+                        @Max(value = 100, message = "Ungültige Grenze.") int maxWaiting, boolean pauseAway) {
     }
 
     private final UserService users;
@@ -34,10 +37,17 @@ class MeController {
         return users.profile(user.id());
     }
 
-    /** Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelte Einsatzrate. */
+    /** Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelt so viele neue Einsätze. */
     @PutMapping("/speed")
     UserService.Profile speed(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody SpeedRequest body) {
         users.setGameSpeed(user.id(), body.speed);
+        return users.profile(user.id());
+    }
+
+    /** Alles rund um das Einsatztempo auf einmal. */
+    @PutMapping("/tempo")
+    UserService.Profile tempo(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody TempoRequest body) {
+        users.setTempo(user.id(), body.speed, new UserService.Tempo(body.work, body.maxWaiting, body.pauseAway));
         return users.profile(user.id());
     }
 

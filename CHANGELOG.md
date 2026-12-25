@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.33.0
+
+Du bestimmst das Einsatztempo genauer, und auf Discord ist richtig was los.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neues Fenster „Einsatztempo“ in der Einsatzliste: neue Einsätze von Pause bis fünfmal so oft in neun Stufen. Getrennt davon stellst du ein,
+  wie schnell deine Leute am Einsatzort arbeiten, von halb so schnell bis doppelt so schnell
+- Damit es nicht zu viel wird: Auf Wunsch kommen keine neuen Einsätze, solange schon eine bestimmte Zahl wartet, oder sobald du das Spiel verlässt
+- Verbandswerbung auf Discord hat jetzt einen Knopf, der direkt auf die Beitrittsseite des Verbunds im Spiel führt. Auch frühere Werbung bekommt ihn
+- Discord, eigene Sprachkanäle: Betritt „Kanal öffnen“, und du bekommst deinen eigenen Funkkreis. Name, Plätze und Schloss stellst du selbst ein
+- Discord, Stufen: Schreiben und Reden bringt Punkte. Mit jeder Stufe gibt es eine Rolle oder Credits im Spiel, montags werden die Besten der
+  Woche geehrt. `/level` und `/bestenliste` zeigen, wo du stehst
+- Discord, Tagesquiz, Blitzalarm und Gewinnspiele: Punkte, Credits und Booster gewinnen. Für Credits und
+  Gewinnspiele musst du dein Spielkonto verknüpfen, Punkte gibt es auch so
+- Vorschläge auf Discord lassen sich mit 👍 und 👎 bewerten und in einem eigenen Thema besprechen
+- Die Ränge des Teams sind neu geordnet, jetzt nach Bereichen: Inhalte, Community, Support, Moderation, Technik und Leitung
+
 ## 0.32.0
 
 Ein Leitstellengebäude, dessen Disponenten weiterarbeiten, wenn du nicht im Spiel bist.

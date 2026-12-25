@@ -151,9 +151,11 @@ class RankTest extends AdminFixtures {
 
         Client trial = admin(Role.TRIAL_SUPPORT);
         JsonNode session = trial.get(ADMIN + "/session").body();
-        assertThat(session.get("permissions").toString()).isEqualTo("[\"TICKETS\"]");
+        assertThat(session.get("permissions").toString()).contains("TICKETS", "PLAYERS_VIEW").doesNotContain("PLAYERS_ACCOUNT");
         assertThat(session.get("staffRanks").findValuesAsText("name")).contains("Schnuppersupport");
-        for (Role role : List.of(Role.HEAD_ADMIN, Role.DEPUTY_OWNER, Role.DEVELOPER, Role.EVENT_MANAGER)) {
+        assertThat(session.get("staffRanks").findValuesAsText("area").stream().distinct().toList())
+                .containsExactly("Inhalte", "Community", "Support", "Moderation", "Technik", "Leitung und Administration");
+        for (Role role : List.of(Role.HEAD_SUPPORT, Role.HEAD_ADMIN, Role.DEPUTY_OWNER, Role.DEVELOPER, Role.EVENT_MANAGER)) {
             assertThat(admin(role).get(ADMIN + "/session").body().get("permissions")).isNotEmpty();
         }
 

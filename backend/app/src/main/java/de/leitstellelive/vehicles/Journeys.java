@@ -44,9 +44,9 @@ public class Journeys {
      * @param userId Besitzer des Fahrzeugs, seine Booster gelten für die ganze Fahrt
      */
     public Optional<Route> route(long userId, VehicleType type, LatLon from, LatLon to, boolean emergency) {
-        double boost = boosters.factor(userId, Kind.SPEED);
+        double boost = boost(userId);
         Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost))
-                : routing.route(from, to).map(r -> r.faster(roadSpeed(emergency) * type.speedFactor() * boost));
+                : routing.route(from, to).map(r -> r.faster(traffic(emergency) * type.speedFactor() * boost));
         return route.map(r -> r.withEmergency(emergency));
     }
 
@@ -54,8 +54,8 @@ public class Journeys {
     public List<TravelTime> times(long userId, List<Start> starts, LatLon to, boolean emergency) {
         List<LatLon> onRoad = starts.stream().filter(s -> !s.type.isAirborne()).map(Start::position).distinct().toList();
         List<RoutingClient.TravelTime> matrix = onRoad.isEmpty() ? List.of() : routing.matrix(onRoad, to);
-        double boost = boosters.factor(userId, Kind.SPEED);
-        double speed = roadSpeed(emergency) * boost;
+        double boost = boost(userId);
+        double speed = traffic(emergency) * boost;
         List<TravelTime> result = new ArrayList<>();
         for (Start start : starts) {
             if (start.type.isAirborne()) {
@@ -72,6 +72,15 @@ public class Journeys {
 
     /** Tempo auf der Straße, bezogen auf die Fahrzeiten des Routing-Dienstes. */
     public double roadSpeed(boolean emergency) {
+        return settings.getDouble("routing.speedFactor") * traffic(emergency);
+    }
+
+    /** Tempo eines Spielers auf der Straße und in der Luft: auf dem ganzen Server mal seine Booster. */
+    private double boost(long userId) {
+        return settings.getDouble("routing.speedFactor") * boosters.factor(userId, Kind.SPEED);
+    }
+
+    private double traffic(boolean emergency) {
         return dayNight.speedFactor() * (emergency ? settings.getDouble("routing.emergencyFactor") : 1);
     }
 }

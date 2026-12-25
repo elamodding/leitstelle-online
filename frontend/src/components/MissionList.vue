@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import type { MissionPhase, MissionScope } from '@/lib/mission'
+import { speedText } from '@/lib/tempo'
 import type { PersonKind } from '@/lib/types'
 import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
@@ -9,7 +10,6 @@ import CounterTile from './CounterTile.vue'
 import MissionCard from './MissionCard.vue'
 import UiIcon from './UiIcon.vue'
 
-const SPEED = ['Pause', '1x', '2x']
 const ICON = {
   own: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4.5 3.4-7 7.5-7s7.5 2.5 7.5 7"/>',
   alliance: '<circle cx="9" cy="9" r="3.5"/><path d="M2.5 20c0-4 2.9-6 6.5-6s6.5 2 6.5 6M16 5.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.7 3.5 5.5"/>',
@@ -57,9 +57,10 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 <template>
   <BasePanel title="Einsätze" :count="`${list.scopeCounts.own}/${game.maxMissions}`">
     <template #actions>
-      <button class="btn btn-small tempo" :class="{ paused: game.me?.gameSpeed === 0 }" data-guide="speed" title="Tempo wechseln: 1x, 2x oder Pause" :aria-label="`Tempo ${SPEED[game.me?.gameSpeed ?? 1]}, wechseln`" @click="game.cycleSpeed">
-        <UiIcon :name="game.me?.gameSpeed === 0 ? 'pause' : 'play'" /> {{ SPEED[game.me?.gameSpeed ?? 1] }}
+      <button v-if="game.me" class="btn btn-small" :class="{ paused: !game.me.gameSpeed }" :title="game.me.gameSpeed ? 'Neue Einsätze anhalten' : 'Neue Einsätze wieder zulassen'" :aria-label="game.me.gameSpeed ? 'Neue Einsätze anhalten' : 'Neue Einsätze wieder zulassen'" @click="game.togglePause">
+        <UiIcon :name="game.me.gameSpeed ? 'pause' : 'play'" />
       </button>
+      <button v-if="game.me" class="btn btn-small" :class="{ paused: !game.me.gameSpeed }" data-guide="speed" title="Einsatztempo einstellen" :aria-label="`Einsatztempo ${speedText(game.me.gameSpeed)}, einstellen`" @click="game.dialog = { kind: 'tempo' }">{{ speedText(game.me.gameSpeed) }}</button>
       <button class="btn btn-small" :aria-pressed="game.sound" aria-label="Ton bei neuen Einsätzen" :title="game.sound ? 'Ton ist an' : 'Ton ist aus'" @click="game.toggleSound">
         <UiIcon :name="game.sound ? 'sound' : 'mute'" />
       </button>
@@ -120,7 +121,6 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 </template>
 
 <style scoped>
-.tempo { display: inline-flex; align-items: center; gap: 5px; }
 .paused { background: #6b4a00; border-color: #a87400; color: #fff; }
 .active { margin-left: 5px; }
 .toolbar { display: grid; gap: 8px; padding: 2px 10px 10px; }

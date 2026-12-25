@@ -73,7 +73,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       # Die Tests laufen im CI-Workflow mit Datenbank.
-      - run: ./build-release.sh --skip-tests
+      - name: Installer bauen
+        run: |
+          # Maven Central und npm weisen Abrufe manchmal kurz ab.
+          for wait in 60 180 300 0; do
+            ./build-release.sh --skip-tests && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Changelog-Abschnitt dieser Version
         run: awk -v v="$(cat VERSION)" '/^## /{p=index($0,v)>0;next} p' CHANGELOG.md > notes.md
       - name: Tag und Release mit Installer-Datei anlegen

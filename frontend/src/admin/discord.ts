@@ -17,11 +17,13 @@ export const LINES = {
 }
 
 export const ROLE_GROUPS = [
+  { label: 'Bot', roles: [{ key: 'bot', label: 'Eigene Rolle des Bots' }] },
   { label: 'Team', roles: [
     { key: 'sep:team', label: 'Überschrift' }, { key: 'staff:lead', label: 'Leitung' }, { key: 'staff:mod', label: 'Moderation' }, { key: 'staff:support', label: 'Support' },
   ] },
   { label: 'Spielkonto', roles: [
-    { key: 'sep:game', label: 'Überschrift' }, { key: 'linked', label: 'Verknüpft' },
+    { key: 'sep:game', label: 'Überschrift' }, { key: 'linked', label: 'Verknüpft' }, { key: 'unlinked', label: 'Nicht verknüpft' },
+    { key: 'sep:levels', label: 'Überschrift der Stufen' },
   ] },
   { label: 'Interessen und Benachrichtigungen', roles: [
     { key: 'sep:picks', label: 'Überschrift der Rollen zur Wahl' }, { key: 'sep:pings', label: 'Überschrift der Benachrichtigungen' },

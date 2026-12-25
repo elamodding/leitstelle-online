@@ -33,6 +33,10 @@ public final class GameEvents {
     public record SettingsChanged(long userId) {
     }
 
+    /** Ein Spieler hat sein Arbeitstempo geändert. */
+    public record PaceChanged(long userId) {
+    }
+
     public record BuildingChanged(long userId, long buildingId) {
     }
 

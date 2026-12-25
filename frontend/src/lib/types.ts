@@ -10,8 +10,19 @@ export interface Profile {
   credits: number
   /** Verdiente Credits aus Einsätzen und Transporten, bestimmen den Rang. */
   rankPoints: number
+  /** Häufigkeit neuer Einsätze, 0 = Pause, 1 = normal. */
   gameSpeed: number
+  tempo: Tempo
   settings: PlayerSettings
+}
+
+export interface Tempo {
+  /** Arbeitstempo am Einsatzort, 1 = normal. */
+  work: number
+  /** So viele eigene Einsätze dürfen unbearbeitet warten, bis keine neuen mehr kommen, 0 = unbegrenzt. */
+  maxWaiting: number
+  /** Keine neuen Einsätze, sobald man das Spiel verlässt. */
+  pauseAway: boolean
 }
 
 /** Fenster rund um die Karte. */
@@ -997,7 +1008,11 @@ export interface Limits {
   vehicleFactor: number
   /** So viele erste Wachen sind kostenlos. */
   freeStations: number
+  /** Höchste wählbare Häufigkeit neuer Einsätze und höchstes Arbeitstempo. */
   maxSpeed: number
+  maxWorkSpeed: number
+  /** Mittlerer Abstand neuer Einsätze bei normaler Häufigkeit, ohne Nacht und Events. */
+  missionSeconds: number
   /** Hilfsfrist. */
   responseMinutes: number
   /** Zuschlag für einen richtig eingestuften Notruf, 0,1 = 10 %. */

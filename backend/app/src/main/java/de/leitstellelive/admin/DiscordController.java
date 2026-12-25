@@ -1,6 +1,7 @@
 package de.leitstellelive.admin;
 
 import de.leitstellelive.discord.DiscordGate;
+import de.leitstellelive.discord.DiscordGiveaways;
 import org.springframework.web.bind.annotation.PathVariable;
 import de.leitstellelive.discord.DiscordRights;
 import de.leitstellelive.discord.DiscordModeration;
@@ -71,17 +72,19 @@ class DiscordController {
     private final DiscordLinks links;
     private final DiscordModeration moderation;
     private final DiscordGate gate;
+    private final DiscordGiveaways giveaways;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
-                      DiscordModeration moderation, DiscordGate gate, AuditService audit, TransactionTemplate tx) {
+                      DiscordModeration moderation, DiscordGate gate, DiscordGiveaways giveaways, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
         this.links = links;
         this.moderation = moderation;
         this.gate = gate;
+        this.giveaways = giveaways;
         this.audit = audit;
         this.tx = tx;
     }
@@ -183,6 +186,27 @@ class DiscordController {
         DiscordBot.TikTokState state = bot.tiktokPost(body.link);
         tx.executeWithoutResult(s -> audit.log(admin, "TikTok auf Discord gemeldet", TARGET, null, null, Map.of("link", body.link)));
         return state;
+    }
+
+    /** Laufende und vergangene Gewinnspiele. */
+    @GetMapping("/giveaways")
+    List<DiscordGiveaways.Giveaway> giveaways() {
+        return giveaways.list();
+    }
+
+    @PostMapping("/giveaways")
+    List<DiscordGiveaways.Giveaway> giveaway(@AuthenticationPrincipal SessionUser admin, @RequestBody DiscordGiveaways.Draft body) {
+        DiscordGiveaways.Giveaway started = bot.giveaway(body, admin.id());
+        tx.executeWithoutResult(s -> audit.log(admin, "Gewinnspiel auf Discord gestartet", TARGET, null, null, started));
+        return giveaways.list();
+    }
+
+    /** Sagt ein laufendes Gewinnspiel ab, dann gewinnt niemand. */
+    @DeleteMapping("/giveaways/{id}")
+    List<DiscordGiveaways.Giveaway> cancelGiveaway(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        DiscordGiveaways.Giveaway ended = bot.cancelGiveaway(id);
+        tx.executeWithoutResult(s -> audit.log(admin, "Gewinnspiel auf Discord abgesagt", TARGET, null, Map.of("title", ended.title()), null));
+        return giveaways.list();
     }
 
     @DeleteMapping("/links/{userId}")

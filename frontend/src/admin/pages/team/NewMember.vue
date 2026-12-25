@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { adminApi } from '../../api'
+import RankOptions from '../../components/RankOptions.vue'
 import { useAdmin } from '../../store'
 import type { Role } from '../../types'
 
-defineProps<{ roles: Role[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
 const name = ref('')
@@ -32,7 +32,7 @@ async function create() {
     <div class="fields">
       <label class="field">Name <input v-model.trim="name" class="input" minlength="3" maxlength="24" autocomplete="off" required /></label>
       <label class="field">E-Mail <input v-model.trim="email" class="input" type="email" maxlength="200" autocomplete="off" required /></label>
-      <label class="field">Teamrang <select v-model="role" class="input"><option v-for="r in roles" :key="r" :value="r">{{ admin.roleName(r) }}</option></select></label>
+      <label class="field">Teamrang <select v-model="role" class="input"><RankOptions /></select></label>
     </div>
     <div class="actions"><button class="btn btn-primary" :disabled="busy">Anlegen</button></div>
     <div v-if="created" class="actions" role="status">

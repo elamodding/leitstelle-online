@@ -1,6 +1,7 @@
 package de.leitstellelive.discord;
 
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import java.util.Map;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -103,7 +105,7 @@ public class DiscordSettings {
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
-                          TikTok tiktok) {
+                          TikTok tiktok, DiscordLife life, String gameUrl) {
 
         int rgb() {
             return Integer.parseInt(color.substring(1), 16);
@@ -303,6 +305,8 @@ public class DiscordSettings {
             require(text(text, 1, 2000), "Texte für Kanäle haben 1 bis 2000 Zeichen.");
         }
         require(text(o.ticketReply, 1, 1500), "Die Begrüßung im Ticket hat 1 bis 1500 Zeichen.");
+        require(o.gameUrl.isEmpty() || o.gameUrl.length() <= 200 && o.gameUrl.matches("https?://[A-Za-z0-9.-]+(:\\d{1,5})?"),
+                "Die Adresse des Spiels sieht so aus: https://spiel.example.de");
         require(o.color.matches("#[0-9a-fA-F]{6}"), "Die Farbe sieht so aus: #E3141B.");
         require(o.layout.length() <= 20_000, "Die Liste der Kanäle ist zu lang.");
         DiscordLayout.parse(o.layout);
@@ -319,6 +323,11 @@ public class DiscordSettings {
                 && text(o.join.leaveText, 1, 500), "Texte für Kanäle haben 1 bis 2000 Zeichen, Direktnachrichten bis 1500, der Abschied bis 500.");
         checkGuard(o.guard);
         checkTikTok(o.tiktok);
+        DiscordLife.check(o.life);
+        for (Pick step : DiscordBase.steps(o).values()) {
+            require(o.roleNames.keySet().stream().noneMatch(key -> DiscordLayout.alike(o.role(key).name, step.name))
+                    && o.picks().stream().noneMatch(p -> DiscordLayout.alike(p.name, step.name)), "Die Rolle " + step.name + " gibt es schon.");
+        }
     }
 
     private static void checkLook(Look look) {
@@ -363,6 +372,11 @@ public class DiscordSettings {
         if (!ok) {
             throw ApiException.badRequest(message);
         }
+    }
+
+    Optional<StandardGuildMessageChannel> channel(Guild guild, String key) {
+        OptionalLong id = object(guild.getIdLong(), key);
+        return id.isPresent() ? Optional.ofNullable(guild.getChannelById(StandardGuildMessageChannel.class, id.getAsLong())) : Optional.empty();
     }
 
     OptionalLong object(long guild, String key) {

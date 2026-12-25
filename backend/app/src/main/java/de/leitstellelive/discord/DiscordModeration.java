@@ -96,18 +96,29 @@ public class DiscordModeration {
         return own != null && own.matcher(text).find() || rules.gameWords() && filter.matches(text);
     }
 
-    /** Prüft eine neue oder geänderte Nachricht. */
-    void inspect(Message message, boolean edited) {
+    /** Taugt dieser Text für einen Kanalnamen? */
+    boolean clean(String text) {
+        return !badWord(settings.options().guard(), text) && !DiscordGuard.invites(text);
+    }
+
+    /**
+     * Prüft eine neue oder geänderte Nachricht.
+     *
+     * @return ob sie stehen bleibt
+     */
+    boolean inspect(Message message, boolean edited) {
         Guard rules = settings.options().guard();
         Member member = message.getMember();
         if (!rules.on() || member == null || tickets.isStaff(member) || member.hasPermission(Permission.MESSAGE_MANAGE)
                 || tickets.isTicket(message.getChannel().getIdLong())) {
-            return;
+            return true;
         }
         int mentions = message.getMentions().getUsers().size() + message.getMentions().getRoles().size();
         Sent sent = new Sent(message.getIdLong(), message.getChannel().getIdLong(), member.getIdLong(), message.getContentRaw(), mentions,
                 message.getTimeCreated().toInstant());
-        guard.check(rules, sent, edited, text -> badWord(rules, text)).ifPresent(v -> act(message, member, rules, v));
+        Optional<Verdict> verdict = guard.check(rules, sent, edited, text -> badWord(rules, text));
+        verdict.ifPresent(v -> act(message, member, rules, v));
+        return verdict.isEmpty();
     }
 
     private void act(Message message, Member member, Guard rules, Verdict verdict) {

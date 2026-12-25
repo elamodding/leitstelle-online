@@ -37,6 +37,8 @@ const FILTERS = { OFF: 'Aus', NO_ROLE: 'Bilder von Mitgliedern ohne Rolle prüfe
       <label class="field">Name des Bots auf dem Server <input v-model="form.look.botName" class="input" maxlength="32" /></label>
       <label class="field">Text im Profil des Bots <textarea v-model="form.look.botText" class="input" rows="3" maxlength="400" /></label>
       <label class="field">Status, steht hinter „Hört“ <input v-model="form.look.activity" class="input" maxlength="100" /></label>
+      <label class="field">Adresse des Spiels für Knöpfe, leer = Domain des Servers <input v-model.trim="form.gameUrl" class="input" maxlength="200" placeholder="https://spiel.example.de" /></label>
+      <p class="muted">Mit ihr steht unter jeder Verbandswerbung ein Knopf, der direkt auf die Beitrittsseite des Verbunds führt. Frühere Werbung bekommt ihn nachträglich.</p>
       <label class="field">Farbe der Nachrichten <input v-model="form.color" class="input color" type="color" /></label>
       <label class="check"><input v-model="form.images" type="checkbox" /> Titelbilder über Willkommen, Regeln, Rollen, Tickets und Verknüpfen</label>
     </section>

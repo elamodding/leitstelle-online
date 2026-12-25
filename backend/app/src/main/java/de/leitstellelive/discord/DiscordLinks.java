@@ -57,15 +57,17 @@ public class DiscordLinks {
     private final JdbcClient db;
     private final DiscordSettings settings;
     private final DiscordRanks ranks;
+    private final DiscordBase base;
     private final GameSettings game;
     private final RateLimiter limiter;
     private final StatisticsService statistics;
     private final SecureRandom random = new SecureRandom();
 
-    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, GameSettings game, RateLimiter limiter, StatisticsService statistics) {
+    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter, StatisticsService statistics) {
         this.db = db;
         this.settings = settings;
         this.ranks = ranks;
+        this.base = base;
         this.game = game;
         this.limiter = limiter;
         this.statistics = statistics;
@@ -202,7 +204,7 @@ public class DiscordLinks {
             });
         }
         set(guild, member, DiscordSetup.LINKED, ranks != null);
-        set(guild, member, "sep:game", ranks != null);
+        base.touch(member.getIdLong());
     }
 
     private void strip(Guild guild, long discordId) {
