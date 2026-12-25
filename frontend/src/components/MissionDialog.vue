@@ -306,7 +306,7 @@ function onClick(event: MouseEvent) {
 
         <div class="free-head" data-guide="mission-free">
           <h3>Freie Fahrzeuge</h3>
-          <button class="btn btn-small btn-primary" :disabled="!selected.size || busy" @click="alarm()">Alarmieren</button>
+          <button class="btn btn-small btn-alarm" :disabled="!selected.size || busy" @click="alarm()">Alarmieren</button>
           <button class="btn btn-small" :disabled="!selected.size || busy" aria-label="Alarmieren und zum nächsten Einsatz" title="Alarmieren und zum nächsten Einsatz" @click="alarm(true)"><UiIcon name="next" /></button>
           <button class="btn btn-small" :disabled="list.neighbour(id, -1) === undefined" aria-label="Vorheriger Einsatz" title="Vorheriger Einsatz" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
           <button class="btn btn-small" :disabled="list.neighbour(id, 1) === undefined" aria-label="Nächster Einsatz" title="Nächster Einsatz" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
@@ -317,7 +317,7 @@ function onClick(event: MouseEvent) {
     </div>
 
     <template #footer>
-      <button class="btn btn-primary" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
+      <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
       <button class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
       <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
@@ -332,13 +332,13 @@ function onClick(event: MouseEvent) {
 .other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; }
 .owner { flex: none; margin-top: 6px; }
 .head { min-width: 0; }
-.head h2 { font-size: 20px; text-transform: uppercase; overflow-wrap: anywhere; }
+.head h2 { font-size: 20px; overflow-wrap: anywhere; }
 .head s { opacity: 0.6; }
 .status { flex: 1; max-width: 560px; margin-left: auto; text-align: right; display: grid; gap: 6px; }
 .status p { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; }
 .bar { height: 16px; background: var(--track); border-radius: 6px; overflow: hidden; }
 .bar div { height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
-.staff { padding: 1px 7px; border-radius: 6px; background: var(--org); color: #fff; text-transform: uppercase; font-size: 11px; }
+.staff { padding: 1px 7px; border-radius: 6px; background: var(--org); color: #fff; font-size: 11px; }
 .none { background: var(--surface-1); color: var(--text-muted); }
 .banner { padding: 8px 12px; background: #8c1a20; color: #fff; font-weight: 600; }
 .banner.ok { background: #23662f; }

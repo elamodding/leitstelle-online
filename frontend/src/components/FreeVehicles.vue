@@ -158,7 +158,7 @@ async function toggleFilter() {
 <style scoped>
 .tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
 @media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; } .tabs .btn { flex: none; } }
-.on, .on:hover:not(:disabled) { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+.on, .on:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .zero { opacity: 0.55; }
 .hint { padding: 4px 0; color: var(--text-muted); }
 .scroll { overflow-x: auto; }

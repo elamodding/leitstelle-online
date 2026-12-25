@@ -143,7 +143,7 @@ const stateOf = (pack: OwnPack) => [
 <style scoped>
 .tabs { position: sticky; top: 0; z-index: 2; display: flex; padding: 0 10px; background: var(--surface-1); border-bottom: 1px solid var(--line); }
 .tabs button { padding: 11px 14px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); }
-.tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.tabs button[aria-current='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .blocked { margin: 14px 14px 0; padding: 10px 12px; background: var(--surface-3); border-left: 3px solid var(--brand-red); }
 .body { display: grid; gap: 16px; padding: 14px; }
 .account { display: grid; gap: 5px; max-width: 520px; }

@@ -161,7 +161,7 @@ async function save() {
 .head .long { flex: 1 1 220px; }
 .tabs { display: flex; padding: 0 14px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .tabs button { flex: none; padding: 9px 12px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); }
-.tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.tabs button[aria-current='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .vehicles { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
 aside { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px; border-right: 1px solid var(--line); }
 .list { flex: 1; min-height: 0; overflow: auto; }

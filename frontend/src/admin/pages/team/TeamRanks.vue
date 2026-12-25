@@ -87,7 +87,7 @@ async function save() {
 ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
 li button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; background: var(--surface-2); border: 0; border-left: 3px solid transparent; text-align: left; }
 li button:hover { background: var(--surface-3); }
-li button[aria-pressed='true'] { border-color: var(--brand-red); background: var(--surface-3); }
+li button[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); }
 .staff { padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 20px; }
 .color { height: 34px; padding: 3px; }
 fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 8px 14px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }

@@ -48,7 +48,7 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
 <style scoped>
 nav { display: flex; border-bottom: 1px solid var(--line); }
 nav button { padding: 10px 14px; background: none; border: 0; border-bottom: 3px solid transparent; }
-nav button[aria-pressed='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+nav button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 article { padding: 12px 14px; border-bottom: 1px solid var(--line); }
 h3 { font-size: 16px; }
 .text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }

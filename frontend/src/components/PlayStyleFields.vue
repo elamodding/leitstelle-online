@@ -38,7 +38,7 @@ const REPORTS = [
 fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
 legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
 .option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.option:has(:checked) { border-color: var(--brand-red); background: var(--surface-2); }
+.option:has(:checked) { border-color: var(--accent); background: var(--surface-2); }
 .option input { margin-top: 3px; }
 small { display: block; }
 </style>

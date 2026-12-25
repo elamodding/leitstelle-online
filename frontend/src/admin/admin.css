@@ -27,5 +27,5 @@ textarea.input { resize: vertical; min-height: 64px; font: inherit; color: inher
 .amount-out { color: #ff8787; }
 .tabbar { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .tabbar button { padding: 8px 12px; background: none; border: 0; border-bottom: 3px solid transparent; }
-.tabbar button[aria-pressed='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.tabbar button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn[aria-pressed='true'] { border-color: #fff; background: var(--hover); color: #fff; }

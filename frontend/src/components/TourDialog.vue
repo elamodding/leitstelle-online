@@ -71,7 +71,7 @@ function open(action: TourAction) {
 nav { display: grid; align-content: start; padding: 8px 0; background: var(--surface-2); border-right: 1px solid var(--line); }
 nav button { padding: 7px 14px; background: none; border: 0; border-left: 3px solid transparent; color: var(--text-muted); text-align: left; }
 nav button:hover { color: #fff; }
-nav button[aria-current] { border-color: var(--brand-red); background: var(--surface-3); color: #fff; font-weight: 600; }
+nav button[aria-current] { border-color: var(--accent); background: var(--surface-3); color: #fff; font-weight: 600; }
 section { display: grid; align-content: start; justify-items: start; gap: 12px; padding: 22px 24px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .learned { float: right; color: #69db7c; }
