@@ -67,7 +67,8 @@ public class HardReset implements ApplicationRunner {
     private final PersonnelService personnel;
     private final ShiftService shifts;
 
-    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, RankService ranks, RewardService rewards, PersonnelService personnel, ShiftService shifts) {
+    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, RankService ranks, RewardService rewards,
+              PersonnelService personnel, ShiftService shifts) {
         this.db = db;
         this.settings = settings;
         this.ai = ai;

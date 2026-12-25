@@ -10,6 +10,7 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -110,6 +111,27 @@ final class MissionJobs {
         @Override
         public Instant run(long boosterId) {
             missions.applyBooster(boosterId);
+            return null;
+        }
+    }
+
+    @Component
+    static class PaceHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        PaceHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return BoosterService.PACE_JOB;
+        }
+
+        @Override
+        public Instant run(long userId) {
+            missions.applyPace(List.of(userId));
             return null;
         }
     }

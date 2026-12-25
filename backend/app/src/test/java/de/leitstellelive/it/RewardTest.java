@@ -99,6 +99,14 @@ class RewardTest extends AdminFixtures {
     }
 
     @Test
+    void worldTellsWhetherRewardsAndBoostersAreOn() {
+        Client player = player();
+        JsonNode features = player.get("/api/v1/world").body().get("features");
+        assertThat(features.get("dailyRewards").asBoolean()).isTrue();
+        assertThat(features.get("boosters").asBoolean()).isTrue();
+    }
+
+    @Test
     void newYearRewardIsReadyForItsTwelveHours() {
         JsonNode special = admin(Role.ADMIN).get(BOOSTERS).body().at("/specials/0/reward");
         assertThat(special.get("title").asText()).isEqualTo("Silvester 2027");
@@ -223,6 +231,31 @@ class RewardTest extends AdminFixtures {
 
         ok(leave(member));
         assertThat(rewards(member).get("active")).isEmpty();
+    }
+
+    @Test
+    void runningMissionsSlowDownWithoutTheBoosterOfTheAlliance() {
+        List<Client> members = alliance(3);
+        Client owner = members.get(1);
+        Client leaver = members.get(2);
+        long[] missions = {working(members.get(0)), working(leaver)};
+        ok(use(owner, give(owner, "WORK", "ALLIANCE")));
+        eventually().until(() -> speed(missions[0]) == 2 && speed(missions[1]) == 2);
+
+        ok(leave(leaver));
+        eventually().until(() -> speed(missions[1]) == 1);
+        assertThat(speed(missions[0])).isEqualTo(2);
+
+        ok(delete(admin(Role.ADMIN), ADMIN + "/players/" + owner.id));
+        eventually().until(() -> speed(missions[0]) == 1);
+    }
+
+    private long working(Client player) {
+        long vehicle = vehicle(player, station(player));
+        long mission = mission(player, 600, 100);
+        player.alarm(mission, vehicle);
+        eventually().until(() -> workEndsAt(mission) != null);
+        return mission;
     }
 
     @Test

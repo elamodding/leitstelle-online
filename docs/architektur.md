@@ -44,6 +44,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
 | `graphics` | Bilder und Grafikpacks der Spieler (`GraphicsService`, `ImageStore`), Galerie und Freigabe (`GalleryService`) |
 | `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
+| `rewards` | tägliche und besondere Belohnungen (`RewardService`), Booster und ihre Wirkung (`BoosterService`) |
 | `news` | Ankündigungen und Neuigkeiten |
 | `support` | Tickets |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug, Preise (`Prices`) |
@@ -114,6 +115,8 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.finish` | Ende der Abarbeitung |
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
+| `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
+| `mission.pace` | dasselbe für einen Spieler, etwa nach einem Verbundwechsel |
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
@@ -634,8 +637,9 @@ Ziel zu den Zeiten des Servers ist. Ankunft, Hilfsfrist und AAO ändern sich dad
 weicht die gezeichnete Position wenige Meter von `Route.positionAt` ab.
 
 Das Horn erzeugt `lib/siren.ts` mit der Web-Audio-Schnittstelle, es gibt keine Tondateien. Zu hören ist es ab Zoomstufe
-16 und nur vom Fahrzeug, das der Kartenmitte am nächsten ist. Große Fahrzeuge von Feuerwehr und THW haben ein
-Presslufthorn, alle anderen ein E-Horn. `capabilities.horn` (`air` oder `electric`) legt es fest.
+16 und nur vom Fahrzeug, das der Kartenmitte am nächsten ist. `capabilities.horn` legt es fest: `air` ist ein
+Presslufthorn, `electric` ein E-Horn, `mixed` (RTW und NEF) wechselt an Kreuzungen vom E-Horn zum Presslufthorn. Beim
+THW wählt der Spieler das Horn je Fahrzeug (`vehicles.air_horn`).
 
 ### Pumpenleistung
 

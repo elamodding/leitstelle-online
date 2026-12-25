@@ -723,7 +723,10 @@ public class MissionService {
 
     /** Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet, laufende Abarbeitungen rechnen mit dem neuen Tempo weiter. */
     void applyBooster(long boosterId) {
-        List<Long> users = boosters.find(boosterId).map(boosters::reached).orElse(List.of());
+        applyPace(boosters.find(boosterId).map(boosters::reached).orElse(List.of()));
+    }
+
+    void applyPace(List<Long> users) {
         for (long missionId : missions.inWork(users)) {
             tx.executeWithoutResult(status -> missions.lock(missionId)
                     .filter(m -> m.state() == State.OPEN && m.workEndsAt() != null)

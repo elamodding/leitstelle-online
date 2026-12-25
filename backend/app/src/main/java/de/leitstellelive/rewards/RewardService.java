@@ -14,6 +14,7 @@ import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.rewards.BoosterService.Scope;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -216,9 +217,15 @@ public class RewardService {
     /** Auslieferungszustand nach einem Hard-Reset: nur die Silvester-Belohnung aus der Migration, solange sie noch ansteht. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void restore() {
-        db.sql("DELETE FROM special_rewards").update();
-        if (Sql.now().isBefore(NEW_YEAR.endAt)) {
-            save(NEW_YEAR);
+        // Die vorhandene Silvester-Belohnung bleibt dieselbe, sonst ließe sie sich noch einmal abholen.
+        Long known = db.sql("SELECT min(id) FROM special_rewards WHERE title = :title").param("title", NEW_YEAR.title)
+                .query((rs, row) -> new Long[] {Sql.nullableLong(rs, "min")}).single()[0];
+        boolean pending = Sql.now().isBefore(NEW_YEAR.endAt);
+        db.sql("DELETE FROM special_rewards WHERE id IS DISTINCT FROM :keep").param("keep", pending ? known : null, Types.BIGINT)
+                .update();
+        if (pending) {
+            save(new Special(known == null ? 0 : known, NEW_YEAR.title, NEW_YEAR.text, NEW_YEAR.startAt, NEW_YEAR.endAt,
+                    NEW_YEAR.credits, NEW_YEAR.boosters));
         }
     }
 

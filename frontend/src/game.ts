@@ -424,7 +424,6 @@ export const useGame = defineStore('game', () => {
 
   let worldId = 0
   let worldLoading = false
-  /** Grenzwerte, Events und Ankündigungen haben sich geändert. */
   /** Meldet neue Booster und die, mit denen andere den Verbund unterstützen. */
   function announce(before: Rewards) {
     const { boosters, active } = world.value.rewards
@@ -446,9 +445,10 @@ export const useGame = defineStore('game', () => {
   }
   // Um Mitternacht gibt es die nächste tägliche Belohnung. Etwas versetzt, damit nicht alle zugleich fragen.
   watch(() => now.value >= new Date(world.value.rewards.daily.nextAt).getTime(), (over) => {
-    if (over) setTimeout(() => void loadWorld(), 2000 + Math.random() * 20_000)
+    if (over && !viewedPlayer) setTimeout(() => void loadWorld(), 2000 + Math.random() * 20_000)
   })
 
+  /** Grenzwerte, Events und Ankündigungen haben sich geändert. */
   async function loadWorld() {
     const id = ++worldId
     worldLoading = true

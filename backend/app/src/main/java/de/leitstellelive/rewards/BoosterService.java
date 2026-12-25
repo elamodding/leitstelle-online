@@ -2,6 +2,7 @@ package de.leitstellelive.rewards;
 
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.MembershipChanged;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -32,6 +34,8 @@ public class BoosterService {
 
     /** Mit diesem Job beginnt und endet die Wirkung auf Einsätze, die gerade abgearbeitet werden. */
     public static final String JOB = "mission.booster";
+    /** Rechnet die laufenden Einsätze eines Spielers neu, wenn für ihn ab jetzt andere Booster gelten. */
+    public static final String PACE_JOB = "mission.pace";
     /** Weiter im Voraus lassen sich gleiche Booster nicht aneinanderreihen. */
     private static final Duration MAX_AHEAD = Duration.ofDays(7);
 
@@ -231,9 +235,16 @@ public class BoosterService {
         return started;
     }
 
-    /** Nimmt einen Booster aus dem Bestand oder beendet ihn sofort (Admin-Bereich). */
+    /**
+     * Nimmt einen Booster aus dem Bestand oder beendet ihn sofort.
+     *
+     * @return sein Stand davor
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void withdraw(Booster booster) {
+    public Booster withdraw(long id) {
+        // Erst sperren: Der Spieler könnte ihn im selben Moment einsetzen.
+        db.sql("SELECT id FROM boosters WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();
+        Booster booster = find(id).orElseThrow(() -> ApiException.notFound("Diesen Booster gibt es nicht mehr."));
         List<Long> before = reached(booster);
         if (booster.startsAt == null) {
             db.sql("DELETE FROM boosters WHERE id = :id").param("id", booster.id).update();
@@ -243,10 +254,24 @@ public class BoosterService {
             db.sql("UPDATE boosters SET starts_at = least(starts_at, :now), ends_at = :now WHERE id = :id AND ends_at > :now")
                     .param("now", Sql.ts(now)).param("id", booster.id).update();
             if (booster.kind == Kind.WORK) {
-                jobs.schedule(JOB, booster.id, now);
+                before.forEach(user -> jobs.schedule(PACE_JOB, user, now));
             }
         }
-        before.forEach(id -> events.publishEvent(new RewardsChanged(id)));
+        before.forEach(user -> events.publishEvent(new RewardsChanged(user)));
+        return booster;
+    }
+
+    /** Beendet die eingesetzten Booster eines Kontos, das gleich gelöscht wird. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endAll(long userId) {
+        db.sql("SELECT id FROM boosters WHERE user_id = :user AND ends_at > :now ORDER BY id").param("user", userId)
+                .param("now", Sql.ts(Sql.now())).query(Long.class).list().forEach(this::withdraw);
+    }
+
+    /** Mit dem Verbund wechseln auch die Verbandsbooster, die für den Spieler gelten. */
+    @EventListener
+    void on(MembershipChanged event) {
+        jobs.schedule(PACE_JOB, event.userId(), Sql.now());
     }
 
     private void changed(Booster booster) {

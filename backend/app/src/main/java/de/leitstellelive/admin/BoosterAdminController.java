@@ -156,8 +156,7 @@ public class BoosterAdminController {
     @DeleteMapping("/{id}")
     @Transactional
     public void withdraw(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
-        Booster booster = boosters.find(id).orElseThrow(() -> ApiException.notFound("Diesen Booster gibt es nicht mehr."));
-        boosters.withdraw(booster);
+        Booster booster = boosters.withdraw(id);
         audit.log(admin, booster.startsAt() == null ? "Booster zurückgenommen" : "Booster beendet",
                 new Target("player", booster.userId(), booster.owner()), null, Map.of("booster", booster.gift().label()), null);
     }
