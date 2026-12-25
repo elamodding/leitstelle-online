@@ -43,6 +43,8 @@
   --quick: 0.12s;
   --calm: 0.22s;
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  /* Hinweise der Einführung */
+  --guide: #ffc531;
 }
 
 * { box-sizing: border-box; }
@@ -73,6 +75,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .btn:active:not(:disabled) { translate: 0 1px; }
 .btn-primary { background: var(--brand-red); border-color: var(--brand-red); color: #fff; font-weight: 600; }
 .btn-primary:hover:not(:disabled) { background: #bf0f17; border-color: #bf0f17; }
+/* Der Knopf, der als Nächstes dran ist, außerhalb der geführten Hinweise. */
+.glow { animation: glow-button 1.4s ease-in-out infinite; }
+@keyframes glow-button { 0%, 100% { box-shadow: 0 0 0 2px var(--guide); } 50% { box-shadow: 0 0 0 3px var(--guide), 0 0 20px 6px rgb(255 197 49 / 75%); } }
+@media (prefers-reduced-motion: reduce) { .glow { animation: none; box-shadow: 0 0 0 3px var(--guide); } }
 /* Für Knöpfe, die in jeder Zeile stehen: erst beim Zeigen ein Kasten. */
 .btn-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
 .btn-quiet:hover:not(:disabled) { color: #fff; }

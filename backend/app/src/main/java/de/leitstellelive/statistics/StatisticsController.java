@@ -5,9 +5,11 @@ import de.leitstellelive.routing.RoutingClient.Coverage;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,11 +22,13 @@ class StatisticsController {
     private static final int MAX_MINUTES = 20;
 
     private final StatisticsService statistics;
+    private final StationStatistics stations;
     private final CoverageService coverage;
     private final RateLimiter limiter;
 
-    StatisticsController(StatisticsService statistics, CoverageService coverage, RateLimiter limiter) {
+    StatisticsController(StatisticsService statistics, StationStatistics stations, CoverageService coverage, RateLimiter limiter) {
         this.statistics = statistics;
+        this.stations = stations;
         this.coverage = coverage;
         this.limiter = limiter;
     }
@@ -32,11 +36,30 @@ class StatisticsController {
     @GetMapping("/statistics")
     StatisticsService.Statistics statistics(@AuthenticationPrincipal SessionUser user,
                                             @RequestParam(defaultValue = "7") int days) {
+        check(user, days);
+        return statistics.of(user.id(), days);
+    }
+
+    /** Alle eigenen Wachen im Überblick. */
+    @GetMapping("/statistics/stations")
+    List<StationStatistics.Summary> stations(@AuthenticationPrincipal SessionUser user,
+                                             @RequestParam(defaultValue = "7") int days) {
+        check(user, days);
+        return stations.of(user.id(), days);
+    }
+
+    @GetMapping("/statistics/stations/{id}")
+    StationStatistics.Detail station(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                     @RequestParam(defaultValue = "7") int days) {
+        check(user, days);
+        return stations.of(user.id(), id, days);
+    }
+
+    private void check(SessionUser user, int days) {
         if (!PERIODS.contains(days)) {
             throw ApiException.badRequest("Wähle 1, 7 oder 30 Tage.");
         }
         limiter.check("statistics:" + user.id(), 60, Duration.ofMinutes(1));
-        return statistics.of(user.id(), days);
     }
 
     @GetMapping("/coverage")

@@ -143,7 +143,7 @@ async function buy(offer: Offer) {
     </div>
 
     <div class="layout">
-      <section v-if="selected" ref="detail" class="detail" aria-label="Datenblatt">
+      <section v-if="selected" ref="detail" class="detail" data-guide="shop-detail" aria-label="Datenblatt">
         <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" /><VehicleDrawing v-else :type="selected" :max-water="max.water" :picture="pictureOf(selected)" /></div>
         <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
         <dl class="bars">
@@ -175,13 +175,13 @@ async function buy(offer: Offer) {
         <p v-if="count(selected)" class="muted">Auf dieser Wache vorhanden: {{ count(selected) }}</p>
         <div class="buy">
           <strong>{{ formatNumber(game.vehiclePrice(selected)) }} Credits</strong>
-          <button class="btn btn-primary" :disabled="busy || !!problem" @click="buy(selected)">{{ selected.shortName }} kaufen</button>
+          <button class="btn btn-primary" data-guide="shop-buy" :disabled="busy || !!problem" @click="buy(selected)">{{ selected.shortName }} kaufen</button>
           <p v-if="problem" class="note">{{ problem }}</p>
           <p class="done" role="status">{{ bought }}</p>
         </div>
       </section>
 
-      <div class="groups">
+      <div class="groups" data-guide="shop-cards">
       <section v-for="group in groups" :key="group.name">
       <h3 v-if="categories.length > 1">{{ group.name }} <small>{{ group.types.length }}</small></h3>
       <ul class="cards" :aria-label="categories.length > 1 ? group.name : 'Fahrzeuge'">

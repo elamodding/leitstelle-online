@@ -83,7 +83,7 @@ async function send(destination: TransportDestination) {
                 <td data-label="Frei">{{ d.free }} von {{ d.capacity }}</td>
                 <td data-label="Credits">{{ formatNumber(d.credits) }}</td>
                 <td class="num">
-                  <button class="btn btn-small btn-primary" :disabled="busy || !usable(d)" :aria-label="`${d.name} anfahren`" @click="send(d)">Anfahren</button>
+                  <button class="btn btn-small btn-primary" data-guide="transport-go" :disabled="busy || !usable(d)" :aria-label="`${d.name} anfahren`" @click="send(d)">Anfahren</button>
                 </td>
               </tr>
             </tbody>

@@ -27,7 +27,7 @@ function closed() {
     <div ref="frame" class="frame" tabindex="-1" autofocus>
       <header>
         <slot name="title"><h2>{{ title }}</h2></slot>
-        <button v-if="!fixed" class="btn btn-small btn-quiet close" aria-label="Schließen" @click="element?.close()"><UiIcon name="close" /></button>
+        <button v-if="!fixed" class="btn btn-small btn-quiet close" data-guide="close" aria-label="Schließen" @click="element?.close()"><UiIcon name="close" /></button>
       </header>
       <div class="content"><slot /></div>
       <footer v-if="$slots.footer"><slot name="footer" /></footer>

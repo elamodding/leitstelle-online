@@ -19,28 +19,32 @@ class DiscordAccountController {
 
     /**
      * @param available der Bot läuft und das Verknüpfen ist erlaubt
+     * @param required  ohne Verknüpfung geht es zurzeit nicht ins Spiel
      * @param invite    Link zum Server, leer ohne
      * @param name      Name des verknüpften Discord-Kontos, {@code null} ohne
      */
-    record State(boolean available, String invite, String name) {
+    record State(boolean available, boolean required, String invite, String name) {
     }
 
     private final DiscordBot bot;
     private final DiscordSettings settings;
     private final DiscordLinks links;
     private final RateLimiter limiter;
+    private final DiscordGate gate;
 
-    DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter) {
+    DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter,
+                             DiscordGate gate) {
         this.bot = bot;
         this.settings = settings;
         this.links = links;
         this.limiter = limiter;
+        this.gate = gate;
     }
 
     @GetMapping
     State state(@AuthenticationPrincipal SessionUser user) {
         boolean online = bot.online();
-        return new State(online && settings.options().link().on(), online ? settings.invite() : "",
+        return new State(online && settings.options().link().on(), gate.active(), online ? settings.invite() : "",
                 links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null));
     }
 

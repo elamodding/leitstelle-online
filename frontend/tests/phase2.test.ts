@@ -136,7 +136,7 @@ describe('vehicles', () => {
   })
 
   it('limits ground vehicles only', () => {
-    const settings = { maxDistanceKm: 5, allianceRadio: false, callsignScheme: '', calls: 'SOME', situationReports: false, setup: false, tutorial: false, foreignDesigns: true } as const
+    const settings = { maxDistanceKm: 5, allianceRadio: false, callsignScheme: '', calls: 'SOME', situationReports: false, setup: false, tutorial: false, foreignDesigns: true, learning: false, lessons: [] as string[] } as const
     const time = { vehicleId: 1, seconds: 1, meters: 10_000 }
     expect(inRange(type('fire'), time, settings)).toBe(false)
     expect(inRange(undefined, time, settings)).toBe(false)

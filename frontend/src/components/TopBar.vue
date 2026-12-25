@@ -49,13 +49,13 @@ watch(() => game.me?.credits ?? 0, (target) => {
 <template>
   <header class="topbar" :class="theme">
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
-    <PlaceSearch class="search" />
+    <PlaceSearch class="search" data-guide="place-search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <div ref="menu" class="right" @keydown.esc="open = false">
-      <button class="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
+      <button class="credits" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
-      <button class="btn toggle" :aria-expanded="open" aria-controls="menu" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
+      <button class="btn toggle" :data-guide="open ? undefined : 'menu-toggle'" :aria-expanded="open" aria-controls="menu" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
         Menü<span v-if="unread" class="badge">{{ unread }}</span>
       </button>
       <div id="menu" class="links" :class="{ open }" @click="choose">
@@ -65,7 +65,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
         >
           Events<span v-if="rewards" class="badge">{{ rewards }}</span>
         </button>
-        <button class="btn" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
+        <button class="btn" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }">AAO</button>
         <button class="btn" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }">Statistik</button>
         <button v-if="game.has('graphicPacks') && !viewedPlayer" class="btn" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }">Grafikpacks</button>
         <AllianceMenu />
@@ -73,7 +73,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
           Post<span v-if="game.inboxUnread" class="badge">{{ game.inboxUnread }}</span>
         </button>
         <button
-          class="btn" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
+          class="btn" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
           @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
         >
           Hilfe<span v-if="game.world.unreadTickets || game.newsUnread" class="badge">{{ game.world.unreadTickets || 'neu' }}</span>

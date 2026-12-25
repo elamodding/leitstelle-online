@@ -1,53 +1,31 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import { useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
 import { formatClock } from '@/lib/format'
-import type { DiscordAccount, DiscordCode } from '@/lib/types'
 
 /** Verknüpft das Spielkonto mit Discord. Ohne eingerichteten Bot erscheint hier nichts. */
-const PAUSE_MS = 4_000
 const game = useGame()
-const account = ref<DiscordAccount>()
-const code = ref<DiscordCode>()
-const busy = ref(false)
-let timer: ReturnType<typeof setTimeout> | undefined
-let closed = false
-
-onMounted(async () => {
-  account.value = await api.discord().catch(() => undefined)
+let waiting = false
+const { account, code, busy, request, unlink } = useDiscordLink((now) => {
+  if (!now.name || !waiting) return
+  game.toast(`Mit Discord verknüpft: ${now.name}`, 'success')
+  waiting = false
 })
-onBeforeUnmount(() => {
-  closed = true
-  clearTimeout(timer)
-})
+const asking = ref(false)
 
-/** Solange ein Code gilt, fragt die Seite nach, ob er schon eingegeben wurde. */
-async function watchCode() {
-  if (closed || !code.value) return
-  if (Date.parse(code.value.expiresAt) < Date.now()) {
-    code.value = undefined
+function hold() {
+  waiting = true
+  return request()
+}
+async function release() {
+  if (account.value?.required && !asking.value) {
+    asking.value = true
     return
   }
-  const now = await api.discord().catch(() => undefined)
-  if (now?.name) {
-    account.value = now
-    code.value = undefined
-    game.toast(`Mit Discord verknüpft: ${now.name}`, 'success')
-  } else if (!closed) timer = setTimeout(watchCode, PAUSE_MS)
-}
-async function request() {
-  busy.value = true
-  code.value = await game.attempt(api.discordCode)
-  busy.value = false
-  clearTimeout(timer)
-  timer = setTimeout(watchCode, PAUSE_MS)
-}
-async function unlink() {
-  busy.value = true
-  const now = await game.attempt(api.discordUnlink)
-  busy.value = false
-  if (now) account.value = now
+  asking.value = false
+  // Ohne Verknüpfung führt der Neustart zur Seite, auf der man sie nachholt.
+  if ((await unlink())?.required) void game.start()
 }
 </script>
 
@@ -56,16 +34,17 @@ async function unlink() {
     <h3>Discord</h3>
     <template v-if="account.name">
       <p>Verknüpft mit <strong>{{ account.name }}</strong>. Deine Tickets erscheinen auch auf unserem Discord-Server.</p>
+      <p v-if="account.required" class="muted">Ohne Verknüpfung kannst du nicht spielen. Löse sie nur, wenn du ein anderes Discord-Konto verknüpfen willst.</p>
       <div class="buttons">
         <a v-if="account.invite" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord öffnen</a>
-        <button type="button" class="btn btn-small" :disabled="busy" @click="unlink">Verknüpfung lösen</button>
+        <button type="button" class="btn btn-small" :disabled="busy" @click="release" @blur="asking = false">{{ asking ? 'Wirklich lösen?' : 'Verknüpfung lösen' }}</button>
       </div>
     </template>
     <template v-else>
       <p class="muted">Mit der Verknüpfung bekommst du auf Discord die Rolle deiner Stufe und kannst deine Tickets auch dort beantworten.</p>
       <p v-if="code" role="status">Gib auf Discord <code>/verknuepfen</code> ein und dazu diesen Code, er gilt bis {{ formatClock(code.expiresAt) }}:<strong class="code">{{ code.code }}</strong></p>
       <div class="buttons">
-        <button type="button" class="btn btn-small" :disabled="busy" @click="request">{{ code ? 'Neuer Code' : 'Code holen' }}</button>
+        <button type="button" class="btn btn-small" :disabled="busy" @click="hold">{{ code ? 'Neuer Code' : 'Code holen' }}</button>
         <a v-if="account.invite" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord-Server beitreten</a>
       </div>
     </template>

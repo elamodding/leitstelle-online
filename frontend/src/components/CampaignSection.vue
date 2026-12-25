@@ -48,7 +48,7 @@ async function rate(call: () => Promise<CampaignOutcome>) {
 </script>
 
 <template>
-  <div class="campaign">
+  <div class="campaign" data-guide="campaign">
     <template v-if="campaign">
       <p>
         <strong>{{ campaign.kind === 'PAID' ? 'Personalwerbung' : 'Öffentlichkeitsarbeit' }} läuft</strong>, Stärke {{ campaign.strength }} von 5,

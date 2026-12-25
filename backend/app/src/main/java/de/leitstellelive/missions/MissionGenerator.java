@@ -27,6 +27,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -131,10 +132,38 @@ public class MissionGenerator implements JobHandler {
         return (int) Math.min(chosen, settings.getLong("game.maxSpeed"));
     }
 
-    /** Höchstzahl gleichzeitiger eigener Einsätze. */
-    public long maxMissions(int buildingCount) {
-        return buildingCount == 0 ? 0
-                : settings.getLong("missions.maxBase") + settings.getLong("missions.maxPerBuilding") * buildingCount;
+    /** Eigene fertige Gebäude mit Stellplätzen. Nur bei ihnen entstehen Einsätze. */
+    public List<Building> generating(long userId) {
+        return generating(userId, buildings.usableBy(userId));
+    }
+
+    private static List<Building> generating(long userId, List<Building> all) {
+        return all.stream().filter(b -> b.userId() == userId && b.slots() > 0).toList();
+    }
+
+    /** So viele Einsätze darf jede Wache zugleich haben: ein Grundwert und einer mehr je volle Zahl an Fahrzeugen. */
+    public Map<Long, Long> limits(List<Building> stations) {
+        if (stations.isEmpty()) {
+            return Map.of();
+        }
+        long base = settings.getLong("missions.perStation");
+        long step = settings.getLong("missions.vehiclesPerExtra");
+        Map<Long, Long> counts = counts("SELECT building_id, count(*) FROM vehicles WHERE building_id IN (:ids) "
+                + "GROUP BY building_id", "ids", stations.stream().map(Building::id).toList());
+        return stations.stream().collect(Collectors.toMap(Building::id,
+                b -> base + (step == 0 ? 0 : counts.getOrDefault(b.id(), 0L) / step)));
+    }
+
+    /** Offene Einsätze je Wache, bei der sie entstanden sind. */
+    public Map<Long, Long> open(long userId) {
+        return counts("SELECT building_id, count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' "
+                + "AND NOT major AND special IS NULL AND building_id IS NOT NULL GROUP BY building_id", "user", userId);
+    }
+
+    private Map<Long, Long> counts(String sql, String name, Object value) {
+        Map<Long, Long> result = new HashMap<>();
+        db.sql(sql).param(name, value).query((RowCallbackHandler) rs -> result.put(rs.getLong(1), rs.getLong(2)));
+        return result;
     }
 
     @Override
@@ -149,12 +178,16 @@ public class MissionGenerator implements JobHandler {
         Instant activeSince = Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes"));
         // Krankenhäuser ohne Stellplätze erhöhen weder die Zahl der Einsätze noch ziehen sie welche an.
         List<Building> all = buildings.usableBy(userId);
-        List<Building> own = all.stream().filter(b -> b.userId() == userId && b.slots() > 0).toList();
+        List<Building> own = generating(userId, all);
         if (player == null || player.speed == 0 || player.lastSeen.isBefore(activeSince) || own.isEmpty()) {
             return null;
         }
-        if (missions.countOpen(userId) < maxMissions(own.size())) {
-            generate(userId, all, own);
+        Map<Long, Long> limits = limits(own);
+        Map<Long, Long> open = open(userId);
+        List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
+        // Auch Einsätze ohne bekannte Wache zählen, etwa nach einem Abriss.
+        if (!free.isEmpty() && missions.countOpen(userId) < limits.values().stream().mapToLong(l -> l).sum()) {
+            generate(userId, all, own, free);
         }
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
@@ -166,13 +199,15 @@ public class MissionGenerator implements JobHandler {
     /**
      * @param all alle nutzbaren Gebäude samt denen des Verbunds, sie schalten Vorlagen frei (Krankentransporte brauchen ein Krankenhaus)
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
+     * @param free Teil davon, der noch einen Einsatz mehr haben darf
      */
-    private void generate(long userId, List<Building> all, List<Building> own) {
+    private void generate(long userId, List<Building> all, List<Building> own, List<Building> free) {
         List<StationProfile> usable = profiles(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
-                .map(e -> own.stream().filter(b -> e.covers(b.position())).toList()).orElse(own);
-        Pick pick = pick(userId, usable, around, around.size() < own.size());
+                .map(e -> own.stream().filter(b -> e.covers(b.position())).toList())
+                .filter(l -> l.stream().anyMatch(free::contains)).orElse(own);
+        Pick pick = pick(userId, usable, around, around.size() < own.size(), free);
         if (pick == null) {
             return;
         }
@@ -180,14 +215,14 @@ public class MissionGenerator implements JobHandler {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         boolean asCall = random.nextDouble() < callShare(userId);
         // Der Einsatz liegt bei einer Wache, die zu ihm passt.
-        List<Building> fitting = fitting(template, around);
+        List<Building> fitting = fitting(template, around).stream().filter(free::contains).toList();
         // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
         List<Building> inArea = fitting.stream().filter(b -> gameEvents.isBoosted(template.key(), b.position())).toList();
         List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
         String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
         locations.find(station.position(), settings.getDouble("missions.radiusMeters"), locationType)
-                .ifPresent(l -> missionService.create(userId, template, l.position(), l.address(),
+                .ifPresent(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }
 
@@ -223,6 +258,13 @@ public class MissionGenerator implements JobHandler {
         List<StationProfile> usable = profiles(buildings.usableBy(userId));
         Fleet fleet = fleet(userId);
         return catalog.missionTemplates().stream().filter(t -> isPossible(t, usable, fleet)).toList();
+    }
+
+    /** Vorlagen, die zurzeit bei dieser eigenen Wache entstehen können. */
+    public List<MissionTemplate> possibleAt(long userId, Building building) {
+        List<Station> stations = stations(generating(userId));
+        return possible(userId).stream()
+                .filter(t -> near(t, stations).stream().anyMatch(b -> b.id() == building.id())).toList();
     }
 
     /** Es entsteht nur, was der eigene Fuhrpark zusammen schafft. Zum Beispiel genug Wasser, auf alle Fahrzeuge verteilt. */
@@ -283,8 +325,10 @@ public class MissionGenerator implements JobHandler {
      * @param usable   alle nutzbaren Gebäude, sie schalten Vorlagen frei
      * @param around   Wachen, bei denen der Einsatz entstehen darf
      * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
+     * @param free     nur Vorlagen, für die eine dieser Wachen in Frage kommt
      */
-    private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict) {
+    private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict,
+                      List<Building> free) {
         List<Station> stations = stations(around);
         Fleet fleet = fleet(userId);
         Map<String, Integer> boost = new HashMap<>();
@@ -297,7 +341,7 @@ public class MissionGenerator implements JobHandler {
         // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
         List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
                         catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> isPossible(t, usable, fleet) && !near(t, stations).isEmpty()
+                .filter(t -> isPossible(t, usable, fleet) && near(t, stations).stream().anyMatch(free::contains)
                         && (!strict || fits(t, stations))).toList();
         int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
         if (total <= 0) {

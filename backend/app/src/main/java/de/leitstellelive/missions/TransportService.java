@@ -319,7 +319,7 @@ public class TransportService {
         Vehicle vehicle = vehicles.find(person.vehicleId()).orElseThrow();
         Building target = buildings.find(person.buildingId()).orElseThrow();
         Instant now = Sql.now();
-        persons.leaveVehicle(personId, State.ADMITTED);
+        persons.handOver(personId);
         jobs.schedule(LEAVE_JOB, personId, now.plus(Duration.ofMinutes(settings.getLong(
                 person.kind() == Kind.PATIENT ? "transport.bedMinutes" : "transport.cellMinutes"))));
         boolean empty = persons.ofVehicle(vehicle.id(), State.HANDOVER).isEmpty();

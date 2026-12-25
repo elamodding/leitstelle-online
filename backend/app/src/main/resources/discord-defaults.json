@@ -104,8 +104,9 @@
   },
   "link": {
     "on": true,
+    "required": true,
     "mirror": true,
-    "text": "# 🔗 Spielkonto verknüpfen\nDann bekommst du die Rolle deiner Stufe im Spiel, und deine Tickets aus dem Spiel erscheinen auch hier.\n\n### So geht es\n**1.** Öffne im Spiel mit einem Klick auf deinen Namen die Einstellungen\n**2.** Hole dir unter „Discord“ einen Code\n**3.** Drücke hier auf „Code eingeben“\n\nGib den Code niemandem. Das Team fragt dich nie danach."
+    "text": "# 🔗 Spielkonto verknüpfen\nZum Spielen brauchst du die Verknüpfung. Du bekommst dafür die Rolle deiner Stufe, und deine Tickets aus dem Spiel erscheinen auch hier.\n\n### So geht es\n**1.** Melde dich im Spiel an und drücke auf „Code holen“\n**2.** Drücke hier auf „Code eingeben“\n**3.** Trage den Code ein, das Spiel öffnet sich von selbst\n\nGib den Code niemandem. Das Team fragt dich nie danach."
   },
   "join": {
     "on": true,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
 import { useGame } from '@/game'
+import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { isRinging } from '@/lib/call'
 import { useRinging } from '@/ringing'
@@ -9,13 +10,14 @@ import AccountDialog from './AccountDialog.vue'
 import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
-import CallAlert from './CallAlert.vue'
+import DialogOverlay from './DialogOverlay.vue'
 import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
 import GraphicsReport from './GraphicsReport.vue'
 import HelpDialog from './HelpDialog.vue'
+import IntroDialog from './IntroDialog.vue'
 import InboxDialog from './InboxDialog.vue'
 import MajorDialog from './MajorDialog.vue'
 import MapPanel from './MapPanel.vue'
@@ -46,8 +48,9 @@ const PANELS = [
 ] as const
 
 const game = useGame()
+const guide = useGuide()
 useRinging()
-provide('dialogOverlay', CallAlert)
+provide('dialogOverlay', DialogOverlay)
 /** Neue Konten beantworten zuerst die Fragen zur Spielweise. */
 const setup = computed(() => game.me?.settings.setup && !viewedPlayer)
 /** Sichtbares Panel auf schmalen Bildschirmen. */
@@ -87,28 +90,28 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     </p>
     <NoticeBar />
     <TopBar />
-    <TutorialBar v-if="game.me?.settings.tutorial && !setup && !viewedPlayer" />
+    <TutorialBar v-if="guide.running || guide.lesson || guide.next" />
     <nav class="tabs" aria-label="Bereiche" :style="{ '--at': PANELS.findIndex((panel) => panel.key === tab), '--count': PANELS.length }">
-      <button v-for="panel in PANELS" :key="panel.key" :aria-current="tab === panel.key" @click="tab = panel.key">
+      <button v-for="panel in PANELS" :key="panel.key" :data-guide="tab === panel.key ? undefined : `panel-${panel.key}`" :aria-current="tab === panel.key" @click="tab = panel.key">
         {{ panel.label }}
       </button>
     </nav>
     <main class="grid" :data-tab="tab">
-      <MapPanel class="area-map" @place="buildAt = $event" />
-      <MissionList class="area-missions" />
-      <StationPanel class="area-stations" />
+      <MapPanel class="area-map" data-guide="map" @place="buildAt = $event" />
+      <MissionList class="area-missions" data-guide="missions" />
+      <StationPanel class="area-stations" data-guide="stations" />
       <ChatPanel class="area-chat" />
-      <RadioPanel class="area-radio" />
+      <RadioPanel class="area-radio" data-guide="radio" />
     </main>
 
-    <CallAlert />
+    <DialogOverlay />
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
     <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />
     <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
-    <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" @close="game.dialog = null" />
+    <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" :start="game.dialog.tab" @close="game.dialog = null" />
     <VehicleShop v-else-if="game.dialog?.kind === 'shop'" :id="game.dialog.id" :key="`s${game.dialog.id}`" @close="game.closeShop" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
@@ -116,6 +119,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <StartDialog v-else-if="game.dialog?.kind === 'start'" @close="game.dialog = null" />
+    <IntroDialog v-else-if="game.dialog?.kind === 'intro'" @close="game.dialog = null" />
     <TourDialog v-else-if="game.dialog?.kind === 'tour'" :finished="game.dialog.finished" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />

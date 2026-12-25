@@ -44,10 +44,10 @@ const specialize = (e: BuildingExtension) =>
 
 <template>
   <div class="expansion">
-    <p class="muted">
+    <p class="muted" data-guide="expansion-funds">
       {{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}: {{ formatNumber(funds) }} Credits. Höchstens {{ PARALLEL_WORKS }} Bauarbeiten laufen gleichzeitig.
     </p>
-    <section v-if="levels" class="level">
+    <section v-if="levels" class="level" data-guide="expansion-level">
       <div>
         <h3>Ausbaustufe {{ building.level }} <span class="muted">von {{ levels.max }}</span></h3>
         <p v-if="next <= levels.max">Stufe {{ next }}: +1 Stellplatz<template v-if="levels.personnel">, +{{ levels.personnel }} Personalplätze</template>, Bauzeit {{ formatSpan(game.buildSeconds(levels.minutes * next)) }}</p>
@@ -63,7 +63,7 @@ const specialize = (e: BuildingExtension) =>
     </section>
     <template v-if="type.extensions.length">
       <h3>Erweiterungen</h3>
-      <table class="table cards">
+      <table class="table cards" data-guide="expansion-list">
         <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Bauzeit</th><th class="num">Preis</th><th /></tr></thead>
         <tbody>
           <tr v-for="extension in type.extensions" :key="extension.key">

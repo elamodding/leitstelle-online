@@ -28,8 +28,8 @@ function choose(type: BuildingType) {
   <BaseDialog title="Womit möchtest du anfangen?" @close="emit('close')">
     <p class="intro">Such dir aus, was dir am meisten Spaß macht. Die anderen Organisationen kannst du jederzeit dazubauen. Du hast {{ formatNumber(credits) }} Credits.</p>
     <ul>
-      <li v-for="{ option, type, price } in starts" :key="option.org">
-        <button :class="`org-${option.org}`" :disabled="price > credits" @click="choose(type)">
+      <li v-for="({ option, type, price }, i) in starts" :key="option.org">
+        <button :data-guide="i ? undefined : 'start-first'" :class="`org-${option.org}`" :disabled="price > credits" @click="choose(type)">
           <span class="head"><OrgIcon :org="option.org" :size="26" /><strong>{{ option.title }}</strong></span>
           <span>{{ option.text }}</span>
           <span class="points"><span v-for="point in option.points" :key="point">{{ point }}</span></span>

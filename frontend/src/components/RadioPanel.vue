@@ -44,7 +44,7 @@ async function toggleAllianceRadio() {
         <time class="muted" :datetime="message.createdAt">{{ formatClock(message.createdAt) }}</time>
         <FmsBadge :status="message.status" />
         <button v-if="game.findVehicle(message.vehicleId)" class="link" :aria-label="`${message.callsign} auf der Karte zeigen`" title="Auf der Karte zeigen" @click="locate(message)">⊙</button>
-        <button v-if="isOpenRequest(message)" class="link text request" :disabled="busy" :title="message.request ? 'Mit „Kommen“ antworten' : 'Transportziel wählen'" @click="open(message)">
+        <button v-if="isOpenRequest(message)" class="link text request" data-guide="radio-request" :disabled="busy" :title="message.request ? 'Mit „Kommen“ antworten' : 'Transportziel wählen'" @click="open(message)">
           <strong>{{ message.callsign }}</strong> {{ message.text }}
         </button>
         <span v-else class="text">

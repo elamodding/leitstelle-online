@@ -89,7 +89,7 @@ function move(index: number, by: number) {
     <p class="text muted">
       Eine Vorlage wählt im Einsatzfenster die nächsten freien Fahrzeuge nach Fahrzeit aus. Mit den Tasten 1 bis 9 geht das ohne Maus.
     </p>
-    <table v-if="game.aao.length" class="table cards">
+    <table v-if="game.aao.length" class="table cards" data-guide="aao-list">
       <thead><tr><th>Taste</th><th>Vorlage</th><th>Fahrzeuge</th><th /></tr></thead>
       <tbody>
         <tr v-for="(preset, index) in game.aao" :key="preset.id">
@@ -107,10 +107,10 @@ function move(index: number, by: number) {
         </tr>
       </tbody>
     </table>
-    <p v-else class="empty">Du hast noch keine Vorlage.</p>
+    <p v-else class="empty" data-guide="aao-list">Du hast noch keine Vorlage.</p>
 
-    <p v-if="!draft" class="text"><button class="btn btn-primary" @click="create">Neue Vorlage</button></p>
-    <form v-else class="form" @submit.prevent="save">
+    <p v-if="!draft" class="text"><button class="btn btn-primary" data-guide="aao-new" @click="create">Neue Vorlage</button></p>
+    <form v-else class="form" data-guide="aao-new" @submit.prevent="save">
       <h3>{{ draft.id ? 'Vorlage bearbeiten' : 'Neue Vorlage' }}</h3>
       <div class="line">
         <label class="grow">Name <input v-model="draft.name" class="input" maxlength="30" required placeholder="z. B. B2" /></label>

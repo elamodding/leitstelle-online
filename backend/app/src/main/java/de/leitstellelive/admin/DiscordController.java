@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.discord.DiscordGate;
 import org.springframework.web.bind.annotation.PathVariable;
 import de.leitstellelive.discord.DiscordRights;
 import de.leitstellelive.discord.DiscordModeration;
@@ -66,16 +67,18 @@ class DiscordController {
     private final DiscordTickets tickets;
     private final DiscordLinks links;
     private final DiscordModeration moderation;
+    private final DiscordGate gate;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
-                      DiscordModeration moderation, AuditService audit, TransactionTemplate tx) {
+                      DiscordModeration moderation, DiscordGate gate, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
         this.links = links;
         this.moderation = moderation;
+        this.gate = gate;
         this.audit = audit;
         this.tx = tx;
     }
@@ -131,6 +134,7 @@ class DiscordController {
             settings.saveOptions(options);
             audit.log(admin, "Discord-Einstellungen geändert", TARGET, null, before, options);
         });
+        gate.refresh();
         bot.optionsChanged();
         return state();
     }

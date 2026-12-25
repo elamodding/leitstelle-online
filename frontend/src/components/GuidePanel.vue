@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
+import GuidePicture from './GuidePicture.vue'
 
 const emit = defineEmits<{ start: [] }>()
 const game = useGame()
 const running = computed(() => game.me?.settings.tutorial)
 
 async function start() {
-  await game.setTutorial(true)
+  await game.changeSettings({ tutorial: true, learning: true, lessons: [] })
   emit('start')
-  if (![...game.buildings.values()].some((b) => !b.allianceId)) game.dialog = { kind: 'start' }
+  if (![...game.buildings.values()].some((b) => !b.allianceId)) game.dialog = { kind: 'intro' }
 }
 </script>
 
@@ -17,14 +18,16 @@ async function start() {
   <div class="guide">
     <section>
       <h3>Einführung</h3>
-      <p>Die Einführung begleitet dich von der ersten Wache bis zum ersten Einsatz. Du fängst mit Feuerwehr, Polizei, THW oder Rettungsdienst an.</p>
-      <p v-if="running">Die Einführung läuft gerade. Die Hinweise stehen oben im Spiel.</p>
+      <GuidePicture class="picture" name="guide" />
+      <p>Die Einführung begleitet dich von der ersten Wache bis zum ersten Einsatz und danach durch die wichtigsten Lektionen. Der nächste Knopf leuchtet, ein Pfeil zeigt darauf.</p>
+      <p v-if="running">Die Einführung läuft gerade. Schließe dieses Fenster und folge dem gelben Pfeil.</p>
       <button v-else class="btn btn-primary" @click="start">Einführung starten</button>
+      <button class="btn" @click="game.dialog = { kind: 'intro' }">Bildergeschichte ansehen</button>
     </section>
     <section>
-      <h3>Rundgang</h3>
-      <p>Kurze Kapitel erklären alles Weitere: Alarmvorlagen, Notrufe, Funk, Ausbau, Ausrüstung, Personal, Verbund und mehr.</p>
-      <button class="btn" @click="game.dialog = { kind: 'tour' }">Rundgang öffnen</button>
+      <h3>Lektionen</h3>
+      <p>Kapitel mit Bildern erklären alles: Fahrzeuge kaufen, Wache ausbauen, Personal gewinnen, Lehrgänge, Alarmvorlagen, Notrufe, Funk, Verbund und mehr. Bei vielen führt dich „Zeig es mir“ direkt im Spiel dorthin.</p>
+      <button class="btn" @click="game.dialog = { kind: 'tour' }">Lektionen öffnen</button>
     </section>
     <section>
       <h3>Häufige Fragen</h3>
@@ -109,6 +112,7 @@ async function start() {
 .guide { display: grid; gap: 18px; padding: 14px; }
 section { display: grid; gap: 8px; justify-items: start; }
 h3 { font-size: 16px; }
+section > .picture { max-width: 420px; }
 details { width: 100%; padding: 8px 10px; background: var(--surface-2); border-radius: 4px; }
 summary { cursor: pointer; font-weight: 600; }
 details p { margin-top: 6px; }

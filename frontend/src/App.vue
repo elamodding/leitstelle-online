@@ -2,6 +2,7 @@
 import { defineAsyncComponent, onMounted, watchEffect } from 'vue'
 import AuthPage from './components/AuthPage.vue'
 import Dashboard from './components/Dashboard.vue'
+import DiscordGate from './components/DiscordGate.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
 import { useGame } from './game'
@@ -22,6 +23,7 @@ watchEffect(() => {
   <AdminApp v-if="isAdmin" />
   <Dashboard v-else-if="game.phase === 'game'" />
   <AuthPage v-else-if="game.phase === 'login'" @done="game.start" />
+  <DiscordGate v-else-if="game.phase === 'discord'" />
   <MessagePage v-else-if="game.phase === 'maintenance'" title="Wartungsarbeiten" retry>
     Leitstelle-Live wird gerade gewartet. Dein Spielstand bleibt erhalten.
   </MessagePage>

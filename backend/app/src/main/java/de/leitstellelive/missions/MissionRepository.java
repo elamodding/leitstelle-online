@@ -200,6 +200,11 @@ class MissionRepository {
                 .query(Long.class).single();
     }
 
+    void setStation(long id, long buildingId) {
+        db.sql("UPDATE missions SET building_id = :building WHERE id = :id").param("building", buildingId)
+                .param("id", id).update();
+    }
+
     /** Erhöht nur die Version, wenn sich zugeordnete Fahrzeuge geändert haben. */
     void touch(long id) {
         db.sql("UPDATE missions SET version = version + 1 WHERE id = :id").param("id", id).update();
@@ -324,10 +329,10 @@ class MissionRepository {
 
     void assign(long missionId, long vehicleId, Instant alarmedAt, Instant arriveAt) {
         db.sql("""
-                        INSERT INTO mission_vehicles (mission_id, vehicle_id, state, alarmed_at, arrive_at)
-                        VALUES (:mission, :vehicle, 'ENROUTE', :alarmed, :arrive)
+                        INSERT INTO mission_vehicles (mission_id, vehicle_id, building_id, state, alarmed_at, arrive_at)
+                        SELECT :mission, id, building_id, 'ENROUTE', :alarmed, :arrive FROM vehicles WHERE id = :vehicle
                         ON CONFLICT (mission_id, vehicle_id) DO UPDATE
-                        SET state = 'ENROUTE', released_at = NULL, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
+                        SET state = 'ENROUTE', released_at = NULL, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
                 .param("arrive", ts(arriveAt)).update();
     }

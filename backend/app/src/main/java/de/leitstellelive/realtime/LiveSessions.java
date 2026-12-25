@@ -2,6 +2,7 @@ package de.leitstellelive.realtime;
 
 import de.leitstellelive.admin.AdminAccess;
 import de.leitstellelive.admin.AdminLeft;
+import de.leitstellelive.discord.DiscordGate;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import java.io.IOException;
@@ -22,7 +23,8 @@ import org.springframework.web.socket.WebSocketSession;
 
 /**
  * Offene Live-Verbindungen. Trennt sie, wenn das Konto gesperrt ist oder Passwort bzw. Rolle seit der Anmeldung
- * geändert wurden (Gegenstück zum SessionCheckFilter, der nur bei HTTP-Anfragen greift). Regelmäßig geprüft
+ * geändert wurden (Gegenstück zum SessionCheckFilter, der nur bei HTTP-Anfragen greift). Auch wer sein
+ * Discord-Konto löst, obwohl es Pflicht ist, wird getrennt. Regelmäßig geprüft
  * statt per Ereignis, weil die Kommandozeile das Passwort in einem eigenen Prozess ändert.
  */
 @Component
@@ -36,9 +38,11 @@ class LiveSessions {
 
     private final Set<WebSocketSession> sessions = ConcurrentHashMap.newKeySet();
     private final UserService users;
+    private final DiscordGate discord;
 
-    LiveSessions(UserService users) {
+    LiveSessions(UserService users, DiscordGate discord) {
         this.users = users;
+        this.discord = discord;
     }
 
     void add(WebSocketSession session) {
@@ -60,8 +64,11 @@ class LiveSessions {
         }
         Map<Long, Integer> valid = users.sessionVersions(
                 open.values().stream().map(SessionUser::id).collect(Collectors.toSet()));
+        Set<Long> unlinked = discord.blocked(open.values().stream().filter(u -> !u.role().isStaff())
+                .map(SessionUser::id).collect(Collectors.toSet()));
         open.forEach((session, user) -> {
-            if (!Integer.valueOf(user.version()).equals(valid.get(user.id())) || isExpiredAdmin(session)) {
+            if (!Integer.valueOf(user.version()).equals(valid.get(user.id())) || isExpiredAdmin(session)
+                    || unlinked.contains(user.id())) {
                 close(session);
             }
         });

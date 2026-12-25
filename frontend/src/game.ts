@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
+import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
@@ -22,6 +23,7 @@ import type {
   MemberBuilding,
   Mission,
   OwnRequest,
+  PlayerSettings,
   Profile,
   PublicConfig,
   RadioMessage,
@@ -51,7 +53,7 @@ export type Placing =
 
 type Dialog =
   | { kind: 'mission'; id: number }
-  | { kind: 'building'; id: number }
+  | { kind: 'building'; id: number; tab?: 'statistics' }
   /** `from`: Wache, zu der es nach dem Schließen zurückgeht. */
   | { kind: 'vehicle'; id: number; from?: number }
   /** Fahrzeugkauf für eine Wache. */
@@ -64,6 +66,8 @@ type Dialog =
   | { kind: 'start' }
   /** Rundgang, `finished` direkt nach dem ersten Einsatz. */
   | { kind: 'tour'; finished?: boolean }
+  /** Bildergeschichte: So funktioniert das Spiel. */
+  | { kind: 'intro' }
   | { kind: 'events' }
   | { kind: 'settings' }
   | { kind: 'statistics' }
@@ -83,7 +87,7 @@ const VIEW_MS = 5_000
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
-  const phase = ref<'loading' | 'login' | 'game' | 'maintenance' | 'offline'>('loading')
+  const phase = ref<'loading' | 'login' | 'game' | 'discord' | 'maintenance' | 'offline'>('loading')
   const config = ref<PublicConfig>()
   const connected = ref(false)
   const me = ref<Profile>()
@@ -95,7 +99,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: {
-      maxBase: 0, maxPerBuilding: 0, salaryPerHour: 0, campaignCost: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+      missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
       fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
       minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
       pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
@@ -171,10 +175,14 @@ export const useGame = defineStore('game', () => {
   })
 
   /** Krankenhäuser ohne Stellplätze zählen wie auf dem Server nicht mit. */
-  const maxMissions = computed(() => {
-    const stations = [...buildings.value.values()].filter((b) => b.slots > 0).length
-    return stations ? limits.value.maxBase + limits.value.maxPerBuilding * stations : 0
-  })
+  /** So viele Einsätze darf eine Wache zugleich haben, je mehr Fahrzeuge, desto mehr. */
+  function stationLimit(id: number) {
+    const { missionsPerStation, vehiclesPerExtra } = limits.value
+    const own = [...vehicles.value.values()].filter((v) => v.buildingId === id).length
+    return missionsPerStation + (vehiclesPerExtra ? Math.floor(own / vehiclesPerExtra) : 0)
+  }
+  const maxMissions = computed(() => [...buildings.value.values()]
+    .filter((b) => b.slots > 0 && !b.allianceId && !isUnfinished(b)).reduce((sum, b) => sum + stationLimit(b.id), 0))
   const vehicleType = computed(() => new Map(vehicleTypes.value.map((t) => [t.id, t])))
   const equipmentType = computed(() => new Map(equipmentTypes.value.map((t) => [t.id, t])))
   /** Fahrzeugtyp samt den Funktionen seiner verladenen Ausrüstung. */
@@ -263,6 +271,11 @@ export const useGame = defineStore('game', () => {
     if (e.maintenance) {
       stop()
       phase.value = 'maintenance'
+      return true
+    }
+    if (e.discordRequired) {
+      stop()
+      phase.value = 'discord'
       return true
     }
     if (e.status === 428 && viewedPlayer) {
@@ -687,11 +700,17 @@ export const useGame = defineStore('game', () => {
     if (profile) await loadSnapshot()
   }
 
+  /** Speichert einzelne Einstellungen, zum Beispiel den Stand der Lektionen. */
+  async function changeSettings(change: Partial<PlayerSettings>) {
+    if (!me.value || viewedPlayer) return
+    const profile = await attempt(() => api.saveSettings({ ...me.value!.settings, ...change }))
+    if (profile) me.value = profile
+  }
+
   /** Einführung für neue Spieler starten oder beenden, der Stand liegt auf dem Server. */
   async function setTutorial(running: boolean) {
     if (!me.value || viewedPlayer || me.value.settings.tutorial === running) return
-    const profile = await attempt(() => api.saveSettings({ ...me.value!.settings, tutorial: running }))
-    if (profile) me.value = profile
+    await changeSettings({ tutorial: running })
   }
 
   /** Angekündigte Lagemeldung eines eigenen Fahrzeugs. */
@@ -742,9 +761,9 @@ export const useGame = defineStore('game', () => {
 
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
-    placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
+    placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    setTutorial, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, changeSettings, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,

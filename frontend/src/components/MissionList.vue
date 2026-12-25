@@ -63,6 +63,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       <div class="toolbar">
         <div class="tiles">
           <CounterTile
+            data-guide="speed"
             :icon="game.me?.gameSpeed === 0 ? ICON.pause : ICON.play"
             :value="SPEED[game.me?.gameSpeed ?? 1] ?? ''"
             label="Spielgeschwindigkeit wechseln (1x, 2x, Pause)"

@@ -42,7 +42,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <template>
   <div ref="root" class="alliance" @keydown.esc="open = false">
-    <button class="btn" :aria-expanded="game.alliance ? open : undefined" @click="toggle">
+    <button class="btn" data-guide="alliance-open" :aria-expanded="game.alliance ? open : undefined" @click="toggle">
       Verbund<span v-if="count" class="count" :aria-label="game.alliance ? `${count} offene Bewerbungen` : `${count} Einladungen`">{{ count }}</span>
     </button>
     <ul v-if="open && game.alliance">

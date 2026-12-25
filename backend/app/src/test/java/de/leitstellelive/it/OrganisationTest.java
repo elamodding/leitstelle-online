@@ -245,9 +245,13 @@ class OrganisationTest extends StaffFixtures {
         Client player = player();
         var settings = player.get("/api/v1/state").body().get("me").get("settings");
         assertThat(settings.get("tutorial").asBoolean()).isTrue();
+        assertThat(settings.get("learning").asBoolean()).isTrue();
+        assertThat(settings.get("lessons")).isEmpty();
         settings = ((com.fasterxml.jackson.databind.node.ObjectNode) settings).put("tutorial", false);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) settings).putArray("lessons").add("screen").add("screen").add("<b>");
         Response saved = player.send("PUT", "/api/v1/me/settings", settings, true);
         assertThat(saved.body().get("settings").get("tutorial").asBoolean()).isFalse();
+        assertThat(saved.body().get("settings").get("lessons").toString()).isEqualTo("[\"screen\"]");
     }
 
     @Test

@@ -67,8 +67,8 @@ public class WorldService {
                 "majorMinMembers", settings.getLong("alliance.majorMinMembers"),
                 "maxMajors", settings.getLong("alliance.maxMajors"),
                 "ownerShare", settings.getDouble("alliance.ownerShare"),
-                "maxBase", settings.getLong("missions.maxBase"),
-                "maxPerBuilding", settings.getLong("missions.maxPerBuilding"),
+                "missionsPerStation", settings.getLong("missions.perStation"),
+                "vehiclesPerExtra", settings.getLong("missions.vehiclesPerExtra"),
                 "courseFactor", settings.getDouble("trainings.durationFactor")));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));

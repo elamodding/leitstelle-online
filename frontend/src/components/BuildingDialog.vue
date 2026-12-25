@@ -21,9 +21,10 @@ import FmsBadge from './FmsBadge.vue'
 import MusterLine from './MusterLine.vue'
 import PackPicture from './PackPicture.vue'
 import StaffSection from './StaffSection.vue'
+import StationStatistics from './StationStatistics.vue'
 import { staffingNames } from '@/lib/volunteers'
 
-const props = defineProps<{ id: number }>()
+const props = defineProps<{ id: number; start?: 'statistics' }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
@@ -43,7 +44,7 @@ const equippable = computed(() => !!building.value?.equipment.length
 const editable = computed(() => !building.value?.allianceId || game.canBuild(type.value))
 const unfinished = computed(() => !!building.value && isUnfinished(building.value))
 
-type Tab = 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview'
+type Tab = 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview' | 'statistics'
 const tabs = computed(() => {
   const b = building.value
   if (!b || unfinished.value) return []
@@ -54,10 +55,11 @@ const tabs = computed(() => {
     b.personnelCapacity > 0 && { key: 'staff', label: `Personal (${b.personnel}/${b.personnelCapacity})` },
     b.classrooms > 0 && { key: 'courses', label: `Lehrgänge (${b.courses.length}/${b.classrooms})` },
     (type.value?.capacity.levels || type.value?.extensions.length) && { key: 'expansion', label: 'Ausbau' },
+    b.slots > 0 && !b.allianceId && !viewedPlayer && { key: 'statistics', label: 'Statistik' },
     b.userId === game.me?.id && game.has('graphicPacks') && !viewedPlayer && { key: 'design', label: 'Gestaltung' },
   ] as (false | undefined | 0 | { key: Tab; label: string })[]).filter((t) => !!t)
 })
-const chosen = ref<Tab>()
+const chosen = ref<Tab | undefined>(props.start)
 const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : 'overview'))
 const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
@@ -116,7 +118,7 @@ const departments = computed(() => building.value?.departments
       <ConstructionList :building="building" :editable="editable" />
     </section>
     <nav v-if="tabs.length > 1" class="tabs" role="tablist" aria-label="Bereiche des Gebäudes">
-      <button v-for="t in tabs" :key="t.key" role="tab" :aria-selected="tab === t.key" @click="chosen = t.key">{{ t.label }}</button>
+      <button v-for="t in tabs" :key="t.key" role="tab" :data-guide="tab === t.key ? undefined : `tab-${t.key}`" :aria-selected="tab === t.key" @click="chosen = t.key">{{ t.label }}</button>
     </nav>
 
     <div v-if="tab === 'overview'" class="overview">
@@ -143,10 +145,10 @@ const departments = computed(() => building.value?.departments
     <div v-else-if="tab === 'vehicles'">
       <h3>Fahrzeuge <span class="muted">{{ used }} von {{ building.slots }} {{ building.slots === 1 ? 'Stellplatz' : 'Stellplätzen' }} belegt<template v-if="extra">, dazu {{ extra }} {{ extra === 1 ? 'eigener Platz' : 'eigene Plätze' }} aus Erweiterungen</template></span></h3>
       <p class="shop">
-        <button class="btn btn-primary" @click="game.dialog = { kind: 'shop', id }">Fahrzeug kaufen</button>
+        <button class="btn btn-primary" data-guide="shop-open" @click="game.dialog = { kind: 'shop', id }">Fahrzeug kaufen</button>
         <span v-if="full" class="muted">Alle allgemeinen Stellplätze sind belegt. Umsehen kannst du dich trotzdem.</span>
       </p>
-      <table v-if="vehicles.length" class="table cards">
+      <table v-if="vehicles.length" class="table cards" data-guide="vehicle-list">
         <thead><tr><th>Status</th><th>Funkrufname</th><th>Typ</th><th class="num">Besatzung</th><th /></tr></thead>
         <tbody>
           <tr v-for="vehicle in vehicles" :key="vehicle.id">
@@ -161,7 +163,7 @@ const departments = computed(() => building.value?.departments
           </tr>
         </tbody>
       </table>
-      <p v-else class="empty">Noch keine Fahrzeuge.</p>
+      <p v-else class="empty" data-guide="vehicle-list">Noch keine Fahrzeuge.</p>
     </div>
     <div v-else-if="tab === 'equipment'">
       <h3>Anhänger, Abrollbehälter und Rollcontainer</h3>
@@ -171,6 +173,7 @@ const departments = computed(() => building.value?.departments
     </div>
     <StaffSection v-else-if="tab === 'staff'" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
     <CourseSection v-else-if="tab === 'courses'" :school="building" :members="members" :loaded="loaded" @changed="reload" />
+    <StationStatistics v-else-if="tab === 'statistics'" :id="id" />
     <DesignSection v-else-if="tab === 'design'" class="pad" :building="building" :type="type" />
     <ExpansionSection v-else-if="tab === 'expansion' && type" class="pad" :building="building" :type="type" :editable="editable" />
   </BaseDialog>
