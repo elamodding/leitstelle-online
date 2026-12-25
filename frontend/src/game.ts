@@ -59,6 +59,7 @@ type Dialog =
   /** Fahrzeugkauf für eine Wache. */
   | { kind: 'shop'; id: number }
   | { kind: 'aao' }
+  | { kind: 'goals' }
   | { kind: 'account' }
   | { kind: 'inbox' }
   | { kind: 'help'; tab?: HelpTab }
@@ -138,6 +139,12 @@ export const useGame = defineStore('game', () => {
   const notice = ref('')
   /** Eben erreichter Rang, bis die Karte dazu wieder zu ist. */
   const promotion = ref<{ rankId: number; reward: number }>()
+  /** Gerade abgeschlossener Einsatz mit Vergütung, für die Anzeige an Karte und Guthaben. */
+  const reward = ref<{ id: number; credits: number; lat: number; lon: number }>()
+  /** Glückwunsch zu einem erreichten Ziel. */
+  const cheer = ref<{ title: string; text: string; credits?: number }>()
+  /** Einfache Ansicht für neue Spieler. */
+  const simple = computed(() => !viewedPlayer && !!me.value?.settings.simple)
   const comrades = shallowRef(new Map<number, Vehicle>())
   /** Gebäude der anderen Mitglieder für die Karte. */
   const memberBuildings = shallowRef(new Map<number, MemberBuilding>())
@@ -548,6 +555,7 @@ export const useGame = defineStore('game', () => {
         if (mission) {
           missions.value.delete(id)
           triggerRef(missions)
+          if (success && credits > 0) reward.value = { id, credits, lat: mission.lat, lon: mission.lon }
           if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success')
           // Fremde Einsätze ohne eigene Beteiligung verschwinden still.
           else if (mission.major || mission.ownerId === me.value?.id) {
@@ -555,8 +563,9 @@ export const useGame = defineStore('game', () => {
           }
           if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
             void setTutorial(false)
+            if (me.value.settings.simple) cheer.value = { title: 'Dein erster Einsatz ist geschafft!', text: 'So läuft jeder Einsatz: alarmieren, abarbeiten, Credits bekommen. Oben steht jetzt immer dein nächstes Ziel.', credits }
             // Wer gerade etwas anderes offen hat, wird nicht unterbrochen.
-            if (!dialog.value || (dialog.value.kind === 'mission' && dialog.value.id === id)) dialog.value = { kind: 'tour', finished: true }
+            else if (!dialog.value || (dialog.value.kind === 'mission' && dialog.value.id === id)) dialog.value = { kind: 'tour', finished: true }
             else notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Was noch alles geht, zeigen dir die Lektionen unter „Hilfe“, „Anleitung“.'
           }
         }
@@ -693,6 +702,8 @@ export const useGame = defineStore('game', () => {
     dialog.value = null
     notice.value = ''
     promotion.value = undefined
+    reward.value = undefined
+    cheer.value = undefined
     placing.value = null
     selectedVehicleId.value = undefined
   }
@@ -817,7 +828,7 @@ export const useGame = defineStore('game', () => {
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }

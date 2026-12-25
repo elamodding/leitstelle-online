@@ -113,6 +113,6 @@ form > .btn { justify-self: start; }
 .unread { border-left-color: var(--brand-red); }
 ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 li { padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius); }
-.team { background: #123a63; }
+.team { background: var(--surface-3); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

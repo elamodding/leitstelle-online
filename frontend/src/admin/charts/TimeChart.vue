@@ -116,7 +116,7 @@ const shown = computed(() => (active.value === undefined ? undefined : props.dat
 </template>
 
 <style scoped>
-figure { --series: #3987e5; margin: 0; }
+figure { --series: #b3aea4; margin: 0; }
 h2 { margin-right: auto; }
 .frame { position: relative; min-height: 190px; }
 .table-view { max-height: 190px; overflow: auto; }
@@ -126,7 +126,7 @@ text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-n
 .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .area { fill: var(--series); opacity: 0.1; }
 .bar { fill: var(--series); }
-.lifted { fill: #86b6ef; }
+.lifted { fill: #e4e0d8; }
 .cross { stroke: var(--text-muted); }
 .dot { fill: var(--series); stroke: var(--surface-2); stroke-width: 2; }
 .tip { position: absolute; top: 0; translate: -50%; padding: 5px 9px; background: var(--brand-black); border: 1px solid var(--border); border-radius: var(--radius); pointer-events: none; white-space: nowrap; }

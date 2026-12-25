@@ -60,10 +60,15 @@ class SettingsTest extends IntegrationTest {
         JsonNode layout = put(player, Map.of("layout", Map.of(
                 "left", List.of(Map.of("key", "missions", "size", 900, "collapsed", true), Map.of("key", "<b>")),
                 "bottom", List.of(Map.of("key", "chat", "size", -3), Map.of("key", "missions")),
+                "floating", List.of(Map.of("key", "stations", "x", 7, "y", -1, "width", 0, "height", 0.5), Map.of("key", "chat")),
+                "menu", "oben",
                 "hidden", List.of("radio", "chat"), "leftWidth", 99999))).body().at("/settings/layout");
 
         assertThat(layout.at("/left").toString()).isEqualTo("[{\"key\":\"missions\",\"size\":20.0,\"collapsed\":true}]");
         assertThat(layout.at("/bottom").toString()).isEqualTo("[{\"key\":\"chat\",\"size\":0.05,\"collapsed\":false}]");
+        assertThat(layout.at("/floating").toString()).isEqualTo("[{\"key\":\"stations\",\"x\":1.0,\"y\":0.0,"
+                + "\"width\":0.05,\"height\":0.5,\"collapsed\":false}]");
+        assertThat(layout.at("/menu").asText()).isEqualTo("left");
         assertThat(layout.at("/hidden").toString()).isEqualTo("[\"radio\"]");
         assertThat(layout.at("/leftWidth").asInt()).isEqualTo(3000);
         assertThat(layout.at("/rightWidth").asInt()).isEqualTo(360);

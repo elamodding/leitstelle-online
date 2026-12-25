@@ -5,8 +5,8 @@ import { useGuide } from '@/guide'
 import { api } from '@/lib/api'
 import { isUnfinished, remaining } from '@/lib/construction'
 import { formatDuration } from '@/lib/format'
-import { NEXT_LESSONS } from '@/lib/guide'
 import { START_OPTIONS, TUTORIAL_PART, TUTORIAL_PARTS, starterVehicles } from '@/lib/tutorial'
+import GoalProgress from './GoalProgress.vue'
 import GuidePicture from './GuidePicture.vue'
 import OrgIcon from './OrgIcon.vue'
 
@@ -17,9 +17,13 @@ const missions = computed(() => guide.missions)
 const step = computed(() => guide.step)
 const station = computed(() => own.value.find((b) => b.slots > 0))
 const site = computed(() => own.value.find(isUnfinished))
-/** Welche Lektion läuft oder als Nächstes kommt, sobald der erste Einsatz geschafft ist. */
-const lesson = computed(() => guide.lesson ?? guide.next)
-const place = computed(() => NEXT_LESSONS.findIndex((l) => l.key === lesson.value?.key))
+/** Nach dem ersten Einsatz steht hier immer das nächste Ziel, während einer Lektion nur ihr Titel. */
+const goal = computed(() => guide.next)
+const number = computed(() => guide.goals.findIndex((g) => g.key === goal.value?.key) + 1)
+function show() {
+  if (goal.value?.lesson) guide.start(goal.value.lesson)
+  else if (goal.value?.open) game.dialog = { kind: goal.value.open.kind }
+}
 const part = computed(() => TUTORIAL_PART[step.value])
 /** Die gewählte Organisation: erst nach der Stelle auf der Karte, dann nach der Wache. */
 const type = computed(() => {
@@ -78,22 +82,20 @@ function openMission() {
 </script>
 
 <template>
-  <section v-if="lesson" class="tutorial lesson" aria-label="Lektionen">
-    <GuidePicture class="thumb" :name="lesson.picture" />
-    <div class="text" role="status">
-      <strong>{{ guide.lesson ? lesson.title : `Nächste Lektion: ${lesson.title}` }}</strong>
-      <p>{{ guide.lesson ? 'Folge dem gelben Pfeil.' : lesson.summary }}</p>
-    </div>
-    <ol v-if="place >= 0" :aria-label="`Lektion ${place + 1} von ${NEXT_LESSONS.length}`">
-      <li v-for="l in NEXT_LESSONS" :key="l.key" class="dot" :class="{ done: guide.learned(l.key) }" :aria-current="l.key === lesson.key ? 'step' : undefined" :title="l.title" />
-    </ol>
+  <section v-if="guide.lesson" class="tutorial lesson" aria-label="Lektion">
+    <GuidePicture class="thumb" :name="guide.lesson.picture" />
+    <div class="text" role="status"><strong>{{ guide.lesson.title }}</strong><p>Folge dem gelben Pfeil.</p></div>
+    <div class="buttons"><button class="btn" @click="guide.finish">Lektion beenden</button></div>
+  </section>
+  <section v-else-if="goal" class="tutorial goal" aria-label="Dein nächstes Ziel">
+    <button class="number" title="Alle Ziele ansehen" :aria-label="`Ziel ${number} von ${guide.goals.length}, alle ansehen`" @click="game.dialog = { kind: 'goals' }"><b>{{ number }}</b>/{{ guide.goals.length }}</button>
+    <Transition name="swap" mode="out-in">
+      <div :key="goal.key" class="text" role="status"><strong>{{ goal.title }}</strong><p>{{ goal.text }}</p></div>
+    </Transition>
+    <GoalProgress :price="goal.price" />
     <div class="buttons">
-      <button v-if="guide.lesson" class="btn" @click="guide.finish">Lektion beenden</button>
-      <template v-else>
-        <button class="btn btn-primary glow" @click="guide.start(lesson.key)">Zeig es mir</button>
-        <button class="btn" @click="game.dialog = { kind: 'tour' }">Alle Lektionen</button>
-        <button class="btn btn-quiet" @click="guide.dismiss">Ausblenden</button>
-      </template>
+      <button class="btn btn-primary" @click="show">{{ goal.open?.label ?? 'Zeig es mir' }}</button>
+      <button class="btn" @click="game.dialog = { kind: 'goals' }">Alle Ziele</button>
     </div>
   </section>
   <section v-else class="tutorial" :class="option && `org-${option.org}`" aria-label="Einführung">
@@ -117,28 +119,36 @@ function openMission() {
 </template>
 
 <style scoped>
-.tutorial { --org: var(--brand-red); display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px 16px; padding: 10px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line); border-left: 5px solid var(--org); }
+.tutorial { --org: var(--brand-red); display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px 16px; padding: 10px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line); border-top: 3px solid var(--org); }
 .tutorial.org-fire { --org: var(--org-fire); }
 .tutorial.org-ems { --org: var(--org-ems); }
 .tutorial.org-police { --org: var(--org-police); }
 .tutorial.org-thw { --org: var(--org-thw); }
 .text { grid-column: 2; max-width: 90ch; }
-.text strong { color: #fff; font-size: 15px; }
+.text strong { color: #fff; font: 700 19px/1.2 var(--font-head); }
 ol { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 12px; }
 li { min-width: 74px; padding-top: 6px; border-top: 4px solid var(--border); }
 li.done { border-color: var(--org); }
 .lesson { --org: var(--guide); }
+.goal { --org: transparent; border-top: 0; }
+.number { padding: 2px 10px; background: none; border: 0; border-right: 1px solid var(--line); color: var(--text-muted); font: 700 20px/1 var(--font-head); }
+.number b { color: #fff; font-size: 30px; }
+.number:hover { color: #fff; }
+.swap-enter-active, .swap-leave-active { transition: opacity var(--calm), transform var(--calm) var(--ease); }
+.swap-enter-from { opacity: 0; transform: translateY(10px); }
+.swap-leave-to { opacity: 0; transform: translateY(-10px); }
 .thumb { width: 84px; }
-li.dot { min-width: 22px; }
 li[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
 .buttons { display: flex; gap: 6px; }
-@media (max-width: 1199px) { .tutorial { grid-template-columns: auto 1fr auto; } ol { grid-area: 2 / 1 / 3 / 4; } li { flex: 1; min-width: 0; } }
+@media (max-width: 1199px) { .tutorial:not(.goal) { grid-template-columns: auto 1fr auto; } ol { grid-area: 2 / 1 / 3 / 4; } li { flex: 1; min-width: 0; } }
 @media (max-width: 700px) {
   .tutorial { grid-template-columns: auto 1fr; padding: 10px 12px; }
   ol { grid-area: 1 / 1 / 2 / 3; }
   .thumb { display: none; }
-  .lesson ol { display: none; }
   .lesson .text { grid-column: 1 / 3; }
+  .goal { grid-template-columns: auto 1fr; }
+  .goal .text p { display: none; }
+  .goal .money { grid-column: 1 / 3; }
   li { font-size: 0; padding: 0; }
   .buttons { grid-column: 1 / 3; }
   .buttons .btn { min-height: 40px; }

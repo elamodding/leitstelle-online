@@ -63,12 +63,12 @@ const served = computed(() => {
 
 <style scoped>
 .persons { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; background: var(--surface-3); border-radius: 6px; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; background: var(--surface-3); border-radius: var(--radius); }
 .name { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
 .name small { display: block; }
 .kind, .name :deep(.tag) { margin-right: 5px; }
-.kind { padding: 0 5px; border-radius: 6px; background: var(--org); color: #fff; font-size: 11px; }
-.bar { flex: 0 1 90px; height: 8px; background: var(--track); border-radius: 6px; overflow: hidden; }
+.kind { padding: 0 5px; border-radius: var(--radius); background: var(--org); color: #fff; font-size: 11px; }
+.bar { flex: 0 1 90px; height: 8px; background: var(--track); border-radius: var(--radius); overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
 .wanted { color: #ffb3b3; font-weight: 600; }
 .gone { opacity: 0.7; }

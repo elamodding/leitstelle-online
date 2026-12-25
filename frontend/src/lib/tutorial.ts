@@ -27,7 +27,6 @@ export interface StartOption {
   station: string
   title: string
   text: string
-  points: string[]
   /** Hinweis, sobald das Fahrzeug an der Einsatzstelle ist. */
   scene: string
 }
@@ -37,25 +36,21 @@ export const START_OPTIONS: StartOption[] = [
   {
     org: 'fire', station: 'feuerwache', title: 'Feuerwehr',
     text: 'Brände löschen, Türen öffnen, Keller auspumpen. Hier gibt es die meisten Fahrzeuge.',
-    points: ['Freiwillige oder Berufsfeuerwehr', 'Erstes Löschfahrzeug frei wählbar', 'Wasser, Pumpen und Atemschutz zählen mit'],
     scene: 'Dein Fahrzeug ist da. Im Einsatzfenster siehst du, ob Personal, Wasser oder Ausrüstung fehlen und wie weit die Arbeit ist.',
   },
   {
     org: 'police', station: 'polizeirevier', title: 'Polizei',
     text: 'Streife fahren, Streit schlichten, Täter festnehmen. Kleine Teams, viele kurze Einsätze.',
-    points: ['Start mit einem Funkstreifenwagen', 'Zwei Kräfte genügen für eine Streife', 'Festgenommene kommen in deine Zellen'],
     scene: 'Deine Streife ist da und klärt die Lage. Bei Festnahmen fragt sie danach über Funk nach einer Zelle.',
   },
   {
     org: 'thw', station: 'thw-ortsverband', title: 'THW',
     text: 'Abstützen, räumen, pumpen und Strom liefern. Viel Technik für besondere Lagen.',
-    points: ['Du wählst einen Fachbereich zum Start', 'Dazu ein passendes Fahrzeug', 'Ehrenamtlich oder hauptamtlich besetzt'],
     scene: 'Dein Trupp ist da und arbeitet. Im Einsatzfenster siehst du, wie weit ihr seid und ob etwas fehlt.',
   },
   {
     org: 'ems', station: 'rettungswache', title: 'Rettungsdienst',
     text: 'Patienten versorgen und ins passende Krankenhaus bringen. Hier zählt jede Minute.',
-    points: ['Start mit einem Rettungswagen', 'Vom Schwächeanfall bis zum schweren Unfall', 'Du wählst das Zielkrankenhaus'],
     scene: 'Dein Team versorgt den Patienten. Muss er ins Krankenhaus, meldet es sich gleich mit Status 5.',
   },
 ]

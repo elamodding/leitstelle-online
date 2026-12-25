@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useGame } from '@/game'
 import { formatNumber } from '@/lib/format'
+import ConfettiBurst from './ConfettiBurst.vue'
 
 /** Glückwunsch nach einer Beförderung. Verdeckt nichts Wichtiges und geht von allein wieder. */
 const SHOWN_MS = 12_000
@@ -24,6 +25,7 @@ function open() {
 <template>
   <Transition name="card">
     <aside v-if="rank" class="card" role="status" :style="{ '--rank': rank.color }">
+      <ConfettiBurst />
       <span class="icon" aria-hidden="true">{{ rank.icon }}</span>
       <div>
         <p class="muted">Du bist aufgestiegen!</p>
@@ -39,8 +41,9 @@ function open() {
 </template>
 
 <style scoped>
-.card { position: fixed; z-index: 1200; top: 62px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 16px; border: 2px solid var(--rank); border-radius: 8px; background: linear-gradient(120deg, color-mix(in srgb, var(--rank) 25%, transparent), transparent 65%), var(--surface-2); box-shadow: 0 0 26px color-mix(in srgb, var(--rank) 55%, transparent), 0 8px 24px rgb(0 0 0 / 55%); }
-.card strong { font-size: 20px; color: #fff; }
+.card { position: fixed; z-index: 1200; top: 62px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 16px; border: 2px solid var(--rank); border-radius: var(--radius); box-shadow: var(--shadow); isolation: isolate; }
+.card::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--surface-2); }
+.card strong { color: #fff; font: 700 24px/1.2 var(--font-head); }
 .icon { font-size: 40px; line-height: 1; }
 .buttons { display: grid; gap: 6px; }
 .card-enter-active, .card-leave-active { transition: opacity var(--calm), transform var(--calm) var(--ease); }

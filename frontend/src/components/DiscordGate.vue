@@ -85,7 +85,7 @@ async function renew() {
 h1 { font-size: 24px; text-align: center; }
 .lead { max-width: 66ch; text-align: center; font-size: 15px; }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: min(1080px, 100%); margin: 8px 0 0; padding: 0; list-style: none; }
-ol > li { display: grid; align-content: start; justify-items: start; gap: 10px; padding: 14px; background: var(--surface-1); border: 2px solid var(--line); border-radius: 8px; }
+ol > li { display: grid; align-content: start; justify-items: start; gap: 10px; padding: 14px; background: var(--surface-1); border: 2px solid var(--line); border-radius: var(--radius); }
 li.now { border-color: var(--guide); }
 li.done { opacity: 0.75; }
 h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; }

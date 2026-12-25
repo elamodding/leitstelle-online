@@ -6,7 +6,7 @@
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .page-head h1 { margin-right: auto; }
 .page-head .input { width: auto; min-width: 200px; }
-.box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; }
+.box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .boxes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
 .scroll { overflow-x: auto; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -17,7 +17,7 @@
 .check { display: inline-flex; align-items: center; gap: 6px; }
 textarea.input { resize: vertical; min-height: 64px; font: inherit; color: inherit; }
 .form { display: grid; gap: 12px; padding: 14px; }
-.tag { display: inline-block; padding: 0 7px; border-radius: 9px; background: var(--surface-3); border: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
+.tag { display: inline-block; padding: 0 7px; border-radius: var(--radius); background: var(--surface-3); border: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
 .tag-bad { background: #4a1417; border-color: #8c2329; color: #fff; }
 .tag-good { background: #17351e; border-color: #2b8a3e; color: #fff; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }

@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.29.0
+
+### Für Betreiber
+
+- Das Update braucht keine Datenbankmigration und keine neuen Einstellungen
+- Neue Konten beginnen in der einfachen Ansicht. Bestehende Konten behalten ihre gewohnte Ansicht und ihre Fenster, sehen aber die neuen Farben
+- Der Admin-Bereich hat dieselben neuen Farben und Schriften, an den Funktionen ändert sich nichts
+
 ## 0.28.0
 
 ### Für Betreiber

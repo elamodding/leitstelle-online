@@ -227,7 +227,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 </template>
 
 <style scoped>
-.picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(#26313a 0 78%, var(--track) 78%); }
+.picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(var(--surface-3) 0 78%, var(--track) 78%); }
 .picture > * { width: 340px; }
 h3 { padding: 14px 10px 8px; font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }

@@ -83,7 +83,7 @@ label { display: grid; gap: 5px; font-weight: 600; }
 .input { font-weight: 400; font-size: 15px; padding: 9px 10px; }
 .code { font-size: 22px; letter-spacing: 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .btn { padding: 10px; font-size: 15px; }
-img { justify-self: center; width: 230px; border-radius: 6px; image-rendering: pixelated; }
+img { justify-self: center; width: 230px; border-radius: var(--radius); image-rendering: pixelated; }
 .secret { text-align: center; font-family: monospace; font-size: 14px; user-select: all; }
 .error { background: #3a1214; border: 1px solid var(--brand-red); border-radius: var(--radius); padding: 8px 10px; color: #fff; }
 </style>

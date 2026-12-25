@@ -67,8 +67,8 @@ async function toggle(entry: GalleryEntry) {
 .gallery { display: grid; justify-items: start; gap: 14px; padding: 14px; }
 .search { display: flex; gap: 6px; width: min(420px, 100%); }
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; width: 100%; margin: 0; padding: 0; list-style: none; }
-li { display: grid; gap: 6px; align-content: start; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
-.pictures { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; min-height: 110px; padding: 10px; background: #26313a; border-radius: var(--radius); }
+li { display: grid; gap: 6px; align-content: start; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.pictures { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; min-height: 110px; padding: 10px; background: var(--surface-3); border-radius: var(--radius); }
 .pictures > * { justify-self: center; width: 100%; }
 .text { overflow-wrap: anywhere; }
 .row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }

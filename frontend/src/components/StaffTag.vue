@@ -14,5 +14,5 @@ const rank = computed(() => staffRank(game.world.staffRanks, props.role))
 </template>
 
 <style scoped>
-.staff { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 17px; white-space: nowrap; }
+.staff { display: inline-block; padding: 0 6px; border-radius: var(--radius); font-size: 11px; font-weight: 600; line-height: 17px; white-space: nowrap; }
 </style>

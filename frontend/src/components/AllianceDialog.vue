@@ -68,7 +68,7 @@ const title = computed(() => (game.alliance ? `${game.alliance.name} [${game.all
 .tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .tabs button { padding: 8px 10px; background: none; border: 0; border-bottom: 3px solid transparent; }
 .tabs button[aria-current='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
-.count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px; background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
+.count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
 
 /* Gemeinsame Bausteine der Verbundseiten. */
 :deep(.pane) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }

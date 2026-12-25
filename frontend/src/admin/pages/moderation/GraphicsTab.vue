@@ -140,6 +140,6 @@ async function act(action: () => Promise<unknown>, text: string) {
 .search { display: flex; gap: 6px; max-width: 420px; }
 .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .images li { display: grid; gap: 6px; align-content: start; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
-.images img { width: 100%; height: 100px; object-fit: contain; background: #26313a; }
+.images img { width: 100%; height: 100px; object-fit: contain; background: var(--surface-3); }
 .images strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

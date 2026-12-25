@@ -56,6 +56,8 @@ const tabs = computed(() => [
   })),
   { key: BUSY_TAB, label: 'Weiteralarmieren', vehicles: busy.value },
 ])
+/** Leere Arten sagen Neuen nichts. */
+const shownTabs = computed(() => (game.simple ? tabs.value.filter((t) => t.key === 'all' || t.key === tab.value || t.vehicles.length) : tabs.value))
 const rows = computed(() => {
   const needle = text.value.trim().toLowerCase()
   const list = tabs.value.find((t) => t.key === tab.value)?.vehicles ?? []
@@ -89,9 +91,9 @@ async function toggleFilter() {
 </script>
 
 <template>
-  <div class="tabs" role="group" aria-label="Fahrzeuge nach Art">
+  <div v-if="!game.simple || shownTabs.length > 2" class="tabs" role="group" aria-label="Fahrzeuge nach Art">
     <button
-      v-for="item in tabs" :key="item.key" type="button" class="btn btn-small" :class="{ on: tab === item.key }"
+      v-for="item in shownTabs" :key="item.key" type="button" class="btn btn-small" :class="{ on: tab === item.key }"
       :aria-pressed="tab === item.key" @click="tab = item.key"
     >
       {{ item.label }} <span :class="{ zero: !item.vehicles.length }">{{ item.vehicles.length }}</span>
@@ -107,7 +109,7 @@ async function toggleFilter() {
       <thead>
         <tr>
           <th scope="col">
-            <button class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter"><UiIcon name="search" /></button>
+            <button v-if="!game.simple || candidates.length > 8" class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter"><UiIcon name="search" /></button>
           </th>
           <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
           <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Fahrzeug</SortHeader>
@@ -133,7 +135,7 @@ async function toggleFilter() {
           <td><FmsBadge :status="vehicle.status" /></td>
           <td>
             {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
-            <span v-if="needed(vehicle)" class="tag">benötigt</span>
+            <span v-if="needed(vehicle)" class="tag">{{ game.simple ? 'passt' : 'benötigt' }}</span>
             <small v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</small>
             <small v-if="trained(vehicle)" class="muted">{{ trained(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
@@ -164,12 +166,12 @@ async function toggleFilter() {
 .scroll { overflow-x: auto; }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: var(--surface-2); }
-.needed td:first-child { box-shadow: inset 3px 0 0 var(--mission-enroute); }
 .chosen, tbody .chosen:hover { background: #1f3d27; }
 .off { cursor: not-allowed; opacity: 0.6; }
-.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 6px; color: var(--mission-enroute); font-size: 11px; }
+.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; }
 /* Die Wache steckt meist schon im Funkrufnamen. */
+tbody input { width: 20px; height: 20px; }
 @media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(5) { display: none; } }
 </style>

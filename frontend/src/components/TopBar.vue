@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
@@ -16,6 +16,16 @@ const theme = computed(() => {
   return active && `theme-${active.event.theme.toLowerCase().replace('_', '-')}`
 })
 const unread = computed(() => game.world.events.filter((e) => canClaim(e)).length + game.inboxUnread + game.world.unreadTickets + (game.newsUnread ? 1 : 0))
+
+/** Kurz nach einem Einsatz steigt der Betrag am Guthaben auf. */
+const gain = ref<{ id: number; credits: number }>()
+let gainTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => game.reward, (reward) => {
+  clearTimeout(gainTimer)
+  gain.value = reward
+  if (reward) gainTimer = setTimeout(() => (gain.value = undefined), 1800)
+})
+onBeforeUnmount(() => clearTimeout(gainTimer))
 
 const shown = ref(game.me?.credits ?? 0)
 let frame = 0
@@ -40,8 +50,9 @@ watch(() => game.me?.credits ?? 0, (target) => {
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <div class="right">
       <RankChip />
-      <button class="credits" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
+      <button class="credits" :class="{ up: gain }" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
+        <span v-if="gain" :key="gain.id" class="gain" aria-hidden="true">+{{ formatNumber(gain.credits) }}</span>
       </button>
       <button class="btn menu-toggle" :data-guide="open ? undefined : 'menu-toggle'" :aria-expanded="open" aria-controls="menu" @keydown.esc="open = false" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
         Menü<span v-if="unread" class="badge">{{ unread }}</span>
@@ -51,16 +62,19 @@ watch(() => game.me?.credits ?? 0, (target) => {
 </template>
 
 <style scoped>
-.topbar { display: flex; align-items: center; gap: 18px; padding: 8px 14px 0 18px; }
-.topbar[class*='theme-'] { padding-bottom: 8px; }
-.wordmark { font: italic 800 21px var(--font-head); color: #fff; white-space: nowrap; }
-.wordmark b { color: #ff6b6f; font-weight: inherit; }
+.topbar { display: flex; align-items: center; gap: 18px; padding: 7px 14px 7px 18px; background: #0b0b0b; border-bottom: 2px solid var(--brand-red); }
+.wordmark { font: italic 800 21px var(--font-logo); color: #fff; white-space: nowrap; }
+.wordmark b { color: var(--accent); font-weight: inherit; }
 .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.credits { padding: 6px 12px; background: var(--surface-1); border: 1px solid var(--line); border-radius: 20px; transition: background-color var(--quick); }
+.credits { position: relative; padding: 5px 12px; background: none; border: 0; border-left: 1px solid var(--line); transition: background-color var(--quick); }
 .credits:disabled { opacity: 1; cursor: default; }
 .credits:hover:not(:disabled) { background: var(--surface-3); }
-.credits strong { font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
-.badge { margin-left: 6px; padding: 0 5px; border-radius: 8px; background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
+.credits.up strong { animation: earn 0.9s var(--ease); }
+.gain { position: absolute; z-index: 1300; right: 12px; top: 100%; color: #69db7c; font: 700 24px/1 var(--font-head); text-shadow: 0 1px 4px #000; pointer-events: none; animation: gain 1.8s var(--ease) both; }
+@keyframes earn { 25% { color: #69db7c; } }
+@keyframes gain { 0% { opacity: 0; transform: translateY(34px); } 20% { opacity: 1; } 70% { opacity: 1; transform: translateY(8px); } 100% { opacity: 0; transform: translateY(-14px); } }
+.credits strong { display: inline-block; font-size: 19px; font-family: var(--font-head); color: #fff; font-variant-numeric: tabular-nums; }
+.badge { margin-left: 6px; padding: 0 5px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
 /* Saisonale Muster, eigene Zeichnungen aus Verläufen. Sie bleiben dunkel, damit die Schrift lesbar ist. */
 .theme-winter { background: radial-gradient(circle at 20% 30%, #ffffff40 1.5px, transparent 2px) 0 0 / 46px 23px, radial-gradient(circle at 70% 75%, #ffffff28 1px, transparent 1.5px) 0 0 / 31px 23px, #0a1a2b; }
 .theme-new-year { background: radial-gradient(circle at 30% 40%, #ffd43b55 1.5px, transparent 2px) 0 0 / 53px 23px, radial-gradient(circle at 75% 60%, #e64980aa 1px, transparent 1.5px) 0 0 / 37px 23px, #14102a; }

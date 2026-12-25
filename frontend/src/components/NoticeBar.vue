@@ -27,7 +27,7 @@ const remaining = computed(() => {
 </template>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; padding: 5px 12px; background: #123a63; border-bottom: 1px solid #1c7ed6; color: #fff; }
+.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; padding: 5px 12px; background: var(--surface-3); border-bottom: 1px solid var(--line); color: #fff; }
 .warning { background: #5c3a00; border-color: #f59f00; }
 .text { min-width: 0; overflow-wrap: anywhere; }
 .countdown { font-variant-numeric: tabular-nums; }

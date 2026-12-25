@@ -3,11 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { viewedPlayer } from './lib/api'
 import { isRinging } from './lib/call'
-import { basicHints, CLOSE_HINT, hintKey, LESSONS, NEXT_LESSONS, type Hint, type LessonKey } from './lib/guide'
+import { isUnfinished } from './lib/construction'
+import { goalList, nextGoal, skipKey, type GoalKey, type GoalState } from './lib/goals'
+import { basicHints, CLOSE_HINT, hintKey, LESSONS, type Hint, type LessonKey } from './lib/guide'
 import { tutorialStep } from './lib/tutorial'
 
 /** Fenster, in denen man in Ruhe liest. Dort schweigen die Hinweise. */
-const QUIET = ['tour', 'intro', 'help', 'inbox', 'settings', 'layout', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'statistics', 'alliance']
+const QUIET = ['tour', 'goals', 'intro', 'help', 'inbox', 'settings', 'layout', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'statistics', 'alliance']
 
 /** Steuert, welcher Hinweis gerade gezeigt wird: Einführung bis zum ersten Einsatz oder eine Lektion. */
 export const useGuide = defineStore('guide', () => {
@@ -25,8 +27,33 @@ export const useGuide = defineStore('guide', () => {
   /** Sofort gemerkt, damit eine Lektion nicht von vorn beginnt, bis der Server sie gespeichert hat. */
   const finished = ref(new Set<LessonKey>())
   const learned = (key: LessonKey) => finished.value.has(key) || !!settings.value?.lessons.includes(key)
-  /** Nächste Lektion, die nach dem ersten Einsatz noch offen ist. */
-  const next = computed(() => (ready.value && !running.value && settings.value?.learning ? NEXT_LESSONS.find((l) => !learned(l.key)) : undefined))
+
+  const prices = computed<GoalState['prices']>(() => {
+    const type = station.value && game.buildingType.get(station.value.typeId)
+    if (!station.value || !type) return {}
+    const cheapest = (list: number[]) => (list.length ? Math.min(...list) : undefined)
+    return {
+      slot: type.capacity.levels && game.levelPrice(type.capacity.levels, station.value.level + 1),
+      vehicle: cheapest(game.vehicleTypes.filter((v) => v.active && v.allowedBuildings.includes(type.key) && !type.extensions.some((e) => e.unlocks.includes(v.key))).map(game.vehiclePrice)),
+      station: cheapest(game.buildingTypes.filter((t) => t.active && t.baseSlots > 0 && !t.capacity.minBuildings && t.capacity.owner !== 'ALLIANCE').map((t) => game.buildingPrice(t, false))),
+    }
+  })
+  /** Ziele nach dem ersten Einsatz, der Stand ergibt sich aus dem Spiel. */
+  const goals = computed(() => goalList({
+    slots: own.value.reduce((sum, b) => sum + b.slots + (isUnfinished(b) ? 0 : b.constructions.length), 0),
+    vehicles: game.vehicles.size,
+    stations: own.value.length,
+    recruiting: own.value.some((b) => !!b.campaign),
+    presets: game.aao.length,
+    calls: game.has('emergencyCalls') ? settings.value?.calls !== 'NONE' : undefined,
+    alliance: !!game.alliance,
+    simple: !!settings.value?.simple,
+    lessons: [...(settings.value?.lessons ?? []), ...finished.value],
+    prices: prices.value,
+  }))
+  const aiming = computed(() => ready.value && !running.value && !!settings.value?.learning)
+  /** Nächstes Ziel für die Leiste. */
+  const next = computed(() => (aiming.value ? nextGoal(goals.value) : undefined))
 
   const lessonKey = ref<LessonKey>()
   const index = ref(0)
@@ -38,6 +65,16 @@ export const useGuide = defineStore('guide', () => {
   // Bis der erste Einsatz kommt, ist Zeit für einen Blick auf den Bildschirm.
   watch(() => running.value && !lessonKey.value && !learned('screen') && (step.value === 'wait' || step.value === 'alarm'), (idle) => {
     if (idle) start('screen')
+  })
+  // Ein eben erreichtes Ziel wird gefeiert. Was beim Laden schon erreicht war, zählt nicht.
+  watch(() => (aiming.value ? goals.value.filter((g) => g.reached).map((g) => g.key).join() : undefined), (now, before) => {
+    if (now === undefined || before === undefined) return
+    const old = before.split(',')
+    const fresh = goals.value.find((g) => g.reached && !g.skipped && !old.includes(g.key))
+    if (!fresh) return
+    const following = nextGoal(goals.value)
+    game.cheer = { title: 'Ziel erreicht', text: following ? `${fresh.title}: geschafft. Als Nächstes: ${following.title}.` : 'Das war das letzte Ziel. Ab jetzt bestimmst du, wie es weitergeht.' }
+    if (!following) void game.changeSettings({ learning: false })
   })
   watch(ready, (now) => {
     if (now) return
@@ -68,9 +105,13 @@ export const useGuide = defineStore('guide', () => {
     if (key) finished.value.add(key)
     lessonKey.value = undefined
     if (!fresh || !settings.value) return
-    const lessons = [...new Set([...settings.value.lessons, ...finished.value])]
-    const open = NEXT_LESSONS.some((l) => !lessons.includes(l.key))
-    if (!open && settings.value.learning) game.toast('Geschafft, du kennst jetzt alles Wichtige!', 'success')
+    await game.changeSettings({ lessons: [...new Set([...settings.value.lessons, ...finished.value])] })
+  }
+  /** Ein Ziel, das man nicht möchte. Es bleibt in der Liste und lässt sich dort trotzdem erreichen. */
+  async function skip(key: GoalKey) {
+    if (!settings.value) return
+    const lessons = [...new Set([...settings.value.lessons, skipKey(key)])]
+    const open = goals.value.some((g) => !g.reached && !g.skipped && g.key !== key)
     await game.changeSettings({ lessons, learning: settings.value.learning && open })
   }
 
@@ -100,5 +141,5 @@ export const useGuide = defineStore('guide', () => {
     await game.changeSettings({ tutorial: false, learning: false })
   }
 
-  return { station, own, vehicles, missions, step, running, next, lesson, index, last, hints, folded, learned, start, finish, advance, fold, restart, dismiss }
+  return { station, own, vehicles, missions, step, running, next, goals, skip, lesson, index, last, hints, folded, learned, start, finish, advance, fold, restart, dismiss }
 })

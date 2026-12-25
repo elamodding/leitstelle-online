@@ -12,7 +12,7 @@ defineProps<{ person: Pick<Person, 'severity'> & { assessed?: boolean } }>()
 </template>
 
 <style scoped>
-.tag { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--hover); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; }
+.tag { display: inline-block; padding: 0 7px; border-radius: var(--radius); background: var(--hover); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; }
 .s1 { background: #c92a2a; }
 .s2 { background: #f2c80f; color: #1b1b1b; }
 .s3 { background: #2b8a3e; }

@@ -145,7 +145,7 @@ function move(index: number, by: number) {
 
 <style scoped>
 .text { padding: 10px; }
-.chip { padding: 2px 8px; border-radius: 6px; font-weight: 600; }
+.chip { padding: 2px 8px; border-radius: var(--radius); font-weight: 600; }
 .form { display: grid; gap: 10px; padding: 12px 10px; border-top: 1px solid var(--line); }
 h3 { font-size: 15px; }
 .line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }

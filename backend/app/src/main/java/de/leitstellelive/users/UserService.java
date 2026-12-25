@@ -50,12 +50,13 @@ public class UserService {
      * @param lessons          Schlüssel der erledigten Lektionen
      * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
      * @param autoTransport    Leichtverletzte bringt die Besatzung ohne Sprechwunsch ins nächste passende Krankenhaus
+     * @param simple           einfache Ansicht, die nur das Nötigste für die ersten Einsätze zeigt
      * @param layout           eigene Anordnung der Fenster, {@code null} für die Vorgabe. Fehlt sie beim Speichern, bleibt die bisherige
      */
     public record Settings(Integer maxDistanceKm, Boolean allianceRadio,
                            String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
                            Boolean setup, Boolean foreignDesigns, Boolean learning, List<String> lessons,
-                           Boolean autoTransport, WindowLayout layout) {
+                           Boolean autoTransport, Boolean simple, WindowLayout layout) {
         private static final int MAX_DISTANCE = 250;
         private static final int MAX_LESSONS = 30;
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, MAX_DISTANCE);
@@ -71,6 +72,7 @@ public class UserService {
             setup = setup != null && setup;
             foreignDesigns = foreignDesigns == null || foreignDesigns;
             autoTransport = autoTransport != null && autoTransport;
+            simple = simple != null && simple;
             tutorial = tutorial != null && tutorial;
             learning = learning != null && learning;
             lessons = lessons == null ? List.of() : lessons.stream().filter(l -> l != null && l.matches("[a-z]{2,20}")).distinct()
@@ -115,7 +117,8 @@ public class UserService {
         long id;
         try {
             id = db.sql("INSERT INTO users (name, email, password_hash, role, settings_json) "
-                            + "VALUES (:name, :email, :hash, :role, '{\"tutorial\": true, \"setup\": true, \"learning\": true}') RETURNING id")
+                            + "VALUES (:name, :email, :hash, :role, '{\"tutorial\": true, \"setup\": true, \"learning\": true, "
+                            + "\"simple\": true}') RETURNING id")
                     .param("name", name.trim()).param("email", email.trim())
                     .param("hash", passwords.encode(password)).param("role", role.name())
                     .query(Long.class).single();

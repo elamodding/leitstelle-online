@@ -93,7 +93,7 @@ ul { display: grid; gap: 5px; max-height: 260px; margin: 0; padding: 0; overflow
 li { display: grid; grid-template-columns: minmax(0, 230px) 1fr 42px; align-items: center; gap: 10px; }
 li b { text-align: right; font-variant-numeric: tabular-nums; }
 .track { height: 9px; border-radius: var(--radius); background: var(--surface-3); overflow: hidden; }
-.track span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #3987e5; }
+.track span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #b3aea4; }
 .kinds { display: flex; flex-wrap: wrap; gap: 5px; max-height: 220px; overflow: auto; }
 .kinds span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: var(--surface-2); border-radius: var(--radius); font-size: 13px; }
 @media (max-width: 520px) { li { grid-template-columns: minmax(0, 1fr) 70px 34px; } }
