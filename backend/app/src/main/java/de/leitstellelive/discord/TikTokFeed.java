@@ -49,17 +49,19 @@ class TikTokFeed {
     }
 
     static final String ACCOUNT = "[A-Za-z0-9_.]{2,24}";
+    /** Passt immer in einen {@code long}. */
+    private static final String NUMBER = "[1-8]\\d{16,18}";
     private static final String BLOCKED = "TikTok hat keine Videoliste geliefert. Prüfe den Namen, private Accounts gehen nicht. "
             + "Der Bot versucht es weiter.";
-    private static final Pattern ID = Pattern.compile("\\d{17,19}");
+    private static final Pattern ID = Pattern.compile(NUMBER);
     private static final Pattern SCRIPT = Pattern.compile("<script[^>]*type=\"application/json\"[^>]*>(.*?)</script>", Pattern.DOTALL);
-    private static final Pattern LINK = Pattern.compile("https://(?:www\\.|m\\.)?tiktok\\.com/@(" + ACCOUNT + ")/(?:video|photo)/(\\d{17,19})(?:[/?#].*)?");
+    private static final Pattern LINK = Pattern.compile("https://(?:www\\.|m\\.)?tiktok\\.com/@(" + ACCOUNT + ")/(?:video|photo)/(" + NUMBER + ")(?:[/?#].*)?");
     private static final Pattern SHORT = Pattern.compile("https://(?:(?:vm|vt)\\.tiktok\\.com/|www\\.tiktok\\.com/t/)[A-Za-z0-9]{5,20}/?(?:\\?.*)?");
     /** Von anderen Adressen lädt der Bot keine Bilder. */
     private static final Pattern IMAGES = Pattern.compile("https://[a-z0-9.-]+\\.(?:tiktokcdn(?:-[a-z]+)?|ibyteimg|muscdn)\\.com/.*");
     private static final int MAX_IMAGE = 8_000_000;
-    /** Gilt für die ganze Antwort, nicht nur für ihren Anfang. */
-    private static final Duration TIMEOUT = Duration.ofSeconds(20);
+    /** Für die ganze Antwort. Link, Beschreibung und Bild müssen zusammen fertig sein, bevor der Webserver nach 30 Sekunden abbricht. */
+    private static final Duration TIMEOUT = Duration.ofSeconds(7);
 
     private final ObjectMapper mapper;
     private final String url;
@@ -92,7 +94,7 @@ class TikTokFeed {
                 // Ein anderes Skript der Seite.
             }
         }
-        Matcher links = Pattern.compile("/@" + Pattern.quote(account) + "/video/(\\d{17,19})", Pattern.CASE_INSENSITIVE).matcher(page);
+        Matcher links = Pattern.compile("/@" + Pattern.quote(account) + "/video/(" + NUMBER + ")", Pattern.CASE_INSENSITIVE).matcher(page);
         while (links.find()) {
             found.putIfAbsent(links.group(1), new Video(links.group(1), account, "", ""));
         }
@@ -175,7 +177,7 @@ class TikTokFeed {
         CompletableFuture<HttpResponse<byte[]>> answer = null;
         try {
             answer = http.sendAsync(HttpRequest.newBuilder(URI.create(address)).timeout(TIMEOUT).header("Accept-Language", "de")
-                    .header("User-Agent", "Mozilla/5.0 (compatible; Leitstelle-Live)").build(), HttpResponse.BodyHandlers.ofByteArray());
+                    .header("User-Agent", "Mozilla/5.0 (compatible; Leitstelle-Live)").build(), TikTokFeed::limited);
             return answer.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -185,5 +187,10 @@ class TikTokFeed {
             answer.cancel(true);
         }
         throw ApiException.conflict("TikTok ist vom Server aus gerade nicht erreichbar.");
+    }
+
+    private static HttpResponse.BodySubscriber<byte[]> limited(HttpResponse.ResponseInfo info) {
+        return info.headers().firstValueAsLong("Content-Length").orElse(0) > MAX_IMAGE ? HttpResponse.BodySubscribers.replacing(new byte[0])
+                : HttpResponse.BodySubscribers.ofByteArray();
     }
 }

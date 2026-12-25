@@ -8,7 +8,7 @@ Stand 2026-12-25.
 ### Für Spieler
 
 - Neue TikToks des offiziellen Accounts erscheinen auf Discord in einem eigenen Kanal, sobald sie online sind. Wer eine Benachrichtigung
-  möchte, holt sich im Kanal „rollen“ die Rolle „TikTok“
+  möchte, holt sich im Kanal „rollen“ die Rolle „Neue TikToks“
 
 ## 0.29.0
 

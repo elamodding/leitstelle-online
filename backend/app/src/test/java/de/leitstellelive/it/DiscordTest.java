@@ -1127,12 +1127,12 @@ class DiscordTest extends AdminFixtures {
             assertThat(posts("tiktok")).hasSize(2);
             List<Call> sent = discord.calls.stream().filter(c -> c.path().equals("/channels/" + id("tiktok") + "/messages")
                     && c.method().equals("POST")).toList();
-            String mention = "<@&" + roleId("TikTok") + ">";
+            String mention = "<@&" + roleId("Neue TikToks") + ">";
             assertThat(sent.get(0).body()).contains("Neues TikTok von @leitstelle.live", "um {account} @everyone", "attachment://tiktok.jpg",
                     "https://www.tiktok.com/@leitstelle.live/video/" + one).doesNotContain(mention, "Schon lange");
             assertThat(sent.get(1).body()).contains("Zweites Video", mention, "/video/" + two);
             JsonNode state = owner.get(PATH + "/tiktok").body();
-            assertThat(state.has("error")).isFalse();
+            assertThat(state.has("error") || state.has("hint")).isFalse();
             assertThat(state.get("videos")).hasSize(3);
             assertThat(state.get("videos").get(0).get("posted").asBoolean()).isTrue();
 
@@ -1163,6 +1163,7 @@ class DiscordTest extends AdminFixtures {
 
             String id = clip(Duration.ofDays(30), 4);
             assertThat(owner.post(PATH + "/tiktok/posts", Map.of("link", "https://example.org/@x/video/" + id)).status()).isEqualTo(400);
+            assertThat(owner.post(PATH + "/tiktok/posts", Map.of("link", "https://www.tiktok.com/@x/video/9999999999999999999")).status()).isEqualTo(400);
             ok(owner.post(PATH + "/tiktok/posts", Map.of("link", "https://www.tiktok.com/@leitstelle.live/video/" + id + "?lang=de")));
             assertThat(posts("allgemein")).singleElement().satisfies(m -> assertThat(m.get("content").asText()).isEqualTo("@everyone"));
             assertThat(discord.calls).filteredOn(c -> c.path().equals("/channels/" + id("allgemein") + "/messages")).last()

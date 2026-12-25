@@ -58,7 +58,6 @@ async function send() {
           <option value="everyone">@everyone, alle</option>
         </select>
       </label>
-      <p v-if="['here', 'everyone'].includes(form.tiktok.ping) && status && !status.everyone && ready" class="error">Dem Bot fehlt in Discord das Recht „Alle erwähnen“. Bis dahin benachrichtigt er niemanden.</p>
       <label class="field">Text <textarea v-model="form.tiktok.text" class="input" rows="6" maxlength="1500" required /></label>
       <p class="muted">{titel} ist die Beschreibung des Videos, {account} der Name. Vorschaubild und Knopf zum Video kommen von selbst dazu.</p>
       <label class="field">Nachsehen alle … Minuten <input v-model.number="form.tiktok.minutes" class="input" type="number" min="5" max="1440" required /></label>
@@ -71,7 +70,8 @@ async function send() {
       <p v-else-if="!ready" class="muted">Der Bot ist nicht verbunden.</p>
       <template v-else-if="status">
         <p v-if="status.error" class="error" role="alert">{{ status.error }}</p>
-        <p class="muted">{{ status.checkedAt ? `Zuletzt gelesen: ${formatStamp(status.checkedAt)}` : 'Noch nicht nachgesehen.' }}</p>
+        <p v-if="status.hint" class="error">{{ status.hint }}</p>
+        <p class="muted">{{ status.checkedAt ? `Zuletzt nachgesehen: ${formatStamp(status.checkedAt)}` : 'Noch nicht nachgesehen.' }}</p>
         <ul v-if="status.videos.length" class="videos">
           <li v-for="v in status.videos" :key="v.id">
             <a :href="v.link" target="_blank" rel="noopener noreferrer">{{ v.title || 'Ohne Beschreibung' }}</a>
@@ -79,7 +79,7 @@ async function send() {
           </li>
         </ul>
       </template>
-      <div class="actions"><button type="button" class="btn" :disabled="busy || !ready || !saved.on || pending" @click="act(adminApi.discordTikTokCheck, 'Nachgesehen')">Jetzt nachsehen</button></div>
+      <div class="actions"><button type="button" class="btn" :disabled="busy || !ready || !saved.on || pending" @click="act(adminApi.discordTikTokCheck)">Jetzt nachsehen</button></div>
       <h3>Video von Hand melden</h3>
       <label class="field">Link zum Video <input v-model="link" class="input" maxlength="300" placeholder="https://www.tiktok.com/@name/video/…" @keydown.enter.prevent="link && ready && !busy && !pending && send()" /></label>
       <p class="muted">Für ältere Videos oder wenn TikTok dem Bot gerade keine Liste gibt. Kanal, Text und Benachrichtigung wie gespeichert.</p>

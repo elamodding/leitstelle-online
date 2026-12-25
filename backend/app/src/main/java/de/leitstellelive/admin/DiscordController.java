@@ -173,7 +173,8 @@ class DiscordController {
     }
 
     @PostMapping("/tiktok/check")
-    DiscordBot.TikTokState tiktokCheck() {
+    DiscordBot.TikTokState tiktokCheck(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> audit.log(admin, "Nach neuen TikToks gesehen", TARGET, null, null, null));
         return bot.tiktokCheck();
     }
 

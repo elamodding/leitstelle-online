@@ -1706,7 +1706,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /discord/setup` | `{ "mode": "RESET", "server": "…" }`: löscht vorher alle Kanäle und Rollen, `server` muss der gewählte sein, sonst 409. `STYLE` gestaltet um und setzt die Rechte, `EXTEND` ergänzt nur. Läuft im Hintergrund |
 | `GET /discord/portal` | `ping`, `members`, `linked`, `invite`, `channels` (`id`, `name`), `links`, `incidents` |
 | `POST /discord/posts` | `{ "channel", "title", "text", "ping" }`: als Bot schreiben, `ping` leer, `ping:news`, `ping:updates`, `ping:events`, `ping:globals` oder `ping:tiktok` |
-| `GET /discord/tiktok` | `checkedAt`, `error`, `everyone` (darf der Bot alle erwähnen), `videos` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
+| `GET /discord/tiktok` | `checkedAt`, `error`, `hint` (warum niemand benachrichtigt würde), `videos` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `POST /discord/tiktok/check` | sofort nach neuen Videos sehen, Antwort wie `GET`. Meldungen aus oder Bot nicht verbunden: 409 |
 | `POST /discord/tiktok/posts` | `{ "link" }`: dieses Video melden, auch ein älteres. Kein TikTok-Link: 400, kein Kanal: 409, Antwort wie `GET` |
 | `DELETE /discord/links/{spieler}` | Verknüpfung lösen, Antwort wie `GET /discord/portal` |

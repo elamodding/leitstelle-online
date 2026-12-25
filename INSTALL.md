@@ -242,8 +242,9 @@ des Löschens ist das Spiel kurz gestoppt. Danach müssen sich alle neu anmelden
 
 Auf Wunsch richtet das Spiel einen Discord-Server ein, verwaltet dort Tickets, verbindet Spielkonten und moderiert, Schritt für Schritt im
 [Admin-Handbuch](docs/ADMIN-HANDBUCH.md#discord-bot). Der Server braucht dafür ausgehend `discord.com`, `gateway.discord.gg` und
-weitere Adressen unter `discord.gg` auf Port 443, für Meldungen über neue TikToks auch `www.tiktok.com` und die Bildserver unter `tiktokcdn.com`,
-`tiktokcdn-eu.com` und `tiktokcdn-us.com`. Der Token steht in der Datenbank und damit auch in deren Backups. Von einem Ticket speichert
+weitere Adressen unter `discord.gg` auf Port 443, für Meldungen über neue TikToks auch
+`www.tiktok.com`, für Kurzlinks `vm.tiktok.com` und `vt.tiktok.com`, für Vorschaubilder die Server unter `tiktokcdn.com`, `tiktokcdn-eu.com`,
+`tiktokcdn-us.com`, `ibyteimg.com` und `muscdn.com`. Der Token steht in der Datenbank und damit auch in deren Backups. Von einem Ticket speichert
 das Spiel Name und Kennung bei Discord, Thema und Betreff und löscht sie 90 Tage nach dem Schließen; der Verlauf bleibt in Discord.
 Verknüpfte
 Spieler speichert es mit Name und Kennung, bis sie die Verknüpfung lösen, Eingriffe der Moderation 180 Tage. Nenne das in deiner Datenschutzerklärung.

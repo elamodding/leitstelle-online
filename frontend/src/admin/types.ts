@@ -733,11 +733,11 @@ export interface DiscordOptions {
 }
 
 export interface DiscordTikTok {
-  /** Letzter Blick auf TikTok seit dem Start. */
+  /** Letzter Versuch seit dem Start. */
   checkedAt?: string
   error?: string
-  /** Darf der Bot alle erwähnen? */
-  everyone: boolean
+  /** Warum gerade niemand benachrichtigt würde. */
+  hint?: string
   videos: { id: string; title: string; link: string; createdAt: string; posted: boolean }[]
   channels: { id: string; name: string }[]
 }
