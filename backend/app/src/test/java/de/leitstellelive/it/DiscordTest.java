@@ -565,7 +565,7 @@ class DiscordTest extends AdminFixtures {
         // Ein früherer Text ohne Embed wird ersetzt.
         discord.calls.clear();
         setup();
-        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH")).isNotEmpty().allSatisfy(c -> {
+        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH") && c.path().contains("/messages/")).isNotEmpty().allSatisfy(c -> {
             assertThat(c.body()).contains("\"content\":\"\"", "attachment://");
         });
     }
@@ -738,29 +738,30 @@ class DiscordTest extends AdminFixtures {
 
     @Test
     void rankRolesFollowTheGameAndNeverGrantRights() {
+        ObjectNode old = foreignRole("260000000000000009", "🌱 Einsteiger");
+        discord.roles.put("260000000000000009", old);
+        db.sql("INSERT INTO discord_objects (guild_id, key, discord_id) VALUES (:guild, 'level:BEGINNER', 260000000000000009)")
+                .param("guild", Long.parseLong(FakeDiscord.GUILD)).update();
         connect();
         setup();
         assertThat(discord.role("Oberdisponent").get("permissions").asLong()).isZero();
         assertThat(discord.role("Leitender Admin").get("permissions").asLong()).isZero();
         String known = roleId("Neuling");
-        ObjectNode old = foreignRole("260000000000000009", "🌱 Einsteiger");
-        discord.roles.put("260000000000000009", old);
-        db.sql("INSERT INTO discord_objects (guild_id, key, discord_id) VALUES (:guild, 'level:BEGINNER', 260000000000000009)")
-                .param("guild", Long.parseLong(FakeDiscord.GUILD)).update();
+        eventually().until(() -> !discord.roles.containsKey("260000000000000009"));
 
+        // Änderungen im Admin-Bereich kommen ohne neue Verbindung an.
         com.fasterxml.jackson.databind.node.ArrayNode ranks = (com.fasterxml.jackson.databind.node.ArrayNode)
                 owner.get(ADMIN + "/ranks").body().get("ranks");
         ((ObjectNode) ranks.get(0)).put("name", "Azubi").put("color", "#000000");
         ranks.remove(1);
         ok(owner.send("PUT", ADMIN + "/ranks", Map.of("ranks", ranks), true));
         ok(owner.send("PUT", ADMIN + "/team/roles/ADMIN/look", Map.of("name", "Chef vom Dienst", "color", "#123456"), true));
-        reconnect();
 
         eventually().untilAsserted(() -> {
+            assertThat(discord.role("Azubi")).isNotNull();
             assertThat(roleId("Azubi")).isEqualTo(known);
             assertThat(discord.role("Chef vom Dienst")).isNotNull();
             assertThat(discord.role("Praktikant")).isNull();
-            assertThat(discord.roles).doesNotContainKey("260000000000000009");
         });
 
         // Vergisst das Spiel seine Rollen, übernimmt der Bot die vorhandenen, auch in Schwarz.

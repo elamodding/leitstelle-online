@@ -1,5 +1,6 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.core.GameEvents.WorldChanged;
 import java.util.ArrayList;
 import java.util.Locale;
 import de.leitstellelive.core.Sql;
@@ -498,6 +499,14 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Geänderte Ränge und Teamränge stehen gleich auf Discord. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onWorld(WorldChanged event) {
+        if (status == Status.ONLINE) {
+            worker.execute(this::roles);
+        }
+    }
+
     @TransactionalEventListener(fallbackExecution = true)
     void onTicket(TicketChanged event) {
         if (status == Status.ONLINE) {
@@ -528,6 +537,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void welcome(Guild guild) {
+        worker.execute(this::roles);
         tickets.reconcile(guild);
         reconcile();
         guild.updateCommands().addCommands(
