@@ -40,6 +40,7 @@ import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
 import TutorialBar from './TutorialBar.vue'
 import TourDialog from './TourDialog.vue'
+import PatientDialog from './PatientDialog.vue'
 import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
 import VehicleShop from './VehicleShop.vue'
@@ -204,6 +205,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
     <BuildingDialog v-if="game.dialog?.kind === 'building'" :id="game.dialog.id" :key="`b${game.dialog.id}`" :start="game.dialog.tab" @close="game.dialog = null" />
     <VehicleShop v-else-if="game.dialog?.kind === 'shop'" :id="game.dialog.id" :key="`s${game.dialog.id}`" @close="game.closeShop" />
+    <PatientDialog v-else-if="game.dialog?.kind === 'patient'" :id="game.dialog.id" :key="`p${game.dialog.id}`" :mission-id="game.dialog.missionId" @close="game.closePatient" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />

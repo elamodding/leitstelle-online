@@ -102,6 +102,7 @@ public class MissionService {
     private final PersonCare care;
     private final EmergencyCalls calls;
     private final PersonRepository persons;
+    private final PatientConditions conditions;
     private final Catalog catalog;
     private final Journeys journeys;
     private final Turnout turnout;
@@ -120,7 +121,7 @@ public class MissionService {
     private final TransactionTemplate tx;
 
     MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
-                          RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, Catalog catalog,
+                          RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
@@ -132,6 +133,7 @@ public class MissionService {
         this.care = care;
         this.calls = calls;
         this.persons = persons;
+        this.conditions = conditions;
         this.catalog = catalog;
         this.journeys = journeys;
         this.turnout = turnout;
@@ -922,7 +924,8 @@ public class MissionService {
                 status(m.requirements().size(), requirements, needs, atScene,
                         join(assigned, followers), transported),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
-                rules.helpfulEquipment(requirements, catalog.equipmentTypes()), people, missions.reports(m.id()), m.userId(),
+                rules.helpfulEquipment(requirements, catalog.equipmentTypes()),
+                people.stream().map(p -> p.visible(conditions)).toList(), missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.global(), m.expiresAt(), m.global() ? missions.helpers(
                 Stream.concat(assigned.stream(), followers.stream()).map(Vehicle::userId).collect(Collectors.toSet()))
                 : Map.of(), m.special(), assigned.stream().map(Vehicle::id).toList(),

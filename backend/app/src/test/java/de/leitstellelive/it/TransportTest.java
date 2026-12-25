@@ -126,7 +126,8 @@ class TransportTest extends PersonFixtures {
         assertThat(state(mission)).isEqualTo("DONE,DONE");
         assertThat(radioStatuses(rtw)).doesNotContain(5);
         assertThat(radioTexts(rtw)).filteredOn(t -> t.endsWith("vor Ort versorgt, kein Transport")).hasSize(2);
-        assertThat(credits(player)).isEqualTo(before + 100);
+        // 100 Credits für den Einsatz und je 100 für die Versorgung vor Ort.
+        eventually().until(() -> credits(player) == before + 300);
     }
 
     @Test

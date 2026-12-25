@@ -38,7 +38,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge, Gehälter (`SalaryService`). `ShiftService` hält Dienstzeiten ein: Je Fahrzeug wartet ein Job `vehicle.duty` auf den nächsten Wechsel, `vehicles/DutyHours` rechnet in deutscher Ortszeit |
 | `recruiting` | Personalwerbung und Öffentlichkeitsarbeit, Bewertung durch KI (`AiRater`) oder Regeln (`RuleRater`), Zugang zur KI (`AiSettings`), `--ai-models`, `--ai-save`, `--ai-off` |
 | `aao` | AAO-Vorlagen |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Transport, Notrufabfrage (`EmergencyCalls`), Lagemeldungen (`SituationReports`), Freigabe und Großlagen (`SharedMissions`) |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Sichtung und Patientenakte (`PatientService`, `PatientConditions`), Transport, Notrufabfrage (`EmergencyCalls`), Lagemeldungen (`SituationReports`), Freigabe und Großlagen (`SharedMissions`) |
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |

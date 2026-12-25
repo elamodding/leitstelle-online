@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.28.0
+
+Patienten versorgen statt nur Sprechwünsche annehmen.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Sichtung: Sobald Rettungsdienst vor Ort ist, stuft er alle Verletzten ein. Rot ist schwer, Gelb dringend, Grün leicht. Schwere Fälle
+  kommen zuerst dran, du kannst aber jeden Patienten vorziehen
+- Patientenakte: 48 Krankheitsbilder mit Befund und Messwerten, passend zum Einsatz. Ein Druck auf „Behandeln“ oder den Namen öffnet sie
+- Du entscheidest mit: Wähle zwei von fünf Maßnahmen und ob es schnell in die Klinik geht oder erst vor Ort stabilisiert wird. Gute
+  Entscheidungen verkürzen die Versorgung und bringen bis zu 20 % mehr Credits, falsche kosten etwas. Ohne Entscheidung bleibt alles wie bisher
+- Klinik vorab anmelden: Lege das Krankenhaus schon während der Versorgung fest, dann fährt das Fahrzeug ohne Sprechwunsch los. Das
+  geht auch bei Festgenommenen und ihren Zellen
+- Leichtverletzte und Krankentransporte fahren auf Wunsch ganz von selbst ins nächste passende Krankenhaus. Du schaltest das in den
+  Einstellungen oder direkt beim Sprechwunsch ein
+- Wer zu lange auf Hilfe wartet, dem geht es schlechter. Mehr Rettungswagen lohnen sich also
+- Telenotarzt: Fehlt ein Notarzt, schaltest du bei gelb und grün eingestuften Patienten gegen Credits einen per Video zu
+- Rot eingestufte Patienten sollten in ein nahes Krankenhaus. Ist der Weg zu lang, steht es bei der Auswahl dabei und gibt weniger Credits
+- Auch wer vor Ort versorgt wird und nicht mitfahren muss, bringt jetzt Credits
+- Im Krankenhaus und bei den Zellen siehst du, wer dort liegt und wann der Platz frei wird. Leichte Fälle gehen früher, schwere bleiben länger
+
 ## 0.27.0
 
 Neue Oberfläche, Fenster nach deinem Geschmack, neue Anhänger und Abrollbehälter.

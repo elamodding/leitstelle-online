@@ -5,12 +5,15 @@ import type {
   AllianceSummary,
   Article,
   Building,
+  CareCourse,
   CallQuestion,
   Designs,
   GalleryEntry,
   GraphicsOverview,
   ImageKind,
+  Inmate,
   PackContent,
+  PatientFile,
   StationDesign,
   CampaignOutcome,
   Coverage,
@@ -160,6 +163,13 @@ export const api = {
   /** Mögliche Ziele für ein Fahrzeug mit Sprechwunsch. */
   transportOptions: (vehicleId: number) =>
     request<TransportOptions>('GET', `/api/v1/vehicles/${vehicleId}/transport`),
+  patient: (personId: number) => request<PatientFile>('GET', `/api/v1/persons/${personId}`),
+  patientMeasures: (personId: number, measures: string[]) => request<void>('POST', `/api/v1/persons/${personId}/measures`, { measures }),
+  patientCourse: (personId: number, course: CareCourse) => request<void>('POST', `/api/v1/persons/${personId}/course`, { course }),
+  patientDestination: (personId: number, buildingId?: number) => request<void>('PUT', `/api/v1/persons/${personId}/destination`, { buildingId }),
+  patientUrgent: (personId: number) => request<void>('POST', `/api/v1/persons/${personId}/urgent`, {}),
+  patientTeleDoctor: (personId: number) => request<void>('POST', `/api/v1/persons/${personId}/tele-doctor`, {}),
+  inmates: (buildingId: number) => request<Inmate[]>('GET', `/api/v1/buildings/${buildingId}/persons`),
   transport: (vehicleId: number, buildingId: number) =>
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
   buyVehicle: (buildingId: number, type: string) =>

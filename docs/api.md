@@ -159,6 +159,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
+| `autoTransport` | Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus mit freiem Bett | `true`, `false` | `false` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `learning` | nach der Einführung die nächste Lektion anbieten. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
@@ -380,7 +381,9 @@ Einsatz:
   "persons": [ { "id": 8, "userId": 7, "missionId": 21, "kind": "PATIENT", "name": "Anna Becker",
                  "department": "Chirurgie", "needsDoctor": false, "needsTransport": true, "role": "RTW",
                  "state": "TREATING", "treatmentMs": 90000, "remainingMs": 90000,
-                 "treatedUntil": "2026-01-10T12:03:00Z", "vehicleId": 14 } ],
+                 "treatedUntil": "2026-01-10T12:03:00Z", "vehicleId": 14,
+                 "condition": "Unterarmbruch", "severity": 3, "assessed": true, "score": 0,
+                 "urgent": false, "worsened": 0 } ],
   "reports": [ { "id": 4, "author": "Florian_1", "text": "Feuer aus.", "createdAt": "2026-01-10T12:01:00Z" } ],
   "ownerId": 7, "ownerName": "Florian_1", "allianceId": 2, "major": false, "vehicleIds": [14],
   "queued": [ { "id": 13, "userId": 7, "typeId": 2, "callsign": "Florian Bremen 1/44-2" } ] }
@@ -408,6 +411,10 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
   Patienten. `state`: `WAITING`, `TREATING`, `READY` (an der Einsatzstelle), `TRANSPORT`, `HANDOVER`,
   `ADMITTED` (belegt Bett oder Zelle), `DONE`. `remainingMs` ist die offene Versorgungszeit; während
   `TREATING` gilt `treatedUntil`. `vehicleId` und `buildingId` fehlen, solange nicht zugeordnet.
+  `condition` (Krankheitsbild) und `severity` (1 rot, 2 gelb, 3 grün) fehlen, bis Rettungsdienst vor Ort ist (`assessed`), ebenso `department`. Die ersten beiden fehlen immer bei
+  Gefangenen und Krankentransporten. `worsensAt`: Beginnt bis dahin keine Versorgung, verschlechtert sich der Zustand. Entscheidungen
+  des Spielers stehen in `measures`, `course`, `urgent` und `targetId`, siehe [Patientenakte](#patientenakte). `score` ist der Zu- oder
+  Abschlag auf die Vergütung in Prozent.
 
 - `workSpeed`: Tempo der laufenden Abarbeitung. Mit mehr Pumpenleistung als gefordert ist es größer als 1.
   `workRemainingMs` gilt für Tempo 1, `workEndsAt` berücksichtigt das Tempo.
@@ -946,7 +953,7 @@ erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden,
 ```json
 { "person": { }, "persons": [ { } ],
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
-                      "seconds": 210, "meters": 3400, "credits": 345, "owner": "OWN" } ],
+                      "seconds": 210, "meters": 3400, "credits": 345, "far": false, "owner": "OWN" } ],
   "escort": "Rettung Bremen 1/82-1" }
 ```
 
@@ -955,7 +962,7 @@ erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden,
 `persons` des Einsatzes. Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle. `credits` ist die Vergütung an diesem Ziel: bei passender
 Fachabteilung mit deren Aufschlag, bei fehlender nur der Anteil `economy.wrongDepartmentFactor`. `owner` ist `OWN` (eigenes Gebäude), `ALLIANCE`
 (Verbundsgebäude) oder `MISSION` (Gebäude des Einsatzbesitzers). Die Vergütung erhält, wem das Fahrzeug
-gehört, abzüglich der [Verbundsabgabe](#verbundskasse). Ohne Straßenverbindung fehlen `seconds` und
+gehört, abzüglich der [Verbundsabgabe](#verbundskasse). `far` heißt: für einen rot eingestuften Patienten zu weit weg, 10 % weniger. Ohne Straßenverbindung fehlen `seconds` und
 `meters`.
 
 ### POST /api/v1/vehicles/{id}/transport
@@ -971,6 +978,39 @@ ist wieder frei (Status 1). Bett oder Zelle wird später wieder frei.
 
 Fremdes oder unbekanntes Fahrzeug oder Gebäude: 404. Ziel ohne Betten bzw. Zellen: 400. Kein Sprechwunsch
 (mehr), kein Platz frei oder keine Straßenverbindung: 409.
+
+Ein vorab angemeldetes Ziel oder die Einstellung `autoTransport` ersetzen den Sprechwunsch: Das Fahrzeug fährt von selbst los. Geht das
+nicht, etwa weil kein Bett frei ist, kommt der Sprechwunsch doch.
+
+### Patientenakte
+
+`GET /api/v1/persons/{id}` liefert allen, die den Einsatz sehen:
+
+```json
+{ "person": { }, "findings": "Starke Schmerzen im rechten Unterbauch ...",
+  "vitals": { "pulse": 104, "pressure": [118, 73], "oxygen": 97, "pain": 7 },
+  "choices": [ { "key": "infusion", "name": "Infusion legen" } ], "right": [], "decidable": true,
+  "destinations": [ ], "teleDoctor": 400, "mayHurry": false }
+```
+
+Vor der Sichtung fehlen `findings` und `vitals`, `choices` ist leer. `right` und `bestCourse` verraten die Lösung erst nach der Entscheidung.
+`destinations` ist wie beim [Transport](#transport-sprechwunsch) aufgebaut und nur gefüllt, solange ein eigenes Fahrzeug die Person versorgt.
+`teleDoctor` ist der Preis und fehlt, wenn der Telenotarzt hier nicht helfen kann.
+
+| Methode und Pfad | Wirkung (Antwort 204) |
+|---|---|
+| `POST /persons/{id}/measures` | `{ "measures": ["infusion", "pain"] }`, genau zwei aus `choices`, einmalig. Je passender 5 % mehr Vergütung und 10 % kürzere Restzeit, je unpassender umgekehrt |
+| `POST /persons/{id}/course` | `{ "course": "GO" }` halbiert die Restzeit, `"STAY"` verlängert sie um 30 %. Einmalig, 10 % mehr oder weniger Vergütung |
+| `PUT /persons/{id}/destination` | `{ "buildingId": 9 }` meldet alle Personen des Fahrzeugs dort an, ohne `buildingId` nimmt es die Anmeldung zurück. Ein Bett ist damit nicht reserviert |
+| `POST /persons/{id}/urgent` | zieht eine wartende Person vor. Nur Besitzer des Einsatzes und wer ein Fahrzeug vor Ort hat, sonst 403 |
+| `POST /persons/{id}/tele-doctor` | ersetzt gegen Credits den Notarzt. Nur bei Gelb und Grün, mit eigenem passendem Fahrzeug vor Ort und solange dort kein Notarzt ist |
+
+Die ersten drei darf nur, wessen Fahrzeug die Person gerade versorgt (sonst 403), und nur währenddessen (sonst 409). Unbekannte Personen und
+fremde Einsätze: 404.
+
+`GET /api/v1/buildings/{id}/persons` nennt, wer in einem eigenen oder Verbundsgebäude liegt oder dorthin unterwegs ist:
+`[ { "id": 8, "kind": "PATIENT", "name": "Anna Becker", "department": "Chirurgie", "condition": "Unterarmbruch", "severity": 3, "score": 10,
+"arrived": true, "leavesAt": "2026-01-10T12:20:00Z" } ]`
 
 ### Lagemeldungen
 
@@ -1503,7 +1543,7 @@ Recht `ECONOMY`.
 | `economy.wrongDepartmentFactor` | 0 bis 1 |
 | `construction.maxHours` | 1 bis 720 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
-| `staff.salaryPerHour`, `economy.doctorCost` | 0 bis 100.000 |
+| `staff.salaryPerHour`, `economy.doctorCost`, `patients.teleDoctorCost`, `patients.onSiteCredits` | 0 bis 100.000 |
 | `campaigns.questions` | Wahrheitswert |
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
@@ -1715,6 +1755,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `transport.doctorSeconds` / `transport.handoverSeconds` | 0 bis 600 / 1 bis 3600 |
 | `transport.bedMinutes`, `transport.cellMinutes` | 1 bis 10.000 |
 | `transport.escort` | Wahrheitswert |
+| `patients.worsenMinutes`, `patients.farMinutes` | 1 bis 1440 |
 | `radio.ai` / `radio.aiHours` / `radio.aiShare` / `radio.aiKeep` | Schalter / 1 bis 168 / 0 bis 100 / 5 bis 200 |
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |

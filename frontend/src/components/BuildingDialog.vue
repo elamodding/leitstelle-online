@@ -18,6 +18,7 @@ import DesignSection from './DesignSection.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
+import InmateList from './InmateList.vue'
 import MusterLine from './MusterLine.vue'
 import PackPicture from './PackPicture.vue'
 import StaffSection from './StaffSection.vue'
@@ -125,6 +126,7 @@ const departments = computed(() => building.value?.departments
       <template v-if="building.beds || building.cells">
         <h3>{{ building.beds ? 'Betten' : 'Zellen' }} <span class="muted">{{ building.occupied }} von {{ building.beds || building.cells }} belegt</span></h3>
         <p v-if="building.departments.length" class="text">Fachabteilungen: {{ departments }}</p>
+        <InmateList v-if="building.occupied" :building="building" />
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
         <p><strong>{{ building.volunteer ? names.volunteer : names.professional }}</strong>

@@ -79,6 +79,8 @@ type Dialog =
   | { kind: 'report'; id: number; name: string }
   | { kind: 'alliance'; tab?: AllianceTab }
   | { kind: 'transport'; id: number; missionId?: number }
+  /** Patientenakte. `back` führt nach dem Schließen zurück ins Einsatzfenster. */
+  | { kind: 'patient'; id: number; missionId: number; back: boolean }
   | null
 
 const RADIO_LIMIT = 50
@@ -769,6 +771,16 @@ export const useGame = defineStore('game', () => {
     }
   }
 
+  function openPatient(missionId: number, personId: number) {
+    dialog.value = { kind: 'patient', id: personId, missionId, back: dialog.value?.kind === 'mission' }
+  }
+
+  function closePatient() {
+    if (dialog.value?.kind !== 'patient') return
+    const { missionId, back } = dialog.value
+    dialog.value = back && missions.value.has(missionId) ? { kind: 'mission', id: missionId } : null
+  }
+
   /** Schließt die Fahrzeugdetails. Aus der Wache heraus geht es dorthin zurück. */
   function closeVehicle() {
     if (dialog.value?.kind !== 'vehicle') return
@@ -804,7 +816,7 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,

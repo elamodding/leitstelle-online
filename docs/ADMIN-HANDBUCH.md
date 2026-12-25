@@ -406,6 +406,11 @@ Notarzt vom Krankenhaus: Ohne eigenen Notarzt holt ein Fahrzeug auf Wunsch des S
 schwer Verletzte ins Krankenhaus begleitet, und stellst Übergabe- und Liegezeiten ein. Die Krankenhäuser stammen aus den
 Kartendaten, dazu kommen eigene und die des Verbunds.
 
+Patienten bekommen beim Entstehen ein Krankheitsbild und eine Sichtungskategorie. Unter „System“, „Patienten“ legst du fest, nach wie vielen
+Minuten sich der Zustand Wartender verschlechtert (Vorgabe 4 bei Rot, doppelt bei Gelb, dreifach bei Grün, höchstens zweimal) und ab welcher
+Fahrzeit ein Krankenhaus für Rot als zu weit gilt (Vorgabe 15 Minuten). Unter „Wirtschaft“ stehen die Credits je vor Ort versorgtem
+Patienten (Vorgabe 100) und der Preis des Telenotarztes (Vorgabe 400). Entscheidungen der Spieler ändern die Vergütung um höchstens 30 %.
+
 Ausrückzeiten der ehrenamtlichen und der hauptamtlichen Wachen unter „System“. Dort steht auch, welcher Anteil der Leute bei jedem Alarm
 mindestens kommt, wie viele AGT ein Fahrzeug zum Ausrücken braucht (Vorgabe 2, 0 schaltet die Regel ab) und wie lange es
 sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewertet auf Wunsch eine KI, siehe
