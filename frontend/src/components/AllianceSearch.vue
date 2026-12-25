@@ -5,6 +5,7 @@ import { useAllianceAction } from '@/composables/alliance'
 import { api } from '@/lib/api'
 import { formatDate, formatNumber } from '@/lib/format'
 import type { AllianceSummary, OwnRequest } from '@/lib/types'
+import AllianceCard from './AllianceCard.vue'
 
 /** Ansicht ohne Verbund: Einladungen und Bewerbungen, Suche und Gründung. */
 const game = useGame()
@@ -12,7 +13,6 @@ const { busy, run, update } = useAllianceAction()
 
 const invitations = computed(() => game.allianceRequests.filter((r) => r.kind === 'INVITATION'))
 const applications = computed(() => game.allianceRequests.filter((r) => r.kind === 'APPLICATION'))
-const requestFor = (id: number) => game.allianceRequests.find((r) => r.allianceId === id)
 
 const setRequests = (data: OwnRequest[]) => game.apply({ type: 'alliance.requests', at: '', data })
 const join = (id: number) => update(() => api.joinAlliance(id))
@@ -37,22 +37,6 @@ onUnmounted(() => {
   clearTimeout(timer)
   request++
 })
-
-/** Verbund, für den gerade eine Bewerbung geschrieben wird. */
-const applyingTo = ref<number>()
-const text = ref('')
-
-function openApplication(id: number) {
-  applyingTo.value = id
-  text.value = ''
-}
-
-async function send(id: number) {
-  if (await run(async () => setRequests(await api.applyToAlliance(id, text.value.trim())))) {
-    applyingTo.value = undefined
-    game.toast('Bewerbung abgeschickt', 'success')
-  }
-}
 
 const founding = ref({ name: '', tag: '', description: '' })
 const affordable = computed(() => (game.me?.credits ?? 0) >= game.limits.foundingCost)
@@ -88,28 +72,7 @@ async function found() {
 
     <h3>Verbund suchen</h3>
     <input v-model="query" class="input" type="search" placeholder="Name oder Kürzel" aria-label="Verbund suchen" />
-    <div v-for="item in results" :key="item.id" class="card">
-      <div class="row">
-        <strong>{{ item.name }}</strong> <span class="muted">[{{ item.tag }}]</span>
-        <template v-if="requestFor(item.id)">
-          <button v-if="requestFor(item.id)?.kind === 'INVITATION'" class="btn btn-small btn-primary push" :disabled="busy" @click="join(item.id)">Einladung annehmen</button>
-          <span v-else class="muted push">Bewerbung läuft</span>
-        </template>
-        <span v-else-if="item.members >= game.limits.maxMembers" class="muted push">Voll</span>
-        <button v-else-if="applyingTo !== item.id" class="btn btn-small push" :aria-label="`Bei ${item.name} bewerben`" @click="openApplication(item.id)">Bewerben</button>
-      </div>
-      <p class="muted">
-        {{ item.members }} von {{ game.limits.maxMembers }} Mitgliedern · Leitung: {{ item.leader ?? '–' }} · Abgabe {{ item.taxPercent }} %
-      </p>
-      <p v-if="item.description" class="multiline">{{ item.description }}</p>
-      <form v-if="applyingTo === item.id && !requestFor(item.id)" class="form" @submit.prevent="send(item.id)">
-        <textarea v-model="text" class="input" rows="3" maxlength="500" placeholder="Stell dich kurz vor" :aria-label="`Bewerbungstext an ${item.name}`" />
-        <div class="row">
-          <button class="btn btn-small btn-primary" :disabled="busy">Bewerbung senden</button>
-          <button type="button" class="btn btn-small" @click="applyingTo = undefined">Abbrechen</button>
-        </div>
-      </form>
-    </div>
+    <AllianceCard v-for="item in results" :key="item.id" :item="item" />
     <p v-if="results && !results.length" class="empty">Kein Verbund gefunden.</p>
 
     <h3>Verbund gründen</h3>

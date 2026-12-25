@@ -63,6 +63,13 @@ public class AllianceService {
                        List<Member> members, List<Request> requests, Instant majorAvailableAt) {
     }
 
+    private static final String SUMMARY = """
+            SELECT a.id, a.name, a.tag, a.description, a.tax_percent,
+                   (SELECT count(*) FROM alliance_members m WHERE m.alliance_id = a.id) AS members,
+                   (SELECT u.name FROM alliance_members m JOIN users u ON u.id = m.user_id
+                    WHERE m.alliance_id = a.id AND m.rank = 'LEADER') AS leader
+            FROM alliances a
+            """;
     private static final int MAX_APPLICATIONS = 5;
     /** Erster Schlüssel der Datenbanksperre je Bewerber, der zweite ist die Nummer des Spielers. */
     private static final int APPLICATION_LOCK = 6;
@@ -123,17 +130,20 @@ public class AllianceService {
     /** Suche nach Name oder Kürzel, ohne Suchtext die größten Verbünde. */
     public List<Summary> search(String query) {
         String pattern = query.trim().toLowerCase().replaceAll("([\\\\%_])", "\\\\$1");
-        return db.sql("""
-                        SELECT a.id, a.name, a.tag, a.description, a.tax_percent,
-                               (SELECT count(*) FROM alliance_members m WHERE m.alliance_id = a.id) AS members,
-                               (SELECT u.name FROM alliance_members m JOIN users u ON u.id = m.user_id
-                                WHERE m.alliance_id = a.id AND m.rank = 'LEADER') AS leader
-                        FROM alliances a
+        return db.sql(SUMMARY + """
                         WHERE lower(a.name) LIKE '%' || :query || '%' OR lower(a.tag) LIKE :query || '%'
                         ORDER BY members DESC, a.id LIMIT 30""").param("query", pattern)
-                .query((rs, i) -> new Summary(rs.getLong("id"), rs.getString("name"), rs.getString("tag"),
-                        rs.getString("description"), rs.getInt("members"), rs.getInt("tax_percent"),
-                        rs.getString("leader"))).list();
+                .query(AllianceService::summary).list();
+    }
+
+    public Summary summary(long id) {
+        return db.sql(SUMMARY + "WHERE a.id = :id").param("id", id).query(AllianceService::summary).optional()
+                .orElseThrow(() -> ApiException.notFound("Diesen Verbund gibt es nicht mehr."));
+    }
+
+    private static Summary summary(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new Summary(rs.getLong("id"), rs.getString("name"), rs.getString("tag"), rs.getString("description"),
+                rs.getInt("members"), rs.getInt("tax_percent"), rs.getString("leader"));
     }
 
     /** Eigene Bewerbungen und Einladungen. */

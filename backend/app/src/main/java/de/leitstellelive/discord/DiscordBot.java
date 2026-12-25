@@ -2,6 +2,15 @@ package de.leitstellelive.discord;
 
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.time.DayOfWeek;
+import java.time.ZonedDateTime;
+import java.time.temporal.IsoFields;
+import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
+import net.dv8tion.jda.api.events.guild.member.GuildMemberUpdateEvent;
+import net.dv8tion.jda.api.events.guild.voice.GuildVoiceUpdateEvent;
+import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
+import net.dv8tion.jda.api.utils.messages.MessagePollBuilder;
 import java.util.Collections;
 import java.util.Locale;
 import de.leitstellelive.core.Sql;
@@ -30,6 +39,7 @@ import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import java.util.Map;
 import java.util.EnumSet;
+import java.util.HashMap;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.discord.DiscordSettings.Join;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -90,6 +100,7 @@ import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.requests.RestConfig;
 import net.dv8tion.jda.api.utils.ConcurrentSessionController;
+import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -158,6 +169,10 @@ public class DiscordBot extends ListenerAdapter {
 
     /** GATEWAY_GUILD_MEMBERS und GATEWAY_GUILD_MEMBERS_LIMITED. */
     private static final long MEMBER_FLAGS = 1 << 14 | 1 << 15;
+    /** Zwischen dem Text eines Verbunds und dem, was der Bot anhängt. */
+    private static final String AD_FOOT = "\n\n👥 **";
+    /** So viele Nachrichten im Kanal der Werbung sieht der Bot durch. */
+    private static final int AD_HISTORY = 1000;
     private static final int PORTAL_ROWS = 200;
     private static final int MAX_WAIT_MINUTES = 60;
 
@@ -167,6 +182,13 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordRanks ranks;
     private final DiscordMirror mirror;
     private final DiscordModeration moderation;
+    private final DiscordBase base;
+    private final DiscordRooms rooms;
+    private final DiscordLevels levels;
+    private final DiscordGames games;
+    private final DiscordGiveaways giveaways;
+    private final DiscordPulse pulse;
+    private final GameAddress address;
     private final AllianceAds ads;
     private final TikTokFeed tiktok;
     private final JdbcClient db;
@@ -201,7 +223,8 @@ public class DiscordBot extends ListenerAdapter {
     private volatile int tiktokFailures;
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
-               DiscordModeration moderation, AllianceAds ads, TikTokFeed tiktok, JdbcClient db, Presence presence, ReleaseCheck releases,
+               DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
+               DiscordGiveaways giveaways, DiscordPulse pulse, GameAddress address, AllianceAds ads, TikTokFeed tiktok, JdbcClient db, Presence presence, ReleaseCheck releases,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -210,6 +233,13 @@ public class DiscordBot extends ListenerAdapter {
         this.ranks = ranks;
         this.mirror = mirror;
         this.moderation = moderation;
+        this.base = base;
+        this.rooms = rooms;
+        this.levels = levels;
+        this.games = games;
+        this.giveaways = giveaways;
+        this.pulse = pulse;
+        this.address = address;
         this.ads = ads;
         this.tiktok = tiktok;
         this.db = db;
@@ -252,7 +282,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private static List<String> missing(Guild guild) {
         return DiscordSetup.INVITED.stream().filter(p -> !guild.getSelfMember().hasPermission(p)).map(p ->
-                p == Permission.MANAGE_SERVER ? "Server verwalten" : p == Permission.MANAGE_ROLES ? "Rollen verwalten"
+                p == Permission.ADMINISTRATOR ? "Administrator (für die eigene Rolle des Bots)" : p == Permission.MANAGE_SERVER ? "Server verwalten" : p == Permission.MANAGE_ROLES ? "Rollen verwalten"
                         : p == Permission.MANAGE_CHANNEL ? "Kanäle verwalten" : DiscordRights.label(p)).toList();
     }
 
@@ -303,7 +333,11 @@ public class DiscordBot extends ListenerAdapter {
             now.getPresence().setActivity(activity(settings.options()));
         }
         resetTikTok();
-        worker.execute(this::mirror);
+        base.restart();
+        worker.execute(() -> {
+            mirror();
+            base();
+        });
     }
 
     private static Activity activity(Options options) {
@@ -355,7 +389,7 @@ public class DiscordBot extends ListenerAdapter {
             Message.suppressContentIntentWarning();
             application = check(config.token());
             // Ohne Freigabe im Entwicklerportal lehnte Discord die Verbindung ab.
-            Set<GatewayIntent> intents = EnumSet.of(GatewayIntent.GUILD_MESSAGES);
+            Set<GatewayIntent> intents = EnumSet.of(GatewayIntent.GUILD_MESSAGES, GatewayIntent.GUILD_VOICE_STATES);
             if (application.content) {
                 intents.add(GatewayIntent.MESSAGE_CONTENT);
             }
@@ -363,7 +397,7 @@ public class DiscordBot extends ListenerAdapter {
                 intents.add(GatewayIntent.GUILD_MEMBERS);
             }
             jda = JDABuilder.createLight(config.token(), intents).setActivity(activity(config.options())).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
-                    .enableCache(CacheFlag.MEMBER_OVERRIDES).setEventPool(events).setEnableShutdownHook(false)
+                    .enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.VOICE_STATE).setMemberCachePolicy(MemberCachePolicy.VOICE).setEventPool(events).setEnableShutdownHook(false)
                     .setSessionController(new ConcurrentSessionController() {
                         @Override
                         public String getGateway() {
@@ -474,6 +508,7 @@ public class DiscordBot extends ListenerAdapter {
                 progress.add("Abgebrochen: " + e.getMessage() + " Du kannst die Einrichtung einfach noch einmal starten.");
             } finally {
                 resetTikTok();
+                base.restart();
                 running.set(false);
             }
             mirror();
@@ -532,9 +567,22 @@ public class DiscordBot extends ListenerAdapter {
         try {
             if (guild().map(links::sync).orElse(false)) {
                 worker.execute(this::members);
+                return;
             }
         } catch (RuntimeException e) {
             LOG.warn("Rollen auf Discord nicht abgeglichen: {}", e.getMessage());
+        }
+        base();
+    }
+
+    /** Was jeder von selbst hat, zuletzt, denn die Überschrift des Teams hängt am Teamrang. */
+    private void base() {
+        try {
+            if (guild().map(g -> base.sync(g, () -> worker.execute(this::base))).orElse(false)) {
+                worker.execute(this::base);
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Rollen für alle auf Discord nicht abgeglichen: {}", e.getMessage());
         }
     }
 
@@ -576,6 +624,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void welcome(Guild guild) {
+        base.restart();
         worker.execute(this::roles);
         tickets.reconcile(guild);
         reconcile();
@@ -587,6 +636,14 @@ public class DiscordBot extends ListenerAdapter {
                         .addOption(OptionType.USER, "mitglied", "Wer soll gehen?", true),
                 Commands.slash("ticket-schliessen", "Schließt dieses Ticket"),
                 Commands.slash("rangliste", "Die fleißigsten Leitstellen der letzten 7 Tage"),
+                Commands.slash("level", "Zeigt deine Stufe auf diesem Server oder die eines anderen")
+                        .addOption(OptionType.USER, "mitglied", "Von wem?", false),
+                Commands.slash("bestenliste", "Die aktivsten Mitglieder dieses Servers"),
+                Commands.slash("umfrage", "Team: startet eine Umfrage in diesem Kanal").setDefaultPermissions(MODERATORS)
+                        .addOptions(new OptionData(OptionType.STRING, "frage", "Was willst du wissen?", true).setMaxLength(300),
+                                new OptionData(OptionType.STRING, "antworten", "2 bis 10 Antworten, getrennt mit |", true).setMaxLength(600),
+                                new OptionData(OptionType.INTEGER, "stunden", "Wie lange? Sonst 24 Stunden", false).setRequiredRange(1, 168),
+                                new OptionData(OptionType.BOOLEAN, "mehrfach", "Mehrere Antworten erlauben?", false)),
                 Commands.slash("profil", "Zeigt dein verknüpftes Spielkonto"),
                 Commands.slash("verknuepfen", "Verknüpft Discord mit deinem Spielkonto")
                         .addOption(OptionType.STRING, "code", "Der Code aus dem Spiel", true),
@@ -608,7 +665,10 @@ public class DiscordBot extends ListenerAdapter {
     private void reconcile() {
         worker.execute(() -> {
             try {
-                guild().ifPresent(mirror::reconcile);
+                guild().ifPresent(g -> {
+                    rooms.sweep(g);
+                    mirror.reconcile(g);
+                });
             } catch (RuntimeException e) {
                 LOG.warn("Tickets nach der Verbindung nicht abgeglichen: {}", e.getMessage());
             }
@@ -637,6 +697,7 @@ public class DiscordBot extends ListenerAdapter {
     public void onChannelDelete(ChannelDeleteEvent event) {
         tickets.channelDeleted(event.getChannel().getIdLong());
         mirror.channelDeleted(event.getChannel().getIdLong());
+        rooms.gone(event.getChannel().getIdLong());
     }
 
     @Override
@@ -646,9 +707,38 @@ public class DiscordBot extends ListenerAdapter {
         }
         if (mirror.mirrors(event.getChannel().getIdLong())) {
             mirror.received(event.getMessage());
-        } else {
-            moderation.inspect(event.getMessage(), false);
+        } else if (moderation.inspect(event.getMessage(), false) && event.getGuild().getPublicRole().hasPermission(event.getGuildChannel(), Permission.VIEW_CHANNEL)) {
+            // Tickets und Kanäle des Teams zählen nicht.
+            levels.message(event.getMessage());
+            games.active(event.getGuildChannel());
+            pulse.suggestion(event.getMessage());
         }
+    }
+
+    @Override
+    public void onGuildVoiceUpdate(GuildVoiceUpdateEvent event) {
+        if (ours(event.getGuild())) {
+            worker.execute(() -> {
+                try {
+                    rooms.moved(event.getGuild(), event.getMember(), event.getChannelLeft(), event.getChannelJoined());
+                } catch (RuntimeException e) {
+                    LOG.warn("Eigener Sprachkanal: {}", e.getMessage());
+                }
+            });
+        }
+    }
+
+    /** Auch wenn jemand Rollen von Hand vergibt, stimmen die Überschriften. */
+    @Override
+    public void onGuildMemberUpdate(GuildMemberUpdateEvent event) {
+        if (ours(event.getGuild()) && !event.getUser().isBot()) {
+            touch(event.getMember());
+        }
+    }
+
+    private void touch(Member member) {
+        base.touch(member.getIdLong());
+        worker.execute(this::base);
     }
 
     @Override
@@ -671,6 +761,7 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         links.refresh(member.getIdLong());
+        base.touch(member.getIdLong());
         mirror.joined(member.getIdLong());
         worker.execute(() -> {
             mirror();
@@ -742,8 +833,27 @@ public class DiscordBot extends ListenerAdapter {
         } else if (id.equals("game:claim") || id.equals("game:done")) {
             answer(event, () -> mirror.update(member, event.getChannel().asTextChannel(),
                     id.equals("game:done") ? TicketService.State.DONE : TicketService.State.IN_PROGRESS));
+        } else if (id.startsWith("quiz:")) {
+            String[] parts = id.split(":");
+            answer(event, () -> games.answer(Long.parseLong(parts[1]), Integer.parseInt(parts[2]), event.getUser()));
+        } else if (id.startsWith("alarm:")) {
+            answer(event, () -> games.take(event.getGuild(), Long.parseLong(id.substring("alarm:".length())), event.getUser()));
+        } else if (id.startsWith("gift:")) {
+            answer(event, () -> giveaways.enter(Long.parseLong(id.substring("gift:".length())), event.getUser()));
+        } else if (id.startsWith("room:") && event.getChannelType() == ChannelType.VOICE) {
+            room(event, member, id);
         } else if (id.startsWith("role:")) {
             answer(event, () -> toggle(event.getGuild(), member, options, id.substring("role:".length())));
+        }
+    }
+
+    private void room(ButtonInteractionEvent event, Member member, String id) {
+        VoiceChannel room = event.getChannel().asVoiceChannel();
+        switch (id) {
+            case "room:lock" -> answer(event, () -> rooms.lock(member, room));
+            case "room:take" -> answer(event, () -> rooms.take(member, room));
+            default -> rooms.refusal(member, room.getIdLong()).ifPresentOrElse(text -> event.replyEmbeds(note(text)).setEphemeral(true).queue(),
+                    () -> event.replyModal(rooms.form(id.equals("room:name"))).queue());
         }
     }
 
@@ -776,33 +886,14 @@ public class DiscordBot extends ListenerAdapter {
     private String ping(Guild guild, Member member, String key) {
         OptionalLong id = settings.object(guild.getIdLong(), key);
         Role role = id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
-        return role == null || !DiscordSetup.harmless(role, settings) ? "Diese Rolle steht nicht mehr zur Wahl." : flip(guild, member, role, "sep:pings", DiscordSetup.PINGS);
+        return role == null || !DiscordSetup.harmless(role, settings) ? "Diese Rolle steht nicht mehr zur Wahl." : flip(guild, member, role);
     }
 
-    /**
-     * Gibt oder nimmt eine Rolle, und dazu ihre Überschrift im Profil.
-     *
-     * @param group Schlüssel aller Rollen unter dieser Überschrift
-     */
-    private String flip(Guild guild, Member member, Role role, String heading, List<String> group) {
+    private String flip(Guild guild, Member member, Role role) {
         boolean had = member.getUnsortedRoles().contains(role);
-        if (had) {
-            guild.removeRoleFromMember(member, role).complete();
-        } else {
-            guild.addRoleToMember(member, role).complete();
-        }
-        OptionalLong id = settings.object(guild.getIdLong(), heading);
-        Role title = id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
-        if (title != null) {
-            boolean others = group.stream().map(key -> settings.object(guild.getIdLong(), key)).filter(OptionalLong::isPresent)
-                    .anyMatch(i -> i.getAsLong() != role.getIdLong() && member.getUnsortedRoles().stream().anyMatch(r -> r.getIdLong() == i.getAsLong()));
-            boolean has = member.getUnsortedRoles().contains(title);
-            if (!had && !has) {
-                guild.addRoleToMember(member, title).complete();
-            } else if (had && !others && has) {
-                guild.removeRoleFromMember(member, title).complete();
-            }
-        }
+        (had ? guild.removeRoleFromMember(member, role) : guild.addRoleToMember(member, role)).complete();
+        // Ohne die Freigabe für Mitglieder ist das die Gelegenheit, die übrigen Rollen nachzutragen.
+        touch(member);
         return had ? "Die Rolle „" + role.getName() + "“ hast du abgegeben." : "Du hast jetzt die Rolle „" + role.getName() + "“.";
     }
 
@@ -818,7 +909,7 @@ public class DiscordBot extends ListenerAdapter {
         if (role == null || !DiscordSetup.harmless(role, settings)) {
             return "Diese Rolle steht nicht mehr zur Wahl.";
         }
-        return flip(guild, member, role, "sep:picks", options.picks().stream().map(p -> "role:" + p.key()).toList());
+        return flip(guild, member, role);
     }
 
     @Override
@@ -835,6 +926,10 @@ public class DiscordBot extends ListenerAdapter {
                     .orElse("Dieses Thema gibt es nicht mehr."));
         } else if (id.equals("link:code")) {
             answer(event, () -> link(event, event.getValue("code").getAsString()));
+        } else if (id.equals("room:naming") && event.getChannelType() == ChannelType.VOICE) {
+            answer(event, () -> rooms.rename(member, event.getChannel().asVoiceChannel(), event.getValue("name").getAsString()));
+        } else if (id.equals("room:sizing") && event.getChannelType() == ChannelType.VOICE) {
+            answer(event, () -> rooms.resize(member, event.getChannel().asVoiceChannel(), event.getValue("size").getAsString()));
         } else if (id.equals("game:replying")) {
             answer(event, () -> mirror.reply(member, event.getChannel().getIdLong(), event.getValue("text").getAsString()));
         } else if (id.equals("ticket:closing") && event.getChannelType() == ChannelType.TEXT) {
@@ -892,6 +987,9 @@ public class DiscordBot extends ListenerAdapter {
         switch (event.getName()) {
             case "rangliste" -> event.replyEmbeds(DiscordEmbeds.of(event.getJDA().getSelfUser(), settings.options().rgb())
                     .setTitle("🏆 Rangliste der letzten 7 Tage").setDescription(links.ranking()).build()).setAllowedMentions(Set.of()).queue();
+            case "level" -> card(event);
+            case "bestenliste" -> best(event);
+            case "umfrage" -> poll(event);
             case "profil" -> profile(event);
             case "verknuepfen" -> answer(event, () -> link(event, event.getOption("code").getAsString()));
             case "verwarnen" -> answer(event, () -> moderation.warn(member, event.getOption("mitglied").getAsMember(),
@@ -906,6 +1004,36 @@ public class DiscordBot extends ListenerAdapter {
             }
         }
         return true;
+    }
+
+    private void card(SlashCommandInteractionEvent event) {
+        if (!settings.options().life().levels().on()) {
+            event.replyEmbeds(note("Stufen sind auf diesem Server zurzeit abgeschaltet.")).setEphemeral(true).queue();
+            return;
+        }
+        EmbedBuilder embed = new EmbedBuilder().setColor(settings.options().rgb());
+        levels.card(embed, event.getOption("mitglied") == null ? event.getUser() : event.getOption("mitglied").getAsUser());
+        event.replyEmbeds(embed.build()).queue();
+    }
+
+    private void best(SlashCommandInteractionEvent event) {
+        String top = levels.top(false, 10);
+        event.replyEmbeds(DiscordEmbeds.of(event.getJDA().getSelfUser(), settings.options().rgb()).setTitle("🏅 Bestenliste des Servers")
+                .setDescription(top.isEmpty() ? "Noch hat niemand Punkte gesammelt." : top).build()).setAllowedMentions(Set.of()).queue();
+    }
+
+    private void poll(SlashCommandInteractionEvent event) {
+        List<String> answers = Arrays.stream(event.getOption("antworten").getAsString().split("\\|")).map(String::strip).filter(a -> !a.isEmpty()).distinct().toList();
+        if (!settings.options().life().polls() || answers.size() < 2 || answers.size() > 10 || answers.stream().anyMatch(a -> a.length() > 55)) {
+            event.replyEmbeds(note(!settings.options().life().polls() ? "Umfragen sind zurzeit abgeschaltet."
+                    : "Gib 2 bis 10 verschiedene Antworten mit je höchstens 55 Zeichen an, getrennt mit |.")).setEphemeral(true).queue();
+            return;
+        }
+        long hours = event.getOption("stunden") == null ? 24 : event.getOption("stunden").getAsLong();
+        MessagePollBuilder poll = new MessagePollBuilder(event.getOption("frage").getAsString()).setDuration(Duration.ofHours(hours))
+                .setMultiAnswer(event.getOption("mehrfach") != null && event.getOption("mehrfach").getAsBoolean());
+        answers.forEach(poll::addAnswer);
+        event.reply(new MessageCreateBuilder().setPoll(poll.build()).build()).queue(null, e -> LOG.warn("Umfrage nicht gestartet: {}", e.getMessage()));
     }
 
     private static Optional<Topic> topic(Options options, String label) {
@@ -949,6 +1077,7 @@ public class DiscordBot extends ListenerAdapter {
                 post();
                 mirror();
                 roles();
+                guild().ifPresent(this::life);
             });
         }
     }
@@ -959,6 +1088,56 @@ public class DiscordBot extends ListenerAdapter {
         tickets.cleanup();
         moderation.cleanup();
         links.forgetCodes();
+        games.cleanup();
+    }
+
+    /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
+    private void life(Guild guild) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(levels::voices, games::tick, giveaways::tick, pulse::counters, this::week)) {
+            try {
+                part.accept(guild);
+            } catch (RuntimeException e) {
+                LOG.warn("Discord: {}", e.getMessage());
+            }
+        }
+    }
+
+    /** Montags ab 10 Uhr: die Besten der letzten Woche, danach beginnt die Zählung neu. */
+    private void week(Guild guild) {
+        ZonedDateTime now = ZonedDateTime.now(DiscordGames.ZONE);
+        String week = now.get(IsoFields.WEEK_BASED_YEAR) + "-" + now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+        List<String> known = db.sql("SELECT ref FROM discord_posts WHERE kind = 'week'").query(String.class).list();
+        if (known.contains(week) || !known.isEmpty() && now.getDayOfWeek() == DayOfWeek.MONDAY && now.getHour() < 10) {
+            return;
+        }
+        remember("week", week, () -> {
+            String top = levels.top(true, 5);
+            // Beim ersten Mal läuft die Woche schon, dann gibt es noch nichts zu ehren.
+            if (!known.isEmpty() && settings.options().life().weekly()) {
+                target(guild, DiscordSetup.HALL).ifPresent(channel -> send(channel, "🏆 Die Besten der Woche",
+                        (top.isEmpty() ? "" : "**Hier auf Discord**\n" + top + "\n") + "**Im Spiel**\n" + links.ranking(), null));
+            }
+        });
+        if (!known.isEmpty()) {
+            levels.newWeek();
+        }
+    }
+
+    /** Startet ein Gewinnspiel im eigenen Kanal. */
+    public DiscordGiveaways.Giveaway giveaway(DiscordGiveaways.Draft draft, long by) {
+        DiscordGiveaways.check(draft);
+        StandardGuildMessageChannel channel = target(connected(), DiscordSetup.GIVEAWAYS).filter(StandardGuildMessageChannel::canTalk)
+                .orElseThrow(() -> ApiException.conflict("Der Kanal für Gewinnspiele fehlt noch. Lege ihn unter „Bot und Aufbau“ mit „Nur ergänzen“ an."));
+        try {
+            return giveaways.start(channel, draft, by);
+        } catch (RuntimeException e) {
+            LOG.warn("Gewinnspiel nicht gestartet: {}", e.getMessage());
+            throw ApiException.conflict("Discord hat das Gewinnspiel nicht angenommen.");
+        }
+    }
+
+    public DiscordGiveaways.Giveaway cancelGiveaway(long id) {
+        return giveaways.cancel(guild().orElse(null), id);
     }
 
     /** Übernimmt neue Neuigkeiten und meldet eine neue Version des Spiels. */
@@ -974,7 +1153,10 @@ public class DiscordBot extends ListenerAdapter {
         // Wer nach dem Update noch keinen eigenen Kanal hat, liest es bei den Ankündigungen.
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
         post(options.globals(), guild.get(), present(guild.get(), DiscordSetup.GLOBALS), this::globals);
-        post(options.ads(), guild.get(), DiscordSetup.ADS, this::ads);
+        post(options.ads(), guild.get(), DiscordSetup.ADS, channel -> {
+            ads(channel);
+            retrofit(channel);
+        });
         // Ohne eigenen Kanal bleibt es still: Namen neuer Konten gehören nicht in die öffentlichen Ankündigungen.
         post(options.signups(), guild.get(), DiscordSetup.SIGNUPS, channel -> signups(channel, config));
         if (options.tiktok().on() && !Instant.now().isBefore(tiktokNext)) {
@@ -1212,9 +1394,44 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void advertise(StandardGuildMessageChannel channel, AllianceAds.Ad ad) {
-        send(channel, "📣 " + ad.alliance() + " [" + ad.tag() + "]", ad.text() + "\n\n👥 **" + ad.members()
-                + (ad.members() == 1 ? " Mitglied" : " Mitglieder") + "** · Beitreten: im Spiel unter „Verbund“ nach **"
-                + ad.tag() + "** suchen", null);
+        Optional<String> url = address.url();
+        send(channel, "📣 " + ad.alliance() + " [" + ad.tag() + "]", ad.text() + AD_FOOT + ad.members()
+                + (ad.members() == 1 ? " Mitglied" : " Mitglieder") + "** · Beitreten: "
+                + (url.isPresent() ? "Knopf unter dieser Nachricht" : "im Spiel unter „Verbund“ nach **" + ad.tag() + "** suchen"), null,
+                url.map(u -> joinButton(u, ad.allianceId())).orElse(null));
+    }
+
+    private static Button joinButton(String url, long allianceId) {
+        return Button.link(url + "/?verbund=" + allianceId, "🤝 Verbund beitreten");
+    }
+
+    /**
+     * Gibt früher gesendeter Werbung den Knopf zum Beitreten, je Kanal und Adresse des Spiels einmal. Welcher Verbund gemeint
+     * ist, sagt der gebuchte Text, denn Name und Kürzel können sich seitdem geändert haben.
+     */
+    private void retrofit(StandardGuildMessageChannel channel) {
+        Optional<String> url = address.url();
+        String ref = channel.getId() + " " + url.orElse("");
+        if (url.isEmpty() || db.sql("SELECT EXISTS (SELECT 1 FROM discord_posts WHERE kind = 'ad-buttons' AND ref = :ref)")
+                .param("ref", ref).query(Boolean.class).single()) {
+            return;
+        }
+        Map<String, Long> booked = new HashMap<>();
+        db.sql("SELECT text, alliance_id FROM alliance_ads ORDER BY id").query(rs -> {
+            booked.put(rs.getString("text"), rs.getLong("alliance_id"));
+        });
+        long self = channel.getJDA().getSelfUser().getIdLong();
+        channel.getIterableHistory().stream().limit(AD_HISTORY).filter(m -> m.getAuthor().getIdLong() == self && m.getEmbeds().size() == 1)
+                .forEach(message -> {
+                    String text = message.getEmbeds().get(0).getDescription();
+                    int foot = text == null ? -1 : text.lastIndexOf(AD_FOOT);
+                    Long alliance = foot < 0 ? null : booked.get(text.substring(0, foot));
+                    if (alliance != null) {
+                        message.editMessageComponents(ActionRow.of(joinButton(url.get(), alliance)))
+                                .queue(null, e -> LOG.warn("Werbung ohne Knopf geblieben: {}", e.getMessage()));
+                    }
+                });
+        posted("ad-buttons", ref);
     }
 
     private void events(StandardGuildMessageChannel channel) {
@@ -1312,9 +1529,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private Optional<StandardGuildMessageChannel> target(Guild guild, String key) {
-        OptionalLong id = settings.object(guild.getIdLong(), key);
-        return id.isPresent() ? Optional.ofNullable(guild.getChannelById(StandardGuildMessageChannel.class,
-                id.getAsLong())) : Optional.empty();
+        return settings.channel(guild, key);
     }
 
     private void news(StandardGuildMessageChannel channel, Config config) {
@@ -1385,11 +1600,17 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void send(StandardGuildMessageChannel channel, String title, String text, String ping) {
+        send(channel, title, text, ping, null);
+    }
+
+    /** @param button steht unter der Nachricht, {@code null} für keinen */
+    private void send(StandardGuildMessageChannel channel, String title, String text, String ping, Button button) {
         OptionalLong role = ping == null ? OptionalLong.empty() : settings.object(channel.getGuild().getIdLong(), ping);
         // Eine Erwähnung benachrichtigt nur außerhalb der Embeds.
         channel.sendMessage(role.isPresent() ? "<@&" + role.getAsLong() + ">" : "").addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                 .setTitle(DiscordTickets.cut(title, 250)).setTimestamp(Instant.now())
-                .setDescription(DiscordTickets.cut(text, 4000)).build()).setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();
+                .setDescription(DiscordTickets.cut(text, 4000)).build()).setComponents(button == null ? List.of() : List.of(ActionRow.of(button)))
+                .setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();
     }
 
     /** Merkt sich die Meldung vor dem Senden: Geht nur die Antwort verloren, soll sie nicht noch einmal hinausgehen. */

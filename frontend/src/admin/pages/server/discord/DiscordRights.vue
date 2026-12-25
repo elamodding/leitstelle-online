@@ -33,6 +33,7 @@ const value = (event: Event) => (event.target as HTMLInputElement).value
           <input class="input color" type="color" :aria-label="`Farbe für ${role.label}`" :value="splitRole(form.roleNames[role.key] ?? '').color" @input="rename(role.key, { color: value($event) })" />
         </div>
       </template>
+      <p class="muted">„Nicht verknüpft“ und die Überschriften hat jeder von selbst, die des Teams nur, wer auch einen Teamrang oder eine Rolle des Teams hat. Seine eigene Rolle gibt sich der Bot, sobald er auf dem Server „Administrator“ ist. Damit sie ganz oben steht, zieh in Discord die Rolle, die er beim Einladen bekommen hat, an die Spitze.</p>
       <p class="muted">Die Rollen für Ränge legt der Bot selbst an und hält sie aktuell: die der Spieler nach „Ränge“, die des Teams nach „Team und Rechte“. Sie haben auf Discord keine Rechte, die regeln allein Leitung, Moderation und Support.</p>
       <h3>Rollen zur Wahl</h3>
       <label class="field">Eine je Zeile, dahinter auf Wunsch eine Farbe wie #E53935 <textarea v-model.lazy="picks" class="input" rows="7" /></label>

@@ -59,7 +59,8 @@ class DiscordTest extends AdminFixtures {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
-                "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
+                "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
+                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff_ranks").update();
@@ -372,6 +373,21 @@ class DiscordTest extends AdminFixtures {
         }
         assertThat(posts("verbandswerbung")).hasSize(4);
         assertThat(leader.get("/api/v1/alliance/ads").body().at("/ads/0/state").asText()).isEqualTo("DONE");
+
+        // Mit der Adresse des Spiels bekommen auch die früheren den Knopf zum Beitreten.
+        assertThat(posts("verbandswerbung").toString()).doesNotContain("?verbund=");
+        ObjectNode options = state().get("options").deepCopy();
+        assertThat(owner.send("PUT", PATH + "/options", options.deepCopy().put("gameUrl", "spiel.example.de/x"), true).status()).isEqualTo(400);
+        ok(owner.send("PUT", PATH + "/options", options.put("gameUrl", "https://spiel.example.de"), true));
+        round();
+        String link = "https://spiel.example.de/?verbund=" + alliance;
+        eventually().untilAsserted(() -> assertThat(posts("verbandswerbung")).hasSize(4).allMatch(m -> m.toString().contains(link)));
+        ok(book(leader, text, 1, 10_000));
+        db.sql("UPDATE alliance_ads SET next_at = now() WHERE alliance_id = :id AND state = 'RUNNING'").param("id", alliance).update();
+        round();
+        assertThat(posts("verbandswerbung")).hasSize(5).allMatch(m -> m.toString().contains(link));
+        assertThat(member.get("/api/v1/alliances/" + alliance).body().get("members").asInt()).isEqualTo(2);
+        assertThat(member.get("/api/v1/alliances/999999").status()).isEqualTo(404);
     }
 
     @Test
@@ -728,7 +744,8 @@ class DiscordTest extends AdminFixtures {
 
         Client client = linked(LENA);
 
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Neuling"), roleId("Verknüpft")));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Neuling"), roleId("Verknüpft"))
+                .doesNotContain(roleId("Nicht verknüpft"), roleId("TEAM")));
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("Lena");
         command(LENA, List.of(), "profil");
         expectReply(client.name);
@@ -739,14 +756,19 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE users SET rank_points = 65000, role = 'TRIAL_MODERATOR' WHERE id = :id").param("id", client.id).update();
         reconnect();
         eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA))
-                .contains(roleId("Disponent"), roleId("Test-Moderator"), roleId("Verknüpft")).doesNotContain(roleId("Neuling")));
+                .contains(roleId("Disponent"), roleId("Test-Moderator"), roleId("Verknüpft"), roleId("TEAM")).doesNotContain(roleId("Neuling")));
 
         // Dasselbe Discord-Konto gehört danach nur noch zum zweiten Spielkonto.
         Client second = linked(LENA);
         assertThat(client.get("/api/v1/discord").body().has("name")).isFalse();
 
         ok(second.send("DELETE", "/api/v1/discord", null, true));
-        eventually().until(() -> discord.memberRoles.get(LENA).isEmpty());
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).containsExactlyInAnyOrderElementsOf(everyone()));
+    }
+
+    /** Das hat auch, wer nicht verknüpft ist. */
+    private List<String> everyone() {
+        return List.of(roleId("Nicht verknüpft"), roleId("LEITSTELLE"), roleId("AKTIVITÄT"), roleId("INTERESSEN"), roleId("BENACHRICHTIGUNGEN"));
     }
 
     @Test
@@ -894,7 +916,7 @@ class DiscordTest extends AdminFixtures {
         String channel = openGameChannel(client, "Lösch mich");
         db.sql("DELETE FROM users WHERE id = :id").param("id", client.id).update();
         ReflectionTestUtils.invokeMethod(bot, "unlinked");
-        eventually().until(() -> !discord.channels.containsKey(channel) && discord.memberRoles.get(LENA).isEmpty());
+        eventually().until(() -> !discord.channels.containsKey(channel) && !discord.memberRoles.get(LENA).contains(roleId("Verknüpft")));
 
         // Ohne den Abgleich verschwinden die Kanäle, mit ihm kommen sie samt Verlauf zurück.
         String second = openGameChannel(player(), "Bleibt im Spiel");
@@ -1072,7 +1094,8 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(13);
+        assertThat(options.get("roleNames")).hasSize(16);
+        assertThat(options.get("life").get("quiz").get("questions")).isNotEmpty();
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
         assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);
@@ -1201,5 +1224,224 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/options", options.put("signups", true), true));
         round();
         assertThat(posts("registrierungen")).hasSize(1);
+    }
+
+    private void life(java.util.function.Consumer<ObjectNode> change) {
+        ObjectNode options = state().get("options").deepCopy();
+        change.accept((ObjectNode) options.get("life"));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+    }
+
+    private void minute() {
+        ReflectionTestUtils.invokeMethod(bot, "tick");
+        round();
+    }
+
+    private String button(String channel, String prefix) {
+        java.util.regex.Matcher found = java.util.regex.Pattern.compile("\"(" + prefix + "[^\"]*)\"").matcher(discord.calls.stream()
+                .filter(c -> c.method().equals("POST") && c.path().equals("/channels/" + channel + "/messages")).map(Call::body)
+                .filter(b -> b.contains("\"" + prefix)).reduce((a, b) -> b).orElseThrow());
+        assertThat(found.find()).isTrue();
+        return found.group(1);
+    }
+
+    @Test
+    void everyoneGetsTheirRolesAndTheBotCrownsItself() throws Exception {
+        String veteran = "340000000000000001";
+        // War schon vor dem Bot da und hat noch keine Rolle.
+        discord.memberRoles.put(veteran, List.of());
+        discord.botPermissions = ~0L >>> 10;
+        connect();
+        setup();
+
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(veteran)).containsExactlyInAnyOrderElementsOf(everyone()));
+        String crest = roleId("Leitstellen-Bot");
+        assertThat(discord.role("Leitstellen-Bot").get("permissions").asLong()).isEqualTo(8);
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(FakeDiscord.BOT)).containsExactly(crest));
+        assertThat(discord.roles.values()).filteredOn(r -> !r.get("id").asText().equals(crest))
+                .allMatch(r -> (r.path("permissions").asLong() & 8) == 0);
+
+        discord.join(LENA);
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).containsExactlyInAnyOrderElementsOf(everyone()));
+
+        rebuild();
+        assertThat(roleId("Leitstellen-Bot")).as("bleibt beim Leeren, sonst verlöre der Bot unterwegs seine Rechte").isEqualTo(crest);
+        assertThat(discord.roles.values()).filteredOn(r -> FakeDiscord.plain(r).equals("Leitstellen-Bot")).hasSize(1);
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).containsAll(everyone()));
+    }
+
+    @Test
+    void withoutAdministratorTheBotSaysWhatIsMissing() {
+        connect();
+        setup();
+        assertThat(state().get("bot").get("missing").toString()).contains("Administrator");
+        assertThat(discord.role("Leitstellen-Bot")).isNull();
+    }
+
+    @Test
+    void enteringTheDoorOpensAnOwnVoiceChannel() throws Exception {
+        connect();
+        setup();
+        discord.voice(LENA, id("Kanal öffnen"));
+        eventually().until(() -> discord.channel("Funkkreis Lena") != null);
+        String room = id("Funkkreis Lena");
+        assertThat(discord.channel("Funkkreis Lena").get("parent_id").asText()).isEqualTo(id("Eigene Funkkreise"));
+        eventually().untilAsserted(() -> assertThat(posts("Funkkreis Lena").toString()).contains("<@" + LENA + ">"));
+
+        discord.voice(MOD, room);
+        click(MOD, List.of(), room, "room:lock");
+        expectReply("Das kann nur, wem der Kanal gehört");
+        click(LENA, List.of(), room, "room:lock");
+        expectReply("Der Kanal ist geschlossen");
+        assertThat(discord.channel("Funkkreis Lena").get("permission_overwrites")).anyMatch(o -> o.get("deny").asLong() == 1L << 20);
+
+        discord.voice(LENA, null);
+        eventually().untilAsserted(() -> {
+            click(MOD, List.of(), room, "room:take");
+            assertThat(replies()).extracting(Call::body).anyMatch(b -> b.contains("gehört jetzt dir"));
+        });
+        discord.voice(MOD, null);
+        eventually().until(() -> !discord.channels.containsKey(room));
+        assertThat(db.sql("SELECT count(*) FROM discord_rooms").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void writingRaisesTheLevelAndPaysLinkedPlayers() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        long before = credits(client);
+        life(l -> ((ObjectNode) l.get("levels")).put("message", 100).put("pause", 0));
+        discord.write(id("allgemein"), LENA, "Guten Morgen zusammen");
+
+        eventually().untilAsserted(() -> assertThat(posts("ruhmeshalle").toString()).contains("Stufe 1", "Anwärter"));
+        assertThat(credits(client)).isEqualTo(before + 1000);
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Anwärter")));
+        // Was das Team unter sich schreibt, zählt nicht.
+        discord.write(id("team-chat"), MOD, "Interne Notiz");
+        // Zu schnell hintereinander zählt nur einmal.
+        life(l -> ((ObjectNode) l.get("levels")).put("message", 5).put("pause", 3600));
+        discord.write(id("allgemein"), LENA, "Und noch etwas");
+        command(LENA, List.of(), "level");
+        expectReply("Stufe 1");
+        assertThat(db.sql("SELECT xp FROM discord_members").query(Long.class).list()).containsExactly(100L);
+    }
+
+    @Test
+    void theDailyQuizIsAskedOnceAndRewardsRightAnswers() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        long before = credits(client);
+        life(l -> {
+            ((ObjectNode) l.get("quiz")).put("hour", 0).putArray("questions").add("Notruf? | 112 | 999");
+            ((ObjectNode) l.get("levels")).put("credits", 0);
+        });
+        minute();
+        eventually().until(() -> posts("quiz").size() == 1);
+        minute();
+        String question = button(id("quiz"), "quiz:");
+        int right = db.sql("SELECT correct FROM discord_quiz").query(Integer.class).single();
+        String prefix = question.substring(0, question.lastIndexOf(':') + 1);
+        click(LENA, List.of(), id("quiz"), prefix + right);
+        expectReply("Deine Antwort: **112**");
+        click(LENA, List.of(), id("quiz"), prefix + (1 - right));
+        expectReply("es zählt die erste Antwort");
+        click(MOD, List.of(), id("quiz"), prefix + (1 - right));
+        expectReply("Deine Antwort: **999**");
+        assertThat(posts("quiz")).hasSize(1);
+
+        db.sql("UPDATE discord_quiz SET posted_at = now() - interval '1 day'").update();
+        minute();
+        eventually().untilAsserted(() -> assertThat(credits(client)).isEqualTo(before + 2000));
+        eventually().untilAsserted(() -> assertThat(db.sql("SELECT xp FROM discord_members WHERE discord_id = :id").param("id", Long.parseLong(LENA))
+                .query(Long.class).single()).isEqualTo(100));
+        eventually().until(() -> discord.calls.stream().anyMatch(c -> c.method().equals("PATCH") && c.body().contains("1 von 2 Antworten waren richtig")));
+    }
+
+    @Test
+    void aGiveawayPaysItsWinnersOnce() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        long before = credits(client);
+        Map<String, Object> draft = new java.util.HashMap<>(Map.of("title", "Adventslos", "text", "Viel Glück", "credits", 5000, "winners", 3,
+                "endsAt", java.time.Instant.now().plus(Duration.ofHours(1)).toString(),
+                "booster", Map.of("kind", "WORK", "scope", "PLAYER", "factor", 2, "minutes", 30)));
+        assertThat(admin(Role.ADMIN).post(PATH + "/giveaways", draft).status()).isEqualTo(403);
+        Response started = owner.post(PATH + "/giveaways", draft);
+        ok(started);
+        assertThat(posts("gewinnspiele").toString()).contains("Adventslos", "5.000 Credits");
+        String enter = button(id("gewinnspiele"), "gift:");
+        click(MOD, List.of(), id("gewinnspiele"), enter);
+        expectReply("Verknüpfe zuerst dein Spielkonto");
+        click(LENA, List.of(), id("gewinnspiele"), enter);
+        expectReply("Du bist dabei");
+
+        db.sql("UPDATE discord_giveaways SET ends_at = now()").update();
+        minute();
+        minute();
+        eventually().untilAsserted(() -> assertThat(posts("gewinnspiele")).hasSize(2));
+        assertThat(credits(client)).isEqualTo(before + 5000);
+        assertThat(db.sql("SELECT count(*) FROM boosters WHERE user_id = :id").param("id", client.id).query(Long.class).single()).isEqualTo(1);
+        JsonNode row = owner.get(PATH + "/giveaways").body().get(0);
+        assertThat(row.get("won").get(0).asText()).isEqualTo("Lena");
+        click(LENA, List.of(), id("gewinnspiele"), enter);
+        expectReply("ist vorbei");
+
+        ok(owner.post(PATH + "/giveaways", draft));
+        long second = owner.get(PATH + "/giveaways").body().get(0).get("id").asLong();
+        ok(owner.send("DELETE", PATH + "/giveaways/" + second, null, true));
+        assertThat(owner.send("DELETE", PATH + "/giveaways/" + second, null, true).status()).isEqualTo(409);
+        draft.put("credits", 0);
+        draft.remove("booster");
+        assertThat(owner.post(PATH + "/giveaways", draft).status()).isEqualTo(400);
+    }
+
+    @Test
+    void theFirstToTakeAnAlarmWins() throws Exception {
+        connect();
+        setup();
+        String channel = id("allgemein");
+        long alarm = db.sql("INSERT INTO discord_alarms (channel_id, message_id, text) VALUES (:channel, 1, 'Katze auf dem Baum') RETURNING id")
+                .param("channel", Long.parseLong(channel)).query(Long.class).single();
+        click(LENA, List.of(), channel, "alarm:" + alarm);
+        expectReply("Du warst am schnellsten");
+        click(MOD, List.of(), channel, "alarm:" + alarm);
+        expectReply("Zu spät");
+        assertThat(db.sql("SELECT xp FROM discord_members").query(Long.class).list()).containsExactly(50L);
+    }
+
+    @Test
+    void suggestionsPollsAndCountersWork() throws Exception {
+        connect();
+        setup();
+        String message = discord.write(id("vorschläge"), LENA, "Mehr Rettungshunde");
+        eventually().until(() -> discord.calls.stream().filter(c -> c.path().contains(message + "/reactions/")).count() == 2
+                && discord.calls.stream().anyMatch(c -> c.path().contains(message + "/threads") && c.body().contains("Mehr Rettungshunde")));
+        command(MOD, List.of(), "umfrage", "{\"name\": \"frage\", \"type\": 3, \"value\": \"Wann üben wir?\"}",
+                "{\"name\": \"antworten\", \"type\": 3, \"value\": \"Freitag | Samstag\"}");
+        eventually().until(() -> replies().stream().anyMatch(c -> c.body().contains("\"poll\"") && c.body().contains("Samstag")));
+        minute();
+        eventually().until(() -> discord.channel("Mitglieder: 2") != null);
+        assertThat(discord.channel("Mitglieder: 2").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);
+    }
+
+    @Test
+    void theWeekIsHonouredOnce() {
+        connect();
+        setup();
+        db.sql("INSERT INTO discord_members (discord_id, name, xp, week_xp) VALUES (1, 'Fleißig', 80, 70)").update();
+        db.sql("DELETE FROM discord_posts WHERE kind = 'week'").update();
+        db.sql("INSERT INTO discord_posts (kind, ref) VALUES ('week', '2020-1')").update();
+        net.dv8tion.jda.api.entities.Guild guild = ((java.util.Optional<net.dv8tion.jda.api.entities.Guild>)
+                ReflectionTestUtils.<java.util.Optional<net.dv8tion.jda.api.entities.Guild>>invokeMethod(bot, "guild")).orElseThrow();
+        boolean early = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Berlin")).getDayOfWeek() == java.time.DayOfWeek.MONDAY;
+        ReflectionTestUtils.invokeMethod(bot, "week", guild);
+        ReflectionTestUtils.invokeMethod(bot, "week", guild);
+        if (!early) {
+            assertThat(posts("ruhmeshalle")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Fleißig", "70 Punkte"));
+            assertThat(db.sql("SELECT week_xp FROM discord_members").query(Long.class).single()).isZero();
+        }
     }
 }

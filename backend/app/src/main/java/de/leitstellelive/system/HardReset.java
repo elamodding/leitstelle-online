@@ -132,6 +132,8 @@ public class HardReset implements ApplicationRunner {
                 case SETTINGS -> {
                     clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
+                            "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
+                            "discord_giveaway_entries", "discord_giveaways",
                             "radio_lines", "staff_ranks");
                     ranks.restore();
                     rewards.restore();

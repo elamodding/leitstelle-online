@@ -60,6 +60,10 @@ final class DiscordGuard {
         return rules.caps() > 0 && shouting(text, rules.caps()) ? Optional.of("Fast nur Großbuchstaben") : Optional.empty();
     }
 
+    static boolean invites(String text) {
+        return INVITE.matcher(text).find();
+    }
+
     private static boolean foreignLink(String text, List<String> domains) {
         Matcher links = LINK.matcher(text);
         while (links.find()) {

@@ -233,6 +233,7 @@ export const api = {
   report: (missionId: number, text: string, toChat = false) =>
     request<void>('POST', `/api/v1/missions/${missionId}/reports`, { text, toChat }),
   share: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/share`),
+  alliance: (id: number) => request<AllianceSummary>('GET', `/api/v1/alliances/${id}`),
   searchAlliances: (query: string) =>
     request<AllianceSummary[]>('GET', `/api/v1/alliances?q=${encodeURIComponent(query)}`),
   foundAlliance: (name: string, tag: string, description: string) =>

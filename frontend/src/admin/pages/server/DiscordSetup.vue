@@ -4,7 +4,9 @@ import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
 import type { DiscordOptions, DiscordState } from '../../types'
 import DiscordConnect from './discord/DiscordConnect.vue'
+import DiscordGiveaways from './discord/DiscordGiveaways.vue'
 import DiscordGuard from './discord/DiscordGuard.vue'
+import DiscordLife from './discord/DiscordLife.vue'
 import DiscordLook from './discord/DiscordLook.vue'
 import DiscordMembers from './discord/DiscordMembers.vue'
 import DiscordPortal from './discord/DiscordPortal.vue'
@@ -16,7 +18,7 @@ import DiscordTikTok from './discord/DiscordTikTok.vue'
 const PAGES = [
   { key: 'bot', label: 'Bot und Aufbau' }, { key: 'portal', label: 'Überblick' }, { key: 'struktur', label: 'Kanäle und Texte' },
   { key: 'rechte', label: 'Rollen und Rechte' }, { key: 'aussehen', label: 'Aussehen' }, { key: 'mitglieder', label: 'Verknüpfen und Begrüßen' },
-  { key: 'tiktok', label: 'TikTok' }, { key: 'moderation', label: 'Moderation' },
+  { key: 'leben', label: 'Leben und Spiele' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'moderation', label: 'Moderation' },
 ] as const
 const FAST_MS = 1_500
 const SLOW_MS = 10_000
@@ -28,8 +30,8 @@ const page = ref<(typeof PAGES)[number]['key']>('bot')
 const busy = ref(false)
 const bot = computed(() => state.value?.bot)
 const active = computed(() => bot.value !== undefined && bot.value.status !== 'OFF')
-const pages = computed(() => PAGES.filter((p) => p.key !== 'portal' || bot.value?.server))
-const editing = computed(() => page.value !== 'bot' && page.value !== 'portal')
+const pages = computed(() => PAGES.filter((p) => !['portal', 'gewinne'].includes(p.key) || bot.value?.server))
+const editing = computed(() => page.value !== 'bot' && page.value !== 'portal' && page.value !== 'gewinne')
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(state.value?.options))
 let timer: ReturnType<typeof setTimeout> | undefined
 let closed = false
@@ -94,11 +96,13 @@ async function save() {
     <p v-if="changed && !editing" class="box" role="status">Du hast Änderungen noch nicht gespeichert. <button type="button" class="btn btn-small" :disabled="busy" @click="save">Speichern</button></p>
     <DiscordConnect v-if="page === 'bot'" :state="state" :active="active" :busy="busy" :changed="changed" :act="act" />
     <DiscordPortal v-else-if="page === 'portal'" :bot="bot" :names="state.options.roleNames" />
+    <DiscordGiveaways v-else-if="page === 'gewinne'" />
     <form v-else class="settings" @submit.prevent="save">
       <DiscordStructure v-if="page === 'struktur'" v-model="form" />
       <DiscordRights v-else-if="page === 'rechte'" v-model="form" :rights="state.rights" />
       <DiscordLook v-else-if="page === 'aussehen'" v-model="form" />
       <DiscordMembers v-else-if="page === 'mitglieder'" v-model="form" :members="!active || bot.members" />
+      <DiscordLife v-else-if="page === 'leben'" v-model="form" />
       <DiscordTikTok v-else-if="page === 'tiktok'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.tiktok" />
       <DiscordGuard v-else v-model="form" :content="!active || bot.content" />
       <div class="actions sticky">

@@ -125,6 +125,12 @@ class AllianceController {
         return alliances.search(q);
     }
 
+    /** Ein einzelner Verbund, zum Beispiel für den Link aus seiner Werbung. */
+    @GetMapping("/alliances/{id}")
+    AllianceService.Summary summary(@PathVariable long id) {
+        return alliances.summary(id);
+    }
+
     @PostMapping("/alliances")
     AllianceService.View found(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody FoundRequest body) {
         filter.requireClean(body.name, body.tag, body.description);

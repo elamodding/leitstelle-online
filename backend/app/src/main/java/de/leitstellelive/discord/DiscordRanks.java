@@ -129,7 +129,7 @@ class DiscordRanks {
     }
 
     /** Nach einem Hard-Reset kennt der Bot seine Rollen nicht mehr. Eine gleichnamige ohne Rechte übernimmt er, statt sie doppelt anzulegen. */
-    private Role known(Guild guild, String key, Pick look) {
+    Role known(Guild guild, String key, Pick look) {
         Role role = role(guild, key);
         if (role != null) {
             return role;
@@ -144,7 +144,7 @@ class DiscordRanks {
         return found;
     }
 
-    private static boolean same(Role role, Pick look) {
+    static boolean same(Role role, Pick look) {
         return role.getName().equals(look.name()) && (role.getColors().getPrimaryRaw() & 0xFFFFFF) == look.color();
     }
 

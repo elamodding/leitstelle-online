@@ -137,7 +137,18 @@ final class FakeDiscord implements AutoCloseable {
         }
         if (parts[0].equals("guilds") && parts.length >= 4 && parts[2].equals("members")) {
             if (method.equals("PATCH")) {
-                memberChanges.put(parts[3], (ObjectNode) mapper.readTree(body));
+                ObjectNode change = (ObjectNode) mapper.readTree(body);
+                if (change.has("roles")) {
+                    List<String> now = new CopyOnWriteArrayList<>();
+                    change.remove("roles").forEach(r -> now.add(r.asText()));
+                    memberRoles.put(parts[3], now);
+                }
+                if (change.has("channel_id")) {
+                    voice(parts[3], change.remove("channel_id").asText());
+                }
+                if (!change.isEmpty()) {
+                    memberChanges.put(parts[3], change);
+                }
                 return null;
             }
             if (parts.length == 6) {
@@ -216,6 +227,15 @@ final class FakeDiscord implements AutoCloseable {
             return mapper.readTree("{\"id\": \"" + id() + "\", \"type\": 1, \"recipients\": ["
                     + user(mapper.readTree(body).get("recipient_id").asText(), "Lena", false) + "]}");
         }
+        if (path.contains("/reactions/")) {
+            return null;
+        }
+        if (path.endsWith("/threads")) {
+            return mapper.readTree("{\"id\": \"" + parts[3] + "\", \"guild_id\": \"" + GUILD + "\", \"parent_id\": \"" + parts[1] + "\", \"owner_id\": \"" + BOT
+                    + "\", \"type\": 11, \"name\": \"Thema\", \"message_count\": 0, \"total_message_sent\": 0, \"member_count\": 1, \"rate_limit_per_user\": 0, "
+                    + "\"thread_metadata\": {\"archived\": false, \"locked\": false, \"auto_archive_duration\": 1440, "
+                    + "\"archive_timestamp\": \"2026-12-24T12:00:00+00:00\", \"create_timestamp\": \"2026-12-24T12:00:00+00:00\"}}");
+        }
         if (parts[0].equals("channels") && parts.length > 2 && parts[2].equals("messages")) {
             List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
             if (method.equals("GET")) {
@@ -223,6 +243,10 @@ final class FakeDiscord implements AutoCloseable {
                 if (query != null && query.contains("after=")) {
                     long after = Long.parseLong(query.replaceFirst(".*after=(\\d+).*", "$1"));
                     newest.removeIf(m -> m.get("id").asLong() <= after);
+                }
+                if (query != null && query.contains("before=")) {
+                    long before = Long.parseLong(query.replaceFirst(".*before=(\\d+).*", "$1"));
+                    newest.removeIf(m -> m.get("id").asLong() >= before);
                 }
                 java.util.Collections.reverse(newest);
                 return mapper.valueToTree(newest);
@@ -233,6 +257,8 @@ final class FakeDiscord implements AutoCloseable {
                 return null;
             }
             if (method.equals("PATCH")) {
+                JsonNode change = body.startsWith("{") ? mapper.readTree(body) : mapper.createObjectNode();
+                list.stream().filter(m -> m.get("id").asText().equals(parts[3]) && change.has("components")).forEach(m -> m.set("components", change.get("components")));
                 return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()
                         .orElseGet(() -> mapper.createObjectNode().put("message", "Unknown Message").put("code", 10008));
             }
@@ -243,6 +269,9 @@ final class FakeDiscord implements AutoCloseable {
                     : "Datei");
             if (body.startsWith("{") && mapper.readTree(body).has("embeds")) {
                 mapper.readTree(body).get("embeds").forEach(e -> message.withArray("embeds").add(((ObjectNode) e).put("type", "rich")));
+            }
+            if (body.startsWith("{") && mapper.readTree(body).has("components")) {
+                message.set("components", mapper.readTree(body).get("components"));
             }
             list.add(message);
             return message;
@@ -306,6 +335,14 @@ final class FakeDiscord implements AutoCloseable {
     /** Jemand tritt dem Server bei. */
     void join(String user) throws IOException {
         dispatch("GUILD_MEMBER_ADD", ((ObjectNode) member(user)).put("guild_id", GUILD));
+    }
+
+    /** Jemand betritt oder wechselt einen Sprachkanal, {@code null} zum Verlassen. */
+    void voice(String user, String channel) throws IOException {
+        ObjectNode state = mapper.createObjectNode().put("guild_id", GUILD).put("user_id", user).put("channel_id", channel).put("session_id", "v" + user)
+                .put("deaf", false).put("mute", false).put("self_deaf", false).put("self_mute", false).put("self_video", false).put("suppress", false);
+        state.set("member", member(user));
+        dispatch("VOICE_STATE_UPDATE", state);
     }
 
     /** Jemand löscht einen Kanal von Hand. */
@@ -376,6 +413,17 @@ final class FakeDiscord implements AutoCloseable {
                 JsonNode message = mapper.readTree(data);
                 if (message.path("op").asInt() == 1) {
                     send(socket, "{\"op\": 11}");
+                } else if (message.path("op").asInt() == 8) {
+                    ObjectNode chunk = mapper.createObjectNode().put("guild_id", GUILD).put("chunk_index", 0).put("chunk_count", 1)
+                            .put("nonce", message.path("d").path("nonce").asText());
+                    chunk.putArray("not_found");
+                    ArrayNode all = chunk.putArray("members");
+                    for (String id : memberRoles.keySet()) {
+                        if (!id.equals(BOT)) {
+                            all.add(member(id));
+                        }
+                    }
+                    dispatch("GUILD_MEMBERS_CHUNK", chunk);
                 } else if (message.path("op").asInt() == 2) {
                     dispatch("READY", mapper.readTree("{\"v\": 10, \"session_id\": \"s\", \"resume_gateway_url\": \"ws://127.0.0.1:"
                             + gateway.getLocalPort() + "\", \"user\": " + user(BOT, "Funkbot", true) + ", \"private_channels\": [], "

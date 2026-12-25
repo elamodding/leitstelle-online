@@ -85,7 +85,7 @@ type Dialog =
   /** Gestaltung eines Verbundsmitglieds melden. */
   | { kind: 'graphicsReport'; id: number; name: string }
   | { kind: 'report'; id: number; name: string }
-  | { kind: 'alliance'; tab?: AllianceTab }
+  | { kind: 'alliance'; tab?: AllianceTab; join?: number }
   | { kind: 'transport'; id: number; missionId?: number }
   /** Patientenakte. `back` führt nach dem Schließen zurück ins Einsatzfenster. */
   | { kind: 'patient'; id: number; missionId: number; back: boolean }

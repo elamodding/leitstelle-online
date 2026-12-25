@@ -708,6 +708,8 @@ export interface RadioLines {
 export type DiscordStatus = 'OFF' | 'CONNECTING' | 'ONLINE' | 'ERROR'
 
 export interface DiscordOptions {
+  /** Adresse des Spiels für Links, leer nimmt die Domain des Servers. */
+  gameUrl: string
   tickets: boolean
   /** Offene Tickets je Mitglied. */
   maxOpen: number
@@ -751,6 +753,36 @@ export interface DiscordOptions {
   }
   /** Meldet neue Videos. Leerer Kanal ist der eigene des Bots, leere Benachrichtigung niemand. */
   tiktok: { on: boolean; account: string; channel: string; ping: string; text: string; minutes: number }
+  /** Was den Server lebendig macht. */
+  life: {
+    /** Eigene Sprachkanäle, {name} im Namen ist das Mitglied. */
+    rooms: { on: boolean; name: string; size: number; max: number }
+    /** Punkte und Stufen. Rollen als „10 🎖️ Name #Farbe“. */
+    levels: { on: boolean; message: number; pause: number; voice: number; announce: boolean; credits: number; roles: string[] }
+    /** Fragen als „Frage | richtig | falsch | falsch“. */
+    quiz: { on: boolean; hour: number; points: number; credits: number; questions: string[] }
+    alarm: { on: boolean; perDay: number; points: number; texts: string[] }
+    suggestions: boolean
+    counters: boolean
+    weekly: boolean
+    polls: boolean
+  }
+}
+
+export interface DiscordGiveaway {
+  id: number
+  title: string
+  text: string
+  credits: number
+  booster?: Gift
+  winners: number
+  createdBy: string
+  createdAt: string
+  endsAt: string
+  endedAt?: string
+  cancelled: boolean
+  entries: number
+  won: string[]
 }
 
 export interface DiscordTikTok {

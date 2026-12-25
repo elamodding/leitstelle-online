@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, Article, Booster, Building, DutyHours, GalleryEntry, GameEvent, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, Article, Booster, Building, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -236,6 +236,10 @@ export const adminApi = {
   discordTikTok: () => get<DiscordTikTok>('/discord/tiktok'),
   discordTikTokCheck: () => post<DiscordTikTok>('/discord/tiktok/check'),
   discordTikTokPost: (link: string) => post<DiscordTikTok>('/discord/tiktok/posts', { link }),
+  discordGiveaways: () => get<DiscordGiveaway[]>('/discord/giveaways'),
+  startGiveaway: (draft: { title: string; text: string; credits: number; booster?: Gift; winners: number; endsAt: string }) =>
+    post<DiscordGiveaway[]>('/discord/giveaways', draft),
+  cancelGiveaway: (id: number) => remove<DiscordGiveaway[]>(`/discord/giveaways/${id}`),
   discordUnlink: (userId: number) => remove<DiscordPortal>(`/discord/links/${userId}`),
   discordForget: (id: number) => remove<DiscordPortal>(`/discord/incidents/${id}`),
   serverUsage: (days: number) => get<ServerUsage>(`/server/usage?days=${days}`),

@@ -1,0 +1,136 @@
+package de.leitstellelive.discord;
+
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.discord.DiscordSettings.Pick;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Was den Server lebendig macht, alles einzeln abschaltbar.
+ *
+ * @param suggestions Daumen und ein Thema zum Besprechen unter jedem Vorschlag
+ * @param counters    Kanäle, deren Namen Zahlen zeigen
+ * @param weekly      montags die Besten der letzten Woche
+ * @param polls       Befehl für Umfragen
+ */
+public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, boolean suggestions, boolean counters, boolean weekly,
+                          boolean polls) {
+
+    /**
+     * Eigene Sprachkanäle.
+     *
+     * @param name Muster, {@code {name}} ist das Mitglied
+     * @param size Plätze zu Beginn, 0 = beliebig viele
+     * @param max  so viele zur selben Zeit
+     */
+    public record Rooms(boolean on, String name, int size, int max) {
+    }
+
+    /**
+     * Stufen für Aktivität.
+     *
+     * @param message Punkte je Nachricht
+     * @param pause   Sekunden, bis die nächste Nachricht zählt
+     * @param voice   Punkte je Minute im Gespräch
+     * @param credits Prämie im Spiel je Stufe, nur für Verknüpfte
+     * @param roles   Zeilen wie {@code 10 🎖️ Stammbesetzung #FB8C00}
+     */
+    public record Levels(boolean on, int message, int pause, int voice, boolean announce, int credits, List<String> roles) {
+
+        List<Reward> rewards() {
+            return roles.stream().map(Reward::of).toList();
+        }
+    }
+
+    /** Rolle ab einer Stufe. */
+    record Reward(int level, Pick look) {
+
+        private static final Pattern LINE = Pattern.compile("(\\d{1,3})\\s+(\\S.*)");
+
+        static Reward of(String line) {
+            Matcher match = LINE.matcher(line.strip());
+            if (!match.matches()) {
+                throw ApiException.badRequest("Rollen für Stufen sehen so aus: 10 🎖️ Stammbesetzung #FB8C00");
+            }
+            return new Reward(Integer.parseInt(match.group(1)), Pick.of(match.group(2)));
+        }
+
+        String key() {
+            return LEVEL_ROLE + level;
+        }
+    }
+
+    /**
+     * @param hour      ab dieser Stunde kommt täglich eine Frage
+     * @param questions Zeilen wie {@code Frage | richtig | falsch | falsch}
+     */
+    public record Quiz(boolean on, int hour, int points, int credits, List<String> questions) {
+    }
+
+    /** @param answers die richtige zuerst */
+    record Question(String text, List<String> answers) {
+
+        static Question of(String line) {
+            List<String> parts = Arrays.stream(line.split("\\|", -1)).map(String::strip).toList();
+            if (parts.size() < 3 || parts.size() > 5 || parts.get(0).length() > 250
+                    || parts.stream().anyMatch(String::isEmpty) || parts.stream().skip(1).anyMatch(p -> p.length() > 80)
+                    || new HashSet<>(parts).size() != parts.size()) {
+                throw ApiException.badRequest("Eine Quizfrage sieht so aus: Frage | richtige Antwort | falsche | falsche. "
+                        + "Möglich sind 2 bis 4 verschiedene Antworten mit je höchstens 80 Zeichen. Es stört: " + DiscordTickets.cut(line, 80));
+            }
+            return new Question(parts.get(0), parts.subList(1, parts.size()));
+        }
+
+        List<String> shuffled() {
+            List<String> result = new ArrayList<>(answers);
+            Collections.shuffle(result);
+            return result;
+        }
+    }
+
+    /** @param perDay so oft höchstens, nur wenn gerade jemand schreibt */
+    public record Alarm(boolean on, int perDay, int points, List<String> texts) {
+    }
+
+    static final String LEVEL_ROLE = "xp:";
+
+    static void check(DiscordLife l) {
+        require(l.rooms.name.contains("{name}") && l.rooms.name.length() <= 60, "Der Name eigener Sprachkanäle enthält {name} und hat höchstens 60 Zeichen.");
+        require(between(l.rooms.size, 0, 99) && between(l.rooms.max, 1, 50), "Eigene Sprachkanäle haben 0 bis 99 Plätze, höchstens 50 zur selben Zeit.");
+        require(between(l.levels.message, 0, 100) && between(l.levels.pause, 0, 3600) && between(l.levels.voice, 0, 100)
+                && between(l.levels.credits, 0, 1_000_000), "Eine Zahl für die Stufen liegt außerhalb des Erlaubten.");
+        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
+        require(l.levels.roles.size() <= 20, "Mehr als 20 Rollen für Stufen sind nicht möglich.");
+        Set<Integer> levels = new HashSet<>();
+        Set<String> names = new HashSet<>();
+        for (Reward r : l.levels.rewards()) {
+            require(r.level >= 1 && r.level <= 200 && levels.add(r.level), "Rollen gibt es für die Stufen 1 bis 200, je Stufe eine.");
+            require(r.look.name().length() <= 100 && names.add(r.look.name().toLowerCase(java.util.Locale.ROOT)),
+                    "Rollen für Stufen brauchen verschiedene Namen mit höchstens 100 Zeichen.");
+        }
+        require(between(l.quiz.hour, 0, 23) && between(l.quiz.points, 0, 10_000) && between(l.quiz.credits, 0, 1_000_000)
+                && between(l.alarm.perDay, 1, 24) && between(l.alarm.points, 0, 10_000), "Eine Zahl für Quiz oder Blitzalarm liegt außerhalb des Erlaubten.");
+        require(l.quiz.questions.size() <= 1000 && (!l.quiz.on || !l.quiz.questions.isEmpty()), "Das Quiz braucht 1 bis 1000 Fragen.");
+        l.quiz.questions.forEach(Question::of);
+        require(l.alarm.texts.size() <= 200 && (!l.alarm.on || !l.alarm.texts.isEmpty())
+                && l.alarm.texts.stream().allMatch(t -> !t.isBlank() && t.length() <= 200), "Der Blitzalarm braucht 1 bis 200 Meldungen mit je höchstens 200 Zeichen.");
+    }
+
+    private static boolean between(int value, int min, int max) {
+        return value >= min && value <= max;
+    }
+
+    private static void require(boolean ok, String message) {
+        if (!ok) {
+            throw ApiException.badRequest(message);
+        }
+    }
+}

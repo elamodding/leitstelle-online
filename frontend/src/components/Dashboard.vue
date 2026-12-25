@@ -89,6 +89,15 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
   if (placing || focus !== oldFocus) tab.value = 'map'
 })
 
+/** `/?verbund=5` aus der Verbandswerbung öffnet die Beitrittsseite, sobald kein anderes Fenster offen ist. */
+const invited = ref(Number(new URLSearchParams(location.search).get('verbund')) || undefined)
+watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occupied, me]) => {
+  if (!invited.value || occupied || !me || viewedPlayer) return
+  game.dialog = { kind: 'alliance', join: invited.value }
+  invited.value = undefined
+  history.replaceState(history.state, '', location.pathname)
+}, { immediate: true })
+
 const menu = ref(false)
 const reload = () => location.reload()
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -215,7 +224,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
-    <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" @close="game.dialog = null" />
+    <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" :join="game.dialog.join" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <StartDialog v-else-if="game.dialog?.kind === 'start'" @close="game.dialog = null" />
     <IntroDialog v-else-if="game.dialog?.kind === 'intro'" @close="game.dialog = null" />
