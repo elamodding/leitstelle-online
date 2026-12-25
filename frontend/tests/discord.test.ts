@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { joinRole, LINES, ROLE_GROUPS, splitRole } from '@/admin/discord'
+import { joinRole, LINES, PINGS, ROLE_GROUPS, splitRole, tiktokName } from '@/admin/discord'
 import { gigabytes, memoryAdvice, memoryRows, size } from '@/admin/server'
 import type { ServerFacts } from '@/admin/types'
 import defaults from '../../backend/app/src/main/resources/discord-defaults.json'
@@ -15,6 +15,14 @@ describe('Discord-Verwaltung', () => {
   it('macht aus Text eine Liste ohne Leerzeilen', () => {
     expect(LINES.list(' eins \n\nzwei\n')).toEqual(['eins', 'zwei'])
     expect(LINES.text(['eins', 'zwei'])).toBe('eins\nzwei')
+  })
+  it('kennt jede Rolle für Benachrichtigungen', () => {
+    expect(PINGS).toEqual(Object.keys(defaults.roleNames).filter((k) => k.startsWith('ping:')))
+  })
+  it('liest den Namen eines TikTok-Accounts', () => {
+    for (const typed of ['leitstelle.live', ' @leitstelle.live ', 'https://www.tiktok.com/@leitstelle.live?lang=de', 'tiktok.com/@leitstelle.live/video/7'])
+      expect(tiktokName(typed)).toBe('leitstelle.live')
+    expect(tiktokName('')).toBe('')
   })
   it('bietet genau die festen Rollen des Servers an', () => {
     expect(ROLE_GROUPS.flatMap((g) => g.roles.map((r) => r.key)).sort()).toEqual(Object.keys(defaults.roleNames).sort())

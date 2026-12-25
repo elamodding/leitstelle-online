@@ -55,6 +55,9 @@ class DiscordController {
     record PostRequest(String channel, String title, String text, String ping) {
     }
 
+    record LinkRequest(String link) {
+    }
+
     record ServerRequest(String server) {
     }
 
@@ -162,6 +165,24 @@ class DiscordController {
         bot.write(body.channel, body.title, body.text, body.ping);
         tx.executeWithoutResult(s -> audit.log(admin, "Nachricht auf Discord geschrieben", TARGET, null, null,
                 Map.of("channel", body.channel, "title", body.title)));
+    }
+
+    @GetMapping("/tiktok")
+    DiscordBot.TikTokState tiktok() {
+        return bot.tiktokState();
+    }
+
+    @PostMapping("/tiktok/check")
+    DiscordBot.TikTokState tiktokCheck(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> audit.log(admin, "Nach neuen TikToks gesehen", TARGET, null, null, null));
+        return bot.tiktokCheck();
+    }
+
+    @PostMapping("/tiktok/posts")
+    DiscordBot.TikTokState tiktokPost(@AuthenticationPrincipal SessionUser admin, @RequestBody LinkRequest body) {
+        DiscordBot.TikTokState state = bot.tiktokPost(body.link);
+        tx.executeWithoutResult(s -> audit.log(admin, "TikTok auf Discord gemeldet", TARGET, null, null, Map.of("link", body.link)));
+        return state;
     }
 
     @DeleteMapping("/links/{userId}")

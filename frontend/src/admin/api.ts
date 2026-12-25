@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { AllianceAd, Article, Building, DutyHours, GalleryEntry, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -227,6 +227,9 @@ export const adminApi = {
   discordSetup: (mode: DiscordMode, server?: string) => post<DiscordState>('/discord/setup', { mode, server }),
   discordPortal: () => get<DiscordPortal>('/discord/portal'),
   discordPost: (message: { channel: string; title: string; text: string; ping?: string }) => post<void>('/discord/posts', message),
+  discordTikTok: () => get<DiscordTikTok>('/discord/tiktok'),
+  discordTikTokCheck: () => post<DiscordTikTok>('/discord/tiktok/check'),
+  discordTikTokPost: (link: string) => post<DiscordTikTok>('/discord/tiktok/posts', { link }),
   discordUnlink: (userId: number) => remove<DiscordPortal>(`/discord/links/${userId}`),
   discordForget: (id: number) => remove<DiscordPortal>(`/discord/incidents/${id}`),
   serverUsage: (days: number) => get<ServerUsage>(`/server/usage?days=${days}`),

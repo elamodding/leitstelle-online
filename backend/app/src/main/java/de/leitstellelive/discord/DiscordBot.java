@@ -2,6 +2,7 @@ package de.leitstellelive.discord;
 
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Locale;
 import de.leitstellelive.core.Sql;
 import java.text.NumberFormat;
@@ -9,6 +10,13 @@ import org.springframework.jdbc.core.RowMapper;
 import de.leitstellelive.alliances.AllianceAds;
 import org.springframework.transaction.event.TransactionalEventListener;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
+import net.dv8tion.jda.api.utils.FileUpload;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
+import de.leitstellelive.discord.DiscordSettings.TikTok;
+import de.leitstellelive.discord.TikTokFeed.Video;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
@@ -50,6 +58,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -125,6 +135,19 @@ public class DiscordBot extends ListenerAdapter {
                          List<DiscordModeration.Incident> incidents) {
     }
 
+    /** @param posted steht schon auf Discord */
+    public record Clip(String id, String title, String link, Instant createdAt, boolean posted) {
+    }
+
+    /**
+     * @param checkedAt letzter Versuch seit dem Start
+     * @param error     warum gerade nichts erscheint
+     * @param hint      warum gerade niemand benachrichtigt würde
+     * @param channels  Kanäle zur Wahl
+     */
+    public record TikTokState(Instant checkedAt, String error, String hint, List<Clip> videos, List<Server> channels) {
+    }
+
     private static final Logger LOG = LoggerFactory.getLogger(DiscordBot.class);
     private static final DefaultMemberPermissions MODERATORS = DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS);
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|mention|server|anzahl)}");
@@ -135,6 +158,7 @@ public class DiscordBot extends ListenerAdapter {
     /** GATEWAY_GUILD_MEMBERS und GATEWAY_GUILD_MEMBERS_LIMITED. */
     private static final long MEMBER_FLAGS = 1 << 14 | 1 << 15;
     private static final int PORTAL_ROWS = 200;
+    private static final int MAX_WAIT_MINUTES = 60;
 
     private final DiscordSettings settings;
     private final DiscordTickets tickets;
@@ -143,6 +167,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordMirror mirror;
     private final DiscordModeration moderation;
     private final AllianceAds ads;
+    private final TikTokFeed tiktok;
     private final JdbcClient db;
     private final Presence presence;
     private final ReleaseCheck releases;
@@ -153,6 +178,11 @@ public class DiscordBot extends ListenerAdapter {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     /** Verbinden, einrichten und Meldungen nacheinander. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> daemon(r, "discord"));
+    /** TikTok antwortet manchmal langsam, das darf den Minutentakt nicht aufhalten. */
+    private final ExecutorService clips = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-tiktok"));
+    private final ReentrantLock clipLock = new ReentrantLock();
+    /** Zählt hoch, sobald eine laufende Suche veraltet ist. */
+    private final AtomicInteger tiktokRound = new AtomicInteger();
     private final ExecutorService events = Executors.newFixedThreadPool(8, r -> daemon(r, "discord-ereignis"));
     private final AtomicBoolean running = new AtomicBoolean();
     private final List<String> progress = new CopyOnWriteArrayList<>();
@@ -163,9 +193,14 @@ public class DiscordBot extends ListenerAdapter {
     private volatile String error;
     /** Nach einem Ausfall noch einmal versuchen, bei einem falschen Token nicht. */
     private volatile boolean retry;
+    private volatile Instant tiktokNext = Instant.MIN;
+    private volatile Instant tiktokAt;
+    private volatile String tiktokError;
+    private volatile List<Video> tiktokVideos = List.of();
+    private volatile int tiktokFailures;
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
-               DiscordModeration moderation, AllianceAds ads, JdbcClient db, Presence presence, ReleaseCheck releases,
+               DiscordModeration moderation, AllianceAds ads, TikTokFeed tiktok, JdbcClient db, Presence presence, ReleaseCheck releases,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -175,6 +210,7 @@ public class DiscordBot extends ListenerAdapter {
         this.mirror = mirror;
         this.moderation = moderation;
         this.ads = ads;
+        this.tiktok = tiktok;
         this.db = db;
         this.presence = presence;
         this.releases = releases;
@@ -223,8 +259,7 @@ public class DiscordBot extends ListenerAdapter {
     public Portal portal() {
         Optional<Guild> guild = guild();
         return new Portal(guild.map(g -> g.getJDA().getGatewayPing()).orElse(-1L), guild.map(Guild::getMemberCount).orElse(0),
-                links.count(), settings.invite(), guild.map(g -> g.getTextChannels().stream().filter(c -> c.canTalk() && !tickets.isTicket(c.getIdLong()))
-                .map(c -> new Server(c.getId(), c.getName())).toList()).orElse(List.of()), links.list(PORTAL_ROWS), moderation.list(PORTAL_ROWS));
+                links.count(), settings.invite(), guild.map(this::channels).orElse(List.of()), links.list(PORTAL_ROWS), moderation.list(PORTAL_ROWS));
     }
 
     /**
@@ -233,7 +268,7 @@ public class DiscordBot extends ListenerAdapter {
      * @param ping diese Rolle benachrichtigen, siehe {@link DiscordSetup#PING_NEWS}, {@code null} für niemanden
      */
     public void write(String channelId, String title, String text, String ping) {
-        Guild guild = guild().orElseThrow(() -> ApiException.conflict("Der Bot ist nicht verbunden."));
+        Guild guild = connected();
         TextChannel channel = channelId == null || !channelId.matches("\\d{1,19}") ? null : guild.getTextChannelById(channelId);
         if (channel == null || !channel.canTalk()) {
             throw ApiException.badRequest("In diesen Kanal kann der Bot nicht schreiben.");
@@ -266,6 +301,7 @@ public class DiscordBot extends ListenerAdapter {
         if (now != null) {
             now.getPresence().setActivity(activity(settings.options()));
         }
+        resetTikTok();
         worker.execute(this::mirror);
     }
 
@@ -360,6 +396,7 @@ public class DiscordBot extends ListenerAdapter {
     @PreDestroy
     void stop() {
         worker.shutdownNow();
+        clips.shutdownNow();
         try {
             worker.awaitTermination(2, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
@@ -435,6 +472,7 @@ public class DiscordBot extends ListenerAdapter {
                 LOG.warn("Discord-Einrichtung abgebrochen", e);
                 progress.add("Abgebrochen: " + e.getMessage() + " Du kannst die Einrichtung einfach noch einmal starten.");
             } finally {
+                resetTikTok();
                 running.set(false);
             }
             mirror();
@@ -936,6 +974,208 @@ public class DiscordBot extends ListenerAdapter {
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
         post(options.globals(), guild.get(), present(guild.get(), DiscordSetup.GLOBALS), this::globals);
         post(options.ads(), guild.get(), DiscordSetup.ADS, this::ads);
+        if (options.tiktok().on() && !Instant.now().isBefore(tiktokNext)) {
+            // Bis zum Ergebnis soll der nächste Takt nicht noch einmal nachsehen.
+            tiktokNext = Instant.now().plus(Duration.ofMinutes(options.tiktok().minutes()));
+            clips.execute(() -> tiktok(guild.get()));
+        }
+    }
+
+    /** Sucht neue Videos und meldet sie, das älteste zuerst. */
+    private void tiktok(Guild guild) {
+        clipLock.lock();
+        try {
+            search(guild);
+        } finally {
+            clipLock.unlock();
+        }
+    }
+
+    private void search(Guild guild) {
+        int round = tiktokRound.get();
+        Config config = settings.current();
+        TikTok wanted = config.options().tiktok();
+        if (!wanted.on()) {
+            return;
+        }
+        String error = null;
+        int failures = 0;
+        Duration pause = Duration.ofMinutes(wanted.minutes());
+        try {
+            clips(guild, wanted);
+        } catch (ApiException e) {
+            // Daran ändert TikTok nichts. Sobald der Kanal da ist, geht es weiter.
+            finish(round, e.getMessage(), 0, Duration.ofMinutes(1));
+            return;
+        }
+        try {
+            tiktokAt = Instant.now();
+            List<Video> videos = tiktok.latest(wanted.account());
+            tiktokVideos = videos;
+            List<Video> fresh = new ArrayList<>(videos.stream().filter(v -> v.createdAt().isAfter(config.tiktokSince()) && !clipPosted(v)).toList());
+            Collections.reverse(fresh);
+            for (Video video : fresh) {
+                if (tiktokRound.get() != round) {
+                    // Inzwischen gelten andere Einstellungen.
+                    return;
+                }
+                // Nach einer Pause kommen mehrere auf einmal, dann reicht eine Benachrichtigung.
+                announce(clips(guild, wanted), wanted, video, video == fresh.get(fresh.size() - 1));
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("TikTok: {}", e.getMessage());
+            error = e instanceof ApiException ? e.getMessage() : "Discord hat die Nachricht nicht angenommen.";
+            // Lehnt TikTok ab, macht häufigeres Fragen es nur schlimmer.
+            failures = Math.min(tiktokFailures + 1, 5);
+            pause = Duration.ofMinutes(Math.max(wanted.minutes(), Math.min(MAX_WAIT_MINUTES, wanted.minutes() << failures)));
+        }
+        finish(round, error, failures, pause);
+    }
+
+    private void finish(int round, String error, int failures, Duration pause) {
+        if (tiktokRound.get() == round) {
+            tiktokError = error;
+            tiktokFailures = failures;
+            tiktokNext = Instant.now().plus(pause);
+        }
+    }
+
+    /** Nach geänderten Einstellungen oder neuen Kanälen gleich wieder nachsehen. */
+    private void resetTikTok() {
+        tiktokRound.incrementAndGet();
+        tiktokNext = Instant.MIN;
+        tiktokError = null;
+        tiktokFailures = 0;
+    }
+
+    private boolean clipPosted(Video video) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM discord_posts WHERE kind = 'tiktok' AND ref = :id)").param("id", video.id())
+                .query(Boolean.class).single();
+    }
+
+    /** Der gewählte Kanal, sonst der eigene. */
+    private StandardGuildMessageChannel clips(Guild guild, TikTok wanted) {
+        StandardGuildMessageChannel channel = wanted.channel().isEmpty() ? target(guild, DiscordSetup.TIKTOK).orElse(null)
+                : guild.getChannelById(StandardGuildMessageChannel.class, wanted.channel());
+        if (channel == null) {
+            throw ApiException.conflict(wanted.channel().isEmpty() ? "Der Kanal „tiktok“ fehlt noch. Lege ihn unter „Bot und Aufbau“ mit „Nur ergänzen“ an."
+                    : "Den gewählten Kanal gibt es nicht mehr.");
+        }
+        if (!channel.canTalk()) {
+            throw ApiException.conflict("Im Kanal „" + channel.getName() + "“ darf der Bot nicht schreiben.");
+        }
+        return channel;
+    }
+
+    private void announce(StandardGuildMessageChannel channel, TikTok wanted, Video video, boolean notify) {
+        String title = MarkdownSanitizer.escape(DiscordTickets.cut(video.title(), 1500));
+        EmbedBuilder embed = DiscordEmbeds.text(channel.getJDA().getSelfUser(), settings.options().rgb(), DiscordTickets.cut(
+                fill(wanted.text(), Map.of("titel", title, "account", video.account())), 4000)).setTimestamp(video.createdAt());
+        Optional<byte[]> image = tiktok.image(video);
+        image.ifPresent(i -> embed.setImage("attachment://tiktok.jpg"));
+        OptionalLong role = DiscordSetup.PINGS.contains(wanted.ping()) ? settings.object(channel.getGuild().getIdLong(), wanted.ping())
+                : OptionalLong.empty();
+        String ping = List.of("everyone", "here").contains(wanted.ping()) ? "@" + wanted.ping()
+                : role.isPresent() ? "<@&" + role.getAsLong() + ">" : "";
+        MessageCreateAction message = channel.sendMessage(notify ? ping : "").addEmbeds(embed.build())
+                .addComponents(ActionRow.of(Button.link(video.link(), "Auf TikTok ansehen")))
+                .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE));
+        image.ifPresent(i -> message.addFiles(FileUpload.fromData(i, "tiktok.jpg")));
+        boolean again = clipPosted(video);
+        // Vorher merken: Geht nur die Antwort verloren, soll dieselbe Benachrichtigung nicht noch einmal hinausgehen.
+        posted("tiktok", video.id());
+        try {
+            message.complete();
+        } catch (RuntimeException e) {
+            if (!again && !(e instanceof ErrorResponseException response && response.isServerError())) {
+                db.sql("DELETE FROM discord_posts WHERE kind = 'tiktok' AND ref = :id").param("id", video.id()).update();
+            }
+            throw e;
+        }
+    }
+
+    /** Ersetzt alle Platzhalter auf einmal, damit einer im Titel eines Videos stehen bleibt. */
+    private static String fill(String text, Map<String, String> values) {
+        return Pattern.compile("\\{(titel|account)}").matcher(text).replaceAll(m -> Matcher.quoteReplacement(values.get(m.group(1))));
+    }
+
+    public TikTokState tiktokState() {
+        Optional<Guild> guild = guild();
+        TikTok wanted = settings.options().tiktok();
+        return new TikTokState(tiktokAt, wanted.on() ? tiktokError : null,
+                guild.map(g -> pingHint(g, wanted.ping())).orElse(null),
+                tiktokVideos.stream().filter(v -> v.account().equalsIgnoreCase(wanted.account()))
+                        .map(v -> new Clip(v.id(), v.title(), v.link(), v.createdAt(), clipPosted(v))).toList(),
+                guild.map(g -> g.getChannels().stream().filter(StandardGuildMessageChannel.class::isInstance)
+                        .map(StandardGuildMessageChannel.class::cast).filter(c -> c.canTalk() && !tickets.isTicket(c.getIdLong()))
+                        .map(c -> new Server(c.getId(), c.getName())).toList()).orElse(List.of()));
+    }
+
+    private String pingHint(Guild guild, String ping) {
+        if (ping.isEmpty()) {
+            return null;
+        }
+        // Auch die Rollen darf nur erwähnen, wer dieses Recht hat.
+        if (!guild.getSelfMember().hasPermission(Permission.MESSAGE_MENTION_EVERYONE)) {
+            return "Dem Bot fehlt in Discord das Recht, alle und alle Rollen zu erwähnen. Bis dahin benachrichtigt er niemanden.";
+        }
+        boolean gone = DiscordSetup.PINGS.contains(ping) && settings.object(guild.getIdLong(), ping).stream()
+                .noneMatch(id -> guild.getRoleById(id) != null);
+        return gone ? "Die Rolle für die Benachrichtigung fehlt noch. Lege sie unter „Bot und Aufbau“ mit „Nur ergänzen“ an." : null;
+    }
+
+    /** Sofort nachsehen statt erst zur nächsten Runde. */
+    public TikTokState tiktokCheck() {
+        if (!settings.options().tiktok().on()) {
+            throw ApiException.conflict("Schalte die Meldungen zuerst ein und speichere.");
+        }
+        Guild guild = connected();
+        lockClips();
+        try {
+            search(guild);
+        } finally {
+            clipLock.unlock();
+        }
+        return tiktokState();
+    }
+
+    /** Meldet ein bestimmtes Video, auch ein älteres oder schon gemeldetes. */
+    public TikTokState tiktokPost(String link) {
+        Guild guild = connected();
+        TikTok wanted = settings.options().tiktok();
+        StandardGuildMessageChannel channel = clips(guild, wanted);
+        Video video = tiktok.byLink(link);
+        lockClips();
+        try {
+            announce(channel, wanted, video, true);
+        } catch (RuntimeException e) {
+            LOG.warn("TikTok nicht gemeldet: {}", e.getMessage());
+            throw ApiException.conflict("Discord hat die Nachricht nicht angenommen.");
+        } finally {
+            clipLock.unlock();
+        }
+        return tiktokState();
+    }
+
+    /** Der Webserver bricht nach 30 Sekunden ab, so lange darf niemand warten. */
+    private void lockClips() {
+        try {
+            if (clipLock.tryLock(3, TimeUnit.SECONDS)) {
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        throw ApiException.conflict("Der Bot sieht gerade nach neuen Videos. Versuche es gleich noch einmal.");
+    }
+
+    private Guild connected() {
+        return guild().orElseThrow(() -> ApiException.conflict("Der Bot ist nicht verbunden."));
+    }
+
+    private List<Server> channels(Guild guild) {
+        return guild.getTextChannels().stream().filter(c -> c.canTalk() && !tickets.isTicket(c.getIdLong()))
+                .map(c -> new Server(c.getId(), c.getName())).toList();
     }
 
     /** Scheitert eine Art von Meldung, kommen die anderen trotzdem an. */

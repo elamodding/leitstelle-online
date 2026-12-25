@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.30.0
+
+### Für Betreiber
+
+- **Discord:** Der Bot meldet neue Videos eines TikTok-Accounts, mit Vorschaubild, Knopf und Benachrichtigung. Einstellen: Admin-Bereich,
+  „Server“, „Discord“, „TikTok“. Danach unter „Bot und Aufbau“ einmal „Nur ergänzen“, das legt Kanal und Rolle an
+- Die Funktion ist nach dem Update aus. Kanal, Benachrichtigung, Text und Abstand der Abfragen sind einstellbar
+- Der Server muss dafür `www.tiktok.com` und die Bildserver von TikTok erreichen, alle Adressen stehen in [INSTALL.md](../INSTALL.md#discord-bot)
+- Der Bot bekommt eine neue feste Rolle „Neue TikToks“. Gibt es bei dir schon eine Rolle zur Wahl mit diesem Namen, benenne eine davon um
+- Die Datenbankmigration V41 läuft automatisch
+
 ## 0.29.0
 
 ### Für Betreiber

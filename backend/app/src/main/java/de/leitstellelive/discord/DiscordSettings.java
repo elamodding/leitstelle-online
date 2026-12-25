@@ -74,6 +74,18 @@ public class DiscordSettings {
     }
 
     /**
+     * Meldet neue Videos eines TikTok-Accounts.
+     *
+     * @param account Name ohne @
+     * @param channel Kennung eines vorhandenen Kanals, leer für den eigenen des Bots
+     * @param ping    leer für niemanden, {@code everyone}, {@code here} oder eine Rolle aus {@link DiscordSetup#PINGS}
+     * @param text    Platzhalter: {@code {titel}}, {@code {account}}
+     * @param minutes so oft schaut der Bot nach
+     */
+    public record TikTok(boolean on, String account, String channel, String ping, String text, int minutes) {
+    }
+
+    /**
      * @param maxOpen offene Tickets je Mitglied
      * @param news    Neuigkeiten des Spiels in den Kanal für Ankündigungen übernehmen
      * @param events  Beginn und Ende von Events melden
@@ -90,7 +102,8 @@ public class DiscordSettings {
     public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
-                          Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard) {
+                          Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
+                          TikTok tiktok) {
 
         int rgb() {
             return Integer.parseInt(color.substring(1), 16);
@@ -125,7 +138,7 @@ public class DiscordSettings {
         }
     }
 
-    record Config(String token, Long guildId, Options options, Instant postsSince) {
+    record Config(String token, Long guildId, Options options, Instant postsSince, Instant tiktokSince) {
 
         boolean active() {
             return !token.isBlank();
@@ -166,8 +179,8 @@ public class DiscordSettings {
     Config current() {
         return db.sql("SELECT * FROM discord_settings").query((rs, i) -> new Config(rs.getString("token"),
                         Sql.nullableLong(rs, "guild_id"), stored(rs.getString("options_json")),
-                        Sql.instant(rs, "posts_since"))).optional()
-                .orElseGet(() -> new Config("", null, defaults, Instant.now()));
+                        Sql.instant(rs, "posts_since"), Sql.instant(rs, "tiktok_since"))).optional()
+                .orElseGet(() -> new Config("", null, defaults, Instant.now(), Instant.now()));
     }
 
     public Options options() {
@@ -229,7 +242,7 @@ public class DiscordSettings {
     public void saveToken(String typed) {
         String token = checkToken(typed);
         db.sql("INSERT INTO discord_settings (token) VALUES (:token) ON CONFLICT (id) DO UPDATE SET token = excluded.token, "
-                + "guild_id = NULL, invite = NULL, posts_since = now()").param("token", token).update();
+                + "guild_id = NULL, invite = NULL, posts_since = now(), tiktok_since = now()").param("token", token).update();
     }
 
     /** Die Einstellungen bleiben für später stehen. */
@@ -244,11 +257,15 @@ public class DiscordSettings {
     @Transactional
     public void saveOptions(Options options) {
         check(options);
-        boolean restart = options.news && !current().options.news;
+        Options before = current().options;
+        boolean restart = options.news && !before.news;
+        // Was vor dem Einschalten oder bei einem anderen Account online ging, ist nicht neu.
+        boolean fresh = options.tiktok.on && !(before.tiktok.on && options.tiktok.account.equalsIgnoreCase(before.tiktok.account));
         db.sql("INSERT INTO discord_settings (options_json) VALUES (:options::jsonb) ON CONFLICT (id) DO UPDATE SET "
                         + "options_json = excluded.options_json, "
-                        + "posts_since = CASE WHEN :restart THEN now() ELSE discord_settings.posts_since END")
-                .param("options", json.write(options)).param("restart", restart).update();
+                        + "posts_since = CASE WHEN :restart THEN now() ELSE discord_settings.posts_since END, "
+                        + "tiktok_since = CASE WHEN :fresh THEN now() ELSE discord_settings.tiktok_since END")
+                .param("options", json.write(options)).param("restart", restart).param("fresh", fresh).update();
     }
 
     static void check(Options o) {
@@ -294,6 +311,7 @@ public class DiscordSettings {
         require(text(o.link.text, 1, 2000) && text(o.join.text, 1, 2000) && text(o.join.dmText, 1, 1500)
                 && text(o.join.leaveText, 1, 500), "Texte für Kanäle haben 1 bis 2000 Zeichen, Direktnachrichten bis 1500, der Abschied bis 500.");
         checkGuard(o.guard);
+        checkTikTok(o.tiktok);
     }
 
     private static void checkLook(Look look) {
@@ -306,6 +324,15 @@ public class DiscordSettings {
                 && List.of("ALL_MESSAGES", "MENTIONS_ONLY").contains(look.notifications)
                 && List.of("OFF", "NO_ROLE", "ALL").contains(look.filter), "Diese Auswahl gibt es nicht.");
         require(List.of(0, 1, 5, 15, 30, 60).contains(look.afkMinutes), "Abwesend gilt man nach 1, 5, 15, 30 oder 60 Minuten.");
+    }
+
+    private static void checkTikTok(TikTok t) {
+        require(t.account.matches(TikTokFeed.ACCOUNT) || t.account.isEmpty() && !t.on,
+                "Der TikTok-Name hat 2 bis 24 Zeichen: Buchstaben, Ziffern, Punkt und Unterstrich, ohne @.");
+        require(t.channel.matches("\\d{0,19}"), "Diesen Kanal gibt es nicht.");
+        require(List.of("", "everyone", "here").contains(t.ping) || DiscordSetup.PINGS.contains(t.ping), "Diese Benachrichtigung gibt es nicht.");
+        require(text(t.text, 1, 1500), "Der Text zu einem neuen TikTok hat 1 bis 1500 Zeichen.");
+        require(between(t.minutes, 5, 1440), "Nach neuen Videos schaut der Bot alle 5 bis 1440 Minuten.");
     }
 
     private static void checkGuard(Guard g) {

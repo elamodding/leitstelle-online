@@ -4,7 +4,7 @@ import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../../api'
 import ConfirmButton from '../../../components/ConfirmButton.vue'
 import { formatStamp } from '../../../dates'
-import { splitRole } from '../../../discord'
+import { PINGS, splitRole } from '../../../discord'
 import { useAdmin } from '../../../store'
 import type { DiscordPortal, DiscordState } from '../../../types'
 
@@ -61,7 +61,7 @@ async function send() {
       <label class="field">Benachrichtigen
         <select v-model="message.ping" class="input">
           <option value="">Niemanden</option>
-          <option v-for="key in ['ping:news', 'ping:updates', 'ping:events', 'ping:globals']" :key="key" :value="key">Rolle {{ splitRole(names[key] ?? key).name }}</option>
+          <option v-for="key in PINGS" :key="key" :value="key">Rolle {{ splitRole(names[key] ?? key).name }}</option>
         </select>
       </label>
       <div class="actions"><button class="btn btn-primary" :disabled="busy">Als Bot senden</button></div>
