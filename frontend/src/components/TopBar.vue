@@ -43,7 +43,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
       <button class="credits" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>
-      <button class="btn menu-toggle" :data-guide="open ? undefined : 'menu-toggle'" :aria-expanded="open" aria-controls="menu" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
+      <button class="btn menu-toggle" :data-guide="open ? undefined : 'menu-toggle'" :aria-expanded="open" aria-controls="menu" @keydown.esc="open = false" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
         Menü<span v-if="unread" class="badge">{{ unread }}</span>
       </button>
     </div>

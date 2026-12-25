@@ -201,7 +201,7 @@ async function saveDistance(change: Partial<PlayerSettings>) {
     const vehicle = game.vehicles.get(id)
     return vehicle && inRange(game.vehicleType.get(vehicle.typeId), times.value.get(id), settings)
   }))
-  const profile = await game.attempt(() => api.saveSettings(settings))
+  const profile = await game.attempt(() => game.saveSettings(change))
   if (!profile && game.me) game.me.settings = before
 }
 

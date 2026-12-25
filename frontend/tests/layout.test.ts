@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { arrange, defaultLayout, dropTarget, GAP, HEADER, move, normalize, PRESETS, resize, revealed, WINDOWS, zoneOf, type Rect } from '@/lib/layout'
-import type { Layout, PublicConfig } from '@/lib/types'
+import type { Layout, PlayerSettings, Profile, PublicConfig } from '@/lib/types'
 
 vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
@@ -91,6 +91,19 @@ describe('Neue Version', () => {
     config.mockResolvedValue({ version: '2' } as PublicConfig)
     await game.checkVersion()
     expect(game.outdated).toBe(true)
+  })
+
+  it('speichert Einstellungen nacheinander und die Anordnung nur auf Wunsch', async () => {
+    const game = useGame()
+    game.me = { id: 1, settings: { tutorial: true, lessons: [], layout: standard } } as unknown as Profile
+    const sent: PlayerSettings[] = []
+    vi.spyOn(api, 'saveSettings').mockImplementation(async (settings) => {
+      sent.push(settings)
+      return { id: 1, settings: { ...settings, layout: settings.layout ?? standard } } as unknown as Profile
+    })
+    await Promise.all([game.saveSettings({ tutorial: false }), game.saveSettings({ layout: PRESETS[1]!.layout })])
+    expect(sent[0]!.layout).toBeUndefined()
+    expect(sent[1]).toMatchObject({ tutorial: false, layout: PRESETS[1]!.layout })
   })
 
   it('zeigt auch ohne Angaben des Servers eine Zahl', () => {

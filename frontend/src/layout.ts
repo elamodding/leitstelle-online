@@ -2,10 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useGame } from './game'
 import { useGuide } from './guide'
+import { viewedPlayer } from './lib/api'
 import { arrange, dropTarget, move, normalize, resize, revealed, type Splitter } from './lib/layout'
 import type { Layout, WindowKey, Zone } from './lib/types'
 
 const SAVE_MS = 500
+const RETRY_MS = 10_000
 /** Ab dieser Breite stehen die Fenster nebeneinander, darunter gibt es Reiter. */
 const WIDE = '(min-width: 1200px)'
 
@@ -26,23 +28,30 @@ export const useLayout = defineStore('layout', () => {
   async function save() {
     timer = undefined
     saving = true
-    const sent = JSON.stringify(layout.value)
-    await game.changeSettings({ layout: layout.value })
+    const sent = layout.value
+    // Ohne Meldung bei einem Fehler, der nächste Versuch kommt von selbst.
+    const saved = game.connected && await game.saveSettings({ layout: sent }).then(() => true, () => false)
     saving = false
-    if (sent !== JSON.stringify(layout.value)) timer ??= setTimeout(save, SAVE_MS)
+    if (saved && sent === layout.value) game.unsaved.delete('layout')
+    else if (game.unsaved.has('layout')) timer = setTimeout(save, saved ? SAVE_MS : RETRY_MS)
   }
   function change(next: Layout) {
     if (same(next, layout.value)) return
     layout.value = next
+    // In der Leseansicht gehört das Konto jemand anderem, die Anordnung gilt dann nur für diese Seite.
+    if (viewedPlayer) return
+    game.unsaved.add('layout')
     if (saving) return
     clearTimeout(timer)
     timer = setTimeout(save, SAVE_MS)
   }
   // Ein anderes Konto oder ein anderes Gerät hat eine neue Anordnung. Eigene, noch nicht gespeicherte Änderungen gehen vor.
   watch(() => [game.me?.id, game.me?.settings.layout] as const, ([id, saved], [oldId]) => {
-    if (id !== oldId) clearTimeout(timer)
-    else if (timer !== undefined || saving) return
-    timer = undefined
+    if (id !== oldId) {
+      clearTimeout(timer)
+      timer = undefined
+      game.unsaved.delete('layout')
+    } else if (viewedPlayer || game.unsaved.has('layout')) return
     const next = normalize(saved)
     if (!same(next, layout.value)) layout.value = next
   })

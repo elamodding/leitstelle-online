@@ -41,6 +41,10 @@ watch(recipient, (id) => {
   recipientName = game.memberName(id)
   lost.value = undefined
 })
+/** Ein angefangener Text soll ein selbsttätiges Neuladen überstehen. */
+watch(text, (value) => (value.trim() ? game.unsaved.add('chat') : game.unsaved.delete('chat')))
+onBeforeUnmount(() => game.unsaved.delete('chat'))
+
 // Ein Entwurf gehört zum Verbund, in dem er entstand.
 watch(() => game.alliance?.id, () => {
   text.value = ''

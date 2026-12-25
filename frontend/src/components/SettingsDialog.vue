@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
 import BaseDialog from './BaseDialog.vue'
 import DiscordLink from './DiscordLink.vue'
 import PlayStyleFields from './PlayStyleFields.vue'
@@ -23,11 +22,10 @@ async function save() {
   const profile = await game.attempt(async () => {
     // Der Funk braucht danach einen neuen Stand, das übernimmt der Schalter im Spiel.
     if (radioChanged) await game.toggleAllianceRadio()
-    return api.saveSettings({ ...settings, allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
+    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
   })
   busy.value = false
   if (!profile) return
-  game.apply({ type: 'me.updated', at: '', data: profile })
   game.toast('Einstellungen gespeichert', 'success')
   emit('close')
 }

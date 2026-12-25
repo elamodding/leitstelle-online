@@ -62,7 +62,7 @@ function place(key: WindowKey, event: Event) {
           </li>
         </ul>
       </section>
-      <p v-if="store.guided" class="muted">Während der Einführung bleiben Einsätze, Wachen und Funk offen, damit die Hinweise passen.</p>
+      <p v-if="store.guided" class="muted">Während der Einführung bleiben Einsätze, Wachen und Funk offen und an ihrem Platz, damit die Hinweise passen.</p>
     </div>
   </BaseDialog>
 </template>

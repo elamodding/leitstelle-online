@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
 import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
@@ -186,10 +186,12 @@ export const useGame = defineStore('game', () => {
     if (config.value && current.version !== config.value.version) outdated.value = true
     config.value = current
   }
-  /** Neu laden, sobald gerade kein Fenster offen ist und niemand tippt. */
+  /** Was beim Neuladen verloren ginge, zum Beispiel ein angefangener Chattext. */
+  const unsaved = reactive(new Set<'chat' | 'layout'>())
+  /** Neu laden, sobald gerade kein Fenster offen ist, niemand tippt und alles gespeichert ist. */
   watch([outdated, now], ([old]) => {
     const typing = document.activeElement?.matches('input, textarea, select')
-    if (old && !dialog.value && !placing.value && !typing) location.reload()
+    if (old && !dialog.value && !placing.value && !typing && !unsaved.size && !me.value?.settings.setup) location.reload()
   })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && phase.value === 'game' && connected.value) void loadSnapshot()
@@ -721,16 +723,29 @@ export const useGame = defineStore('game', () => {
   /** Verbundsfunk an oder aus. Danach den Zustand laden, denn die Meldungen der anderen fehlen noch. */
   async function toggleAllianceRadio() {
     if (!me.value) return
-    const settings = { ...me.value.settings, allianceRadio: !me.value.settings.allianceRadio }
-    const profile = await attempt(() => api.saveSettings(settings))
-    if (profile) await loadSnapshot()
+    const allianceRadio = !me.value.settings.allianceRadio
+    if (await changeSettings({ allianceRadio })) await loadSnapshot()
   }
 
-  /** Speichert einzelne Einstellungen, zum Beispiel den Stand der Lektionen. */
+  let lastSave: Promise<unknown> = Promise.resolve()
+  /**
+   * Speichert einzelne Einstellungen. Der Server erwartet immer alle, deshalb läuft eine Anfrage nach der anderen und
+   * jede baut auf dem Ergebnis der vorigen auf. Die Anordnung der Fenster geht nur mit, wenn sie sich ändert.
+   */
+  function saveSettings(change: Partial<PlayerSettings>): Promise<Profile> {
+    const result = lastSave.catch(() => undefined).then(async () => {
+      const profile = await api.saveSettings({ ...me.value!.settings, layout: undefined, ...change })
+      if (me.value?.id === profile.id) me.value = profile
+      return profile
+    })
+    lastSave = result
+    return result
+  }
+
+  /** Wie `saveSettings`, meldet Fehler aber selbst. */
   async function changeSettings(change: Partial<PlayerSettings>) {
-    if (!me.value || viewedPlayer) return
-    const profile = await attempt(() => api.saveSettings({ ...me.value!.settings, ...change }))
-    if (profile) me.value = profile
+    if (!me.value || viewedPlayer) return undefined
+    return attempt(() => saveSettings(change))
   }
 
   /** Einführung für neue Spieler starten oder beenden, der Stand liegt auf dem Server. */
@@ -789,7 +804,7 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    setTutorial, changeSettings, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,

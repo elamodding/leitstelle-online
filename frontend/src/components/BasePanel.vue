@@ -12,7 +12,7 @@ const frame = inject(FRAME, undefined)
 const START = 6
 
 function grab(event: PointerEvent) {
-  if (!frame || !layout.wide || event.button !== 0 || (event.target as Element).closest('button, input, select, a, ul')) return
+  if (!frame || !layout.wide || layout.guided || event.button !== 0 || (event.target as Element).closest('button, input, select, a, ul')) return
   const name = frame.name
   const header = event.currentTarget as HTMLElement
   const stage = header.closest('.stage')?.getBoundingClientRect()
@@ -46,7 +46,7 @@ function grab(event: PointerEvent) {
 
 <template>
   <section class="panel" :class="{ collapsed: frame?.collapsed.value }" :aria-label="title">
-    <header :class="{ movable: frame && layout.wide }" :title="frame && layout.wide ? 'Zum Verschieben ziehen' : undefined" @pointerdown="grab">
+    <header :class="{ movable: frame && layout.wide && !layout.guided }" :title="frame && layout.wide && !layout.guided ? 'Zum Verschieben ziehen' : undefined" @pointerdown="grab">
       <UiIcon v-if="frame" class="grip" name="grip" />
       <h2>{{ title }}</h2>
       <span v-if="count" class="count">{{ count }}</span>
@@ -72,11 +72,11 @@ function grab(event: PointerEvent) {
 /* Offene Menüs der Kopfzeile dürfen über den Rand hinaus. */
 .panel:has(.actions [aria-expanded='true']) { overflow: visible; }
 header { position: relative; display: flex; flex: none; align-items: center; gap: 8px; min-height: 42px; padding: 5px 6px 5px 14px; }
-.movable { cursor: grab; user-select: none; padding-left: 6px; }
+.movable { cursor: grab; user-select: none; touch-action: none; padding-left: 6px; }
 .movable:active { cursor: grabbing; }
 .grip { display: none; flex: none; color: var(--text-muted); opacity: 0.6; }
 .movable:hover .grip { opacity: 1; }
-h2 { font-size: 15px; }
+h2 { min-width: 0; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .count { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .badge { padding: 0 7px; border-radius: 9px; background: var(--accent-strong); color: #fff; font-size: 12px; font-weight: 600; }
 .actions { display: flex; flex: 1; gap: 6px; align-items: center; justify-content: flex-end; min-width: 0; }

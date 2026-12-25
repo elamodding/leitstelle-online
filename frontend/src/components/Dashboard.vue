@@ -127,12 +127,20 @@ function sizeByKey(splitter: Splitter, event: KeyboardEvent) {
   layout.resizeFrom(layout.layout, splitter, delta * KEY_STEP)
 }
 
+const splitterLabel = (s: Splitter) => {
+  if (!s.pair) return { left: 'Breite der linken Spalte', right: 'Breite der rechten Spalte', bottom: 'Höhe der unteren Reihe' }[s.zone]
+  const [a, b] = s.pair.map((i) => WINDOWS.find((w) => w.key === layout.layout[s.zone][i]?.key)?.label)
+  return `Grenze zwischen ${a} und ${b}`
+}
+/** Lage des Griffs in Prozent der ganzen Fläche. */
+const splitterValue = (s: Splitter) => Math.round(100 * (s.vertical ? s.rect.x / layout.stage.width : s.rect.y / layout.stage.height))
+
 /** Neue Nachrichten, während der Chat eingeklappt ist. */
 const chatSeen = ref(0)
 const lastChat = computed(() => game.chat.at(-1)?.id ?? 0)
 const chatHidden = computed(() => layout.wide ? layout.isCollapsed('chat') : tab.value !== 'chat')
 watch([chatHidden, lastChat], ([hidden, last], [wasHidden]) => {
-  if (!hidden || !wasHidden || !chatSeen.value) chatSeen.value = last
+  if (!hidden || !wasHidden) chatSeen.value = last
 }, { immediate: true })
 const chatNew = computed(() => game.chat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
 /** Offene Sprechwünsche, damit sie auch bei eingeklapptem Funk auffallen. */
@@ -166,10 +174,10 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
         <WindowFrame name="stations" class="area-stations"><StationPanel data-guide="stations" /></WindowFrame>
         <WindowFrame name="radio" class="area-radio" :badge="badges.radio"><RadioPanel data-guide="radio" /></WindowFrame>
         <WindowFrame name="chat" class="area-chat" :badge="badges.chat"><ChatPanel /></WindowFrame>
-        <template v-if="layout.wide">
+        <template v-if="layout.wide && !layout.guided">
           <div
             v-for="s in layout.arrangement.splitters" :key="s.id" class="splitter" :class="{ vertical: s.vertical }" :style="boxStyle(s.rect)"
-            role="separator" tabindex="0" :aria-orientation="s.vertical ? 'vertical' : 'horizontal'" aria-label="Größe ändern, mit den Pfeiltasten oder durch Ziehen"
+            role="separator" tabindex="0" :aria-orientation="s.vertical ? 'vertical' : 'horizontal'" :aria-label="splitterLabel(s)" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="splitterValue(s)" title="Ziehen oder mit den Pfeiltasten verschieben"
             @pointerdown.prevent="startSizing(s, $event)" @keydown="sizeByKey(s, $event)"
           />
           <template v-if="layout.drag">

@@ -20,6 +20,18 @@ const groups = computed(() => [
 const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianceId && !isUnfinished(b)).length)
 const locked = (type: BuildingType, alliance: boolean) => !alliance && own.value < type.capacity.minBuildings
 
+/** Die Liste klappt dorthin auf, wo mehr Platz ist, und wird nie höher als dieser. */
+const place = ref<Record<string, string>>({})
+const GAP = 14
+function toggle() {
+  open.value = !open.value
+  const box = root.value?.getBoundingClientRect()
+  if (!box) return
+  const [above, below] = [box.top - GAP, window.innerHeight - box.bottom - GAP]
+  const up = below < above && below < 420
+  place.value = { '--room': `${up ? above : below}px`, ...(up ? { top: 'auto', bottom: 'calc(100% + 4px)', margin: '0' } : {}) }
+}
+
 function choose(type: BuildingType, alliance: boolean) {
   open.value = false
   game.placing = { kind: 'building', name: type.name, type, alliance }
@@ -33,8 +45,8 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <template>
   <div ref="root" class="build" @keydown.esc="open = false">
-    <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" title="Neues Gebäude bauen" @click="open = !open">Bauen</button>
-    <ul v-if="open">
+    <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" title="Neues Gebäude bauen" @click="toggle">Bauen</button>
+    <ul v-if="open" :style="place">
       <template v-for="group in groups" :key="group.title">
         <li class="group">{{ group.title }}</li>
         <li v-for="type in group.types" :key="type.id">
@@ -51,11 +63,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <style scoped>
 .build { position: relative; }
-ul { position: absolute; max-height: 60vh; overflow: auto; z-index: 20; top: 100%; right: 0; width: min(290px, 92vw); margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+ul { position: absolute; max-height: min(60vh, var(--room)); overflow: auto; z-index: 20; top: 100%; right: 0; width: min(290px, 92vw); margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
 .group { padding: 6px 8px 2px; font-weight: 600; }
 .group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line); }
 li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: 6px; text-align: left; }
 li button:hover { background: var(--surface-1); }
 .muted { margin-left: auto; font-variant-numeric: tabular-nums; }
-@media (max-width: 700px) { .build { position: static; } ul { left: 8px; right: 8px; width: auto; max-height: 55vh; top: 44px; } li button { min-height: 42px; } }
+@media (max-width: 700px) { .build { position: static; } ul { left: 8px; right: 8px; width: auto; top: 44px; } li button { min-height: 42px; } }
 </style>
