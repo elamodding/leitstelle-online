@@ -17,7 +17,12 @@ public final class GameEvents {
     public record UserRegistered(long userId) {
     }
 
-    public record CreditsChanged(long userId, long transactionId, long balance, long amount, String reason) {
+    /** @param rankPoints Punkte für den Rang nach dieser Buchung */
+    public record CreditsChanged(long userId, long transactionId, long balance, long rankPoints, long amount, String reason) {
+    }
+
+    /** @param reward Prämien aller dabei erreichten Ränge */
+    public record RankReached(long userId, long rankId, long reward) {
     }
 
     /** Persönliche Einstellungen ohne Einfluss auf den Spielablauf. */

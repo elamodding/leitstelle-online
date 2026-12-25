@@ -35,14 +35,33 @@ Hinweise:
 
 In beiden Fällen enden alle Sitzungen des Kontos. Beim nächsten Besuch wird die App neu eingerichtet.
 
-## Rollen und Rechte
+## Teamränge und Rechte
 
-Der Owner hat immer alle Rechte. Die Rechte der anderen Teamrollen ändert nur der Owner („Team und Rechte“,
-Abschnitt „Rechte je Rolle“). Speichern meldet alle Mitglieder der Rolle ab.
+Der Owner hat immer alle Rechte. Name, Farbe und Rechte der anderen Teamränge ändert nur der Owner („Team und Rechte“, Abschnitt
+„Teamränge und Rechte“). Neue Rechte melden alle Mitglieder des Rangs ab, ein neuer Name nicht.
 
-Vorgabe nach der Installation bzw. dem Update:
+Die 17 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installation bzw. dem Update:
 
-| Recht | Admin | Moderator | Content-Editor | Support |
+| Rang | Rechte zu Beginn |
+|---|---|
+| Owner | alle |
+| Stellvertretende Projektleitung, Leitender Admin | wie Admin, dazu „System“ |
+| Admin | siehe Tabelle unten |
+| Entwicklung | Dashboard, Leitstand ansehen, Inhalte, System, Audit-Log |
+| Moderationsleitung | wie Erfahrener Moderator, dazu Verbünde, Ankündigungen, Sicherheit, Audit-Log |
+| Erfahrener Moderator | wie Moderator, dazu Tickets |
+| Moderator | siehe Tabelle unten |
+| Moderator auf Probe | Dashboard, Spieler ansehen, Meldungen bearbeiten |
+| Community-Management | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events |
+| Eventteam | Dashboard, Leitstand ansehen und steuern, Events |
+| Content-Leitung | Dashboard, Inhalte, Wirtschaft, Events |
+| Content-Editor, Grafikteam | Dashboard, Inhalte |
+| Erfahrener Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
+| Supporter auf Probe | Tickets |
+
+Die Ränge mit vielen Rechten im Einzelnen:
+
+| Recht | Admin | Moderator | Content-Editor | Supporter |
 |---|---|---|---|---|
 | Dashboard und Systemzustand ansehen | ja | ja | ja | ja |
 | Live-Leitstand ansehen | ja | ja | | ja |
@@ -65,12 +84,15 @@ Vorgabe nach der Installation bzw. dem Update:
 | Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
 | Audit-Log ansehen | ja | | | |
 
-Nur der Owner: Rollen vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
-wiederherstellen, Straßendaten neu importieren. Die Seite „System“ hat nach der Installation nur der Owner.
+Nur der Owner: Ränge vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
+wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Stellvertretung, Leitender Admin und Entwicklung.
 
 Rangschutz: Wer nicht Owner ist, kann Konten gleichen oder höheren Ranges nicht ändern (Ausnahme: das eigene
-Konto). Reihenfolge: Support, Content-Editor, Moderator, Admin, Owner. Nicht erfasst: Postfachnachrichten,
-Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Die eigene Rolle lässt sich nicht ändern.
+Konto). Es gilt die Reihenfolge der Tabelle oben. Nicht erfasst: Postfachnachrichten,
+Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Den eigenen Rang kann niemand ändern.
+
+Neben den Namen im Verbund, im Chat und in der Rangliste steht der Teamrang als Schild. Abschalten: „System“, „Funktionen“.
+Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu laden.
 
 ## Seiten
 
@@ -84,6 +106,7 @@ Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Die eigene Rolle l�
 | Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
 | Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole |
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
+| Ränge | Wirtschaft | Ränge der Spieler, Schwellen und Prämien |
 | Events | Events | zeitlich begrenzte Aktionen |
 | Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
 | Kommunikation | Ankündigungen | Banner, Neuigkeiten, Nachrichten an viele |
@@ -92,7 +115,7 @@ Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Die eigene Rolle l�
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
 | Server und KI | nur Owner | KI, Discord-Bot, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
-| Team und Rechte | nur Owner | Teamkonten, Rollen, Rechte, zweiter Faktor |
+| Team und Rechte | nur Owner | Teamkonten, Teamränge, Rechte, zweiter Faktor |
 
 Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 
@@ -397,8 +420,7 @@ Abriss anderer Gebäude ändert nichts mehr.
 
 Vor dem Ändern lohnt der Blick darunter:
 
-- „Einnahmen nach Spielerstufe“ (7 Tage): Einsteiger bis 2 Gebäude, Fortgeschrittene 3 bis 9, Erfahrene ab 10,
-  mit Credits je aktiver Stunde
+- „Einnahmen nach Rang“ (7 Tage), mit Credits je aktiver Stunde
 - „Einsatzvorlagen der letzten 30 Tage“: erzeugt, erledigt, verfallen, bearbeitet. Viele verfallene Einsätze
   deuten auf zu hohe Anforderungen oder zu niedrige Vergütung. Geändert wird das unter „Inhalte“
 
@@ -466,9 +488,9 @@ Liste ist nach der Installation leer.
 
 | Reiter | Wirkung |
 |---|---|
-| Ankündigungen | Leiste im Spiel von Beginn bis Ende, „Info“ oder „Warnung“, für alle, einen Verbund oder eine Spielerstufe |
+| Ankündigungen | Leiste im Spiel von Beginn bis Ende, „Info“ oder „Warnung“, für alle, einen Verbund oder von einem Rang bis zu einem anderen |
 | Neuigkeiten | Artikel unter „Hilfe“, als Entwurf speichern oder veröffentlichen |
-| Nachrichten | ins Postfach: alle, ein Verbund, eine Spielerstufe oder einzelne Namen (einer je Zeile) |
+| Nachrichten | ins Postfach: alle, ein Verbund, nach Rang oder einzelne Namen (einer je Zeile) |
 
 Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
 
@@ -632,8 +654,9 @@ der Bot nie.
 | Ticket öffnen | Knopf in „ticket-eröffnen“, Formular, danach ein eigener Kanal für Mitglied und Team |
 | Übernehmen, Schließen | Knöpfe im Ticket. Schließen darf auch, wer es eröffnet hat |
 | Verlauf | Beim Schließen als Textdatei in „ticket-protokoll“, danach verschwindet der Kanal. Bilder werden nur mit Dateinamen genannt |
-| Konto verknüpfen | Der Spieler holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seiner Stufe. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht |
+| Konto verknüpfen | Der Spieler holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht |
 | Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
+| Rollen für Ränge | legt der Bot selbst an und hält Name, Farbe und Reihenfolge aktuell. Sie haben keine Rechte: Wer moderieren soll, braucht weiter „Leitung“, „Moderation“ oder „Support“ |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
 | Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |
@@ -680,6 +703,19 @@ Gebiets fahren keine Fahrzeuge mehr.
 
 Auf der Seite „Team und Rechte“ mit Name, E-Mail-Adresse und Rolle. Das Passwort erscheint nur einmal, gib es weiter. Beim
 ersten Besuch von `/admin` richtet das Mitglied den zweiten Faktor ein.
+
+## Ränge der Spieler
+
+Seite „Ränge“. Jeder Credit aus Einsätzen und Transporten ist ein Punkt, die Abgabe an den Verbund mindert ihn nicht. Prämien, Startkapital,
+Event-Belohnungen und Buchungen des Teams zählen nicht, Ausgaben ziehen nichts ab.
+
+- Ändern: Symbol (am besten ein Emoji), Name, Farbe, Schwelle und Prämie. 2 bis 60 Ränge, der erste beginnt bei 0 Punkten
+- Höhere Schwellen können Spieler zurückstufen. Eine Prämie gibt es für dieselben Punkte nie zweimal. Hebst du
+  eine Schwelle an, bekommt sie bei der neuen auch, wer die alte schon erreicht hatte
+- Streichst du einen Rang, gelten Ankündigungen und laufende Nachrichten dafür für den nächstniedrigeren
+- „Vorgaben wiederherstellen“ setzt die Liste zurück, die Punkte der Spieler bleiben
+- Einen einzelnen Spieler befördern: Spielerakte, „Rang“, mit Begründung (Recht „Credits ändern“). Prämien gibt es dafür nicht
+- Ein Hard-Reset der Credits setzt auch die Punkte auf 0, einer der Einstellungen die Rangliste
 
 ## Bekannte Grenzen
 

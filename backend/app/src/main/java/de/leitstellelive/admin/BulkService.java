@@ -7,7 +7,7 @@ import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.InboxService;
-import de.leitstellelive.users.PlayerLevel;
+import de.leitstellelive.ranks.RankService;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
@@ -31,12 +31,13 @@ public class BulkService implements JobHandler {
 
     /**
      * @param allianceId nur dessen Mitglieder, {@code null} = alle Spieler
-     * @param level      nur Spieler dieser Stufe, {@code null} = alle
+     * @param rankFrom   nur Spieler ab diesem Rang, {@code null} = ohne Grenze
+     * @param rankTo     nur Spieler bis zu diesem Rang, {@code null} = ohne Grenze
      * @param userIds    nur diese Spieler, {@code null} = alle
      * @param text       Begründung der Buchung oder Text der Nachricht
      */
     public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
-                          PlayerLevel level, List<Long> userIds) {
+                          Long rankFrom, Long rankTo, List<Long> userIds) {
     }
 
     public record Overview(long id, String createdBy, Request request, int done, int skipped, int total,
@@ -52,7 +53,7 @@ public class BulkService implements JobHandler {
     private static final int STEP = 100;
     private static final String AUDIENCE = " FROM users u WHERE (CAST(:alliance AS bigint) IS NULL OR EXISTS (SELECT 1 "
             + "FROM alliance_members m WHERE m.user_id = u.id AND m.alliance_id = :alliance)) "
-            + "AND (CAST(:level AS text) IS NULL OR " + PlayerLevel.SQL + " = :level) "
+            + "AND " + RankService.between("CAST(:rankFrom AS bigint)", "CAST(:rankTo AS bigint)") + " "
             + "AND (CAST(:users AS text) IS NULL OR u.id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
 
     private final JdbcClient db;
@@ -80,7 +81,7 @@ public class BulkService implements JobHandler {
 
     private static JdbcClient.StatementSpec audience(JdbcClient.StatementSpec statement, Request r) {
         return statement.param("alliance", r.allianceId, Types.BIGINT)
-                .param("level", r.level == null ? null : r.level.name(), Types.VARCHAR)
+                .param("rankFrom", r.rankFrom, Types.BIGINT).param("rankTo", r.rankTo, Types.BIGINT)
                 .param("users", r.userIds == null ? null : r.userIds.stream().map(String::valueOf)
                         .collect(Collectors.joining(",")), Types.VARCHAR);
     }

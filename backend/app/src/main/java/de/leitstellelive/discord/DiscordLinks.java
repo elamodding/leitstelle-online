@@ -3,7 +3,8 @@ package de.leitstellelive.discord;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.statistics.StatisticsService;
-import de.leitstellelive.users.PlayerLevel;
+import de.leitstellelive.ranks.RankService;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.users.RateLimiter;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -33,14 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class DiscordLinks {
 
-    /** @param level Spielerstufe, siehe {@link PlayerLevel} */
-    public record Link(long userId, String player, String discordId, String discordName, String level, Instant linkedAt) {
+    /** @param rankId Rang als Spieler */
+    public record Link(long userId, String player, String discordId, String discordName, long rankId, Instant linkedAt) {
     }
 
     public record Code(String code, Instant expiresAt) {
     }
 
-    private record Due(long userId, long discordId, String level) {
+    /** @param ranks Rang als Spieler und im Team, zum Beispiel {@code 7:ADMIN} */
+    private record Due(long userId, long discordId, String ranks) {
     }
 
     /** Ohne Zeichen, die sich leicht verwechseln lassen. */
@@ -49,18 +51,22 @@ public class DiscordLinks {
     private static final Duration VALID = Duration.ofMinutes(10);
     private static final int BATCH = 20;
     private static final int RANKING_DAYS = 7;
-    private static final String SELECT = "SELECT l.*, u.name AS player, " + PlayerLevel.SQL
-            + " AS now_level FROM discord_links l JOIN users u ON u.id = l.user_id ";
+    private static final String SELECT = "SELECT l.*, u.name AS player, " + RankService.SQL
+            + " AS rank_id FROM discord_links l JOIN users u ON u.id = l.user_id ";
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordRanks ranks;
+    private final GameSettings game;
     private final RateLimiter limiter;
     private final StatisticsService statistics;
     private final SecureRandom random = new SecureRandom();
 
-    DiscordLinks(JdbcClient db, DiscordSettings settings, RateLimiter limiter, StatisticsService statistics) {
+    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, GameSettings game, RateLimiter limiter, StatisticsService statistics) {
         this.db = db;
         this.settings = settings;
+        this.ranks = ranks;
+        this.game = game;
         this.limiter = limiter;
         this.statistics = statistics;
     }
@@ -83,7 +89,7 @@ public class DiscordLinks {
 
     private static Link link(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new Link(rs.getLong("user_id"), rs.getString("player"), rs.getString("discord_id"), rs.getString("discord_name"),
-                rs.getString("now_level"), Sql.instant(rs, "linked_at"));
+                rs.getLong("rank_id"), Sql.instant(rs, "linked_at"));
     }
 
     /** Neuer Code für das eigene Konto, ein früherer gilt nicht mehr. */
@@ -141,8 +147,12 @@ public class DiscordLinks {
         return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich.";
     }
 
-    /** Vergibt die Rollen für Verknüpfte, deren Stufe sich geändert hat, und nimmt sie denen, deren Verknüpfung weg ist. */
-    void sync(Guild guild) {
+    /**
+     * Vergibt die Rollen für Verknüpfte, deren Stufe sich geändert hat, und nimmt sie denen, deren Verknüpfung weg ist.
+     *
+     * @return ob noch jemand wartet
+     */
+    boolean sync(Guild guild) {
         for (long id : db.sql("SELECT discord_id FROM discord_leftovers WHERE kind = 'MEMBER' LIMIT :limit").param("limit", BATCH)
                 .query(Long.class).list()) {
             // Wer inzwischen neu verknüpft ist, bekommt gleich die passenden Rollen.
@@ -152,31 +162,47 @@ public class DiscordLinks {
             db.sql("DELETE FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = :id").param("id", id).update();
         }
         if (role(guild, DiscordSetup.LINKED).isEmpty()) {
-            return;
+            return false;
         }
-        db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + PlayerLevel.SQL + " AS now_level FROM discord_links l "
-                        + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level LIMIT :limit").param("limit", BATCH)
-                .query((rs, i) -> new Due(rs.getLong("user_id"), rs.getLong("discord_id"), rs.getString("now_level"))).list()
-                .forEach(due -> {
+        // Aufstiege zuerst, danach alle, die ihre Rollen neu bekommen.
+        List<Due> open = db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + RankService.SQL
+                        + " || ':' || CASE WHEN :tags THEN u.role ELSE 'PLAYER' END AS now_level FROM discord_links l "
+                        + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level "
+                        + "ORDER BY level IS NULL, user_id LIMIT :limit").param("limit", BATCH)
+                .param("tags", game.getBoolean("feature.staffTags")).query((rs, i) -> new Due(rs.getLong("user_id"), rs.getLong("discord_id"), rs.getString("now_level"))).list();
+        open.forEach(due -> {
                     try {
-                        give(guild, guild.retrieveMemberById(due.discordId).complete(), due.level);
+                        give(guild, guild.retrieveMemberById(due.discordId).complete(), due.ranks);
                     } catch (ErrorResponseException e) {
                         // Wer nicht auf dem Server ist, bekommt die Rollen beim Beitritt.
                         if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {
                             throw e;
                         }
                     }
-                    db.sql("UPDATE discord_links SET level = :level WHERE user_id = :user").param("level", due.level)
+                    db.sql("UPDATE discord_links SET level = :level WHERE user_id = :user").param("level", due.ranks)
                             .param("user", due.userId).update();
                 });
+        return open.size() == BATCH;
     }
 
-    private void give(Guild guild, Member member, String level) {
-        for (PlayerLevel each : PlayerLevel.values()) {
-            set(guild, member, DiscordSetup.LEVEL + each.name(), each.name().equals(level));
+    /** @param ranks {@code null} nimmt alle Rollen */
+    private void give(Guild guild, Member member, String ranks) {
+        String[] parts = ranks == null ? new String[] {"", ""} : ranks.split(":");
+        // Erst die neue Rolle, dann die alte weg, sonst stünde das Mitglied kurz ohne Rang da.
+        String rank = DiscordRanks.PLAYER + parts[0];
+        String team = DiscordRanks.TEAM + parts[1];
+        set(guild, member, rank, true);
+        set(guild, member, team, true);
+        for (String prefix : List.of(DiscordRanks.PLAYER, DiscordRanks.TEAM)) {
+            settings.objects(guild.getIdLong(), prefix).forEach((key, id) -> {
+                Role role = key.equals(rank) || key.equals(team) ? null : guild.getRoleById(id);
+                if (role != null && member.getUnsortedRoles().contains(role) && guild.getSelfMember().canInteract(role)) {
+                    guild.removeRoleFromMember(member, role).complete();
+                }
+            });
         }
-        set(guild, member, DiscordSetup.LINKED, level != null);
-        set(guild, member, "sep:game", level != null);
+        set(guild, member, DiscordSetup.LINKED, ranks != null);
+        set(guild, member, "sep:game", ranks != null);
     }
 
     private void strip(Guild guild, long discordId) {
@@ -191,7 +217,8 @@ public class DiscordLinks {
     }
 
     private void set(Guild guild, Member member, String key, boolean wanted) {
-        role(guild, key).filter(role -> member.getUnsortedRoles().contains(role) != wanted).ifPresent(role ->
+        // Steht eine Rolle über der des Bots, bleibt sie, wie sie ist. Das darf die anderen nicht aufhalten.
+        role(guild, key).filter(guild.getSelfMember()::canInteract).filter(role -> member.getUnsortedRoles().contains(role) != wanted).ifPresent(role ->
                 (wanted ? guild.addRoleToMember(member, role) : guild.removeRoleFromMember(member, role)).complete());
     }
 
@@ -206,7 +233,7 @@ public class DiscordLinks {
                 ApiException.notFound("Dein Discord-Konto ist noch mit keinem Spielkonto verknüpft."));
         long buildings = count("buildings", link.userId);
         long vehicles = count("vehicles", link.userId);
-        embed.setTitle("🪪 " + link.player).addField("🏅 Stufe", PlayerLevel.valueOf(link.level).label(), true)
+        embed.setTitle("🪪 " + link.player).addField("🏅 Rang", ranks.name(link.rankId), true)
                 .addField("🏢 Gebäude", String.valueOf(buildings), true).addField("🚒 Fahrzeuge", String.valueOf(vehicles), true);
         statistics.top(RANKING_DAYS).stream().filter(r -> r.userId() == link.userId).findFirst().ifPresent(r -> embed.addField(
                 "📈 Letzte 7 Tage", "Platz " + r.rank() + " mit " + r.missions() + " Einsätzen", false));

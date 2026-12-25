@@ -1,5 +1,9 @@
 package de.leitstellelive.admin;
 
+import org.springframework.context.ApplicationEventPublisher;
+import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.admin.AuditService.Entry;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.core.ApiException;
@@ -40,10 +44,14 @@ class TeamController {
     record StaffMember(long id, String name, Role role, boolean secondFactor, Instant lastSeen) {
     }
 
-    record Team(List<PermissionInfo> permissions, Map<Role, Set<Permission>> roles, List<StaffMember> members) {
+    record Team(List<PermissionInfo> permissions, Map<Role, Set<Permission>> roles, List<StaffMember> members,
+                List<RankService.StaffRank> ranks) {
     }
 
     record PermissionsRequest(@NotNull(message = "Die Rechte fehlen.") Set<Permission> permissions) {
+    }
+
+    record LookRequest(@NotNull(message = "Der Name fehlt.") String name, @NotNull(message = "Die Farbe fehlt.") String color) {
     }
 
     record RoleRequest(@NotNull(message = "Die Rolle fehlt.") Role role) {
@@ -61,12 +69,19 @@ class TeamController {
     private final AdminAccess access;
     private final AuditService audit;
     private final UserService users;
+    private final RankService ranks;
+    private final Memberships memberships;
+    private final ApplicationEventPublisher events;
 
-    TeamController(JdbcClient db, AdminAccess access, AuditService audit, UserService users) {
+    TeamController(JdbcClient db, AdminAccess access, AuditService audit, UserService users, RankService ranks, Memberships memberships,
+                   ApplicationEventPublisher events) {
         this.db = db;
         this.access = access;
         this.audit = audit;
         this.users = users;
+        this.ranks = ranks;
+        this.memberships = memberships;
+        this.events = events;
     }
 
     @GetMapping("/team")
@@ -76,7 +91,19 @@ class TeamController {
                 access.all(), db.sql("SELECT id, name, role, totp_secret IS NOT NULL, last_seen FROM users "
                         + "WHERE role <> 'PLAYER' ORDER BY lower(name)")
                 .query((rs, i) -> new StaffMember(rs.getLong(1), rs.getString(2), Role.valueOf(rs.getString(3)),
-                        rs.getBoolean(4), Sql.instant(rs, "last_seen"))).list());
+                        rs.getBoolean(4), Sql.instant(rs, "last_seen"))).list(), ranks.staff());
+    }
+
+    /** Name und Farbe eines Teamrangs, auch für Discord und die Anzeige im Spiel. */
+    @PutMapping("/team/roles/{role}/look")
+    @Requires
+    @Transactional
+    public RankService.StaffRank look(@AuthenticationPrincipal SessionUser admin, @PathVariable Role role,
+                                      @Valid @RequestBody LookRequest body) {
+        RankService.StaffRank before = ranks.staff(role);
+        RankService.StaffRank after = ranks.saveStaff(role, body.name, body.color);
+        audit.log(admin, "Teamrang umbenannt", new Target("role", role, role.name()), null, before, after);
+        return after;
     }
 
     /** Legt ein Konto mit Teamrolle an. Das erzeugte Passwort gibt der Owner weiter. */
@@ -113,6 +140,8 @@ class TeamController {
         }
         var before = users.profile(id);
         users.setRole(id, body.role);
+        // Das Schild am Namen sehen die anderen im Verbund.
+        memberships.of(id).ifPresent(m -> events.publishEvent(new AllianceChanged(m.allianceId())));
         audit.log(admin, "Rolle geändert", new Target("player", id, before.name()), null, before.role(), body.role);
     }
 

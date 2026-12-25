@@ -4,9 +4,9 @@ import type {
   Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
-  MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerLevel, PlayerRow,
+  MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
-  Team, TextList, TicketOptions, UploadedImage,
+  RankDraft, RankOverview, StaffRole, Team, TextList, TicketOptions, UploadedImage,
 } from './types'
 
 const ROOT = '/api/v1/admin'
@@ -160,7 +160,7 @@ export const adminApi = {
   saveNews: (id: number, body: { title: string; text: string; published: boolean }) =>
     put<Article>(`/communication/news/${id}`, body),
   deleteNews: (id: number) => remove(`/communication/news/${id}`),
-  sendMessage: (body: { allianceId?: number; level?: PlayerLevel; names?: string[]; title: string; text: string }) =>
+  sendMessage: (body: { allianceId?: number; rankFrom?: number; rankTo?: number; names?: string[]; title: string; text: string }) =>
     post<{ count: number }>('/communication/messages', body),
 
   tickets: (filter: { q: string; state?: TicketState; mine: boolean; page: number }) =>
@@ -233,7 +233,12 @@ export const adminApi = {
   serverClean: () => post<UsageSample>('/server/clean'),
 
 
+  ranks: () => get<RankOverview>('/ranks'),
+  saveRanks: (ranks: RankDraft[], loaded: RankDraft[]) => put<RankOverview>('/ranks', { ranks, loaded }),
+  restoreRanks: () => post<RankOverview>('/ranks/restore'),
+  setRankPoints: (id: number, points: number, reason: string) => put<Account>(`/players/${id}/rank-points`, { points, reason }),
   team: () => get<Team>('/team'),
+  saveStaffRank: (role: Role, look: { name: string; color: string }) => put<StaffRole>(`/team/roles/${role}/look`, look),
   savePermissions: (role: Role, permissions: Permission[]) => put(`/team/roles/${role}`, { permissions }),
   audit: (filter: { q?: string; type?: string; target?: string; before?: number }) =>
     get<AuditEntry[]>(`/audit${query(filter)}`),

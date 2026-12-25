@@ -51,7 +51,8 @@ dann aktuellen Datensatz.
 | `course.finished` | persönlich | `{ "id": 4, "training": "Gefahrgut", "participants": 3 }`; `training` ist der Name des Lehrgangs |
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
-| `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
+| `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "rankPoints": 12000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
+| `rank.reached` | persönlich | `{ "rankId": 6, "reward": 5000 }`; erreichter Rang aus `world.ranks` und Summe der Prämien |
 | `alliance.vehicle` | persönlich | Fahrzeug eines anderen Mitglieds. Außerhalb von Einsätzen des Verbunds ohne Besatzung, Ausbildungen, Dienstzeit, Ausrüstung und Einsätze |
 | `alliance.building` | persönlich | neues oder geändertes Gebäude eines anderen Mitglieds: `{ id, userId, typeId, name, lat, lon }` |
 | `alliance.buildingRemoved` | persönlich | `{ "id": 12 }` |
@@ -73,7 +74,7 @@ dann aktuellen Datensatz.
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
 | `world.changed` | `/topic/global` | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |
 
-`world.changed` folgt auf geänderte Spieleinstellungen, Textlisten, Ankündigungen, Neuigkeiten, Events und
+`world.changed` folgt auf geänderte Spieleinstellungen, Ränge, Textlisten, Ankündigungen, Neuigkeiten, Events und
 Wartungspläne, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom
 Spieler ab (Zielgruppen), deshalb ist `data` leer. Interne Notizen an Tickets lösen kein `ticket.updated` aus.
 

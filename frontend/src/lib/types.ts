@@ -8,6 +8,8 @@ export interface Profile {
   name: string
   role: string
   credits: number
+  /** Verdiente Credits aus Einsätzen und Transporten, bestimmen den Rang. */
+  rankPoints: number
   gameSpeed: number
   settings: PlayerSettings
 }
@@ -563,9 +565,14 @@ export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SC
 export interface AllianceMember {
   id: number
   name: string
+  /** Rang im Verbund. */
   rank: Rank
   joinedAt: string
   lastSeen: string
+  /** Punkte für den Rang als Spieler. */
+  rankPoints: number
+  /** Rang im Team, fehlt bei Spielern. */
+  staff?: string
 }
 
 /** Bewerbung oder Einladung aus Sicht des Verbunds. */
@@ -942,6 +949,25 @@ export interface Banner {
 }
 
 /** Alles, was das Team für die ganze Spielwelt einstellt. */
+/** Rang eines Spielers, siehe `lib/ranks.ts`. */
+export interface PlayerRank {
+  id: number
+  name: string
+  icon: string
+  /** `#RRGGBB` */
+  color: string
+  /** Ab so vielen Punkten. */
+  points: number
+  /** Einmalige Prämie in Credits. */
+  reward: number
+}
+
+export interface StaffRank {
+  role: string
+  name: string
+  color: string
+}
+
 export interface World {
   limits: Limits
   features: Record<Feature, boolean>
@@ -956,6 +982,10 @@ export interface World {
   /** Letzte Veröffentlichung einer Neuigkeit. */
   newsAt?: string
   unreadTickets: number
+  /** Vom niedrigsten zum höchsten. */
+  ranks: PlayerRank[]
+  /** Leer, wenn Teamränge nicht gezeigt werden sollen. */
+  staffRanks: StaffRank[]
 }
 
 export interface Article {
@@ -1040,7 +1070,8 @@ export type LiveEvent =
   | { type: 'vehicle.status' | 'vehicle.route'; at: string; data: Vehicle }
   | { type: 'building.updated'; at: string; data: Building }
   | { type: 'radio.message'; at: string; data: RadioMessage }
-  | { type: 'credits.changed'; at: string; data: { transactionId: number; credits: number; amount: number; reason: string } }
+  | { type: 'credits.changed'; at: string; data: { transactionId: number; credits: number; rankPoints: number; amount: number; reason: string } }
+  | { type: 'rank.reached'; at: string; data: { rankId: number; reward: number } }
   | { type: 'course.finished'; at: string; data: { id: number; training: string; participants: number } }
   | { type: 'aao.updated'; at: string; data: AaoPreset[] }
   | { type: 'me.updated'; at: string; data: Profile }
@@ -1070,6 +1101,9 @@ export interface RankedPlayer {
   userId: number
   name: string
   missions: number
+  /** Punkte für den Rang als Spieler. */
+  points: number
+  staff?: string
 }
 
 export interface Statistics {

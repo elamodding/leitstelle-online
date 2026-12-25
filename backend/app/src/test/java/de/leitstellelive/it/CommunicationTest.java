@@ -40,6 +40,22 @@ class CommunicationTest extends AdminFixtures {
         return client.get("/api/v1/world").body().get("banners").findValuesAsText("text");
     }
 
+    private long rank(String name) {
+        return db.sql("SELECT id FROM player_ranks WHERE name = :name").param("name", name).query(Long.class).single();
+    }
+
+    @Test
+    void messagesReachOnlyTheChosenRanks() {
+        Client admin = admin(Role.ADMIN);
+        Client low = player();
+        Client high = player();
+        db.sql("UPDATE users SET rank_points = 200000 WHERE id = :id").param("id", high.id).update();
+        ok(admin.post(PATH + "/messages", Map.of("title", "Hallo", "text", "Für Oberdisponenten", "rankFrom", rank("Oberdisponent"),
+                "rankTo", rank("Oberdisponent"))));
+        eventually().until(() -> high.get("/api/v1/inbox").body().size() == 1);
+        assertThat(low.get("/api/v1/inbox").body()).isEmpty();
+    }
+
     @Test
     void announcementsReachOnlyTheirAudienceWhileTheyRun() {
         Client admin = admin(Role.ADMIN);
@@ -48,12 +64,19 @@ class CommunicationTest extends AdminFixtures {
         announce(admin, Map.of("text", "Alle"));
         announce(admin, Map.of("text", "Warnung", "level", "WARNING"));
         announce(admin, Map.of("text", "Verbund", "audience", "ALLIANCE", "allianceId", alliance));
-        announce(admin, Map.of("text", "Einsteiger", "audience", "LEVEL", "playerLevel", "BEGINNER"));
-        announce(admin, Map.of("text", "Profis", "audience", "LEVEL", "playerLevel", "EXPERT"));
+        announce(admin, Map.of("text", "Einsteiger", "audience", "LEVEL", "rankFrom", rank("Neuling"), "rankTo", rank("Jungdisponent")));
+        announce(admin, Map.of("text", "Profis", "audience", "LEVEL", "rankFrom", rank("Lageführer")));
         announce(admin, Map.of("text", "Später", "startAt", Instant.now().plusSeconds(60).toString()));
 
         assertThat(banners(a.get(1))).containsExactly("Warnung", "Alle", "Verbund", "Einsteiger");
-        assertThat(banners(player())).containsExactly("Warnung", "Alle", "Einsteiger");
+        Client other = player();
+        assertThat(banners(other)).containsExactly("Warnung", "Alle", "Einsteiger");
+        db.sql("UPDATE users SET rank_points = 64999 WHERE id = :id").param("id", other.id).update();
+        assertThat(banners(other)).contains("Einsteiger");
+        db.sql("UPDATE users SET rank_points = 65000 WHERE id = :id").param("id", other.id).update();
+        assertThat(banners(other)).containsExactly("Warnung", "Alle");
+        db.sql("UPDATE users SET rank_points = 1600000 WHERE id = :id").param("id", other.id).update();
+        assertThat(banners(other)).containsExactly("Warnung", "Alle", "Profis");
 
         assertThat(admin.send("PUT", PATH + "/announcements/0", announcement(Map.of("audience", "ALLIANCE")), true)
                 .status()).isEqualTo(400);

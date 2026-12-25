@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { formatNumber } from '@/lib/format'
+import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../../api'
 import BuildingEditor from '../../components/BuildingEditor.vue'
 import { formatUntil, isActive } from '../../dates'
-import { ROLE_LABEL, useAdmin } from '../../store'
+import { useAdmin } from '../../store'
 import type { PlayerDetail } from '../../types'
 import HistoryTab from './HistoryTab.vue'
 import LoginsTab from './LoginsTab.vue'
@@ -17,6 +19,7 @@ const props = defineProps<{ id: number }>()
 const admin = useAdmin()
 const detail = ref<PlayerDetail>()
 const failed = ref(false)
+const rank = computed(() => detail.value && rankAt(admin.ranks, detail.value.account.rankPoints))
 const tab = ref('overview')
 const tabs = computed(() => [
   { key: 'overview', label: 'Übersicht' },
@@ -46,7 +49,8 @@ onMounted(load)
       <button type="button" class="btn" @click="admin.go('spieler')">Zurück zur Liste</button>
       <h1>{{ detail?.account.name ?? `Spieler Nr. ${id}` }}</h1>
       <template v-if="detail">
-        <span class="tag">{{ ROLE_LABEL[detail.account.role] }}</span>
+        <span class="tag">{{ admin.roleName(detail.account.role) }}</span>
+        <span v-if="rank" class="tag" :title="`${formatNumber(detail.account.rankPoints)} Rangpunkte`">{{ rank.icon }} {{ rank.name }}</span>
         <span v-if="detail.account.bannedUntil && isActive(detail.account.bannedUntil)" class="tag tag-bad">Gesperrt: {{ formatUntil(detail.account.bannedUntil) }}</span>
         <a class="btn view" :href="`/?ansicht=${id}`" target="_blank" rel="noopener">Als Spieler ansehen</a>
       </template>

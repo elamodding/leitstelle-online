@@ -1,20 +1,26 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { adminApi } from '../api'
-import { LEVEL_LABEL } from '../labels'
-import type { Named, PlayerLevel } from '../types'
+import { useAdmin } from '../store'
+import type { Named } from '../types'
 
-/** Zielgruppe: alle, ein Verbund oder eine Spielerstufe. Das Recht für die Verbundsverwaltung ist nicht nötig. */
+/** Zielgruppe: alle, ein Verbund oder die Spieler von einem Rang bis zu einem anderen. Das Recht für die Verbundsverwaltung ist nicht nötig. */
 export interface Audience {
   kind: 'ALL' | 'ALLIANCE' | 'LEVEL' | 'PLAYERS'
   allianceId?: number
-  level?: PlayerLevel
+  rankFrom?: number
+  rankTo?: number
   names: string
 }
 
 defineProps<{ players?: boolean }>()
 const model = defineModel<Audience>({ required: true })
+const admin = useAdmin()
 const search = ref('')
+/** Ohne Untergrenze gälte die Auswahl leicht aus Versehen für alle, deshalb steht immer ein Rang da. */
+watch(() => model.value.kind, (kind) => {
+  if (kind === 'LEVEL') model.value.rankFrom ??= admin.ranks[0]?.id
+}, { immediate: true })
 const found = ref<(Named & { tag: string })[]>([])
 
 watch([search, () => model.value.kind], async ([text, kind]) => {
@@ -28,14 +34,24 @@ watch([search, () => model.value.kind], async ([text, kind]) => {
   <label class="field">Empfänger
     <select v-model="model.kind" class="input">
       <option value="ALL">Alle Spieler</option>
-      <option value="LEVEL">Eine Spielerstufe</option>
+      <option value="LEVEL">Nach Rang</option>
       <option value="ALLIANCE">Ein Verbund</option>
       <option v-if="players" value="PLAYERS">Einzelne Spieler</option>
     </select>
   </label>
-  <label v-if="model.kind === 'LEVEL'" class="field">Spielerstufe
-    <select v-model="model.level" class="input" required><option v-for="(label, key) in LEVEL_LABEL" :key="key" :value="key">{{ label }}</option></select>
-  </label>
+  <template v-if="model.kind === 'LEVEL'">
+    <label class="field">Von Rang
+      <select v-model="model.rankFrom" class="input" required>
+        <option v-for="r in admin.ranks" :key="r.id" :value="r.id">{{ r.icon }} {{ r.name }}</option>
+      </select>
+    </label>
+    <label class="field">Bis Rang
+      <select v-model="model.rankTo" class="input">
+        <option :value="undefined">Bis zum höchsten</option>
+        <option v-for="r in admin.ranks" :key="r.id" :value="r.id">{{ r.icon }} {{ r.name }}</option>
+      </select>
+    </label>
+  </template>
   <template v-if="model.kind === 'ALLIANCE'">
     <label class="field">Verbund suchen <input v-model="search" class="input" type="search" placeholder="Name oder Kürzel" @keydown.enter.prevent /></label>
     <label class="field">Verbund

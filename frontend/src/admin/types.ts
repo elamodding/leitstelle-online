@@ -1,10 +1,29 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type {
-  Article, Building, BuildingType, GameEvent, Member, Mission, Org, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
+  Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind,
 } from '@/lib/types'
 
-export type Role = 'PLAYER' | 'SUPPORT' | 'CONTENT_EDITOR' | 'MODERATOR' | 'ADMIN' | 'OWNER'
+/** Von unten nach oben wie in Role.java. */
+export type Role =
+  | 'PLAYER' | 'TRIAL_SUPPORT' | 'SUPPORT' | 'SENIOR_SUPPORT' | 'DESIGNER' | 'CONTENT_EDITOR' | 'CONTENT_LEAD' | 'EVENT_MANAGER'
+  | 'COMMUNITY_MANAGER' | 'TRIAL_MODERATOR' | 'MODERATOR' | 'SENIOR_MODERATOR' | 'HEAD_MODERATOR' | 'DEVELOPER' | 'ADMIN'
+  | 'HEAD_ADMIN' | 'DEPUTY_OWNER' | 'OWNER'
+
+export interface StaffRole {
+  role: Role
+  name: string
+  color: string
+}
+
+/** Rangliste zum Bearbeiten, neue Ränge haben noch keine Nummer. */
+export type RankDraft = Omit<PlayerRank, 'id'> & { id?: number }
+
+export interface RankOverview {
+  ranks: PlayerRank[]
+  /** Zahl der Spieler je Rang. */
+  players: Record<string, number>
+}
 
 export type Permission =
   | 'DASHBOARD' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
@@ -20,6 +39,10 @@ export interface AdminSession {
   /** Der zweite Faktor ist für diese Sitzung bestätigt. */
   verified: boolean
   permissions: Permission[]
+  /** Teamränge mit ihren Namen, von unten nach oben. */
+  staffRanks: StaffRole[]
+  /** Ränge der Spieler, vom niedrigsten zum höchsten. */
+  ranks: PlayerRank[]
 }
 
 export interface TemplateRef {
@@ -204,6 +227,7 @@ export interface PlayerRow {
   email: string
   role: Role
   credits: number
+  rankPoints: number
   alliance?: string
   buildings: number
   vehicles: number
@@ -218,6 +242,7 @@ export interface Account {
   email: string
   role: Role
   credits: number
+  rankPoints: number
   createdAt: string
   lastSeen?: string
   bannedUntil?: string
@@ -324,6 +349,7 @@ export interface Team {
   permissions: { key: Permission; label: string }[]
   roles: Partial<Record<Role, Permission[]>>
   members: { id: number; name: string; role: Role; secondFactor: boolean; lastSeen?: string }[]
+  ranks: StaffRole[]
 }
 
 export interface BulkRequest {
@@ -333,7 +359,8 @@ export interface BulkRequest {
   training?: string
   title?: string
   text: string
-  level?: PlayerLevel
+  rankFrom?: number
+  rankTo?: number
   userIds?: number[]
 }
 
@@ -369,7 +396,6 @@ export interface ContentVersion {
   data: ContentData
 }
 
-export type PlayerLevel = 'BEGINNER' | 'ADVANCED' | 'EXPERT'
 
 export interface Setting {
   group: string
@@ -386,7 +412,7 @@ export type SettingValues = Record<string, number | boolean>
 
 export interface Economy {
   settings: Setting[]
-  income: { level: PlayerLevel; label: string; players: number; credits: number; activeHours: number; creditsPerHour: number }[]
+  income: { rankId: number; label: string; players: number; credits: number; activeHours: number; creditsPerHour: number }[]
   templates: { key: string; keyword: string; created: number; done: number; expired: number; handled: number }[]
 }
 
@@ -463,7 +489,9 @@ export interface Announcement {
   audience: 'ALL' | 'ALLIANCE' | 'LEVEL'
   allianceId?: number
   alliance?: string
-  playerLevel?: PlayerLevel
+  /** Mit `audience` LEVEL: von diesem bis zu jenem Rang, ohne Angabe offen. */
+  rankFrom?: number
+  rankTo?: number
   startAt: string
   endAt: string
 }
@@ -711,7 +739,7 @@ export interface DiscordPortal {
   linked: number
   invite: string
   channels: { id: string; name: string }[]
-  links: { userId: number; player: string; discordId: string; discordName: string; level: string; linkedAt: string }[]
+  links: { userId: number; player: string; discordId: string; discordName: string; rankId: number; linkedAt: string }[]
   incidents: { id: number; userId: string; user: string; kind: 'AUTO' | 'WARN' | 'MUTE' | 'PURGE'; detail: string; by: string; createdAt: string }[]
 }
 

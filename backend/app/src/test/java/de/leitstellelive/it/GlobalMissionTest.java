@@ -97,8 +97,8 @@ class GlobalMissionTest extends AdminFixtures {
         long third = vehicle(two, home(two));
         long mission = start(admin(Role.ADMIN), 1);
         simplify(mission);
-        long oneBefore = credits(one);
-        long twoBefore = credits(two);
+        long oneBefore = earned(one);
+        long twoBefore = earned(two);
         travelMillis = 100;
 
         ok(one.alarm(mission, first));
@@ -106,8 +106,8 @@ class GlobalMissionTest extends AdminFixtures {
         assertThat(missionView(one, mission).get("helpers").toString()).contains(two.name);
         eventually().until(() -> missionState(mission).equals("DONE"));
 
-        long smaller = credits(one) - oneBefore;
-        long larger = credits(two) - twoBefore;
+        long smaller = earned(one) - oneBefore;
+        long larger = earned(two) - twoBefore;
         assertThat(smaller + larger).isEqualTo(26_000);
         assertThat(smaller).isIn(8666L, 8667L);
     }
@@ -122,7 +122,7 @@ class GlobalMissionTest extends AdminFixtures {
         db.sql("INSERT INTO mission_persons (user_id, mission_id, kind, name, needs_transport, role, state, treatment_ms, "
                 + "remaining_ms) SELECT user_id, id, 'PATIENT', 'Wartet', false, 'RTW', 'WAITING', 1000, 1000 FROM missions "
                 + "WHERE id = :id").param("id", mission).update();
-        long before = credits(client);
+        long before = earned(client);
         travelMillis = 100;
         ok(client.alarm(mission, vehicle));
         eventually().until(() -> value("SELECT work_remaining_ms = 0 AND work_ends_at IS NULL FROM missions WHERE id = :id",
@@ -130,7 +130,7 @@ class GlobalMissionTest extends AdminFixtures {
 
         service.expire(mission);
         assertThat(missionState(mission)).isEqualTo("DONE");
-        assertThat(credits(client) - before).isEqualTo(26_000);
+        assertThat(earned(client) - before).isEqualTo(26_000);
     }
 
     @Test

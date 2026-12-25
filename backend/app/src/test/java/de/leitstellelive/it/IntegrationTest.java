@@ -281,6 +281,12 @@ abstract class IntegrationTest {
         return value("SELECT state FROM missions WHERE id = :id", missionId, String.class);
     }
 
+    /** Kontostand ohne die Prämien für Aufstiege. */
+    long earned(Client client) {
+        return credits(client) - value("SELECT coalesce(sum(amount), 0) FROM transactions WHERE ref_type = 'rank' AND user_id = :id",
+                client.id, Long.class);
+    }
+
     long credits(Client client) {
         return value("SELECT credits FROM users WHERE id = :id", client.id, Long.class);
     }

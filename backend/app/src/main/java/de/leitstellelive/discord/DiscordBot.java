@@ -1,5 +1,6 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.core.GameEvents.WorldChanged;
 import java.util.ArrayList;
 import java.util.Locale;
 import de.leitstellelive.core.Sql;
@@ -138,6 +139,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordSettings settings;
     private final DiscordTickets tickets;
     private final DiscordLinks links;
+    private final DiscordRanks ranks;
     private final DiscordMirror mirror;
     private final DiscordModeration moderation;
     private final AllianceAds ads;
@@ -162,13 +164,14 @@ public class DiscordBot extends ListenerAdapter {
     /** Nach einem Ausfall noch einmal versuchen, bei einem falschen Token nicht. */
     private volatile boolean retry;
 
-    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordMirror mirror,
+    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, AllianceAds ads, JdbcClient db, Presence presence, ReleaseCheck releases,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
         this.tickets = tickets;
         this.links = links;
+        this.ranks = ranks;
         this.mirror = mirror;
         this.moderation = moderation;
         this.ads = ads;
@@ -422,7 +425,7 @@ public class DiscordBot extends ListenerAdapter {
         settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
-                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), progress::add).run();
+                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, progress::add).run();
                 if (reset) {
                     links.refresh();
                 }
@@ -435,7 +438,12 @@ public class DiscordBot extends ListenerAdapter {
                 running.set(false);
             }
             mirror();
-            roles();
+            if (mode == DiscordSetup.Mode.EXTEND) {
+                roles();
+            } else {
+                // Die Ränge stehen schon. Ihre neue Reihenfolge meldet Discord erst gleich, bis dahin würde der Abgleich sie zurückstellen.
+                members();
+            }
         });
     }
 
@@ -469,9 +477,33 @@ public class DiscordBot extends ListenerAdapter {
 
     private void roles() {
         try {
-            guild().ifPresent(links::sync);
+            if (!guild().map(ranks::sync).orElse(true)) {
+                // In Portionen, damit Tickets und Nachrichten nicht warten müssen.
+                worker.execute(this::roles);
+                return;
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Rollen für die Ränge auf Discord nicht angelegt: {}", e.getMessage());
+        }
+        members();
+    }
+
+    /** Verteilt die Rollen an die Verknüpften, ebenfalls in Portionen. */
+    private void members() {
+        try {
+            if (guild().map(links::sync).orElse(false)) {
+                worker.execute(this::members);
+            }
         } catch (RuntimeException e) {
             LOG.warn("Rollen auf Discord nicht abgeglichen: {}", e.getMessage());
+        }
+    }
+
+    /** Geänderte Ränge und Teamränge stehen gleich auf Discord. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onWorld(WorldChanged event) {
+        if (status == Status.ONLINE) {
+            worker.execute(this::roles);
         }
     }
 
@@ -505,6 +537,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void welcome(Guild guild) {
+        worker.execute(this::roles);
         tickets.reconcile(guild);
         reconcile();
         guild.updateCommands().addCommands(

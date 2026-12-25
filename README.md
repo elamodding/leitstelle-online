@@ -32,6 +32,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - 50 Lehrgänge in sieben Schulen, Dauer in Echtzeit
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
+- 20 Spielerränge mit Prämien, Punkte aus verdienten Credits, Rollen auf Discord; 17 Teamränge mit eigenen Rechten
 - Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
 - Einsätze für den Verbund freigeben und gemeinsam bearbeiten; sieben Großlagen
 - Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam

@@ -470,10 +470,12 @@ PY
 cmd_create_admin() {
   need_root
   local name email password role
+  local ranks='OWNER|DEPUTY_OWNER|HEAD_ADMIN|ADMIN|DEVELOPER|HEAD_MODERATOR|SENIOR_MODERATOR|MODERATOR|TRIAL_MODERATOR'
+  ranks+='|COMMUNITY_MANAGER|EVENT_MANAGER|CONTENT_LEAD|CONTENT_EDITOR|DESIGNER|SENIOR_SUPPORT|SUPPORT|TRIAL_SUPPORT'
   read -rp "Benutzername: " name
   read -rp "E-Mail-Adresse: " email
-  read -rp "Rolle (OWNER, ADMIN, MODERATOR, CONTENT_EDITOR, SUPPORT): " role
-  [[ $role =~ ^(OWNER|ADMIN|MODERATOR|CONTENT_EDITOR|SUPPORT)$ ]] || die "Unbekannte Rolle: $role"
+  read -rp "Teamrang (${ranks//|/, }): " role
+  [[ $role =~ ^($ranks)$ ]] || die "Unbekannter Teamrang: $role"
   read_password
   run_app --create-admin "--name=$name" "--email=$email" "--role=$role" <<< "$password"
   clear_limits || true

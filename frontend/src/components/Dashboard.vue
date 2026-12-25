@@ -29,6 +29,8 @@ import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import SetupDialog from './SetupDialog.vue'
 import StartDialog from './StartDialog.vue'
+import RankDialog from './RankDialog.vue'
+import RankUpCard from './RankUpCard.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
 import TopBar from './TopBar.vue'
@@ -105,6 +107,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     </main>
 
     <DialogOverlay />
+    <RankUpCard />
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
@@ -123,6 +126,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <TourDialog v-else-if="game.dialog?.kind === 'tour'" :finished="game.dialog.finished" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
+    <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" @close="game.dialog = null" />
     <GraphicsDialog v-else-if="game.dialog?.kind === 'graphics'" @close="game.dialog = null" />
     <GraphicsReport v-else-if="game.dialog?.kind === 'graphicsReport'" :target="{ userId: game.dialog.id }" :name="`Gestaltung von ${game.dialog.name}`" @close="game.dialog = null" />

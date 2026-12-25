@@ -57,7 +57,6 @@ final class DiscordSetup {
     static final String EVERYONE = "everyone";
     static final List<String> STAFF = List.of("staff:lead", "staff:mod", "staff:support");
     static final String LINKED = "linked";
-    static final String LEVEL = "level:";
     static final String PING_NEWS = "ping:news";
     static final String PING_UPDATES = "ping:updates";
     static final String PING_EVENTS = "ping:events";
@@ -66,7 +65,7 @@ final class DiscordSetup {
     static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS);
     /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}. */
     static final List<String> OWN_ROLES = List.of("sep:team", "staff:lead", "staff:mod", "staff:support", "sep:game",
-            LEVEL + "EXPERT", LEVEL + "ADVANCED", LEVEL + "BEGINNER", LINKED, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
+            LINKED, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
             PING_GLOBALS);
 
     static final String NEWS = "channel:news";
@@ -109,6 +108,7 @@ final class DiscordSetup {
     /** Aussehen und Rechte auch bei Vorhandenem neu setzen. */
     private final boolean style;
     private final DiscordLook look;
+    private final DiscordRanks ranks;
     private final List<Role> staff = new ArrayList<>();
     private final List<Role> roles = new ArrayList<>();
     private final List<Category> categories = new ArrayList<>();
@@ -117,7 +117,8 @@ final class DiscordSetup {
     /** Nach dem Leeren kennt die Bibliothek gelöschte Rollen des Bots noch kurz, deshalb zählen die vorher bestimmten Rechte. */
     private Set<Permission> own;
 
-    DiscordSetup(Guild guild, DiscordSettings settings, Options options, Mode mode, DiscordLook look, Consumer<String> log) {
+    DiscordSetup(Guild guild, DiscordSettings settings, Options options, Mode mode, DiscordLook look, DiscordRanks ranks, Consumer<String> log) {
+        this.ranks = ranks;
         this.guild = guild;
         this.settings = settings;
         this.options = options;
@@ -209,11 +210,18 @@ final class DiscordSetup {
 
     private void roles() {
         for (String key : OWN_ROLES) {
+            if (style && key.equals("sep:game")) {
+                ranks.team().forEach((rank, look) -> roles.add(role(rank, look, Set.of())));
+            }
             Role role = role(key, options.role(key), STAFF.contains(key)
                     ? rights(options.rights().getOrDefault(key.substring("staff:".length()), List.of())) : Set.of());
             roles.add(role);
             if (STAFF.contains(key)) {
                 staff.add(role);
+            }
+            // Beim bloßen Ergänzen legt sie der nächste Abgleich an und sortiert sie gleich ein.
+            if (style && key.equals("sep:game")) {
+                ranks.players().forEach((rank, look) -> roles.add(role(rank, look, Set.of())));
             }
             if (key.equals("sep:picks")) {
                 options.picks().forEach(p -> roles.add(role("role:" + p.key(), p, Set.of())));
@@ -454,7 +462,7 @@ final class DiscordSetup {
                 log.accept("Eine Rolle „" + look.name() + "“ gab es schon, sie bleibt unberührt. Tickets sieht nur die neue");
             }
         }
-        boolean hoisted = STAFF.contains(key) || key.startsWith(LEVEL);
+        boolean hoisted = STAFF.contains(key) || DiscordRanks.isRank(key);
         if (role == null) {
             role = guild.createRole().setName(look.name()).setColor(look.color()).setHoisted(hoisted)
                     .setPermissions(permissions).complete();

@@ -6,6 +6,7 @@ import { canClaim } from '@/lib/events'
 import { formatNumber } from '@/lib/format'
 import AllianceMenu from './AllianceMenu.vue'
 import PlaceSearch from './PlaceSearch.vue'
+import RankChip from './RankChip.vue'
 
 const game = useGame()
 const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.role !== 'PLAYER')
@@ -52,6 +53,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
     <PlaceSearch class="search" data-guide="place-search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <div ref="menu" class="right" @keydown.esc="open = false">
+      <RankChip />
       <button class="credits" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
       </button>

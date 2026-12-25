@@ -59,7 +59,14 @@ class DiscordTest extends AdminFixtures {
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
             db.sql("DELETE FROM " + table).update();
         }
+        db.sql("DELETE FROM staff_ranks").update();
+        transaction.executeWithoutResult(s -> ranks.restore());
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    de.leitstellelive.ranks.RankService ranks;
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.transaction.support.TransactionTemplate transaction;
 
     private JsonNode state() {
         Response response = owner.get(PATH);
@@ -78,6 +85,8 @@ class DiscordTest extends AdminFixtures {
     private void setup() {
         build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
+        // Die Rollen für Ränge kommen danach in Portionen, die für den niedrigsten zuletzt.
+        eventually().until(() -> discord.role("Neuling") != null);
     }
 
     private void rebuild() {
@@ -243,6 +252,8 @@ class DiscordTest extends AdminFixtures {
     void newsAndVersionsArePostedOnce() {
         connect();
         setup();
+        // Der Minutentakt kann sich die laufende Version schon gemerkt haben.
+        db.sql("DELETE FROM discord_posts WHERE kind = 'release'").update();
         db.sql("INSERT INTO discord_posts (kind, ref) VALUES ('release', '0.0.1')").update();
         db.sql("INSERT INTO news (title, text, author, published_at) VALUES ('Früher', 'Alt', 'Team', now() - interval '1 day'), "
                 + "('Wartung am Abend', 'Um 22 Uhr', 'Team', now())").update();
@@ -556,7 +567,7 @@ class DiscordTest extends AdminFixtures {
         // Ein früherer Text ohne Embed wird ersetzt.
         discord.calls.clear();
         setup();
-        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH")).isNotEmpty().allSatisfy(c -> {
+        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH") && c.path().contains("/messages/")).isNotEmpty().allSatisfy(c -> {
             assertThat(c.body()).contains("\"content\":\"\"", "attachment://");
         });
     }
@@ -706,12 +717,18 @@ class DiscordTest extends AdminFixtures {
 
         Client client = linked(LENA);
 
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Einsteiger"), roleId("Verknüpft")));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Neuling"), roleId("Verknüpft")));
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("Lena");
         command(LENA, List.of(), "profil");
         expectReply(client.name);
         JsonNode portal = owner.get(PATH + "/portal").body();
         assertThat(portal.get("links").get(0).get("player").asText()).isEqualTo(client.name);
+
+        // Aufstieg und Teamrang tauschen die Rollen aus.
+        db.sql("UPDATE users SET rank_points = 65000, role = 'TRIAL_MODERATOR' WHERE id = :id").param("id", client.id).update();
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA))
+                .contains(roleId("Disponent"), roleId("Moderator auf Probe"), roleId("Verknüpft")).doesNotContain(roleId("Neuling")));
 
         // Dasselbe Discord-Konto gehört danach nur noch zum zweiten Spielkonto.
         Client second = linked(LENA);
@@ -719,6 +736,44 @@ class DiscordTest extends AdminFixtures {
 
         ok(second.send("DELETE", "/api/v1/discord", null, true));
         eventually().until(() -> discord.memberRoles.get(LENA).isEmpty());
+    }
+
+    @Test
+    void rankRolesFollowTheGameAndNeverGrantRights() {
+        ObjectNode old = foreignRole("260000000000000009", "🌱 Einsteiger");
+        discord.roles.put("260000000000000009", old);
+        db.sql("INSERT INTO discord_objects (guild_id, key, discord_id) VALUES (:guild, 'level:BEGINNER', 260000000000000009)")
+                .param("guild", Long.parseLong(FakeDiscord.GUILD)).update();
+        connect();
+        setup();
+        assertThat(discord.role("Oberdisponent").get("permissions").asLong()).isZero();
+        assertThat(discord.role("Leitender Admin").get("permissions").asLong()).isZero();
+        String known = roleId("Neuling");
+        eventually().until(() -> !discord.roles.containsKey("260000000000000009"));
+
+        // Änderungen im Admin-Bereich kommen ohne neue Verbindung an.
+        com.fasterxml.jackson.databind.node.ArrayNode ranks = (com.fasterxml.jackson.databind.node.ArrayNode)
+                owner.get(ADMIN + "/ranks").body().get("ranks");
+        ((ObjectNode) ranks.get(0)).put("name", "Azubi").put("color", "#000000");
+        ranks.remove(1);
+        ok(owner.send("PUT", ADMIN + "/ranks", Map.of("ranks", ranks), true));
+        ok(owner.send("PUT", ADMIN + "/team/roles/ADMIN/look", Map.of("name", "Chef vom Dienst", "color", "#123456"), true));
+
+        eventually().untilAsserted(() -> {
+            assertThat(discord.role("Azubi")).isNotNull();
+            assertThat(roleId("Azubi")).isEqualTo(known);
+            assertThat(discord.role("Chef vom Dienst")).isNotNull();
+            assertThat(discord.role("Praktikant")).isNull();
+        });
+
+        // Vergisst das Spiel seine Rollen, übernimmt der Bot die vorhandenen, auch in Schwarz.
+        int count = discord.roles.size();
+        db.sql("DELETE FROM discord_objects WHERE key LIKE 'rank:%' OR key LIKE 'team:%'").update();
+        discord.calls.clear();
+        reconnect();
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'rank:%'").query(Integer.class).single() == 19);
+        assertThat(discord.roles).hasSize(count);
+        assertThat(discord.calls).noneMatch(c -> c.method().equals("PATCH") && c.path().contains("/roles/"));
     }
 
     @Test
@@ -1006,7 +1061,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(15);
+        assertThat(options.get("roleNames")).hasSize(12);
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
         assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);

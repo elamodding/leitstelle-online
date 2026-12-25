@@ -1,12 +1,12 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.news.NewsService.Announcement;
 import de.leitstellelive.news.NewsService.Article;
 import de.leitstellelive.news.NewsService.Audience;
 import de.leitstellelive.news.NewsService;
-import de.leitstellelive.users.PlayerLevel;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import jakarta.validation.Valid;
@@ -47,7 +47,7 @@ public class CommunicationController {
                                @Size(max = 300, message = "Der Text darf höchstens 300 Zeichen haben.") String text,
                                @NotNull(message = "Die Art fehlt.") NewsService.Level level,
                                @NotNull(message = "Die Zielgruppe fehlt.") Audience audience, Long allianceId,
-                               PlayerLevel playerLevel,
+                               Long rankFrom, Long rankTo,
                                @NotNull(message = "Der Beginn fehlt.") Instant startAt,
                                @NotNull(message = "Das Ende fehlt.") Instant endAt) {
     }
@@ -59,7 +59,7 @@ public class CommunicationController {
     }
 
     /** @param names Empfänger bei ausgewählten Spielern, sonst leer */
-    record MessageRequest(Long allianceId, PlayerLevel level,
+    record MessageRequest(Long allianceId, Long rankFrom, Long rankTo,
                           @Size(max = 200, message = "Höchstens 200 Namen auf einmal.")
                           List<@NotNull(message = "Ungültiger Name.") String> names,
                           @NotBlank(message = "Der Betreff fehlt.")
@@ -73,14 +73,16 @@ public class CommunicationController {
     private final UserService users;
     private final JdbcClient db;
     private final AuditService audit;
+    private final RankService ranks;
 
     CommunicationController(NewsService news, BulkService bulk, UserService users, JdbcClient db,
-                            AuditService audit) {
+                            AuditService audit, RankService ranks) {
         this.news = news;
         this.bulk = bulk;
         this.users = users;
         this.db = db;
         this.audit = audit;
+        this.ranks = ranks;
     }
 
     @GetMapping
@@ -104,12 +106,9 @@ public class CommunicationController {
         if (!body.endAt.isAfter(body.startAt)) {
             throw ApiException.badRequest("Das Ende muss nach dem Beginn liegen.");
         }
-        if (body.audience == Audience.LEVEL && body.playerLevel == null) {
-            throw ApiException.badRequest("Wähle eine Spielerstufe.");
-        }
         Announcement before = id == 0 ? null : news.announcement(id).orElse(null);
         long saved = news.save(new Announcement(id, body.text.trim(), body.level, body.audience, body.allianceId, null,
-                body.playerLevel, body.startAt, body.endAt));
+                body.rankFrom, body.rankTo, body.startAt, body.endAt));
         Announcement after = news.announcement(saved).orElseThrow();
         audit.log(admin, before == null ? "Ankündigung angelegt" : "Ankündigung geändert",
                 new Target("announcement", saved, null), null, before, after);
@@ -167,8 +166,11 @@ public class CommunicationController {
             }
             userIds = found.values().stream().sorted().toList();
         }
+        if (body.rankFrom != null || body.rankTo != null) {
+            ranks.requireRange(body.rankFrom, body.rankTo);
+        }
         var request = new BulkService.Request(BulkService.Action.MESSAGE, body.allianceId, 0, null,
-                body.title.trim(), body.text.trim(), body.level, userIds);
+                body.title.trim(), body.text.trim(), body.rankFrom, body.rankTo, userIds);
         long id = bulk.create(admin.id(), request);
         audit.log(admin, "Rundnachricht gesendet", new Target("bulk", id, body.title.trim()), request);
         return Map.of("count", bulk.count(request));

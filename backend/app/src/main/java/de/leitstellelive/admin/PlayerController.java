@@ -59,6 +59,12 @@ public class PlayerController {
                         @Size(max = 200, message = "Die Begründung darf höchstens 200 Zeichen haben.") String reason) {
     }
 
+    record RankPointsRequest(@PositiveOrZero(message = "Punkte können nicht negativ sein.")
+                             @Max(value = 1_000_000_000_000L, message = "So viele Punkte gibt es nicht.") long points,
+                             @NotBlank(message = "Bitte gib eine Begründung an.")
+                             @Size(max = 200, message = "Die Begründung darf höchstens 200 Zeichen haben.") String reason) {
+    }
+
     /** @param bannedUntil Zeitpunkt, bei dauerhafter Sperre {@link UserService#FOREVER} */
     record RestrictRequest(Instant bannedUntil,
                            @Size(max = 300, message = "Die Begründung ist zu lang.") String banReason,
@@ -148,6 +154,19 @@ public class PlayerController {
         players.bookCredits(id, amount, body.reason);
         Account after = players.account(id);
         audit.log(admin, "Credits gebucht", target(before), body.reason, before.credits(), after.credits());
+        return after;
+    }
+
+    @PutMapping("/{id}/rank-points")
+    @Requires(PLAYERS_MONEY)
+    @Transactional
+    public Account rankPoints(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
+                              @Valid @RequestBody RankPointsRequest body) {
+        players.lock(id);
+        Account before = manage(admin, id);
+        players.setRankPoints(id, body.points);
+        Account after = players.account(id);
+        audit.log(admin, "Rangpunkte geändert", target(before), body.reason, before.rankPoints(), after.rankPoints());
         return after;
     }
 

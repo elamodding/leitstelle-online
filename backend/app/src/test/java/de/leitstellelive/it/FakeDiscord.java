@@ -153,6 +153,17 @@ final class FakeDiscord implements AutoCloseable {
         if (method.equals("PATCH") && parts[0].equals("guilds") && parts.length == 4 && parts[2].equals("roles")) {
             if (roles.containsKey(parts[3])) {
                 roles.get(parts[3]).setAll((ObjectNode) mapper.readTree(body));
+                dispatch("GUILD_ROLE_UPDATE", mapper.createObjectNode().put("guild_id", GUILD).set("role", roles.get(parts[3])));
+            }
+            return null;
+        }
+        if (method.equals("PATCH") && path.equals("/guilds/" + GUILD + "/roles")) {
+            for (JsonNode moved : mapper.readTree(body)) {
+                ObjectNode role = roles.get(moved.get("id").asText());
+                if (role != null) {
+                    role.set("position", moved.get("position"));
+                    dispatch("GUILD_ROLE_UPDATE", mapper.createObjectNode().put("guild_id", GUILD).set("role", role));
+                }
             }
             return null;
         }

@@ -217,7 +217,7 @@ public class GlobalMissions {
 
     /** In wessen Namen eine Lage läuft: der dienstälteste Inhaber, sonst jemand aus der Administration, außer {@code id}. */
     private static Optional<Long> successor(JdbcClient db, long id) {
-        return db.sql("SELECT id FROM users WHERE role IN ('OWNER', 'ADMIN') AND id <> :id "
+        return db.sql("SELECT id FROM users WHERE role IN ('OWNER', 'DEPUTY_OWNER', 'HEAD_ADMIN', 'ADMIN') AND id <> :id "
                 + "ORDER BY role = 'OWNER' DESC, id LIMIT 1").param("id", id).query(Long.class).optional();
     }
 

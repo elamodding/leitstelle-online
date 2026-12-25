@@ -1,5 +1,6 @@
 package de.leitstellelive.system;
 
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.recruiting.AiSettings;
@@ -60,13 +61,15 @@ public class HardReset implements ApplicationRunner {
     private final JdbcClient db;
     private final GameSettings settings;
     private final AiSettings ai;
+    private final RankService ranks;
     private final PersonnelService personnel;
     private final ShiftService shifts;
 
-    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, PersonnelService personnel, ShiftService shifts) {
+    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, RankService ranks, PersonnelService personnel, ShiftService shifts) {
         this.db = db;
         this.settings = settings;
         this.ai = ai;
+        this.ranks = ranks;
         this.personnel = personnel;
         this.shifts = shifts;
     }
@@ -125,7 +128,8 @@ public class HardReset implements ApplicationRunner {
                 case SETTINGS -> {
                     clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
-                            "radio_lines");
+                            "radio_lines", "staff_ranks");
+                    ranks.restore();
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
                     ai.off();
                 }
@@ -170,7 +174,7 @@ public class HardReset implements ApplicationRunner {
     private void credits(long startCredits) {
         clear("transactions", "alliance_transactions");
         db.sql("UPDATE alliances SET treasury = 0").update();
-        db.sql("UPDATE users SET credits = :start").param("start", startCredits).update();
+        db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0").param("start", startCredits).update();
         db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason) "
                 + "SELECT id, credits, credits, 'Startkapital' FROM users").update();
     }

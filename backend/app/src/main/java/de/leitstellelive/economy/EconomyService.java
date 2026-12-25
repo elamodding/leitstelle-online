@@ -2,7 +2,10 @@ package de.leitstellelive.economy;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
+import de.leitstellelive.core.GameEvents.RankReached;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.ranks.RankService;
+import de.leitstellelive.ranks.RankService.Rank;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -18,25 +21,47 @@ public class EconomyService {
     public record Entry(long id, long amount, long balanceAfter, String reason, Instant createdAt) {
     }
 
+    private record Balance(long credits, long rankPoints) {
+    }
+
     private final JdbcClient db;
+    private final RankService ranks;
     private final ApplicationEventPublisher events;
 
-    public EconomyService(JdbcClient db, ApplicationEventPublisher events) {
+    public EconomyService(JdbcClient db, RankService ranks, ApplicationEventPublisher events) {
         this.db = db;
+        this.ranks = ranks;
         this.events = events;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void book(long userId, long amount, String reason, String refType, Long refId) {
-        long balance = db.sql("UPDATE users SET credits = credits + :amount "
-                        + "WHERE id = :id AND credits + :amount >= 0 RETURNING credits")
-                .param("amount", amount).param("id", userId).query(Long.class).optional()
+        long points = RankService.points(amount, refType);
+        Balance balance = db.sql("UPDATE users SET credits = credits + :amount, rank_points = rank_points + :points "
+                        + "WHERE id = :id AND credits + :amount >= 0 RETURNING credits, rank_points")
+                .param("amount", amount).param("points", points).param("id", userId).query(Balance.class).optional()
                 .orElseThrow(() -> ApiException.conflict("Dafür reichen deine Credits nicht aus."));
         long transactionId = db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) "
                         + "VALUES (:user, :amount, :balance, :reason, :refType, :refId) RETURNING id")
-                .param("user", userId).param("amount", amount).param("balance", balance).param("reason", reason)
+                .param("user", userId).param("amount", amount).param("balance", balance.credits).param("reason", reason)
                 .param("refType", refType).param("refId", refId).query(Long.class).single();
-        events.publishEvent(new CreditsChanged(userId, transactionId, balance, amount, reason));
+        events.publishEvent(new CreditsChanged(userId, transactionId, balance.credits, balance.rankPoints, amount, reason));
+        if (points > 0) {
+            promote(userId);
+        }
+    }
+
+    /** Wer mit dieser Buchung aufsteigt, bekommt die Prämie jedes neuen Rangs, für dieselben Punkte nie zweimal. */
+    private void promote(long userId) {
+        List<Rank> fresh = ranks.claim(userId);
+        for (Rank rank : fresh) {
+            if (rank.reward() > 0) {
+                book(userId, rank.reward(), "Beförderung: " + rank.name(), "rank", rank.id());
+            }
+        }
+        if (!fresh.isEmpty()) {
+            events.publishEvent(new RankReached(userId, fresh.get(fresh.size() - 1).id(), fresh.stream().mapToLong(Rank::reward).sum()));
+        }
     }
 
     /** Kontoauszug, neueste Buchung zuerst, seitenweise über die letzte gelesene ID. */

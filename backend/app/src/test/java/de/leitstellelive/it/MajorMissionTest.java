@@ -113,19 +113,19 @@ class MajorMissionTest extends AllianceFixtures {
         long credits = value("SELECT credits FROM missions WHERE id = :id", mission, Long.class);
         assertThat(credits).isEqualTo(26_000);
         simplify(mission);
-        long starterBefore = credits(starter);
-        long oneBefore = credits(one);
-        long twoBefore = credits(two);
+        long starterBefore = earned(starter);
+        long oneBefore = earned(one);
+        long twoBefore = earned(two);
         travelMillis = 100;
 
         ok(one.alarm(mission, first));
         ok(two.alarm(mission, second, third));
         eventually().until(() -> missionState(mission).equals("DONE"));
 
-        assertThat(credits(starter)).isEqualTo(starterBefore);
+        assertThat(earned(starter)).isEqualTo(starterBefore);
         // 26000 zu 1:2, der Rundungsrest geht an den ersten Beteiligten.
-        long smaller = credits(one) - oneBefore;
-        long larger = credits(two) - twoBefore;
+        long smaller = earned(one) - oneBefore;
+        long larger = earned(two) - twoBefore;
         assertThat(smaller + larger).isEqualTo(26_000);
         assertThat(smaller).isIn(8666L, 8667L);
         assertThat(larger).isIn(17_333L, 17_334L);

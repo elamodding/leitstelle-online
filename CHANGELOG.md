@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.26.0
+
+20 Ränge mit Prämien, vom Neuling bis zur Leitstellenlegende.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neu: 20 Ränge statt drei Stufen. Jeder Credit aus Einsätzen und Transporten ist ein Punkt. Ausgeben kostet dich nie einen Rang
+- Bei jedem Aufstieg gibt es eine Prämie, zusammen über 1,8 Millionen Credits
+- Dein Rang steht oben in der Leiste mit dem Weg zum nächsten. Ein Klick darauf zeigt alle Ränge
+- Den Rang der anderen siehst du im Verbund, im Chat und in der Rangliste
+- Deine bisherigen Einsätze zählen schon mit. Prämien gibt es ab dem nächsten Aufstieg
+- Auf Discord bekommt dein verknüpftes Konto die Rolle deines Rangs
+- Wer zum Team gehört, trägt neben dem Namen ein Schild mit seinem Teamrang
+
 ## 0.25.0
 
 Neue Einführung mit Bildern und Pfeilen, Statistik für jede Wache.

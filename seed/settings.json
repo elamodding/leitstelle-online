@@ -96,6 +96,7 @@
   "feature.majorMissions": true,
   "feature.globalMissions": true,
   "feature.allianceAds": true,
+  "feature.staffTags": true,
   "feature.tickets": true,
   "feature.emergencyCalls": true,
   "feature.callTalk": true,

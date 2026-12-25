@@ -10,7 +10,6 @@ import type { DiscordPortal, DiscordState } from '../../../types'
 
 /** Überblick: Zahlen, Nachricht schreiben, verknüpfte Konten und Eingriffe der Moderation. */
 defineProps<{ bot: DiscordState['bot']; names: Record<string, string> }>()
-const LEVELS: Record<string, string> = { BEGINNER: 'Einsteiger', ADVANCED: 'Fortgeschritten', EXPERT: 'Profi' }
 const KINDS = { AUTO: 'Automatisch', WARN: 'Verwarnung', MUTE: 'Pause', PURGE: 'Aufgeräumt' }
 const admin = useAdmin()
 const portal = ref<DiscordPortal>()
@@ -89,12 +88,12 @@ async function send() {
       <p v-if="!portal.links.length" class="muted">Noch hat niemand sein Konto verknüpft.</p>
       <div v-else class="table-wrap tall">
         <table class="table">
-          <thead><tr><th>Spieler</th><th>Discord</th><th>Stufe</th><th>Seit</th><th>Aktion</th></tr></thead>
+          <thead><tr><th>Spieler</th><th>Discord</th><th>Rang</th><th>Seit</th><th>Aktion</th></tr></thead>
           <tbody>
             <tr v-for="l in portal.links" :key="l.userId">
               <td><button type="button" class="link" @click="admin.go('spieler', l.userId)">{{ l.player }}</button></td><td>{{ l.discordName }}</td>
-              <td>{{ LEVELS[l.level] ?? l.level }}</td><td>{{ formatStamp(l.linkedAt) }}</td>
-              <td><ConfirmButton title="Verknüpfung lösen" :text="`${l.player} verliert auf Discord die Rolle der Stufe und den Zugang zu Tickets aus dem Spiel.`" :disabled="busy" @confirm="act(() => adminApi.discordUnlink(l.userId), 'Verknüpfung gelöst')">Lösen</ConfirmButton></td>
+              <td>{{ admin.rankName(l.rankId) }}</td><td>{{ formatStamp(l.linkedAt) }}</td>
+              <td><ConfirmButton title="Verknüpfung lösen" :text="`${l.player} verliert auf Discord die Rolle des Rangs und den Zugang zu Tickets aus dem Spiel.`" :disabled="busy" @confirm="act(() => adminApi.discordUnlink(l.userId), 'Verknüpfung gelöst')">Lösen</ConfirmButton></td>
             </tr>
           </tbody>
         </table>

@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.users.LoginLog;
 import de.leitstellelive.users.RateLimiter;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
@@ -34,8 +36,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/session")
 class AdminSessionController {
 
-    /** @param enrolled eine Authenticator-App ist eingerichtet */
-    record Session(long id, String name, Role role, boolean enrolled, boolean verified, Set<Permission> permissions) {
+    /**
+     * @param enrolled   eine Authenticator-App ist eingerichtet
+     * @param staffRanks Teamränge mit ihren Namen
+     * @param ranks      Ränge der Spieler für Zielgruppen und Anzeigen
+     */
+    record Session(long id, String name, Role role, boolean enrolled, boolean verified, Set<Permission> permissions,
+                   List<RankService.StaffRank> staffRanks, List<RankService.Rank> ranks) {
     }
 
     record Setup(String secret, String uri) {
@@ -55,10 +62,12 @@ class AdminSessionController {
     private final AdminAccess access;
     private final RateLimiter limiter;
     private final LoginLog logins;
+    private final RankService ranks;
     private final ApplicationEventPublisher events;
 
     AdminSessionController(UserService users, AdminAccess access, RateLimiter limiter, LoginLog logins,
-                           ApplicationEventPublisher events) {
+                           RankService ranks, ApplicationEventPublisher events) {
+        this.ranks = ranks;
         this.events = events;
         this.users = users;
         this.access = access;
@@ -71,7 +80,8 @@ class AdminSessionController {
         boolean verified = AdminAccess.isVerified(session.getAttribute(AdminAccess.VERIFIED_AT));
         return new Session(user.id(), users.profile(user.id()).name(), user.role(),
                 users.secondFactor(user.id()).secret() != null, verified,
-                verified ? access.permissions(user.role()) : Set.of());
+                verified ? access.permissions(user.role()) : Set.of(),
+                ranks.staff(), ranks.all());
     }
 
     /** Beginnt die Einrichtung. Das Passwort wird noch einmal verlangt, falls eine Sitzung in fremde Hände gerät. */
