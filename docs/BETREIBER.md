@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.32.0
+
+### Für Betreiber
+
+- Neues Gebäude „Leitstelle“ mit Disponenten. Anzahl, Ausbildungsdauer, Einsätze je Tag, Anteil der Credits, Einstellkosten und Abstände stehen
+  unter „Wirtschaft“, „Leitstellengebäude“. Der Schalter steht unter „System“, „Funktionen“
+- Preis, Bauzeit und Voraussetzungen des Gebäudes änderst du unter „Inhalte“, „Gebäude“. Dort lässt sich jetzt für jeden Typ festlegen, wie viele
+  ein Spieler haben darf
+- Tag und GitHub-Release entstehen ab jetzt von selbst, sobald eine neue Version auf `main` liegt und ihre Tests grün sind
+- Die Datenbankmigration V44 läuft automatisch
+
 ## 0.31.0
 
 ### Für Betreiber

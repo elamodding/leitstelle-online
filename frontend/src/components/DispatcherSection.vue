@@ -22,6 +22,8 @@ const training = computed(() => formatSpan(game.limits.dispatchTrainingMinutes *
 const own = computed(() => props.building.userId === game.me?.id && !viewedPlayer)
 
 async function load() {
+  // Die Liste gehört immer zum eigenen Konto.
+  if (!own.value) return
   entries.value = (await game.attempt(() => api.dispatched())) ?? []
 }
 onMounted(load)
@@ -83,7 +85,7 @@ const STATES: Record<string, string> = { OPEN: 'läuft', DONE: 'erledigt', EXPIR
       </li>
     </ul>
 
-    <h3>Zuletzt automatisch disponiert</h3>
+    <h3 v-if="own">Zuletzt automatisch disponiert</h3>
     <table v-if="entries?.length" class="table cards">
       <thead><tr><th>Einsatz</th><th>Disponent</th><th>Alarmiert</th><th>Stand</th><th class="num">Credits</th></tr></thead>
       <tbody>

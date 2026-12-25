@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.Dispatchers;
@@ -225,5 +226,62 @@ class DispatcherTest extends StaffFixtures {
         db.sql("UPDATE missions SET dispatched_at = now(), dispatcher = 'Test' WHERE id = :id").param("id", mission).update();
         salaries.run(player.id);
         assertThat(credits(player)).as("nur die Disponenten").isEqualTo(before - 2 * 10);
+    }
+
+    @Test
+    void callsAreClassifiedCorrectlyButOnlyIfSomeoneSetsOut() {
+        Client player = rich();
+        vehicle(player, station(player));
+        hire(player, center(player));
+        var truth = template("b1-muellbehaelter");
+        long mission = missions.create(player.id, truth, SCENE, "Teststraße 1", List.of(template("b2-pkw"), truth));
+        String state = "SELECT call_state FROM missions WHERE id = :id";
+        readyAndAway(player);
+        db.sql("UPDATE users SET game_speed = 0 WHERE id = :id").param("id", player.id).update();
+
+        FakeRouting.Routes reachable = routing.routes;
+        routing.routes = (from, to) -> Optional.empty();
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isEmpty();
+        assertThat(value(state, mission, String.class)).as("niemand kommt hin").isEqualTo("RINGING");
+
+        routing.routes = reachable;
+        long credits = value("SELECT credits FROM missions WHERE id = :id", mission, Long.class);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+        assertThat(value(state, mission, String.class)).isNotEqualTo("RINGING");
+        assertThat(value("SELECT credits FROM missions WHERE id = :id", mission, Long.class)).isEqualTo(Math.round(credits / 2.0));
+    }
+
+    private MissionTemplate template(String key) {
+        return catalog.missionTemplates().stream().filter(t -> t.key().equals(key)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void replacingStaffDoesNotRaiseTheDailyLimit() {
+        Client player = rich();
+        vehicle(player, station(player));
+        hire(player, center(player));
+        settings.set("dispatch.intervalMinutes", 0);
+        for (int i = 0; i < 25; i++) {
+            long done = mission(player, 600, 100);
+            db.sql("UPDATE missions SET state = 'DONE', dispatched_at = now(), dispatcher = 'Früher' WHERE id = :id").param("id", done).update();
+        }
+        long mission = mission(player, 600, 1000);
+        readyAndAway(player);
+        assertThat(dispatchers.run(player.id)).isAfter(Instant.now().plusSeconds(30));
+        assertThat(dispatcherOf(mission)).isEmpty();
+    }
+
+    @Test
+    void withoutACoverableMissionTheJobWaits() {
+        Client player = rich();
+        vehicle(player, station(player));
+        hire(player, center(player));
+        settings.set("dispatch.intervalMinutes", 0);
+        db.sql("UPDATE users SET game_speed = 0 WHERE id = :id").param("id", player.id).update();
+        readyAndAway(player);
+        assertThat(dispatchers.run(player.id)).isAfter(Instant.now().plusSeconds(100));
+        assertThat(value("SELECT count(*) FROM missions WHERE user_id = :id", player.id, Integer.class)).as("pausiert").isZero();
     }
 }

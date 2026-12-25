@@ -124,15 +124,23 @@ class MissionRepository {
                 .param("users", userIds).query(Long.class).list();
     }
 
-    /** Eigene Einsätze, zu denen noch niemand alarmiert ist und um die sich kein Verbund kümmert, der älteste zuerst. */
+    /** Eigene Einsätze, zu denen noch niemand alarmiert ist und um die sich kein Verbund kümmert. */
+    private static final String UNATTENDED = """
+            FROM missions m WHERE m.user_id = :user AND m.state = 'OPEN' AND NOT m.major
+                AND m.alliance_id IS NULL AND m.special IS NULL AND m.dispatched_at IS NULL
+                AND m.work_ends_at IS NULL AND m.work_remaining_ms > 0
+                AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.current_mission_id = m.id)
+                AND NOT EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.mission_id = m.id)
+            """;
+
+    /** Der älteste zuerst. */
     List<Long> unattended(long userId) {
-        return db.sql("""
-                        SELECT m.id FROM missions m WHERE m.user_id = :user AND m.state = 'OPEN' AND NOT m.major
-                            AND m.alliance_id IS NULL AND m.special IS NULL AND m.dispatched_at IS NULL
-                            AND m.work_ends_at IS NULL AND m.work_remaining_ms > 0
-                            AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.current_mission_id = m.id)
-                            AND NOT EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.mission_id = m.id)
-                        ORDER BY m.id LIMIT 20""").param("user", userId).query(Long.class).list();
+        return db.sql("SELECT m.id " + UNATTENDED + " ORDER BY m.id LIMIT 20").param("user", userId).query(Long.class).list();
+    }
+
+    long unattendedSince(long userId, Instant since) {
+        return db.sql("SELECT count(*) " + UNATTENDED + " AND m.created_at >= :since").param("user", userId)
+                .param("since", ts(since)).query(Long.class).single();
     }
 
     void markDispatched(long id, String dispatcher, Instant now, double factor) {

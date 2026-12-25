@@ -261,6 +261,7 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken.
+`controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
 dort trotzdem kein Gehalt.
 
@@ -332,6 +333,8 @@ Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceI
 
 - `constructions`: laufende Bauarbeiten `{ "id", "kind", "key", "vehicle", "startedAt", "endsAt" }`, `kind` `BUILDING`,
   `LEVEL` oder `EXTENSION`. Solange `BUILDING` läuft, hat das Gebäude keine Ausstattung (alle Werte 0)
+- `control`: nur bei einer Leitstelle: `{ "kind": "ILS", "dispatchers": [ { "id": 3, "name": "...", "hiredAt", "trainedAt", "day": "2026-12-25",
+  "handled": 2 } ] }`. `handled` gilt für den Tag `day` nach deutscher Zeit
 - `volunteer`: Freiwillige Feuerwehr. Sie bekommt kein Gehalt, rückt aber erst aus, wenn genug Leute an der Wache sind
 - `staffingLockedUntil`: vorher ist kein [Wechsel](#put-apiv1buildingsidstaffing) möglich, fehlt ohne Sperre
 - `campaign`: laufende [Personalwerbung](#personalwerbung), `kind` `PAID` oder `PUBLIC`. `reason` und `ratedBy`
@@ -452,11 +455,11 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "pumpMaxFactor": 3.0, "refundHours": 24,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "dispatchers": 5, "dispatchPerDay": 5, "dispatchTrainingMinutes": 360.0, "dispatchCredits": 0.5, "dispatcherCost": 5000, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
                 "emergencyCalls": true, "callTalk": true, "aiRating": false, "graphicPacks": true,
-                "graphicGallery": true, "dailyRewards": true, "boosters": true },
+                "graphicGallery": true, "dailyRewards": true, "boosters": true, "dispatchCenter": true },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ], "rewards": { },
@@ -524,10 +527,21 @@ Das Grundpersonal ist im Preis enthalten:
 { "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80, "volunteer": true, "vehicle": "lf-20" }
 ```
 
-`volunteer`, `vehicle` und `area` sind optional. `volunteer` geht nur bei Gebäudetypen mit `volunteerOption`. `vehicle`
+`volunteer`, `vehicle`, `area` und `control` (`ILS` oder `IRLS`, nur Leitstelle) sind optional. `volunteer` geht nur bei Gebäudetypen mit `volunteerOption`. `vehicle`
 ist der Schlüssel eines Fahrzeugtyps mit `starter`; Bau und Kauf gelingen nur zusammen. Hat der Gebäudetyp `startAreas`,
 gehört zum Fahrzeug immer `area`, der Schlüssel eines Fachbereichs, der es anbietet (sonst 400). Seine `extension` ist
 dann sofort gebaut, aber nur im ersten eigenen Gebäude dieses Typs (sonst 409).
+
+### Leitstelle und Disponenten
+
+| Aufruf | Zweck |
+|---|---|
+| `PUT /api/v1/buildings/{id}/control` | `{ "kind": "IRLS" }` ändert die Bezeichnung |
+| `POST /api/v1/buildings/{id}/dispatchers` | Disponent einstellen, die Ausbildung beginnt sofort. 409 im Bau, ohne freien Arbeitsplatz oder ohne Guthaben |
+| `DELETE /api/v1/buildings/{id}/dispatchers/{dispatcher}` | entlassen |
+| `GET /api/v1/dispatched` | die letzten 50 automatisch disponierten Einsätze: `missionId`, `keyword`, `address`, `dispatcher`, `at`, `state`, `credits` |
+
+Die ersten drei antworten mit dem Gebäude. Ein so disponierter Einsatz trägt `dispatcher` (Name), seine `credits` enthalten den Abzug schon.
 
 ### PUT /api/v1/buildings/{id}/staffing
 

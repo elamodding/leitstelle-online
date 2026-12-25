@@ -38,7 +38,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `staff` | Personal, Besatzungen, Status 6, Lehrgänge, Gehälter (`SalaryService`). `ShiftService` hält Dienstzeiten ein: Je Fahrzeug wartet ein Job `vehicle.duty` auf den nächsten Wechsel, `vehicles/DutyHours` rechnet in deutscher Ortszeit |
 | `recruiting` | Personalwerbung und Öffentlichkeitsarbeit, Bewertung durch KI (`AiRater`) oder Regeln (`RuleRater`), Zugang zur KI (`AiSettings`), `--ai-models`, `--ai-save`, `--ai-off` |
 | `aao` | AAO-Vorlagen |
-| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Sichtung und Patientenakte (`PatientService`, `PatientConditions`), Transport, Notrufabfrage (`EmergencyCalls`), Lagemeldungen (`SituationReports`), Freigabe und Großlagen (`SharedMissions`) |
+| `missions` | Erzeugung, Alarmierung, Ankunft, Abarbeitung, Abschluss, Anforderungsregeln, Lageentwicklung, Einsatzverlauf, Patienten und Gefangene, Sichtung und Patientenakte (`PatientService`, `PatientConditions`), Transport, Notrufabfrage (`EmergencyCalls`), Lagemeldungen (`SituationReports`), Freigabe und Großlagen (`SharedMissions`), automatische Disposition (`Dispatchers`) |
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
@@ -116,6 +116,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
+| `mission.dispatch` | Disponenten eines Spielers, der nicht da ist: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
 | `mission.pace` | dasselbe für einen Spieler, etwa nach einem Verbundwechsel |
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
@@ -775,7 +776,8 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `transport.handoverSeconds` | 45 | Dauer der Übergabe |
 | `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
-| `staff.salaryPerHour` | 10 | Gehalt je Person und Stunde bei Berufsfeuerwehren |
+| `staff.salaryPerHour` | 10 | Gehalt je Person und Stunde bei Berufsfeuerwehren, hauptamtlichem THW und Disponenten |
+| `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände |
 | `campaigns.costPerDay` | 400 | Preis der Werbung je Tag und Stärke |
 | `campaigns.membersPerDay` | 1.0 | neue Personen je Tag und Stärke im Mittel (± 30 %) |
 | `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |

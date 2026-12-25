@@ -20,8 +20,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Einsätzen am Tag, und für diese gibt es weniger Credits.
  */
 @Service
-public class Dispatchers implements JobHandler {
+@Order(2)
+public class Dispatchers implements JobHandler, ApplicationRunner {
 
     static final String JOB = "mission.dispatch";
     private static final Logger log = LoggerFactory.getLogger(Dispatchers.class);
@@ -41,12 +46,14 @@ public class Dispatchers implements JobHandler {
     /** So oft sehen sie nach Einsätzen, die sie schon disponiert haben. */
     private static final Duration WATCH = Duration.ofMinutes(2);
     private static final int LOG_SIZE = 50;
+    /** So viele nicht abdeckbare Einsätze dürfen sich ansammeln, bis keine neuen mehr entstehen. */
+    private static final int MAX_WAITING = 3;
 
     /** Von einem Disponenten bearbeiteter Einsatz. */
     public record Entry(long missionId, String keyword, String address, String dispatcher, Instant at, String state, long credits) {
     }
 
-    private record Worker(long id, String name, Instant trainedAt, int handled, String kind) {
+    private record Worker(long id, long buildingId, String name, Instant trainedAt, int handled, String kind) {
     }
 
     private record Player(Instant lastSeen, boolean paused) {
@@ -82,6 +89,13 @@ public class Dispatchers implements JobHandler {
         this.settings = settings;
         this.jobs = jobs;
         this.tx = tx;
+    }
+
+    /** Falls der Job eines Spielers verloren ging, etwa mit einem eingespielten Backup. */
+    @Override
+    public void run(ApplicationArguments args) {
+        db.sql("SELECT DISTINCT b.user_id FROM dispatchers d JOIN buildings b ON b.id = d.building_id").query(Long.class).list()
+                .forEach(id -> jobs.scheduleUnique(JOB, id, Sql.now()));
     }
 
     /** Stellt jemanden ein. Die Ausbildung beginnt sofort und findet im Gebäude statt. */
@@ -147,7 +161,8 @@ public class Dispatchers implements JobHandler {
         List<Worker> staff = staff(userId);
         Player player = db.sql("SELECT last_seen, game_speed = 0 AS paused FROM users WHERE id = :id").param("id", userId)
                 .query((rs, i) -> new Player(Sql.instant(rs, "last_seen"), rs.getBoolean("paused"))).optional().orElse(null);
-        if (staff.isEmpty() || player == null) {
+        List<Long> running = running(userId);
+        if (player == null || staff.isEmpty() && running.isEmpty()) {
             // Die nächste Einstellung plant den Job neu.
             return null;
         }
@@ -156,21 +171,20 @@ public class Dispatchers implements JobHandler {
         if (away.isAfter(now)) {
             return away.plusSeconds(1);
         }
-        if (!settings.getBoolean("feature.dispatchCenter")) {
-            return now.plus(Duration.ofHours(1));
-        }
-        List<Long> running = running(userId);
         running.forEach(id -> attempt(() -> support(userId, id), id));
         Instant watch = running.isEmpty() ? null : now.plus(WATCH);
 
+        if (!settings.getBoolean("feature.dispatchCenter")) {
+            return watch != null ? watch : now.plus(Duration.ofHours(1));
+        }
         // Wer gar nicht mehr spielt, für den laufen nur noch die begonnenen Einsätze zu Ende.
         if (player.lastSeen.plus(Duration.ofDays(settings.getLong("dispatch.maxDays"))).isBefore(now)) {
             return watch != null ? watch : now.plus(Duration.ofDays(1));
         }
         long perDay = settings.getLong("dispatch.perDay");
         Worker worker = staff.stream().filter(w -> !w.trainedAt.isAfter(now) && w.handled < perDay).findFirst().orElse(null);
-        if (worker == null) {
-            Instant next = staff.stream().map(Worker::trainedAt).filter(t -> t.isAfter(now)).min(Instant::compareTo)
+        if (worker == null || dispatchedToday(userId) >= perDay * settings.getLong("dispatch.maxPerCenter")) {
+            Instant next = worker != null ? tomorrow() : staff.stream().map(Worker::trainedAt).filter(t -> t.isAfter(now)).min(Instant::compareTo)
                     .filter(t -> t.isBefore(tomorrow())).orElseGet(Dispatchers::tomorrow);
             return earliest(watch, next);
         }
@@ -180,10 +194,10 @@ public class Dispatchers implements JobHandler {
         if (due != null && due.plus(interval).isAfter(now)) {
             return earliest(watch, due.plus(interval));
         }
-        if (dispatchNext(userId, worker, player.paused)) {
+        if (dispatchNext(userId, worker, player)) {
             return now.plus(WATCH);
         }
-        return earliest(watch, now.plus(interval));
+        return earliest(watch, now.plus(interval.compareTo(WATCH) < 0 ? WATCH : interval));
     }
 
     private static Instant earliest(Instant a, Instant b) {
@@ -196,11 +210,17 @@ public class Dispatchers implements JobHandler {
 
     /** Ausgebildete zuerst, darunter die mit den wenigsten Einsätzen heute. */
     private List<Worker> staff(long userId) {
-        return db.sql("SELECT d.id, d.name, d.trained_at, CASE WHEN d.shift_day = :day THEN d.handled ELSE 0 END AS handled, "
+        return db.sql("SELECT d.id, d.building_id, d.name, d.trained_at, CASE WHEN d.shift_day = :day THEN d.handled ELSE 0 END AS handled, "
                         + "coalesce(b.control_kind, 'ILS') AS kind FROM dispatchers d JOIN buildings b ON b.id = d.building_id "
                         + "WHERE b.user_id = :user ORDER BY handled, d.id").param("day", LocalDate.now(ZONE)).param("user", userId)
-                .query((rs, i) -> new Worker(rs.getLong("id"), rs.getString("name"), Sql.instant(rs, "trained_at"),
+                .query((rs, i) -> new Worker(rs.getLong("id"), rs.getLong("building_id"), rs.getString("name"), Sql.instant(rs, "trained_at"),
                         rs.getInt("handled"), rs.getString("kind"))).list();
+    }
+
+    /** Entlassen und neu Einstellen bringt so höchstens das Pensum einer voll besetzten Leitstelle. */
+    private long dispatchedToday(long userId) {
+        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND dispatched_at >= :start").param("user", userId)
+                .param("start", Sql.ts(LocalDate.now(ZONE).atStartOfDay(ZONE).toInstant())).query(Long.class).single();
     }
 
     private List<Long> running(long userId) {
@@ -218,14 +238,15 @@ public class Dispatchers implements JobHandler {
     }
 
     /** Erst wartende Einsätze, der älteste zuerst. Passt keiner, entsteht ein neuer. */
-    private boolean dispatchNext(long userId, Worker worker, boolean paused) {
+    private boolean dispatchNext(long userId, Worker worker, Player player) {
         for (long id : missions.unattended(userId)) {
-            if (attempt(() -> dispatch(userId, id, worker), id)) {
+            if (dispatch(userId, id, worker)) {
                 return true;
             }
         }
-        // Wer pausiert hat, will keine neuen Einsätze.
-        return !paused && generator.spawn(userId).map(id -> attempt(() -> dispatch(userId, id, worker), id)).orElse(false);
+        // Wer pausiert hat, will keine neuen Einsätze. Ist die Flotte zu knapp, sollen sich auch nicht immer mehr ansammeln.
+        return !player.paused && missions.unattendedSince(userId, player.lastSeen) < MAX_WAITING
+                && generator.spawn(userId).map(id -> dispatch(userId, id, worker)).orElse(false);
     }
 
     private interface Step {
@@ -233,34 +254,50 @@ public class Dispatchers implements JobHandler {
     }
 
     /** Ein misslungener Einsatz hält die übrigen nicht auf. */
-    private boolean attempt(Step step, long missionId) {
+    private static void attempt(Step step, long missionId) {
         try {
             step.run();
-            return missions.find(missionId).map(Mission::dispatcher).isPresent();
         } catch (RuntimeException e) {
             log.info("Disposition von Einsatz {} nicht möglich: {}", missionId, e.toString());
-            return false;
         }
     }
 
-    private void dispatch(long userId, long missionId, Worker worker) {
+    /**
+     * Einstufung, Alarm und Vermerk gelten nur zusammen. Sonst bliebe nach einem Fehler ein Einsatz zurück, um den sich
+     * niemand kümmert oder der voll vergütet wird.
+     */
+    private boolean dispatch(long userId, long missionId, Worker worker) {
         if (!missionService.isCoverable(userId, missionId)) {
-            return;
+            return false;
         }
-        calls.classifyCorrectly(missionId);
-        Set<Long> chosen = missionService.reinforcements(userId, missionId, true);
-        if (chosen.isEmpty() || missionService.alarm(userId, missionId, chosen, Busy.REJECT).alarmed().isEmpty()) {
-            return;
+        AtomicBoolean done = new AtomicBoolean();
+        attempt(() -> done.set(Boolean.TRUE.equals(tx.execute(status -> {
+            boolean alarmed = missions.lock(missionId).filter(m -> m.state() == State.OPEN && m.dispatcher() == null)
+                    .map(m -> alarm(userId, m, worker)).orElse(false);
+            if (!alarmed) {
+                status.setRollbackOnly();
+            }
+            return alarmed;
+        }))), missionId);
+        return done.get();
+    }
+
+    private boolean alarm(long userId, Mission mission, Worker worker) {
+        long id = mission.id();
+        calls.classifyCorrectly(id);
+        Set<Long> chosen = missionService.reinforcements(userId, id, true);
+        if (chosen.isEmpty() || missionService.alarm(userId, id, chosen, Busy.REJECT).alarmed().isEmpty()) {
+            return false;
         }
+        Instant now = Sql.now();
         double factor = settings.getDouble("dispatch.creditsFactor");
-        tx.executeWithoutResult(status -> missions.lock(missionId).filter(m -> m.state() == State.OPEN).ifPresent(m -> {
-            Instant now = Sql.now();
-            missions.markDispatched(missionId, worker.name, now, factor);
-            missions.addReport(missionId, null, "Disponiert von " + worker.name + " (" + worker.kind + "). Dafür gibt es "
-                    + Math.round(factor * 100) + " % der Credits.", now);
-            db.sql("UPDATE dispatchers SET handled = CASE WHEN shift_day = :day THEN handled + 1 ELSE 1 END, shift_day = :day "
-                    + "WHERE id = :id").param("day", LocalDate.now(ZONE)).param("id", worker.id).update();
-            missionService.changed(m);
-        }));
+        missions.markDispatched(id, worker.name, now, factor);
+        missions.addReport(id, null, "Disponiert von " + worker.name + " (" + worker.kind + "). Dafür gibt es "
+                + Math.round(factor * 100) + " % der Credits.", now);
+        db.sql("UPDATE dispatchers SET handled = CASE WHEN shift_day = :day THEN handled + 1 ELSE 1 END, shift_day = :day "
+                + "WHERE id = :id").param("day", LocalDate.now(ZONE)).param("id", worker.id).update();
+        missionService.changed(mission);
+        buildings.find(worker.buildingId).ifPresent(buildings::changed);
+        return true;
     }
 }

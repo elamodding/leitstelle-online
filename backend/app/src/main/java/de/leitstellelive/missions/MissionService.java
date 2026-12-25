@@ -992,14 +992,14 @@ public class MissionService {
     /** Reichen alle freien eigenen Fahrzeuge zusammen für diesen Einsatz? Fragt den Routing-Dienst nicht. */
     boolean isCoverable(long userId, long missionId) {
         return missions.find(missionId).filter(m -> m.state() == State.OPEN)
-                .map(m -> lacking(m, List.of(), deployable(userId, m)) == 0).orElse(false);
+                .map(m -> lacking(m, List.of(), deployable(userId, m, false)) == 0).orElse(false);
     }
 
-    /** Wer kein Personal hat, erst den Notarzt abholen müsste oder zu weit weg steht, bleibt außen vor. */
-    private List<Vehicle> deployable(long userId, Mission mission) {
+    /** @param pickups auch Fahrzeuge, die unterwegs erst den Notarzt am Krankenhaus abholen */
+    private List<Vehicle> deployable(long userId, Mission mission, boolean pickups) {
         Instant now = Sql.now();
         return crews.dependable(vehicles.ofUser(userId).stream()
-                .filter(v -> v.isAvailable() && !fetchesDoctor(v) && inReach(v, v.positionAt(now), mission)).toList())
+                .filter(v -> v.isAvailable() && (pickups || !fetchesDoctor(v)) && inReach(v, v.positionAt(now), mission)).toList())
                 .stream().filter(v -> v.crew() > 0).toList();
     }
 
@@ -1019,7 +1019,7 @@ public class MissionService {
             return Set.of();
         }
         double open = lacking(mission, there, List.of());
-        Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission).stream()
+        Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission, !complete).stream()
                 .collect(Collectors.toMap(Vehicle::id, v -> v));
         if (free.isEmpty()) {
             return Set.of();
