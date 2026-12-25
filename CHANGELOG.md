@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.32.0
+
+Ein Leitstellengebäude, dessen Disponenten weiterarbeiten, wenn du nicht im Spiel bist.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neues Gebäude: die Leitstelle, wahlweise als ILS oder IRLS. Du kannst sie ab drei eigenen Gebäuden einmal bauen
+- Stell bis zu 5 Disponenten ein. Jeder wird 6 Stunden in der Leitstelle ausgebildet, mehrere auch gleichzeitig
+- Bist du nicht im Spiel, übernimmt jeder ausgebildete Disponent bis zu 5 Einsätze am Tag, zu fünft also 25. Sie alarmieren nur, wenn deine
+  freien Fahrzeuge alles abdecken, fordern bei Bedarf nach und bringen Patienten und Gefangene weg
+- Für automatisch disponierte Einsätze gibt es 50 % der Credits
+- Disponenten bekommen Gehalt wie hauptamtliche Kräfte: in Stunden, in denen du spielst oder sie für dich arbeiten
+- In der Leitstelle siehst du, was sie zuletzt erledigt haben und was es eingebracht hat
+
 ## 0.31.0
 
 Tägliche Belohnungen, Booster, ein Silvestergeschenk und mehr Auswahl beim Horn.

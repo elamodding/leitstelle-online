@@ -258,6 +258,13 @@
           "freeStaff": {
             "type": "boolean"
           },
+          "controlCenter": {
+            "type": "boolean"
+          },
+          "maxPerPlayer": {
+            "type": "integer",
+            "minimum": 0
+          },
           "buildMinutes": {
             "type": "integer",
             "minimum": 0

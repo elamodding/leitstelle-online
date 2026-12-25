@@ -164,10 +164,10 @@ public class TransportService {
     @Transactional
     public void payOnSite(Dismissed dismissed) {
         Person person = dismissed.person;
-        boolean test = missions.find(person.missionId()).map(m -> "TEST".equals(m.special())).orElse(true);
-        if (person.kind() == Kind.PATIENT && person.condition() != null && !test) {
+        double factor = missions.find(person.missionId()).map(TransportService::share).orElse(0.0);
+        if (person.kind() == Kind.PATIENT && person.condition() != null && factor > 0) {
             treasury.income(boosters.boosted(Map.of(dismissed.helperId, missionService.reward(
-                            Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person))))),
+                            Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person) * factor)))),
                     "Versorgung vor Ort: " + person.name(), "person", person.id());
         }
     }
@@ -261,6 +261,18 @@ public class TransportService {
                 events.publishEvent(new MissionUpdated(first.userId(), first.missionId()));
             });
         });
+    }
+
+    /** Fahrzeuge des Spielers, die an diesem Einsatz auf ein Ziel warten. */
+    List<Long> waitingAt(long missionId, long userId) {
+        return vehicles.ofMission(missionId).stream().filter(v -> v.status() == 5 && v.userId() == userId).map(Vehicle::id).toList();
+    }
+
+    /** Ein Disponent wählt das Ziel: das nächste passende mit freiem Platz, notfalls eines ohne die Fachabteilung. */
+    void departToNearest(long userId, long vehicleId) {
+        Vehicle vehicle = requireWaiting(userId, vehicleId);
+        destinations(userId, vehicle, requireReady(vehicle)).stream().filter(d -> d.free() > 0 && d.seconds() != null).findFirst()
+                .ifPresent(d -> depart(userId, vehicleId, d.buildingId()));
     }
 
     /** Beantwortet den Sprechwunsch: Das Fahrzeug fährt mit der Person zum gewählten Gebäude. */
@@ -423,7 +435,7 @@ public class TransportService {
             vehicleService.release(vehicle, now);
         }
         treasury.income(boosters.boosted(Map.of(vehicle.userId(),
-                        "TEST".equals(mission.special()) ? 0 : reward(target, person, 0))),
+                        Math.round(reward(target, person, 0) * share(mission)))),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         if (empty) {
@@ -485,6 +497,11 @@ public class TransportService {
 
     private static boolean isSuitable(Building building, List<Person> aboard) {
         return aboard.stream().allMatch(p -> isSuitable(building, p));
+    }
+
+    /** Testeinsätze bringen nichts, von Disponenten übernommene nur einen Teil. */
+    private static double share(Mission mission) {
+        return "TEST".equals(mission.special()) ? 0 : mission.creditsFactor();
     }
 
     private static double careFactor(Person person) {

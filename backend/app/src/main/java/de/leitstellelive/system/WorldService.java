@@ -118,9 +118,15 @@ public class WorldService {
         limits.put("graphicImages", settings.getLong("graphics.maxImages"));
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
+        limits.put("dispatchers", settings.getLong("dispatch.maxPerCenter"));
+        limits.put("dispatchPerDay", settings.getLong("dispatch.perDay"));
+        limits.put("dispatchTrainingMinutes", settings.getDouble("dispatch.trainingMinutes") * settings.getDouble("trainings.durationFactor"));
+        limits.put("dispatchCredits", settings.getDouble("dispatch.creditsFactor"));
+        limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
+        limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

@@ -473,6 +473,26 @@ ungenutzte unter „Booster eines Spielers“ zurücknehmen.
 **Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
 Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
 
+## Leitstelle und Disponenten
+
+Jeder Spieler kann ab drei eigenen Gebäuden eine Leitstelle bauen und dort Disponenten ausbilden. Sie arbeiten nur, wenn er nicht im Spiel ist,
+und alarmieren nur Einsätze, die seine freien Fahrzeuge ganz abdecken. Zuerst nehmen sie wartende Einsätze, sonst entsteht ein neuer.
+Großlagen, freigegebene Einsätze und vom Team erzeugte bleiben liegen. Wer das Spiel pausiert hat, bekommt keine neuen.
+
+| Einstellung unter „Wirtschaft“ | Vorgabe |
+|---|---|
+| Einstellen und Ausbilden, Credits je Disponent | 5.000 |
+| Disponenten je Leitstelle | 5 |
+| Ausbildung je Disponent in Minuten | 360 |
+| Einsätze je Disponent und Tag | 5 |
+| Anteil der Credits | 0,5 |
+| Beginn nach dem Verlassen des Spiels, Minuten | 5 |
+| Minuten zwischen zwei Einsätzen | 10 |
+| Ende nach Tagen ohne Besuch | 14 |
+
+Das Gehalt ist dasselbe wie bei Berufsfeuerwehr und hauptamtlichem THW. Der Schalter „Disponenten arbeiten, solange der Spieler nicht da ist“
+steht unter „System“. Abgeschaltet übernehmen sie nichts Neues, begonnene Einsätze bringen sie noch zu Ende. Gebäude und Disponenten bleiben.
+
 ## Moderation
 
 Reiter „Meldungen“ (älteste zuerst), „Grafiken“ und „Wortfilter“.

@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { formatNumber, formatSpan } from '@/lib/format'
 import { TERRAIN_HINTS } from '@/lib/orgs'
 import { startAreas, starterVehicles } from '@/lib/tutorial'
-import type { BuildingType } from '@/lib/types'
+import type { BuildingType, ControlKind } from '@/lib/types'
 import { professionalTurnout, staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
 
@@ -38,6 +38,7 @@ const equipment = computed(() => {
     props.type.baseSlots && `${props.type.baseSlots} ${props.type.baseSlots === 1 ? 'Stellplatz' : 'Stellplätze'}`,
     staff.length && `${staff.reduce((sum, s) => sum + s.count, 0)} Personen Grundpersonal`,
     classrooms && `${classrooms} Lehrsäle mit je ${seats} Plätzen`,
+    props.type.capacity.controlCenter && `${game.limits.dispatchers} Arbeitsplätze für Disponenten`,
     beds && `${beds} Betten`,
     departments.length && `Fachabteilungen ${departments.join(' und ')}`,
     cells && `${cells} Zellen`,
@@ -47,6 +48,7 @@ const equipment = computed(() => {
 const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
 const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
+const control = ref<ControlKind>('ILS')
 // Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst bei der Feuerwehr das größte bezahlbare.
 watch(starters, (offered) => {
   const affordable = offered.filter((t) => price.value + game.vehiclePrice(t) <= funds.value)
@@ -57,7 +59,7 @@ async function build() {
   busy.value = true
   const building = await game.attempt(() =>
     props.alliance ? api.buildForAlliance(props.type.key, name.value, props.position.lat, props.position.lon)
-      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && volunteer.value, vehicle.value || undefined, vehicle.value ? area.value?.key : undefined),
+      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && volunteer.value, vehicle.value || undefined, vehicle.value ? area.value?.key : undefined, props.type.capacity.controlCenter ? control.value : undefined),
   )
   busy.value = false
   if (building) {
@@ -87,6 +89,14 @@ async function build() {
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="false" />
             <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '. Gehalt fällt hier nicht an.' : `, kostet aber ${game.limits.salaryPerHour} Credits Gehalt je Person und Stunde, in der du spielst.` }} Neues Personal bringt bezahlte Werbung.</small></span></label>
         </fieldset>
+      </template>
+      <template v-if="type.capacity.controlCenter">
+        <fieldset>
+          <legend>Was für eine Leitstelle ist es?</legend>
+          <label class="option"><input v-model="control" type="radio" name="control" value="ILS" /><span>ILS<small class="muted">Integrierte Leitstelle</small></span></label>
+          <label class="option"><input v-model="control" type="radio" name="control" value="IRLS" /><span>IRLS<small class="muted">Integrierte Regionalleitstelle</small></span></label>
+        </fieldset>
+        <p class="muted">Beide können dasselbe, die Bezeichnung lässt sich später ändern. Hier bildest du bis zu {{ game.limits.dispatchers }} Disponenten aus. Sie übernehmen Einsätze, während du nicht im Spiel bist.</p>
       </template>
       <fieldset v-if="areas.length > 1">
         <legend>Mit welchem Fachbereich beginnst du?</legend>

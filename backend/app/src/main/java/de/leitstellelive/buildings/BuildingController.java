@@ -32,6 +32,7 @@ class BuildingController {
      * @param vehicle   erstes Fahrzeug, wird gleich bezahlt und kommt mit der fertigen Wache, fehlt für eine leere Wache
      * @param area      gewählter Fachbereich, nur mit Fahrzeug und bei Gebäuden mit dieser Auswahl
      * @param volunteer Freiwillige Feuerwehr statt Berufsfeuerwehr
+     * @param control   ILS oder IRLS, nur bei einer Leitstelle
      */
     record BuildRequest(@NotBlank(message = "Gebäudetyp fehlt.") String type,
                         @NotBlank(message = "Bitte gib dem Gebäude einen Namen.")
@@ -42,7 +43,11 @@ class BuildingController {
                         @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
                         @DecimalMin(value = "-180", message = "Ungültige Position.")
                         @DecimalMax(value = "180", message = "Ungültige Position.") double lon,
-                        String vehicle, String area, boolean volunteer) {
+                        String vehicle, String area, boolean volunteer,
+                        @Pattern(regexp = "ILS|IRLS", message = "Bitte wähle ILS oder IRLS.") String control) {
+    }
+
+    record ControlRequest(@NotNull(message = "Die Bezeichnung fehlt.") @Pattern(regexp = "ILS|IRLS", message = "Bitte wähle ILS oder IRLS.") String kind) {
     }
 
     record StaffingRequest(@NotNull(message = "Die Angabe fehlt.") Boolean volunteer) {
@@ -77,15 +82,23 @@ class BuildingController {
     @PostMapping
     BuildingService.Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
         filter.requireClean(body.name);
-        return constructions.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
+        BuildingService.Building building = constructions.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
                 body.vehicle == null ? null : type -> vehicles.requireStarter(user.id(), type, body.area,
                         body.vehicle));
+        return body.control == null || building.control() == null ? building
+                : buildings.setControlKind(user.id(), building.id(), body.control);
     }
 
     @PutMapping("/{id}/staffing")
     BuildingService.Building staffing(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                       @Valid @RequestBody StaffingRequest body) {
         return salaries.setVolunteer(user.id(), id, body.volunteer);
+    }
+
+    @PutMapping("/{id}/control")
+    BuildingService.Building control(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                     @Valid @RequestBody ControlRequest body) {
+        return buildings.setControlKind(user.id(), id, body.kind);
     }
 
     @PostMapping("/{id}/extensions")

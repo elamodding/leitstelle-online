@@ -98,6 +98,10 @@ async function start() {
         <p>Unter „Boni“ holst du jeden Tag eine Belohnung ab, am siebten Tag in Folge mit einem zufälligen Booster. Du entscheidest, wann du ihn einsetzt. Verbandsbooster wirken für alle Mitglieder deines Verbunds.</p>
       </details>
       <details>
+        <summary>Was machen Disponenten?</summary>
+        <p>In der Leitstelle stellst du bis zu {{ game.limits.dispatchers }} Disponenten ein. Nach ihrer Ausbildung übernimmt jeder bis zu {{ game.limits.dispatchPerDay }} Einsätze am Tag, aber nur, wenn du nicht im Spiel bist und deine freien Fahrzeuge alles abdecken. Dafür gibt es {{ Math.round(game.limits.dispatchCredits * 100) }} % der Credits. Gehalt bekommen sie wie hauptamtliche Kräfte.</p>
+      </details>
+      <details>
         <summary>Warum fliegt der Hubschrauber geradeaus?</summary>
         <p>Nur Luftfahrzeuge nehmen den direkten Weg. Alle anderen Fahrzeuge fahren auf echten Straßen, auch die Boote auf ihren Anhängern bis zum Ufer. Der Rettungshubschrauber zählt auch als Rettungswagen und Notarzt.</p>
       </details>

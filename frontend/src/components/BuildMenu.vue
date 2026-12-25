@@ -13,12 +13,16 @@ const root = useTemplateRef<HTMLDivElement>('root')
 
 const groups = computed(() => [
   ...(Object.keys(ORG_NAMES) as Org[]).map((org) => (
-    { title: ORG_NAMES[org], alliance: false, types: game.buildingTypes.filter((t) => t.active && t.org === org && t.capacity.owner !== 'ALLIANCE') })),
+    { title: ORG_NAMES[org], alliance: false, types: game.buildingTypes.filter((t) => t.active && t.org === org && t.capacity.owner !== 'ALLIANCE' && !t.capacity.controlCenter) })),
+  { title: 'Leitstelle', alliance: false, types: game.buildingTypes.filter((t) => t.active && t.capacity.controlCenter) },
   { title: 'Für den Verbund', alliance: true, types: game.has('allianceBuildings') ? game.buildingTypes.filter((t) => t.active && t.capacity.owner !== 'PLAYER' && game.canBuild(t)) : [] },
 ].filter((g) => g.types.length))
 
 const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianceId && !isUnfinished(b)).length)
-const locked = (type: BuildingType, alliance: boolean) => !alliance && own.value < type.capacity.minBuildings
+/** Von manchen Gebäuden reicht eines. */
+const enough = (type: BuildingType) => type.capacity.maxPerPlayer > 0
+  && [...game.buildings.values()].filter((b) => !b.allianceId && b.typeId === type.id).length >= type.capacity.maxPerPlayer
+const locked = (type: BuildingType, alliance: boolean) => !alliance && (own.value < type.capacity.minBuildings || enough(type))
 
 /** Die Liste klappt dorthin auf, wo mehr Platz ist, und wird nie höher als dieser. */
 const place = ref<Record<string, string>>({})
@@ -53,7 +57,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
           <button :class="`org-${type.org}`" :disabled="locked(type, group.alliance)" @click="choose(type, group.alliance)">
             <OrgIcon :org="type.org" :size="16" />
             <span>{{ type.name }}</span>
-            <span class="muted">{{ locked(type, group.alliance) ? `ab ${type.capacity.minBuildings} Gebäuden` : formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
+            <span class="muted">{{ !group.alliance && enough(type) ? 'schon gebaut' : locked(type, group.alliance) ? `ab ${type.capacity.minBuildings} Gebäuden` : formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
           </button>
         </li>
       </template>

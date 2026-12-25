@@ -150,7 +150,7 @@ public class HardReset implements ApplicationRunner {
 
     private void missions() {
         clear("deployments", "radio_messages", "vehicle_queue", "missions", "global_missions_state", "event_progress",
-                "jobs WHERE type LIKE 'mission.%' AND type <> 'mission.generate' OR type LIKE 'person.%' "
+                "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
                         + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%'");
         List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard ORDER BY id").query(Long.class).list();
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
@@ -166,7 +166,7 @@ public class HardReset implements ApplicationRunner {
 
     /** Wer danach zu wenig für einen neuen Anfang hätte, bekommt wieder das Startkapital. */
     private void buildings(long startCredits) {
-        clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'building.construction', 'campaign.step', "
+        clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'mission.dispatch', 'building.construction', 'campaign.step', "
                 + "'course.finish', 'staff.salary', 'station.duty')");
         db.sql("""
                 WITH poor AS (UPDATE users u SET credits = :start FROM (SELECT id, credits FROM users) old

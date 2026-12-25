@@ -23,6 +23,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +53,7 @@ public class BuildingService {
      * @param bonuses  Aufschlag in Prozent auf die Vergütung von Patienten, je Fachabteilung
      * @param equipment Anhänger, Abrollbehälter und Rollcontainer dieser Wache
      * @param specialization Erweiterung, die die Wache auf bestimmte Einsätze beschränkt, sonst {@code null}
+     * @param control  Leitstelle mit ihren Disponenten, sonst {@code null}
      * @param constructions laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
@@ -60,7 +62,7 @@ public class BuildingService {
                            int seats, List<Course> courses, Long allianceId, boolean volunteer,
                            Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster,
                            List<Construction> constructions, Map<String, Integer> bonuses, List<Equipment> equipment,
-                           String specialization) {
+                           String specialization, Control control) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -75,6 +77,17 @@ public class BuildingService {
                 throw ApiException.conflict("Dieses Gebäude ist noch im Bau.");
             }
         }
+    }
+
+    /** @param kind ILS oder IRLS */
+    public record Control(String kind, List<Dispatcher> dispatchers) {
+    }
+
+    /**
+     * @param trainedAt Ende der Ausbildung
+     * @param handled   so viele Einsätze hat er am Tag {@code day} übernommen
+     */
+    public record Dispatcher(long id, String name, Instant hiredAt, Instant trainedAt, LocalDate day, int handled) {
     }
 
     /** @param vehicleId Fahrzeug, auf das sie verladen ist, sonst {@code null} */
@@ -122,7 +135,7 @@ public class BuildingService {
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
                    ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.specialization, b.bonus_slots, b.volunteer,
-                   b.volunteer_changed_at, b.duty_seed, b.muster_json,
+                   b.volunteer_changed_at, b.duty_seed, b.muster_json, b.control_kind,
                    (SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'strength', c.strength, 'days', c.days,
                         'reason', c.reason, 'ratedBy', c.rated_by, 'joined', c.joined, 'startedAt', c.started_at,
                         'endsAt', c.ends_at)
@@ -138,6 +151,9 @@ public class BuildingService {
                         'vehicle', v.key, 'startedAt', c.started_at, 'endsAt', c.ends_at) ORDER BY c.ends_at, c.id), '[]')
                     FROM constructions c LEFT JOIN vehicle_types v ON v.id = c.vehicle_type_id
                     WHERE c.building_id = b.id) AS constructions,
+                   (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'hiredAt', d.hired_at,
+                        'trainedAt', d.trained_at, 'day', d.shift_day, 'handled', d.handled) ORDER BY d.id), '[]')
+                    FROM dispatchers d WHERE d.building_id = b.id) AS dispatchers,
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'typeId', e.type_id, 'vehicleId',
                         e.vehicle_id) ORDER BY e.id), '[]')
                     FROM equipment e WHERE e.building_id = b.id) AS equipment
@@ -157,6 +173,9 @@ public class BuildingService {
     };
 
     private static final TypeReference<List<Course>> COURSES = new TypeReference<>() {
+    };
+
+    private static final TypeReference<List<Dispatcher>> DISPATCHERS = new TypeReference<>() {
     };
 
     private final JdbcClient db;
@@ -273,6 +292,16 @@ public class BuildingService {
                 .param("volunteer", volunteer).param("now", Sql.ts(Sql.now())).param("id", buildingId).update();
         events.publishEvent(new StaffingChanged(buildingId, volunteer));
         events.publishEvent(new BuildingChanged(userId, buildingId));
+        return find(buildingId).orElseThrow();
+    }
+
+    /** Integrierte Leitstelle (ILS) oder Integrierte Regionalleitstelle (IRLS), nur eine Bezeichnung. */
+    @Transactional
+    public Building setControlKind(long userId, long buildingId, String kind) {
+        Building building = lock(buildingId).filter(b -> b.userId() == userId && b.control() != null)
+                .orElseThrow(() -> ApiException.notFound("Leitstelle nicht gefunden."));
+        db.sql("UPDATE buildings SET control_kind = :kind WHERE id = :id").param("kind", kind).param("id", buildingId).update();
+        changed(building);
         return find(buildingId).orElseThrow();
     }
 
@@ -570,7 +599,9 @@ public class BuildingService {
                 rs.getString("campaign") == null ? null : json.read(rs.getString("campaign"), Campaign.class),
                 rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs),
                 constructions, ready == 0 ? Map.of() : bonuses(type, built),
-                json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"));
+                json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"),
+                !type.capacity().controlCenter() ? null : new Control(Optional.ofNullable(rs.getString("control_kind")).orElse("ILS"),
+                        json.read(rs.getString("dispatchers"), DISPATCHERS)));
     }
 
     private static Map<String, Integer> bonuses(Catalog.BuildingType type, List<Catalog.Extension> built) {
