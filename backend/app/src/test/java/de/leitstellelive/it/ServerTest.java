@@ -139,7 +139,8 @@ class ServerTest extends AdminFixtures {
             assertThat(state.at("/tasks/available").asBoolean()).isTrue();
             assertThat(owner.get(SERVER + "/logs/INSTALL").body().get("text").asText()).isEqualTo("Zeile 1\nZeile 2");
             assertThat(owner.get(SERVER + "/logs/passwd").status()).isBetween(400, 404);
-            assertThat(asked).containsExactly("status", "log-install");
+            // Der Discord-Bot fragt für seine Knöpfe im Hintergrund auch nach dem Status.
+            assertThat(asked).endsWith("log-install").containsOnly("status", "log-install").containsOnlyOnce("log-install");
         } finally {
             root.interrupt();
             root.join();
