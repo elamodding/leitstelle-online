@@ -92,5 +92,6 @@
   {"key": "DEKONZ", "label": "Dekon-Einheit Zivilpersonen", "labelPlural": "Dekon-Einheiten Zivilpersonen"},
   {"key": "DEKONV", "label": "Dekon-Einheit Verletzte", "labelPlural": "Dekon-Einheiten Verletzte"},
   {"key": "WFS", "label": "Wasserfördersystem", "labelPlural": "Wasserfördersysteme"},
-  {"key": "ESAUGER", "label": "Einheit mit Wassersaugern", "labelPlural": "Einheiten mit Wassersaugern"}
+  {"key": "ESAUGER", "label": "Einheit mit Wassersaugern", "labelPlural": "Einheiten mit Wassersaugern"},
+  {"key": "MANV", "label": "Abrollbehälter MANV", "labelPlural": "Abrollbehälter MANV"}
 ]

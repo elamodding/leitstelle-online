@@ -1,6 +1,6 @@
 -- Diese Abrollbehälter hatten in keinem Stellplatz einen Platz und ließen sich deshalb nicht kaufen.
 -- Der SeedLoader ändert die Erweiterungen vorhandener Gebäude nicht.
-WITH added(key) AS (VALUES ('ab-mess'), ('ab-telestapler'), ('ab-dekon-zivil'), ('ab-wfs'))
+WITH added(key) AS (VALUES ('ab-mess'), ('ab-telestapler'), ('ab-dekon-zivil'), ('ab-wfs'), ('ab-manv'))
 UPDATE building_types SET extensions_json = (
     SELECT jsonb_agg(CASE WHEN e.value ->> 'key' IN ('abroll-stellplatz-1', 'abroll-stellplatz-2') THEN
         e.value || jsonb_build_object(

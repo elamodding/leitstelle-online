@@ -9,7 +9,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - Die Spielseite lädt sich nach einem Update selbst neu, sobald kein Dialog offen ist und niemand tippt. Das gilt ab dem nächsten Update.
   Wer dieses Update mit offener Seite erlebt, muss sie noch einmal selbst neu laden (Strg + F5)
 - Neue Ausrüstung, Fahrzeugfunktionen und Einsatzvorlagen kommen beim Start von selbst dazu. Preise und Werte änderst du wie gewohnt unter „Inhalte“
-- Die Datenbankmigration V39 läuft automatisch. Sie nimmt AB-Mess, AB-Teleskopstapler und die beiden neuen Abrollbehälter in die
+- Die Datenbankmigration V39 läuft automatisch. Sie nimmt AB-Mess, AB-Teleskopstapler und die drei neuen Abrollbehälter in die
   Abrollbehälter-Stellplätze der Feuerwache auf. Die ersten zwei ließen sich bisher nicht kaufen
 
 ## 0.26.0

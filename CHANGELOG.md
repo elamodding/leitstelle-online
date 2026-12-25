@@ -17,7 +17,9 @@ Stand 2026-12-25.
 - Am Handy sind die Bereiche unten mit Symbolen und Zählern erreichbar
 - Neue Abrollbehälter für die Feuerwehr: AB-Dekon-Zivilpersonen und AB-WFS, ein Wasserfördersystem für lange Wege
 - Neue Anhänger: Anh Dekon-V, Anh E-Sauger und Anh LiMa. Den Lichtmast gibt es auch beim THW
-- Vier neue Einsätze, für die du die neuen Geräte brauchst
+- Neuer AB-MANV für Einsätze mit vielen Verletzten. Er zählt auch als Gerätewagen Sanitätsdienst
+- Neuer PKW der Feuerwehr mit fünf Plätzen, er zählt als Mannschaftstransporter
+- Fünf neue Einsätze, für die du die neuen Geräte brauchst
 - Behoben: AB-Mess und AB-Teleskopstapler ließen sich nicht kaufen, weil kein Stellplatz für sie passte
 - Behoben: Nach einem Update stand bei den Einsätzen „3/NaN“. Die Seite lädt sich jetzt selbst neu, wenn es eine neue Version gibt
 
