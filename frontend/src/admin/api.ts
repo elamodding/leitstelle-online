@@ -234,7 +234,7 @@ export const adminApi = {
 
 
   ranks: () => get<RankOverview>('/ranks'),
-  saveRanks: (ranks: RankDraft[]) => put<RankOverview>('/ranks', { ranks }),
+  saveRanks: (ranks: RankDraft[], loaded: RankDraft[]) => put<RankOverview>('/ranks', { ranks, loaded }),
   restoreRanks: () => post<RankOverview>('/ranks/restore'),
   setRankPoints: (id: number, points: number, reason: string) => put<Account>(`/players/${id}/rank-points`, { points, reason }),
   team: () => get<Team>('/team'),

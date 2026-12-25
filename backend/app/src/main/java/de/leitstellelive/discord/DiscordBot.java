@@ -437,7 +437,12 @@ public class DiscordBot extends ListenerAdapter {
                 running.set(false);
             }
             mirror();
-            roles();
+            if (mode == Mode.EXTEND) {
+                roles();
+            } else {
+                // Die Ränge stehen schon. Ihre neue Reihenfolge meldet Discord erst gleich, bis dahin würde der Abgleich sie zurückstellen.
+                members();
+            }
         });
     }
 
@@ -479,8 +484,15 @@ public class DiscordBot extends ListenerAdapter {
         } catch (RuntimeException e) {
             LOG.warn("Rollen für die Ränge auf Discord nicht angelegt: {}", e.getMessage());
         }
+        members();
+    }
+
+    /** Verteilt die Rollen an die Verknüpften, ebenfalls in Portionen. */
+    private void members() {
         try {
-            guild().ifPresent(links::sync);
+            if (guild().map(links::sync).orElse(false)) {
+                worker.execute(this::members);
+            }
         } catch (RuntimeException e) {
             LOG.warn("Rollen auf Discord nicht abgeglichen: {}", e.getMessage());
         }

@@ -46,10 +46,14 @@ public class RankService {
     /** Nummer des Rangs eines Kontos mit dem Tabellennamen {@code u}. */
     public static final String SQL =
             "(SELECT pr.id FROM player_ranks pr WHERE pr.points <= u.rank_points ORDER BY pr.points DESC LIMIT 1)";
-    /** Liegt das Konto {@code u} zwischen den Rängen {@code %1$s} und {@code %2$s}? Leere Grenzen sind offen. */
+    /** Liegt das Konto {@code u} zwischen den Rängen {@code %1$s} und {@code %2$s}? Leere Grenzen sind offen, ein gestrichener Rang trifft niemanden. */
     private static final String BETWEEN = "(%1$s IS NULL OR u.rank_points >= (SELECT rf.points FROM player_ranks rf WHERE rf.id = %1$s)) "
-            + "AND (%2$s IS NULL OR NOT EXISTS (SELECT 1 FROM player_ranks rn JOIN player_ranks rt ON rt.id = %2$s "
-            + "WHERE rn.points > rt.points AND rn.points <= u.rank_points))";
+            + "AND (%2$s IS NULL OR EXISTS (SELECT 1 FROM player_ranks rx WHERE rx.id = %2$s) AND NOT EXISTS (SELECT 1 FROM player_ranks rn "
+            + "JOIN player_ranks rt ON rt.id = %2$s WHERE rn.points > rt.points AND rn.points <= u.rank_points))";
+
+    /** Der höchste Rang unter {@code %s}, der bleibt, sonst der niedrigste überhaupt. */
+    private static final String LOWER = "(SELECT n.id FROM player_ranks n, player_ranks o WHERE o.id = %s AND n.id NOT IN (:gone) "
+            + "ORDER BY n.points <= o.points DESC, abs(n.points - o.points) LIMIT 1)";
 
     private final JdbcClient db;
     private final ApplicationEventPublisher events;
@@ -113,11 +117,21 @@ public class RankService {
         return result;
     }
 
-    /** Ersetzt die ganze Liste. Ankündigungen an einen gestrichenen Rang gelten danach für den nächstniedrigeren. */
+    /** Ersetzt die ganze Liste. Ankündigungen und laufende Nachrichten an einen gestrichenen Rang gelten danach für den nächstniedrigeren. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(List<Rank> ranks) {
+        save(ranks, null);
+    }
+
+    /** @param loaded Stand, von dem die Änderung ausgeht. Hat ihn inzwischen jemand geändert, ginge das sonst still verloren. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void save(List<Rank> ranks, List<Rank> loaded) {
         check(ranks);
+        db.sql("SELECT id FROM player_ranks FOR UPDATE").query(Long.class).list();
         List<Rank> before = all();
+        if (loaded != null && !loaded.equals(before)) {
+            throw ApiException.conflict("Die Liste der Ränge hat sich inzwischen geändert. Lade die Seite neu.");
+        }
         Set<Long> known = new HashSet<>(before.stream().map(Rank::id).toList());
         Set<Long> kept = new HashSet<>();
         for (Rank rank : ranks) {
@@ -142,10 +156,13 @@ public class RankService {
             return;
         }
         for (String column : List.of("rank_from", "rank_to")) {
-            // Der höchste Rang darunter, der bleibt, sonst der niedrigste überhaupt.
-            db.sql("UPDATE announcements a SET " + column + " = (SELECT n.id FROM player_ranks n, player_ranks o WHERE o.id = a." + column
-                    + " AND n.id NOT IN (:gone) ORDER BY n.points <= o.points DESC, abs(n.points - o.points) LIMIT 1) WHERE " + column
+            db.sql("UPDATE announcements a SET " + column + " = " + LOWER.formatted("a." + column) + " WHERE " + column
                     + " IN (:gone)").param("gone", gone).update();
+        }
+        for (String key : List.of("rankFrom", "rankTo")) {
+            String value = "CAST(b.request_json ->> '" + key + "' AS bigint)";
+            db.sql("UPDATE bulk_actions b SET request_json = jsonb_set(request_json, '{" + key + "}', to_jsonb(" + LOWER.formatted(value)
+                    + ")) WHERE finished_at IS NULL AND " + value + " IN (:gone)").param("gone", gone).update();
         }
         db.sql("DELETE FROM player_ranks WHERE id IN (:gone)").param("gone", gone).update();
     }

@@ -15,6 +15,7 @@ const players = ref<Record<string, number>>({})
 const loaded = ref(false)
 const busy = ref(false)
 const original = ref('')
+const before = ref<RankDraft[]>([])
 let keys = 0
 const content = () => JSON.stringify(rows.value.map((r) => ({ ...r, key: 0 })))
 const changed = computed(() => loaded.value && content() !== original.value)
@@ -31,6 +32,7 @@ const problem = computed(() => {
 
 function show(value: RankOverview) {
   rows.value = value.ranks.map((r) => ({ ...r, key: ++keys }))
+  before.value = value.ranks
   players.value = value.players
   original.value = content()
   loaded.value = true
@@ -49,7 +51,7 @@ const sort = () => rows.value.sort((a, b) => Number(a.points) - Number(b.points)
 
 async function save() {
   busy.value = true
-  const value = await admin.attempt(() => adminApi.saveRanks(rows.value.map((r) => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, points: Number(r.points), reward: Number(r.reward) }))))
+  const value = await admin.attempt(() => adminApi.saveRanks(rows.value.map((r) => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, points: Number(r.points), reward: Number(r.reward) })), before.value))
   busy.value = false
   if (!value) return
   show(value)

@@ -95,6 +95,15 @@ class RankTest extends AdminFixtures {
         assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE action = 'Ränge geändert' AND admin_id = :id").param("id", admin.id)
                 .query(Long.class).single()).isEqualTo(1);
 
+        // Wer von einem alten Stand ausgeht, überschreibt nichts, und ein gestrichener Rang trifft niemanden mehr.
+        assertThat(admin.send("PUT", RANKS, Map.of("ranks", saved.get("ranks"), "loaded", list), true).status()).isEqualTo(409);
+        ok(admin.send("PUT", RANKS, Map.of("ranks", saved.get("ranks"), "loaded", saved.get("ranks")), true));
+        assertThat(admin.post(ADMIN + "/communication/messages", Map.of("title", "Hallo", "text", "Text", "rankTo", second)).status())
+                .isEqualTo(409);
+        db.sql("UPDATE announcements SET rank_from = NULL, rank_to = NULL").update();
+        assertThat(db.sql("SELECT count(*) FROM users u WHERE " + de.leitstellelive.ranks.RankService.between("NULL::bigint", ":gone"))
+                .param("gone", second).query(Long.class).single()).isZero();
+
         // Fehlerhafte Listen.
         ((ObjectNode) list.get(0)).put("points", 1);
         assertThat(admin.send("PUT", RANKS, ranks(list), true).status()).isEqualTo(400);

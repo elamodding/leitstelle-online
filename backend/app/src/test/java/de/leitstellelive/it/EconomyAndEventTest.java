@@ -112,20 +112,20 @@ class EconomyAndEventTest extends AdminFixtures {
 
         for (int i = 0; i < 2; i++) {
             assertThat(player.post("/api/v1/events/" + id + "/claim", null).status()).isEqualTo(409);
-            long before = credits(player);
+            long before = earned(player);
             long mission = mission(player, 1, 1000);
             eventually().until(vehicleStatus(vehicle), s -> s == 2 || s == 1);
             ok(player.alarm(mission, vehicle));
             eventually().until(() -> missionState(mission), "DONE"::equals);
-            assertThat(credits(player)).isEqualTo(before + 1250);
+            assertThat(earned(player)).isEqualTo(before + 1250);
         }
 
         eventually().until(() -> player.get("/api/v1/world").body().at("/events/0/missions").asInt() == 2);
-        long before = credits(player);
+        long before = earned(player);
         Response claimed = player.post("/api/v1/events/" + id + "/claim", null);
         ok(claimed);
         assertThat(claimed.body().get(0).get("claimed").asBoolean()).isTrue();
-        assertThat(credits(player)).isEqualTo(before + 5000);
+        assertThat(earned(player)).isEqualTo(before + 5000);
         assertThat(player.post("/api/v1/events/" + id + "/claim", null).status()).isEqualTo(409);
         assertThat(admin.get(ADMIN + "/events").body().at("/events/0/claimed").asInt()).isEqualTo(1);
     }
@@ -183,7 +183,7 @@ class EconomyAndEventTest extends AdminFixtures {
 
         JsonNode economy = admin(Role.ADMIN).get(ADMIN + "/economy").body();
 
-        assertThat(economy.at("/income/0/level").asText()).isEqualTo("BEGINNER");
+        assertThat(economy.at("/income/0/label").asText()).isEqualTo("Neuling");
         assertThat(economy.at("/income/0/creditsPerHour").asLong()).isPositive();
         String used = catalog.missionTemplates().get(0).key();
         assertThat(economy.get("templates")).anySatisfy(t -> {

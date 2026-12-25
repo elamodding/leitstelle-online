@@ -1,5 +1,6 @@
 package de.leitstellelive.discord;
 
+import java.util.Collection;
 import de.leitstellelive.discord.DiscordSettings.Pick;
 import de.leitstellelive.ranks.RankService;
 import java.util.ArrayList;
@@ -71,7 +72,8 @@ class DiscordRanks {
     }
 
     private static int rgb(String color) {
-        return Integer.parseInt(color.substring(1), 16);
+        // Schwarz heißt bei Discord „keine Farbe“, deshalb ein Hauch daneben.
+        return Math.max(1, Integer.parseInt(color.substring(1), 16));
     }
 
     static boolean isRank(String key) {
@@ -94,7 +96,7 @@ class DiscordRanks {
         wanted.putAll(players());
         int changes = 0;
         for (Map.Entry<String, Pick> e : wanted.entrySet()) {
-            Role role = role(guild, e.getKey());
+            Role role = known(guild, e.getKey(), e.getValue());
             Pick look = e.getValue();
             if (role != null && (same(role, look) || !guild.getSelfMember().canInteract(role))) {
                 continue;
@@ -126,6 +128,22 @@ class DiscordRanks {
         return true;
     }
 
+    /** Nach einem Hard-Reset kennt der Bot seine Rollen nicht mehr. Eine gleichnamige ohne Rechte übernimmt er, statt sie doppelt anzulegen. */
+    private Role known(Guild guild, String key, Pick look) {
+        Role role = role(guild, key);
+        if (role != null) {
+            return role;
+        }
+        Collection<Long> taken = settings.objects(guild.getIdLong(), "").values();
+        Role found = guild.getRolesByName(look.name(), false).stream().filter(r -> !r.isManaged() && !taken.contains(r.getIdLong())
+                && guild.getSelfMember().canInteract(r) && DiscordSetup.harmless(r, settings)).findFirst().orElse(null);
+        if (found != null) {
+            settings.remember(guild.getIdLong(), key, found.getIdLong());
+            unsorted = true;
+        }
+        return found;
+    }
+
     private static boolean same(Role role, Pick look) {
         return role.getName().equals(look.name()) && (role.getColors().getPrimaryRaw() & 0xFFFFFF) == look.color();
     }
@@ -154,6 +172,7 @@ class DiscordRanks {
     /** Stehen die Ränge der Spieler noch untereinander in der Reihenfolge des Spiels? */
     private boolean sorted(Guild guild) {
         List<Integer> positions = players().keySet().stream().map(key -> role(guild, key)).filter(Objects::nonNull)
+                .filter(guild.getSelfMember()::canInteract)
                 .map(Role::getPosition).toList();
         return positions.equals(positions.stream().sorted(Comparator.reverseOrder()).toList());
     }

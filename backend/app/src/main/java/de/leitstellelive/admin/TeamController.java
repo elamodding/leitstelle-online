@@ -1,5 +1,8 @@
 package de.leitstellelive.admin;
 
+import org.springframework.context.ApplicationEventPublisher;
+import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.admin.AuditService.Entry;
 import de.leitstellelive.admin.AuditService.Target;
@@ -67,13 +70,18 @@ class TeamController {
     private final AuditService audit;
     private final UserService users;
     private final RankService ranks;
+    private final Memberships memberships;
+    private final ApplicationEventPublisher events;
 
-    TeamController(JdbcClient db, AdminAccess access, AuditService audit, UserService users, RankService ranks) {
+    TeamController(JdbcClient db, AdminAccess access, AuditService audit, UserService users, RankService ranks, Memberships memberships,
+                   ApplicationEventPublisher events) {
         this.db = db;
         this.access = access;
         this.audit = audit;
         this.users = users;
         this.ranks = ranks;
+        this.memberships = memberships;
+        this.events = events;
     }
 
     @GetMapping("/team")
@@ -132,6 +140,8 @@ class TeamController {
         }
         var before = users.profile(id);
         users.setRole(id, body.role);
+        // Das Schild am Namen sehen die anderen im Verbund.
+        memberships.of(id).ifPresent(m -> events.publishEvent(new AllianceChanged(m.allianceId())));
         audit.log(admin, "Rolle geändert", new Target("player", id, before.name()), null, before.role(), body.role);
     }
 

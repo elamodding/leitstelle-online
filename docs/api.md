@@ -1344,7 +1344,7 @@ zählt die Spieler je Rang.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /ranks` | Liste |
-| `PUT /ranks` | `{ "ranks": [ ] }` ersetzt die ganze Liste. Ohne `id` entsteht ein neuer Rang, fehlende werden gestrichen. Ungültig: 400, zwischenzeitlich geändert: 409 |
+| `PUT /ranks` | `{ "ranks": [ ], "loaded": [ ] }` ersetzt die ganze Liste. Ohne `id` entsteht ein neuer Rang, fehlende werden gestrichen. `loaded` ist die Liste vor dem Ändern: Passt sie nicht mehr, 409. Ungültig: 400 |
 | `POST /ranks/restore` | Auslieferungszustand, die Nummern bleiben |
 
 ### Live-Leitstand

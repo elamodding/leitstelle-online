@@ -147,8 +147,12 @@ public class DiscordLinks {
         return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich.";
     }
 
-    /** Vergibt die Rollen für Verknüpfte, deren Stufe sich geändert hat, und nimmt sie denen, deren Verknüpfung weg ist. */
-    void sync(Guild guild) {
+    /**
+     * Vergibt die Rollen für Verknüpfte, deren Stufe sich geändert hat, und nimmt sie denen, deren Verknüpfung weg ist.
+     *
+     * @return ob noch jemand wartet
+     */
+    boolean sync(Guild guild) {
         for (long id : db.sql("SELECT discord_id FROM discord_leftovers WHERE kind = 'MEMBER' LIMIT :limit").param("limit", BATCH)
                 .query(Long.class).list()) {
             // Wer inzwischen neu verknüpft ist, bekommt gleich die passenden Rollen.
@@ -158,13 +162,15 @@ public class DiscordLinks {
             db.sql("DELETE FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = :id").param("id", id).update();
         }
         if (role(guild, DiscordSetup.LINKED).isEmpty()) {
-            return;
+            return false;
         }
-        db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + RankService.SQL
+        // Aufstiege zuerst, danach alle, die ihre Rollen neu bekommen.
+        List<Due> open = db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + RankService.SQL
                         + " || ':' || CASE WHEN :tags THEN u.role ELSE 'PLAYER' END AS now_level FROM discord_links l "
-                        + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level LIMIT :limit").param("limit", BATCH)
-                .param("tags", game.getBoolean("feature.staffTags")).query((rs, i) -> new Due(rs.getLong("user_id"), rs.getLong("discord_id"), rs.getString("now_level"))).list()
-                .forEach(due -> {
+                        + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level "
+                        + "ORDER BY level IS NULL, user_id LIMIT :limit").param("limit", BATCH)
+                .param("tags", game.getBoolean("feature.staffTags")).query((rs, i) -> new Due(rs.getLong("user_id"), rs.getLong("discord_id"), rs.getString("now_level"))).list();
+        open.forEach(due -> {
                     try {
                         give(guild, guild.retrieveMemberById(due.discordId).complete(), due.ranks);
                     } catch (ErrorResponseException e) {
@@ -176,6 +182,7 @@ public class DiscordLinks {
                     db.sql("UPDATE discord_links SET level = :level WHERE user_id = :user").param("level", due.ranks)
                             .param("user", due.userId).update();
                 });
+        return open.size() == BATCH;
     }
 
     /** @param ranks {@code null} nimmt alle Rollen */
@@ -189,7 +196,7 @@ public class DiscordLinks {
         for (String prefix : List.of(DiscordRanks.PLAYER, DiscordRanks.TEAM)) {
             settings.objects(guild.getIdLong(), prefix).forEach((key, id) -> {
                 Role role = key.equals(rank) || key.equals(team) ? null : guild.getRoleById(id);
-                if (role != null && member.getUnsortedRoles().contains(role)) {
+                if (role != null && member.getUnsortedRoles().contains(role) && guild.getSelfMember().canInteract(role)) {
                     guild.removeRoleFromMember(member, role).complete();
                 }
             });
@@ -210,7 +217,8 @@ public class DiscordLinks {
     }
 
     private void set(Guild guild, Member member, String key, boolean wanted) {
-        role(guild, key).filter(role -> member.getUnsortedRoles().contains(role) != wanted).ifPresent(role ->
+        // Steht eine Rolle über der des Bots, bleibt sie, wie sie ist. Das darf die anderen nicht aufhalten.
+        role(guild, key).filter(guild.getSelfMember()::canInteract).filter(role -> member.getUnsortedRoles().contains(role) != wanted).ifPresent(role ->
                 (wanted ? guild.addRoleToMember(member, role) : guild.removeRoleFromMember(member, role)).complete());
     }
 

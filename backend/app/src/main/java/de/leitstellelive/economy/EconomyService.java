@@ -51,7 +51,7 @@ public class EconomyService {
         }
     }
 
-    /** Wer mit dieser Buchung aufsteigt, bekommt die Prämie jedes neuen Rangs, je Rang nur einmal. */
+    /** Wer mit dieser Buchung aufsteigt, bekommt die Prämie jedes neuen Rangs, für dieselben Punkte nie zweimal. */
     private void promote(long userId) {
         List<Rank> fresh = ranks.claim(userId);
         for (Rank rank : fresh) {

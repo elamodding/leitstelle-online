@@ -59,7 +59,14 @@ class DiscordTest extends AdminFixtures {
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers")) {
             db.sql("DELETE FROM " + table).update();
         }
+        db.sql("DELETE FROM staff_ranks").update();
+        transaction.executeWithoutResult(s -> ranks.restore());
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    de.leitstellelive.ranks.RankService ranks;
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.transaction.support.TransactionTemplate transaction;
 
     private JsonNode state() {
         Response response = owner.get(PATH);
@@ -743,7 +750,7 @@ class DiscordTest extends AdminFixtures {
 
         com.fasterxml.jackson.databind.node.ArrayNode ranks = (com.fasterxml.jackson.databind.node.ArrayNode)
                 owner.get(ADMIN + "/ranks").body().get("ranks");
-        ((ObjectNode) ranks.get(0)).put("name", "Azubi");
+        ((ObjectNode) ranks.get(0)).put("name", "Azubi").put("color", "#000000");
         ranks.remove(1);
         ok(owner.send("PUT", ADMIN + "/ranks", Map.of("ranks", ranks), true));
         ok(owner.send("PUT", ADMIN + "/team/roles/ADMIN/look", Map.of("name", "Chef vom Dienst", "color", "#123456"), true));
@@ -755,6 +762,15 @@ class DiscordTest extends AdminFixtures {
             assertThat(discord.role("Praktikant")).isNull();
             assertThat(discord.roles).doesNotContainKey("260000000000000009");
         });
+
+        // Vergisst das Spiel seine Rollen, übernimmt der Bot die vorhandenen, auch in Schwarz.
+        int count = discord.roles.size();
+        db.sql("DELETE FROM discord_objects WHERE key LIKE 'rank:%' OR key LIKE 'team:%'").update();
+        discord.calls.clear();
+        reconnect();
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'rank:%'").query(Integer.class).single() == 19);
+        assertThat(discord.roles).hasSize(count);
+        assertThat(discord.calls).noneMatch(c -> c.method().equals("PATCH") && c.path().contains("/roles/"));
     }
 
     @Test
@@ -1042,7 +1058,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(15);
+        assertThat(options.get("roleNames")).hasSize(12);
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
         assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);

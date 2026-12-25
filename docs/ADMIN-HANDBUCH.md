@@ -92,6 +92,7 @@ Konto). Es gilt die Reihenfolge der Tabelle oben. Nicht erfasst: Postfachnachric
 Verbundsaktionen, Massenaktionen und Eingriffe in Einsätze. Den eigenen Rang kann niemand ändern.
 
 Neben den Namen im Verbund, im Chat und in der Rangliste steht der Teamrang als Schild. Abschalten: „System“, „Funktionen“.
+Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu laden.
 
 ## Seiten
 
@@ -705,12 +706,13 @@ ersten Besuch von `/admin` richtet das Mitglied den zweiten Faktor ein.
 
 ## Ränge der Spieler
 
-Seite „Ränge“. Jeder Credit aus Einsätzen und Transporten ist ein Punkt, nach Abzug der Abgabe an den Verbund. Prämien, Startkapital,
+Seite „Ränge“. Jeder Credit aus Einsätzen und Transporten ist ein Punkt, die Abgabe an den Verbund mindert ihn nicht. Prämien, Startkapital,
 Event-Belohnungen und Buchungen des Teams zählen nicht, Ausgaben ziehen nichts ab.
 
 - Ändern: Symbol (am besten ein Emoji), Name, Farbe, Schwelle und Prämie. 2 bis 60 Ränge, der erste beginnt bei 0 Punkten
-- Höhere Schwellen können Spieler zurückstufen. Eine Prämie gibt es für dieselben Punkte nie zweimal
-- Streichst du einen Rang, gelten Ankündigungen dafür für den nächstniedrigeren
+- Höhere Schwellen können Spieler zurückstufen. Eine Prämie gibt es für dieselben Punkte nie zweimal. Hebst du
+  eine Schwelle an, bekommt sie bei der neuen auch, wer die alte schon erreicht hatte
+- Streichst du einen Rang, gelten Ankündigungen und laufende Nachrichten dafür für den nächstniedrigeren
 - „Vorgaben wiederherstellen“ setzt die Liste zurück, die Punkte der Spieler bleiben
 - Einen einzelnen Spieler befördern: Spielerakte, „Rang“, mit Begründung (Recht „Credits ändern“). Prämien gibt es dafür nicht
 - Ein Hard-Reset der Credits setzt auch die Punkte auf 0, einer der Einstellungen die Rangliste

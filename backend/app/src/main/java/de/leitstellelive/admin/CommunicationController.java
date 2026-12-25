@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.news.NewsService.Announcement;
@@ -72,14 +73,16 @@ public class CommunicationController {
     private final UserService users;
     private final JdbcClient db;
     private final AuditService audit;
+    private final RankService ranks;
 
     CommunicationController(NewsService news, BulkService bulk, UserService users, JdbcClient db,
-                            AuditService audit) {
+                            AuditService audit, RankService ranks) {
         this.news = news;
         this.bulk = bulk;
         this.users = users;
         this.db = db;
         this.audit = audit;
+        this.ranks = ranks;
     }
 
     @GetMapping
@@ -162,6 +165,9 @@ public class CommunicationController {
                 throw ApiException.badRequest("Diese Spieler gibt es nicht: " + String.join(", ", missing));
             }
             userIds = found.values().stream().sorted().toList();
+        }
+        if (body.rankFrom != null || body.rankTo != null) {
+            ranks.requireRange(body.rankFrom, body.rankTo);
         }
         var request = new BulkService.Request(BulkService.Action.MESSAGE, body.allianceId, 0, null,
                 body.title.trim(), body.text.trim(), body.rankFrom, body.rankTo, userIds);

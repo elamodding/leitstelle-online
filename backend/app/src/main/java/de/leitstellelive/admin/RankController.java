@@ -29,7 +29,8 @@ class RankController {
     record Overview(List<Rank> ranks, Map<Long, Long> players) {
     }
 
-    record RanksRequest(@NotNull(message = "Die Ränge fehlen.") List<@NotNull(message = "Ein Rang ist leer.") Rank> ranks) {
+    /** @param loaded Liste, wie sie vor dem Ändern war, {@code null} = ungeprüft */
+    record RanksRequest(@NotNull(message = "Die Ränge fehlen.") List<@NotNull(message = "Ein Rang ist leer.") Rank> ranks, List<Rank> loaded) {
     }
 
     private static final Target TARGET = new Target("ranks", null, "Ränge der Spieler");
@@ -51,7 +52,7 @@ class RankController {
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody RanksRequest body) {
         List<Rank> before = ranks.all();
-        ranks.save(body.ranks);
+        ranks.save(body.ranks, body.loaded);
         audit.log(admin, "Ränge geändert", TARGET, null, before, ranks.all());
         return overview();
     }
