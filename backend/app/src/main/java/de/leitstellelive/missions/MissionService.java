@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.rewards.BoosterService;
 import java.util.stream.Stream;
 import de.leitstellelive.vehicles.DoctorPickup;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -116,6 +117,7 @@ public class MissionService {
     private final RadioService radio;
     private final GameSettings settings;
     private final JobService jobs;
+    private final BoosterService boosters;
     private final EventService gameEvents;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -124,7 +126,7 @@ public class MissionService {
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
-                          RadioService radio, GameSettings settings, JobService jobs, EventService gameEvents,
+                          RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
         this.vehicles = vehicles;
@@ -147,6 +149,7 @@ public class MissionService {
         this.radio = radio;
         this.settings = settings;
         this.jobs = jobs;
+        this.boosters = boosters;
         this.gameEvents = gameEvents;
         this.events = events;
         this.tx = tx;
@@ -265,7 +268,7 @@ public class MissionService {
             }
             Optional<Route> route = routes.computeIfAbsent(
                     new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
-                    s -> journeys.route(s.type(), s.position(), mission.position(), true));
+                    s -> journeys.route(userId, s.type(), s.position(), mission.position(), true));
             if (route.isEmpty()) {
                 rejected.add(vehicle.id());
             } else if (follows) {
@@ -680,7 +683,8 @@ public class MissionService {
         List<Unit> units = units(counting);
         boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
                 .allMatch(s -> s.missing() == 0);
-        double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"));
+        double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
+                * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
         if (fulfilled && (mission.workEndsAt() == null || speed != mission.workSpeed())) {
             long remaining = mission.remainingAt(now);
             long millis = Math.round(remaining / speed);
@@ -717,6 +721,16 @@ public class MissionService {
         }
     }
 
+    /** Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet, laufende Abarbeitungen rechnen mit dem neuen Tempo weiter. */
+    void applyBooster(long boosterId) {
+        List<Long> users = boosters.find(boosterId).map(boosters::reached).orElse(List.of());
+        for (long missionId : missions.inWork(users)) {
+            tx.executeWithoutResult(status -> missions.lock(missionId)
+                    .filter(m -> m.state() == State.OPEN && m.workEndsAt() != null)
+                    .ifPresent(m -> evaluate(missionId, Sql.now())));
+        }
+    }
+
     /** Die Abarbeitungszeit ist abgelaufen, höchstens Personen warten noch. */
     static boolean isWorkDone(Mission mission) {
         return mission.workRemainingMs() == 0 && mission.workEndsAt() == null;
@@ -725,7 +739,7 @@ public class MissionService {
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
         long missionId = mission.id();
-        Map<Long, Long> shares = shares(mission);
+        Map<Long, Long> shares = boosters.boosted(shares(mission));
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
@@ -835,7 +849,7 @@ public class MissionService {
         List<Vehicle> free = vehicles.ofUser(userId).stream()
                 .filter(v -> v.isAvailableFor(missionId) || isElsewhere(v, missionId) && v.onDutyFor(missionId))
                 .filter(v -> inReach(v, v.positionAt(now), mission)).toList();
-        List<Journeys.TravelTime> times = journeys.times(free.stream().map(v -> new Journeys.Start(
+        List<Journeys.TravelTime> times = journeys.times(userId, free.stream().map(v -> new Journeys.Start(
                 catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), true);
         Map<Long, Duration> delays = turnout.expected(free, now);
         Map<Journeys.Start, Optional<DoctorPickup.Detour>> detours = new HashMap<>();

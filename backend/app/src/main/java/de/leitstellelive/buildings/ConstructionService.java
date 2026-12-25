@@ -21,6 +21,8 @@ import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.rewards.BoosterService.Kind;
+import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.routing.LatLon;
 import java.sql.Types;
 import java.time.Duration;
@@ -67,11 +69,12 @@ public class ConstructionService implements JobHandler {
     private final Prices prices;
     private final GameSettings settings;
     private final JobService jobs;
+    private final BoosterService boosters;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     ConstructionService(JdbcClient db, BuildingService buildings, Catalog catalog, EconomyService economy,
-                        Prices prices, GameSettings settings, JobService jobs, ApplicationEventPublisher events,
+                        Prices prices, GameSettings settings, JobService jobs, BoosterService boosters, ApplicationEventPublisher events,
                         TransactionTemplate tx) {
         this.db = db;
         this.buildings = buildings;
@@ -80,6 +83,7 @@ public class ConstructionService implements JobHandler {
         this.prices = prices;
         this.settings = settings;
         this.jobs = jobs;
+        this.boosters = boosters;
         this.events = events;
         this.tx = tx;
     }
@@ -292,6 +296,8 @@ public class ConstructionService implements JobHandler {
         Instant now = Sql.now();
         long seconds = Math.min(Math.round(minutes * 60 * settings.getDouble("construction.timeFactor")),
                 settings.getLong("construction.maxHours") * 3600);
+        seconds = Math.round(seconds / (building.allianceId() == null ? boosters.factor(building.userId(), Kind.BUILD)
+                : boosters.allianceFactor(building.allianceId(), Kind.BUILD)));
         Instant endsAt = now.plusSeconds(seconds);
         long id = db.sql("INSERT INTO constructions (building_id, kind, key, vehicle_type_id, started_at, ends_at) "
                         + "VALUES (:building, :kind, :key, :vehicle, :start, :end) RETURNING id")

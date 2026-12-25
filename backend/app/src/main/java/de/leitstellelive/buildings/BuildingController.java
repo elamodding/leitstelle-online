@@ -48,7 +48,8 @@ class BuildingController {
     record StaffingRequest(@NotNull(message = "Die Angabe fehlt.") Boolean volunteer) {
     }
 
-    record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type) {
+    /** @param airHorn Presslufthorn gegen Aufpreis, nur bei Typen mit dieser Auswahl */
+    record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type, boolean airHorn) {
     }
 
     record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key) {
@@ -124,6 +125,6 @@ class BuildingController {
     @PostMapping("/{id}/vehicles")
     Vehicle buyVehicle(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                        @Valid @RequestBody BuyRequest body) {
-        return vehicles.buy(user.id(), id, body.type);
+        return vehicles.buy(user.id(), id, body.type, body.airHorn);
     }
 }

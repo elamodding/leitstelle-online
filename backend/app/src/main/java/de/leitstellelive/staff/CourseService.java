@@ -12,6 +12,8 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.rewards.BoosterService.Kind;
+import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.staff.PersonnelRepository.Member;
 import java.time.Instant;
 import java.util.List;
@@ -44,11 +46,12 @@ public class CourseService implements JobHandler {
     private final EconomyService economy;
     private final GameSettings settings;
     private final JobService jobs;
+    private final BoosterService boosters;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     CourseService(JdbcClient db, PersonnelRepository personnel, PersonnelService staff, BuildingService buildings, Memberships memberships,
-                  Catalog catalog, EconomyService economy, GameSettings settings, JobService jobs,
+                  Catalog catalog, EconomyService economy, GameSettings settings, JobService jobs, BoosterService boosters,
                   ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.personnel = personnel;
@@ -59,6 +62,7 @@ public class CourseService implements JobHandler {
         this.economy = economy;
         this.settings = settings;
         this.jobs = jobs;
+        this.boosters = boosters;
         this.events = events;
         this.tx = tx;
     }
@@ -100,7 +104,8 @@ public class CourseService implements JobHandler {
         }
         var affected = staff.lockAtStation(members);
         Instant endsAt = Sql.now().plusMillis(Math.max(1000,
-                Math.round(60_000 * training.durationMinutes() * settings.getDouble("trainings.durationFactor"))));
+                Math.round(60_000 * training.durationMinutes() * settings.getDouble("trainings.durationFactor")
+                        / boosters.factor(userId, Kind.TRAINING))));
         long id = db.sql("INSERT INTO courses (user_id, building_id, training_id, ends_at) "
                         + "VALUES (:user, :building, :training, :end) RETURNING id")
                 .param("user", userId).param("building", schoolId).param("training", training.id())

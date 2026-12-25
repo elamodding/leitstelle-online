@@ -1,6 +1,7 @@
 package de.leitstellelive.system;
 
 import de.leitstellelive.ranks.RankService;
+import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.recruiting.AiSettings;
@@ -62,14 +63,16 @@ public class HardReset implements ApplicationRunner {
     private final GameSettings settings;
     private final AiSettings ai;
     private final RankService ranks;
+    private final RewardService rewards;
     private final PersonnelService personnel;
     private final ShiftService shifts;
 
-    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, RankService ranks, PersonnelService personnel, ShiftService shifts) {
+    HardReset(JdbcClient db, GameSettings settings, AiSettings ai, RankService ranks, RewardService rewards, PersonnelService personnel, ShiftService shifts) {
         this.db = db;
         this.settings = settings;
         this.ai = ai;
         this.ranks = ranks;
+        this.rewards = rewards;
         this.personnel = personnel;
         this.shifts = shifts;
     }
@@ -114,7 +117,7 @@ public class HardReset implements ApplicationRunner {
             switch (part) {
                 case MISSIONS -> missions();
                 case BUILDINGS -> buildings(startCredits);
-                case ALLIANCES -> clear("chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliances");
+                case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliances");
                 case CREDITS -> credits(startCredits);
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
@@ -130,6 +133,7 @@ public class HardReset implements ApplicationRunner {
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "radio_lines", "staff_ranks");
                     ranks.restore();
+                    rewards.restore();
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
                     ai.off();
                 }
@@ -172,7 +176,7 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void credits(long startCredits) {
-        clear("transactions", "alliance_transactions");
+        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims");
         db.sql("UPDATE alliances SET treasury = 0").update();
         db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0").param("start", startCredits).update();
         db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason) "

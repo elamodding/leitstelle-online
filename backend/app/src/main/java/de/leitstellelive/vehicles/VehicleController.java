@@ -77,6 +77,12 @@ class VehicleController {
         return vehicles.relocate(user.id(), id, body.buildingId);
     }
 
+    /** Rüstet ein Presslufthorn nach. */
+    @PostMapping("/api/v1/vehicles/{id}/air-horn")
+    Vehicle fitAirHorn(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return vehicles.fitAirHorn(user.id(), id);
+    }
+
     @PatchMapping("/api/v1/vehicles/{id}")
     Vehicle rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                    @Valid @RequestBody RenameRequest body) {

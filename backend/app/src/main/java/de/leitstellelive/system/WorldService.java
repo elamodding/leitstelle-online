@@ -9,6 +9,7 @@ import de.leitstellelive.missions.SharedMissions;
 import de.leitstellelive.news.NewsService;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
+import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.vehicles.CallsignService;
 import java.time.Instant;
@@ -35,12 +36,13 @@ public class WorldService {
      * @param newsAt        letzte Veröffentlichung einer Neuigkeit
      * @param ranks         Ränge der Spieler, vom niedrigsten zum höchsten
      * @param staffRanks    Namen der Teamränge, leer, wenn sie niemand sehen soll
+     * @param rewards       tägliche und besondere Belohnungen, Booster
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
                         List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
-                        List<RankService.StaffRank> staffRanks) {
+                        List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards) {
     }
 
     private final GameSettings settings;
@@ -52,9 +54,11 @@ public class WorldService {
     private final TicketService tickets;
     private final AiRater ai;
     private final RankService ranks;
+    private final RewardService rewards;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
-                 EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks) {
+                 EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
+                 RewardService rewards) {
         this.settings = settings;
         this.prices = prices;
         this.callsigns = callsigns;
@@ -64,6 +68,7 @@ public class WorldService {
         this.tickets = tickets;
         this.ai = ai;
         this.ranks = ranks;
+        this.rewards = rewards;
     }
 
     public World of(long userId) {
@@ -79,6 +84,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
         limits.put("doctorCost", settings.getLong("economy.doctorCost"));
+        limits.put("airHornCost", settings.getLong("economy.airHornCost"));
         limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));
         limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
         limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));
@@ -122,6 +128,6 @@ public class WorldService {
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
                 settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId),
-                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of());
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId));
     }
 }

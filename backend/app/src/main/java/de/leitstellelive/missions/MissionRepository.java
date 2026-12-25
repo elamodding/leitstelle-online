@@ -115,6 +115,13 @@ class MissionRepository {
         return db.sql("SELECT count(*) FROM missions WHERE global AND state = 'OPEN'").query(Long.class).single();
     }
 
+    /** Eigene und Verbundseinsätze dieser Spieler, die gerade abgearbeitet werden, ohne globale Lagen. */
+    public List<Long> inWork(Collection<Long> userIds) {
+        return userIds.isEmpty() ? List.of() : db.sql("SELECT id FROM missions WHERE state = 'OPEN' AND NOT global "
+                        + "AND work_ends_at IS NOT NULL AND user_id IN (:users) ORDER BY id")
+                .param("users", userIds).query(Long.class).list();
+    }
+
     /** Beginn der letzten globalen Lage, auch wenn sie schon beendet ist. */
     Optional<Instant> lastGlobal() {
         return Optional.ofNullable(db.sql("SELECT max(last_started) AS at FROM global_missions_state")

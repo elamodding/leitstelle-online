@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.rewards.BoosterService;
 import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -94,6 +95,7 @@ public class TransportService {
     private final RadioService radio;
     private final GameSettings settings;
     private final JobService jobs;
+    private final BoosterService boosters;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
@@ -101,7 +103,7 @@ public class TransportService {
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
                      PatientConditions conditions, PersonCare care,
                      Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
-                     GameSettings settings, JobService jobs, ApplicationEventPublisher events,
+                     GameSettings settings, JobService jobs, BoosterService boosters, ApplicationEventPublisher events,
                      TransactionTemplate tx) {
         this.persons = persons;
         this.missions = missions;
@@ -118,6 +120,7 @@ public class TransportService {
         this.radio = radio;
         this.settings = settings;
         this.jobs = jobs;
+        this.boosters = boosters;
         this.events = events;
         this.tx = tx;
     }
@@ -163,8 +166,8 @@ public class TransportService {
         Person person = dismissed.person;
         boolean test = missions.find(person.missionId()).map(m -> "TEST".equals(m.special())).orElse(true);
         if (person.kind() == Kind.PATIENT && person.condition() != null && !test) {
-            treasury.income(Map.of(dismissed.helperId, missionService.reward(
-                            Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person)))),
+            treasury.income(boosters.boosted(Map.of(dismissed.helperId, missionService.reward(
+                            Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person))))),
                     "Versorgung vor Ort: " + person.name(), "person", person.id());
         }
     }
@@ -189,7 +192,7 @@ public class TransportService {
                         .thenComparingDouble(b -> airDistance(start, b.position())))
                 .limit(MAX_DESTINATIONS)
                 .map(b -> {
-                    Journeys.TravelTime time = journeys.times(List.of(new Journeys.Start(type, start)),
+                    Journeys.TravelTime time = journeys.times(vehicle.userId(), List.of(new Journeys.Start(type, start)),
                             b.position(), person.kind() == Kind.PATIENT).get(0);
                     int capacity = capacity(b, person.kind());
                     boolean far = time != null && aboard.stream().anyMatch(p -> isFar(p, time.seconds()));
@@ -271,7 +274,7 @@ public class TransportService {
                     : "Dort gibt es keine Zellen.");
         }
         LatLon start = known.positionAt(Sql.now());
-        Route route = journeys.route(catalog.vehicleType(known.typeId()), start, target.position(),
+        Route route = journeys.route(userId, catalog.vehicleType(known.typeId()), start, target.position(),
                         person.kind() == Kind.PATIENT)
                 .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."));
         tx.executeWithoutResult(status -> {
@@ -419,8 +422,8 @@ public class TransportService {
         if (empty) {
             vehicleService.release(vehicle, now);
         }
-        treasury.income(Map.of(vehicle.userId(),
-                        "TEST".equals(mission.special()) ? 0 : reward(target, person, 0)),
+        treasury.income(boosters.boosted(Map.of(vehicle.userId(),
+                        "TEST".equals(mission.special()) ? 0 : reward(target, person, 0))),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         if (empty) {

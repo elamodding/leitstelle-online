@@ -16,6 +16,7 @@ public enum Permission {
     CONTENT("Inhalte, Texte, Funkrufnamen und Symbole bearbeiten"),
     ECONOMY("Wirtschaft einstellen und auswerten"),
     EVENTS("Events planen"),
+    BOOSTERS("Booster vergeben und besondere Belohnungen planen"),
     MODERATION("Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren"),
     COMMUNICATION("Ankündigungen, Neuigkeiten und Rundnachrichten"),
     TICKETS("Tickets bearbeiten"),

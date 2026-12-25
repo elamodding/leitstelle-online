@@ -77,18 +77,18 @@ public class DoctorPickup {
     public Optional<Detour> route(Vehicle vehicle, LatLon start, LatLon target) {
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         long halt = settings.getLong("transport.doctorSeconds") * 1000;
-        return hospitals(vehicle.userId(), start).flatMap(h -> leg(type, start, h).stream().map(r -> Map.entry(h, r)))
+        return hospitals(vehicle.userId(), start).flatMap(h -> leg(vehicle.userId(), type, start, h).stream().map(r -> Map.entry(h, r)))
                 .min(Comparator.comparingLong(e -> e.getValue().timeMs()))
-                .flatMap(e -> journeys.route(type, e.getKey(), target, true)
+                .flatMap(e -> journeys.route(vehicle.userId(), type, e.getKey(), target, true)
                         .map(r -> new Detour(e.getValue().then(halt, r), e.getValue().timeMs() + halt)));
     }
 
-    private Optional<Route> leg(VehicleType type, LatLon start, LatLon hospital) {
+    private Optional<Route> leg(long userId, VehicleType type, LatLon start, LatLon hospital) {
         if (Route.straight(start, hospital, 1).distance() < HERE_METERS) {
             double[] here = {start.lon(), start.lat()};
             return Optional.of(new Route(0, 0, new double[][] {here}, new long[] {0}).withEmergency(true));
         }
-        return journeys.route(type, start, hospital, true);
+        return journeys.route(userId, type, start, hospital, true);
     }
 
     /** Eigene Krankenhäuser, die des Verbunds und die echten aus den Kartendaten, die nächsten zuerst. */

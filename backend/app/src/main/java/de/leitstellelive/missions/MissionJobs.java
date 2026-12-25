@@ -4,6 +4,7 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
+import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -88,6 +89,27 @@ final class MissionJobs {
         @Override
         public Instant run(long vehicleId) {
             missions.followUp(vehicleId);
+            return null;
+        }
+    }
+
+    @Component
+    static class BoosterHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        BoosterHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return BoosterService.JOB;
+        }
+
+        @Override
+        public Instant run(long boosterId) {
+            missions.applyBooster(boosterId);
             return null;
         }
     }
