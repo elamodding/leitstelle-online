@@ -8,6 +8,7 @@ import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
 import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
+import { hornChoice } from '@/lib/siren'
 import BaseDialog from './BaseDialog.vue'
 import DutyFields from './DutyFields.vue'
 import EquipmentSection from './EquipmentSection.vue'
@@ -98,6 +99,7 @@ async function saveDuty() {
   }
   busy.value = false
 }
+const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
 const toggleDoctor = () => run(() => api.setDoctorPickup(props.id, !vehicle.value?.doctorPickup), true)
 const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
 async function rename() {
@@ -170,6 +172,13 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     <template v-if="station && (vehicle.equipment.length || (home && station.equipment.length))">
       <h3>Ausrüstung</h3>
       <EquipmentSection :building="station" :type="game.buildingType.get(station.typeId)" :vehicle="vehicle" />
+    </template>
+
+    <template v-if="hornChoice(type)">
+      <h3>Horn <span class="muted">{{ vehicle.airHorn ? 'Presslufthorn' : 'E-Horn' }}</span></h3>
+      <div v-if="!vehicle.airHorn" class="bar">
+        <button class="btn" :disabled="busy || (game.me?.credits ?? 0) < game.limits.airHornCost" @click="fitAirHorn">Presslufthorn einbauen für {{ formatNumber(game.limits.airHornCost) }} Credits</button>
+      </div>
     </template>
 
     <template v-if="canPickUpDoctor(type)">

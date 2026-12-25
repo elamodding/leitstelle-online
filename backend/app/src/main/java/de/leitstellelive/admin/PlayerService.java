@@ -19,6 +19,7 @@ import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.LoginLog;
 import de.leitstellelive.users.Role;
+import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
@@ -70,11 +71,12 @@ public class PlayerService {
     private final LoginLog logins;
     private final Memberships memberships;
     private final AllianceAdminService alliances;
+    private final BoosterService boosters;
     private final ApplicationEventPublisher events;
 
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
                   MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins, Memberships memberships,
-                  AllianceAdminService alliances, ApplicationEventPublisher events) {
+                  AllianceAdminService alliances, BoosterService boosters, ApplicationEventPublisher events) {
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -85,6 +87,7 @@ public class PlayerService {
         this.logins = logins;
         this.memberships = memberships;
         this.alliances = alliances;
+        this.boosters = boosters;
         this.events = events;
     }
 
@@ -202,6 +205,7 @@ public class PlayerService {
      */
     @Transactional
     public void delete(long id) {
+        boosters.endAll(id);
         memberships.of(id).ifPresent(m -> {
             if (m.rank() == Rank.LEADER && memberships.memberIds(m.allianceId()).size() == 1) {
                 alliances.dissolve(m.allianceId());

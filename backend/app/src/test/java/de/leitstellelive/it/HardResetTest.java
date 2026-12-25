@@ -105,7 +105,8 @@ class HardResetTest extends AdminFixtures {
         db.sql("INSERT INTO global_missions_state (last_started) VALUES (now()) ON CONFLICT DO NOTHING").update();
         hardReset.reset(HardReset.parse(HardReset.choices().stream().map(HardReset.Choice::key).toList()));
         List<String> kept = List.of("places", "addresses", "streets", "terrain", "role_permissions", "flyway_schema_history",
-                "spatial_ref_sys", "player_ranks", "jobs", "admin_audit_log", "ai_settings");
+                "spatial_ref_sys", "player_ranks", "jobs", "admin_audit_log", "ai_settings",
+                "special_rewards");
         for (String table : db.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'").query(String.class)
                 .list()) {
             if (!kept.contains(table)) {

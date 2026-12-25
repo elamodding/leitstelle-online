@@ -256,7 +256,7 @@ function onClick(event: MouseEvent) {
       <div v-if="!game.simple || progress > 0 || mission.workEndsAt || shownOrgs.length" class="status" data-guide="mission-progress">
         <div v-if="progress > 0 || mission.workEndsAt" class="bar" role="progressbar" aria-label="Fortschritt" :aria-valuenow="Math.round(progress * 100)"><div :style="{ width: `${progress * 100}%` }" /></div>
         <p>
-          <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}<template v-if="mission.workSpeed > 1"> (Abpumpen {{ formatFactor(mission.workSpeed) }}-mal so schnell)</template></span>
+          <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}<template v-if="mission.workSpeed > 1"> ({{ formatFactor(mission.workSpeed) }}-mal so schnell)</template></span>
           <span v-else-if="waitsForTransport(mission)">Es warten noch Personen</span>
           <span v-else-if="progress > 0">Abarbeitung unterbrochen</span>
           <span v-for="{ org, label } in shownOrgs" :key="org" class="staff" :class="[`org-${org}`, { none: !mission.personnelOnSite[org] }]" :title="`Kräfte vor Ort: ${label}`">

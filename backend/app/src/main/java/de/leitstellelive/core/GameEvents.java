@@ -171,6 +171,10 @@ public final class GameEvents {
     public record EventProgressChanged(long userId) {
     }
 
+    /** Belohnungen, Bestand oder laufende Booster des Spielers haben sich geändert. */
+    public record RewardsChanged(long userId) {
+    }
+
     /** Neue Nachricht oder neuer Stand in einem Ticket des Spielers. */
     public record TicketChanged(long userId, long ticketId) {
     }

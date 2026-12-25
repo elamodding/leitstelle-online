@@ -91,7 +91,11 @@ async function start() {
       </details>
       <details>
         <summary>Wie fahre ich auf der Karte mit einem Fahrzeug mit?</summary>
-        <p>Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“. Aus der Nähe hörst du bei Blaulichtfahrten das Horn. Der Ton-Schalter oben schaltet es ab. Verschiebst du die Karte, endet das Verfolgen.</p>
+        <p>Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“. Aus der Nähe hörst du bei Blaulichtfahrten das Horn. Rettungswagen und NEF schalten an Kreuzungen vom E-Horn aufs Presslufthorn um, beim THW wählst du das Horn beim Kauf oder später im Fahrzeugfenster. Der Ton-Schalter oben schaltet es ab. Verschiebst du die Karte, endet das Verfolgen.</p>
+      </details>
+      <details>
+        <summary>Wie funktionieren Booster?</summary>
+        <p>Unter „Boni“ holst du jeden Tag eine Belohnung ab, am siebten Tag in Folge mit einem zufälligen Booster. Du entscheidest, wann du ihn einsetzt. Verbandsbooster wirken für alle Mitglieder deines Verbunds.</p>
       </details>
       <details>
         <summary>Warum fliegt der Hubschrauber geradeaus?</summary>

@@ -10,6 +10,7 @@ import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameEvents.VehicleOrdered;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
@@ -56,6 +57,7 @@ public class VehicleService implements JobHandler {
     private final Journeys journeys;
     private final Turnout turnout;
     private final EquipmentService equipment;
+    private final GameSettings settings;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -63,7 +65,7 @@ public class VehicleService implements JobHandler {
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                           EconomyService economy, PersonnelService personnel, Prices prices,
                           CallsignService callsigns, Journeys journeys, Turnout turnout,
-                          EquipmentService equipment, JobService jobs,
+                          EquipmentService equipment, GameSettings settings, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -76,18 +78,39 @@ public class VehicleService implements JobHandler {
         this.journeys = journeys;
         this.turnout = turnout;
         this.equipment = equipment;
+        this.settings = settings;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
     }
 
+    /** @param airHorn gegen Aufpreis mit Presslufthorn statt E-Horn, nur bei Typen mit dieser Auswahl */
     @Transactional
-    public Vehicle buy(long userId, long buildingId, String typeKey) {
+    public Vehicle buy(long userId, long buildingId, String typeKey, boolean airHorn) {
         VehicleType type = type(typeKey);
         if (!type.active()) {
             throw ApiException.conflict("Dieses Fahrzeug wird nicht mehr angeboten.");
         }
-        return add(userId, buildingId, type, Source.PURCHASE);
+        Vehicle vehicle = add(userId, buildingId, type, Source.PURCHASE);
+        return airHorn ? fitAirHorn(userId, vehicle.id()) : vehicle;
+    }
+
+    /** Rüstet ein Presslufthorn nach, zum selben Preis wie beim Kauf. */
+    @Transactional
+    public Vehicle fitAirHorn(long userId, long vehicleId) {
+        Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        if (!catalog.vehicleType(vehicle.typeId()).hornChoice()) {
+            throw ApiException.badRequest("Bei diesem Fahrzeug lässt sich das Horn nicht wählen.");
+        }
+        if (vehicle.airHorn()) {
+            throw ApiException.conflict("Dieses Fahrzeug hat schon ein Presslufthorn.");
+        }
+        vehicles.fitAirHorn(vehicleId);
+        economy.book(userId, -settings.getLong("economy.airHornCost"), "Presslufthorn: " + vehicle.callsign(), "vehicle", vehicleId);
+        buildings.requireFirstVehicleAffordable(userId);
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return vehicles.find(vehicleId).orElseThrow();
     }
 
     /**
@@ -310,7 +333,7 @@ public class VehicleService implements JobHandler {
         }
         LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
         // Rückfahrt ohne Sonderrechte.
-        Optional<Route> route = journeys.route(catalog.vehicleType(vehicle.typeId()),
+        Optional<Route> route = journeys.route(vehicle.userId(), catalog.vehicleType(vehicle.typeId()),
                 new LatLon(vehicle.lat(), vehicle.lon()), home, false);
         tx.executeWithoutResult(status -> {
             if (route.isEmpty()) {

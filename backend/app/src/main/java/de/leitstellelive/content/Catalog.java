@@ -235,6 +235,11 @@ public class Catalog {
             return capabilities.path("starter").asBoolean();
         }
 
+        /** Beim THW wählt der Spieler zwischen E-Horn und Presslufthorn, solange der Typ keines vorgibt. */
+        public boolean hornChoice() {
+            return org.equals("thw") && !isAirborne() && !icon.equals("boat") && !capabilities.hasNonNull("horn");
+        }
+
         /** So viele Patienten oder Gefangene versorgt es gleichzeitig, wenn es die nötige Funktion hat. */
         public int persons() {
             return Math.max(1, capabilities.path("persons").asInt(1));

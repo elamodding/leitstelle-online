@@ -6,6 +6,7 @@ import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib
 import { formatFactor, formatNumber } from '@/lib/format'
 import { isStill } from '@/lib/motion'
 import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
+import { hornChoice } from '@/lib/siren'
 import { requiredText } from '@/lib/staff'
 import BaseDialog from './BaseDialog.vue'
 import EquipmentDrawing from './EquipmentDrawing.vue'
@@ -20,6 +21,7 @@ const sort = ref<ShopSort>('list')
 const category = ref('')
 const chosen = ref<string>()
 const bought = ref('')
+const airHorn = ref(false)
 const detail = useTemplateRef<HTMLElement>('detail')
 
 const building = computed(() => game.buildings.get(props.id))
@@ -49,6 +51,9 @@ const max = computed(() => ({
   crew: Math.max(1, ...available.value.map(crewOf)),
   speed: Math.max(0.1, ...available.value.map((t) => (isEquipment(t) ? 0 : t.speedFactor))),
 }))
+/** Das Horn lässt sich nur beim THW wählen. */
+const choosesHorn = (offer: Offer) => !isEquipment(offer) && hornChoice(offer)
+const priceOf = (offer: Offer) => game.vehiclePrice(offer) + (airHorn.value && choosesHorn(offer) ? game.limits.airHornCost : 0)
 const pictureOf = (offer: Offer) => game.looks.vehicle(building.value?.userId ?? 0, props.id, offer.key)?.side
 const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
 const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map((key) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key).join(', ')
@@ -88,7 +93,7 @@ const problem = computed(() => {
   if (!roomy && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
     return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe.'
   }
-  const missing = game.vehiclePrice(offer) - credits.value
+  const missing = priceOf(offer) - credits.value
   return missing > 0 ? `Dir fehlen noch ${formatNumber(missing)} Credits.` : ''
 })
 
@@ -113,7 +118,7 @@ async function buy(offer: Offer) {
         : `${offer.shortName} steht jetzt auf der Wache. ${offer.kind === 'TRAILER' ? 'Ein Zugfahrzeug' : 'Ein Fahrzeug'} gibst du ihm unter „Ausrüstung“.`
     }
   } else {
-    const vehicle = await game.attempt(() => api.buyVehicle(props.id, offer.key))
+    const vehicle = await game.attempt(() => api.buyVehicle(props.id, offer.key, airHorn.value && choosesHorn(offer)))
     if (vehicle) {
       game.apply({ type: 'vehicle.status', at: '', data: vehicle })
       bought.value = `${vehicle.callsign} steht jetzt auf der Wache.`
@@ -174,8 +179,13 @@ async function buy(offer: Offer) {
         </template>
         <p v-if="selected.requiredTrainings.length" class="note">Ausbildung nötig: {{ requiredText(selected, game.trainings) }}</p>
         <p v-if="count(selected)" class="muted">Auf dieser Wache vorhanden: {{ count(selected) }}</p>
+        <fieldset v-if="choosesHorn(selected)" class="horn">
+          <legend>Horn</legend>
+          <label><input v-model="airHorn" type="radio" :value="false" /> E-Horn <span class="muted">kostenlos</span></label>
+          <label><input v-model="airHorn" type="radio" :value="true" /> Presslufthorn <span class="muted">+{{ formatNumber(game.limits.airHornCost) }} Credits</span></label>
+        </fieldset>
         <div class="buy">
-          <strong>{{ formatNumber(game.vehiclePrice(selected)) }} Credits</strong>
+          <strong>{{ formatNumber(priceOf(selected)) }} Credits</strong>
           <button class="btn btn-primary" data-guide="shop-buy" :disabled="busy || !!problem" @click="buy(selected)">{{ selected.shortName }} kaufen</button>
           <p v-if="problem" class="note">{{ problem }}</p>
           <p class="done" role="status">{{ bought }}</p>
@@ -237,6 +247,8 @@ async function buy(offer: Offer) {
 .buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .buy strong { font-size: 17px; }
 .buy p { flex-basis: 100%; }
+.horn { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; border: 0; }
+.horn legend { padding: 0 0 4px; font-weight: 600; }
 .done:empty { display: none; }
 .done { color: #69db7c; }
 .groups { grid-column: 1; grid-row: 1; display: grid; gap: 20px; }

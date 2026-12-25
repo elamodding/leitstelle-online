@@ -69,13 +69,14 @@ dann aktuellen Datensatz.
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
 | `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
 | `events.updated` | persönlich | eigene [Events](api.md#events) (wie `world.events`), nach einem gezählten Einsatz und nach dem Abholen der Belohnung |
+| `rewards.updated` | persönlich | eigene [Belohnungen und Booster](api.md#belohnungen-und-booster) (wie `world.rewards`), nach dem Abholen, wenn ein Booster dazukommt, startet oder beendet wird, bei Verbandsboostern an alle Mitglieder. Das Ablaufen meldet der Server nicht, es ergibt sich aus `endsAt` |
 | `ticket.updated` | persönlich | `{ "id": 8, "unread": 1 }`; Ticket `id` neu, beantwortet, geändert oder gelesen, `unread` = Tickets mit ungelesener Antwort |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
 | `world.changed` | `/topic/global` | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |
 
-`world.changed` folgt auf geänderte Spieleinstellungen, Ränge, Textlisten, Ankündigungen, Neuigkeiten, Events und
-Wartungspläne, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom
+`world.changed` folgt auf geänderte Spieleinstellungen, Ränge, Textlisten, Ankündigungen, Neuigkeiten, Events, besondere
+Belohnungen und Wartungspläne, auf Booster für alle Spieler, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom
 Spieler ab (Zielgruppen), deshalb ist `data` leer. Interne Notizen an Tickets lösen kein `ticket.updated` aus.
 
 `mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und

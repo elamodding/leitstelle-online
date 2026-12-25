@@ -442,6 +442,8 @@ export interface Vehicle {
   doctorDue?: string
   /** Ein geliehener Notarzt ist an Bord. */
   doctorAboard: boolean
+  /** Presslufthorn statt E-Horn, beim THW wählbar. */
+  airHorn?: boolean
   lat: number
   lon: number
   version: number
@@ -967,10 +969,71 @@ export interface Limits {
   responseMinutes: number
   /** Zuschlag für einen richtig eingestuften Notruf, 0,1 = 10 %. */
   callBonus: number
+  /** Aufpreis für ein Presslufthorn beim THW. */
+  airHornCost: number
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters'
+
+export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING'
+
+/** Ein Booster, wie er verschenkt wird. */
+export interface Gift {
+  kind: BoosterKind
+  scope: 'PLAYER' | 'ALLIANCE'
+  factor: number
+  minutes: number
+}
+
+export interface Booster extends Gift {
+  id: number
+  userId: number
+  owner: string
+  /** Woher er kommt, z. B. „Tägliche Belohnung, Tag 7“. */
+  source: string
+  createdAt: string
+  allianceId?: number
+  /** Fehlt, solange er nicht eingesetzt ist. */
+  startsAt?: string
+  endsAt?: string
+}
+
+export interface SpecialReward {
+  id: number
+  title: string
+  text: string
+  startAt: string
+  endAt: string
+  credits: number
+  boosters: Gift[]
+}
+
+export interface Rewards {
+  daily: {
+    enabled: boolean
+    /** Abgeholte Tage in Folge. */
+    streak: number
+    /** 1 bis 7: heute abgeholt oder als Nächstes dran. */
+    day: number
+    claimed: boolean
+    nextAt: string
+    /** Credits für jeden der sieben Tage. */
+    credits: number[]
+  }
+  specials: { reward: SpecialReward; claimed: boolean }[]
+  boostersEnabled: boolean
+  /** Noch nicht eingesetzt. */
+  boosters: Booster[]
+  /** Laufend oder eingereiht, auch die des Verbunds. */
+  active: Booster[]
+}
+
+export interface RewardClaim {
+  credits: number
+  boosters: Gift[]
+  rewards: Rewards
+}
 
 /** Werbung des Verbunds auf dem Discord-Server. */
 export interface AllianceAd {
@@ -1073,6 +1136,7 @@ export interface World {
   ranks: PlayerRank[]
   /** Leer, wenn Teamränge nicht gezeigt werden sollen. */
   staffRanks: StaffRank[]
+  rewards: Rewards
 }
 
 export interface Article {
@@ -1167,6 +1231,7 @@ export type LiveEvent =
   | { type: 'admin.notice'; at: string; data: { text: string } }
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }
+  | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
   | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }
 

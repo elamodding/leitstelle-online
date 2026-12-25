@@ -34,6 +34,7 @@ import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RankReached;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
+import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -44,6 +45,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.radio.RadioService;
+import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.system.AllianceMap;
 import de.leitstellelive.users.InboxService;
@@ -88,12 +90,13 @@ class LiveUpdates {
     private final EventService gameEvents;
     private final TicketService tickets;
     private final AllianceMap allianceMap;
+    private final RewardService rewards;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap) {
+                AllianceMap allianceMap, RewardService rewards) {
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -109,6 +112,7 @@ class LiveUpdates {
         this.gameEvents = gameEvents;
         this.tickets = tickets;
         this.allianceMap = allianceMap;
+        this.rewards = rewards;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -343,6 +347,11 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(EventProgressChanged e) {
         send(e.userId(), "events.updated", gameEvents.of(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(RewardsChanged e) {
+        send(e.userId(), "rewards.updated", rewards.of(e.userId()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

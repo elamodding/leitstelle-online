@@ -3,6 +3,8 @@ package de.leitstellelive.vehicles;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.rewards.BoosterService;
+import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
@@ -27,29 +29,37 @@ public class Journeys {
     private final RoutingClient routing;
     private final GameSettings settings;
     private final DayNight dayNight;
+    private final BoosterService boosters;
 
-    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight) {
+    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight, BoosterService boosters) {
         this.routing = routing;
         this.settings = settings;
         this.dayNight = dayNight;
+        this.boosters = boosters;
     }
 
-    /** Leer, wenn es für ein Bodenfahrzeug keine Straßenverbindung gibt. */
-    public Optional<Route> route(VehicleType type, LatLon from, LatLon to, boolean emergency) {
-        Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed()))
-                : routing.route(from, to).map(r -> r.faster(roadSpeed(emergency) * type.speedFactor()));
+    /**
+     * Leer, wenn es für ein Bodenfahrzeug keine Straßenverbindung gibt.
+     *
+     * @param userId Besitzer des Fahrzeugs, seine Booster gelten für die ganze Fahrt
+     */
+    public Optional<Route> route(long userId, VehicleType type, LatLon from, LatLon to, boolean emergency) {
+        double boost = boosters.factor(userId, Kind.SPEED);
+        Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost))
+                : routing.route(from, to).map(r -> r.faster(roadSpeed(emergency) * type.speedFactor() * boost));
         return route.map(r -> r.withEmergency(emergency));
     }
 
     /** Dauer und Strecke in der Reihenfolge der Startpunkte, {@code null} ohne Straßenverbindung. */
-    public List<TravelTime> times(List<Start> starts, LatLon to, boolean emergency) {
+    public List<TravelTime> times(long userId, List<Start> starts, LatLon to, boolean emergency) {
         List<LatLon> onRoad = starts.stream().filter(s -> !s.type.isAirborne()).map(Start::position).distinct().toList();
         List<RoutingClient.TravelTime> matrix = onRoad.isEmpty() ? List.of() : routing.matrix(onRoad, to);
-        double speed = roadSpeed(emergency);
+        double boost = boosters.factor(userId, Kind.SPEED);
+        double speed = roadSpeed(emergency) * boost;
         List<TravelTime> result = new ArrayList<>();
         for (Start start : starts) {
             if (start.type.isAirborne()) {
-                Route flight = Route.straight(start.position, to, start.type.airSpeed());
+                Route flight = Route.straight(start.position, to, start.type.airSpeed() * boost);
                 result.add(new TravelTime(Math.round(flight.timeMs() / 1000.0), Math.round(flight.distance())));
                 continue;
             }

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.31.0
+
+Tägliche Belohnungen, Booster, ein Silvestergeschenk und mehr Auswahl beim Horn.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Tägliche Belohnungen: Unter „Boni“ holst du jeden Tag Credits ab, mit jedem Tag in Folge etwas mehr. Am siebten Tag kommt ein zufälliger
+  Booster dazu
+- Booster: doppelte Fahrgeschwindigkeit, doppelte Einsatzgeschwindigkeit, doppelte Credits, doppelte Baugeschwindigkeit oder doppelte
+  Lehrgangsgeschwindigkeit. Du entscheidest, wann ein Booster startet. Einzelspielerbooster wirken nur für dich, Verbandsbooster für alle
+  Mitglieder deines Verbunds. Was gerade läuft und wie lange noch, steht oben in der Leiste
+- Silvester: Wer am 1. Januar 2027 zwischen 0 und 12 Uhr online ist, holt sich unter „Boni“ 100.000 Credits, doppelte Credits und doppelte
+  Fahrgeschwindigkeit für je 2 Stunden und einen Verbandsbooster für doppelte Einsatzgeschwindigkeit
+- THW: Beim Kauf wählst du zwischen E-Horn (kostenlos) und Presslufthorn (5.000 Credits Aufpreis). Nachrüsten geht im Fahrzeugfenster.
+  Fahrzeuge, die schon ein Presslufthorn hatten, behalten es
+- Rettungswagen und NEF fahren mit E-Horn und schalten an Kreuzungen, wo sie langsamer werden, auf das Presslufthorn um
+
 ## 0.30.0
 
 Neue TikToks erscheinen von selbst auf Discord.
