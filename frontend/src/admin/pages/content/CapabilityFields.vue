@@ -71,6 +71,7 @@ function add() {
         <option value="">Automatisch</option>
         <option value="air">Presslufthorn</option>
         <option value="electric">E-Horn</option>
+        <option value="mixed">E-Horn, an Kreuzungen Presslufthorn</option>
       </select>
     </label>
   </div>

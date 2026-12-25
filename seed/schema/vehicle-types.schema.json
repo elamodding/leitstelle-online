@@ -113,7 +113,8 @@
           "horn": {
             "enum": [
               "air",
-              "electric"
+              "electric",
+              "mixed"
             ]
           },
           "order": {

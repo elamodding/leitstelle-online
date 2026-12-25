@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
+import { readyRewards } from '@/lib/rewards'
 import AllianceMenu from './AllianceMenu.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -16,6 +17,7 @@ const more = ref(false)
 const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
 const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.role !== 'PLAYER')
 /** Belohnungen, die bereitliegen. */
+const ready = computed(() => readyRewards(game.world.rewards, game.now))
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 
 /** Das Untermenü des Verbunds hält das Menü offen, alles andere öffnet ein Fenster. */
@@ -36,6 +38,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
     >
       <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
+    </button>
+    <button
+      v-if="game.has('dailyRewards') || game.has('boosters') || game.world.rewards.specials.length" class="item" title="Tägliche Belohnungen und Booster"
+      :aria-label="ready ? `Belohnungen, ${ready} bereit` : 'Belohnungen'" @click="game.dialog = { kind: 'rewards' }"
+    >
+      <UiIcon name="bolt" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
     </button>
     <AllianceMenu v-if="all || game.alliance || game.allianceRequests.length" />
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>

@@ -50,7 +50,7 @@ const specialize = (e: BuildingExtension) =>
     <section v-if="levels" class="level" data-guide="expansion-level">
       <div>
         <h3>Ausbaustufe {{ building.level }} <span class="muted">von {{ levels.max }}</span></h3>
-        <p v-if="next <= levels.max">Stufe {{ next }}: +1 Stellplatz<template v-if="levels.personnel">, +{{ levels.personnel }} Personalplätze</template>, Bauzeit {{ formatSpan(game.buildSeconds(levels.minutes * next)) }}</p>
+        <p v-if="next <= levels.max">Stufe {{ next }}: +1 Stellplatz<template v-if="levels.personnel">, +{{ levels.personnel }} Personalplätze</template>, Bauzeit {{ formatSpan(game.buildSeconds(levels.minutes * next, !!building.allianceId)) }}</p>
         <p v-else>Die höchste Stufe ist erreicht.</p>
       </div>
       <span v-if="raising" class="muted">im Bau</span>
@@ -70,7 +70,7 @@ const specialize = (e: BuildingExtension) =>
             <td class="main"><strong>{{ extension.name }}</strong>
               <small v-if="!building.extensions.includes(extension.key) && !inProgress(extension) && reason(extension)" class="reason">{{ reason(extension) }}</small></td>
             <td class="main">{{ benefit(extension) }}</td>
-            <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes)) }}</td>
+            <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes, !!building.allianceId)) }}</td>
             <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}</td>
             <td class="num">
               <button

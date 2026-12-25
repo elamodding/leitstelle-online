@@ -8,6 +8,7 @@ import { connectLive } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
+import { factorOf, giftName, giftText } from '@/lib/rewards'
 import type {
   AaoPreset,
   Alliance,
@@ -27,6 +28,7 @@ import type {
   Profile,
   PublicConfig,
   RadioMessage,
+  Rewards,
   Right,
   Snapshot,
   Training,
@@ -70,6 +72,7 @@ type Dialog =
   /** Bildergeschichte: So funktioniert das Spiel. */
   | { kind: 'intro' }
   | { kind: 'events' }
+  | { kind: 'rewards' }
   | { kind: 'settings' }
   | { kind: 'layout' }
   | { kind: 'statistics' }
@@ -96,9 +99,13 @@ const DEFAULT_LIMITS: World['limits'] = {
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
+  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0, airHornCost: 0,
 }
-const complete = (world: World): World => ({ ...world, limits: { ...DEFAULT_LIMITS, ...world.limits } })
+const NO_REWARDS: Rewards = {
+  daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },
+  specials: [], boostersEnabled: false, boosters: [], active: [],
+}
+const complete = (world: World): World => ({ ...world, rewards: world.rewards ?? NO_REWARDS, limits: { ...DEFAULT_LIMITS, ...world.limits } })
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
@@ -114,8 +121,8 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false },
-    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [],
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true },
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS,
   })
   const limits = computed(() => world.value.limits)
   const has = (feature: Feature) => world.value.features[feature]
@@ -251,7 +258,8 @@ export const useGame = defineStore('game', () => {
   }
   const levelPrice = (levels: BuildingLevels, level: number) => Math.round(levels.cost * level * limits.value.buildingFactor)
   /** Bauzeit in Sekunden. */
-  const buildSeconds = (minutes: number) => Math.min(Math.round(minutes * 60 * limits.value.buildTimeFactor), limits.value.buildMaxHours * 3600)
+  const buildSeconds = (minutes: number, forAlliance = false) => Math.round(Math.min(Math.round(minutes * 60 * limits.value.buildTimeFactor),
+    limits.value.buildMaxHours * 3600) / factorOf(world.value.rewards, 'BUILD', now.value, forAlliance))
   /** Preis eines Fahrzeugs oder einer Ausrüstung. */
   const vehiclePrice = (type: { cost: number }) => Math.round(type.cost * limits.value.vehicleFactor)
 
@@ -417,6 +425,30 @@ export const useGame = defineStore('game', () => {
   let worldId = 0
   let worldLoading = false
   /** Grenzwerte, Events und Ankündigungen haben sich geändert. */
+  /** Meldet neue Booster und die, mit denen andere den Verbund unterstützen. */
+  function announce(before: Rewards) {
+    const { boosters, active } = world.value.rewards
+    // Im geöffneten Fenster sieht man es ohnehin.
+    if (dialog.value?.kind !== 'rewards') {
+      const known = new Set(before.boosters.map((b) => b.id))
+      const fresh = boosters.filter((b) => !known.has(b.id))
+      if (fresh.length) toast(`Neuer Booster: ${fresh.length > 1 ? `${fresh.length} Stück` : giftName(fresh[0]!)} (${fresh[0]!.source})`, 'success')
+    }
+    const running = new Set(before.active.map((b) => b.id))
+    for (const b of active) {
+      if (!running.has(b.id) && b.scope === 'ALLIANCE' && b.userId !== me.value?.id) toast(`${b.owner} setzt für den Verbund ein: ${giftText(b)}`, 'success')
+    }
+  }
+  function setRewards(rewards: Rewards) {
+    const before = world.value.rewards
+    world.value = { ...world.value, rewards }
+    announce(before)
+  }
+  // Um Mitternacht gibt es die nächste tägliche Belohnung. Etwas versetzt, damit nicht alle zugleich fragen.
+  watch(() => now.value >= new Date(world.value.rewards.daily.nextAt).getTime(), (over) => {
+    if (over) setTimeout(() => void loadWorld(), 2000 + Math.random() * 20_000)
+  })
+
   async function loadWorld() {
     const id = ++worldId
     worldLoading = true
@@ -425,7 +457,9 @@ export const useGame = defineStore('game', () => {
       if (id === worldId) {
         const switched = result.features.allianceMap !== world.value.features.allianceMap
         const redesigned = result.features.graphicPacks !== world.value.features.graphicPacks
+        const rewards = world.value.rewards
         world.value = complete(result)
+        if (rewards !== NO_REWARDS) announce(rewards)
         if (switched) void loadAllianceMap()
         if (redesigned) void loadDesigns()
       }
@@ -534,6 +568,10 @@ export const useGame = defineStore('game', () => {
         break
       case 'events.updated':
         world.value = { ...world.value, events: event.data }
+        renewWorld()
+        break
+      case 'rewards.updated':
+        setRewards(event.data)
         renewWorld()
         break
       case 'ticket.updated':
@@ -830,6 +868,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }
 })

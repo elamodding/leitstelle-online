@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.31.0
+
+### Für Betreiber
+
+- Neue Seite im Admin-Bereich: „Booster und Belohnungen“. Dort vergibst du Booster an einen Spieler, einen Verbund oder alle, beendest laufende und
+  planst besondere Belohnungen. Die Silvester-Belohnung 2027 ist schon angelegt und lässt sich dort ändern
+- Neues Recht „Booster vergeben und besondere Belohnungen planen“. Alle Teamränge, die Credits ändern oder Events planen dürfen, haben es nach dem Update
+- Beträge der täglichen Belohnung, Aufpreis für das Presslufthorn sowie Stärke, Dauer und Verbundsanteil der zufälligen Booster: „Wirtschaft“.
+  Schalter für beide Funktionen: „System“
+- Die Datenbankmigration V43 läuft automatisch
+
 ## 0.30.0
 
 ### Für Betreiber

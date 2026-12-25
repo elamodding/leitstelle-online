@@ -1,18 +1,29 @@
 import { audio } from './sound'
 import type { VehicleType } from './types'
+import { isAirborne } from './vehicles'
 
 export type Horn = 'air' | 'electric'
 
+const silent = (type: VehicleType) => type.icon === 'helicopter' || type.icon === 'boat'
+
+/** Beim THW wählt der Spieler das Horn, solange der Typ keines vorgibt. */
+export const hornChoice = (type: VehicleType) =>
+  type.org === 'thw' && !isAirborne(type) && type.icon !== 'boat' && !type.capabilities.horn
+
 /**
- * Große Fahrzeuge von Feuerwehr und THW haben ein Presslufthorn, alle anderen ein elektronisches Horn. Mit
- * `capabilities.horn` lässt es sich je Fahrzeug festlegen.
+ * Große Fahrzeuge der Feuerwehr haben ein Presslufthorn, beim THW entscheidet der Spieler. Rettungswagen und NEF
+ * wechseln an Kreuzungen vom E-Horn zum Presslufthorn. Mit `capabilities.horn` lässt es sich je Fahrzeug festlegen.
+ *
+ * @param crossing das Fahrzeug fährt gerade langsam über eine Kreuzung
  */
-export function hornOf(type: VehicleType | undefined): Horn | undefined {
-  if (!type || type.icon === 'helicopter' || type.icon === 'boat') return undefined
+export function hornOf(type: VehicleType | undefined, airHorn = false, crossing = false): Horn | undefined {
+  if (!type || silent(type)) return undefined
   const { horn } = type.capabilities
   if (horn === 'air' || horn === 'electric') return horn
+  if (horn !== 'mixed' && type.org === 'thw') return airHorn ? 'air' : 'electric'
+  if (horn === 'mixed' || ['RTW', 'NEF'].includes(type.capabilities.roles?.[0] ?? '')) return crossing ? 'air' : 'electric'
   const large = ['truck', 'ladder', 'crane', 'swap'].includes(type.icon) || type.icon.startsWith('img:')
-  return large && (type.org === 'fire' || type.org === 'thw') ? 'air' : 'electric'
+  return large && type.org === 'fire' ? 'air' : 'electric'
 }
 
 /** Erst ab hier ist das Horn zu hören, Straßen sind dann einzeln zu erkennen. */

@@ -1,5 +1,5 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
-import type {
+import type { Booster, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind,
 } from '@/lib/types'
@@ -28,7 +28,7 @@ export interface RankOverview {
 export type Permission =
   | 'DASHBOARD' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
   | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK' | 'ALLIANCES' | 'CONTENT' | 'AUDIT'
-  | 'ECONOMY' | 'EVENTS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
+  | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
 
 export interface AdminSession {
   id: number
@@ -414,6 +414,23 @@ export interface Economy {
   settings: Setting[]
   income: { rankId: number; label: string; players: number; credits: number; activeHours: number; creditsPerHour: number }[]
   templates: { key: string; keyword: string; created: number; done: number; expired: number; handled: number }[]
+}
+
+export interface BoosterOverview {
+  enabled: boolean
+  active: Booster[]
+  /** Nicht eingesetzte Booster aller Spieler. */
+  stock: number
+  specials: { reward: SpecialReward; claims: number }[]
+}
+
+/** Ohne `userId` und `allianceId` bekommen ihn alle Spieler. */
+export interface BoosterGrant {
+  userId?: number
+  allianceId?: number
+  booster: Gift
+  count: number
+  reason: string
 }
 
 export interface EventRow {

@@ -84,6 +84,8 @@ export function brakeAtJunctions(route: Route, elapsed: number): { elapsed: numb
 export interface Drive extends Pose {
   kmh: number
   braking: boolean
+  /** Bremst für eine Kreuzung oder fährt gerade darüber. */
+  crossing: boolean
 }
 
 /** Wo das Fahrzeug gerade ist und wie schnell es fährt. */
@@ -95,6 +97,7 @@ export function driveAt(route: Route, elapsed: number): Drive {
   return {
     ...pose,
     kmh: moving ? segmentSpeed(route, pose.segment) * now.pace : 0,
+    crossing: moving && now.pace < 0.9,
     braking: moving && next.pace < now.pace - 0.005,
   }
 }

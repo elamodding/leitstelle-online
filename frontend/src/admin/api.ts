@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, Article, Building, DutyHours, GalleryEntry, GameEvent, PersonKind, Rank, Ticket, TicketState, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, Article, Booster, Building, DutyHours, GalleryEntry, GameEvent, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -128,6 +128,12 @@ export const adminApi = {
   economy: () => get<Economy>('/economy'),
   saveEconomy: (values: SettingValues) => put<Setting[]>('/economy', values),
 
+  boosters: () => get<BoosterOverview>('/boosters'),
+  playerBoosters: (id: number) => get<Booster[]>(`/boosters/players/${id}`),
+  grantBoosters: (grant: BoosterGrant) => post<{ players: number }>('/boosters', grant),
+  withdrawBooster: (id: number) => remove(`/boosters/${id}`),
+  saveSpecial: (id: number, reward: Omit<SpecialReward, 'id'>) => put<SpecialReward>(`/boosters/specials/${id}`, reward),
+  deleteSpecial: (id: number) => remove(`/boosters/specials/${id}`),
   events: () => get<{ events: EventRow[]; templates: EventTemplate[] }>('/events'),
   /** Mit Nummer 0 entsteht ein neues Event. Das gilt ebenso für Ankündigungen und Neuigkeiten. */
   saveEvent: (id: number, event: EventDraft) => put<GameEvent>(`/events/${id}`, event),

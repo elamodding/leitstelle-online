@@ -452,14 +452,14 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
-              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
+              "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
                 "emergencyCalls": true, "callTalk": true, "aiRating": false, "graphicPacks": true,
-                "graphicGallery": true },
+                "graphicGallery": true, "dailyRewards": true, "boosters": true },
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
-  "majorTemplates": [ ], "events": [ ],
+  "majorTemplates": [ ], "events": [ ], "rewards": { },
   "banners": [ { "id": 4, "text": "...", "level": "INFO" } ],
   "maintenanceAt": "2026-12-24T03:00:00Z", "newsAt": "2026-12-23T10:00:00Z", "unreadTickets": 0 }
 ```
@@ -474,6 +474,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | `callsignSchemes` | Bundesländer mit Funkrufnamen-Schema |
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
 | `events` | laufende [Events](#events) und beendete mit noch abholbarer Belohnung |
+| `rewards` | [Belohnungen und Booster](#belohnungen-und-booster) des Spielers |
 | `banners` | laufende Ankündigungen für diesen Spieler, Warnungen zuerst; `level` `INFO` oder `WARNING` |
 | `maintenanceAt` | geplanter Beginn einer Wartung, sonst fehlt das Feld |
 | `newsAt` | letzte Veröffentlichung einer [Neuigkeit](#neuigkeiten) |
@@ -593,8 +594,11 @@ Das neue Fahrzeug wird mit freien Kräften der Wache besetzt. Reichen sie nicht 
 Pflichtausbildungen, bleibt es unbesetzt in Status 6.
 
 ```json
-{ "type": "lf-20" }
+{ "type": "lf-20", "airHorn": false }
 ```
+
+`airHorn: true` baut für `limits.airHornCost` Credits ein Presslufthorn ein. Das geht nur bei Bodenfahrzeugen des THW, deren Typ kein `horn`
+vorgibt, sonst 400.
 
 Je Organisation muss das erste Fahrzeug das Grundfahrzeug sein (Löschfahrzeug, Rettungswagen, Funkstreifenwagen bzw.
 GKW oder ein anderes Fahrzeug mit `starter`), sonst antwortet der Server mit 409. Im Katastrophenschutz genügt das
@@ -724,6 +728,11 @@ eigenen desselben Typs). Antwort: Liste der geänderten Fahrzeuge.
 Fahrzeuge haben dann `duty` (`days`), dazu immer `offDuty`. Außerhalb der Dienstzeit stehen sie im Status 6, und eine
 Alarmierung landet in `rejected`. Laufende und vorgemerkte Einsätze erledigen sie noch. Beginn und Ende meldet `vehicle.status`.
 Leere Liste, doppelte Tage oder fehlende Zeiten: 400. Geht auch unterwegs.
+
+### POST /api/v1/vehicles/{id}/air-horn
+
+Rüstet ein Presslufthorn nach, ohne Anfragekörper, zum selben Preis wie beim Kauf. Antwort: Fahrzeug mit `airHorn: true`. Andere
+Fahrzeugtypen: 400, schon eingebaut oder zu wenig Credits: 409.
 
 ### PUT /api/v1/vehicles/{id}/doctor
 
@@ -1222,6 +1231,40 @@ erfolgreich abgeschlossenen Einsätze mit Vergütung während des Events.
 Holt die Belohnung ab, ohne Anfragekörper. Antwort: alle eigenen Events wie in `world.events`. Möglich bis
 7 Tage nach dem Ende. Unbekannt oder vorbei: 404; Ziel nicht erreicht oder schon abgeholt: 409.
 
+## Belohnungen und Booster
+
+Stehen in `world.rewards`, Änderungen kommen als [`rewards.updated`](websocket.md).
+
+```json
+{ "daily": { "enabled": true, "streak": 3, "day": 4, "claimed": false, "nextAt": "2026-12-26T23:00:00Z",
+             "credits": [2000, 3000, 4000, 5000, 6000, 7000, 8000] },
+  "specials": [ { "reward": { "id": 1, "title": "Silvester 2027", "text": "...", "startAt": "2026-12-31T23:00:00Z",
+                              "endAt": "2027-01-01T11:00:00Z", "credits": 100000,
+                              "boosters": [ { "kind": "CREDITS", "scope": "PLAYER", "factor": 2.0, "minutes": 120 } ] },
+                  "claimed": false } ],
+  "boostersEnabled": true,
+  "boosters": [ { "id": 7, "userId": 12, "owner": "Florian", "kind": "SPEED", "scope": "ALLIANCE", "factor": 2.0, "minutes": 60,
+                  "source": "Tägliche Belohnung, Tag 7", "createdAt": "2026-12-25T10:00:00Z" } ],
+  "active": [ ] }
+```
+
+- `daily`: Tage wechseln um Mitternacht deutscher Zeit. `day` (1 bis 7) ist der heute abgeholte oder der nächste Tag, `streak` die Zahl
+  der Tage in Folge, 0 nach einer Lücke.
+- `specials`: laufende und in den nächsten 14 Tagen beginnende besondere Belohnungen.
+- `boosters`: Bestand, höchstens 200. `active`: laufende und eingereihte mit `startsAt`, `endsAt` und bei Verbandsboostern `allianceId`.
+- `kind`: `SPEED` (Fahrten, die währenddessen beginnen), `WORK` (Abarbeitung von Einsätzen, auch laufender, ohne globale Lagen), `CREDITS`
+  (Einsätze, Transporte, Versorgung), `BUILD` und `TRAINING` (Bauarbeiten und Lehrgänge, die währenddessen beginnen).
+- `scope`: `PLAYER` wirkt nur für den Besitzer, `ALLIANCE` für alle Mitglieder des Verbunds, in dem er eingesetzt wurde. Es zählt immer der
+  stärkste, die Faktoren vervielfachen sich nicht. Für Gebäude des Verbunds zählen nur Verbandsbooster.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/rewards/daily/claim` | tägliche Belohnung abholen. Schon abgeholt oder abgeschaltet: 409 |
+| `POST /api/v1/rewards/specials/{id}/claim` | besondere Belohnung abholen. Außerhalb des Zeitraums oder schon abgeholt: 409, unbekannt: 404 |
+| `POST /api/v1/boosters/{id}/use` | Booster einsetzen, Antwort: `world.rewards`. Läuft schon ein gleicher, beginnt er danach. Schon eingesetzt, ohne Verbund, abgeschaltet oder überflüssig, weil ein gleicher des Verbunds läuft: 409; fremd oder unbekannt: 404 |
+
+Alle ohne Anfragekörper. Abholen antwortet mit `{ "credits", "boosters", "rewards" }`: was es gab und der neue Stand.
+
 ## Neuigkeiten
 
 ### GET /api/v1/news
@@ -1348,7 +1391,7 @@ Prüfreihenfolge:
 4. Recht der Rolle fehlt: 403 (der Owner hat alle)
 
 Rechte: `DASHBOARD`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
-`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`,
+`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`, `BOOSTERS`,
 `MODERATION`, `COMMUNICATION`, `TICKETS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
 eines genügt. Änderungen stehen im Audit-Log.
 
@@ -1573,6 +1616,23 @@ höchstens 1000 Zeichen; Ende nach Beginn, höchstens 366 Tage später; `credits
 `discountPercent` 0 bis 90, `ratePercent` 0 bis 400; höchstens 200 `templates` (keine Großlagen),
 `templateFactor` 1 bis 50; `area` optional mit 3 bis 200 Punkten; `goal` 0 bis 100.000, `rewardCredits` bis
 100.000.000 und bei `goal` > 0 nicht 0. Sonst 400, unbekanntes Event 404.
+
+### Booster und Belohnungen
+
+Recht `BOOSTERS`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /boosters` | `{ "enabled", "active": [Booster], "stock", "specials": [{ "reward", "claims" }] }`, höchstens 300 laufende und 100 Belohnungen |
+| `GET /boosters/players/{id}` | laufende, eingereihte und nicht eingesetzte Booster eines Spielers |
+| `POST /boosters` | vergeben: `{ "userId" oder "allianceId", "booster": `{ "kind", "scope", "factor", "minutes" }`, "count", "reason" }`, ohne beide an alle Spieler. Antwort: `{ "players": 12 }` |
+| `DELETE /boosters/{id}` | aus dem Bestand nehmen oder sofort beenden |
+| `PUT /boosters/specials/{id}` | besondere Belohnung anlegen (`id` 0) oder ändern |
+| `DELETE /boosters/specials/{id}` | löschen |
+
+`factor` 1,1 bis 10, `minutes` 1 bis 10.080, `count` 1 bis 20, `reason` höchstens 100 Zeichen, die Spieler sehen ihn. Besondere Belohnung
+wie `reward` unter [Belohnungen und Booster](#belohnungen-und-booster) ohne `id`: Ende nach Beginn, höchstens 366 Tage später, `credits` bis
+100.000.000, höchstens 10 `boosters`, nicht beides leer.
 
 ### Moderation
 

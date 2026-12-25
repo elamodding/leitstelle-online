@@ -9,7 +9,7 @@ import { basicHints, CLOSE_HINT, hintKey, LESSONS, type Hint, type LessonKey } f
 import { tutorialStep } from './lib/tutorial'
 
 /** Fenster, in denen man in Ruhe liest. Dort schweigen die Hinweise. */
-const QUIET = ['tour', 'goals', 'intro', 'help', 'inbox', 'settings', 'layout', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'statistics', 'alliance']
+const QUIET = ['tour', 'goals', 'intro', 'help', 'inbox', 'settings', 'layout', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'rewards', 'statistics', 'alliance']
 
 /** Steuert, welcher Hinweis gerade gezeigt wird: Einführung bis zum ersten Einsatz oder eine Lektion. */
 export const useGuide = defineStore('guide', () => {

@@ -444,7 +444,7 @@ function animate(time: number) {
         }
       }
       if (slow && drive && game.sound && isEmergency(vehicle) && map.getZoom() >= HORN_ZOOM) {
-        const kind = hornOf(game.vehicleType.get(vehicle.typeId))
+        const kind = hornOf(game.vehicleType.get(vehicle.typeId), vehicle.airHorn, drive.crossing)
         const volume = hornVolume(map.getZoom(), offsetFromCenter(marker))
         if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume }
       }

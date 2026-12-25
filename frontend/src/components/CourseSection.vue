@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { trainingName, usefulAt } from '@/lib/staff'
+import { factorOf } from '@/lib/rewards'
 import type { Building, Member } from '@/lib/types'
 
 /** Lehrgänge einer Schule. Teilnehmer können aus mehreren Wachen kommen. */
@@ -88,7 +89,7 @@ async function start() {
     </div>
     <p v-if="training" class="text">
       {{ training.description }}
-      <span class="muted">Dauer {{ formatDuration(training.durationMinutes * 60 * game.limits.courseFactor) }}, {{ formatNumber(training.cost) }} Credits je Teilnehmer, höchstens {{ school.seats }} Teilnehmer.</span>
+      <span class="muted">Dauer {{ formatDuration(training.durationMinutes * 60 * game.limits.courseFactor / factorOf(game.world.rewards, 'TRAINING', game.now)) }}, {{ formatNumber(training.cost) }} Credits je Teilnehmer, höchstens {{ school.seats }} Teilnehmer.</span>
     </p>
     <div class="people">
       <fieldset v-for="[station, list] in groups" :key="station">

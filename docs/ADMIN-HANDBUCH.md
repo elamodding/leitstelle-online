@@ -52,9 +52,9 @@ Die 17 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installati
 | Erfahrener Moderator | wie Moderator, dazu Tickets |
 | Moderator | siehe Tabelle unten |
 | Moderator auf Probe | Dashboard, Spieler ansehen, Meldungen bearbeiten |
-| Community-Management | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events |
-| Eventteam | Dashboard, Leitstand ansehen und steuern, Events |
-| Content-Leitung | Dashboard, Inhalte, Wirtschaft, Events |
+| Community-Management | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events, Booster |
+| Eventteam | Dashboard, Leitstand ansehen und steuern, Events, Booster |
+| Content-Leitung | Dashboard, Inhalte, Wirtschaft, Events, Booster |
 | Content-Editor, Grafikteam | Dashboard, Inhalte |
 | Erfahrener Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
 | Supporter auf Probe | Tickets |
@@ -76,7 +76,7 @@ Die Ränge mit vielen Rechten im Einzelnen:
 | Verbünde verwalten | ja | | | |
 | Inhalte, Texte, Funkrufnamen und Symbole bearbeiten | ja | | ja | |
 | Wirtschaft einstellen und auswerten | ja | | | |
-| Events planen | ja | | | |
+| Events planen, Booster vergeben | ja | | | |
 | Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren | ja | ja | | |
 | Ankündigungen, Neuigkeiten und Rundnachrichten | ja | | | |
 | Tickets bearbeiten | ja | | | ja |
@@ -108,6 +108,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
 | Ränge | Wirtschaft | Ränge der Spieler, Schwellen und Prämien |
 | Events | Events | zeitlich begrenzte Aktionen |
+| Booster und Belohnungen | Booster | Booster vergeben, besondere Belohnungen planen |
 | Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
 | Kommunikation | Ankündigungen | Banner, Neuigkeiten, Nachrichten an viele |
 | Tickets | Tickets | Anfragen der Spieler |
@@ -346,8 +347,9 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
   das Kauffenster
 - Einsatzvorlage: Eine Anforderung an die Fähigkeit `pump` macht den Einsatz zum Abpump-Einsatz. Mehr Leistung als
   gefordert pumpt schneller ab. Wie viel schneller höchstens, steht unter „Wirtschaft“, „Einsätze“
-- Fahrzeugtyp, „Horn auf der Karte“: Automatisch haben große Fahrzeuge von Feuerwehr und THW ein Presslufthorn, alle
-  anderen ein E-Horn
+- Fahrzeugtyp, „Horn auf der Karte“: Automatisch haben große Fahrzeuge der Feuerwehr ein Presslufthorn. Beim THW
+  wählt der Spieler, der Aufpreis steht unter „Wirtschaft“. Rettungswagen und NEF wechseln an Kreuzungen vom E-Horn zum Presslufthorn, alle
+  anderen haben ein E-Horn. Legst du hier ein Horn fest, gilt es für alle Fahrzeuge dieses Typs
 
 ### Ausrüstung, Erweiterungen und Kaufmenü
 
@@ -448,6 +450,28 @@ Mit Gebiet entstehen die zusätzlichen Einsätze nur bei Wachen darin. Wer dort 
 
 Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die Belohnung über „Events“ ab, bis
 7 Tage nach dem Ende. Löschen beendet ein laufendes Event sofort, offene Belohnungen verfallen.
+
+## Booster und Belohnungen
+
+**Booster vergeben:** Empfänger wählen (ein Spieler, alle Mitglieder eines Verbunds oder alle Spieler), dazu Art, Reichweite, Stärke, Dauer,
+Stückzahl und Anlass. Der Booster landet im Bestand, einsetzen muss ihn der Spieler selbst. Ein Einzelspielerbooster wirkt nur für ihn, ein
+Verbandsbooster für alle Mitglieder seines Verbunds.
+
+| Art | Wirkung |
+|---|---|
+| Fahrgeschwindigkeit | Fahrten, die währenddessen beginnen |
+| Einsatzgeschwindigkeit | Abarbeitung, auch laufender Einsätze. Nicht bei globalen Großschadenslagen |
+| Credits | Einsätze, Transporte und versorgte Patienten |
+| Baugeschwindigkeit, Lehrgangsgeschwindigkeit | Bauarbeiten und Lehrgänge, die währenddessen beginnen |
+
+Gleiche Booster laufen nacheinander. Wirken der eigene und einer des Verbunds zugleich, zählt der stärkere. Laufende kannst du beenden,
+ungenutzte unter „Booster eines Spielers“ zurücknehmen.
+
+**Besondere Belohnungen:** Credits und Booster, die jeder Spieler in einem festen Zeitraum einmal abholen kann. Angelegt ist „Silvester 2027“
+(1. Januar, 0 bis 12 Uhr).
+
+**Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
+Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
 
 ## Moderation
 

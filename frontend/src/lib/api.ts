@@ -47,7 +47,7 @@ import type {
   TreasuryEntry,
   Vehicle,
   VehicleMission,
-  World,
+  World, RewardClaim, Rewards,
 } from './types'
 
 export class ApiError extends Error {
@@ -122,6 +122,9 @@ export const api = {
   me: () => request<Profile>('GET', '/api/v1/me'),
   state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
   world: () => request<World>('GET', '/api/v1/world'),
+  claimDaily: () => request<RewardClaim>('POST', '/api/v1/rewards/daily/claim'),
+  claimSpecial: (id: number) => request<RewardClaim>('POST', `/api/v1/rewards/specials/${id}/claim`),
+  useBooster: (id: number) => request<Rewards>('POST', `/api/v1/boosters/${id}/use`),
   claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
   news: () => request<Article[]>('GET', '/api/v1/news'),
   discord: () => request<DiscordAccount>('GET', '/api/v1/discord'),
@@ -172,8 +175,9 @@ export const api = {
   inmates: (buildingId: number) => request<Inmate[]>('GET', `/api/v1/buildings/${buildingId}/persons`),
   transport: (vehicleId: number, buildingId: number) =>
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
-  buyVehicle: (buildingId: number, type: string) =>
-    request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type }),
+  buyVehicle: (buildingId: number, type: string, airHorn = false) =>
+    request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type, airHorn }),
+  fitAirHorn: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/air-horn`),
   buyEquipment: (buildingId: number, type: string) =>
     request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type }),
   /** Ohne Fahrzeug wird abgeladen. */
