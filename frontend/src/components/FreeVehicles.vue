@@ -91,7 +91,7 @@ async function toggleFilter() {
 </script>
 
 <template>
-  <div v-if="!game.simple || shownTabs.length > 2" class="tabs" role="group" aria-label="Fahrzeuge nach Art">
+  <div v-if="!game.simple || shownTabs.length > 2 || busy.length || tab !== 'all'" class="tabs" role="group" aria-label="Fahrzeuge nach Art">
     <button
       v-for="item in shownTabs" :key="item.key" type="button" class="btn btn-small" :class="{ on: tab === item.key }"
       :aria-pressed="tab === item.key" @click="tab = item.key"

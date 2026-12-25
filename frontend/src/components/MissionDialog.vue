@@ -68,6 +68,8 @@ const candidates = computed(() => vehicles.value.filter((v) =>
   mission.value && availability(v, props.id) && inReach(game.typeOf(v), v, mission.value, roadLimit.value)))
 /** Zum Blättern braucht es mehr als einen Einsatz. */
 const several = computed(() => !game.simple || list.neighbour(props.id, 1) !== undefined || list.neighbour(props.id, -1) !== undefined)
+/** Die Entfernungsgrenze blendet Fahrzeuge aus, dann muss sie sich auch ändern lassen. */
+const tooFar = computed(() => !loadingTimes.value && candidates.value.some((v) => game.me && !inRange(game.typeOf(v), times.value.get(v.id), game.me.settings)))
 const missing = computed(() => missingLines(mission.value?.requirements ?? []))
 const progress = computed(() => (mission.value ? progressOf(mission.value, game.now) : 0))
 /** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt. */
@@ -298,13 +300,13 @@ function onClick(event: MouseEvent) {
           </p>
         </template>
 
-        <template v-if="game.me && !game.simple">
+        <template v-if="game.me && (!game.simple || tooFar)">
           <DistanceFilter label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
         </template>
       </div>
 
       <div>
-        <MissionReports v-if="!game.simple" :key="mission.id" :mission="mission" />
+        <MissionReports v-if="!game.simple || mission.reports.length" :key="mission.id" :mission="mission" />
         <MissionInfo v-if="!game.simple" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
 
         <div class="free-head" data-guide="mission-free">
@@ -327,7 +329,7 @@ function onClick(event: MouseEvent) {
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button v-if="several" class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
       <button v-if="mission.major && !mission.global && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
-      <button v-else-if="!mission.major && (!game.simple || game.alliance)" class="btn share" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
+      <button v-else-if="!mission.major && (!game.simple || game.alliance)" class="btn" :class="{ share: !game.simple }" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
       <span v-if="!game.simple" class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>
   </BaseDialog>

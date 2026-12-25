@@ -70,8 +70,9 @@ const groups = computed(() => {
 </template>
 
 <style scoped>
-.info { margin-top: 12px; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); }
-header { display: flex; align-items: center; gap: 8px; }
+.info { overflow: hidden; margin-top: 12px; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); }
+/* Der Kopf trägt die Farbe der Organisation. */
+header { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 6px 12px; background: color-mix(in srgb, var(--org) 70%, #000); color: #fff; }
 h3 { font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
 h4 { margin: 6px 0 0; }
 .tools { display: flex; gap: 4px; margin-left: auto; }

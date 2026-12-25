@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { api, ApiError } from '@/lib/api'
-import { GOALS, skipKey } from '@/lib/goals'
+import { doneKey, GOALS, skipKey } from '@/lib/goals'
 import { basicHints, type Box, CLOSE_HINT, hintKey, LESSONS, NEXT_LESSONS, placeBubble } from '@/lib/guide'
 import { picture, PICTURE_NAMES } from '@/lib/pictures'
 import { tourChapters } from '@/lib/tour'
@@ -67,6 +67,7 @@ describe('Ziele', () => {
       expect(goal.lesson ? lessons.includes(goal.lesson) : !!goal.open).toBe(true)
       expect(PICTURE_NAMES).toContain(goal.picture)
       expect(skipKey(goal.key)).toMatch(/^[a-z]{2,20}$/)
+      expect(doneKey(goal.key)).toMatch(/^[a-z]{2,20}$/)
     }
     // Im Konto ist Platz für 30 Einträge.
     expect(LESSONS.length + GOALS.length).toBeLessThanOrEqual(30)
@@ -109,10 +110,9 @@ describe('Ablauf', () => {
   it('nennt danach immer das nächste Ziel und feiert erreichte', async () => {
     const game = useGame()
     game.phase = 'game'
-    game.me = { id: 7, settings: settings({ tutorial: false, lessons: ['screen'] }) } as never
-    const guide = useGuide()
     game.world = { ...game.world, features: { ...game.world.features, emergencyCalls: true } }
     game.me = { id: 7, settings: settings({ tutorial: false, lessons: ['screen'], simple: true, calls: 'NONE' }) } as never
+    const guide = useGuide()
     game.buildings = new Map([[1, { id: 1, slots: 1, constructions: [] }]]) as never
     await nextTick()
     expect(guide.next?.key).toBe('slot')
@@ -126,7 +126,15 @@ describe('Ablauf', () => {
     await nextTick()
     expect(guide.next?.key).toBe('vehicle')
     expect(game.cheer?.text).toContain('Kaufe ein zweites Fahrzeug')
-    for (const goal of GOALS.slice(1)) {
+    // Eine Werbung endet von selbst, das Ziel bleibt trotzdem geschafft.
+    await vi.waitFor(() => expect(saved().settings.lessons).toContain('doneslot'))
+    const base = { id: 1, slots: 2, constructions: [] }
+    game.buildings = new Map([[1, { ...base, campaign: { kind: 'PAID' } }]]) as never
+    await vi.waitFor(() => expect(saved().settings.lessons).toContain('donestaff'))
+    game.buildings = new Map([[1, base]]) as never
+    await nextTick()
+    expect(guide.goals.find((g) => g.key === 'staff')!.reached).toBe(true)
+    for (const goal of GOALS.slice(1).filter((g) => g.key !== 'staff')) {
       expect(guide.next?.key).toBe(goal.key)
       await guide.skip(goal.key)
     }

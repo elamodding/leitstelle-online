@@ -49,6 +49,8 @@ export const GOALS: Goal[] = [
 
 /** Übersprungene Ziele stehen neben den Lektionen im Konto. */
 export const skipKey = (key: GoalKey) => `skip${key}`
+/** Geschafft bleibt geschafft, auch wenn die Werbung endet oder ein Fahrzeug verkauft wird. */
+export const doneKey = (key: GoalKey) => `done${key}`
 
 export interface GoalView extends Goal {
   reached: boolean
@@ -56,6 +58,6 @@ export interface GoalView extends Goal {
   price?: number
 }
 export const goalList = (state: GoalState): GoalView[] => GOALS.map((g) => ({
-  ...g, reached: g.done(state), skipped: state.lessons.includes(skipKey(g.key)), price: state.prices[g.key],
+  ...g, reached: g.done(state) || state.lessons.includes(doneKey(g.key)), skipped: state.lessons.includes(skipKey(g.key)), price: state.prices[g.key],
 }))
 export const nextGoal = (list: GoalView[]) => list.find((g) => !g.reached && !g.skipped)

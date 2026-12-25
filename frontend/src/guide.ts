@@ -4,7 +4,7 @@ import { useGame } from './game'
 import { viewedPlayer } from './lib/api'
 import { isRinging } from './lib/call'
 import { isUnfinished } from './lib/construction'
-import { goalList, nextGoal, skipKey, type GoalKey, type GoalState } from './lib/goals'
+import { doneKey, goalList, nextGoal, skipKey, type GoalKey, type GoalState } from './lib/goals'
 import { basicHints, CLOSE_HINT, hintKey, LESSONS, type Hint, type LessonKey } from './lib/guide'
 import { tutorialStep } from './lib/tutorial'
 
@@ -40,7 +40,7 @@ export const useGuide = defineStore('guide', () => {
   })
   /** Ziele nach dem ersten Einsatz, der Stand ergibt sich aus dem Spiel. */
   const goals = computed(() => goalList({
-    slots: own.value.reduce((sum, b) => sum + b.slots + (isUnfinished(b) ? 0 : b.constructions.length), 0),
+    slots: own.value.reduce((sum, b) => sum + b.slots + (isUnfinished(b) ? 0 : b.constructions.filter((c) => c.kind === 'LEVEL').length), 0),
     vehicles: game.vehicles.size,
     stations: own.value.length,
     recruiting: own.value.some((b) => !!b.campaign),
@@ -74,8 +74,13 @@ export const useGuide = defineStore('guide', () => {
     if (!fresh) return
     const following = nextGoal(goals.value)
     game.cheer = { title: 'Ziel erreicht', text: following ? `${fresh.title}: geschafft. Als Nächstes: ${following.title}.` : 'Das war das letzte Ziel. Ab jetzt bestimmst du, wie es weitergeht.' }
-    if (!following) void game.changeSettings({ learning: false })
   })
+  // Im Konto gemerkt. Ist alles geschafft oder übersprungen, verschwindet die Leiste.
+  watch(() => (aiming.value ? goals.value.filter((g) => g.reached && !settings.value?.lessons.includes(doneKey(g.key))).map((g) => doneKey(g.key)).join() : ''), (fresh) => {
+    if (!fresh || !settings.value) return
+    const lessons = [...new Set([...settings.value.lessons, ...finished.value, ...fresh.split(',')])]
+    void game.changeSettings({ lessons, learning: !!nextGoal(goals.value) })
+  }, { immediate: true })
   watch(ready, (now) => {
     if (now) return
     lessonKey.value = undefined

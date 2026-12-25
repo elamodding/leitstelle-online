@@ -41,7 +41,7 @@ dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0;
 dialog:focus-visible { outline: none; }
 dialog.wide { width: 95vw; height: 94vh; max-height: none; }
 /* So hoch wie der Inhalt, höchstens wie ein großes Fenster. */
-dialog.fit:not(.full) { width: min(95vw, 1150px); height: auto; max-height: 94vh; }
+dialog.fit:not(.full) { width: min(95vw, 1150px); height: fit-content; max-height: 94vh; }
 dialog.full { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
 .frame:focus { outline: none; }
 dialog::backdrop { background: rgb(0 0 0 / 68%); }

@@ -58,9 +58,9 @@ export const useLayout = defineStore('layout', () => {
 
   /** Während der Einführung ist jedes erklärte Fenster offen, die eigene Anordnung bleibt unverändert gespeichert. */
   const guided = computed(() => guide.running || !!guide.lesson)
+  /** Bis zur ersten Wache zeigt die Einführung nur die Karte. Ohne sie braucht es die Fenster zum Bauen. */
+  const blank = computed(() => game.simple && !guide.own.length && (guide.running || !!game.me?.settings.setup))
   /** In der einfachen Ansicht kommt der Funk erst mit der ersten Meldung dazu und der Chat mit einem Verbund. */
-  /** Vor der ersten Wache zählt nur die Karte. */
-  const blank = computed(() => game.simple && !guide.own.length)
   const windows = computed<WindowKey[]>(() => blank.value ? [] : WINDOWS.map((w) => w.key)
     .filter((key) => !game.simple || (key === 'radio' ? game.radio.length > 0 : key === 'chat' ? !!game.alliance : true)))
   const shown = computed(() => {

@@ -76,7 +76,7 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .org { flex: none; }
 .org :deep(.icon) { padding: 7px; background: var(--phase); color: var(--phase-text); transition: background-color 0.3s; }
 .phase-open .org :deep(.icon) { animation: wait 1.6s ease-in-out infinite; }
-@keyframes wait { 50% { background: #e5383f; } }
+@keyframes wait { 50% { opacity: 0.65; } }
 .title { flex: 1; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
 .title strong { color: #fff; font: 700 18px/1.2 var(--font-head); }
 .title s { margin-right: 6px; color: var(--text-muted); }
@@ -87,8 +87,9 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .phase { flex: none; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .bar { flex: 1; height: 8px; background: var(--track); overflow: hidden; }
 .bar div { height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
-.bar.busy div { background-image: repeating-linear-gradient(-55deg, transparent 0 8px, rgb(255 255 255 / 16%) 8px 16px); background-size: 19.53px 100%; animation: work 0.9s linear infinite; }
-@keyframes work { to { background-position-x: 19.53px; } }
+.bar div { position: relative; overflow: hidden; }
+.bar.busy div::after { content: ''; position: absolute; inset: 0 0 0 -20px; background: repeating-linear-gradient(90deg, transparent 0 10px, rgb(255 255 255 / 16%) 10px 20px); transform: skewX(-35deg); animation: work 0.9s linear infinite; }
+@keyframes work { from { transform: translateX(0) skewX(-35deg); } to { transform: translateX(20px) skewX(-35deg); } }
 .road { position: relative; flex: 1; height: 16px; border-bottom: 2px solid var(--border); }
 .road::after { content: ''; position: absolute; right: 0; bottom: 0; width: 3px; height: 12px; background: var(--brand-red); }
 .road svg { position: absolute; bottom: 0; transition: left 0.6s linear; }

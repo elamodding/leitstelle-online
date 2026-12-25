@@ -9,6 +9,7 @@ const layers = shared<symbol[]>([])
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useGuide } from '@/guide'
 import { type Box, type Hint, hintKey, placeBubble, type Side } from '@/lib/guide'
+import { isStill } from '@/lib/motion'
 import GuidePicture from './GuidePicture.vue'
 
 /** Leuchtender Rahmen, Pfeil und Sprechblase am nächsten Knopf. Liegt einmal über dem Spiel und in jedem Fenster. */
@@ -52,7 +53,7 @@ function visible(target: HTMLElement): Box | undefined {
   return x2 - x1 > 6 && y2 - y1 > 6 ? { x: x1, y: y1, width: x2 - x1, height: y2 - y1 } : undefined
 }
 function reveal(target: HTMLElement) {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = isStill()
   target.scrollIntoView({ block: target.offsetHeight > innerHeight / 2 ? 'start' : 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' })
 }
 

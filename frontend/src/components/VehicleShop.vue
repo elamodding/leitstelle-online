@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
 import { formatFactor, formatNumber } from '@/lib/format'
+import { isStill } from '@/lib/motion'
 import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { requiredText } from '@/lib/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -96,7 +97,7 @@ async function choose(type: Offer) {
   bought.value = ''
   await nextTick()
   // Am Handy steht das Datenblatt über der Liste.
-  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: isStill() ? 'auto' : 'smooth' })
 }
 
 async function buy(offer: Offer) {

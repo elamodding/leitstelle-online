@@ -165,7 +165,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `learning` | nach der Einführung das nächste Ziel anzeigen. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
-| `lessons` | erledigte Lektionen und übersprungene Ziele | höchstens 30 Namen aus 2 bis 20 Kleinbuchstaben | `[]` |
+| `lessons` | erledigte Lektionen, geschaffte (`done…`) und übersprungene (`skip…`) Ziele | höchstens 30 Namen aus 2 bis 20 Kleinbuchstaben | `[]` |
 | `simple` | einfache Ansicht: Seltenes ist ausgeblendet. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `foreignDesigns` | [Grafiken](#grafikpacks) der Verbundsmitglieder zeigen | `true`, `false` | `true` |
 | `layout` | Anordnung der Fenster links, rechts und unter der Karte. `size` ist der Anteil am Platz (0,05 bis 20), die drei Maße sind Pixel (100 bis 3000). `floating` sind frei schwebende Fenster, das letzte liegt oben. Lage und Größe sind Anteile der Spielfläche (0 bis 1, Breite und Höhe mindestens 0,05). `menu` ist die Seite des Menüs, `left` oder `right` | Fensternamen aus 2 bis 20 Kleinbuchstaben, jeder höchstens einmal | fehlt, dann gilt die Vorgabe der Oberfläche |
