@@ -150,8 +150,8 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
 .stage > .pack-picture { pointer-events: none; }
 .handle { position: absolute; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border: 1px dashed #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 45%); cursor: grab; touch-action: none; }
 .handle[aria-pressed='true'] { border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
-.road { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 14px; background: linear-gradient(#5b5f63 0 0) center / 100% 26px no-repeat, #d9d4c8; border-radius: 4px; overflow: hidden; }
-.road .muted { color: #222; background: #d9d4c8; padding: 2px 6px; border-radius: 3px; }
+.road { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 14px; background: linear-gradient(#5b5f63 0 0) center / 100% 26px no-repeat, #d9d4c8; border-radius: var(--radius); overflow: hidden; }
+.road .muted { color: #222; background: #d9d4c8; padding: 2px 6px; border-radius: 6px; }
 .mini { display: block; flex: none; margin-inline: auto; }
 .settings { display: grid; gap: 12px; align-content: start; }
 .settings label:not(.check) { display: grid; gap: 4px; }
@@ -164,7 +164,7 @@ fieldset { display: grid; gap: 10px; margin: 0; padding: 10px; border: 1px solid
 .timeline { grid-column: 1 / -1; display: grid; gap: 4px; }
 h4 { margin: 0 0 4px; }
 h4 .muted { font-weight: 400; margin-left: 6px; }
-.track { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }
+.track { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--radius); }
 .track.active { background: var(--surface-3); }
 .track > div { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
 .step { height: 22px; padding: 0; background: #0c0c0c; border: 1px solid var(--line); border-radius: 2px; }

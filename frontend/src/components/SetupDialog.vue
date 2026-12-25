@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
 import type { PlayerSettings } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import PlayStyleFields from './PlayStyleFields.vue'
@@ -16,11 +15,10 @@ const busy = ref(false)
 async function save() {
   if (!game.me) return
   busy.value = true
-  const settings = { ...game.me.settings, calls: calls.value, situationReports: reports.value, tutorial: tutorial.value, learning: tutorial.value, setup: false }
-  const profile = await game.attempt(() => api.saveSettings(settings))
+  const change = { calls: calls.value, situationReports: reports.value, tutorial: tutorial.value, learning: tutorial.value, setup: false }
+  const profile = await game.attempt(() => game.saveSettings(change))
   busy.value = false
   if (!profile) return
-  game.apply({ type: 'me.updated', at: '', data: profile })
   if (![...game.buildings.values()].some((b) => !b.allianceId)) game.dialog = { kind: tutorial.value ? 'intro' : 'start' }
 }
 </script>

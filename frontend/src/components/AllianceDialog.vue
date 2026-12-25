@@ -67,7 +67,7 @@ const title = computed(() => (game.alliance ? `${game.alliance.name} [${game.all
 <style scoped>
 .tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .tabs button { padding: 8px 10px; background: none; border: 0; border-bottom: 3px solid transparent; }
-.tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.tabs button[aria-current='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px; background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
 
 /* Gemeinsame Bausteine der Verbundseiten. */
@@ -79,6 +79,6 @@ const title = computed(() => (game.alliance ? `${game.alliance.name} [${game.all
 :deep(textarea.input) { font: inherit; color: inherit; resize: vertical; }
 :deep(.multiline) { white-space: pre-wrap; overflow-wrap: anywhere; }
 :deep(.scroll) { overflow-x: auto; }
-:deep(.card) { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; }
+:deep(.card) { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); overflow-wrap: anywhere; }
 :deep(.card.row) { display: flex; }
 </style>

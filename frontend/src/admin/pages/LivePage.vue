@@ -161,10 +161,10 @@ function goTo(target: Place) {
 aside { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); }
 .content { flex: 1; min-height: 0; overflow: auto; }
 .place { position: absolute; z-index: 1000; top: 10px; right: 10px; width: min(260px, 60%); }
-.place ul { margin: 2px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
+.place ul { margin: 2px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
 .place li button { width: 100%; padding: 6px 8px; background: none; border: 0; text-align: left; }
-.place li button:hover, .place li button:focus { background: #444; }
-.offline { position: absolute; z-index: 1000; bottom: 24px; left: 50%; translate: -50%; padding: 6px 12px; background: var(--brand-black); border: 1px solid var(--fms-3); border-radius: 4px; color: var(--fms-3); }
+.place li button:hover, .place li button:focus { background: var(--hover); }
+.offline { position: absolute; z-index: 1000; bottom: 24px; left: 50%; translate: -50%; padding: 6px 12px; background: var(--brand-black); border: 1px solid var(--fms-3); border-radius: var(--radius); color: var(--fms-3); }
 .selected { background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .selected .link { justify-self: start; }
 .selected p .link { display: inline; }

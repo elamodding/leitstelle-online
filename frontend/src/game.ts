@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, triggerRef } from 'vue'
+import { computed, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
 import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
@@ -70,6 +70,7 @@ type Dialog =
   | { kind: 'intro' }
   | { kind: 'events' }
   | { kind: 'settings' }
+  | { kind: 'layout' }
   | { kind: 'statistics' }
   | { kind: 'ranks' }
   | { kind: 'graphics' }
@@ -86,6 +87,16 @@ const RESYNC_MS = 120_000
 const OFFLINE_CHECK_MS = 10_000
 const VIEW_MS = 5_000
 
+/** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
+const DEFAULT_LIMITS: World['limits'] = {
+  missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
+  minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
+  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
+}
+const complete = (world: World): World => ({ ...world, limits: { ...DEFAULT_LIMITS, ...world.limits } })
+
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
   const phase = ref<'loading' | 'login' | 'game' | 'discord' | 'maintenance' | 'offline'>('loading')
@@ -99,13 +110,7 @@ export const useGame = defineStore('game', () => {
   const trainings = ref<Training[]>([])
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
-    limits: {
-      missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
-      fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
-      minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
-      pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-      majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
-    },
+    limits: DEFAULT_LIMITS,
     features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [],
   })
@@ -173,6 +178,21 @@ export const useGame = defineStore('game', () => {
   let treasuryVersion = 0
 
   setInterval(() => (now.value = serverNow()), 500)
+
+  /** Der Server läuft inzwischen mit einer anderen Version, diese Seite passt nicht mehr zu ihm. */
+  const outdated = ref(false)
+  async function checkVersion() {
+    const current = await api.config()
+    if (config.value && current.version !== config.value.version) outdated.value = true
+    config.value = current
+  }
+  /** Was beim Neuladen verloren ginge, zum Beispiel ein angefangener Chattext. */
+  const unsaved = reactive(new Set<'chat' | 'layout'>())
+  /** Neu laden, sobald gerade kein Fenster offen ist, niemand tippt und alles gespeichert ist. */
+  watch([outdated, now], ([old]) => {
+    const typing = document.activeElement?.matches('input, textarea, select')
+    if (old && !dialog.value && !placing.value && !typing && !unsaved.size && !me.value?.settings.setup) location.reload()
+  })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && phase.value === 'game' && connected.value) void loadSnapshot()
   })
@@ -298,7 +318,7 @@ export const useGame = defineStore('game', () => {
   /** Einstieg: prüft Server und Sitzung. */
   async function start() {
     try {
-      config.value = await api.config()
+      await checkVersion()
       enter(await api.state())
     } catch (e) {
       if (!handleSessionError(e)) phase.value = 'offline'
@@ -322,6 +342,7 @@ export const useGame = defineStore('game', () => {
         pending ??= []
         // Der Server registriert das Abonnement asynchron. Kurz warten, damit keine Änderung verloren geht.
         setTimeout(() => void loadSnapshot(), 200)
+        checkVersion().catch(() => undefined)
       },
       disconnected: () => {
         // Bei abgelaufener Sitzung oder Wartung schlägt auch die Abfrage fehl und führt zur passenden Ansicht.
@@ -364,7 +385,7 @@ export const useGame = defineStore('game', () => {
     vehicleRoles.value = s.vehicleRoles
     trainings.value = s.trainings
     aao.value = s.aao
-    world.value = s.world
+    world.value = complete(s.world)
     renewWorld()
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
@@ -395,7 +416,7 @@ export const useGame = defineStore('game', () => {
       if (id === worldId) {
         const switched = result.features.allianceMap !== world.value.features.allianceMap
         const redesigned = result.features.graphicPacks !== world.value.features.graphicPacks
-        world.value = result
+        world.value = complete(result)
         if (switched) void loadAllianceMap()
         if (redesigned) void loadDesigns()
       }
@@ -702,16 +723,29 @@ export const useGame = defineStore('game', () => {
   /** Verbundsfunk an oder aus. Danach den Zustand laden, denn die Meldungen der anderen fehlen noch. */
   async function toggleAllianceRadio() {
     if (!me.value) return
-    const settings = { ...me.value.settings, allianceRadio: !me.value.settings.allianceRadio }
-    const profile = await attempt(() => api.saveSettings(settings))
-    if (profile) await loadSnapshot()
+    const allianceRadio = !me.value.settings.allianceRadio
+    if (await changeSettings({ allianceRadio })) await loadSnapshot()
   }
 
-  /** Speichert einzelne Einstellungen, zum Beispiel den Stand der Lektionen. */
+  let lastSave: Promise<unknown> = Promise.resolve()
+  /**
+   * Speichert einzelne Einstellungen. Der Server erwartet immer alle, deshalb läuft eine Anfrage nach der anderen und
+   * jede baut auf dem Ergebnis der vorigen auf. Die Anordnung der Fenster geht nur mit, wenn sie sich ändert.
+   */
+  function saveSettings(change: Partial<PlayerSettings>): Promise<Profile> {
+    const result = lastSave.catch(() => undefined).then(async () => {
+      const profile = await api.saveSettings({ ...me.value!.settings, layout: undefined, ...change })
+      if (me.value?.id === profile.id) me.value = profile
+      return profile
+    })
+    lastSave = result
+    return result
+  }
+
+  /** Wie `saveSettings`, meldet Fehler aber selbst. */
   async function changeSettings(change: Partial<PlayerSettings>) {
-    if (!me.value || viewedPlayer) return
-    const profile = await attempt(() => api.saveSettings({ ...me.value!.settings, ...change }))
-    if (profile) me.value = profile
+    if (!me.value || viewedPlayer) return undefined
+    return attempt(() => saveSettings(change))
   }
 
   /** Einführung für neue Spieler starten oder beenden, der Stand liegt auf dem Server. */
@@ -770,9 +804,9 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
-    setTutorial, changeSettings, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
-    chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
+    outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }
 })

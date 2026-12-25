@@ -83,7 +83,7 @@ const missing = computed(() => {
 nav { display: flex; gap: 6px; }
 nav [aria-pressed='true'] { background: var(--surface-3); border-color: #888; color: #fff; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0; }
-.tiles div { padding: 10px 12px; background: var(--surface-2); border-radius: 4px; }
+.tiles div { padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius); }
 dt { color: var(--text-muted); font-size: 12px; }
 dd { margin: 0; color: #fff; font-size: 20px; font-weight: 600; }
 section { display: grid; gap: 8px; min-width: 0; }
@@ -92,9 +92,9 @@ h3 .muted { font: 400 13px var(--font-body); }
 ul { display: grid; gap: 5px; max-height: 260px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 li { display: grid; grid-template-columns: minmax(0, 230px) 1fr 42px; align-items: center; gap: 10px; }
 li b { text-align: right; font-variant-numeric: tabular-nums; }
-.track { height: 9px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.track { height: 9px; border-radius: var(--radius); background: var(--surface-3); overflow: hidden; }
 .track span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #3987e5; }
 .kinds { display: flex; flex-wrap: wrap; gap: 5px; max-height: 220px; overflow: auto; }
-.kinds span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: var(--surface-2); border-radius: 4px; font-size: 13px; }
+.kinds span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: var(--surface-2); border-radius: var(--radius); font-size: 13px; }
 @media (max-width: 520px) { li { grid-template-columns: minmax(0, 1fr) 70px 34px; } }
 </style>

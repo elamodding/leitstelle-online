@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +50,27 @@ class SettingsTest extends IntegrationTest {
         assertThat(value("SELECT (settings_json->>'andere')::int FROM users WHERE id = :id", player.id, Integer.class))
                 .isEqualTo(1);
         assertSettings(player.get("/api/v1/me").body(), 100);
+    }
+
+    @Test
+    void windowLayoutIsKeptAndCleaned() {
+        Client player = player();
+        assertThat(player.get("/api/v1/me").body().at("/settings/layout").isMissingNode()).isTrue();
+
+        JsonNode layout = put(player, Map.of("layout", Map.of(
+                "left", List.of(Map.of("key", "missions", "size", 900, "collapsed", true), Map.of("key", "<b>")),
+                "bottom", List.of(Map.of("key", "chat", "size", -3), Map.of("key", "missions")),
+                "hidden", List.of("radio", "chat"), "leftWidth", 99999))).body().at("/settings/layout");
+
+        assertThat(layout.at("/left").toString()).isEqualTo("[{\"key\":\"missions\",\"size\":20.0,\"collapsed\":true}]");
+        assertThat(layout.at("/bottom").toString()).isEqualTo("[{\"key\":\"chat\",\"size\":0.05,\"collapsed\":false}]");
+        assertThat(layout.at("/hidden").toString()).isEqualTo("[\"radio\"]");
+        assertThat(layout.at("/leftWidth").asInt()).isEqualTo(3000);
+        assertThat(layout.at("/rightWidth").asInt()).isEqualTo(360);
+
+        // Wer andere Einstellungen speichert und die Anordnung weglässt, behält sie.
+        put(player, Map.of("maxDistanceKm", 10));
+        assertThat(player.get("/api/v1/me").body().at("/settings/layout")).isEqualTo(layout);
     }
 
     @Test

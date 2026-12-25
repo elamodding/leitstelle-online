@@ -96,7 +96,7 @@ async function rate(call: () => Promise<CampaignOutcome>) {
 
 <style scoped>
 .campaign, form { display: grid; gap: 8px; }
-.campaign { margin: 0 10px 10px; padding: 10px; border: 1px solid var(--line); border-radius: 4px; }
+.campaign { margin: 0 10px 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 .bar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .bar label { display: flex; align-items: center; gap: 6px; }
 .bar .btn { margin-left: auto; }

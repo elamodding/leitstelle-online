@@ -210,14 +210,14 @@ async function buy(offer: Offer) {
 .summary p { display: grid; }
 .summary span { color: var(--text-muted); font-size: 12px; }
 .summary .slots { display: flex; flex-wrap: wrap; gap: 4px; }
-.slots i { width: 22px; height: 12px; border: 1px solid #6a6a6a; border-radius: 2px; }
+.slots i { width: 22px; height: 12px; border: 1px solid #6b86a2; border-radius: 2px; }
 .slots .used { background: var(--fms-1); border-color: var(--fms-1); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .filters [aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: start; gap: 14px; padding: 0 14px 14px; }
 .detail { grid-column: 2; grid-row: 1; position: sticky; top: 0; display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
-.stage { padding: 14px 18px 6px; border-radius: 4px; background: linear-gradient(#26313a 0 72%, #1b1b1b 72%); }
+.stage { padding: 14px 18px 6px; border-radius: var(--radius); background: linear-gradient(#26313a 0 72%, var(--track) 72%); }
 .detail h3 { font-size: 20px; }
 .detail h3 .muted { display: block; font: 400 13px var(--font-body); }
 .detail h4 { margin: 4px 0 0; }
@@ -226,12 +226,12 @@ async function buy(offer: Offer) {
 .bars dt { color: var(--text-muted); }
 .bars dd { margin: 0; font-weight: 600; }
 .bars .track { grid-column: 1 / -1; height: 9px; }
-.track { display: block; height: 5px; border-radius: 5px; background: #3a3a3a; overflow: hidden; }
+.track { display: block; height: 5px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
 .track i { display: block; height: 100%; border-radius: inherit; background: #a8a8a8; }
 .water .track i { background: #3b9fe0; }
 .pump .track i { background: #f2c80f; }
 .effects { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.effects li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 5px 8px; border-radius: 4px; background: var(--surface-3); }
+.effects li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 5px 8px; border-radius: var(--radius); background: var(--surface-3); }
 .note { color: var(--fms-3); }
 .buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .buy strong { font-size: 17px; }
@@ -243,7 +243,7 @@ async function buy(offer: Offer) {
 .groups small { color: var(--text-muted); font: 400 13px var(--font-body); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .card { display: grid; gap: 8px; width: 100%; height: 100%; padding: 10px 12px; text-align: left; background: var(--surface-2); border: 2px solid var(--line); border-radius: 6px; }
-.card:hover { border-color: #6a6a6a; }
+.card:hover { border-color: #6b86a2; }
 .card[aria-pressed='true'] { border-color: #fff; }
 .card.expensive .picture { opacity: 0.45; }
 .card.expensive .price { color: var(--text-muted); }

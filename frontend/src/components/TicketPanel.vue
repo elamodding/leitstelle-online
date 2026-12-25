@@ -108,11 +108,11 @@ label { display: grid; gap: 5px; }
 textarea { font: inherit; resize: vertical; }
 form { display: grid; gap: 10px; }
 form > .btn { justify-self: start; }
-.card { display: grid; gap: 3px; width: 100%; padding: 9px 12px; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid transparent; border-radius: 4px; }
+.card { display: grid; gap: 3px; width: 100%; padding: 9px 12px; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid transparent; border-radius: var(--radius); }
 .card:hover { background: var(--surface-3); }
 .unread { border-left-color: var(--brand-red); }
 ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-li { padding: 8px 12px; background: var(--surface-2); border-radius: 4px; }
+li { padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius); }
 .team { background: #123a63; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

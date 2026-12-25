@@ -168,7 +168,7 @@ async function save() {
 
 <style scoped>
 .editor { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; height: 100%; padding: 14px; }
-.stage { display: grid; place-items: center; min-height: 0; overflow: hidden; background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 22px 22px; border-radius: 4px; }
+.stage { display: grid; place-items: center; min-height: 0; overflow: hidden; background: repeating-conic-gradient(var(--surface-3) 0 25%, #2a2a2a 0 50%) 0 0 / 22px 22px; border-radius: var(--radius); }
 canvas { max-width: 100%; max-height: 100%; touch-action: none; cursor: crosshair; }
 .tools { display: grid; gap: 12px; align-content: start; overflow: auto; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; }

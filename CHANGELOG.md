@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.27.0
+
+Neue Oberfläche, Fenster nach deinem Geschmack, neue Anhänger und Abrollbehälter.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neuer Aufbau: Das Menü steht jetzt links mit Symbolen, Einsätze, Karte und Wachen liegen nebeneinander. Die Farben sind freundlicher,
+  die Schrift ist größer
+- Du bestimmst, wo welches Fenster steht: Ziehe es an seiner Titelzeile an den linken, rechten oder unteren Rand der Karte. Zwischen den
+  Fenstern änderst du die Größe, mit dem Pfeil klappst du sie ein
+- Unter „Fenster“ im Menü findest du vier fertige Anordnungen und kannst Fenster ganz ausblenden. Deine Anordnung ist in deinem Konto
+  gespeichert und beim nächsten Besuch wieder da
+- Aufgeräumte Einsatzliste: Jeder Einsatz zeigt auf einen Blick, ob er wartet. Suche, Sortierung und weitere Filter öffnet der Filterknopf
+- Am Handy sind die Bereiche unten mit Symbolen und Zählern erreichbar
+- Neue Abrollbehälter für die Feuerwehr: AB-Dekon-Zivilpersonen und AB-WFS, ein Wasserfördersystem für lange Wege
+- Neue Anhänger: Anh Dekon-V, Anh E-Sauger und Anh LiMa. Den Lichtmast gibt es auch beim THW
+- Neuer AB-MANV für Einsätze mit vielen Verletzten. Er zählt auch als Gerätewagen Sanitätsdienst
+- Neuer PKW der Feuerwehr mit fünf Plätzen, er zählt als Mannschaftstransporter
+- Fünf neue Einsätze, für die du die neuen Geräte brauchst
+- Behoben: AB-Mess und AB-Teleskopstapler ließen sich nicht kaufen, weil kein Stellplatz für sie passte
+- Behoben: Nach einem Update stand bei den Einsätzen „3/NaN“. Die Seite lädt sich jetzt selbst neu, wenn es eine neue Version gibt
+
 ## 0.26.0
 
 20 Ränge mit Prämien, vom Neuling bis zur Leitstellenlegende.

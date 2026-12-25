@@ -11,5 +11,5 @@ defineProps<{ org: MissionOrg; size?: number }>()
 </template>
 
 <style scoped>
-.icon { display: inline-grid; place-items: center; padding: 3px; border-radius: 4px; background: var(--org); color: #fff; flex: none; }
+.icon { display: inline-grid; place-items: center; padding: 3px; border-radius: var(--radius); background: var(--org); color: #fff; flex: none; }
 </style>

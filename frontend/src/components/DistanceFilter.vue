@@ -18,5 +18,5 @@ const model = defineModel<number>({ required: true })
 <style scoped>
 fieldset { display: flex; flex-wrap: wrap; gap: 3px; margin: 12px 0 0; padding: 0; border: 0; }
 legend { padding: 0 0 4px; color: var(--text-muted); }
-.on, .on:hover:not(:disabled) { background: var(--mission-working); border-color: var(--mission-working); color: #fff; font-weight: 600; }
+.on, .on:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
 </style>

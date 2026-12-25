@@ -158,7 +158,7 @@ async function toggleFilter() {
 <style scoped>
 .tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
 @media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; } .tabs .btn { flex: none; } }
-.on, .on:hover:not(:disabled) { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+.on, .on:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .zero { opacity: 0.55; }
 .hint { padding: 4px 0; color: var(--text-muted); }
 .scroll { overflow-x: auto; }
@@ -167,7 +167,7 @@ tbody tr:hover { background: var(--surface-2); }
 .needed td:first-child { box-shadow: inset 3px 0 0 var(--mission-enroute); }
 .chosen, tbody .chosen:hover { background: #1f3d27; }
 .off { cursor: not-allowed; opacity: 0.6; }
-.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 3px; color: var(--mission-enroute); font-size: 11px; }
+.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 6px; color: var(--mission-enroute); font-size: 11px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; }
 /* Die Wache steckt meist schon im Funkrufnamen. */

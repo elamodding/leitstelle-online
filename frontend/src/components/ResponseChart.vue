@@ -78,6 +78,6 @@ text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-n
 .good { fill: var(--in-time); }
 .late { fill: var(--too-late); }
 .faded path { opacity: 0.45; }
-.tip { position: absolute; top: 0; translate: -50%; padding: 5px 9px; background: var(--brand-black); border: 1px solid #4a4a4a; border-radius: 4px; pointer-events: none; white-space: nowrap; }
+.tip { position: absolute; top: 0; translate: -50%; padding: 5px 9px; background: var(--brand-black); border: 1px solid var(--border); border-radius: var(--radius); pointer-events: none; white-space: nowrap; }
 .tip strong { color: #fff; }
 </style>

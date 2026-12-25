@@ -85,5 +85,5 @@ label { display: grid; gap: 5px; font-weight: 600; }
 .btn { padding: 10px; font-size: 15px; }
 img { justify-self: center; width: 230px; border-radius: 6px; image-rendering: pixelated; }
 .secret { text-align: center; font-family: monospace; font-size: 14px; user-select: all; }
-.error { background: #3a1214; border: 1px solid var(--brand-red); border-radius: 4px; padding: 8px 10px; color: #fff; }
+.error { background: #3a1214; border: 1px solid var(--brand-red); border-radius: var(--radius); padding: 8px 10px; color: #fff; }
 </style>

@@ -75,12 +75,13 @@ const CONTAINER_LOADS = {
   tank: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="#39424b" stroke="#fff" stroke-width=".9"/><rect x="8" y="9.7" width="8" height="11.9" rx="3.6" fill="var(--org)" stroke="#fff" stroke-width=".9"/><circle cx="12" cy="13" r="1.2" fill="#fff" fill-opacity=".85"/><circle cx="12" cy="18" r="1.2" fill="#fff" fill-opacity=".85"/>',
   boat: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="#39424b" stroke="#fff" stroke-width=".9"/><path d="M12 9.4c2.4 2.2 3.4 4.4 3.4 7v5.2H8.6v-5.2c0-2.6 1-4.8 3.4-7z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1"/><path d="M10.4 15h3.2v4h-3.2z" fill="#5b636b"/>',
   flat: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".5" fill="#8a6b46" stroke="#fff" stroke-width="1"/><path d="M9.4 9v13.3M12 9v13.3M14.6 9v13.3" stroke="#5f4a30" stroke-width=".7"/><rect x="8.2" y="10.4" width="3.4" height="4.2" fill="#c9ced3" stroke="#39424b" stroke-width=".5"/><rect x="12.4" y="15.6" width="3.4" height="4.6" fill="#c9ced3" stroke="#39424b" stroke-width=".5"/>',
+  hose: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".5" fill="#5b636b" stroke="#fff" stroke-width="1.1"/><rect x="8.4" y="9.8" width="7.2" height="3.4" rx=".6" fill="var(--org)"/><path d="M8.6 15h6.8M8.6 16.8h6.8M8.6 18.6h6.8M8.6 20.4h6.8" stroke="#e9dcc0" stroke-width="1.1"/>',
   power: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="var(--org)" stroke="#fff" stroke-width="1.1"/><path d="M8.6 10.6h6.8M8.6 12h6.8M8.6 13.4h6.8" stroke="#111" stroke-opacity=".65" stroke-width=".8"/><path d="m12.8 14.8-3 3.4h2.2l-.8 3 3-3.6h-2.2z" fill="#f5c400"/>',
 }
 
 /** @param key Schlüssel des Behälters, danach richtet sich das Aussehen */
 export function containerIcon(key: string): string {
-  const load = /tank|loesch|wasser|waldbrand/.test(key) ? 'tank' : /mzb/.test(key) ? 'boat' : /nea/.test(key) ? 'power'
+  const load = /tank|loesch|wasser|waldbrand/.test(key) ? 'tank' : /mzb/.test(key) ? 'boat' : /nea/.test(key) ? 'power' : /wfs/.test(key) ? 'hose'
     : /^ab-(l|schiene|telestapler|schlauch)$/.test(key) ? 'flat' : 'box'
   return `<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${CONTAINER_LOADS[load]}${CONTAINER_FRAME}</svg></div>`
 }
@@ -103,12 +104,13 @@ const TRAILER_FRAME = '<path d="M12 0v3M12 1.5 8.6 7M12 1.5 15.4 7" fill="none" 
 const TRAILER_LOADS = {
   box: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx="1" fill="var(--org)" stroke="#fff" stroke-width="1.2"/><path d="M12 8.4v10.8M9.4 11h5.2M9.4 16.4h5.2" stroke="#fff" stroke-opacity=".6"/>',
   boat: '<rect x="8" y="6.4" width="8" height="14.6" fill="#5b636b"/><path d="M12 4.6c3 2.6 4 5.6 4 9V21H8v-7.4c0-3.4 1-6.4 4-9z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 12h4v5.6h-4z" fill="#5b636b"/>',
+  light: '<rect x="8" y="8" width="8" height="12.6" rx=".8" fill="var(--org)" stroke="#fff" stroke-width="1.1"/><path d="M12 10v8" stroke="#c9ced3" stroke-width="1.6"/><path d="M8.8 9.6h2.4v2.4H8.8zM12.8 9.6h2.4v2.4h-2.4z" fill="#ffe680" stroke="#111" stroke-width=".4"/>',
   flatbed: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx=".6" fill="#5b636b" stroke="#fff" stroke-width="1.1"/><path d="M9 8h6v2.4H9z" fill="#d9a400"/><rect x="9.2" y="10.6" width="5.6" height="8.6" rx="1" fill="#f5c400" stroke="#111" stroke-width=".5"/><path d="M10.2 13.4h3.6v2.4h-3.6z" fill="#0d1a24"/>',
 }
 
 /** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
 export function trailerIcon(key: string, org: Org): string {
-  const load = /mzb|mzab|schlb|srb/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : 'box'
+  const load = /mzb|mzab|schlb|srb/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima/.test(key) ? 'light' : 'box'
   return `<div class="trailer org-${org}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
     + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
 }

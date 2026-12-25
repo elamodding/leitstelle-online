@@ -61,18 +61,18 @@ const VIEWS: Record<PageKey, Component> = {
 
 <style scoped>
 .admin { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: 100%; }
-aside { display: flex; flex-direction: column; min-height: 0; background: var(--brand-black); border-right: 2px solid var(--brand-red); }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--brand-black); border-right: 1px solid var(--line); }
 .wordmark { padding: 12px; font: italic 800 19px var(--font-head); color: #fff; }
 .wordmark b { color: var(--brand-red); font-weight: inherit; }
 nav { flex: 1; overflow: auto; }
 nav a { display: block; padding: 9px 12px; border-left: 3px solid transparent; color: var(--text); text-decoration: none; }
 nav a:hover { background: var(--surface-2); }
-nav a[aria-current] { border-color: var(--brand-red); background: var(--surface-3); color: #fff; font-weight: 600; }
+nav a[aria-current] { border-color: var(--accent); background: var(--surface-3); color: #fff; font-weight: 600; }
 .foot { display: grid; gap: 6px; padding: 12px; }
 main { min-width: 0; min-height: 0; overflow: auto; background: var(--surface-1); }
 @media (max-width: 800px) {
   .admin { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-  aside { flex-direction: row; align-items: center; border-right: 0; border-bottom: 2px solid var(--brand-red); }
+  aside { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
   .wordmark, .foot .muted { display: none; }
   nav { display: flex; }
   nav a { border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }

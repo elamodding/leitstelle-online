@@ -70,7 +70,7 @@ const groups = computed(() => {
 </template>
 
 <style scoped>
-.info { margin-top: 12px; padding: 8px 12px; border-radius: 4px; background: color-mix(in srgb, var(--org) 45%, #000); color: #fff; }
+.info { margin-top: 12px; padding: 8px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--org) 45%, #000); color: #fff; }
 header { display: flex; align-items: center; gap: 8px; }
 h3 { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
 h4 { margin: 6px 0 0; }

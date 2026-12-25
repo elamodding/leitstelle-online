@@ -198,7 +198,7 @@ dd { margin: 0; font-weight: 600; }
 .site.big p { margin: 6px 0 16px; }
 .tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; background: var(--surface-1); border-bottom: 1px solid var(--line); }
 .tabs button { flex: none; padding: 11px 14px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); cursor: pointer; }
-.tabs [aria-selected='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.tabs [aria-selected='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .overview { display: grid; gap: 22px; padding: 14px; }
 .overview h3 { padding: 0 0 6px; }
 .overview .text { padding: 0; }

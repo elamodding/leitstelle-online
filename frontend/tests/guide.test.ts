@@ -26,7 +26,7 @@ describe('Hinweise', () => {
     const missing = new Set(all.map((h) => h.target).filter((t) => !known.has(t) && !/^(tab|panel)-/.test(t)))
     expect([...missing]).toEqual([])
     const tabs = readFileSync('src/components/BuildingDialog.vue', 'utf8')
-    const panels = readFileSync('src/components/Dashboard.vue', 'utf8')
+    const panels = readFileSync('src/components/Dashboard.vue', 'utf8') + readFileSync('src/lib/layout.ts', 'utf8')
     for (const { target } of all) {
       if (target.startsWith('tab-')) expect(tabs).toContain(`key: '${target.slice(4)}'`)
       if (target.startsWith('panel-')) expect(panels).toContain(`key: '${target.slice(6)}'`)

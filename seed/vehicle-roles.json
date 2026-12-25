@@ -88,5 +88,10 @@
   {"key": "ERKUNDER", "label": "CBRN-Erkundungsfahrzeug", "labelPlural": "CBRN-Erkundungsfahrzeuge"},
   {"key": "ELWATF", "label": "Einsatzleitwagen ATF", "labelPlural": "Einsatzleitwagen ATF"},
   {"key": "GWATF", "label": "Gerätewagen ATF", "labelPlural": "Gerätewagen ATF"},
-  {"key": "TELE", "label": "Teleskopstapler", "labelPlural": "Teleskopstapler"}
+  {"key": "TELE", "label": "Teleskopstapler", "labelPlural": "Teleskopstapler"},
+  {"key": "DEKONZ", "label": "Dekon-Einheit Zivilpersonen", "labelPlural": "Dekon-Einheiten Zivilpersonen"},
+  {"key": "DEKONV", "label": "Dekon-Einheit Verletzte", "labelPlural": "Dekon-Einheiten Verletzte"},
+  {"key": "WFS", "label": "Wasserfördersystem", "labelPlural": "Wasserfördersysteme"},
+  {"key": "ESAUGER", "label": "Einheit mit Wassersaugern", "labelPlural": "Einheiten mit Wassersaugern"},
+  {"key": "MANV", "label": "Abrollbehälter MANV", "labelPlural": "Abrollbehälter MANV"}
 ]

@@ -119,8 +119,8 @@ async function build() {
 label { display: grid; gap: 5px; font-weight: 600; }
 fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
 legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
-.option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
-.option:has(:checked) { border-color: var(--brand-red); }
+.option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.option:has(:checked) { border-color: var(--accent); }
 .option input { margin-top: 3px; }
 small { display: block; font-weight: 400; }
 .input { font-weight: 400; }

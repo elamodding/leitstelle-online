@@ -22,7 +22,7 @@ const title = computed(() => (next.value ? `Noch ${formatNumber(next.value.point
 </template>
 
 <style scoped>
-.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 8px; background: none; border: 0; border-radius: 4px; color: #fff; white-space: nowrap; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 8px; background: none; border: 0; border-radius: var(--radius); color: #fff; white-space: nowrap; }
 .chip:disabled { opacity: 1; cursor: default; }
 .chip:hover:not(:disabled) { background: var(--surface-3); }
 .track { position: absolute; inset: auto 8px 3px; height: 3px; border-radius: 2px; background: #ffffff2b; overflow: hidden; }

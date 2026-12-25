@@ -25,6 +25,6 @@ function toggle(value: string) {
 </template>
 
 <style scoped>
-fieldset { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
 legend { color: var(--text-muted); }
 </style>

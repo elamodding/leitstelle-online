@@ -178,6 +178,20 @@ class SeedDataTest {
         });
     }
 
+    /** Abrollbehälter brauchen einen eigenen Platz, ohne ihn ließen sie sich nicht kaufen. */
+    @Test
+    void everyContainerHasABay() throws IOException {
+        Map<String, Set<String>> bays = new HashMap<>();
+        read("seed/building-types.json").forEach(b -> b.path("extensions").forEach(e -> e.path("bays").forEach(
+                bay -> bay.path("types").forEach(k -> bays.computeIfAbsent(b.get("key").asText(), x -> new HashSet<>()).add(k.asText())))));
+        read("seed/equipment-types.json").forEach(q -> {
+            if (q.get("kind").asText().equals("CONTAINER")) {
+                q.get("allowedBuildings").forEach(b -> assertThat(bays.getOrDefault(b.asText(), Set.of()))
+                        .as(b.asText()).contains(q.get("key").asText()));
+            }
+        });
+    }
+
     @Test
     void everyEquipmentHasACarrierAtItsStation() throws IOException {
         Map<String, JsonNode> all = new HashMap<>();

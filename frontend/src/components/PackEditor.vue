@@ -161,11 +161,11 @@ async function save() {
 .head .long { flex: 1 1 220px; }
 .tabs { display: flex; padding: 0 14px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .tabs button { flex: none; padding: 9px 12px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); }
-.tabs button[aria-current='true'] { border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.tabs button[aria-current='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .vehicles { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
 aside { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px; border-right: 1px solid var(--line); }
 .list { flex: 1; min-height: 0; overflow: auto; }
-.list button { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: 3px; text-align: left; }
+.list button { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: 6px; text-align: left; }
 .list button:hover { background: var(--surface-3); }
 .list button[aria-current='true'] { background: var(--surface-3); color: #fff; font-weight: 600; }
 h4 { margin: 10px 0 4px; color: var(--text-muted); }

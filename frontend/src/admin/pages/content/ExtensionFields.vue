@@ -62,5 +62,5 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
 </template>
 
 <style scoped>
-fieldset { margin: 0; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
 </style>

@@ -73,6 +73,6 @@ li { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bot
 strong { color: #fff; }
 .open { background: color-mix(in srgb, var(--fms-5) 25%, var(--surface-1)); }
 .other { box-shadow: inset 3px 0 var(--fms-7); }
-.help { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #4a4a4a; border-radius: 50%; color: var(--text-muted); cursor: help; }
+.help { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 50%; color: var(--text-muted); cursor: help; }
 .request { text-align: left; text-decoration: underline; color: #fff; }
 </style>

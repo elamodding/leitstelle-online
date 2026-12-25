@@ -44,7 +44,7 @@ describe('tutorial', () => {
     expect(save).not.toHaveBeenCalled()
     game.toasts.length = 0
     finish(3, 7, true)
-    expect(save).toHaveBeenCalledExactlyOnceWith({ tutorial: false, callsignScheme: 'x' })
+    await vi.waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ tutorial: false, callsignScheme: 'x' }))
     expect(game.toasts.map((t) => t.text)).toEqual(['Müll: +100 Credits'])
     expect(game.dialog).toEqual({ kind: 'tour', finished: true })
     await vi.waitFor(() => expect(game.me?.settings.tutorial).toBe(false))

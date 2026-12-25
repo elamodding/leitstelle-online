@@ -47,7 +47,7 @@ function choose(item: Named) {
 
 <style scoped>
 .search { position: relative; display: grid; gap: 4px; }
-ul { position: absolute; z-index: 1100; top: 100%; left: 0; right: 0; max-height: 240px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
+ul { position: absolute; z-index: 1100; top: 100%; left: 0; right: 0; max-height: 240px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
 li button { width: 100%; padding: 6px 8px; background: none; border: 0; text-align: left; }
-li button:hover, li button:focus { background: #444; }
+li button:hover, li button:focus { background: var(--hover); }
 </style>

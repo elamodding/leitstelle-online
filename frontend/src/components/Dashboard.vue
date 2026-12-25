@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, provide, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
+import { useLayout } from '@/layout'
 import { viewedPlayer } from '@/lib/api'
 import { isRinging } from '@/lib/call'
+import { WINDOWS, type Splitter } from '@/lib/layout'
 import { useRinging } from '@/ringing'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
@@ -20,9 +22,11 @@ import HelpDialog from './HelpDialog.vue'
 import IntroDialog from './IntroDialog.vue'
 import InboxDialog from './InboxDialog.vue'
 import MajorDialog from './MajorDialog.vue'
+import LayoutDialog from './LayoutDialog.vue'
 import MapPanel from './MapPanel.vue'
 import MissionDialog from './MissionDialog.vue'
 import MissionList from './MissionList.vue'
+import NavRail from './NavRail.vue'
 import NoticeBar from './NoticeBar.vue'
 import RadioPanel from './RadioPanel.vue'
 import ReportDialog from './ReportDialog.vue'
@@ -39,18 +43,15 @@ import TourDialog from './TourDialog.vue'
 import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
 import VehicleShop from './VehicleShop.vue'
+import UiIcon from './UiIcon.vue'
+import WindowFrame from './WindowFrame.vue'
 
-/** Neue Panels brauchen hier nur einen Eintrag und einen Platz im Raster. */
-const PANELS = [
-  { key: 'map', label: 'Karte' },
-  { key: 'missions', label: 'Einsätze' },
-  { key: 'stations', label: 'Wachen' },
-  { key: 'chat', label: 'Chat' },
-  { key: 'radio', label: 'Funk' },
-] as const
+/** Neue Fenster brauchen einen Eintrag in `lib/layout.ts` und ihren Inhalt unten im Raster. */
+const PANELS = [{ key: 'map' as const, label: 'Karte' }, ...WINDOWS]
 
 const game = useGame()
 const guide = useGuide()
+const layout = useLayout()
 useRinging()
 provide('dialogOverlay', DialogOverlay)
 /** Neue Konten beantworten zuerst die Fragen zur Spielweise. */
@@ -81,6 +82,74 @@ watch(() => game.placing, (placing) => {
 watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
   if (placing || focus !== oldFocus) tab.value = 'map'
 })
+
+const menu = ref(false)
+const reload = () => location.reload()
+const stage = useTemplateRef<HTMLElement>('stage')
+const observer = new ResizeObserver(([entry]) => {
+  if (entry) layout.stage = { width: entry.contentRect.width, height: entry.contentRect.height }
+})
+watch(stage, (element) => {
+  observer.disconnect()
+  if (element) observer.observe(element)
+}, { flush: 'post' })
+onBeforeUnmount(() => observer.disconnect())
+
+const mapStyle = computed(() => {
+  const { x, y, width, height } = layout.arrangement.map
+  return layout.wide ? { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` } : undefined
+})
+const boxStyle = (r: { x: number; y: number; width: number; height: number }) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` })
+
+/** Während ein Griff gezogen wird, folgen die Fenster ohne Verzögerung. */
+const sizing = ref(false)
+function startSizing(splitter: Splitter, event: PointerEvent) {
+  const handle = event.currentTarget as HTMLElement
+  handle.setPointerCapture(event.pointerId)
+  const from = layout.layout
+  const at = splitter.vertical ? event.clientX : event.clientY
+  sizing.value = true
+  const onMove = (e: PointerEvent) => layout.resizeFrom(from, splitter, (splitter.vertical ? e.clientX : e.clientY) - at)
+  const end = () => {
+    sizing.value = false
+    handle.removeEventListener('pointermove', onMove)
+    handle.removeEventListener('lostpointercapture', end)
+  }
+  handle.addEventListener('pointermove', onMove)
+  handle.addEventListener('lostpointercapture', end)
+}
+const KEY_STEP = 20
+function sizeByKey(splitter: Splitter, event: KeyboardEvent) {
+  const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key]
+  const fits = splitter.vertical === (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  if (!delta || !fits) return
+  event.preventDefault()
+  layout.resizeFrom(layout.layout, splitter, delta * KEY_STEP)
+}
+
+const splitterLabel = (s: Splitter) => {
+  if (!s.pair) return { left: 'Breite der linken Spalte', right: 'Breite der rechten Spalte', bottom: 'Höhe der unteren Reihe' }[s.zone]
+  const [a, b] = s.pair.map((i) => WINDOWS.find((w) => w.key === layout.layout[s.zone][i]?.key)?.label)
+  return `Grenze zwischen ${a} und ${b}`
+}
+/** Lage des Griffs in Prozent der ganzen Fläche. */
+const splitterValue = (s: Splitter) => Math.round(100 * (s.vertical ? s.rect.x / layout.stage.width : s.rect.y / layout.stage.height))
+
+/** Neue Nachrichten, während der Chat eingeklappt ist. */
+const chatSeen = ref(0)
+const lastChat = computed(() => game.chat.at(-1)?.id ?? 0)
+const chatHidden = computed(() => layout.wide ? layout.isCollapsed('chat') : tab.value !== 'chat')
+watch([chatHidden, lastChat], ([hidden, last], [wasHidden]) => {
+  if (!hidden || !wasHidden) chatSeen.value = last
+}, { immediate: true })
+const chatNew = computed(() => game.chat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
+/** Offene Sprechwünsche, damit sie auch bei eingeklapptem Funk auffallen. */
+const calling = computed(() => game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)).length)
+const badges = computed<Partial<Record<string, number>>>(() => ({
+  chat: chatHidden.value ? chatNew.value : 0,
+  radio: calling.value,
+  missions: [...game.missions.values()].filter((m) => game.isMine({ userId: m.ownerId }) && !m.vehicleIds.length).length,
+}))
 </script>
 
 <template>
@@ -91,20 +160,39 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
       <button class="btn btn-small" @click="game.notice = ''">Schließen</button>
     </p>
     <NoticeBar />
-    <TopBar />
+    <p v-if="game.outdated" class="banner update" role="status">
+      Das Spiel wurde aktualisiert.
+      <button class="btn btn-small" @click="reload">Neu laden</button>
+    </p>
+    <TopBar v-model:open="menu" />
     <TutorialBar v-if="guide.running || guide.lesson || guide.next" />
-    <nav class="tabs" aria-label="Bereiche" :style="{ '--at': PANELS.findIndex((panel) => panel.key === tab), '--count': PANELS.length }">
+    <div class="middle">
+      <NavRail v-model:open="menu" />
+      <main ref="stage" class="stage" :class="{ sizing }" :data-tab="tab">
+        <div class="map-place" :style="mapStyle"><MapPanel data-guide="map" @place="buildAt = $event" /></div>
+        <WindowFrame name="missions" class="area-missions" :badge="badges.missions"><MissionList data-guide="missions" /></WindowFrame>
+        <WindowFrame name="stations" class="area-stations"><StationPanel data-guide="stations" /></WindowFrame>
+        <WindowFrame name="radio" class="area-radio" :badge="badges.radio"><RadioPanel data-guide="radio" /></WindowFrame>
+        <WindowFrame name="chat" class="area-chat" :badge="badges.chat"><ChatPanel /></WindowFrame>
+        <template v-if="layout.wide && !layout.guided">
+          <div
+            v-for="s in layout.arrangement.splitters" :key="s.id" class="splitter" :class="{ vertical: s.vertical }" :style="boxStyle(s.rect)"
+            role="separator" tabindex="0" :aria-orientation="s.vertical ? 'vertical' : 'horizontal'" :aria-label="splitterLabel(s)" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="splitterValue(s)" title="Ziehen oder mit den Pfeiltasten verschieben"
+            @pointerdown.prevent="startSizing(s, $event)" @keydown="sizeByKey(s, $event)"
+          />
+          <template v-if="layout.drag">
+            <div v-if="layout.preview" class="preview" :style="boxStyle(layout.preview)" />
+            <div class="ghost" :style="{ left: `${layout.drag.x}px`, top: `${layout.drag.y}px` }">{{ layout.drag.target ? 'Hier ablegen' : 'An einen Rand der Karte ziehen' }}</div>
+          </template>
+        </template>
+      </main>
+    </div>
+    <nav class="tabs" aria-label="Bereiche">
       <button v-for="panel in PANELS" :key="panel.key" :data-guide="tab === panel.key ? undefined : `panel-${panel.key}`" :aria-current="tab === panel.key" @click="tab = panel.key">
-        {{ panel.label }}
+        <UiIcon :name="panel.key" :size="21" /><span>{{ panel.label }}</span>
+        <b v-if="badges[panel.key] && tab !== panel.key" :aria-label="`${badges[panel.key]} offen`">{{ badges[panel.key] }}</b>
       </button>
     </nav>
-    <main class="grid" :data-tab="tab">
-      <MapPanel class="area-map" data-guide="map" @place="buildAt = $event" />
-      <MissionList class="area-missions" data-guide="missions" />
-      <StationPanel class="area-stations" data-guide="stations" />
-      <ChatPanel class="area-chat" />
-      <RadioPanel class="area-radio" data-guide="radio" />
-    </main>
 
     <DialogOverlay />
     <RankUpCard />
@@ -125,6 +213,7 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
     <IntroDialog v-else-if="game.dialog?.kind === 'intro'" @close="game.dialog = null" />
     <TourDialog v-else-if="game.dialog?.kind === 'tour'" :finished="game.dialog.finished" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
+    <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
     <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" @close="game.dialog = null" />
@@ -138,30 +227,32 @@ watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) =
 
 <style scoped>
 .dashboard { display: flex; flex-direction: column; height: 100%; }
-.grid {
-  flex: 1; min-height: 0; display: grid; gap: 4px; padding: 4px; background: var(--brand-black);
-  grid-template: 'map map missions' 3fr 'stations chat radio' 2fr / 1fr 1fr 1.05fr;
-}
-.grid > * { min-width: 0; min-height: 0; }
-.area-map { grid-area: map; }
-.area-missions { grid-area: missions; }
-.area-stations { grid-area: stations; }
-.area-chat { grid-area: chat; }
-.area-radio { grid-area: radio; }
+.middle { position: relative; display: flex; flex: 1; min-height: 0; }
+.stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .banner { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 6px 12px; background: var(--brand-red); color: #fff; font-weight: 600; }
+.update { background: var(--accent-strong); }
 .tabs { display: none; }
 
+@media (min-width: 1200px) {
+  .stage { margin: 10px 10px 10px 0; }
+  .map-place { position: absolute; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-large); }
+  .sizing > * { transition: none !important; }
+  .splitter { position: absolute; z-index: 1100; cursor: row-resize; touch-action: none; }
+  .splitter.vertical { cursor: col-resize; }
+  .splitter::after { content: ''; position: absolute; inset: 0; margin: auto; width: 44px; height: 4px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity var(--quick); }
+  .splitter.vertical::after { width: 4px; height: 44px; }
+  .splitter:hover::after, .splitter:focus-visible::after, .sizing .splitter:active::after { opacity: 1; }
+  .splitter:focus-visible { outline: none; }
+  .preview { position: absolute; z-index: 1250; border: 2px dashed var(--accent); border-radius: var(--radius-large); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: all var(--quick); }
+  .ghost { position: absolute; z-index: 1260; translate: 14px 14px; padding: 6px 12px; border-radius: 16px; background: var(--accent-strong); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
+}
 @media (max-width: 1199px) {
-  .tabs { position: relative; display: flex; background: var(--surface-2); border-bottom: 1px solid var(--line); }
-  .tabs::after { content: ''; position: absolute; left: 0; bottom: 0; width: calc(100% / var(--count)); height: 3px; background: var(--brand-red); transform: translateX(calc(100% * var(--at))); transition: transform var(--calm) var(--ease); }
-  .tabs button { flex: 1; padding: 11px 4px; background: none; border: 0; color: var(--text-muted); transition: color var(--quick); }
-  .tabs button[aria-current='true'] { color: #fff; font-weight: 600; }
-  .grid { display: block; padding: 0; }
-  .grid > * { display: none; }
-  .grid[data-tab='map'] > .area-map { display: block; }
-  .grid[data-tab='missions'] > .area-missions,
-  .grid[data-tab='stations'] > .area-stations,
-  .grid[data-tab='chat'] > .area-chat,
-  .grid[data-tab='radio'] > .area-radio { display: flex; }
+  .stage > * { display: none; height: 100%; }
+  .stage[data-tab='map'] > .map-place, .stage[data-tab='missions'] > .area-missions, .stage[data-tab='stations'] > .area-stations,
+  .stage[data-tab='chat'] > .area-chat, .stage[data-tab='radio'] > .area-radio { display: block; }
+  .tabs { display: flex; flex: none; padding: 4px 6px max(4px, env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--line); }
+  .tabs button { position: relative; display: grid; flex: 1; justify-items: center; gap: 2px; padding: 6px 2px; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); font-size: 12px; transition: color var(--quick), background-color var(--quick); }
+  .tabs button[aria-current='true'] { background: var(--surface-3); color: #fff; font-weight: 600; }
+  .tabs b { position: absolute; top: 3px; left: calc(50% + 7px); min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
 }
 </style>

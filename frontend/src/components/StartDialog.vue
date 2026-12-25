@@ -47,7 +47,7 @@ ul { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; paddin
 button { display: flex; flex-direction: column; gap: 9px; width: 100%; height: 100%; padding: 14px; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-top: 4px solid var(--org); border-radius: 6px; transition: background-color var(--quick), border-color var(--quick); }
 button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--org); }
 .head { display: flex; align-items: center; gap: 10px; }
-.head strong { color: #fff; font: italic 800 18px/1.2 var(--font-head); }
+.head strong { color: #fff; font: 700 18px/1.2 var(--font-head); }
 .points { display: grid; gap: 4px; color: var(--text-muted); }
 .points > span { padding-left: 14px; position: relative; }
 .points > span::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: var(--org); }

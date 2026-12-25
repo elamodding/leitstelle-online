@@ -19,7 +19,7 @@ const game = useGame()
 
 <style scoped>
 .page { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; }
-img { width: min(460px, 90vw); }
+img { mix-blend-mode: lighten; width: min(460px, 90vw); }
 .beat { width: min(300px, 70vw); }
 h1 { font-size: 20px; }
 </style>

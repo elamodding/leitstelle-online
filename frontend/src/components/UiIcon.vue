@@ -13,12 +13,32 @@ const PATHS = {
   down: 'M6 9l6 6 6-6',
   refresh: 'M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4',
   share: 'M12 15V4M8 7.5 12 3.5l4 4M5 12v8h14v-8',
+  grip: 'M9 5.5v.01M15 5.5v.01M9 12v.01M15 12v.01M9 18.5v.01M15 18.5v.01',
+  filter: 'M4 6h16M7 12h10M10 18h4',
+  play: 'M7 4.5l12 7.5-12 7.5z',
+  pause: 'M8 5v14M16 5v14',
+  map: 'M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20',
+  missions: 'M12 3.5 21.5 20h-19zM12 10v4.5M12 17v.01',
+  stations: 'M4 20V9.5L12 4l8 5.5V20zM9 20v-6h6v6',
+  radio: 'M8 9.5h8V20H8zM10 9.5V3.5M11 13h2M11 16.5h2M17.5 5a4 4 0 0 1 2 3.5',
+  chat: 'M4 5h16v11h-9l-4.5 4v-4H4zM8 9h8M8 12.5h5',
+  gift: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 7.5 5.8 8 4.4c.7-1.7 3.4-.6 4 2.6.6-3.2 3.3-4.3 4-2.6.5 1.4-1 2.6-4 2.6z',
+  bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4',
+  chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
+  palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8h2.2c1.8 0 2.7-1.4 2.7-3.5 0-4.7-3.8-8.5-8.5-8.5zM8 9v.01M12.5 7.5v.01M7.5 13.5v.01',
+  people: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 2.9-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.7 3.5 5.5',
+  mail: 'M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17v.01',
+  shield: 'M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z',
+  windows: 'M3.5 4.5h7v15h-7zM13.5 4.5h7v6h-7zM13.5 13.5h7v6h-7z',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21c0-4.5 3.4-7 7.5-7s7.5 2.5 7.5 7',
+  exit: 'M10 4H4.5v16H10M9 12h11.5M16.5 8l4 4-4 4',
 }
-defineProps<{ name: keyof typeof PATHS }>()
+defineProps<{ name: keyof typeof PATHS; size?: number }>()
 </script>
 
 <template>
-  <svg class="ui-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="PATHS[name]" /></svg>
+  <svg class="ui-icon" viewBox="0 0 24 24" :width="size ?? 15" :height="size ?? 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="PATHS[name]" /></svg>
 </template>
 
 <style>

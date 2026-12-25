@@ -71,12 +71,12 @@ function switchTo(next: 'login' | 'register') {
 
 <style scoped>
 .page { height: 100%; overflow: auto; display: grid; align-content: center; justify-items: center; gap: 26px; padding: 24px; }
-img { width: min(560px, 92vw); }
+img { mix-blend-mode: lighten; width: min(560px, 92vw); }
 .card { width: min(380px, 100%); display: grid; gap: 14px; }
 h1 { font-size: 22px; }
 label { display: grid; gap: 5px; font-weight: 600; }
 .input { font-weight: 400; font-size: 15px; padding: 9px 10px; }
 .btn { padding: 10px; font-size: 15px; }
-.error { background: #3a1214; border: 1px solid var(--brand-red); border-radius: 4px; padding: 8px 10px; color: #fff; }
+.error { background: #3a1214; border: 1px solid var(--brand-red); border-radius: var(--radius); padding: 8px 10px; color: #fff; }
 .switch { text-decoration: underline; color: #fff; }
 </style>

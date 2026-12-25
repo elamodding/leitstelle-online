@@ -704,6 +704,17 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 - `lib/sorting.ts` (`useSorting`) liefert die Sortierung per Spaltenkopf (Komponente `SortHeader`) für die
   Fahrzeugtabellen.
 
+### Fenster rund um die Karte
+
+- `lib/layout.ts` rechnet eine Anordnung in Rechtecke um: Spalten links und rechts, eine Reihe unter der Karte, die Karte bekommt den Rest.
+  Auch Ziehen, Größe ändern und Ablegen sind dort reine Funktionen, geprüft in `tests/layout.test.ts`
+- `layout.ts` hält die Anordnung und speichert sie verzögert über `PUT /me/settings`. Der Server prüft nur die Form (`WindowLayout`), welche
+  Fenster es gibt, weiß allein die Oberfläche. Fehlende Fenster ergänzt `normalize` an ihrem üblichen Platz
+- Alle Fenster sind Geschwister mit fester Reihenfolge im Dokument und ändern nur ihre Lage. Deshalb bleiben Filter und angefangene Texte erhalten
+- Ein neues Fenster braucht einen Schlüssel in `WindowKey`, einen Eintrag in `WINDOWS` und in der ersten Vorlage sowie ein `WindowFrame` im `Dashboard`
+- Unter 1200 Pixeln gibt es Reiter statt Fenster. Während Einführung und Lektionen sind Einsätze, Wachen und Funk immer offen
+- Meldet der Server nach einem neuen Verbindungsaufbau eine andere Version, lädt sich die Seite neu (`checkVersion` in `game.ts`)
+
 ## Neue Anforderungsart ergänzen
 
 1. Eine Spring-Komponente schreiben, die `missions/RequirementRule` implementiert: `type()` liefert den
@@ -843,4 +854,5 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Der Abgleich der Tickets merkt sich die letzte gespiegelte Nachricht | So geht nach einem Neustart oder Ausfall von Discord nichts verloren und nichts erscheint doppelt. Was inzwischen auf Discord geschrieben wurde, liest der Bot nach dem Verbinden nach. Notizen sind schon in der Abfrage ausgeschlossen. |
 | Tabelle `discord_leftovers` mit Auslösern in der Datenbank | Verschwindet ein Ticket oder eine Verknüpfung, auch mit dem ganzen Konto, merkt sie sich Kanal und Mitglied. Der Bot räumt beides auf, sobald er verbunden ist. |
 | Anbieter der KI zur Wahl, Gemini zuerst | So gewünscht. Googles Bedingungen verlangen für Nutzer in der EU ein Projekt mit Zahlungsart, das steht im Adminbereich dabei. Mistral, Groq und eine eigene KI bleiben als Alternativen. |
+| Andere Aufteilung und Farben als in Abschnitt 0.1 und 3: Menü links, Einsätze links, Wachen und Funk rechts, Blaugrau statt Schwarz, Blau für Auswahl, Rot nur für Alarm | So gewünscht: eigenständiger, freundlicher, weniger Kontrast. Spieler ordnen die Fenster selbst an. |
 | Nach der Frist gibt es beim Abriss keine Erstattung | Sonst ließe sich Geld in Gebäuden parken; so war es gewünscht. |
