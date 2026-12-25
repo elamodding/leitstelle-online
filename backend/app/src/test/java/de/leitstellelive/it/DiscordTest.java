@@ -1234,7 +1234,18 @@ class DiscordTest extends AdminFixtures {
 
     private void minute() {
         ReflectionTestUtils.invokeMethod(bot, "tick");
+        idle();
         round();
+    }
+
+    /** Wartet, bis der Bot alles abgearbeitet hat, was gerade ansteht. */
+    private void idle() {
+        try {
+            ((java.util.concurrent.ExecutorService) ReflectionTestUtils.getField(bot, "worker")).submit(() -> {
+            }).get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private String button(String channel, String prefix) {
@@ -1303,6 +1314,48 @@ class DiscordTest extends AdminFixtures {
         discord.voice(MOD, null);
         eventually().until(() -> !discord.channels.containsKey(room));
         assertThat(db.sql("SELECT count(*) FROM discord_rooms").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void theThirdNameInTenMinutesIsRefusedWithoutAskingDiscord() throws Exception {
+        connect();
+        setup();
+        discord.voice(LENA, id("Kanal öffnen"));
+        eventually().until(() -> discord.channel("Funkkreis Lena") != null);
+        String room = id("Funkkreis Lena");
+        eventually().untilAsserted(() -> assertThat(posts("Funkkreis Lena").toString()).contains("<@" + LENA + ">"));
+        discord.calls.clear();
+        for (String name : List.of("Erster", "Zweiter")) {
+            fill(room, "room:naming", "name", name);
+            expectReply("heißt jetzt „" + name);
+        }
+        fill(room, "room:naming", "name", "Dritter");
+        eventually().untilAsserted(() -> assertThat(replies()).extracting(Call::body).anyMatch(b -> b.contains("nur zwei neue Namen")));
+        assertThat(discord.calls).noneMatch(c -> c.body().contains("Dritter"));
+        fill(room, "room:sizing", "size", "4");
+        expectReply("Der Kanal hat jetzt 4 Plätze");
+    }
+
+    private void fill(String room, String form, String field, String value) throws Exception {
+        discord.interact(5, LENA, List.of(), room, "{\"custom_id\": \"" + form + "\", \"components\": [{\"type\": 18, \"id\": 1, \"component\": "
+                + "{\"type\": 4, \"id\": 2, \"custom_id\": \"" + field + "\", \"value\": \"" + value + "\"}}]}");
+    }
+
+    @Test
+    void rolesAreNotWrittenAgainWithoutNeed() {
+        discord.memberRoles.put(LENA, List.of());
+        connect();
+        setup();
+        ObjectNode options = state().get("options").deepCopy();
+        ((ObjectNode) options.at("/life/levels")).putArray("roles").add("10 Stammbesetzung");
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        minute();
+        assertThat(discord.role("Stammbesetzung")).isNotNull();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).containsAll(everyone()));
+        minute();
+        discord.calls.clear();
+        minute();
+        assertThat(discord.calls).noneMatch(c -> c.method().equals("PATCH") && (c.path().contains("/roles/") || c.path().contains("/members/")));
     }
 
     @Test
@@ -1422,6 +1475,8 @@ class DiscordTest extends AdminFixtures {
         command(MOD, List.of(), "umfrage", "{\"name\": \"frage\", \"type\": 3, \"value\": \"Wann üben wir?\"}",
                 "{\"name\": \"antworten\", \"type\": 3, \"value\": \"Freitag | Samstag\"}");
         eventually().until(() -> replies().stream().anyMatch(c -> c.body().contains("\"poll\"") && c.body().contains("Samstag")));
+        // Ein früherer Test kann die Zahlen gerade erst erneuert haben.
+        ReflectionTestUtils.setField(ReflectionTestUtils.getField(bot, "pulse"), "next", java.time.Instant.MIN);
         minute();
         eventually().until(() -> discord.channel("Mitglieder: 2") != null);
         assertThat(discord.channel("Mitglieder: 2").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);

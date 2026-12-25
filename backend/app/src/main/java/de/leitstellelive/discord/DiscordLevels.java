@@ -172,8 +172,11 @@ class DiscordLevels {
         return text.toString();
     }
 
-    void newWeek() {
-        db.sql("UPDATE discord_members SET week_xp = 0 WHERE week_xp > 0").update();
+    /** Beides in einem Schritt, damit keine Woche doppelt oder gar nicht zählt. */
+    void newWeek(String week) {
+        db.sql("""
+                WITH post AS (INSERT INTO discord_posts (kind, ref) VALUES ('week', :week) ON CONFLICT DO NOTHING RETURNING ref)
+                UPDATE discord_members SET week_xp = 0 WHERE week_xp > 0 AND EXISTS (SELECT 1 FROM post)""").param("week", week).update();
     }
 
     private static Row row(java.sql.ResultSet rs, int i) throws java.sql.SQLException {

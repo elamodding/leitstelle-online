@@ -208,6 +208,10 @@ public class DiscordBot extends ListenerAdapter {
     private final AtomicInteger tiktokRound = new AtomicInteger();
     private final ExecutorService events = Executors.newFixedThreadPool(8, r -> daemon(r, "discord-ereignis"));
     private final AtomicBoolean running = new AtomicBoolean();
+    /** Diese Aufträge warten höchstens einmal, sonst verstopfen ihre eigenen Folgen den Arbeitsfaden. */
+    private final AtomicBoolean basing = new AtomicBoolean();
+    private final AtomicBoolean ranking = new AtomicBoolean();
+    private final AtomicBoolean ticking = new AtomicBoolean();
     private final List<String> progress = new CopyOnWriteArrayList<>();
 
     private volatile JDA jda;
@@ -549,11 +553,21 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    private void once(AtomicBoolean waiting, Runnable work) {
+        if (waiting.compareAndSet(false, true)) {
+            worker.execute(() -> {
+                // Vorher, damit nichts verloren geht, was währenddessen dazukommt.
+                waiting.set(false);
+                work.run();
+            });
+        }
+    }
+
     private void roles() {
         try {
             if (!guild().map(ranks::sync).orElse(true)) {
                 // In Portionen, damit Tickets und Nachrichten nicht warten müssen.
-                worker.execute(this::roles);
+                once(ranking, this::roles);
                 return;
             }
         } catch (RuntimeException e) {
@@ -578,8 +592,8 @@ public class DiscordBot extends ListenerAdapter {
     /** Was jeder von selbst hat, zuletzt, denn die Überschrift des Teams hängt am Teamrang. */
     private void base() {
         try {
-            if (guild().map(g -> base.sync(g, () -> worker.execute(this::base))).orElse(false)) {
-                worker.execute(this::base);
+            if (guild().map(g -> base.sync(g, () -> once(basing, this::base))).orElse(false)) {
+                once(basing, this::base);
             }
         } catch (RuntimeException e) {
             LOG.warn("Rollen für alle auf Discord nicht abgeglichen: {}", e.getMessage());
@@ -590,7 +604,7 @@ public class DiscordBot extends ListenerAdapter {
     @TransactionalEventListener(fallbackExecution = true)
     void onWorld(WorldChanged event) {
         if (status == Status.ONLINE) {
-            worker.execute(this::roles);
+            once(ranking, this::roles);
         }
     }
 
@@ -625,7 +639,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private void welcome(Guild guild) {
         base.restart();
-        worker.execute(this::roles);
+        once(ranking, this::roles);
         tickets.reconcile(guild);
         reconcile();
         guild.updateCommands().addCommands(
@@ -737,8 +751,9 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void touch(Member member) {
-        base.touch(member.getIdLong());
-        worker.execute(this::base);
+        if (base.touch(member)) {
+            once(basing, this::base);
+        }
     }
 
     @Override
@@ -1073,7 +1088,7 @@ public class DiscordBot extends ListenerAdapter {
         if (retry && status == Status.ERROR) {
             restart();
         } else if (status == Status.ONLINE) {
-            worker.execute(() -> {
+            once(ticking, () -> {
                 post();
                 mirror();
                 roles();
@@ -1093,7 +1108,7 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(levels::voices, games::tick, giveaways::tick, pulse::counters, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {
@@ -1110,16 +1125,17 @@ public class DiscordBot extends ListenerAdapter {
         if (known.contains(week) || !known.isEmpty() && now.getDayOfWeek() == DayOfWeek.MONDAY && now.getHour() < 10) {
             return;
         }
-        remember("week", week, () -> {
-            String top = levels.top(true, 5);
-            // Beim ersten Mal läuft die Woche schon, dann gibt es noch nichts zu ehren.
-            if (!known.isEmpty() && settings.options().life().weekly()) {
-                target(guild, DiscordSetup.HALL).ifPresent(channel -> send(channel, "🏆 Die Besten der Woche",
-                        (top.isEmpty() ? "" : "**Hier auf Discord**\n" + top + "\n") + "**Im Spiel**\n" + links.ranking(), null));
-            }
-        });
-        if (!known.isEmpty()) {
-            levels.newWeek();
+        // Beim ersten Mal läuft die Woche schon, dann gibt es noch nichts zu ehren.
+        if (known.isEmpty()) {
+            posted("week", week);
+            return;
+        }
+        String top = levels.top(true, 5);
+        // Vor dem Senden: Lieber fehlt einmal die Ehrung, als dass die nächste zwei Wochen zählt.
+        levels.newWeek(week);
+        if (settings.options().life().weekly()) {
+            target(guild, DiscordSetup.HALL).filter(StandardGuildMessageChannel::canTalk).ifPresent(channel -> send(channel, "🏆 Die Besten der Woche",
+                    (top.isEmpty() ? "" : "**Hier auf Discord**\n" + top + "\n") + "**Im Spiel**\n" + links.ranking(), null));
         }
     }
 

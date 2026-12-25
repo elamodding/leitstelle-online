@@ -14,7 +14,8 @@ Stand 2026-12-25.
 - Discord, eigene Sprachkanäle: Betritt „Kanal öffnen“, und du bekommst deinen eigenen Funkkreis. Name, Plätze und Schloss stellst du selbst ein
 - Discord, Stufen: Schreiben und Reden bringt Punkte. Mit jeder Stufe gibt es eine Rolle oder Credits im Spiel, montags werden die Besten der
   Woche geehrt. `/level` und `/bestenliste` zeigen, wo du stehst
-- Discord, Tagesquiz, Blitzalarm und Gewinnspiele: Punkte, Credits und Booster gewinnen. Dafür musst du dein Spielkonto verknüpfen
+- Discord, Tagesquiz, Blitzalarm und Gewinnspiele: Punkte, Credits und Booster gewinnen. Für Credits und
+  Gewinnspiele musst du dein Spielkonto verknüpfen, Punkte gibt es auch so
 - Vorschläge auf Discord lassen sich mit 👍 und 👎 bewerten und in einem eigenen Thema besprechen
 - Die Ränge des Teams sind neu geordnet, jetzt nach Bereichen: Inhalte, Community, Support, Moderation, Technik und Leitung
 

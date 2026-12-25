@@ -1,11 +1,19 @@
 package de.leitstellelive.discord;
 
 import de.leitstellelive.discord.DiscordLife.Rooms;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -22,6 +30,7 @@ import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.ErrorResponse;
+import net.dv8tion.jda.api.requests.RestAction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -34,6 +43,11 @@ class DiscordRooms {
     private static final Logger LOG = LoggerFactory.getLogger(DiscordRooms.class);
     private static final Set<Permission> OWN = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
 
+    private static final String BUSY = "Discord nimmt die Änderung gerade nicht an. Versuch es in ein paar Minuten noch einmal.";
+    private static final int RENAMES = 2;
+    private static final Duration RENAME_WINDOW = Duration.ofMinutes(10);
+
+    private final Map<Long, List<Instant>> renamed = new ConcurrentHashMap<>();
     private final JdbcClient db;
     private final DiscordSettings settings;
     private final DiscordModeration moderation;
@@ -54,14 +68,22 @@ class DiscordRooms {
         }
     }
 
-    /** Was sich leerte, während der Bot weg war. */
+    /** Was sich leerte, während der Bot weg war, oder sich nicht löschen ließ. */
     void sweep(Guild guild) {
-        db.sql("SELECT channel_id FROM discord_rooms WHERE guild_id = :guild").param("guild", guild.getIdLong()).query(Long.class).list()
-                .forEach(id -> close(guild, id));
+        // Ein frischer Kanal gilt noch als leer, bis Discord den Umzug meldet.
+        for (long id : db.sql("SELECT channel_id FROM discord_rooms WHERE guild_id = :guild AND created_at < now() - interval '1 minute'")
+                .param("guild", guild.getIdLong()).query(Long.class).list()) {
+            try {
+                close(guild, id);
+            } catch (RuntimeException e) {
+                LOG.warn("Eigener Sprachkanal nicht aufgeräumt: {}", e.getMessage());
+            }
+        }
     }
 
     void gone(long channelId) {
         db.sql("DELETE FROM discord_rooms WHERE channel_id = :id").param("id", channelId).update();
+        renamed.remove(channelId);
     }
 
     private void open(Guild guild, Member member, AudioChannel door) {
@@ -109,7 +131,7 @@ class DiscordRooms {
             return;
         }
         VoiceChannel room = guild.getVoiceChannelById(id);
-        if (room != null && !room.getMembers().isEmpty()) {
+        if (room != null && room.getMembers().stream().anyMatch(m -> !m.getUser().isBot())) {
             return;
         }
         if (room != null) {
@@ -147,13 +169,10 @@ class DiscordRooms {
             if (name.isBlank() || !moderation.clean(name)) {
                 return "Dieser Name geht nicht.";
             }
-            try {
-                // Discord erlaubt zwei neue Namen in zehn Minuten, danach wartete die Bibliothek so lange.
-                room.getManager().setName("🔊 " + name.strip()).timeout(5, TimeUnit.SECONDS).complete();
-                return "Der Kanal heißt jetzt „" + name.strip() + "“.";
-            } catch (RuntimeException e) {
+            if (!mayRename(room.getIdLong())) {
                 return "Discord erlaubt nur zwei neue Namen in zehn Minuten. Versuch es später noch einmal.";
             }
+            return done(room.getManager().setName("🔊 " + name.strip())) ? "Der Kanal heißt jetzt „" + name.strip() + "“." : BUSY;
         });
     }
 
@@ -163,9 +182,38 @@ class DiscordRooms {
                 return "Gib eine Zahl von 0 bis 99 ein.";
             }
             int limit = Integer.parseInt(size.strip());
-            room.getManager().setUserLimit(limit).complete();
-            return limit == 0 ? "Der Kanal hat jetzt beliebig viele Plätze." : "Der Kanal hat jetzt " + limit + (limit == 1 ? " Platz." : " Plätze.");
+            return !done(room.getManager().setUserLimit(limit)) ? BUSY : limit == 0 ? "Der Kanal hat jetzt beliebig viele Plätze." : "Der Kanal hat jetzt " + limit + (limit == 1 ? " Platz." : " Plätze.");
         });
+    }
+
+    /** Nach dem zweiten Mal sperrt Discord jede Änderung am Kanal, auch die der Plätze. */
+    private boolean mayRename(long channelId) {
+        boolean[] free = new boolean[1];
+        Instant since = Instant.now().minus(RENAME_WINDOW);
+        renamed.compute(channelId, (id, times) -> {
+            List<Instant> recent = new ArrayList<>(times == null ? List.of() : times.stream().filter(t -> t.isAfter(since)).toList());
+            free[0] = recent.size() < RENAMES;
+            if (free[0]) {
+                recent.add(Instant.now());
+            }
+            return recent;
+        });
+        return free[0];
+    }
+
+    /** Wartet höchstens fünf Sekunden. Bei einer Sperre durch Discord hielte die Bibliothek den Faden sonst minutenlang fest. */
+    private static boolean done(RestAction<?> action) {
+        CompletableFuture<?> running = action.submit();
+        try {
+            running.get(5, TimeUnit.SECONDS);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException e) {
+            LOG.debug("Sprachkanal nicht geändert: {}", e.toString());
+        }
+        running.cancel(true);
+        return false;
     }
 
     String lock(Member member, VoiceChannel room) {
@@ -173,14 +221,11 @@ class DiscordRooms {
             Guild guild = room.getGuild();
             PermissionOverride now = room.getPermissionOverride(guild.getPublicRole());
             if (now != null && now.getDenied().contains(Permission.VOICE_CONNECT)) {
-                room.upsertPermissionOverride(guild.getPublicRole()).clear(Permission.VOICE_CONNECT).complete();
-                return "Der Kanal ist wieder offen für alle.";
+                return done(room.upsertPermissionOverride(guild.getPublicRole()).clear(Permission.VOICE_CONNECT)) ? "Der Kanal ist wieder offen für alle." : BUSY;
             }
             // Erst der eigene Zugang, sonst sperrt sich der Bot aus.
-            room.upsertPermissionOverride(guild.getSelfMember()).grant(OWN).complete();
-            room.upsertPermissionOverride(member).grant(OWN).complete();
-            room.upsertPermissionOverride(guild.getPublicRole()).deny(Permission.VOICE_CONNECT).complete();
-            return "Der Kanal ist geschlossen. Wer schon da ist, bleibt.";
+            return !done(room.upsertPermissionOverride(guild.getSelfMember()).grant(OWN)) || !done(room.upsertPermissionOverride(member).grant(OWN))
+                    || !done(room.upsertPermissionOverride(guild.getPublicRole()).deny(Permission.VOICE_CONNECT)) ? BUSY : "Der Kanal ist geschlossen. Wer schon da ist, bleibt.";
         });
     }
 

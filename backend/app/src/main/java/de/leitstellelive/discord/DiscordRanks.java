@@ -145,7 +145,13 @@ class DiscordRanks {
     }
 
     static boolean same(Role role, Pick look) {
-        return role.getName().equals(look.name()) && (role.getColors().getPrimaryRaw() & 0xFFFFFF) == look.color();
+        return role.getName().equals(look.name()) && color(role) == look.color();
+    }
+
+    /** Ohne Farbe liefert die Bibliothek einen Platzhalter, in den Einstellungen steht dafür 0. */
+    static int color(Role role) {
+        int raw = role.getColors().getPrimaryRaw();
+        return raw == Role.DEFAULT_COLOR_RAW ? 0 : raw & 0xFFFFFF;
     }
 
     private void cleanUp(Guild guild, Set<String> wanted) {

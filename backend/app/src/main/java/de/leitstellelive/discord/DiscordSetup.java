@@ -531,7 +531,9 @@ final class DiscordSetup {
         if (role == null && !reset) {
             List<Role> same = guild.getRolesByName(look.name(), true);
             if (!STAFF.contains(key)) {
-                role = same.stream().filter(r -> !r.isManaged() && guild.getSelfMember().canInteract(r) && harmless(r, settings))
+                // Was schon einen anderen Zweck hat, bleibt dabei.
+                Collection<Long> taken = settings.objects(guild.getIdLong(), "").values();
+                role = same.stream().filter(r -> !r.isManaged() && !taken.contains(r.getIdLong()) && guild.getSelfMember().canInteract(r) && harmless(r, settings))
                         .findFirst().orElse(null);
             } else if (!same.isEmpty()) {
                 // Wer sie hat, sähe sonst ungefragt alle Tickets.
@@ -551,7 +553,7 @@ final class DiscordSetup {
     }
 
     private void restyle(Role role, Pick look, boolean hoisted, Set<Permission> permissions) {
-        if (role.getName().equals(look.name()) && (role.getColors().getPrimaryRaw() & 0xFFFFFF) == look.color()
+        if (DiscordRanks.same(role, look)
                 && role.isHoisted() == hoisted && role.getPermissions().equals(permissions)) {
             return;
         }

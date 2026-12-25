@@ -62,6 +62,12 @@ class DiscordBase {
         waiting.add(discordId);
     }
 
+    /** @return ob an den Rollen etwas zu ändern ist. Auch was der Bot selbst ändert, kommt als Ereignis hierher zurück. */
+    boolean touch(Member member) {
+        Guild guild = member.getGuild();
+        return !changes(guild, known(guild, settings.options()), member.getIdLong(), ids(member)).isEmpty() && waiting.add(member.getIdLong());
+    }
+
     /** Beim nächsten Abgleich alle Mitglieder prüfen. */
     void restart() {
         next = Instant.MIN;

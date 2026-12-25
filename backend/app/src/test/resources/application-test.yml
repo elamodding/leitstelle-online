@@ -13,8 +13,8 @@ spring:
 app:
   # Kein Test fragt GitHub.
   release-url: http://127.0.0.1:9/latest
-  discord-url: http://127.0.0.1:18993/api
-  discord-gateway: ws://127.0.0.1:18994
-  tiktok-url: http://127.0.0.1:18995
-  task-requests: target/tasks/requests
-  task-status: target/tasks/status.json
+  discord-url: http://127.0.0.1:${TEST_PORTS:1899}3/api
+  discord-gateway: ws://127.0.0.1:${TEST_PORTS:1899}4
+  tiktok-url: http://127.0.0.1:${TEST_PORTS:1899}5
+  task-requests: ${TEST_TASKS:target/tasks}/requests
+  task-status: ${TEST_TASKS:target/tasks}/status.json

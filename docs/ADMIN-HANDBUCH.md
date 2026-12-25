@@ -720,7 +720,7 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |
 | Eigene Sprachkanäle | Wer „Kanal öffnen“ betritt, landet im eigenen Kanal. Knöpfe im Chat des Kanals: umbenennen, Plätze, schließen, übernehmen. Ist er leer, verschwindet er |
 | Stufen | Punkte für Nachrichten (mit Pause dazwischen) und Minuten im Gespräch, nicht für das Team unter sich, nicht allein und nicht stumm. Jede Stufe bringt verknüpften Spielern einmal Credits, manche eine Rolle |
-| Tagesquiz, Blitzalarm | Beim Quiz zählt die erste Antwort, aufgelöst wird mit der nächsten Frage. Den Blitzalarm bekommt, wer zuerst drückt |
+| Tagesquiz, Blitzalarm | Beim Quiz zählt die erste Antwort, aufgelöst wird nach 23 Stunden, eine Stunde vor der nächsten Frage. Den Blitzalarm bekommt, wer zuerst drückt |
 | Gewinnspiele | Mitmachen können nur verknüpfte Spieler. Zum Ende zieht der Bot die Gewinner und schreibt Credits und Booster gut |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
