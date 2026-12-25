@@ -7,7 +7,7 @@ import type { EquipmentType } from '@/lib/types'
 import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type PageKey =
-  | 'dashboard' | 'live' | 'spieler' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
+  | 'dashboard' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
   | 'events' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
 
 /** `permission` fehlt bei Seiten, die nur der Owner sieht. */
@@ -20,6 +20,7 @@ export const PAGES: { key: PageKey; label: string; permission?: Permission }[] =
   { key: 'inhalte', label: 'Inhalte', permission: 'CONTENT' },
   { key: 'texte', label: 'Texte und Symbole', permission: 'CONTENT' },
   { key: 'wirtschaft', label: 'Wirtschaft', permission: 'ECONOMY' },
+  { key: 'raenge', label: 'Ränge', permission: 'ECONOMY' },
   { key: 'events', label: 'Events', permission: 'EVENTS' },
   { key: 'moderation', label: 'Moderation', permission: 'MODERATION' },
   { key: 'kommunikation', label: 'Kommunikation', permission: 'COMMUNICATION' },
@@ -30,11 +31,6 @@ export const PAGES: { key: PageKey; label: string; permission?: Permission }[] =
   { key: 'audit', label: 'Audit-Log', permission: 'AUDIT' },
   { key: 'team', label: 'Team und Rechte' },
 ]
-
-export const ROLE_LABEL: Record<Role, string> = {
-  PLAYER: 'Spieler', SUPPORT: 'Support', CONTENT_EDITOR: 'Content-Editor', MODERATOR: 'Moderator', ADMIN: 'Admin',
-  OWNER: 'Owner',
-}
 
 /** Zerlegt `/admin/spieler/12` in Seite und Rest. */
 export function parsePath(path: string): { page?: PageKey; id?: string } {
@@ -57,6 +53,20 @@ export const useAdmin = defineStore('admin', () => {
 
   const can = (permission: Permission) => session.value?.permissions.includes(permission) ?? false
   const isOwner = computed(() => session.value?.role === 'OWNER')
+  const roles = computed(() => session.value?.staffRanks ?? [])
+  /** Name eines Teamrangs, wie ihn der Owner festgelegt hat. */
+  const roleName = (role: Role) => (role === 'PLAYER' ? 'Spieler' : roles.value.find((r) => r.role === role)?.name ?? role)
+  const ranks = computed(() => session.value?.ranks ?? [])
+  const rankName = (id?: number) => ranks.value.find((r) => r.id === id)?.name ?? '–'
+  /** „ab Disponent“, „Neuling bis Disponent“ oder „alle“. */
+  function rankSpan(from?: number, to?: number) {
+    if (from && to) return from === to ? rankName(from) : `${rankName(from)} bis ${rankName(to)}`
+    return from ? `ab ${rankName(from)}` : to ? `bis ${rankName(to)}` : 'alle'
+  }
+  /** Nach Änderungen an Rängen, damit alle Seiten die neuen Namen zeigen. */
+  function patch(change: Partial<AdminSession>) {
+    if (session.value) session.value = { ...session.value, ...change }
+  }
   /** Der offene Editor hat ungespeicherte Änderungen. */
   const unsaved = ref(false)
   const mayLeave = () => !unsaved.value || window.confirm('Ungespeicherte Änderungen verwerfen?')
@@ -157,7 +167,7 @@ export const useAdmin = defineStore('admin', () => {
     [...t.capacity.departments, ...t.extensions.flatMap((e) => e.departments)]))].sort())
 
   return {
-    phase, session, choices, page, id, unsaved, mayLeave, pages, isOwner, can, load, enter, loadChoices, go, attempt, run, notify, leave,
+    phase, session, choices, page, id, unsaved, mayLeave, pages, isOwner, roles, roleName, ranks, rankName, rankSpan, patch, can, load, enter, loadChoices, go, attempt, run, notify, leave,
     buildingType, vehicleType, equipmentType, offers, departments,
   }
 })

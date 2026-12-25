@@ -47,6 +47,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `news` | Ankündigungen und Neuigkeiten |
 | `support` | Tickets |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug, Preise (`Prices`) |
+| `ranks` | Ränge der Spieler und Namen der Teamränge (`RankService`). `EconomyService` zählt die Punkte und bucht Prämien, `discord/DiscordRanks` hält die Rollen aktuell |
 | `radio` | Funkmeldungen und Sprechwünsche |
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
@@ -836,6 +837,9 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |
 | Verknüpfung mit Discord über einen Code statt über „Anmelden mit Discord“ | Der Owner müsste sonst Zugangsdaten und Rücksprungadresse für OAuth pflegen. Der Code entsteht im angemeldeten Spiel und wird auf Discord eingegeben, das beweist beide Konten. |
 | Der Bot vergibt nie „Administrator“, „Rollen verwalten“ oder „Kanäle verwalten“ | Wer das hat, gibt sich alles andere selbst. Der Katalog in `DiscordRights` enthält deshalb nur Rechte, die sich nicht ausweiten lassen. |
+| Punkte für den Rang sind verdiente Credits, nicht der Kontostand | Wer ausbaut, darf nicht absteigen. Ein eigener Zähler am Konto statt einer Summe über den Kontoauszug hält das Nachschlagen billig. |
+| Teamränge sind feste Schlüssel mit änderbarem Namen | Die Reihenfolge entscheidet, wer wen verwalten darf. Frei anlegbare Ränge müssten diese Reihenfolge und den Schutz des Owners mitverwalten. |
+| Rollen für Ränge haben auf Discord nie Rechte | Sie hängen am Spielkonto. Wer ein Teamkonto im Spiel übernimmt, soll damit nicht auch auf Discord moderieren können. |
 | Der Abgleich der Tickets merkt sich die letzte gespiegelte Nachricht | So geht nach einem Neustart oder Ausfall von Discord nichts verloren und nichts erscheint doppelt. Was inzwischen auf Discord geschrieben wurde, liest der Bot nach dem Verbinden nach. Notizen sind schon in der Abfrage ausgeschlossen. |
 | Tabelle `discord_leftovers` mit Auslösern in der Datenbank | Verschwindet ein Ticket oder eine Verknüpfung, auch mit dem ganzen Konto, merkt sie sich Kanal und Mitglied. Der Bot räumt beides auf, sobald er verbunden ist. |
 | Anbieter der KI zur Wahl, Gemini zuerst | So gewünscht. Googles Bedingungen verlangen für Nutzer in der EU ein Projekt mit Zahlungsart, das steht im Adminbereich dabei. Mistral, Groq und eine eigene KI bleiben als Alternativen. |

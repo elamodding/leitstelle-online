@@ -5,7 +5,6 @@ import { adminApi } from '../../api'
 import AudienceSelect, { type Audience } from '../../components/AudienceSelect.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp, fromLocalInput, toLocalInput } from '../../dates'
-import { LEVEL_LABEL } from '../../labels'
 import { useAdmin } from '../../store'
 import type { Announcement } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -22,7 +21,7 @@ const original = ref('')
 useUnsaved(() => !!edited.value && snapshot() !== original.value)
 
 function open(item?: Announcement) {
-  audience.value = { kind: item?.audience ?? 'ALL', allianceId: item?.allianceId, level: item?.playerLevel, names: '' }
+  audience.value = { kind: item?.audience ?? 'ALL', allianceId: item?.allianceId, rankFrom: item?.rankFrom, rankTo: item?.rankTo, names: '' }
   form.text = item?.text ?? ''
   form.level = item?.level ?? 'INFO'
   form.start = toLocalInput(item?.startAt ?? new Date().toISOString())
@@ -37,7 +36,7 @@ async function save() {
   busy.value = true
   const done = await admin.run('Ankündigung gespeichert', () => adminApi.saveAnnouncement(edited.value?.id ?? 0, {
     text: form.text, level: form.level, audience: kind,
-    allianceId: kind === 'ALLIANCE' ? audience.value.allianceId : undefined, playerLevel: kind === 'LEVEL' ? audience.value.level : undefined,
+    allianceId: kind === 'ALLIANCE' ? audience.value.allianceId : undefined, ...(kind === 'LEVEL' ? { rankFrom: audience.value.rankFrom, rankTo: audience.value.rankTo } : {}),
     startAt: fromLocalInput(form.start, edited.value?.startAt) ?? '', endAt: fromLocalInput(form.end, edited.value?.endAt) ?? '',
   }))
   busy.value = false
@@ -51,7 +50,7 @@ async function remove(id: number) {
 
 function target(item: Announcement) {
   if (item.audience === 'ALLIANCE') return `Verbund ${item.alliance ?? '–'}`
-  return item.audience === 'LEVEL' && item.playerLevel ? LEVEL_LABEL[item.playerLevel] : 'Alle Spieler'
+  return item.audience === 'LEVEL' ? `Rang: ${admin.rankSpan(item.rankFrom, item.rankTo)}` : 'Alle Spieler'
 }
 function state(item: Announcement) {
   if (new Date(item.startAt).getTime() > Date.now()) return 'geplant'

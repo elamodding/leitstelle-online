@@ -138,6 +138,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordSettings settings;
     private final DiscordTickets tickets;
     private final DiscordLinks links;
+    private final DiscordRanks ranks;
     private final DiscordMirror mirror;
     private final DiscordModeration moderation;
     private final AllianceAds ads;
@@ -162,13 +163,14 @@ public class DiscordBot extends ListenerAdapter {
     /** Nach einem Ausfall noch einmal versuchen, bei einem falschen Token nicht. */
     private volatile boolean retry;
 
-    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordMirror mirror,
+    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, AllianceAds ads, JdbcClient db, Presence presence, ReleaseCheck releases,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
         this.tickets = tickets;
         this.links = links;
+        this.ranks = ranks;
         this.mirror = mirror;
         this.moderation = moderation;
         this.ads = ads;
@@ -422,7 +424,7 @@ public class DiscordBot extends ListenerAdapter {
         settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
-                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), progress::add).run();
+                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, progress::add).run();
                 if (reset) {
                     links.refresh();
                 }
@@ -468,6 +470,15 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void roles() {
+        try {
+            if (!guild().map(ranks::sync).orElse(true)) {
+                // In Portionen, damit Tickets und Nachrichten nicht warten müssen.
+                worker.execute(this::roles);
+                return;
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Rollen für die Ränge auf Discord nicht angelegt: {}", e.getMessage());
+        }
         try {
             guild().ifPresent(links::sync);
         } catch (RuntimeException e) {

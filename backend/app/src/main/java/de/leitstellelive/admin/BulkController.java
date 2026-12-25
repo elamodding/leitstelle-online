@@ -54,7 +54,7 @@ public class BulkController {
     /** So viele Spieler wären betroffen. */
     @GetMapping("/count")
     Map<String, Integer> count(@RequestParam(required = false) Long allianceId) {
-        return Map.of("count", bulk.count(new BulkService.Request(null, allianceId, 0, null, null, null, null, null)));
+        return Map.of("count", bulk.count(new BulkService.Request(null, allianceId, 0, null, null, null, null, null, null)));
     }
 
     @PostMapping
@@ -81,7 +81,7 @@ public class BulkController {
             }
         }
         long id = bulk.create(admin.id(), new BulkService.Request(body.action, body.allianceId, body.amount,
-                body.training, body.title, body.text.trim(), null, null));
+                body.training, body.title, body.text.trim(), null, null, null));
         audit.log(admin, "Massenaktion gestartet", new Target("bulk", id, body.action.name()), body.text, null, body);
         return Map.of("id", id);
     }

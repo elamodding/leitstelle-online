@@ -1,5 +1,6 @@
 package de.leitstellelive.alliances;
 
+import de.leitstellelive.users.Role;
 import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.alliances.Rank.Right;
 import de.leitstellelive.buildings.BuildingService;
@@ -35,7 +36,11 @@ public class AllianceService {
                           String leader) {
     }
 
-    public record Member(long id, String name, Rank rank, Instant joinedAt, Instant lastSeen) {
+    /**
+     * @param rankPoints Punkte für den Rang als Spieler, {@code rank} ist der Rang im Verbund
+     * @param staff      Rang im Team, {@code null} bei Spielern oder wenn ihn niemand sehen soll
+     */
+    public record Member(long id, String name, Rank rank, Instant joinedAt, Instant lastSeen, long rankPoints, Role staff) {
     }
 
     /** Bewerbung oder Einladung aus Sicht des Verbunds. */
@@ -85,10 +90,12 @@ public class AllianceService {
         if (me == null) {
             return Optional.empty();
         }
-        List<Member> members = db.sql("SELECT u.id, u.name, m.rank, m.joined_at, u.last_seen FROM alliance_members m "
+        boolean tags = settings.getBoolean("feature.staffTags");
+        List<Member> members = db.sql("SELECT u.id, u.name, m.rank, m.joined_at, u.last_seen, u.rank_points, u.role FROM alliance_members m "
                         + "JOIN users u ON u.id = m.user_id WHERE m.alliance_id = :id ORDER BY lower(u.name)")
                 .param("id", me.allianceId()).query((rs, i) -> new Member(rs.getLong(1), rs.getString(2),
-                        Rank.valueOf(rs.getString(3)), Sql.instant(rs, "joined_at"), Sql.instant(rs, "last_seen")))
+                        Rank.valueOf(rs.getString(3)), Sql.instant(rs, "joined_at"), Sql.instant(rs, "last_seen"),
+                        rs.getLong(6), Role.visible(rs.getString(7), tags)))
                 .list().stream().sorted(Comparator.comparing(Member::rank)).toList();
         List<Request> requests = !me.rank().has(Right.MEMBERS) ? List.of()
                 : db.sql("SELECT u.id, u.name, r.kind, r.message, r.created_at FROM alliance_requests r "

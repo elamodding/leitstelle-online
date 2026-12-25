@@ -1,5 +1,6 @@
 package de.leitstellelive.alliances;
 
+import de.leitstellelive.users.Role;
 import de.leitstellelive.alliances.AllianceService.Member;
 import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.buildings.BuildingService;
@@ -78,10 +79,11 @@ public class AllianceAdminService {
 
     @Transactional(readOnly = true)
     public Optional<Detail> find(long id) {
-        List<Member> members = db.sql("SELECT u.id, u.name, m.rank, m.joined_at, u.last_seen FROM alliance_members m "
+        List<Member> members = db.sql("SELECT u.id, u.name, m.rank, m.joined_at, u.last_seen, u.rank_points, u.role FROM alliance_members m "
                         + "JOIN users u ON u.id = m.user_id WHERE m.alliance_id = :id ORDER BY lower(u.name)")
                 .param("id", id).query((rs, i) -> new Member(rs.getLong(1), rs.getString(2),
-                        Rank.valueOf(rs.getString(3)), Sql.instant(rs, "joined_at"), Sql.instant(rs, "last_seen")))
+                        Rank.valueOf(rs.getString(3)), Sql.instant(rs, "joined_at"), Sql.instant(rs, "last_seen"),
+                        rs.getLong(6), Role.visible(rs.getString(7), true)))
                 .list().stream().sorted(Comparator.comparing(Member::rank)).toList();
         return db.sql("SELECT * FROM alliances WHERE id = :id").param("id", id).query((rs, i) -> new Detail(id,
                 rs.getString("name"), rs.getString("tag"), rs.getString("description"), rs.getString("rules"),

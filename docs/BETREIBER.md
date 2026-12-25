@@ -2,6 +2,23 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.26.0
+
+### Für Betreiber
+
+- 17 Teamränge statt fünf, dazu frei wählbare Namen und Farben. Bestehende Teammitglieder behalten Rang und Rechte. Zuteilen und einstellen:
+  „Team und Rechte“
+- „Leitender Admin“ und „Stellvertretende Projektleitung“ beginnen mit den Rechten, die der Admin bei dir hat, dazu „System“
+- Neue Seite „Ränge“ (Recht „Wirtschaft“): Namen, Symbole, Farben, Schwellen und Prämien der 20 Spielerränge ändern, Ränge anlegen und
+  streichen. In der Spielerakte lassen sich die Punkte eines Spielers setzen
+- Das Update berechnet die Punkte aus allen bisherigen Vergütungen im Kontoauszug, zahlt dafür aber keine Prämien
+- Die drei Stufen Einsteiger, Fortgeschritten und Profi entfallen. Ankündigungen dafür gelten jetzt von einem Rang bis zu einem anderen.
+  Eine Rundnachricht an eine Stufe, die beim Update noch läuft, endet
+- **Discord:** Der Bot legt nach dem Update von selbst 37 Rollen für Spieler- und Teamränge an, verteilt sie an alle Verknüpften und löscht die drei
+  alten Stufenrollen. Das dauert einige Minuten. Rechte haben die neuen Rollen nicht, die regeln weiter Leitung, Moderation und Support
+- Teamränge neben den Namen und auf Discord lassen sich unter „System“, „Funktionen“ abschalten
+- Die Datenbankmigration V38 läuft automatisch
+
 ## 0.25.0
 
 ### Für Betreiber

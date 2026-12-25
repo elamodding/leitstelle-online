@@ -6,6 +6,7 @@ import { mentions, splitMentions } from '@/lib/chat'
 import { formatClock, formatDateTime } from '@/lib/format'
 import type { ChatMessage } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
+import RankMark from './RankMark.vue'
 import UiIcon from './UiIcon.vue'
 
 const game = useGame()
@@ -17,6 +18,7 @@ const sending = ref(false)
 const lost = ref<string>()
 let recipientName = ''
 
+const members = computed(() => new Map(game.alliance?.members.map((m) => [m.id, m])))
 const names = computed(() => game.alliance?.members.map((m) => m.name) ?? [])
 const others = computed(() => game.alliance?.members.filter((m) => !game.isMine({ userId: m.id })) ?? [])
 const messages = computed(() =>
@@ -138,6 +140,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <li v-for="{ message, parts, meant } in messages" :key="message.id" :class="{ meant, whisper: message.recipientId }">
           <time class="muted" :datetime="message.createdAt" :title="formatDateTime(message.createdAt)">{{ formatClock(message.createdAt) }}</time>
           <span class="line">
+            <template v-if="members.get(message.userId)"><RankMark :points="members.get(message.userId)!.rankPoints" :staff="members.get(message.userId)!.staff" />{{ ' ' }}</template>
             <button v-if="isMember(message.userId)" class="link name" :title="`${message.author} flüstern`" @click="whisper(message.userId)">{{ message.author }}</button>
             <strong v-else class="name">{{ message.author }}</strong>
             <template v-if="message.recipientId">

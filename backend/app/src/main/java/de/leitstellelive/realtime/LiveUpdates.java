@@ -32,6 +32,7 @@ import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameEvents.MissionWithdrawn;
 import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
+import de.leitstellelive.core.GameEvents.RankReached;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
@@ -266,7 +267,14 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(CreditsChanged e) {
         send(e.userId(), "credits.changed", Map.of("transactionId", e.transactionId(), "credits", e.balance(),
-                "amount", e.amount(), "reason", e.reason()));
+                "rankPoints", e.rankPoints(), "amount", e.amount(), "reason", e.reason()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(RankReached e) {
+        send(e.userId(), "rank.reached", Map.of("rankId", e.rankId(), "reward", e.reward()));
+        // Der Verbund sieht den neuen Rang in seiner Mitgliederliste.
+        memberships.of(e.userId()).ifPresent(m -> on(new AllianceChanged(m.allianceId())));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

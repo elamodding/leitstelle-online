@@ -5,7 +5,7 @@ import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.WorldRefresh;
 import de.leitstellelive.jobs.JobService;
-import de.leitstellelive.users.PlayerLevel;
+import de.leitstellelive.ranks.RankService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -27,7 +27,7 @@ public class NewsService {
     public enum Audience { ALL, ALLIANCE, LEVEL }
 
     public record Announcement(long id, String text, Level level, Audience audience, Long allianceId, String alliance,
-                               PlayerLevel playerLevel, Instant startAt, Instant endAt) {
+                               Long rankFrom, Long rankTo, Instant startAt, Instant endAt) {
     }
 
     /** Was ein Spieler davon sieht. */
@@ -43,11 +43,13 @@ public class NewsService {
 
     private final JdbcClient db;
     private final JobService jobs;
+    private final RankService ranks;
     private final ApplicationEventPublisher events;
 
-    NewsService(JdbcClient db, JobService jobs, ApplicationEventPublisher events) {
+    NewsService(JdbcClient db, JobService jobs, RankService ranks, ApplicationEventPublisher events) {
         this.db = db;
         this.jobs = jobs;
+        this.ranks = ranks;
         this.events = events;
     }
 
@@ -56,7 +58,7 @@ public class NewsService {
         return db.sql("SELECT n.id, n.text, n.level FROM announcements n JOIN users u ON u.id = :user "
                         + "WHERE n.start_at <= now() AND n.end_at > now() AND (n.audience = 'ALL' "
                         + "OR n.audience = 'ALLIANCE' AND n.alliance_id = (SELECT m.alliance_id FROM alliance_members m "
-                        + "WHERE m.user_id = u.id) OR n.audience = 'LEVEL' AND n.player_level = " + PlayerLevel.SQL + ") "
+                        + "WHERE m.user_id = u.id) OR n.audience = 'LEVEL' AND " + RankService.between("n.rank_from", "n.rank_to") + ") "
                         + "ORDER BY n.level DESC, n.start_at, n.id")
                 .param("user", userId).query((rs, i) -> new Banner(rs.getLong(1), rs.getString(2),
                         Level.valueOf(rs.getString(3)))).list();
@@ -77,16 +79,20 @@ public class NewsService {
                 .param("id", a.allianceId, Types.BIGINT).query(Long.class).single() == 0) {
             throw ApiException.badRequest("Wähle einen Verbund.");
         }
+        if (a.audience == Audience.LEVEL) {
+            ranks.requireRange(a.rankFrom, a.rankTo);
+        }
         var statement = a.id == 0 ? db.sql("""
-                        INSERT INTO announcements (text, level, audience, alliance_id, player_level, start_at, end_at)
-                        VALUES (:text, :level, :audience, :alliance, :player, :start, :end) RETURNING id""")
+                        INSERT INTO announcements (text, level, audience, alliance_id, rank_from, rank_to, start_at, end_at)
+                        VALUES (:text, :level, :audience, :alliance, :rankFrom, :rankTo, :start, :end) RETURNING id""")
                 : db.sql("""
                         UPDATE announcements SET text = :text, level = :level, audience = :audience,
-                            alliance_id = :alliance, player_level = :player, start_at = :start, end_at = :end
+                            alliance_id = :alliance, rank_from = :rankFrom, rank_to = :rankTo, start_at = :start, end_at = :end
                         WHERE id = :id RETURNING id""").param("id", a.id);
         long id = statement.param("text", a.text).param("level", a.level.name()).param("audience", a.audience.name())
                 .param("alliance", a.audience == Audience.ALLIANCE ? a.allianceId : null, Types.BIGINT)
-                .param("player", a.audience == Audience.LEVEL ? a.playerLevel.name() : null, Types.VARCHAR)
+                .param("rankFrom", a.audience == Audience.LEVEL ? a.rankFrom : null, Types.BIGINT)
+                .param("rankTo", a.audience == Audience.LEVEL ? a.rankTo : null, Types.BIGINT)
                 .param("start", Sql.ts(a.startAt)).param("end", Sql.ts(a.endAt)).query(Long.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Diese Ankündigung gibt es nicht mehr."));
         jobs.schedule(WorldRefresh.JOB, id, a.startAt);
@@ -143,10 +149,9 @@ public class NewsService {
     }
 
     private static Announcement announcement(ResultSet rs, int row) throws SQLException {
-        String level = rs.getString("player_level");
         return new Announcement(rs.getLong("id"), rs.getString("text"), Level.valueOf(rs.getString("level")),
                 Audience.valueOf(rs.getString("audience")), Sql.nullableLong(rs, "alliance_id"),
-                rs.getString("alliance"), level == null ? null : PlayerLevel.valueOf(level),
+                rs.getString("alliance"), Sql.nullableLong(rs, "rank_from"), Sql.nullableLong(rs, "rank_to"),
                 Sql.instant(rs, "start_at"), Sql.instant(rs, "end_at"));
     }
 

@@ -4,7 +4,6 @@ import BaseDialog from '@/components/BaseDialog.vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
 import AudienceSelect, { type Audience } from '../../components/AudienceSelect.vue'
-import { LEVEL_LABEL } from '../../labels'
 import { useAdmin } from '../../store'
 import { useUnsaved } from '../../unsaved'
 
@@ -16,18 +15,18 @@ const busy = ref(false)
 const asking = ref(false)
 useUnsaved(() => !!(form.title.trim() || form.text.trim()))
 const target = computed(() => {
-  const { kind, level, names } = audience.value
+  const { kind, rankFrom, rankTo, names } = audience.value
   if (kind === 'ALL') return 'alle Spieler'
-  if (kind === 'LEVEL') return `die Spielerstufe „${level ? LEVEL_LABEL[level] : ''}“`
+  if (kind === 'LEVEL') return `Spieler nach Rang (${admin.rankSpan(rankFrom, rankTo)})`
   return kind === 'ALLIANCE' ? 'den ausgewählten Verbund' : `${names.split('\n').filter((n) => n.trim()).length} einzelne Spieler`
 })
 
 async function send() {
-  const { kind, allianceId, level, names } = audience.value
+  const { kind, allianceId, rankFrom, rankTo, names } = audience.value
   asking.value = false
   busy.value = true
   const result = await admin.attempt(() => adminApi.sendMessage({
-    allianceId: kind === 'ALLIANCE' ? allianceId : undefined, level: kind === 'LEVEL' ? level : undefined,
+    allianceId: kind === 'ALLIANCE' ? allianceId : undefined, ...(kind === 'LEVEL' ? { rankFrom, rankTo } : {}),
     names: kind === 'PLAYERS' ? names.split('\n').map((n) => n.trim()).filter(Boolean) : undefined, title: form.title, text: form.text,
   }))
   busy.value = false

@@ -117,7 +117,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 Profil:
 
 ```json
-{ "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "gameSpeed": 1,
+{ "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "rankPoints": 0, "gameSpeed": 1,
   "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false,
                 "learning": false, "lessons": [] } }
@@ -465,6 +465,8 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | `maintenanceAt` | geplanter Beginn einer Wartung, sonst fehlt das Feld |
 | `newsAt` | letzte Veröffentlichung einer [Neuigkeit](#neuigkeiten) |
 | `unreadTickets` | [Tickets](#tickets) mit ungelesener Antwort |
+| `ranks` | Ränge der Spieler vom niedrigsten zum höchsten: `id`, `name`, `icon`, `color`, `points` (Schwelle), `reward`. Der eigene ergibt sich aus `rankPoints` im Profil |
+| `staffRanks` | Teamränge: `role`, `name`, `color`; leer, wenn `feature.staffTags` aus ist |
 
 ## Orte
 
@@ -1314,7 +1316,7 @@ Kein Recht nötig, nur eine Teamrolle.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /session` | `{ "id", "name", "role", "enrolled", "verified", "permissions" }`; `permissions` leer, solange nicht bestätigt |
+| `GET /session` | `{ "id", "name", "role", "enrolled", "verified", "permissions", "staffRanks", "ranks" }`; `permissions` leer, solange nicht bestätigt |
 | `POST /session/setup` | `{ "password" }`, Antwort `{ "secret", "uri" }` (`otpauth://`). Schon eingerichtet: 409, Passwort falsch: 403 |
 | `POST /session/verify` | `{ "code": "123456" }` (TOTP, 30 s, ein Fenster Toleranz, jeder Code nur einmal). Antwort wie `GET /session` |
 | `DELETE /session` | Bestätigung verwerfen, die Anmeldung bleibt |
@@ -1327,11 +1329,23 @@ Kein Recht nötig, nur eine Teamrolle.
 | `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES` oder `BULK` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
 | `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
-| `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`) |
+| `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`), `ranks` (`role`, `name`, `color`) |
 | `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |
 | `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
+| `PUT /team/roles/{role}/look` | Owner | `{ "name", "color": "#E3141B" }`: Name und Farbe des Teamrangs. Name schon vergeben: 409 |
 | `PUT /players/{id}/role` | Owner | `{ "role": "SUPPORT" }`; eigene Rolle: 409. Beendet die Sitzungen |
 | `DELETE /players/{id}/second-factor` | Owner | zweiten Faktor zurücksetzen, beendet die Sitzungen |
+
+### Ränge der Spieler
+
+Recht `ECONOMY`. Alle Antworten: `{ "ranks": [{ "id", "name", "icon", "color", "points", "reward" }], "players": { "7": 12 } }`, `players`
+zählt die Spieler je Rang.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /ranks` | Liste |
+| `PUT /ranks` | `{ "ranks": [ ] }` ersetzt die ganze Liste. Ohne `id` entsteht ein neuer Rang, fehlende werden gestrichen. Ungültig: 400, zwischenzeitlich geändert: 409 |
+| `POST /ranks/restore` | Auslieferungszustand, die Nummern bleiben |
 
 ### Live-Leitstand
 
@@ -1383,6 +1397,7 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
+| `PUT /players/{id}/rank-points` | `PLAYERS_MONEY` | `{ "points": 65000, "reason": "..." }`: Punkte für den Rang, ohne Prämien |
 | `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "mode": "ADD", "amount": 1000, "reason": "..." }`; `mode` auch `SUBTRACT`, `SET` |
 | `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "notes", "before" }`; `before` (optional) enthält dieselben vier Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
 | `PUT /players/{id}/login` | `PLAYERS_LOGIN` | `{ "name", "email" }` |
@@ -1472,7 +1487,7 @@ Recht `ECONOMY`.
 
 - `settings`: `[{ "group", "key", "label", "kind", "min", "max", "value" }]`, `kind` `INTEGER`, `DECIMAL`,
   `FACTOR` (1.0 = 100 %) oder `BOOLEAN`.
-- `income`: je Spielerstufe (`level` `BEGINNER` bis 2 Gebäude, `ADVANCED` 3 bis 9, `EXPERT` ab 10) `label`,
+- `income`: je Rang `rankId`, `label`,
   `players`, `credits`, `activeHours`, `creditsPerHour` aus den Einnahmen aus Einsätzen und Transporten der
   letzten 7 Tage.
 - `templates`: je aktiver Vorlage `key`, `keyword`, `created`, `done`, `expired`, `handled` (mit mindestens
@@ -1561,7 +1576,7 @@ Recht `COMMUNICATION`.
 | `DELETE /communication/news/{id}` | löschen |
 | `POST /communication/messages` | Nachricht ins Postfach vieler Spieler, Antwort `{ "count" }` |
 
-- Ankündigung: `{ "text", "level", "audience", "allianceId", "playerLevel", "startAt", "endAt" }`, `text`
+- Ankündigung: `{ "text", "level", "audience", "allianceId", "rankFrom", "rankTo", "startAt", "endAt" }`, `text`
   höchstens 300 Zeichen, `level` `INFO` oder `WARNING`, `audience` `ALL`, `ALLIANCE` oder `LEVEL`.
 - Neuigkeit: `title` höchstens 120, `text` höchstens 20.000 Zeichen. `published: false` speichert einen Entwurf
   bzw. zieht zurück; das Datum der ersten Veröffentlichung bleibt bei Korrekturen.

@@ -5,6 +5,7 @@ import { isAbove, rankLabel, RANKS } from '@/lib/alliance'
 import { api } from '@/lib/api'
 import { formatDate, formatRelative } from '@/lib/format'
 import type { AllianceMember, Rank } from '@/lib/types'
+import RankMark from './RankMark.vue'
 
 const game = useGame()
 const { busy, run, update } = useAllianceAction()
@@ -36,10 +37,10 @@ async function remove(member: AllianceMember) {
     <p class="muted">{{ game.alliance.members.length }} von {{ game.limits.maxMembers }} Mitgliedern</p>
     <div class="scroll">
       <table class="table cards">
-        <thead><tr><th>Name</th><th>Rang</th><th>Dabei seit</th><th>Zuletzt online</th><th /></tr></thead>
+        <thead><tr><th>Name</th><th>Im Verbund</th><th>Dabei seit</th><th>Zuletzt online</th><th /></tr></thead>
         <tbody>
           <tr v-for="member in game.alliance.members" :key="member.id">
-            <td class="main"><strong>{{ member.name }}</strong></td>
+            <td class="main"><strong>{{ member.name }}</strong> <RankMark :points="member.rankPoints" :staff="member.staff" /></td>
             <td>
               <select
                 v-if="game.can('RANKS') && below(member)" class="input rank" :value="member.rank" :disabled="busy"

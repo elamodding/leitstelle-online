@@ -71,6 +71,7 @@ type Dialog =
   | { kind: 'events' }
   | { kind: 'settings' }
   | { kind: 'statistics' }
+  | { kind: 'ranks' }
   | { kind: 'graphics' }
   /** Gestaltung eines Verbundsmitglieds melden. */
   | { kind: 'graphicsReport'; id: number; name: string }
@@ -106,7 +107,7 @@ export const useGame = defineStore('game', () => {
       majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 2, responseMinutes: 12, callBonus: 0,
     },
     features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false },
-    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0,
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [],
   })
   const limits = computed(() => world.value.limits)
   const has = (feature: Feature) => world.value.features[feature]
@@ -128,6 +129,8 @@ export const useGame = defineStore('game', () => {
   const runningEvents = computed(() => world.value.events.filter((e) => e.running))
   /** Hinweis des Teams, bleibt bis zum Schließen stehen. */
   const notice = ref('')
+  /** Eben erreichter Rang, bis die Karte dazu wieder zu ist. */
+  const promotion = ref<{ rankId: number; reward: number }>()
   const comrades = shallowRef(new Map<number, Vehicle>())
   /** Gebäude der anderen Mitglieder für die Karte. */
   const memberBuildings = shallowRef(new Map<number, MemberBuilding>())
@@ -611,8 +614,11 @@ export const useGame = defineStore('game', () => {
         // Zwei fast gleichzeitige Buchungen können in falscher Reihenfolge ankommen.
         if (me.value && event.data.transactionId > lastTransactionId) {
           lastTransactionId = event.data.transactionId
-          me.value = { ...me.value, credits: event.data.credits }
+          me.value = { ...me.value, credits: event.data.credits, rankPoints: event.data.rankPoints }
         }
+        break
+      case 'rank.reached':
+        promotion.value = event.data
         break
       case 'course.finished':
         toast(`Lehrgang ${event.data.training} beendet, Teilnehmer: ${event.data.participants}`, 'success')
@@ -663,6 +669,7 @@ export const useGame = defineStore('game', () => {
     connected.value = false
     dialog.value = null
     notice.value = ''
+    promotion.value = undefined
     placing.value = null
     selectedVehicleId.value = undefined
   }
@@ -764,7 +771,7 @@ export const useGame = defineStore('game', () => {
     placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, cycleSpeed, toggleSound, focusOn, locate,
     setTutorial, changeSettings, openTransport, closeTransport, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }

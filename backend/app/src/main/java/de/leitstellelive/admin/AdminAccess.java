@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -77,9 +76,5 @@ public class AdminAccess {
         if (admin.role() != Role.OWNER && admin.id() != targetId && target.ordinal() >= admin.role().ordinal()) {
             throw ApiException.forbidden("Dieses Konto darf nur der Owner ändern.");
         }
-    }
-
-    static List<Role> staffRoles() {
-        return List.of(Role.OWNER, Role.ADMIN, Role.MODERATOR, Role.CONTENT_EDITOR, Role.SUPPORT);
     }
 }

@@ -7,6 +7,7 @@ import de.leitstellelive.events.EventService.PlayerEvent;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.SharedMissions;
 import de.leitstellelive.news.NewsService;
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.vehicles.CallsignService;
@@ -32,11 +33,14 @@ public class WorldService {
      * @param snippets      Textbausteine für Rückmeldungen
      * @param maintenanceAt geplanter Beginn einer Wartung
      * @param newsAt        letzte Veröffentlichung einer Neuigkeit
+     * @param ranks         Ränge der Spieler, vom niedrigsten zum höchsten
+     * @param staffRanks    Namen der Teamränge, leer, wenn sie niemand sehen soll
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
                         List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
-                        Instant newsAt, long unreadTickets) {
+                        Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
+                        List<RankService.StaffRank> staffRanks) {
     }
 
     private final GameSettings settings;
@@ -47,9 +51,10 @@ public class WorldService {
     private final NewsService news;
     private final TicketService tickets;
     private final AiRater ai;
+    private final RankService ranks;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
-                 EventService events, NewsService news, TicketService tickets, AiRater ai) {
+                 EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks) {
         this.settings = settings;
         this.prices = prices;
         this.callsigns = callsigns;
@@ -58,6 +63,7 @@ public class WorldService {
         this.news = news;
         this.tickets = tickets;
         this.ai = ai;
+        this.ranks = ranks;
     }
 
     public World of(long userId) {
@@ -115,6 +121,7 @@ public class WorldService {
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
-                settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId));
+                settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId),
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of());
     }
 }

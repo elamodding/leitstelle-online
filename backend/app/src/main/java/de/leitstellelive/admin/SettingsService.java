@@ -170,6 +170,7 @@ class SettingsService {
             system("Funktionen", "feature.graphicPacks", "Grafikpacks, eigene Symbole und Banner", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.staffTags", "Teamränge neben den Namen von Teammitgliedern zeigen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));
 
     private final GameSettings settings;

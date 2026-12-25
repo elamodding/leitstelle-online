@@ -1,0 +1,208 @@
+package de.leitstellelive.discord;
+
+import de.leitstellelive.discord.DiscordSettings.Pick;
+import de.leitstellelive.ranks.RankService;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalLong;
+import java.util.Set;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.requests.ErrorResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Rollen für die Ränge der Spieler und des Teams. Namen und Farben kommen aus dem Spiel, Rechte haben diese Rollen nie: Was das Team auf
+ * Discord darf, regeln allein Leitung, Moderation und Support.
+ */
+@Component
+class DiscordRanks {
+
+    private static final Logger log = LoggerFactory.getLogger(DiscordRanks.class);
+    static final String TEAM = "team:";
+    static final String PLAYER = "rank:";
+    /** Rollen der drei Stufen bis Version 0.25. */
+    private static final String OLD = "level:";
+    /** Höchstens so viele Änderungen je Abgleich, Discord begrenzt das Anlegen. */
+    private static final int BATCH = 10;
+
+    private final JdbcClient db;
+    private final DiscordSettings settings;
+    private final RankService ranks;
+    /** Neue Rollen stehen noch unten und sind noch nicht verteilt. */
+    private boolean unsorted;
+
+    DiscordRanks(JdbcClient db, DiscordSettings settings, RankService ranks) {
+        this.db = db;
+        this.settings = settings;
+        this.ranks = ranks;
+    }
+
+    /** Teamränge, die höchsten zuerst. */
+    Map<String, Pick> team() {
+        Map<String, Pick> result = new LinkedHashMap<>();
+        List<RankService.StaffRank> all = new ArrayList<>(ranks.staff());
+        Collections.reverse(all);
+        all.forEach(r -> result.put(TEAM + r.role().name(), new Pick("🔰 " + r.name(), rgb(r.color()))));
+        return result;
+    }
+
+    /** Ränge der Spieler, die höchsten zuerst. */
+    Map<String, Pick> players() {
+        Map<String, Pick> result = new LinkedHashMap<>();
+        List<RankService.Rank> all = new ArrayList<>(ranks.all());
+        Collections.reverse(all);
+        all.forEach(r -> result.put(PLAYER + r.id(), new Pick(r.icon() + " " + r.name(), rgb(r.color()))));
+        return result;
+    }
+
+    String name(long rankId) {
+        return ranks.all().stream().filter(r -> r.id() == rankId).map(r -> r.icon() + " " + r.name()).findFirst().orElse("–");
+    }
+
+    private static int rgb(String color) {
+        return Integer.parseInt(color.substring(1), 16);
+    }
+
+    static boolean isRank(String key) {
+        return key.startsWith(TEAM) || key.startsWith(PLAYER);
+    }
+
+    /**
+     * Legt fehlende Rollen an, übernimmt geänderte Namen und Farben und löscht die Rollen gestrichener Ränge. Greift erst, wenn der
+     * Server eingerichtet ist.
+     *
+     * @return ob alles auf dem neuen Stand ist
+     */
+    boolean sync(Guild guild) {
+        long id = guild.getIdLong();
+        Role section = role(guild, "sep:game");
+        if (section == null || !guild.getSelfMember().canInteract(section)) {
+            return true;
+        }
+        Map<String, Pick> wanted = team();
+        wanted.putAll(players());
+        int changes = 0;
+        for (Map.Entry<String, Pick> e : wanted.entrySet()) {
+            Role role = role(guild, e.getKey());
+            Pick look = e.getValue();
+            if (role != null && (same(role, look) || !guild.getSelfMember().canInteract(role))) {
+                continue;
+            }
+            if (++changes > BATCH) {
+                return false;
+            }
+            if (role == null) {
+                role = guild.createRole().setName(look.name()).setColor(look.color()).setHoisted(true).setPermissions(Set.of()).complete();
+                settings.remember(id, e.getKey(), role.getIdLong());
+                if (role(guild, e.getKey()) == null) {
+                    // Ohne den Eintrag in der Bibliothek entstünde dieselbe Rolle immer wieder.
+                    throw new IllegalStateException("Die neue Rolle " + look.name() + " ist noch nicht bekannt");
+                }
+                unsorted = true;
+            } else {
+                role.getManager().setName(look.name()).setColor(look.color()).complete();
+            }
+        }
+        cleanUp(guild, wanted.keySet());
+        if (unsorted || !sorted(guild)) {
+            arrange(guild, wanted);
+        }
+        if (unsorted) {
+            // Erst jetzt gibt es alle Rollen, also bekommen sie beim nächsten Abgleich alle Verknüpften.
+            db.sql("UPDATE discord_links SET level = NULL").update();
+            unsorted = false;
+        }
+        return true;
+    }
+
+    private static boolean same(Role role, Pick look) {
+        return role.getName().equals(look.name()) && (role.getColors().getPrimaryRaw() & 0xFFFFFF) == look.color();
+    }
+
+    private void cleanUp(Guild guild, Set<String> wanted) {
+        Set<String> known = new HashSet<>(settings.objects(guild.getIdLong(), PLAYER).keySet());
+        known.addAll(settings.objects(guild.getIdLong(), OLD).keySet());
+        for (String key : known) {
+            if (wanted.contains(key)) {
+                continue;
+            }
+            Role role = role(guild, key);
+            if (role != null && guild.getSelfMember().canInteract(role)) {
+                try {
+                    role.delete().reason(key.startsWith(OLD) ? "Durch die neuen Ränge ersetzt" : "Rang gestrichen").complete();
+                } catch (ErrorResponseException e) {
+                    if (e.getErrorResponse() != ErrorResponse.UNKNOWN_ROLE) {
+                        throw e;
+                    }
+                }
+            }
+            settings.forget(guild.getIdLong(), key);
+        }
+    }
+
+    /** Stehen die Ränge der Spieler noch untereinander in der Reihenfolge des Spiels? */
+    private boolean sorted(Guild guild) {
+        List<Integer> positions = players().keySet().stream().map(key -> role(guild, key)).filter(Objects::nonNull)
+                .map(Role::getPosition).toList();
+        return positions.equals(positions.stream().sorted(Comparator.reverseOrder()).toList());
+    }
+
+    /**
+     * Neue Rollen stehen auf Discord ganz unten. Teamränge gehören unter die drei Rollen mit Rechten, damit die Rangfolge auf Discord
+     * von diesen abhängt, die Ränge der Spieler unter ihre Überschrift.
+     */
+    private void arrange(Guild guild, Map<String, Pick> wanted) {
+        List<Role> movable = guild.getRoles().stream().filter(r -> !r.isPublicRole() && guild.getSelfMember().canInteract(r)).toList();
+        Set<Long> ranked = new HashSet<>();
+        List<Role> team = pick(guild, wanted.keySet(), TEAM, ranked);
+        List<Role> players = pick(guild, wanted.keySet(), PLAYER, ranked);
+        List<Role> order = new ArrayList<>(guild.getRoles().stream().filter(r -> !r.isPublicRole() && !movable.contains(r)).toList());
+        long gameHead = settings.object(guild.getIdLong(), "sep:game").orElse(0);
+        for (Role role : movable) {
+            if (ranked.contains(role.getIdLong())) {
+                continue;
+            }
+            if (role.getIdLong() == gameHead) {
+                order.addAll(team);
+                order.add(role);
+                order.addAll(players);
+            } else {
+                order.add(role);
+            }
+        }
+        movable.stream().filter(r -> !order.contains(r)).forEach(order::add);
+        try {
+            guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(order::indexOf)).complete();
+        } catch (RuntimeException e) {
+            log.warn("Reihenfolge der Ränge auf Discord nicht geändert: {}", e.getMessage());
+        }
+    }
+
+    private List<Role> pick(Guild guild, Set<String> keys, String prefix, Set<Long> ranked) {
+        List<Role> result = new ArrayList<>();
+        for (String key : keys) {
+            Role role = key.startsWith(prefix) ? role(guild, key) : null;
+            if (role != null && guild.getSelfMember().canInteract(role)) {
+                result.add(role);
+                ranked.add(role.getIdLong());
+            }
+        }
+        return result;
+    }
+
+    private Role role(Guild guild, String key) {
+        OptionalLong id = settings.object(guild.getIdLong(), key);
+        return id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
+    }
+}

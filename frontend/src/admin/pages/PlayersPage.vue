@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { formatNumber } from '@/lib/format'
+import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../api'
 import { formatStamp, formatUntil, isActive } from '../dates'
-import { ROLE_LABEL, useAdmin } from '../store'
+import { useAdmin } from '../store'
 import type { PlayerRow } from '../types'
 import PlayerDetail from './players/PlayerDetail.vue'
 
@@ -49,7 +50,7 @@ watch(() => admin.id, (id) => id === undefined && load())
       <table class="table">
         <thead>
           <tr>
-            <th>Nr.</th><th>Name</th><th>E-Mail</th><th>Rolle</th><th class="num">Credits</th><th>Verbund</th>
+            <th>Nr.</th><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Rang</th><th class="num">Credits</th><th>Verbund</th>
             <th class="num">Gebäude</th><th class="num">Fahrzeuge</th><th>Zuletzt aktiv</th>
           </tr>
         </thead>
@@ -61,7 +62,8 @@ watch(() => admin.id, (id) => id === undefined && load())
               <span v-if="row.bannedUntil && isActive(row.bannedUntil)" class="tag tag-bad" :title="formatUntil(row.bannedUntil)">gesperrt</span>
             </td>
             <td>{{ row.email }}</td>
-            <td>{{ ROLE_LABEL[row.role] }}</td>
+            <td>{{ admin.roleName(row.role) }}</td>
+            <td :title="`${formatNumber(row.rankPoints)} Punkte`">{{ rankAt(admin.ranks, row.rankPoints)?.name }}</td>
             <td class="num">{{ formatNumber(row.credits) }}</td>
             <td>{{ row.alliance ?? '–' }}</td>
             <td class="num">{{ row.buildings }}</td>

@@ -1,9 +1,6 @@
 import type { EventTheme } from '@/lib/types'
-import type { LoginKind, MeasureRequest, PlayerLevel, Suspicion } from './types'
+import type { LoginKind, MeasureRequest, Suspicion } from './types'
 
-export const LEVEL_LABEL: Record<PlayerLevel, string> = {
-  BEGINNER: 'Einsteiger (bis 2 Wachen)', ADVANCED: 'Fortgeschritten (3 bis 9 Wachen)', EXPERT: 'Profis (ab 10 Wachen)',
-}
 export const THEME_LABEL: Record<EventTheme, string> = {
   NONE: 'Keine', WINTER: 'Winter', NEW_YEAR: 'Neujahr', CARNIVAL: 'Karneval', EASTER: 'Ostern', SUMMER: 'Sommer',
   AUTUMN: 'Herbst', HALLOWEEN: 'Halloween', STORM: 'Unwetter',

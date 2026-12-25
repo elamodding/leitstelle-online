@@ -27,13 +27,13 @@ onMounted(async () => (data.value = await admin.attempt(adminApi.economy)))
     <template v-if="data">
       <SettingsForm :settings="data.settings" :save="adminApi.saveEconomy" @saved="data.settings = $event" />
 
-      <h2>Einnahmen nach Spielerstufe</h2>
+      <h2>Einnahmen nach Rang</h2>
       <p class="muted">Vergütungen für Einsätze und Transporte der letzten sieben Tage. Eine aktive Stunde ist eine Stunde, in der ein Spieler etwas verdient hat.</p>
       <div class="scroll">
         <table class="table">
-          <thead><tr><th>Stufe</th><th class="num">Spieler</th><th class="num">Credits</th><th class="num">Aktive Stunden</th><th class="num">Credits je Stunde</th></tr></thead>
+          <thead><tr><th>Rang</th><th class="num">Spieler</th><th class="num">Credits</th><th class="num">Aktive Stunden</th><th class="num">Credits je Stunde</th></tr></thead>
           <tbody>
-            <tr v-for="row in data.income" :key="row.level">
+            <tr v-for="row in data.income" :key="row.rankId">
               <td>{{ row.label }}</td><td class="num">{{ formatNumber(row.players) }}</td><td class="num">{{ formatNumber(row.credits) }}</td>
               <td class="num">{{ formatNumber(row.activeHours) }}</td><td class="num"><strong>{{ formatNumber(row.creditsPerHour) }}</strong></td>
             </tr>

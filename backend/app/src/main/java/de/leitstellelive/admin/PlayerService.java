@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.missions.GlobalMissions;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.Memberships;
@@ -34,12 +35,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlayerService {
 
-    public record Row(long id, String name, String email, Role role, long credits, String alliance, int buildings,
+    public record Row(long id, String name, String email, Role role, long credits, long rankPoints, String alliance, int buildings,
                       int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil) {
     }
 
     /** @param secondFactor eine Authenticator-App ist eingerichtet */
-    public record Account(long id, String name, String email, Role role, long credits,
+    public record Account(long id, String name, String email, Role role, long credits, long rankPoints,
                           Instant createdAt, Instant lastSeen, Instant bannedUntil,
                           String banReason, Instant mutedUntil, String notes, boolean secondFactor) {
     }
@@ -100,7 +101,7 @@ public class PlayerService {
                         ORDER BY u.last_seen DESC, u.id LIMIT :limit OFFSET :offset""")
                 .param("query", query.trim().toLowerCase()).param("limit", PAGE).param("offset", page * PAGE)
                 .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("email"),
-                        Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getString("alliance"),
+                        Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getLong("rank_points"), rs.getString("alliance"),
                         rs.getInt("buildings"), rs.getInt("vehicles"), Sql.instant(rs, "created_at"),
                         Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"))).list();
     }
@@ -108,7 +109,7 @@ public class PlayerService {
     Account account(long id) {
         return db.sql("SELECT * FROM users WHERE id = :id").param("id", id).query((rs, i) -> new Account(id,
                 rs.getString("name"), rs.getString("email"), Role.valueOf(rs.getString("role")),
-                rs.getLong("credits"),
+                rs.getLong("credits"), rs.getLong("rank_points"),
                 Sql.instant(rs, "created_at"), Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"),
                 rs.getString("ban_reason"), Sql.instant(rs, "muted_until"), rs.getString("admin_notes"),
                 rs.getString("totp_secret") != null)).optional()
@@ -136,6 +137,15 @@ public class PlayerService {
         return new Detail(account, alliance, buildings.ofUser(id), vehicles.ofUser(id), personnel.ofUser(id),
                 missions.openVisibleTo(id).stream().filter(m -> m.ownerId() == id && !m.major()).toList(),
                 economy.statement(id, Long.MAX_VALUE), logins.latest(id), related, warnings);
+    }
+
+    /** Setzt die Punkte für den Rang. Prämien löst das nie aus, auch später nicht für die übersprungenen Ränge. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void setRankPoints(long id, long points) {
+        db.sql("UPDATE users SET rank_points = :points, rank_rewarded = greatest(rank_rewarded, :points) WHERE id = :id")
+                .param("points", points).param("id", id).update();
+        events.publishEvent(new ProfileChanged(id));
+        memberships.of(id).ifPresent(m -> events.publishEvent(new AllianceChanged(m.allianceId())));
     }
 
     /** Bucht mit Begründung, sichtbar im Kontoauszug des Spielers. */

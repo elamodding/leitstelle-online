@@ -7,6 +7,7 @@ import { ORG_NAMES } from '@/lib/orgs'
 import { inTimeShare } from '@/lib/statistics'
 import type { Statistics } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import RankMark from './RankMark.vue'
 import ResponseChart from './ResponseChart.vue'
 
 const PERIODS = [{ days: 1, label: '24 Stunden' }, { days: 7, label: '7 Tage' }, { days: 30, label: '30 Tage' }] as const
@@ -95,8 +96,8 @@ const ownBelow = computed(() => {
         <table v-if="data.ranking.length" class="table">
           <thead><tr><th class="num">Platz</th><th>Spieler</th><th class="num">Einsätze</th></tr></thead>
           <tbody>
-            <tr v-for="r in data.ranking" :key="r.userId" :class="{ own: r.userId === game.me?.id }"><td class="num">{{ r.rank }}</td><td>{{ r.name }}</td><td class="num">{{ formatNumber(r.missions) }}</td></tr>
-            <tr v-if="ownBelow" class="own"><td class="num">{{ ownBelow.rank }}</td><td>{{ ownBelow.name }}</td><td class="num">{{ formatNumber(ownBelow.missions) }}</td></tr>
+            <tr v-for="r in data.ranking" :key="r.userId" :class="{ own: r.userId === game.me?.id }"><td class="num">{{ r.rank }}</td><td>{{ r.name }} <RankMark :points="r.points" :staff="r.staff" /></td><td class="num">{{ formatNumber(r.missions) }}</td></tr>
+            <tr v-if="ownBelow" class="own"><td class="num">{{ ownBelow.rank }}</td><td>{{ ownBelow.name }} <RankMark :points="ownBelow.points" :staff="ownBelow.staff" /></td><td class="num">{{ formatNumber(ownBelow.missions) }}</td></tr>
           </tbody>
         </table>
         <p v-else class="muted">Noch hat niemand einen Einsatz abgeschlossen.</p>

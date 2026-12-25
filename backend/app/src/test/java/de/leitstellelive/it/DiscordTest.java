@@ -78,6 +78,8 @@ class DiscordTest extends AdminFixtures {
     private void setup() {
         build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
+        // Die Rollen für Ränge kommen danach in Portionen, die für den niedrigsten zuletzt.
+        eventually().until(() -> discord.role("Neuling") != null);
     }
 
     private void rebuild() {
@@ -706,12 +708,18 @@ class DiscordTest extends AdminFixtures {
 
         Client client = linked(LENA);
 
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Einsteiger"), roleId("Verknüpft")));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Neuling"), roleId("Verknüpft")));
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("Lena");
         command(LENA, List.of(), "profil");
         expectReply(client.name);
         JsonNode portal = owner.get(PATH + "/portal").body();
         assertThat(portal.get("links").get(0).get("player").asText()).isEqualTo(client.name);
+
+        // Aufstieg und Teamrang tauschen die Rollen aus.
+        db.sql("UPDATE users SET rank_points = 65000, role = 'TRIAL_MODERATOR' WHERE id = :id").param("id", client.id).update();
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA))
+                .contains(roleId("Disponent"), roleId("Moderator auf Probe"), roleId("Verknüpft")).doesNotContain(roleId("Neuling")));
 
         // Dasselbe Discord-Konto gehört danach nur noch zum zweiten Spielkonto.
         Client second = linked(LENA);
@@ -719,6 +727,34 @@ class DiscordTest extends AdminFixtures {
 
         ok(second.send("DELETE", "/api/v1/discord", null, true));
         eventually().until(() -> discord.memberRoles.get(LENA).isEmpty());
+    }
+
+    @Test
+    void rankRolesFollowTheGameAndNeverGrantRights() {
+        connect();
+        setup();
+        assertThat(discord.role("Oberdisponent").get("permissions").asLong()).isZero();
+        assertThat(discord.role("Leitender Admin").get("permissions").asLong()).isZero();
+        String known = roleId("Neuling");
+        ObjectNode old = foreignRole("260000000000000009", "🌱 Einsteiger");
+        discord.roles.put("260000000000000009", old);
+        db.sql("INSERT INTO discord_objects (guild_id, key, discord_id) VALUES (:guild, 'level:BEGINNER', 260000000000000009)")
+                .param("guild", Long.parseLong(FakeDiscord.GUILD)).update();
+
+        com.fasterxml.jackson.databind.node.ArrayNode ranks = (com.fasterxml.jackson.databind.node.ArrayNode)
+                owner.get(ADMIN + "/ranks").body().get("ranks");
+        ((ObjectNode) ranks.get(0)).put("name", "Azubi");
+        ranks.remove(1);
+        ok(owner.send("PUT", ADMIN + "/ranks", Map.of("ranks", ranks), true));
+        ok(owner.send("PUT", ADMIN + "/team/roles/ADMIN/look", Map.of("name", "Chef vom Dienst", "color", "#123456"), true));
+        reconnect();
+
+        eventually().untilAsserted(() -> {
+            assertThat(roleId("Azubi")).isEqualTo(known);
+            assertThat(discord.role("Chef vom Dienst")).isNotNull();
+            assertThat(discord.role("Praktikant")).isNull();
+            assertThat(discord.roles).doesNotContainKey("260000000000000009");
+        });
     }
 
     @Test

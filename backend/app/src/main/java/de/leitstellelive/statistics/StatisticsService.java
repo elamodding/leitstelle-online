@@ -1,5 +1,6 @@
 package de.leitstellelive.statistics;
 
+import de.leitstellelive.users.Role;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import java.time.Duration;
@@ -40,7 +41,11 @@ public class StatisticsService {
     public record Utilization(String org, int vehicles, double share) {
     }
 
-    public record Rank(int rank, long userId, String name, long missions) {
+    /**
+     * @param points Punkte für den Rang als Spieler
+     * @param staff  Rang im Team, {@code null} bei Spielern oder wenn ihn niemand sehen soll
+     */
+    public record Rank(int rank, long userId, String name, long missions, long points, Role staff) {
     }
 
     /**
@@ -166,13 +171,14 @@ public class StatisticsService {
     private List<Rank> ranking(int days, Instant now) {
         return rankings.compute(days, (d, old) -> old != null && old.at.isAfter(now.minus(RANKING_AGE)) ? old
                 : new Ranking(now, db.sql("""
-                                SELECT rank() OVER (ORDER BY count(*) DESC), m.user_id, u.name, count(*)
+                                SELECT rank() OVER (ORDER BY count(*) DESC), m.user_id, u.name, count(*), u.rank_points, u.role
                                 FROM missions m JOIN users u ON u.id = m.user_id
                                 WHERE m.state = 'DONE' AND m.finished_at >= :since AND NOT m.major
                                     AND m.special IS DISTINCT FROM 'TEST'
-                                GROUP BY m.user_id, u.name ORDER BY 1, lower(u.name)""")
+                                GROUP BY m.user_id, u.name, u.rank_points, u.role ORDER BY 1, lower(u.name)""")
                         .param("since", Sql.ts(now.minus(Duration.ofDays(days))))
-                        .query((rs, i) -> new Rank(rs.getInt(1), rs.getLong(2), rs.getString(3), rs.getLong(4)))
+                        .query((rs, i) -> new Rank(rs.getInt(1), rs.getLong(2), rs.getString(3), rs.getLong(4),
+                                rs.getLong(5), Role.visible(rs.getString(6), settings.getBoolean("feature.staffTags"))))
                         .list())).all;
     }
 }

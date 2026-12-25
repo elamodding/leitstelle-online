@@ -336,6 +336,16 @@ public class DiscordSettings {
                 .param("key", key).query(Long.class).optional().map(OptionalLong::of).orElseGet(OptionalLong::empty);
     }
 
+    /** Alles Angelegte, dessen Schlüssel mit {@code prefix} beginnt. */
+    Map<String, Long> objects(long guild, String prefix) {
+        Map<String, Long> result = new java.util.LinkedHashMap<>();
+        db.sql("SELECT key, discord_id FROM discord_objects WHERE guild_id = :guild AND starts_with(key, :prefix) ORDER BY key")
+                .param("guild", guild).param("prefix", prefix).query(rs -> {
+                    result.put(rs.getString(1), rs.getLong(2));
+                });
+        return result;
+    }
+
     /** Nach dem Löschen eines einzelnen Kanals oder einer Rolle. */
     @Transactional
     public void gone(long guild, long id) {
