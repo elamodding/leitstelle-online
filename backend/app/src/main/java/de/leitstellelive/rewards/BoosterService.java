@@ -3,6 +3,7 @@ package de.leitstellelive.rewards;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MembershipChanged;
+import de.leitstellelive.core.GameEvents.PaceChanged;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
@@ -271,6 +272,11 @@ public class BoosterService {
     /** Mit dem Verbund wechseln auch die Verbandsbooster, die für den Spieler gelten. */
     @EventListener
     void on(MembershipChanged event) {
+        jobs.schedule(PACE_JOB, event.userId(), Sql.now());
+    }
+
+    @EventListener
+    void on(PaceChanged event) {
         jobs.schedule(PACE_JOB, event.userId(), Sql.now());
     }
 

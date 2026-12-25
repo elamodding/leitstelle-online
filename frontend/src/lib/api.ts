@@ -31,6 +31,7 @@ import type {
   PlayerEvent,
   PlayerSettings,
   Profile,
+  Tempo,
   Protocol,
   PublicConfig,
   Rank,
@@ -142,6 +143,7 @@ export const api = {
   readInbox: () => request<void>('POST', '/api/v1/inbox/read'),
   deleteInbox: (id: number) => request<void>('DELETE', `/api/v1/inbox/${id}`),
   setSpeed: (speed: number) => request<Profile>('PUT', '/api/v1/me/speed', { speed }),
+  setTempo: (tempo: Tempo & { speed: number }) => request<Profile>('PUT', '/api/v1/me/tempo', tempo),
   saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),
   transactions: (before?: number) =>
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),

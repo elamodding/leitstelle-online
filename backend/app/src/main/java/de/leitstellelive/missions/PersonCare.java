@@ -136,6 +136,7 @@ class PersonCare {
         List<Building> places = major == null ? buildings.usableBy(userId)
                 : major.global() ? List.of() : buildings.ofAlliance(major.allianceId());
         List<Person> existing = persons.ofMission(missionId);
+        double tempo = major != null && major.global() ? users.serverWorkTempo() : users.workTempo(userId);
         PersonGroup patients = template.patients();
         String role = patients.roleOr(PATIENT_ROLE);
         if (roles.contains(role)) {
@@ -144,7 +145,7 @@ class PersonCare {
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
                 addPatient(userId, missionId, template.key(), describe(template), patients.departments(),
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
-                        hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients), i > 1);
+                        hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients, tempo), i > 1);
             }
         }
         PersonGroup prisoners = template.prisoners();
@@ -152,7 +153,7 @@ class PersonCare {
         if (roles.contains(role) && hasCells(places)) {
             for (int i = count(prisoners) - count(existing, Kind.PRISONER); i > 0; i--) {
                 persons.insert(userId, missionId, Kind.PRISONER, settings.randomName(), null, false, true, role,
-                        treatment(prisoners), null, 3);
+                        treatment(prisoners, tempo), null, 3);
             }
         }
     }
@@ -464,7 +465,8 @@ class PersonCare {
         return (int) list.stream().filter(p -> p.kind() == kind).count();
     }
 
-    private static long treatment(PersonGroup group) {
-        return Math.round(1000 * group.treatmentSeconds() * ThreadLocalRandom.current().nextDouble(0.7, 1.3));
+    /** Das Tempo steht mit dem Einsatz fest, ein späterer Wechsel gilt erst für neue. */
+    private static long treatment(PersonGroup group, double tempo) {
+        return Math.round(1000 * group.treatmentSeconds() * ThreadLocalRandom.current().nextDouble(0.7, 1.3) / tempo);
     }
 }

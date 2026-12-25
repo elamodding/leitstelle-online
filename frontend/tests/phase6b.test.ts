@@ -92,19 +92,21 @@ describe('world settings', () => {
     game.apply({ type: 'world.changed', at, data: {} })
     await vi.waitFor(() => expect(game.world.snippets).toEqual(['Neu']))
   })
-  it('skips speeds the team does not allow', async () => {
+  it('resumes at the speed from before the pause if the team still allows it', async () => {
     const game = useGame()
-    game.world = world({}, { maxSpeed: 1 })
     const sent: unknown[] = []
     vi.stubGlobal('fetch', vi.fn((_: string, init: { body: string }) => {
       const { speed } = JSON.parse(init.body) as { speed: number }
       sent.push(speed)
       return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ gameSpeed: speed })) })
     }))
-    game.me = { gameSpeed: 1 } as Profile
-    await game.cycleSpeed()
-    await game.cycleSpeed()
-    expect(sent).toEqual([0, 1])
+    game.me = { gameSpeed: 3 } as Profile
+    await game.togglePause()
+    await game.togglePause()
+    await game.togglePause()
+    game.world = world({}, { maxSpeed: 2 })
+    await game.togglePause()
+    expect(sent).toEqual([0, 3, 0, 1])
   })
 })
 

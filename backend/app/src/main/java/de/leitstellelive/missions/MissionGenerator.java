@@ -42,9 +42,11 @@ public class MissionGenerator implements JobHandler {
 
     static final String JOB = "mission.generate";
     private static final long FIRST_MISSION_SECONDS = 15;
+    /** So lange nach dem letzten Lebenszeichen gilt jemand als gegangen, kurze Verbindungsabbrüche zählen nicht. */
+    private static final long AWAY_SECONDS = 120;
 
-    /** @param calls möchte Notrufe selbst abfragen */
-    private record Player(int speed, Instant lastSeen) {
+    /** @param maxWaiting so viele unbearbeitete Einsätze dürfen warten, 0 = unbegrenzt */
+    private record Player(double speed, Instant lastSeen, int maxWaiting, boolean pauseAway) {
     }
 
     /** @param possible alle Vorlagen, die gerade in Frage kamen */
@@ -118,7 +120,7 @@ public class MissionGenerator implements JobHandler {
         return db.sql("SELECT game_speed, last_generated_at FROM users WHERE id = :id AND last_generated_at IS NOT NULL")
                 .param("id", userId)
                 .query((rs, i) -> Sql.instant(rs, "last_generated_at").plusMillis(Math.round(
-                        1000 * interval(userId) / Math.max(1, speed(rs.getInt(1))))))
+                        1000 * interval(userId) / speed(rs.getDouble(1)))))
                 .optional().filter(regular -> regular.isAfter(soon)).orElse(soon);
     }
 
@@ -129,9 +131,9 @@ public class MissionGenerator implements JobHandler {
                         buildings.ofUser(userId).stream().filter(b -> b.slots() > 0).toList()));
     }
 
-    /** Gewählte Geschwindigkeit, begrenzt auf die erlaubte. */
-    private int speed(int chosen) {
-        return (int) Math.min(chosen, settings.getLong("game.maxSpeed"));
+    /** Gewählte Häufigkeit, begrenzt auf die erlaubte. Während der Pause zählt der normale Abstand. */
+    private double speed(double chosen) {
+        return chosen == 0 ? 1 : Math.min(chosen, settings.getDouble("game.maxSpeed"));
     }
 
     /** Eigene fertige Gebäude mit Stellplätzen. Nur bei ihnen entstehen Einsätze. */
@@ -175,16 +177,19 @@ public class MissionGenerator implements JobHandler {
 
     @Override
     public Instant run(long userId) {
-        Player player = db.sql("SELECT game_speed, last_seen FROM users WHERE id = :id").param("id", userId)
-                .query((rs, i) -> new Player(rs.getInt(1), Sql.instant(rs, "last_seen"))).optional().orElse(null);
-        Instant activeSince = Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes"));
+        Player player = db.sql("SELECT game_speed, last_seen, max_waiting, pause_away FROM users WHERE id = :id").param("id", userId)
+                .query((rs, i) -> new Player(rs.getDouble(1), Sql.instant(rs, "last_seen"), rs.getInt(3), rs.getBoolean(4))).optional().orElse(null);
         // Krankenhäuser ohne Stellplätze erhöhen weder die Zahl der Einsätze noch ziehen sie welche an.
         List<Building> all = buildings.usableBy(userId);
         List<Building> own = generating(userId, all);
-        if (player == null || player.speed == 0 || player.lastSeen.isBefore(activeSince) || own.isEmpty()) {
+        long patience = 60 * settings.getLong("missions.activeMinutes");
+        if (player == null || player.speed == 0 || own.isEmpty() || player.lastSeen.isBefore(
+                Sql.now().minusSeconds(player.pauseAway ? Math.min(AWAY_SECONDS, patience) : patience))) {
             return null;
         }
-        create(userId, all, own, random -> random < callShare(userId));
+        if (player.maxWaiting == 0 || missions.unattendedSince(userId, Instant.EPOCH) < player.maxWaiting) {
+            create(userId, all, own, random -> random < callShare(userId));
+        }
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
         double seconds = interval(userId) / speed(player.speed)

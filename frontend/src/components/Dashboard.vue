@@ -37,6 +37,7 @@ import SetupDialog from './SetupDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import RewardDialog from './RewardDialog.vue'
+import TempoDialog from './TempoDialog.vue'
 import RankUpCard from './RankUpCard.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
 import StationPanel from './StationPanel.vue'
@@ -222,6 +223,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <GoalsDialog v-else-if="game.dialog?.kind === 'goals'" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
+    <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
     <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />

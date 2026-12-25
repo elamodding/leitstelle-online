@@ -2,6 +2,7 @@ package de.leitstellelive.missions;
 
 import de.leitstellelive.rewards.BoosterService;
 import java.util.stream.Stream;
+import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.DoctorPickup;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -118,6 +119,7 @@ public class MissionService {
     private final GameSettings settings;
     private final JobService jobs;
     private final BoosterService boosters;
+    private final UserService users;
     private final EventService gameEvents;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -126,7 +128,7 @@ public class MissionService {
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
-                          RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, EventService gameEvents,
+                          RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
         this.vehicles = vehicles;
@@ -150,6 +152,7 @@ public class MissionService {
         this.settings = settings;
         this.jobs = jobs;
         this.boosters = boosters;
+        this.users = users;
         this.gameEvents = gameEvents;
         this.events = events;
         this.tx = tx;
@@ -684,7 +687,8 @@ public class MissionService {
         boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
                 .allMatch(s -> s.missing() == 0);
         double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
-                * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
+                * (mission.global() ? users.serverWorkTempo()
+                        : users.workTempo(mission.userId()) * boosters.factor(mission.userId(), BoosterService.Kind.WORK));
         if (fulfilled && (mission.workEndsAt() == null || speed != mission.workSpeed())) {
             long remaining = mission.remainingAt(now);
             long millis = Math.round(remaining / speed);
