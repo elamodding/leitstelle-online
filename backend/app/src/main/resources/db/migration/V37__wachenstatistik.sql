@@ -5,7 +5,9 @@ ALTER TABLE mission_vehicles ADD COLUMN building_id bigint REFERENCES buildings 
 -- Wache des Fahrzeugs, das die Person zum Ziel gebracht hat. Die Vergütung zählt für sie.
 ALTER TABLE mission_persons ADD COLUMN carried_from bigint REFERENCES buildings ON DELETE SET NULL;
 
-UPDATE mission_vehicles mv SET building_id = v.building_id FROM vehicles v WHERE v.id = mv.vehicle_id;
+-- Die Statistik reicht 30 Tage zurück, ältere Fahrten bleiben ohne Wache.
+UPDATE mission_vehicles mv SET building_id = v.building_id FROM vehicles v
+WHERE v.id = mv.vehicle_id AND (mv.state <> 'RELEASED' OR mv.alarmed_at > now() - interval '31 days');
 -- Bisher wurde die Wache nicht gespeichert. Für laufende und jüngere Einsätze gilt die nächste eigene mit Fahrzeugen.
 UPDATE missions m SET building_id = (
     SELECT b.id FROM buildings b WHERE b.user_id = m.user_id

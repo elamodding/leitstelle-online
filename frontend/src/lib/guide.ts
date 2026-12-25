@@ -146,6 +146,7 @@ export function basicHints(step: TutorialStep, placing: boolean): Hint[] {
         info('mission-needs', 'Das wird gebraucht', 'Hier steht, was an der Einsatzstelle noch fehlt. Die Liste wird kürzer, sobald Fahrzeuge ankommen.', 'mission'),
         act('alarm-send', 'Schick sie los!', 'Dein Fahrzeug ist ausgewählt. Drücke auf „Alarmieren“.'),
         act('mission-vehicle', 'Hake dein Fahrzeug an', 'Hier stehen deine freien Fahrzeuge, das nächste zuerst. Setze den Haken bei deinem Fahrzeug.'),
+        act('mission-free', 'Gerade ist kein Fahrzeug frei', 'Warte, bis eines zurück ist. Zeigt es Status 6, fehlen Leute oder eine Ausbildung. Der Grund steht in deiner Wache beim Fahrzeug.'),
         act('mission-open', 'Dein erster Einsatz!', 'Jemand braucht Hilfe. Drücke auf „Alarm“, um den Einsatz zu öffnen.'),
         panel('missions', 'Einsätze'),
       ]

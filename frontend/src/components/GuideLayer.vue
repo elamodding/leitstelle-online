@@ -82,7 +82,8 @@ function look() {
     element = found.element
     hint.value = found.hint
     const seen = visible(element)
-    if (fresh && (!seen || seen.height < Math.min(element.offsetHeight, innerHeight / 2) - 2)) reveal(element)
+    const cut = seen && (seen.width < Math.min(element.offsetWidth, innerWidth / 2) - 2 || seen.height < Math.min(element.offsetHeight, innerHeight / 2) - 2)
+    if (fresh && (!seen || cut)) reveal(element)
     hidden.value = !seen
     box.value = seen && { x: seen.x - 5, y: seen.y - 5, width: seen.width + 10, height: seen.height + 10 }
   }

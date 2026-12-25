@@ -77,7 +77,7 @@ const SCENES = {
     + arrow(230, 48, 252, 32) + house(258, 4, FIRE) + arrow(230, 62, 252, 82) + truck(256, 78, EMS, false) + text(160, 128, 'Sparen, ausbauen, größere Einsätze schaffen', 11, GOLD),
   guide: () => card(18, 18, 284, 118) + rect(18, 18, 284, 20, '#333', 5) + button(196, 100, 84, 'Drück mich', true) + pointer(238, 92)
     + bubble(38, 50, 138, 50, text(48, 68, 'Hier geht es weiter', 12, '#111', 'start') + rect(48, 76, 96, 4, '#bbb', 2) + rect(48, 85, 70, 4, '#bbb', 2)),
-  expand: () => house(24, 42, FIRE, 1) + text(46, 112, 'Stufe 1') + arrow(88, 72, 128, 72, GOLD) + house(146, 42, FIRE, 3, 2) + text(194, 112, 'Stufe 3') + text(284, 60, '+ Platz', 13, GOLD) + text(284, 78, '+ Personal', 13, GOLD),
+  expand: () => house(24, 42, FIRE, 1) + text(46, 112, 'Stufe 1') + arrow(88, 72, 128, 72, GOLD) + house(146, 42, FIRE, 3, 2) + text(194, 112, 'Stufe 3') + text(281, 60, '+ Platz', 12, GOLD) + text(281, 78, '+ Personal', 12, GOLD),
   shop: () => card(14, 12, 136, 122, truck(44, 28, FIRE, false, 1.2) + text(26, 88, 'LF 20', 13, '#fff', 'start') + rect(26, 98, 112, 5, '#444', 2) + rect(26, 98, 84, 5, '#3b9fe0', 2) + rect(26, 110, 112, 5, '#444', 2) + rect(26, 110, 60, 5, GOLD, 2))
     + text(170, 40, 'Besatzung', 12, INK, 'start') + person(172, 50, THW) + person(196, 50, THW) + person(220, 50, THW) + button(170, 108, 120, 'LF 20 kaufen', true) + pointer(230, 100),
   staff: () => `<path d="M22 62l54-26v60L22 74z" fill="${RED}"/>` + rect(12, 60, 14, 17, '#d8d8d8', 3) + line('M34 78l6 24', '#d8d8d8', 6) + line('M90 48l14-8M94 66h16M90 84l14 8', GOLD)

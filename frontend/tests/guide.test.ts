@@ -74,7 +74,7 @@ describe('Ablauf', () => {
     const guide = useGuide()
     expect(guide.hints.map((h) => h.target)).toEqual(['start-first', 'bar-start', 'close'])
     game.dialog = { kind: 'help' }
-    expect(guide.hints.at(-1)!.target).not.toBe('close')
+    expect(guide.hints).toEqual([])
     game.dialog = null
     game.placing = { kind: 'building', name: 'x', type: {}, alliance: false } as never
     const cost = guide.hints[0]!

@@ -531,7 +531,7 @@ export const useGame = defineStore('game', () => {
             void setTutorial(false)
             // Wer gerade etwas anderes offen hat, wird nicht unterbrochen.
             if (!dialog.value || (dialog.value.kind === 'mission' && dialog.value.id === id)) dialog.value = { kind: 'tour', finished: true }
-            else notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Was noch alles geht, zeigt dir der Rundgang unter „Hilfe“, „Anleitung“.'
+            else notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Was noch alles geht, zeigen dir die Lektionen unter „Hilfe“, „Anleitung“.'
           }
         }
         if (dialog.value?.kind === 'mission' && dialog.value.id === id) dialog.value = null

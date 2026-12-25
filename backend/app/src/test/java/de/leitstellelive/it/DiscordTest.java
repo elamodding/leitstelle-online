@@ -672,8 +672,12 @@ class DiscordTest extends AdminFixtures {
         assertThat(client.get("/ws").body().get("discordRequired").asBoolean()).isTrue();
         ok(client.get("/api/v1/me"));
         assertThat(client.get("/api/v1/discord").body().get("required").asBoolean()).isTrue();
+        // Ein umgeschriebener Pfad führt nicht vorbei.
+        assertThat(client.get("/%61pi/v1/state").status()).isGreaterThanOrEqualTo(400);
         // Auch das Team spielt nur verknüpft, verwaltet aber weiter.
         assertThat(owner.get("/api/v1/state").status()).isEqualTo(403);
+        ok(owner.get("/api/v1/places?q=Berlin"));
+        assertThat(client.get("/api/v1/places?q=Berlin").status()).isEqualTo(403);
         // Die Absage kommt hier erst vom WebSocket, weil es keine echte Verbindung ist.
         assertThatThrownBy(() -> owner.get("/ws")).hasStackTraceContaining("'Can'");
 

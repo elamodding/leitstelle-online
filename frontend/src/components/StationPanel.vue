@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { isUnfinished, remaining } from '@/lib/construction'
@@ -56,9 +56,9 @@ function toggleFilter(key: Filter) {
   if (!filters.value.delete(key)) filters.value.add(key)
 }
 
-/** Zahlen je Wache, auf Wunsch eingeblendet. Sie laden neu, wenn Einsätze kommen oder gehen. */
+/** Zahlen je Wache, auf Wunsch eingeblendet und regelmäßig erneuert. */
 const DAYS = 7
-const RELOAD_MS = 60_000
+const RELOAD_MS = 30_000
 const STORE = 'station-statistics'
 const shown = ref(!viewedPlayer && localStorage.getItem(STORE) === '1')
 const numbers = ref(new Map<number, StationSummary>())
@@ -69,11 +69,8 @@ async function load() {
   // Ohne Meldung bei einem Fehler, der nächste Versuch kommt von selbst.
   const list = await api.stationSummaries(DAYS).catch(() => undefined)
   if (list) numbers.value = new Map(list.map((s) => [s.buildingId, s]))
-  plan(RELOAD_MS)
-}
-function plan(ms: number) {
   clearTimeout(timer)
-  if (shown.value) timer = setTimeout(load, ms)
+  if (shown.value) timer = setTimeout(load, RELOAD_MS)
 }
 function toggleNumbers() {
   shown.value = !shown.value
@@ -81,7 +78,6 @@ function toggleNumbers() {
   void load()
 }
 void load()
-watch(() => game.missions.size, () => plan(3000))
 onBeforeUnmount(() => {
   shown.value = false
   clearTimeout(timer)

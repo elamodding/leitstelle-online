@@ -15,7 +15,8 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - Gleichzeitige Einsätze gelten jetzt je Wache: „Wirtschaft“, „Einsätze“, Grundwert (3) und Zahl der Fahrzeuge für einen Einsatz mehr
   (3, 0 = nie). Die alten Werte „Grundwert“ und „zusätzlich je Gebäude“ entfallen, eigene Einstellungen dazu gelten nicht mehr
 - Offene Einsätze über der neuen Grenze bleiben. Neue entstehen erst, wenn die Wache wieder darunter liegt
-- Einsätze der letzten 30 Tage ordnet das Update der nächstgelegenen Wache des Spielers zu, ältere bleiben ohne Wache
+- Einsätze der letzten 30 Tage ordnet das Update der nächstgelegenen Wache des Spielers zu, ältere bleiben ohne Wache.
+  Vergütungen für Transporte zählen in der Statistik der Wache erst ab dem Update
 
 ## 0.24.0
 

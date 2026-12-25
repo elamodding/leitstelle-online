@@ -6,7 +6,7 @@ import { isRinging } from './lib/call'
 import { basicHints, CLOSE_HINT, hintKey, LESSONS, NEXT_LESSONS, type Hint, type LessonKey } from './lib/guide'
 import { tutorialStep } from './lib/tutorial'
 
-/** Fenster, in denen man in Ruhe liest. Dort drängt kein Hinweis zum Schließen. */
+/** Fenster, in denen man in Ruhe liest. Dort schweigen die Hinweise. */
 const QUIET = ['tour', 'intro', 'help', 'inbox', 'settings', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'statistics', 'alliance']
 
 /** Steuert, welcher Hinweis gerade gezeigt wird: Einführung bis zum ersten Einsatz oder eine Lektion. */
@@ -49,11 +49,10 @@ export const useGuide = defineStore('guide', () => {
 
   const ringing = computed(() => game.dialog?.kind === 'mission' && isRinging(game.missions.get(game.dialog.id)))
   const hints = computed<Hint[]>(() => {
-    if (!ready.value) return []
+    if (!ready.value || ringing.value || (game.dialog && QUIET.includes(game.dialog.kind))) return []
     const list = lesson.value ? lesson.value.steps[index.value] ?? []
       : running.value ? basicHints(step.value, game.placing?.kind === 'building').filter((h) => !read.value.has(hintKey(h))) : []
-    if (!list.length || ringing.value || (game.dialog && QUIET.includes(game.dialog.kind))) return list
-    return [...list, CLOSE_HINT]
+    return list.length ? [...list, CLOSE_HINT] : []
   })
   const last = computed(() => !!lesson.value && index.value === lesson.value.steps.length - 1)
 
@@ -78,8 +77,12 @@ export const useGuide = defineStore('guide', () => {
   /** „Weiter“ in der Sprechblase. */
   function advance(hint: Hint) {
     if (!lesson.value) read.value.add(hintKey(hint))
-    else if (last.value) void finish()
-    else index.value++
+    else if (!last.value) index.value++
+    else {
+      // Das Fenster verdeckt sonst die Leiste mit der nächsten Lektion.
+      game.dialog = null
+      void finish()
+    }
   }
   function fold(hint: Hint) {
     folded.value.add(hintKey(hint))

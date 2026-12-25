@@ -63,7 +63,7 @@ public class DiscordGate extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof SessionUser user && belongsToGame(request.getRequestURI(), user)
+        if (auth != null && auth.getPrincipal() instanceof SessionUser user && belongsToGame(request.getServletPath(), user)
                 && !blocked(Set.of(user.id())).isEmpty()) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json;charset=UTF-8");
@@ -73,10 +73,18 @@ public class DiscordGate extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** Anmeldung, das Verknüpfen selbst und der Admin-Bereich mit seinem Live-Kanal bleiben erreichbar. */
+    /**
+     * Anmeldung, das Verknüpfen selbst und der Admin-Bereich mit seinem Live-Kanal bleiben erreichbar.
+     *
+     * @param path entschlüsselter Pfad, nach dem auch die Controller zugeordnet werden. Der rohe ließe sich umschreiben
+     */
     private static boolean belongsToGame(String path, SessionUser user) {
         if (path.equals("/ws")) {
             return !user.role().isStaff();
+        }
+        // Der Admin-Bereich zeigt damit eingereichte Grafiken und sucht Orte.
+        if (user.role().isStaff() && (path.startsWith("/api/v1/graphics/images/") || path.equals("/api/v1/places"))) {
+            return false;
         }
         return path.startsWith("/api/v1/") && !path.equals("/api/v1/config") && !path.equals("/api/v1/me")
                 && !path.equals("/api/v1/discord") && !path.startsWith("/api/v1/discord/")

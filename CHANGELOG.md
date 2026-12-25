@@ -9,7 +9,7 @@ Stand 2026-12-25.
 
 - Neue Einführung: Der nächste Knopf leuchtet, ein Pfeil zeigt darauf, und eine Sprechblase erklärt, was passiert
 - Nach dem ersten Einsatz geht es mit Lektionen weiter: Wache ausbauen, Personal gewinnen, Fahrzeug kaufen, Lehrgänge, Alarmvorlagen,
-  zweite Wache und Verbund. Alle findest du mit Bildern unter „Hilfe“, „Tutorial“
+  zweite Wache und Verbund. Alle findest du mit Bildern unter „Hilfe“, „Anleitung“
 - Statistik für jede Wache: verdiente Credits, gefahrene und entstandene Einsätze, Einsätze je Fahrzeug und was dort entstehen kann.
   „Statistik“ über der Wachenliste zeigt die wichtigsten Zahlen bei allen Wachen
 - Jede Wache hat höchstens 3 Einsätze zugleich, je 3 Fahrzeuge kommt einer dazu. Mit 3 Fahrzeugen sind es 4, mit 6 sind es 5

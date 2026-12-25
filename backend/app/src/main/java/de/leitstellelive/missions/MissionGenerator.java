@@ -185,8 +185,9 @@ public class MissionGenerator implements JobHandler {
         Map<Long, Long> limits = limits(own);
         Map<Long, Long> open = open(userId);
         List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
-        // Auch Einsätze ohne bekannte Wache zählen, etwa nach einem Abriss.
-        if (!free.isEmpty() && missions.countOpen(userId) < limits.values().stream().mapToLong(l -> l).sum()) {
+        // Einsätze ohne bekannte Wache, etwa nach einem Abriss, belegen die freien Plätze.
+        long unknown = missions.countOpen(userId) - open.values().stream().mapToLong(l -> l).sum();
+        if (unknown < free.stream().mapToLong(b -> limits.get(b.id()) - open.getOrDefault(b.id(), 0L)).sum()) {
             generate(userId, all, own, free);
         }
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")

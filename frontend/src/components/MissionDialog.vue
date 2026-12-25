@@ -304,7 +304,7 @@ function onClick(event: MouseEvent) {
         <MissionReports :key="mission.id" :mission="mission" />
         <MissionInfo :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
 
-        <div class="free-head">
+        <div class="free-head" data-guide="mission-free">
           <h3>Freie Fahrzeuge</h3>
           <button class="btn btn-small btn-primary" :disabled="!selected.size || busy" @click="alarm()">Alarmieren</button>
           <button class="btn btn-small" :disabled="!selected.size || busy" aria-label="Alarmieren und zum nächsten Einsatz" title="Alarmieren und zum nächsten Einsatz" @click="alarm(true)"><UiIcon name="next" /></button>

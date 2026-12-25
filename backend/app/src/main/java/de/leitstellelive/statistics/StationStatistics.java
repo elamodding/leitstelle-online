@@ -54,9 +54,12 @@ public class StationStatistics {
     /** Eingetroffene eigene Fahrzeuge. Wer vorher zurückgerufen wurde, zählt nicht. */
     private static final String ARRIVED = """
             arrived AS (
-                SELECT mv.mission_id, mv.vehicle_id, mv.building_id, mv.alarmed_at
+                SELECT mv.mission_id, mv.vehicle_id, mv.building_id
                 FROM mission_vehicles mv JOIN vehicles v ON v.id = mv.vehicle_id
-                WHERE v.user_id = :user AND (mv.state = 'ON_SITE' OR mv.released_at >= mv.arrive_at))""";
+                WHERE v.user_id = :user AND (mv.state = 'ON_SITE' OR mv.released_at >= mv.arrive_at)
+                """;
+    private static final String RECENT = ARRIVED + "AND mv.alarmed_at >= :since) ";
+    private static final String PAID = ARRIVED + "AND mv.mission_id IN (SELECT ref_id FROM income WHERE ref_type = 'mission')) ";
     /** Ein noch nicht geklärter Notruf darf sein wahres Stichwort nicht verraten. */
     private static final String KNOWN = " AND (m.state <> 'OPEN' OR coalesce(m.call_state, 'CONFIRMED') = 'CONFIRMED') "
             + "AND m.special IS DISTINCT FROM 'TEST' ";
@@ -81,16 +84,16 @@ public class StationStatistics {
                         SELECT building_id, count(*), count(*) FILTER (WHERE state = 'EXPIRED') FROM missions m
                         WHERE m.user_id = :user AND m.building_id IS NOT NULL AND m.created_at >= :since
                             AND m.special IS DISTINCT FROM 'TEST' GROUP BY building_id""").params(params));
-        Map<Long, long[]> driven = pairs(db.sql("WITH " + ARRIVED + """
+        Map<Long, long[]> driven = pairs(db.sql("WITH " + RECENT + """
                          SELECT a.building_id, count(DISTINCT a.mission_id), 0 FROM arrived a
                             JOIN missions m ON m.id = a.mission_id
-                        WHERE a.building_id IS NOT NULL AND a.alarmed_at >= :since AND m.special IS DISTINCT FROM 'TEST'
+                        WHERE a.building_id IS NOT NULL AND m.special IS DISTINCT FROM 'TEST'
                         GROUP BY a.building_id""").params(params));
-        Map<Long, long[]> credits = pairs(db.sql("WITH " + ARRIVED + """
-                        , income AS (
+        Map<Long, long[]> credits = pairs(db.sql("""
+                        WITH income AS (
                             SELECT ref_type, ref_id, amount FROM transactions WHERE user_id = :user
-                                AND created_at >= :since AND amount > 0 AND ref_type IN ('mission', 'person')
-                        ), shares AS (
+                                AND created_at >= :since AND amount > 0 AND ref_type IN ('mission', 'person')), """ + PAID + """
+                        , shares AS (
                             SELECT a.building_id, i.amount * count(*)
                                 / sum(count(*)) OVER (PARTITION BY i.ref_id) AS amount
                             FROM income i JOIN arrived a ON a.mission_id = i.ref_id
@@ -120,14 +123,13 @@ public class StationStatistics {
                 counts("SELECT m.keyword, count(*) FROM missions m WHERE m.building_id = :building "
                         + "AND m.user_id = :user AND m.created_at >= :since" + KNOWN
                         + "GROUP BY m.keyword ORDER BY 2 DESC, 1 LIMIT " + TOP, params),
-                counts("WITH " + ARRIVED + " SELECT m.keyword, count(DISTINCT m.id) FROM arrived a "
-                        + "JOIN missions m ON m.id = a.mission_id WHERE a.building_id = :building "
-                        + "AND a.alarmed_at >= :since" + KNOWN
+                counts("WITH " + RECENT + " SELECT m.keyword, count(DISTINCT m.id) FROM arrived a "
+                        + "JOIN missions m ON m.id = a.mission_id WHERE a.building_id = :building"
+                        + KNOWN
                         + "GROUP BY m.keyword ORDER BY 2 DESC, 1 LIMIT " + TOP, params),
-                counts("WITH " + ARRIVED + """
+                counts("WITH " + RECENT + """
                          SELECT v.callsign, count(m.id) FROM vehicles v
                             LEFT JOIN arrived a ON a.vehicle_id = v.id AND a.building_id = v.building_id
-                                AND a.alarmed_at >= :since
                             LEFT JOIN missions m ON m.id = a.mission_id AND m.special IS DISTINCT FROM 'TEST'
                         WHERE v.building_id = :building AND v.user_id = :user
                         GROUP BY v.id, v.callsign ORDER BY 2 DESC, 1""", params),
