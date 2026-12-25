@@ -194,6 +194,47 @@ class PatientTest extends PersonFixtures {
     }
 
     @Test
+    void theirDoctorOnSceneNeedsNoTeleDoctorAndPoliceDoesNotExamineAnyone() {
+        Client player = rich();
+        long station = building(player, "rettungswache", "Wache");
+        long rtw = vehicle(player, station, "rtw");
+        long nef = vehicle(player, station, "nef");
+        long police = vehicle(player, building(player, "polizeirevier", "Revier"), "fustw");
+        building(player, "krankenhaus", "Klinik");
+        long mission = mission(player, NONE_REQUIRED, 1, 1000, new PersonGroup(2, 2, 1, null, List.of("Chirurgie"), 1, 1, 600),
+                new PersonGroup(1, 1, 1, null, null, 0, 0, 600));
+        db.sql("UPDATE mission_persons SET severity = 2 WHERE mission_id = :id AND kind = 'PATIENT'").param("id", mission).update();
+        player.alarm(mission, police);
+        eventually().until(() -> persons(mission, "assessed").equals(List.of("false", "false", "true")));
+        assertThat(file(player, person(mission)).body().get("person").has("department")).isFalse();
+
+        player.alarm(mission, rtw, nef);
+        eventually().until(() -> state(mission).startsWith("TREATING,WAITING"));
+        long waiting = Long.parseLong(persons(mission, "id").get(1));
+        assertThat(file(player, waiting).body().has("teleDoctor")).isFalse();
+        assertThat(player.post("/api/v1/persons/" + waiting + "/tele-doctor", Map.of()).status()).isEqualTo(409);
+    }
+
+    @Test
+    void aFullHospitalCancelsTheAnnouncement() {
+        Client player = rich();
+        long rtw = vehicle(player, building(player, "rettungswache", "Wache"), "rtw");
+        long hospital = building(player, "krankenhaus", "Klinik");
+        long mission = mission(player, NONE_REQUIRED, 600, 1000, patient("Chirurgie", 0, 1, 600), PersonGroup.NONE);
+        player.alarm(mission, rtw);
+        eventually().until(() -> state(mission).equals("TREATING"));
+        long person = person(mission);
+        assertThat(put(player, "/api/v1/persons/" + person + "/destination", Map.of("buildingId", hospital)).status()).isEqualTo(204);
+        long other = mission(player, NONE_REQUIRED, 600, 1000, PersonGroup.NONE, PersonGroup.NONE);
+        fill(player, other, hospital, 10);
+        finishTreatment(person);
+        eventually().until(() -> db.sql("SELECT count(*) FROM radio_messages WHERE vehicle_id = :v AND text LIKE 'Sprechwunsch%'")
+                .param("v", rtw).query(Long.class).single() == 1);
+        assertThat(persons(mission, "target_building_id")).containsExactly("-");
+        assertThat(state(mission)).isEqualTo("READY");
+    }
+
+    @Test
     void lightlyInjuredLeaveAloneAndAFullHospitalLeadsToARequest() {
         Client player = rich();
         long station = building(player, "rettungswache", "Wache");

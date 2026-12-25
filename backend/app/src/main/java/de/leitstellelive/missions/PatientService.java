@@ -2,7 +2,6 @@ package de.leitstellelive.missions;
 
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService;
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameSettings;
@@ -69,7 +68,7 @@ public class PatientService {
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
     private final Memberships memberships;
-    private final Catalog catalog;
+    private final PersonCare care;
     private final EconomyService economy;
     private final GameSettings settings;
     private final JobService jobs;
@@ -77,7 +76,7 @@ public class PatientService {
 
     PatientService(PersonRepository persons, PatientConditions conditions, MissionRepository missions, MissionService missionService,
                    TransportService transports, VehicleRepository vehicles, BuildingService buildings, Memberships memberships,
-                   Catalog catalog, EconomyService economy, GameSettings settings, JobService jobs, ApplicationEventPublisher events) {
+                   PersonCare care, EconomyService economy, GameSettings settings, JobService jobs, ApplicationEventPublisher events) {
         this.persons = persons;
         this.conditions = conditions;
         this.missions = missions;
@@ -86,7 +85,7 @@ public class PatientService {
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.memberships = memberships;
-        this.catalog = catalog;
+        this.care = care;
         this.economy = economy;
         this.settings = settings;
         this.jobs = jobs;
@@ -108,7 +107,7 @@ public class PatientService {
                 condition == null || p.course() == null ? null : condition.course(),
                 own != null && condition != null, leaves ? transports.destinations(userId, own, aboard(own)) : List.of(),
                 canCallTeleDoctor(userId, p) ? settings.getLong("patients.teleDoctorCost") : null,
-                p.state() == State.WAITING && !p.urgent() && p.assessed());
+                p.state() == State.WAITING && !p.urgent() && p.assessed() && takesPart(mission, userId));
     }
 
     /** Alle, die das Fahrzeug gerade versorgt und transportieren wird. */
@@ -182,6 +181,9 @@ public class PatientService {
     @Transactional
     public void hurry(long userId, long personId) {
         Person p = lockOpen(userId, personId);
+        if (!takesPart(missions.find(p.missionId()).orElseThrow(PatientService::unknown), userId)) {
+            throw ApiException.forbidden("Dafür brauchst du ein eigenes Fahrzeug an der Einsatzstelle.");
+        }
         if (p.state() != State.WAITING || !p.assessed()) {
             throw ApiException.conflict("Dieser Patient wartet nicht mehr.");
         }
@@ -205,10 +207,17 @@ public class PatientService {
         missionService.evaluate(p.missionId(), Sql.now());
     }
 
+    /** Über die Reihenfolge entscheiden der Besitzer des Einsatzes und wer ein Fahrzeug vor Ort hat. */
+    private boolean takesPart(Mission mission, long userId) {
+        return mission.userId() == userId && !mission.global()
+                || vehicles.ofMission(mission.id()).stream().anyMatch(v -> v.userId() == userId && v.atScene());
+    }
+
+    /** Ein Notarzt vor Ort übernimmt selbst, sobald ein Fahrzeug frei ist. */
     private boolean canCallTeleDoctor(long userId, Person p) {
-        return p.state() == State.WAITING && p.assessed() && p.condition() != null && p.severity() > 1 && p.waitsForDoctor()
-                && vehicles.ofMission(p.missionId()).stream().anyMatch(v -> v.userId() == userId && v.status() == 4
-                && catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings()).hasRole(p.role()));
+        List<Vehicle> present = vehicles.ofMission(p.missionId()).stream().filter(v -> v.status() == 4).toList();
+        return present.stream().noneMatch(v -> care.hasRole(v, PersonCare.DOCTOR)) && p.state() == State.WAITING && p.assessed() && p.condition() != null && p.severity() > 1 && p.waitsForDoctor()
+                && present.stream().anyMatch(v -> v.userId() == userId && care.hasRole(v, p.role()));
     }
 
     /** Wer zu lange wartet, dem geht es schlechter. */
@@ -266,6 +275,9 @@ public class PatientService {
     }
 
     private void requireInvolved(Mission m, long userId) {
+        if (m.isUnclear()) {
+            throw unknown();
+        }
         if (m.userId() == userId && !m.major() || m.global() || m.allianceId() != null
                 && memberships.of(userId).filter(a -> a.allianceId() == m.allianceId()).isPresent()) {
             return;

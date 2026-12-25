@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { DOCTOR, SEVERITY_TEXT, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
 import type { CareCourse, PatientFile, TransportDestination } from '@/lib/types'
@@ -44,6 +44,7 @@ const VITALS = computed(() => {
 })
 
 async function load() {
+  if (viewedPlayer) return
   const result = await game.attempt(() => api.patient(props.id))
   if (result) file.value = result
 }
@@ -62,7 +63,8 @@ async function act(action: () => Promise<void>) {
 const toggle = (key: string) => {
   chosen.value = chosen.value.includes(key) ? chosen.value.filter((k) => k !== key) : [...chosen.value, key].slice(-COUNT)
 }
-const mark = (key: string) => (!person.value?.measures ? '' : file.value?.right.includes(key) ? 'good' : taken.value.includes(key) ? 'bad' : '')
+/** Die Lösung kommt erst mit der neu geladenen Akte. */
+const mark = (key: string) => (!person.value?.measures || !file.value?.right.length ? '' : file.value.right.includes(key) ? 'good' : taken.value.includes(key) ? 'bad' : '')
 const announce = (d?: TransportDestination) => act(() => api.patientDestination(props.id, d?.buildingId))
 </script>
 
@@ -72,7 +74,7 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
       <header class="head" :class="person.severity && `s${person.severity}`">
         <div class="who">
           <strong>{{ person.name }}</strong>
-          <span>{{ person.condition ?? (!patient ? 'Festgenommen' : person.assessed ? 'Geplanter Transport' : 'Noch nicht gesichtet') }}</span>
+          <span>{{ person.condition ?? (!patient ? 'Festgenommen' : person.assessed ? (['KTW', 'ITW'].includes(person.role) ? 'Geplanter Transport' : 'In Behandlung') : 'Noch nicht gesichtet') }}</span>
         </div>
         <span v-if="person.severity" class="grade"><SeverityTag :person="person" /> {{ SEVERITY_TEXT[person.severity] }}</span>
         <span v-if="person.score" class="score" :class="person.score > 0 ? 'good' : 'bad'">Vergütung {{ person.score > 0 ? '+' : '−' }}{{ Math.abs(person.score) }} %</span>
@@ -116,10 +118,10 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
         </section>
 
         <section v-if="leaves && (file.decidable || person.course)">
-          <h3>Vorgehen <span v-if="person.course" class="muted">{{ person.course === file.bestCourse ? 'gute Wahl' : 'das andere wäre besser gewesen' }}</span></h3>
+          <h3>Vorgehen <span v-if="person.course && file.bestCourse" class="muted">{{ person.course === file.bestCourse ? 'gute Wahl' : 'das andere wäre besser gewesen' }}</span></h3>
           <div class="courses">
             <button
-              v-for="c in COURSES" :key="c.key" class="choice" :class="{ on: person.course === c.key, good: person.course && c.key === file.bestCourse, bad: person.course === c.key && c.key !== file.bestCourse }"
+              v-for="c in COURSES" :key="c.key" class="choice" :class="{ on: person.course === c.key, good: person.course && c.key === file.bestCourse, bad: file.bestCourse && person.course === c.key && c.key !== file.bestCourse }"
               :aria-pressed="person.course === c.key" :disabled="busy || !!person.course" @click="act(() => api.patientCourse(id, c.key))"
             >
               <strong>{{ c.title }}</strong><small>{{ c.text }}</small>

@@ -124,34 +124,46 @@ public class TransportService {
 
     /** Ende der Versorgung: vor Ort entlassen oder Sprechwunsch für den Transport. */
     @Transactional
-    public void treated(long personId) {
+    public Optional<Dismissed> treated(long personId) {
         Person known = persons.find(personId).orElse(null);
         if (known == null || missions.lock(known.missionId()).isEmpty()) {
-            return;
+            return Optional.empty();
         }
         Person person = persons.find(personId).orElseThrow();
         Instant now = Sql.now();
+        Dismissed dismissed = null;
         // Nach einer Unterbrechung gibt es einen neuen Endzeitpunkt mit eigenem Job, dieser hier ist dann veraltet.
         if (person.state() != State.TREATING || person.treatedUntil().isAfter(now)) {
-            return;
+            return Optional.empty();
         }
         if (person.needsTransport()) {
             // Den Sprechwunsch sendet das Fahrzeug bei der Auswertung, wenn alle seine Personen versorgt sind.
             persons.ready(personId);
         } else {
             Vehicle vehicle = vehicles.find(person.vehicleId()).orElseThrow();
-            persons.leaveVehicle(personId, State.DONE);
+            persons.dismiss(personId);
             radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 4,
                     person.name() + " vor Ort versorgt, kein Transport");
-            payOnSite(person, vehicle);
+            dismissed = new Dismissed(person, vehicle.userId());
         }
         missionService.evaluate(person.missionId(), now);
+        return Optional.ofNullable(dismissed);
     }
 
-    private void payOnSite(Person person, Vehicle vehicle) {
+    /** Vor Ort versorgt von einem Fahrzeug des Spielers {@code helperId}. */
+    public record Dismissed(Person person, long helperId) {
+    }
+
+    /**
+     * Eigene Transaktion nach {@link #treated}: Dort kann der Einsatz enden und mehrere Konten sperren, eine zweite Buchung
+     * davor oder danach verletzt deren feste Reihenfolge.
+     */
+    @Transactional
+    public void payOnSite(Dismissed dismissed) {
+        Person person = dismissed.person;
         boolean test = missions.find(person.missionId()).map(m -> "TEST".equals(m.special())).orElse(true);
         if (person.kind() == Kind.PATIENT && person.condition() != null && !test) {
-            treasury.income(Map.of(vehicle.userId(), missionService.reward(
+            treasury.income(Map.of(dismissed.helperId, missionService.reward(
                             Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person)))),
                     "Versorgung vor Ort: " + person.name(), "person", person.id());
         }
@@ -238,8 +250,13 @@ public class TransportService {
         tx.executeWithoutResult(status -> {
             missions.lock(aboard.get(0).missionId());
             List<Person> left = persons.allOfVehicle(vehicleId, State.READY);
-            vehicles.find(vehicleId).filter(v -> v.status() == 5 && !left.isEmpty())
-                    .ifPresent(v -> care.askForDestination(v, left.get(0).missionId(), left));
+            vehicles.find(vehicleId).filter(v -> v.status() == 5 && !left.isEmpty()).ifPresent(v -> {
+                Person first = left.get(0);
+                persons.target(vehicleId, null);
+                care.askForDestination(v, first.missionId(), left);
+                missions.touch(first.missionId());
+                events.publishEvent(new MissionUpdated(first.userId(), first.missionId()));
+            });
         });
     }
 
@@ -397,6 +414,7 @@ public class TransportService {
         Instant leaves = now.plus(stay(person));
         persons.leavesAt(personId, leaves);
         jobs.schedule(LEAVE_JOB, personId, leaves);
+        buildings.changed(target);
         boolean empty = persons.ofVehicle(vehicle.id(), State.HANDOVER).isEmpty();
         if (empty) {
             vehicleService.release(vehicle, now);
@@ -515,7 +533,7 @@ public class TransportService {
 
         @Override
         public Instant run(long personId) {
-            transports.treated(personId);
+            transports.treated(personId).ifPresent(transports::payOnSite);
             return null;
         }
     }

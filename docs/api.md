@@ -411,7 +411,7 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
   Patienten. `state`: `WAITING`, `TREATING`, `READY` (an der Einsatzstelle), `TRANSPORT`, `HANDOVER`,
   `ADMITTED` (belegt Bett oder Zelle), `DONE`. `remainingMs` ist die offene Versorgungszeit; während
   `TREATING` gilt `treatedUntil`. `vehicleId` und `buildingId` fehlen, solange nicht zugeordnet.
-  `condition` (Krankheitsbild) und `severity` (1 rot, 2 gelb, 3 grün) fehlen, bis Rettungsdienst vor Ort ist (`assessed`), und immer bei
+  `condition` (Krankheitsbild) und `severity` (1 rot, 2 gelb, 3 grün) fehlen, bis Rettungsdienst vor Ort ist (`assessed`), ebenso `department`. Die ersten beiden fehlen immer bei
   Gefangenen und Krankentransporten. `worsensAt`: Beginnt bis dahin keine Versorgung, verschlechtert sich der Zustand. Entscheidungen
   des Spielers stehen in `measures`, `course`, `urgent` und `targetId`, siehe [Patientenakte](#patientenakte). `score` ist der Zu- oder
   Abschlag auf die Vergütung in Prozent.
@@ -1002,8 +1002,8 @@ Vor der Sichtung fehlen `findings` und `vitals`, `choices` ist leer. `right` und
 | `POST /persons/{id}/measures` | `{ "measures": ["infusion", "pain"] }`, genau zwei aus `choices`, einmalig. Je passender 5 % mehr Vergütung und 10 % kürzere Restzeit, je unpassender umgekehrt |
 | `POST /persons/{id}/course` | `{ "course": "GO" }` halbiert die Restzeit, `"STAY"` verlängert sie um 30 %. Einmalig, 10 % mehr oder weniger Vergütung |
 | `PUT /persons/{id}/destination` | `{ "buildingId": 9 }` meldet alle Personen des Fahrzeugs dort an, ohne `buildingId` nimmt es die Anmeldung zurück. Ein Bett ist damit nicht reserviert |
-| `POST /persons/{id}/urgent` | zieht eine wartende Person vor |
-| `POST /persons/{id}/tele-doctor` | ersetzt gegen Credits den Notarzt. Nur bei Gelb und Grün und mit eigenem passendem Fahrzeug vor Ort |
+| `POST /persons/{id}/urgent` | zieht eine wartende Person vor. Nur Besitzer des Einsatzes und wer ein Fahrzeug vor Ort hat, sonst 403 |
+| `POST /persons/{id}/tele-doctor` | ersetzt gegen Credits den Notarzt. Nur bei Gelb und Grün, mit eigenem passendem Fahrzeug vor Ort und solange dort kein Notarzt ist |
 
 Die ersten drei darf nur, wessen Fahrzeug die Person gerade versorgt (sonst 403), und nur währenddessen (sonst 409). Unbekannte Personen und
 fremde Einsätze: 404.

@@ -41,7 +41,8 @@ public class PersonRepository {
         /** Vor der Sichtung weiß niemand, was der Person fehlt. */
         Person visible(PatientConditions conditions) {
             PatientConditions.Condition c = conditions.find(condition);
-            return new Person(id, userId, missionId, kind, name, department, needsDoctor, needsTransport, role, state,
+            // Auch die Fachabteilung ließe auf das Krankheitsbild schließen.
+            return new Person(id, userId, missionId, kind, name, assessed || c == null ? department : null, needsDoctor, needsTransport, role, state,
                     treatmentMs, remainingMs, treatedUntil, vehicleId, buildingId, assessed && c != null ? c.name() : null,
                     assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId);
         }
@@ -122,9 +123,9 @@ public class PersonRepository {
     }
 
     /** Gesichtet: Ab jetzt sind Krankheitsbild und Kategorie bekannt. */
-    void assess(long missionId) {
-        db.sql("UPDATE mission_persons SET assessed = true WHERE mission_id = :mission AND state = 'WAITING'")
-                .param("mission", missionId).update();
+    void assess(long missionId, Kind kind) {
+        db.sql("UPDATE mission_persons SET assessed = true WHERE mission_id = :mission AND state = 'WAITING' AND kind = :kind")
+                .param("kind", kind.name()).param("mission", missionId).update();
     }
 
     void worsensAt(long id, Instant at) {
@@ -208,9 +209,20 @@ public class PersonRepository {
 
     /** Übergeben: Die Wache des Fahrzeugs bleibt für die Statistik stehen. */
     void handOver(long id) {
+        carried(id);
+        leaveVehicle(id, State.ADMITTED);
+    }
+
+    /** Vor Ort versorgt, kein Transport. */
+    void dismiss(long id) {
+        carried(id);
+        leaveVehicle(id, State.DONE);
+    }
+
+    /** Merkt sich die Wache des Fahrzeugs, ihr werden die Einnahmen zugerechnet. */
+    private void carried(long id) {
         db.sql("UPDATE mission_persons SET carried_from = (SELECT v.building_id FROM vehicles v WHERE v.id = vehicle_id) "
                 + "WHERE id = :id").param("id", id).update();
-        leaveVehicle(id, State.ADMITTED);
     }
 
     /** Vor Ort versorgt oder abgegeben: Das Fahrzeug ist wieder frei für andere. */

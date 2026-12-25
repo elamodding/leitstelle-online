@@ -236,16 +236,22 @@ class PersonCare {
 
     /** Die erste Besatzung, die sich um Patienten kümmern kann, verschafft sich einen Überblick. */
     private boolean triage(long missionId, List<Person> list, List<Vehicle> present) {
-        List<Person> fresh = list.stream().filter(p -> p.state() == State.WAITING && !p.assessed()).toList();
+        List<Person> open = list.stream().filter(p -> p.state() == State.WAITING && !p.assessed()).toList();
+        List<Person> prisoners = open.stream().filter(p -> p.kind() == Kind.PRISONER).toList();
+        List<Person> fresh = open.stream().filter(p -> p.kind() == Kind.PATIENT).toList();
+        boolean police = present.stream().anyMatch(v -> v.status() == 4 && prisoners.stream().anyMatch(p -> hasRole(v, p.role())));
+        if (police) {
+            persons.assess(missionId, Kind.PRISONER);
+        }
         if (fresh.isEmpty()) {
-            return false;
+            return police;
         }
         Vehicle first = present.stream().filter(v -> v.status() == 4 && (type(v).org().equals("ems")
                 || fresh.stream().anyMatch(p -> hasRole(v, p.role())))).findFirst().orElse(null);
         if (first == null) {
-            return false;
+            return police;
         }
-        persons.assess(missionId);
+        persons.assess(missionId, Kind.PATIENT);
         List<Person> patients = fresh.stream().filter(p -> p.condition() != null).toList();
         if (patients.size() > 1) {
             StringBuilder text = new StringBuilder("Sichtung abgeschlossen:");
@@ -440,7 +446,7 @@ class PersonCare {
         return places.stream().mapToInt(Building::cells).anyMatch(n -> n > 0);
     }
 
-    private boolean hasRole(Vehicle vehicle, String role) {
+    boolean hasRole(Vehicle vehicle, String role) {
         return type(vehicle).hasRole(role);
     }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration } from '@/lib/format'
 import type { Building, Inmate } from '@/lib/types'
 import SeverityTag from './SeverityTag.vue'
@@ -11,7 +11,9 @@ const props = defineProps<{ building: Building }>()
 const game = useGame()
 const list = ref<Inmate[]>()
 
-watch(() => [props.building.id, props.building.occupied], async () => {
+// Jede Änderung am Gebäude, denn bei der Ankunft bleibt die Zahl der Belegten gleich.
+watch(() => props.building, async () => {
+  if (viewedPlayer) return
   const id = props.building.id
   const result = await game.attempt(() => api.inmates(id))
   if (result && id === props.building.id) list.value = result
