@@ -27,7 +27,7 @@ async function assign() {
   const target = player.value
   if (!target) return
   busy.value = true
-  if (await admin.run('Rolle vergeben', () => adminApi.setRole(target.id, role.value))) {
+  if (await admin.run('Teamrang vergeben', () => adminApi.setRole(target.id, role.value))) {
     player.value = undefined
     await load()
   }
@@ -41,10 +41,10 @@ async function assign() {
     <template v-if="admin.isOwner && team">
       <div class="boxes">
         <form class="box" @submit.prevent="assign">
-          <h2>Vorhandenem Spieler eine Rolle geben</h2>
+          <h2>Vorhandenem Spieler einen Teamrang geben</h2>
           <div class="fields">
             <TargetSearch v-model="player" kind="players" label="Spieler" />
-            <label class="field">Rolle
+            <label class="field">Teamrang
               <select v-model="role" class="input"><option v-for="r in staff" :key="r" :value="r">{{ admin.roleName(r) }}</option></select>
             </label>
           </div>

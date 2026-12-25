@@ -55,6 +55,7 @@ onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ bl
 </template>
 
 <style scoped>
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
 .own { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px; border: 1px solid var(--rank); border-radius: 6px; background: linear-gradient(120deg, color-mix(in srgb, var(--rank) 22%, transparent), transparent 60%), var(--surface-2); }
 .own > div { display: grid; gap: 5px; }

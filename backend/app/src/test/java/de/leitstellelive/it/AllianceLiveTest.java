@@ -27,6 +27,10 @@ class AllianceLiveTest extends AllianceFixtures {
 
     @Autowired
     SimpUserRegistry registry;
+    @Autowired
+    de.leitstellelive.economy.EconomyService economy;
+    @Autowired
+    org.springframework.transaction.support.TransactionTemplate transaction;
 
     private final WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient());
     private int sentinels;
@@ -92,6 +96,26 @@ class AllianceLiveTest extends AllianceFixtures {
 
     private static void assertNothing(Inbox inbox) {
         assertThat(inbox.events).extracting(e -> e.get("type").asText()).doesNotContainAnyElementsOf(ALLIANCE_TYPES);
+    }
+
+    @Test
+    void promotionsReachThePlayerAndRefreshTheAlliance() throws Exception {
+        List<Client> a = alliance(2);
+        Inbox own = new Inbox(a.get(0));
+        Inbox other = new Inbox(a.get(1));
+        own.clear();
+        other.clear();
+
+        transaction.executeWithoutResult(s -> economy.book(a.get(0).id, 7_500, "Einsatz", "mission", null));
+
+        eventually().until(() -> own.of("rank.reached").size() == 1);
+        long third = db.sql("SELECT id FROM player_ranks ORDER BY points OFFSET 2 LIMIT 1").query(Long.class).single();
+        assertThat(own.of("rank.reached").get(0).get("rankId").asLong()).isEqualTo(third);
+        assertThat(own.of("rank.reached").get(0).get("reward").asLong()).isEqualTo(3_000);
+        own.drain();
+        assertThat(own.of("credits.changed")).last().satisfies(d -> assertThat(d.get("rankPoints").asLong()).isEqualTo(7_500));
+        eventually().until(() -> !other.of("alliance.updated").isEmpty());
+        assertThat(other.of("rank.reached")).isEmpty();
     }
 
     @Test

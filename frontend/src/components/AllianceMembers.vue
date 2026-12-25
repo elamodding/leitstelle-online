@@ -40,7 +40,7 @@ async function remove(member: AllianceMember) {
         <thead><tr><th>Name</th><th>Im Verbund</th><th>Dabei seit</th><th>Zuletzt online</th><th /></tr></thead>
         <tbody>
           <tr v-for="member in game.alliance.members" :key="member.id">
-            <td class="main"><strong>{{ member.name }}</strong> <RankMark :points="member.rankPoints" :staff="member.staff" /></td>
+            <td class="main"><strong>{{ member.name }}</strong> <RankMark :points="member.rankPoints" :staff="member.staff" named /></td>
             <td>
               <select
                 v-if="game.can('RANKS') && below(member)" class="input rank" :value="member.rank" :disabled="busy"
