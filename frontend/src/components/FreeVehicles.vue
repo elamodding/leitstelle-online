@@ -3,12 +3,12 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
-import { trainingName } from '@/lib/staff'
 import type { Mission, TravelTime, Vehicle } from '@/lib/types'
 import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
 import FmsBadge from './FmsBadge.vue'
 import SortHeader from './SortHeader.vue'
 import UiIcon from './UiIcon.vue'
+import VehicleDrawing from './VehicleDrawing.vue'
 
 const BUSY_TAB = 'busy'
 
@@ -70,8 +70,8 @@ const missingTrainings = computed(() => neededTrainings(props.mission, game.trai
 const needed = (v: Vehicle) => types.value.has(v.typeId) || v.equipment.some((id) => equipment.value.has(id)) || missingTrainings.value.some((t) => v.trainings[t.key])
 /** Anhänger, Abrollbehälter und Rollcontainer, die mit ausrücken. */
 const loaded = (v: Vehicle) => v.equipment.map((id) => game.equipmentType.get(id)?.shortName).filter(Boolean).join(', ')
-const trained = (v: Vehicle) =>
-  Object.entries(v.trainings).map(([key, count]) => `${count} ${trainingName(key, game.trainings)}`).join(', ')
+/** Bild aus dem Grafikpack, sonst die Zeichnung der Fahrzeugart. */
+const pictureOf = (v: Vehicle) => game.looks.vehicle(v.userId, v.buildingId, typeOf(v)?.key)?.side
 const { sorted, sortBy, ariaSort } = useSorting(
   rows,
   { status: (v) => v.status, name: (v) => v.callsign, time: seconds, station },
@@ -112,12 +112,13 @@ async function toggleFilter() {
             <button v-if="!game.simple || candidates.length > 8" class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter"><UiIcon name="search" /></button>
           </th>
           <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
+          <th scope="col" class="look"><span class="sr-only">Bild</span></th>
           <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Fahrzeug</SortHeader>
           <SortHeader :sort="ariaSort('time')" @sort="sortBy('time')">Entfernung</SortHeader>
           <SortHeader :sort="ariaSort('station')" @sort="sortBy('station')">Wache</SortHeader>
         </tr>
         <tr v-if="filtering" class="filter">
-          <td colspan="5"><input ref="input" v-model="text" class="input" type="search" placeholder="Funkrufname, Typ oder Wache" aria-label="Fahrzeuge filtern" /></td>
+          <td colspan="6"><input ref="input" v-model="text" class="input" type="search" placeholder="Funkrufname, Typ oder Wache" aria-label="Fahrzeuge filtern" /></td>
         </tr>
       </thead>
       <tbody>
@@ -133,11 +134,11 @@ async function toggleFilter() {
             />
           </td>
           <td><FmsBadge :status="vehicle.status" /></td>
+          <td class="look"><VehicleDrawing v-if="typeOf(vehicle)" :type="typeOf(vehicle)!" :max-water="0" :picture="pictureOf(vehicle)" /></td>
           <td>
             {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
             <span v-if="needed(vehicle)" class="tag">{{ game.simple ? 'passt' : 'benötigt' }}</span>
             <small v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</small>
-            <small v-if="trained(vehicle)" class="muted">{{ trained(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
               <template v-if="vehicle.nextMissionIds.length">, danach {{ vehicle.nextMissionIds.map(keywordOf).join(', ') }}</template>
@@ -158,6 +159,7 @@ async function toggleFilter() {
 </template>
 
 <style scoped>
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
 @media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; } .tabs .btn { flex: none; } }
 .on, .on:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
@@ -171,7 +173,10 @@ tbody tr:hover { background: var(--surface-2); }
 .tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; }
+.table .look { width: 88px; padding-block: 3px; }
+.look :deep(.upload), .look :deep(svg) { max-height: 40px; }
+.look :deep(.pack-picture) { margin: 0; }
 /* Die Wache steckt meist schon im Funkrufnamen. */
 tbody input { width: 20px; height: 20px; }
-@media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(5) { display: none; } }
+@media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(6) { display: none; } .table .look { width: 52px; } }
 </style>

@@ -16,11 +16,11 @@ import java.util.SplittableRandom;
 /**
  * Dienste einer Freiwilligen Feuerwehr: ein oder zwei je Woche, werktags abends oder am Samstagvormittag. Wer dann
  * alarmiert, trifft Leute auf der Wache an. Die Termine folgen aus einer geheimen Zahl je Wache, niemand kann sie
- * beeinflussen oder vorab abfragen.
+ * beeinflussen. Der Besitzer sieht die der nächsten Tage.
  */
 public final class DutyPlan {
 
-    record Duty(Instant from, Instant to) {
+    public record Duty(Instant from, Instant to) {
         boolean contains(Instant time) {
             return !time.isBefore(from) && time.isBefore(to);
         }
@@ -46,6 +46,13 @@ public final class DutyPlan {
         duties.addAll(week(seed, monday.plusWeeks(1)));
         return duties.stream().flatMap(d -> java.util.stream.Stream.of(d.from, d.to)).filter(t -> t.isAfter(now))
                 .min(Comparator.naturalOrder()).orElseThrow();
+    }
+
+    /** Laufende und kommende Dienste dieser und der nächsten beiden Wochen, der früheste zuerst. */
+    static List<Duty> upcoming(long seed, Instant now) {
+        LocalDate monday = monday(now);
+        return java.util.stream.IntStream.range(0, 3).boxed().flatMap(i -> week(seed, monday.plusWeeks(i)).stream())
+                .filter(d -> d.to.isAfter(now)).sorted(Comparator.comparing(Duty::from)).toList();
     }
 
     private static LocalDate monday(Instant now) {

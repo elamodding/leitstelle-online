@@ -12,6 +12,7 @@ import AccountDialog from './AccountDialog.vue'
 import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
+import CrewCallDialog from './CrewCallDialog.vue'
 import DialogOverlay from './DialogOverlay.vue'
 import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
@@ -19,6 +20,7 @@ import CheerCard from './CheerCard.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
 import GraphicsReport from './GraphicsReport.vue'
+import PracticeDialog from './PracticeDialog.vue'
 import GoalsDialog from './GoalsDialog.vue'
 import HelpDialog from './HelpDialog.vue'
 import IntroDialog from './IntroDialog.vue'
@@ -60,6 +62,11 @@ const guide = useGuide()
 const layout = useLayout()
 useRinging()
 provide('dialogOverlay', DialogOverlay)
+/** Ein beendetes Gespräch ist nach dem Schließen erledigt, ein laufendes wartet in der Leitung. */
+function closeCrewCall() {
+  if (game.crewCall?.state === 'DONE' || game.crewCall?.state === 'MISSED') game.crewCall = undefined
+  game.dialog = null
+}
 /** Neue Konten beantworten zuerst die Fragen zur Spielweise. */
 const setup = computed(() => game.me?.settings.setup && !viewedPlayer)
 /** Sichtbares Panel auf schmalen Bildschirmen. */
@@ -180,7 +187,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       <button class="btn btn-small" @click="reload">Neu laden</button>
     </p>
     <TopBar v-model:open="menu" />
-    <TutorialBar v-if="guide.running || guide.lesson || guide.next" />
+    <TutorialBar v-if="guide.running || guide.lesson || guide.next || (game.me?.practice && !viewedPlayer)" />
     <div class="middle" :class="{ mirrored: layout.layout.menu === 'right' }">
       <NavRail v-model:open="menu" />
       <main ref="stage" class="stage" :class="{ sizing }" :data-tab="tab">
@@ -223,12 +230,14 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <PatientDialog v-else-if="game.dialog?.kind === 'patient'" :id="game.dialog.id" :key="`p${game.dialog.id}`" :mission-id="game.dialog.missionId" @close="game.closePatient" />
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
+    <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" :join="game.dialog.join" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
     <StartDialog v-else-if="game.dialog?.kind === 'start'" @close="game.dialog = null" />
     <IntroDialog v-else-if="game.dialog?.kind === 'intro'" @close="game.dialog = null" />
     <TourDialog v-else-if="game.dialog?.kind === 'tour'" :finished="game.dialog.finished" @close="game.dialog = null" />
+    <PracticeDialog v-else-if="game.dialog?.kind === 'practice'" :finished="game.dialog.finished" @close="game.dialog = null" />
     <GoalsDialog v-else-if="game.dialog?.kind === 'goals'" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />

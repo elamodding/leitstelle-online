@@ -53,10 +53,12 @@ class ReportTexts {
     }
 
     /** @param persons Personen, die an der Einsatzstelle versorgt werden oder darauf warten */
-    String compose(String org, String keyword, String address, boolean progress, long persons, List<String> missing) {
+    String compose(String org, String keyword, String address, boolean progress, long persons, List<String> missing, boolean opening) {
         Topic topic = topic(org, keyword);
         List<String> parts = new ArrayList<>();
-        parts.add(pick(texts.openings).replace("{ort}", address));
+        if (opening) {
+            parts.add(pick(texts.openings).replace("{ort}", address));
+        }
         parts.add(pick(progress ? topic.progress : topic.first));
         if (persons > 0) {
             parts.add(persons == 1 ? pick(texts.onePerson)

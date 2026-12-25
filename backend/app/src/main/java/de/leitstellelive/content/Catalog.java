@@ -111,8 +111,9 @@ public class Catalog {
     }
 
     /** Lehrgang, der in Gebäuden des Typs {@code school} stattfindet. {@code cost} gilt je Teilnehmer. */
+    /** @param requires Ausbildungen, die eine Person vorher braucht */
     public record Training(long id, String key, String name, String org, int durationMinutes, long cost,
-                           String school, String description, boolean active) {
+                           String school, String description, List<String> requires, boolean active) {
     }
 
     /** So viele Personen der Besatzung müssen diese Ausbildung haben. */
@@ -133,11 +134,12 @@ public class Catalog {
      * @param countsAs Schlüssel eines Gebäudetyps: Für dessen Einsätze zählt dieses Gebäude mit
      * @param specialization Schlüssel der Erweiterung, auf deren Einsätze sich die Wache damit beschränken kann
      * @param staff    so viele Personen fangen an, sobald die Erweiterung fertig ist
+     * @param teaches  Schlüssel eines Gebäudetyps: Die Schule bietet damit auch dessen Lehrgänge an
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
-                            List<Bay> bays, int storage, String countsAs, String specialization, int staff) {
+                            List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
@@ -220,6 +222,11 @@ public class Catalog {
         /** Luftfahrzeuge fliegen in gerader Linie mit eigener Geschwindigkeit. */
         public boolean isAirborne() {
             return capabilities.path("air").asBoolean();
+        }
+
+        /** Luftfahrzeuge und das THW helfen bundesweit, alle anderen nur bis zur Grenze aus den Einstellungen. */
+        public boolean isNationwide() {
+            return isAirborne() || org.equals("thw");
         }
 
         /** Geschwindigkeit eines Luftfahrzeugs in km/h. */
@@ -352,7 +359,7 @@ public class Catalog {
         var trainings = db.sql("SELECT * FROM trainings ORDER BY id").query((rs, i) -> new Training(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"),
-                rs.getString("description"), rs.getBoolean("active"))).list();
+                rs.getString("description"), json.read(rs.getString("requires_json"), STRINGS), rs.getBoolean("active"))).list();
         var equipment = db.sql("SELECT * FROM equipment_types ORDER BY id").query((rs, i) -> new EquipmentType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
                 EquipmentKind.valueOf(rs.getString("kind")), rs.getLong("cost"), rs.getInt("size"),
@@ -517,9 +524,14 @@ public class Catalog {
 
     /**
      * Kann Personal dieses Gebäudes den Lehrgang brauchen? Neben denen der eigenen Organisation sind das die für
-     * Fahrzeuge, die dort stehen dürfen, etwa ein NEF auf einer Feuerwache.
+     * Fahrzeuge, die dort stehen dürfen, etwa ein NEF auf einer Feuerwache. Dazu kommt alles, was dafür Voraussetzung ist.
      */
     public boolean isUseful(Training training, BuildingType building) {
+        return needed(training, building) || data().trainings.values().stream()
+                .anyMatch(t -> t.requires().contains(training.key()) && isUseful(t, building));
+    }
+
+    private boolean needed(Training training, BuildingType building) {
         return training.org().equals(building.org())
                 || data().vehicles.values().stream().filter(v -> v.allowedBuildings().contains(building.key()))
                 .anyMatch(v -> v.requiredTrainings().stream().anyMatch(n -> n.key().equals(training.key())))

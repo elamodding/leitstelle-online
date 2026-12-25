@@ -114,6 +114,7 @@ onMounted(async () => {
   showLayers()
   map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
+    if (practicing.value) return
     if (game.placing) {
       showReach(e.latlng)
       // Am Handy gibt es keinen Mauszeiger: Erst den Umkreis zeigen, dann bestätigen.
@@ -329,7 +330,7 @@ function reportButton(id: number, name: string) {
 }
 
 /** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. */
-const isMoving = (v: Vehicle) => [1, 3, 7, 8].includes(v.status) && !!v.route
+const isMoving = (v: Vehicle) => ([1, 3, 7, 8].includes(v.status) || !!v.schoolTrip) && !!v.route
 
 function syncVehicles() {
   const outside = new Map([...game.vehicles, ...(onlyShared.value ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
@@ -641,6 +642,30 @@ watch([() => game.placing, placeRadius], () => {
   reachLayer.addTo(map)
 })
 
+/** In der Übungsstadt baut man nur auf den vorgegebenen Plätzen. */
+const practicing = computed(() => !!game.me?.practice && game.placing?.kind === 'building')
+const siteLayer = L.layerGroup()
+watch(practicing, (now) => {
+  siteLayer.clearLayers()
+  if (!now) return void siteLayer.remove()
+  const taken = [...game.buildings.values()].map((b) => L.latLng(b.lat, b.lon))
+  const free = game.world.practiceSites.filter((s) => !taken.some((t) => t.distanceTo([s.lat, s.lon]) < 60))
+  for (const site of free) {
+    const label = document.createElement('span')
+    label.textContent = site.name
+    // data-guide="practice-site"
+    label.dataset.guide = 'practice-site'
+    const marker = L.marker([site.lat, site.lon], { icon: L.divIcon({ className: 'site', html: label, iconSize: [0, 0] }), title: `Bauplatz ${site.name}`, zIndexOffset: 3000 })
+    marker.on('click', () => emit('place', { lat: site.lat, lon: site.lon }))
+    marker.on('mouseover', () => showReach(marker.getLatLng()))
+    marker.addTo(siteLayer)
+  }
+  siteLayer.addTo(map)
+  if (free.length) map.fitBounds(L.latLngBounds(free.map((s) => [s.lat, s.lon])), { padding: [70, 50], maxZoom: 13 })
+}, { flush: 'post' })
+// Nach der Übung wieder ganz Deutschland zeigen.
+watch(() => game.me?.practice, (now, before) => { if (before && !now) map.fitBounds(GERMANY) })
+
 /** Das iPhone kennt kein Vollbild für Teile der Seite. */
 const canFullscreen = document.fullscreenEnabled
 function toggleFullscreen() {
@@ -738,6 +763,7 @@ watch(visible, () => {
     <Transition name="hint"><div v-if="game.placing && (spot || !guide.running)" class="hint" role="status">
       <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
         <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">Hier bauen</button></template>
+      <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
       <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
@@ -748,6 +774,10 @@ watch(visible, () => {
 .map { position: relative; height: 100%; min-height: 0; isolation: isolate; }
 .canvas { height: 100%; }
 .placing .canvas { cursor: crosshair; }
+.canvas :deep(.site) { width: auto !important; height: auto !important; }
+.canvas :deep(.site span) { position: absolute; left: 0; bottom: 0; translate: -50% 0; padding: 9px 12px; background: var(--guide); border: 2px solid #111; border-radius: var(--radius); color: #111; font: 700 16px/1 var(--font-head); white-space: nowrap; box-shadow: 0 2px 6px #0008; }
+.canvas :deep(.site span::after) { content: ''; position: absolute; left: 50%; top: 100%; width: 4px; height: 12px; translate: -50% 0; background: #111; }
+.canvas :deep(.site:hover span), .canvas :deep(.site:focus-visible span) { background: #fff; }
 .canvas :deep(.found span) { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; background: var(--brand-red); border: 3px solid #fff; border-radius: 50% 50% 50% 0; rotate: -45deg; box-shadow: 0 1px 5px #0009; }
 .control { position: absolute; z-index: 1000; }
 .fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }

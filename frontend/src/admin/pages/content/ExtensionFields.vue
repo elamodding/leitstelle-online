@@ -9,6 +9,7 @@ import NumberField from './NumberField.vue'
 const extensions = defineModel<ExtensionData[]>({ required: true })
 const admin = useAdmin()
 const sameList = computed(() => extensions.value.map((e) => ({ value: e.key, label: e.name || e.key })))
+const schools = computed(() => (admin.choices?.buildingTypes ?? []).filter((b) => b.capacity.classrooms > 0))
 const addBay = (extension: ExtensionData) => (extension.bays ??= []).push({ count: 1, types: [] })
 function removeBay(extension: ExtensionData, index: number) {
   extension.bays?.splice(index, 1)
@@ -41,6 +42,12 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
       <select v-model="extension.countsAs" class="input">
         <option :value="undefined">keine zusätzlichen</option>
         <option v-for="t in admin.choices?.buildingTypes.filter((b) => b.baseSlots > 0)" :key="t.key" :value="t.key">{{ t.name }}</option>
+      </select>
+    </label>
+    <label class="field">Bietet auch Lehrgänge der
+      <select v-model="extension.teaches" class="input">
+        <option :value="undefined">keiner weiteren Schule</option>
+        <option v-for="t in schools" :key="t.key" :value="t.key">{{ t.name }}</option>
       </select>
     </label>
     <label class="field">Beschränkt die Wache auf Einsätze der Erweiterung

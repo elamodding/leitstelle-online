@@ -7,6 +7,7 @@ import de.leitstellelive.chat.ChatService.ChatMessage;
 import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.missions.CrewCalls;
 import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.radio.RadioService;
@@ -42,7 +43,7 @@ public class SnapshotService {
                     List<VehicleRepository.Vehicle> allianceVehicles,
                     List<BuildingService.MemberBuilding> allianceBuildings,
                     List<RadioService.RadioMessage> allianceRadio, List<ChatService.ChatMessage> chat,
-                    long inboxUnread) {
+                    long inboxUnread, CrewCalls.View crewCall) {
     }
 
     private final UserService users;
@@ -57,11 +58,12 @@ public class SnapshotService {
     private final WorldService world;
     private final InboxService inbox;
     private final AllianceMap allianceMap;
+    private final CrewCalls crewCalls;
 
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
                     MissionService missions, RadioService radio, AaoService aao,
                     AllianceService alliances, ChatService chat, WorldService world,
-                    InboxService inbox, AllianceMap allianceMap) {
+                    InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls) {
         this.users = users;
         this.catalog = catalog;
         this.buildings = buildings;
@@ -74,6 +76,7 @@ public class SnapshotService {
         this.world = world;
         this.inbox = inbox;
         this.allianceMap = allianceMap;
+        this.crewCalls = crewCalls;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -97,6 +100,6 @@ public class SnapshotService {
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 others.vehicles(), others.buildings(),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
-                messages, inbox.unread(userId));
+                messages, inbox.unread(userId), crewCalls.open(userId));
     }
 }

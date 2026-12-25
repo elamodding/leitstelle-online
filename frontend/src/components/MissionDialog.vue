@@ -301,7 +301,7 @@ function onClick(event: MouseEvent) {
         </template>
 
         <template v-if="game.me && (!game.simple || tooFar)">
-          <DistanceFilter label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
+          <DistanceFilter label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge und THW kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
         </template>
       </div>
 

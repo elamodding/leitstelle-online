@@ -24,17 +24,18 @@ public class RadioService {
     /**
      * Funkrufname und Besitzer braucht der Verbundsfunk, denn fremde Fahrzeuge kennt der Client nicht.
      *
+     * @param control hier spricht das Leitstellengebäude mit dem Fahrzeug
      * @param request was ein Sprechwunsch ankündigt, {@code null} beim Wunsch nach einem Transportziel
      */
     public record RadioMessage(long id, long vehicleId, Long missionId, int status, String text, Instant createdAt,
-                               boolean handled, long userId, String callsign, Request request) {
+                               boolean handled, long userId, String callsign, Request request, boolean control) {
     }
 
     /** Lagemeldungen: die erste nach der Ankunft und eine spätere zum Stand der Arbeiten. */
     public enum Request { SITUATION, PROGRESS }
 
     private static final String SELECT =
-            "SELECT r.id, r.vehicle_id, r.mission_id, r.status, r.text, r.created_at, r.handled, r.user_id, v.callsign, r.request "
+            "SELECT r.id, r.vehicle_id, r.mission_id, r.status, r.text, r.created_at, r.handled, r.user_id, v.callsign, r.request, r.control "
                     + "FROM radio_messages r JOIN vehicles v ON v.id = r.vehicle_id ";
 
     private final JdbcClient db;
@@ -58,20 +59,26 @@ public class RadioService {
     }
 
     public void send(long userId, long vehicleId, Long missionId, int status, String text) {
-        send(userId, vehicleId, missionId, status, text, null);
+        send(userId, vehicleId, missionId, status, text, null, false);
     }
 
     /** Sprechwunsch, hinter dem eine Lagemeldung steckt. */
     public void announce(long userId, long vehicleId, long missionId, String text, Request request) {
-        send(userId, vehicleId, missionId, 5, text, request);
+        send(userId, vehicleId, missionId, 5, text, request, false);
     }
 
-    private void send(long userId, long vehicleId, Long missionId, int status, String text, Request request) {
-        long id = db.sql("INSERT INTO radio_messages (user_id, vehicle_id, mission_id, status, text, created_at, request) "
-                        + "VALUES (:user, :vehicle, :mission, :status, :text, :now, :request) RETURNING id")
+    /** Ein Satz aus dem Gespräch zwischen Fahrzeug und Leitstellengebäude. */
+    public void talk(long userId, long vehicleId, Long missionId, String text, boolean control) {
+        send(userId, vehicleId, missionId, 4, text, null, control);
+    }
+
+    private void send(long userId, long vehicleId, Long missionId, int status, String text, Request request,
+                      boolean control) {
+        long id = db.sql("INSERT INTO radio_messages (user_id, vehicle_id, mission_id, status, text, created_at, request, control) "
+                        + "VALUES (:user, :vehicle, :mission, :status, :text, :now, :request, :control) RETURNING id")
                 .param("user", userId).param("vehicle", vehicleId).param("mission", missionId)
                 .param("status", status).param("text", text).param("now", ts(Sql.now()))
-                .param("request", request == null ? null : request.name())
+                .param("request", request == null ? null : request.name()).param("control", control)
                 .query(Long.class).single();
         events.publishEvent(new RadioMessageCreated(userId, id));
     }
@@ -161,6 +168,6 @@ public class RadioService {
         return new RadioMessage(rs.getLong(1), rs.getLong(2), Sql.nullableLong(rs, "mission_id"), rs.getInt(4),
                 rs.getString(5), Sql.instant(rs, "created_at"), rs.getBoolean("handled"),
                 rs.getLong("user_id"), rs.getString("callsign"),
-                rs.getString("request") == null ? null : Request.valueOf(rs.getString("request")));
+                rs.getString("request") == null ? null : Request.valueOf(rs.getString("request")), rs.getBoolean("control"));
     }
 }

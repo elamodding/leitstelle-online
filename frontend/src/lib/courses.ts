@@ -1,0 +1,68 @@
+import { formatClock } from './format'
+import type { BuildingType, Course, Member, Training, Vehicle, VehicleType } from './types'
+
+/** So lange können andere noch dazukommen, 0 = der Unterricht beginnt sofort. */
+export const WAITS = [
+  { minutes: 0, label: 'sofort' },
+  { minutes: 15, label: 'in 15 Minuten' },
+  { minutes: 30, label: 'in 30 Minuten' },
+  { minutes: 60, label: 'in 1 Stunde' },
+  { minutes: 120, label: 'in 2 Stunden' },
+] as const
+
+const LONGEST_SECONDS = 12 * 3600
+
+/** Der Unterricht hat noch nicht begonnen. */
+export const isOpen = (course: Course, now: number) => new Date(course.startsAt).getTime() > now
+
+/** Unterrichtszeit in Sekunden, wie der Server sie rechnet: nie länger als 12 Stunden. */
+export const courseSeconds = (training: Training, factor: number, boost: number) =>
+  Math.min(LONGEST_SECONDS, Math.max(1, (training.durationMinutes * 60 * factor) / boost))
+
+/** Ausbildungen, die dieser Person vor dem Lehrgang noch fehlen. */
+export const missingFor = (training: Training, member: Pick<Member, 'trainings'>) =>
+  training.requires.filter((key) => !member.trainings.includes(key))
+
+/** Eigene Leute in einem Lehrgang. */
+export const ownIn = (course: Course, members: Member[]) =>
+  members.filter((m) => m.course === course.training && m.courseEndsAt === course.endsAt)
+
+/** Steht auf der Wache, einsatzbereit oder nicht. */
+export const isHome = (vehicle: Pick<Vehicle, 'status' | 'schoolTrip'> | undefined) =>
+  !!vehicle && (vehicle.status === 2 || vehicle.status === 6) && !vehicle.schoolTrip
+
+/** Im Lehrgang oder mit einem Fahrzeug dorthin oder von dort unterwegs. */
+export const isAway = (member: Pick<Member, 'course' | 'tripVehicleId'>) => !!member.course || !!member.tripVehicleId
+
+/** Was ein Fahrzeug gerade für einen Lehrgang tut. Leer, wenn es damit nichts zu tun hat. */
+export function tripText(vehicle: Pick<Vehicle, 'schoolTrip' | 'courseId' | 'arriveAt'>): string {
+  if (!vehicle.schoolTrip) return ''
+  if (!vehicle.courseId) return vehicle.arriveAt ? `Auf dem Heimweg vom Lehrgang, zurück um ${formatClock(vehicle.arriveAt)}` : 'Auf dem Heimweg vom Lehrgang'
+  return vehicle.arriveAt ? `Fährt Teilnehmer zur Schule, Ankunft um ${formatClock(vehicle.arriveAt)}` : 'Wartet an der Schule auf das Ende des Lehrgangs'
+}
+
+/** Gebäudetypen, deren Lehrgänge es in dieser Schule gibt, der eigene zuerst. */
+export const schoolKeys = (type: BuildingType | undefined, extensions: string[]) =>
+  type ? [type.key, ...type.extensions.filter((e) => e.teaches && extensions.includes(e.key)).map((e) => e.teaches!)] : []
+
+/** Eine Feuerwehrschule heißt mit der Erweiterung „Feuerwehr- und Katastrophenschutzschule“. */
+export function schoolTitle(type: BuildingType, extensions: string[], types: BuildingType[]): string {
+  const names = schoolKeys(type, extensions).map((key) => types.find((t) => t.key === key)?.name).filter((n): n is string => !!n)
+  if (names.length < 2) return type.name
+  const last = names.pop()!
+  return `${names.map((n) => n.replace(/schule$/, '-')).join(', ')} und ${last}`
+}
+
+/** Was an der Auswahl der Fahrzeuge einer Wache noch fehlt. Leer, wenn alle einen Platz haben und keines leer fährt. */
+export function carrierProblem(people: Pick<Member, 'vehicleId'>[], carriers: Vehicle[], types: Map<number, VehicleType>): string {
+  const seats = (v: Vehicle) => types.get(v.typeId)?.maxCrew ?? 0
+  const free = people.length - carriers.reduce((sum, v) => sum + seats(v), 0)
+  if (free > 0) {
+    const places = `${free} ${free === 1 ? 'Person braucht' : 'Personen brauchen'}`
+    return carriers.length ? `${places} noch einen Platz in einem weiteren Fahrzeug.` : `${places} ein Fahrzeug zur Schule.`
+  }
+  if (carriers.length > people.length || carriers.some((v) => people.length <= carriers.reduce((sum, o) => sum + (o === v ? 0 : seats(o)), 0) && carriers.length > 1)) {
+    return 'So viele Fahrzeuge sind nicht nötig, eines würde leer fahren.'
+  }
+  return ''
+}

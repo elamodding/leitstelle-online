@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import type { BuildingType } from '@/lib/types'
+import AllianceSchools from './AllianceSchools.vue'
 import OrgIcon from './OrgIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -42,6 +43,8 @@ function build(type: BuildingType) {
       </table>
     </div>
     <p v-else class="muted">Dein Verbund hat noch keine Gebäude.</p>
+
+    <AllianceSchools />
 
     <template v-if="buildable.length">
       <h3>Neues Gebäude bauen</h3>

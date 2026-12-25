@@ -61,6 +61,7 @@ export interface ExtensionData {
   bays?: Bay[]
   storage?: number
   countsAs?: string
+  teaches?: string
   specialization?: string
   staff?: number
 }
@@ -101,6 +102,8 @@ export interface TrainingData extends ContentData {
   cost?: number
   school: string
   description: string
+  /** Schlüssel der Lehrgänge, die man vorher braucht. */
+  requires?: string[]
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

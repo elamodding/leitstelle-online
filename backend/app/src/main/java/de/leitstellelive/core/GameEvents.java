@@ -71,6 +71,10 @@ public final class GameEvents {
     public record ConstructionFinished(long userId, long buildingId, String building, String work) {
     }
 
+    /** Freigegebene Lehrsäle oder offene Lehrgänge eines Verbunds haben sich geändert. */
+    public record SchoolsChanged(long allianceId) {
+    }
+
     public record CourseFinished(long userId, long courseId, String training, int participants) {
     }
 
@@ -143,6 +147,10 @@ public final class GameEvents {
 
     /** Neue oder gelöschte Chatnachricht. */
     public record ChatMessageChanged(long messageId) {
+    }
+
+    /** Einzelruf einer Besatzung: neu, beantwortet oder beendet. */
+    public record CrewCallChanged(long userId, long callId) {
     }
 
     public record RadioMessageCreated(long userId, long messageId) {

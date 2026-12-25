@@ -209,7 +209,7 @@ Vollständiger Zustand für Start und Wiederverbindung.
   "buildings": [ ], "vehicles": [ ], "missions": [ ], "radio": [ ],
   "world": { },
   "alliance": { }, "allianceRequests": [ ], "allianceVehicles": [ ], "allianceBuildings": [ ], "allianceRadio": [ ],
-  "chat": [ ], "inboxUnread": 0
+  "chat": [ ], "inboxUnread": 0, "crewCall": { }
 }
 ```
 
@@ -217,6 +217,9 @@ Vollständiger Zustand für Start und Wiederverbindung.
 Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
 Einsätze. `aao` sind die eigenen [AAO-Vorlagen](#alarm--und-ausrückeordnung-aao). Das Personal ist nicht
 enthalten, siehe [Personal und Lehrgänge](#personal-und-lehrgänge).
+
+`crewCall` ist ein laufender [Einzelruf](#einzelruf) und fehlt sonst. `me.practice` ist wahr, solange der Spieler in der
+[Übungsstadt](#übungsstadt) ist.
 
 `inboxUnread` zählt die ungelesenen Nachrichten im [Postfach](#postfach).
 
@@ -271,7 +274,8 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 `unlocks` nennt Fahrzeug- und Ausrüstungstypen, die es dort erst mit dieser Erweiterung gibt. `bays`
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
-Erweiterung) kann sich die Wache auf deren Einsätze beschränken.
+Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
+auch dessen Lehrgänge an.
 `controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
 dort trotzdem kein Gehalt.
@@ -317,10 +321,11 @@ Lehrgang (`trainings`):
 
 ```json
 { "id": 3, "key": "gefahrgut", "name": "Gefahrgut", "org": "fire", "durationMinutes": 180, "cost": 3500,
-  "school": "feuerwehrschule", "description": "..." }
+  "school": "feuerwehrschule", "requires": ["agt"], "description": "..." }
 ```
 
-`school` ist der Gebäudetyp, der den Lehrgang anbietet; `cost` gilt je Teilnehmer.
+`school` ist der Gebäudetyp, der den Lehrgang anbietet, dazu kommen Schulen mit einer Erweiterung, deren `teaches` ihn nennt. `cost` gilt je
+Teilnehmer. `requires` nennt Lehrgänge, die jeder Teilnehmer schon haben muss.
 
 Gebäude:
 
@@ -339,8 +344,10 @@ Gebäude:
 `extensions` enthält die Schlüssel der gebauten Erweiterungen. `slots`, `beds`, `cells` und `departments`
 rechnen diese ein. `bonuses` nennt je Fachabteilung den Aufschlag in Prozent, z. B. `{ "Kardiologie": 50 }`. `occupied` zählt belegte Betten oder Zellen einschließlich der Transporte, die dorthin
 unterwegs sind. Krankenhäuser und Schulen haben keine Stellplätze (`slots: 0`). `personnel` ist die Zahl der
-Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceId` und `userId: 0`. `courses` enthält die laufenden Lehrgänge einer Schule:
-`{ "id": 4, "training": "gefahrgut", "participants": 3, "endsAt": "2026-01-10T15:00:00Z" }`.
+Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceId` und `userId: 0`. `courses` enthält die Lehrgänge einer Schule:
+`{ "id": 4, "training": "gefahrgut", "userId": 7, "participants": 3, "startsAt": "2026-01-10T12:10:00Z", "endsAt": "2026-01-10T15:10:00Z",
+"shared": false, "price": 3500 }`. Vor `startsAt` sind sie angemeldet, `userId` ist der Veranstalter. `sharedRooms` und `courseFee` sind die für
+den Verbund freigegebenen Lehrsäle und ihre Gebühr je Teilnehmer.
 
 - `constructions`: laufende Bauarbeiten `{ "id", "kind", "key", "vehicle", "startedAt", "endsAt" }`, `kind` `BUILDING`,
   `LEVEL` oder `EXTENSION`. Solange `BUILDING` läuft, hat das Gebäude keine Ausstattung (alle Werte 0)
@@ -352,7 +359,8 @@ Personen, `personnelCapacity` die Höchstzahl. Verbundsgebäude haben `allianceI
   (`AI`, `RULES`) nur bei `PUBLIC`
 - `equipment`: Ausrüstung der Wache `[{ "id", "typeId", "vehicleId" }]`, `vehicleId` nur bei verladener
 - `specialization`: Erweiterung, auf deren Einsätze sich die Wache beschränkt, fehlt sonst
-- `duty`: Auf der Wache ist gerade Dienst, das Ausrücken geht schneller. Wann der nächste ist, verrät die API nicht
+- `duty`: Auf der Wache ist gerade Dienst, das Ausrücken geht schneller. Die Termine der nächsten Tage nennt dem Besitzer
+  `GET /api/v1/buildings/{id}/duties` als `[ { "from", "to" } ]`
 - `muster`: laufende Anfahrt der Freiwilligen, fehlt sonst. `readyAt` ist der Zeitpunkt des Ausrückens, `responders`
   sind höchstens acht Kräfte mit ihrer Route (Aufbau wie beim Fahrzeug)
 
@@ -377,6 +385,9 @@ Besatzung oder eine Pflichtausbildung aus `requiredTrainings` fehlt. Mit weniger
 unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug weiteralarmiert ist, in der Reihenfolge,
 in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
+
+`schoolTrip`: Das Fahrzeug bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim. So lange hat es Status 6, ist nicht alarmierbar und
+hat unterwegs trotzdem eine Route. `courseId` nennt den Lehrgang und fehlt auf dem Heimweg.
 
 `doctorPickup`: holt ohne eigenen Notarzt einen im Krankenhaus ab. Während der Anfahrt dorthin nennt `doctorDue`, wann er
 zusteigt, danach ist `doctorAboard` bis zur Rückkehr wahr und er zählt in `crew` und `trainings` mit.
@@ -470,7 +481,9 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
                 "emergencyCalls": true, "callTalk": true, "aiRating": false, "graphicPacks": true,
-                "graphicGallery": true, "dailyRewards": true, "boosters": true, "dispatchCenter": true },
+                "graphicGallery": true, "dailyRewards": true, "boosters": true, "dispatchCenter": true,
+                "radioVoice": true, "practice": true },
+  "practiceSites": [ { "name": "Alexanderplatz", "lat": 52.5219, "lon": 13.4132 } ],
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ], "rewards": { },
@@ -668,9 +681,15 @@ oder `EXPIRED`. Für fremde oder unbekannte Fahrzeuge ist die Liste leer.
     "alarmedAt": "2026-01-10T12:00:00Z", "state": "DONE" } ]
 ```
 
+## Übungsstadt
+
+`POST /api/v1/me/practice` beginnt die Übung in der Übungsstadt, `DELETE` beendet sie und nimmt alles zurück, was dabei entstanden ist: Gebäude,
+Fahrzeuge, Einsätze, Credits und Rangpunkte. Geschenke des Teams und abgeholte Belohnungen bleiben. Antwort: Profil. 409 mit eigenen Gebäuden, in
+einem Verbund, bei abgeschaltetem `features.practice` oder wenn keine Übung läuft. Die Bauplätze stehen in `world.practiceSites`.
+
 ## Personal und Lehrgänge
 
-Besatzungen ändern sich nur, solange das Fahrzeug auf der Wache steht (Status 2 oder 6). Sonst antworten
+Besatzungen ändern sich nur, solange das Fahrzeug auf der Wache steht (Status 2 oder 6, ohne `schoolTrip`). Sonst antworten
 `crew`, `crew/auto` und `service` mit 409, ebenso Entlassungen und Lehrgänge, die die Besatzung eines
 ausgerückten Fahrzeugs betreffen. Fremde oder unbekannte Wachen, Fahrzeuge und Personen: 404.
 
@@ -684,7 +703,8 @@ Das gesamte eigene Personal.
 ```
 
 `vehicleId` ist das fest zugeteilte Fahrzeug; die Zuteilung bleibt während eines Lehrgangs bestehen. `course`
-und `courseEndsAt` sind nur während eines Lehrgangs gesetzt.
+und `courseEndsAt` sind nur während eines Lehrgangs gesetzt. `tripVehicleId` ist das Fahrzeug, das die Person zur Schule bringt und
+wieder heim. Solange eines von beiden gesetzt ist, zählt sie nicht zur Besatzung.
 
 ### Personalwerbung
 
@@ -781,21 +801,37 @@ Nimmt ein Fahrzeug außer Dienst (Status 6) oder wieder in Dienst. Zeiten: siehe
 
 ### POST /api/v1/buildings/{id}/courses
 
-Startet in der Schule `{id}` einen Lehrgang. Antwort: Gebäude (die Schule).
+Meldet in der Schule `{id}` einen Lehrgang an und schickt die Fahrzeuge los. Antwort: Gebäude (die Schule), bei der Schule eines anderen
+Spielers 204.
 
 ```json
-{ "training": "gefahrgut", "ids": [31, 32] }
+{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false, "fee": 500 }
 ```
 
-Die Schule ist eine eigene oder eine des Verbunds. Teilnehmer können von verschiedenen eigenen Wachen der
+`fee` ist die angezeigte Gebühr je Teilnehmer. Ist sie inzwischen höher, kommt 409. Ohne das Feld entfällt die Prüfung.
+
+`vehicleIds` sind ein bis zwanzig eigene Fahrzeuge, die auf den Wachen der Teilnehmer stehen und nicht außer Dienst sind. Jedes nimmt nur Leute
+seiner Wache mit, höchstens `maxCrew`. Jeder braucht einen Platz, keines fährt leer. Die Entfernung ist unbegrenzt. Der Unterricht beginnt nach
+`waitMinutes` (0 bis 120), frühestens bei der letzten Ankunft. Fahrzeuge und Teilnehmer sind gesperrt, bis sie wieder auf der Wache sind.
+Mit `shared` dürfen sich Mitglieder des Verbunds bis zum Beginn dazusetzen.
+
+Die Schule ist eine eigene, eine des Verbunds oder eine mit freigegebenen Lehrsälen eines Mitglieds, dann kommt dessen `courseFee` je
+Teilnehmer dazu. Teilnehmer können von verschiedenen eigenen Wachen der
 Organisation des Lehrgangs kommen. Jeder zahlt `cost` aus dem eigenen Guthaben, auch in Verbundsschulen; deren
 Lehrsäle teilen sich alle Mitglieder. Der Lehrgang dauert `durationMinutes` in Echtzeit, multipliziert mit `trainings.durationFactor`;
-die Spielgeschwindigkeit wirkt nicht darauf. Bis zum Ende zählen die Teilnehmer nicht zur Besatzung, danach
-haben sie die Ausbildung.
+die Spielgeschwindigkeit wirkt nicht darauf. Danach haben die Teilnehmer die Ausbildung und fahren heim.
 
-Unbekannter Lehrgang, falsche Schule oder Teilnehmerzahl außerhalb von 1 bis `seats`: 400. Fremde Schule oder
-Person, Person einer anderen Organisation: 404. Alle Lehrsäle belegt, Person schon in einem Lehrgang oder mit
-dieser Ausbildung, Fahrzeug eines Teilnehmers nicht auf der Wache oder Credits reichen nicht: 409.
+Unbekannter Lehrgang, falsche Schule, kein Fahrzeug oder Teilnehmerzahl außerhalb von 1 bis `seats`: 400. Fremde Schule oder
+Person, fremdes Fahrzeug, Person einer anderen Organisation: 404. Alle Lehrsäle belegt, Person schon in einem Lehrgang oder mit
+dieser Ausbildung, ein nötiger Lehrgang fehlt, Fahrzeug nicht auf der Wache, zu wenige Plätze, kein Weg zur Schule oder Credits reichen
+nicht: 409.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/courses/{id}/participants` | `{ "ids": [33], "vehicleIds": [12] }`: eigene Leute dazusetzen, solange der Lehrgang nicht begonnen hat. 409, wenn der Weg länger dauert |
+| `DELETE /api/v1/courses/{id}` | vor Beginn: Der Veranstalter sagt ab, andere melden nur ihre Leute ab. Alle Beteiligten bekommen ihr Geld zurück, die Fahrzeuge kehren um |
+| `PUT /api/v1/buildings/{id}/sharing` | `{ "rooms": 2, "fee": 500 }`: Lehrsäle der eigenen Schule für den Verbund freigeben. `limits.courseSharing` sagt, ob das geht, `limits.courseMaxFee` nennt die Höchstgebühr |
+| `GET /api/v1/alliance/schools` | Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen, Felder wie beim Gebäude, dazu `owner` |
 
 ## Alarm- und Ausrückeordnung (AAO)
 
@@ -840,7 +876,7 @@ Spieler können keine Einsätze anlegen. Sie entstehen auf dem Server, auch durc
 Alarmiert 1 bis 50 eigene Fahrzeuge zu einem eigenen Einsatz, einem freigegebenen Einsatz oder einer Großlage
 des Verbunds. Dasselbe Zugriffsrecht gilt für `recall`, `reports` und `travel-times`. Verfügbar sind Fahrzeuge in Status 1 oder 2 ohne Einsatz.
 Bodenfahrzeuge dürfen höchstens `limits.maxRoadKm` (250) Kilometer Luftlinie entfernt sein, sonst landen sie in `rejected`. Für Luftfahrzeuge gibt es
-keine Grenze.
+keine Grenze, für das THW (`org` `thw`) ebenso wenig.
 
 ```json
 { "vehicleIds": [11, 12, 13], "redirect": false, "followUp": true }
@@ -1056,6 +1092,29 @@ Funkmeldung hat dann `status: 5` und `request`, das Fahrzeug selbst bleibt in St
 
 `POST /api/v1/radio/{id}/answer` hört sie an: Die Schilderung kommt als Funkmeldung mit Status 4 und steht in den
 `reports` des Einsatzes. Antwort 204. Fremde oder unbekannte Meldung: 404, schon erledigt oder Fahrzeug abgefahren: 409.
+
+Hat der Spieler eine Leitstelle, geht ein Teil der Meldungen an sie. Das Gespräch kommt dann in fünf Funkmeldungen nacheinander, `control: true`
+kennzeichnet, was die Leitstelle sagt. Diese Meldungen brauchen keine Antwort.
+
+### Einzelruf
+
+Fehlen an einem Einsatz nachgeforderte Kräfte, ruft selten eine Besatzung an und fragt nach.
+
+```json
+{ "id": 9, "missionId": 21, "vehicleId": 11, "callsign": "Florian Bremen 1/44-1", "keyword": "Pkw in Vollbrand", "state": "ACTIVE",
+  "opening": "...", "talk": [ ], "options": [ "..." ], "bonus": 0, "createdAt": "2026-01-10T12:05:00Z" }
+```
+
+`state`: `RINGING`, `ACTIVE`, `DONE` oder `MISSED`. `options` sind Vorschläge, nicht alle stimmen. `rating` (`RIGHT`, `VAGUE`, `WRONG`) und `bonus`
+in Credits stehen erst am Ende. Neuer Stand: [`crew.call`](websocket.md).
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/crew-calls/{id}/answer` | annehmen |
+| `POST /api/v1/crew-calls/{id}/say` | `{ "text": "Der RTW ist in vier Minuten bei euch." }`, höchstens 300 Zeichen, 20 je Minute |
+| `DELETE /api/v1/crew-calls/{id}` | auflegen oder ablehnen, 204 |
+
+Die ersten beiden antworten mit dem neuen Stand. Fremder oder unbekannter Anruf: 404, schon beendet: 409.
 
 ## Verbünde
 
@@ -1620,6 +1679,9 @@ Recht `ECONOMY`.
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |
+| `trainings.sharing` / `trainings.maxFee` | Wahrheitswert / 0 bis 1.000.000 |
+| `crewCalls.share` / `crewCalls.pauseMinutes` / `crewCalls.maxTurns` / `crewCalls.bonus` | 0 bis 1 / Minuten / 1 bis 20 / 0 bis 1.000.000 |
+| `radio.controlShare` | 0 bis 1 |
 | `missions.intervalSeconds` | 10 bis 3600 |
 | `missions.perStation` / `missions.vehiclesPerExtra` | 1 bis 50 / 0 bis 100 |
 | `missions.pumpMaxFactor` | 1 bis 20 |
@@ -1867,7 +1929,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `volunteer.minBreathing` | 0 bis 9 |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
-| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.tickets`, `feature.emergencyCalls` | `true`, `false` |
+| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.tickets`, `feature.emergencyCalls`, `feature.crewCalls`, `feature.radioVoice`, `feature.practice` | `true`, `false` |
 
 ### Texte, Funkrufnamen und Symbole
 
@@ -1893,9 +1955,16 @@ Recht `CONTENT`.
 | `texts.call.location` | 200 | `{ort}` | nein |
 | `texts.call.injured` | 200 | `{anzahl}` | nein |
 | `texts.call.nobody`, `texts.call.unknown` | 200 | | nein |
+| `texts.talk.call`, `.confirm` | 150 | `{rufname}` | nein |
+| `texts.talk.report`, `.repeat` | 150 | `{lage}` | nein |
+| `texts.talk.answer` | 150 | | nein |
+| `texts.crew.arrival`, `.missing` | 250 | `{kräfte}`, auch `{rufname}` und `{ort}` | nein |
+| `texts.crew.right`, `.vague`, `.wrong` | 200 | | nein |
+| `tutorial.sites` | 100 | Zeile „Name; Breite; Länge“ | nein |
 | `texts.firstNames`, `texts.lastNames` | 30 | | nein |
 
-- Funkrufnamen: je Organisation genau ein Muster mit höchstens 80 Zeichen und dem Platzhalter `{nr}`; weitere:
+- Funkrufnamen: je Organisation genau ein Muster mit höchstens 80 Zeichen und dem Platzhalter `{nr}` oder `{ov}`. Mit `{ov}` sind die Namen
+  über alle Spieler eindeutig, es ist die Nummer des Standorts am Ort samt Schrägstrich, beim ersten leer. Weitere:
   `{ort}`, `{wache}`, `{kennung}`, `{typ}`. `{wache:2}` und `{nr:2}` füllen mit Nullen auf (1 bis 4).
 - Symbole: `name` 1 bis 60 Zeichen, höchstens 1 MB und 2048 × 2048 Pixel. Der Server berechnet das Bild neu
   als quadratisches PNG mit höchstens 96 Pixeln Kantenlänge. SVG ist nicht erlaubt. `ref` (`img:{id}`) gehört

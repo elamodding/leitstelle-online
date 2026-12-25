@@ -1,3 +1,4 @@
+import { isHome } from './courses'
 import type { Bay, Building, BuildingExtension, BuildingType, EquipmentType, Vehicle, VehicleType } from './types'
 
 export const KIND_NAMES: Record<EquipmentType['kind'], string> = { TRAILER: 'Anhänger', CONTAINER: 'Abrollbehälter', MODULE: 'Rollcontainer' }
@@ -24,7 +25,7 @@ export const freeTowVehicle = (item: EquipmentType, vehicles: Vehicle[], buildin
   vehicles.find((v) => {
     const carrier = types.get(v.typeId)
     const loaded = building.equipment.filter((e) => e.vehicleId === v.id).map((e) => equipment.get(e.typeId)).filter((t): t is EquipmentType => !!t)
-    return (v.status === 2 || v.status === 6) && !!carrier && !loadProblem(item, carrier, loaded)
+    return isHome(v) && !!carrier && !loadProblem(item, carrier, loaded)
   })
 
 /**

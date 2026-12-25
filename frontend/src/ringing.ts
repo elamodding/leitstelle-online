@@ -11,8 +11,9 @@ const AUDIBLE_MS = 45_000
 /** Lässt das Telefon klingeln, solange ein neuer Notruf wartet. Einmal im Spiel einbinden. */
 export function useRinging() {
   const game = useGame()
-  const audible = computed(() => game.sound && !viewedPlayer && [...game.missions.values()].some((m) =>
-    isUnanswered(m) && game.now - new Date(m.createdAt).getTime() < AUDIBLE_MS))
+  const recent = (at: string) => game.now - new Date(at).getTime() < AUDIBLE_MS
+  const audible = computed(() => game.sound && !viewedPlayer && ([...game.missions.values()].some((m) => isUnanswered(m) && recent(m.createdAt))
+    || (game.crewCall?.state === 'RINGING' && recent(game.crewCall.createdAt))))
   let timer: ReturnType<typeof setInterval> | undefined
   watch(audible, (on) => {
     clearInterval(timer)

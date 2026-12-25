@@ -82,6 +82,7 @@ class CourseTest extends StaffFixtures {
         assertThat(trained(vehicle, "gefahrgut")).isEqualTo(9);
         assertThat(gefahrgutHolders(station)).isEqualTo(9);
         assertThat(courses(school)).isZero();
+        awaitBack(player);
         assertThat(value("SELECT count(*) FROM personnel WHERE building_id = :id AND course_id IS NOT NULL",
                 station, Long.class)).isZero();
     }
@@ -248,6 +249,7 @@ class CourseTest extends StaffFixtures {
         staff(station, 5);
         List<Long> participant = crewOf(vehicle).subList(0, 1);
         List<Long> freeParticipant = freeOf(station).subList(0, 1);
+        train(freeParticipant, "agt");
         assertThat(course(player, school, "gefahrgut", List.of(participant.get(0), freeParticipant.get(0))).status())
                 .isEqualTo(200);
         assertThat(status(vehicle)).isEqualTo(2);

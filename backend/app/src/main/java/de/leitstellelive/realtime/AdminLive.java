@@ -36,10 +36,10 @@ public class AdminLive {
                               Instant createdAt) {
     }
 
-    /** Fahrzeug unterwegs oder am Einsatzort. Mit Status 2 oder 6 verschwindet es von der Karte. */
+    /** Fahrzeug unterwegs oder am Einsatzort. Auf der Wache verschwindet es von der Karte. */
     public record LiveVehicle(long id, long version, long userId, String owner, Long allianceId, String callsign,
                               long typeId, int status, Long missionId, Route route, Instant departAt,
-                              Instant arriveAt, double lat, double lon) {
+                              Instant arriveAt, double lat, double lon, boolean schoolTrip) {
     }
 
     public record Situation(Instant serverTime, List<LiveMission> missions, List<LiveVehicle> vehicles) {
@@ -57,7 +57,7 @@ public class AdminLive {
             """;
     private static final String VEHICLES = """
             SELECT v.id, v.version, v.user_id, u.name AS owner, am.alliance_id, v.callsign, v.type_id, v.status,
-                   v.current_mission_id, v.route_json, v.depart_at, v.arrive_at, ST_Y(v.geom::geometry) AS lat,
+                   v.current_mission_id, v.school_trip, v.route_json, v.depart_at, v.arrive_at, ST_Y(v.geom::geometry) AS lat,
                    ST_X(v.geom::geometry) AS lon
             FROM vehicles v JOIN users u ON u.id = v.user_id LEFT JOIN alliance_members am ON am.user_id = v.user_id
             """;
@@ -76,7 +76,7 @@ public class AdminLive {
 
     public Situation situation() {
         return new Situation(Sql.now(), db.sql(MISSIONS + "ORDER BY m.id").query(this::mission).list(),
-                db.sql(VEHICLES + "WHERE v.status IN (1, 3, 4, 5, 7, 8) ORDER BY v.id").query(this::vehicle).list());
+                db.sql(VEHICLES + "WHERE v.status IN (1, 3, 4, 5, 7, 8) OR v.school_trip ORDER BY v.id").query(this::vehicle).list());
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -147,6 +147,6 @@ public class AdminLive {
                 Sql.nullableLong(rs, "alliance_id"), rs.getString("callsign"), rs.getLong("type_id"),
                 rs.getInt("status"), Sql.nullableLong(rs, "current_mission_id"),
                 route == null ? null : route.thinned(ROUTE_POINTS), Sql.instant(rs, "depart_at"),
-                Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"));
+                Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"), rs.getBoolean("school_trip"));
     }
 }

@@ -1,3 +1,4 @@
+import { isHome, tripText } from './courses'
 import { offDutyText } from './duty'
 import { formatClock } from './format'
 import type { BuildingType, Member, Training, Vehicle, VehicleType } from './types'
@@ -38,7 +39,7 @@ export const crewText = (vehicle: Vehicle) =>
 
 /** Steht auf der Wache und könnte noch Leute gebrauchen. */
 export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
-  !vehicle.outOfService && ((vehicle.status === 6 && !vehicle.offDuty)
+  isHome(vehicle) && !vehicle.outOfService && ((vehicle.status === 6 && !vehicle.offDuty)
     || ((vehicle.status === 2 || vehicle.status === 6) && vehicle.crew < (type?.minCrew ?? 0)))
 
 /** Mindestzahl an AGT bei einer Freiwilligen Feuerwehr. Fahrzeuge mit weniger Plätzen brauchen entsprechend weniger. */
@@ -48,6 +49,7 @@ export const breathingNeed = (type: VehicleType, minimum: number) =>
 /** @param minimum nötige AGT, nur bei Fahrzeugen einer Freiwilligen Feuerwehr */
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[], minimum = 0): string {
   if (vehicle.status !== 6 || !type) return ''
+  if (vehicle.schoolTrip) return tripText(vehicle)
   if (vehicle.outOfService) return 'Außer Dienst'
   if (vehicle.offDuty) return offDutyText(vehicle)
   const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup)
@@ -65,7 +67,8 @@ export function countTrainings(members: Member[]): Record<string, number> {
   return result
 }
 
-/** Kann Personal dieser Wache den Lehrgang brauchen? Auch für Fahrzeuge anderer Organisationen, die dort stehen dürfen. */
-export const usefulAt = (training: Training, station: BuildingType | undefined, types: Pick<VehicleType, 'allowedBuildings' | 'requiredTrainings'>[]) =>
+/** Kann Personal dieser Wache den Lehrgang brauchen? Auch für Fahrzeuge anderer Organisationen, die dort stehen dürfen, und als Voraussetzung dafür. */
+export const usefulAt = (training: Training, station: BuildingType | undefined, types: Pick<VehicleType, 'allowedBuildings' | 'requiredTrainings'>[], all: Training[] = []): boolean =>
   !!station && (station.org === training.org
-    || types.some((t) => t.allowedBuildings.includes(station.key) && t.requiredTrainings.some((n) => n.key === training.key)))
+    || types.some((t) => t.allowedBuildings.includes(station.key) && t.requiredTrainings.some((n) => n.key === training.key))
+    || all.some((t) => t.requires.includes(training.key) && usefulAt(t, station, types, all)))

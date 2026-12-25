@@ -37,11 +37,13 @@ const volunteers = computed(() => station.value?.volunteer)
 const message = computed<{ title: string; text: string }>(() => {
   switch (step.value) {
     case 'station':
-      return game.placing
+      return game.placing && game.me?.practice
+        ? { title: 'Such dir einen Bauplatz aus', text: 'Die gelben Schilder in Berlin sind freie Bauplätze. Tippe auf eines, dort entsteht deine Wache.' }
+        : game.placing
         ? { title: 'Such dir einen Standort', text: 'Suche oben deinen Ort oder zoome in die Karte. Tippe dann auf die Stelle, an der die Wache stehen soll. Einsätze entstehen in ihrer Umgebung.' }
         : { title: 'Willkommen in deiner Leitstelle!', text: 'Feuerwehr, Polizei, THW oder Rettungsdienst: Womit du anfängst, entscheidest du.' }
     case 'build':
-      return { title: `Deine Wache ist in ${formatDuration(remaining(site.value!.constructions[0]!, game.now))} fertig`, text: 'Bauen braucht Zeit, abkürzen kostet sonst Credits. Dein erstes Gebäude stellst du kostenlos sofort fertig.' }
+      return { title: `Deine Wache ist in ${formatDuration(remaining(site.value!.constructions[0]!, game.now))} fertig`, text: 'Bauen braucht Zeit, abkürzen kostet sonst Credits. ' + (game.me?.practice ? 'In der Übungsstadt geht es immer kostenlos.' : 'Dein erstes Gebäude stellst du kostenlos sofort fertig.') }
     case 'vehicle':
       return { title: 'Deine Wache braucht ein Fahrzeug', text: `Zum Anfang passt: ${firstVehicle.value}. Welche Besatzung und Ausbildung es braucht, steht dabei.` }
     case 'wait':
@@ -98,6 +100,10 @@ function openMission() {
       <button class="btn" @click="game.dialog = { kind: 'goals' }">Alle Ziele</button>
     </div>
   </section>
+  <section v-else-if="!guide.running" class="tutorial" aria-label="Übungsstadt">
+    <div class="text" role="status"><strong>Übungsstadt Berlin</strong><p>Probier aus, was du willst, gespeichert wird nichts. Weitere Wachen baust du kostenlos sofort fertig.</p></div>
+    <div class="buttons"><button class="btn btn-primary" @click="game.dialog = { kind: 'practice' }">Eigene Stadt beginnen</button></div>
+  </section>
   <section v-else class="tutorial" :class="option && `org-${option.org}`" aria-label="Einführung">
     <OrgIcon v-if="option" class="icon" :org="option.org" :size="24" />
     <div class="text" role="status">
@@ -113,7 +119,7 @@ function openMission() {
       <button v-else-if="step === 'build' && own.length === 1" class="btn" :disabled="busy" @click="finish">Sofort fertigstellen</button>
       <button v-else-if="step === 'vehicle' && station" class="btn" @click="game.dialog = { kind: 'shop', id: station.id }">Fahrzeug kaufen</button>
       <button v-else-if="missions.length && part >= 3" class="btn" @click="openMission">Einsatz öffnen</button>
-      <button class="btn btn-quiet" aria-label="Einführung beenden" @click="guide.dismiss">Beenden</button>
+      <button class="btn btn-quiet" aria-label="Einführung beenden" @click="game.me?.practice ? game.dialog = { kind: 'practice' } : guide.dismiss()">Beenden</button>
     </div>
   </section>
 </template>

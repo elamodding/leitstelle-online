@@ -45,9 +45,9 @@ class CallDataTest {
     void reportsContainTheRealNeeds() throws IOException {
         ReportTexts texts = new ReportTexts(json);
         for (int i = 0; i < 50; i++) {
-            assertThat(texts.compose("fire", "Kellerbrand", "Am Markt 3", i % 2 == 0, 2, List.of("1 Drehleiter")))
+            assertThat(texts.compose("fire", "Kellerbrand", "Am Markt 3", i % 2 == 0, 2, List.of("1 Drehleiter"), true))
                     .contains("Am Markt 3", "2 Personen", "1 Drehleiter").doesNotContain("{");
-            assertThat(texts.compose("ems", "Atemnot", "Am Markt 3", false, 0, List.of())).doesNotContain("{");
+            assertThat(texts.compose("ems", "Atemnot", "Am Markt 3", false, 0, List.of(), true)).doesNotContain("{");
         }
     }
 

@@ -18,17 +18,23 @@ public class PersonnelRepository {
     /**
      * @param vehicleId fest zugeteiltes Fahrzeug, bleibt auch während eines Lehrgangs bestehen
      * @param course    Schlüssel der Ausbildung, die die Person gerade macht
+     * @param tripVehicleId Fahrzeug, das sie zur Schule bringt und wieder heim
      */
     public record Member(long id, long userId, long buildingId, String name, Long vehicleId, List<String> trainings,
-                         String course, Instant courseEndsAt) {
+                         String course, Instant courseEndsAt, Long tripVehicleId) {
         boolean inCourse() {
             return course != null;
+        }
+
+        /** Vom Aufbruch zur Schule bis zur Rückkehr fehlt sie auf der Wache. */
+        boolean isAway() {
+            return course != null || tripVehicleId != null;
         }
     }
 
     private static final String SELECT = """
             SELECT p.id, p.user_id, p.building_id, p.name, p.vehicle_id, p.trainings_json, t.key AS course,
-                   c.ends_at
+                   c.ends_at, p.trip_vehicle_id
             FROM personnel p LEFT JOIN courses c ON c.id = p.course_id LEFT JOIN trainings t ON t.id = c.training_id
             """;
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
@@ -94,6 +100,23 @@ public class PersonnelRepository {
                 .param("course", courseId).param("ids", ids).update();
     }
 
+    void board(Collection<Long> ids, long vehicleId) {
+        db.sql("UPDATE personnel SET trip_vehicle_id = :vehicle WHERE id IN (:ids)")
+                .param("vehicle", vehicleId).param("ids", ids).update();
+    }
+
+    /** Alle steigen aus. @return wer mitgefahren ist */
+    List<Member> alight(long vehicleId) {
+        List<Member> aboard = db.sql(SELECT + "WHERE p.trip_vehicle_id = :id ORDER BY p.id").param("id", vehicleId)
+                .query(this::map).list();
+        db.sql("UPDATE personnel SET trip_vehicle_id = NULL WHERE trip_vehicle_id = :id").param("id", vehicleId).update();
+        return aboard;
+    }
+
+    void leaveCourse(Collection<Long> ids) {
+        db.sql("UPDATE personnel SET course_id = NULL WHERE id IN (:ids)").param("ids", ids).update();
+    }
+
     void graduate(long courseId, String training) {
         db.sql("UPDATE personnel SET trainings_json = trainings_json || to_jsonb(:training::text), course_id = NULL "
                         + "WHERE course_id = :course")
@@ -108,6 +131,6 @@ public class PersonnelRepository {
     private Member map(ResultSet rs, int row) throws SQLException {
         return new Member(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getString("name"),
                 Sql.nullableLong(rs, "vehicle_id"), json.read(rs.getString("trainings_json"), STRINGS),
-                rs.getString("course"), Sql.instant(rs, "ends_at"));
+                rs.getString("course"), Sql.instant(rs, "ends_at"), Sql.nullableLong(rs, "trip_vehicle_id"));
     }
 }

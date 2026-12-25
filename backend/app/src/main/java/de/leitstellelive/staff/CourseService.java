@@ -1,5 +1,6 @@
 package de.leitstellelive.staff;
 
+import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
@@ -7,6 +8,8 @@ import de.leitstellelive.content.Catalog.Training;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.CourseFinished;
+import de.leitstellelive.core.GameEvents.SchoolsChanged;
+import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -14,32 +17,61 @@ import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.rewards.BoosterService;
+import de.leitstellelive.routing.Route;
 import de.leitstellelive.staff.PersonnelRepository.Member;
+import de.leitstellelive.vehicles.Journeys;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleService;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Lehrgänge in Schulen. Teilnehmer behalten ihren Platz auf dem Fahrzeug, fehlen dort aber bis zum Ende. */
+/**
+ * Lehrgänge in Schulen: Anmeldung, Fahrt zur Schule, Unterricht, Heimweg. Teilnehmer behalten ihren Platz auf dem Fahrzeug, fehlen
+ * dort aber, bis sie zurück sind. Das Fahrzeug, das sie bringt, steht so lange im Status 6 und fährt keine Einsätze.
+ * Mitglieder eines Verbunds können sich Lehrsäle und Lehrgänge teilen.
+ */
 @Service
 public class CourseService implements JobHandler {
 
     static final String FINISH_JOB = "course.finish";
 
-    /** @param buildingId fehlt, wenn die Schule mit ihrem Verbund aufgelöst wurde */
-    private record Course(long id, long userId, Long buildingId, long trainingId, Instant endsAt) {
+    /**
+     * @param userId     Veranstalter, fehlt nach dem Löschen seines Kontos
+     * @param buildingId fehlt, wenn die Schule mit ihrem Verbund aufgelöst wurde
+     * @param cost       Preis je Teilnehmer, dazu {@code fee} für alle, denen die Schule nicht gehört
+     */
+    private record Course(long id, Long userId, Long buildingId, long trainingId, Instant startsAt, Instant endsAt, boolean shared,
+                          long cost, long fee) {
+        long price(Long owner, long participant) {
+            return cost + (owner == null || owner == participant ? 0 : fee);
+        }
     }
 
     private final JdbcClient db;
     private final PersonnelRepository personnel;
     private final PersonnelService staff;
+    private final VehicleRepository vehicles;
+    private final VehicleService trips;
+    private final Journeys journeys;
     private final BuildingService buildings;
     private final Memberships memberships;
     private final Catalog catalog;
@@ -50,12 +82,16 @@ public class CourseService implements JobHandler {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    CourseService(JdbcClient db, PersonnelRepository personnel, PersonnelService staff, BuildingService buildings, Memberships memberships,
+    CourseService(JdbcClient db, PersonnelRepository personnel, PersonnelService staff, VehicleRepository vehicles,
+                  VehicleService trips, Journeys journeys, BuildingService buildings, Memberships memberships,
                   Catalog catalog, EconomyService economy, GameSettings settings, JobService jobs, BoosterService boosters,
                   ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.personnel = personnel;
         this.staff = staff;
+        this.vehicles = vehicles;
+        this.trips = trips;
+        this.journeys = journeys;
         this.buildings = buildings;
         this.memberships = memberships;
         this.catalog = catalog;
@@ -67,29 +103,328 @@ public class CourseService implements JobHandler {
         this.tx = tx;
     }
 
-    @Transactional
-    public Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds) {
+    /** Auch mit einem hohen Wert für die Dauer von Lehrgängen sitzt niemand länger in der Schule. */
+    static final Duration LONGEST = Duration.ofHours(12);
+
+    /** Unterrichtszeit in Millisekunden, zwischen einer Sekunde und {@link #LONGEST}. */
+    public static long length(double minutes) {
+        return Math.max(1000L, Math.min(LONGEST.toMillis(), Math.round(60_000 * minutes)));
+    }
+
+    /**
+     * Schule eines anderen Mitglieds, wie der Verbund sie sieht.
+     *
+     * @param owner       Name des Besitzers
+     * @param sharedRooms so viele Lehrsäle darf der Verbund belegen
+     * @param courses     nur die offenen Lehrgänge und die der anderen Mitglieder
+     */
+    public record School(long id, long userId, String owner, long typeId, String name, String place, int classrooms, int seats,
+                         int sharedRooms, long courseFee, List<String> extensions, List<BuildingService.Course> courses) {
+    }
+
+    /** Ein Fahrzeug mit seinem Weg zur Schule. */
+    private record Ride(Vehicle vehicle, Route route) {
+    }
+
+    /** Der Routing-Dienst antwortet, bevor etwas gesperrt ist. Die Entfernung spielt keine Rolle. */
+    private List<Ride> rides(long userId, long schoolId, Set<Long> vehicleIds) {
+        Building school = buildings.find(schoolId).orElseThrow(() -> ApiException.notFound("Schule nicht gefunden."));
+        List<Vehicle> chosen = vehicles.findAll(vehicleIds);
+        if (chosen.size() != vehicleIds.size() || chosen.stream().anyMatch(v -> v.userId() != userId)) {
+            throw ApiException.notFound("Fahrzeug nicht gefunden.");
+        }
+        return chosen.stream().map(v -> {
+            requireParked(v);
+            return new Ride(v, journeys.route(userId, catalog.vehicleType(v.typeId()), v.position(), school.position(), false)
+                    .orElseThrow(() -> ApiException.conflict(v.callsign() + " findet keinen Weg zu dieser Schule.")));
+        }).toList();
+    }
+
+    private static void requireParked(Vehicle vehicle) {
+        if (!vehicle.atStation()) {
+            throw ApiException.conflict(vehicle.callsign() + " ist unterwegs. Wähle ein Fahrzeug, das auf der Wache steht.");
+        }
+        if (vehicle.outOfService()) {
+            throw ApiException.conflict(vehicle.callsign() + " ist außer Dienst.");
+        }
+    }
+
+    private static Instant arrival(List<Ride> rides, Instant departAt) {
+        return departAt.plusMillis(rides.stream().mapToLong(r -> r.route.timeMs()).max().orElse(0));
+    }
+
+    /** Bietet die Schule diesen Lehrgang an, von sich aus oder mit einer Erweiterung? */
+    private boolean teaches(Building school, Training training) {
+        Catalog.BuildingType type = catalog.buildingType(school.typeId());
+        return training.school().equals(type.key()) || type.extensions().stream()
+                .anyMatch(e -> training.school().equals(e.teaches()) && school.extensions().contains(e.key()));
+    }
+
+    /**
+     * Meldet einen Lehrgang an und schickt die Fahrzeuge los. Der Unterricht beginnt nach der Wartezeit, aber erst, wenn alle da sind.
+     *
+     * @param vehicleIds bringen die Teilnehmer ihrer Wachen zur Schule
+     * @param waitMinutes so lange können vorher noch Teilnehmer dazukommen
+     * @param shared      auch andere Mitglieder des Verbunds dürfen Leute schicken
+     * @param acceptedFee Gebühr je Person, die der Spieler gesehen hat, {@code null} ohne diese Prüfung
+     */
+    public Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds, Set<Long> vehicleIds, int waitMinutes,
+                          boolean shared, Long acceptedFee) {
+        List<Ride> rides = rides(userId, schoolId, vehicleIds);
+        return tx.execute(status -> start(userId, schoolId, trainingKey, memberIds, rides, waitMinutes, shared, acceptedFee));
+    }
+
+    private Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds, List<Ride> rides, int waitMinutes,
+                           boolean shared, Long acceptedFee) {
         Training training = catalog.trainings().stream().filter(t -> t.active() && t.key().equals(trainingKey))
                 .findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
-        memberships.hold(userId);
-        Set<Long> locks = new TreeSet<>();
-        personnel.findAll(memberIds).stream().filter(m -> m.userId() == userId)
-                .forEach(m -> locks.add(m.buildingId()));
-        Set<Long> stations = new TreeSet<>(locks);
-        locks.add(buildings.usableBy(userId).stream().filter(b -> b.id() == schoolId).findFirst()
-                .orElseThrow(() -> ApiException.notFound("Schule nicht gefunden.")).id());
-        locks.forEach(buildings::lock);
+        Long alliance = memberships.hold(userId).map(Membership::allianceId).orElse(null);
+        if (shared && alliance == null) {
+            throw Memberships.noAlliance();
+        }
+        Set<Long> stations = stationsOf(userId, memberIds, rides);
+        lock(stations, schoolId);
 
-        Building school = buildings.find(schoolId).orElseThrow(() -> ApiException.notFound("Schule nicht gefunden."));
-        if (!training.school().equals(catalog.buildingType(school.typeId()).key())) {
+        Building school = buildings.find(schoolId).filter(b -> !b.unfinished()).filter(b -> b.allianceId() == null
+                ? b.userId() == userId || sharedRooms(b) > 0 && comrades(b.userId(), alliance)
+                : b.allianceId().equals(alliance)).orElseThrow(() -> ApiException.notFound("Schule nicht gefunden."));
+        boolean guest = school.allianceId() == null && school.userId() != userId;
+        if (!teaches(school, training)) {
             throw ApiException.badRequest("Diesen Lehrgang gibt es hier nicht.");
         }
         if (school.courses().size() >= school.classrooms()) {
             throw ApiException.conflict("Alle Lehrsäle sind belegt.");
         }
-        if (memberIds.isEmpty() || memberIds.size() > school.seats()) {
-            throw ApiException.badRequest("Bitte wähle zwischen 1 und " + school.seats() + " Teilnehmer aus.");
+        if (guest && school.courses().stream().filter(c -> !Objects.equals(c.userId(), school.userId())).count() >= sharedRooms(school)) {
+            throw ApiException.conflict("Alle Lehrsäle, die für den Verbund frei sind, sind belegt.");
+        }
+        Instant now = Sql.now();
+        Instant arrival = arrival(rides, now);
+        Instant wanted = now.plus(Duration.ofMinutes(waitMinutes));
+        Instant startsAt = arrival.isAfter(wanted) ? arrival : wanted;
+        Instant endsAt = startsAt.plusMillis(length(training.durationMinutes() * settings.getDouble("trainings.durationFactor")
+                / boosters.factor(userId, Kind.TRAINING)));
+        // Die Gebühr zahlen auch die, die sich später bei einem Lehrgang des Besitzers anmelden.
+        long fee = school.allianceId() != null ? 0 : Math.min(school.courseFee(), settings.getLong("trainings.maxFee"));
+        if (guest && acceptedFee != null && fee > acceptedFee) {
+            throw ApiException.conflict("Die Gebühr dieser Schule ist gerade gestiegen. Bitte sieh dir den Preis noch einmal an.");
+        }
+        long id = db.sql("INSERT INTO courses (user_id, building_id, training_id, starts_at, ends_at, shared, cost, fee) "
+                        + "VALUES (:user, :building, :training, :start, :end, :shared, :cost, :fee) RETURNING id")
+                .param("user", userId).param("building", schoolId).param("training", training.id())
+                .param("start", Sql.ts(startsAt)).param("end", Sql.ts(endsAt)).param("shared", shared && waitMinutes > 0)
+                .param("cost", training.cost()).param("fee", fee).query(Long.class).single();
+        jobs.schedule(FINISH_JOB, id, endsAt);
+        enrol(userId, find(id).orElseThrow(), school, stations, memberIds, rides, now);
+        return buildings.find(schoolId).orElseThrow();
+    }
+
+    /** Schickt eigene Leute in einen Lehrgang, der noch nicht begonnen hat. Sie müssen es bis zum Beginn schaffen. */
+    public Building join(long userId, long courseId, Set<Long> memberIds, Set<Long> vehicleIds) {
+        List<Ride> rides = rides(userId, find(courseId).map(Course::buildingId).orElseThrow(CourseService::unknown), vehicleIds);
+        return tx.execute(status -> join(userId, courseId, memberIds, rides));
+    }
+
+    private Building join(long userId, long courseId, Set<Long> memberIds, List<Ride> rides) {
+        Long alliance = memberships.hold(userId).map(Membership::allianceId).orElse(null);
+        long schoolId = find(courseId).map(Course::buildingId).orElseThrow(CourseService::unknown);
+        Set<Long> stations = stationsOf(userId, memberIds, rides);
+        lock(stations, schoolId);
+        Course course = find(courseId).orElseThrow(CourseService::unknown);
+        if (!Objects.equals(course.userId(), userId)
+                && !(course.shared() && course.userId() != null && comrades(course.userId(), alliance))) {
+            throw unknown();
+        }
+        requireOpen(course);
+        Instant now = Sql.now();
+        if (arrival(rides, now).isAfter(course.startsAt())) {
+            throw ApiException.conflict("Der Weg ist zu weit, der Unterricht beginnt vor der Ankunft.");
+        }
+        enrol(userId, course, buildings.find(schoolId).orElseThrow(CourseService::unknown), stations, memberIds, rides, now);
+        return buildings.find(schoolId).orElseThrow();
+    }
+
+    /** Vor Beginn: Der Veranstalter sagt den Lehrgang ab, alle anderen melden ihre Leute ab. Jeder bekommt sein Geld zurück. */
+    @Transactional
+    public Building withdraw(long userId, long courseId) {
+        long schoolId = find(courseId).map(Course::buildingId).orElseThrow(CourseService::unknown);
+        lockIds(courseId).forEach(buildings::lock);
+        Course course = find(courseId).orElseThrow(CourseService::unknown);
+        boolean all = Objects.equals(course.userId(), userId);
+        List<Member> members = personnel.ofCourse(courseId).stream().filter(m -> all || m.userId() == userId).toList();
+        if (!all && members.isEmpty()) {
+            throw unknown();
+        }
+        requireOpen(course);
+        Building school = buildings.find(schoolId).orElseThrow(CourseService::unknown);
+        personnel.leaveCourse(members.stream().map(Member::id).toList());
+        sendHome(vehicles.ofCourse(courseId).stream().filter(v -> all || v.userId() == userId).toList());
+        if (all) {
+            db.sql("DELETE FROM courses WHERE id = :id").param("id", courseId).update();
+        }
+        settle(members, schoolId);
+        String name = catalog.training(course.trainingId()).name();
+        members.stream().collect(Collectors.groupingBy(Member::userId, TreeMap::new, Collectors.counting()))
+                .forEach((user, count) -> {
+                    long price = course.price(owner(school), user) * count;
+                    if (price > 0) {
+                        economy.book(user, price, "Lehrgang abgesagt: " + name + ", Teilnehmer: " + count, "course", schoolId);
+                    }
+                });
+        tellAlliance(school, course.shared());
+        return buildings.find(schoolId).orElseThrow();
+    }
+
+    /** Gibt Lehrsäle der eigenen Schule für den Verbund frei. Laufende Lehrgänge gehen zu Ende. */
+    @Transactional
+    public Building share(long userId, long schoolId, int rooms, long fee) {
+        memberships.hold(userId).orElseThrow(Memberships::noAlliance);
+        Building school = buildings.lock(schoolId).filter(b -> b.allianceId() == null && b.userId() == userId && b.classrooms() > 0)
+                .orElseThrow(() -> ApiException.notFound("Schule nicht gefunden."));
+        if (rooms > 0 && !settings.getBoolean("trainings.sharing")) {
+            throw ApiException.conflict("Lehrsäle lassen sich gerade nicht freigeben.");
+        }
+        if (rooms > school.classrooms()) {
+            throw ApiException.badRequest("So viele Lehrsäle hat diese Schule nicht.");
+        }
+        if (fee > settings.getLong("trainings.maxFee")) {
+            throw ApiException.badRequest("Die Gebühr darf höchstens " + settings.getLong("trainings.maxFee") + " Credits betragen.");
+        }
+        db.sql("UPDATE buildings SET shared_rooms = :rooms, course_fee = :fee WHERE id = :id")
+                .param("rooms", rooms).param("fee", fee).param("id", schoolId).update();
+        buildingChanged(schoolId);
+        tellAlliance(school, true);
+        return buildings.find(schoolId).orElseThrow();
+    }
+
+    /** Schulen der anderen Mitglieder, in denen dieser Spieler Lehrgänge starten oder besuchen kann. */
+    public List<School> sharedWith(long userId) {
+        Long alliance = memberships.of(userId).map(Membership::allianceId).orElse(null);
+        if (alliance == null) {
+            return List.of();
+        }
+        Set<Long> members = Set.copyOf(memberships.memberIds(alliance));
+        return db.sql("""
+                        SELECT b.id, u.name FROM buildings b JOIN users u ON u.id = b.user_id
+                            JOIN alliance_members m ON m.user_id = b.user_id AND m.alliance_id = :alliance
+                        WHERE b.user_id <> :user AND b.alliance_id IS NULL AND (b.shared_rooms > 0
+                            OR EXISTS (SELECT 1 FROM courses c WHERE c.building_id = b.id AND c.shared)
+                            OR EXISTS (SELECT 1 FROM courses c JOIN personnel p ON p.course_id = c.id
+                                WHERE c.building_id = b.id AND p.user_id = :user))
+                        ORDER BY b.name, b.id""")
+                .param("alliance", alliance).param("user", userId)
+                .query((rs, i) -> buildings.find(rs.getLong(1)).filter(b -> b.classrooms() > 0).map(b -> new School(b.id(), b.userId(),
+                        name(rs), b.typeId(), b.name(), b.place(), b.classrooms(), b.seats(), sharedRooms(b),
+                        Math.min(b.courseFee(), settings.getLong("trainings.maxFee")), b.extensions(), b.courses().stream()
+                        .filter(c -> c.userId() != null && members.contains(c.userId())
+                                && (c.shared() || c.userId() != b.userId())).toList()))).list()
+                .stream().flatMap(Optional::stream).toList();
+    }
+
+    private static String name(ResultSet rs) {
+        try {
+            return rs.getString(2);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static ApiException unknown() {
+        return ApiException.notFound("Diesen Lehrgang gibt es nicht mehr.");
+    }
+
+    private static void requireOpen(Course course) {
+        if (!course.startsAt().isAfter(Sql.now())) {
+            throw ApiException.conflict("Der Unterricht hat schon begonnen.");
+        }
+    }
+
+    private int sharedRooms(Building school) {
+        return settings.getBoolean("trainings.sharing") ? Math.min(school.sharedRooms(), school.classrooms()) : 0;
+    }
+
+    private boolean comrades(long other, Long alliance) {
+        return alliance != null && memberships.of(other).filter(m -> m.allianceId() == alliance).isPresent();
+    }
+
+    private static Long owner(Building school) {
+        return school.allianceId() == null ? school.userId() : null;
+    }
+
+    private Set<Long> stationsOf(long userId, Set<Long> memberIds, List<Ride> rides) {
+        Set<Long> result = personnel.findAll(memberIds).stream().filter(m -> m.userId() == userId).map(Member::buildingId)
+                .collect(Collectors.toCollection(TreeSet::new));
+        rides.forEach(r -> result.add(r.vehicle.buildingId()));
+        return result;
+    }
+
+    /** Wer auf dem Fahrzeug eingeteilt ist, sitzt zuerst darin. Jeder braucht einen Platz, und kein Fahrzeug fährt leer. */
+    private Map<Long, List<Member>> seat(List<Member> members, Collection<Vehicle> carriers) {
+        Map<Long, List<Member>> seats = new TreeMap<>();
+        List<Member> open = new ArrayList<>(members);
+        for (boolean own : new boolean[]{true, false}) {
+            for (Vehicle v : carriers) {
+                List<Member> aboard = seats.computeIfAbsent(v.id(), id -> new ArrayList<>());
+                List<Member> boarding = open.stream().filter(m -> m.buildingId() == v.buildingId()
+                                && (!own || Objects.equals(m.vehicleId(), v.id())))
+                        .limit(catalog.vehicleType(v.typeId()).maxCrew() - aboard.size()).toList();
+                aboard.addAll(boarding);
+                open.removeAll(boarding);
+            }
+        }
+        if (!open.isEmpty()) {
+            throw ApiException.conflict("In den gewählten Fahrzeugen fehlen Plätze für " + open.size()
+                    + (open.size() == 1 ? " Person" : " Personen") + ". Jedes nimmt nur Leute der eigenen Wache mit.");
+        }
+        carriers.stream().filter(v -> seats.get(v.id()).isEmpty()).findFirst().ifPresent(v -> {
+            throw ApiException.conflict(v.callsign() + " würde leer fahren. Wähle es ab.");
+        });
+        return seats;
+    }
+
+    private void depart(Ride ride, Vehicle vehicle, List<Member> aboard, long courseId, Instant now) {
+        if (!vehicle.position().equals(ride.vehicle.position())) {
+            throw ApiException.conflict(vehicle.callsign() + " steht inzwischen woanders. Versuch es noch einmal.");
+        }
+        Instant arrive = now.plusMillis(ride.route.timeMs());
+        personnel.board(aboard.stream().map(Member::id).toList(), vehicle.id());
+        vehicles.update(vehicle, 6, null, vehicle.position(), ride.route, now, arrive);
+        vehicles.setCrew(vehicle.id(), aboard.size(), PersonnelService.countTrainings(aboard), 6);
+        vehicles.setSchoolTrip(vehicle.id(), true, courseId);
+        jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), arrive);
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+    }
+
+    private void sendHome(List<Vehicle> carriers) {
+        Instant now = Sql.now();
+        carriers.forEach(v -> trips.leaveSchool(v.id(), now));
+    }
+
+    /** Ein Fahrzeug ist an der Schule oder vom Lehrgang zurück auf der Wache. */
+    public void arrive(Vehicle vehicle) {
+        if (vehicle.courseId() == null) {
+            staff.backFromSchool(vehicle.id());
+            return;
+        }
+        tx.executeWithoutResult(status -> {
+            vehicles.update(vehicle, 6, null, vehicle.positionAt(vehicle.arriveAt()), null, null, null);
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+        });
+    }
+
+    private void lock(Set<Long> stations, long schoolId) {
+        Set<Long> locks = new TreeSet<>(stations);
+        locks.add(schoolId);
+        locks.forEach(buildings::lock);
+    }
+
+    /** Prüft und bucht Teilnehmer. Schule und Wachen sind schon gesperrt. */
+    private void enrol(long userId, Course course, Building school, Set<Long> stations, Set<Long> memberIds, List<Ride> rides, Instant now) {
+        Training training = catalog.training(course.trainingId());
+        long free = school.seats() - personnel.ofCourse(course.id()).size();
+        if (memberIds.isEmpty() || memberIds.size() > free) {
+            throw ApiException.badRequest(free < 1 ? "Dieser Lehrgang ist voll." : "Bitte wähle zwischen 1 und " + free + " Teilnehmer aus.");
         }
         List<Member> members = personnel.findAll(memberIds);
         if (members.size() != memberIds.size() || members.stream().anyMatch(m -> m.userId() != userId
@@ -97,30 +432,52 @@ public class CourseService implements JobHandler {
             throw ApiException.notFound("Mindestens eine Person passt nicht zu diesem Lehrgang.");
         }
         for (Member m : members) {
-            if (m.inCourse() || m.trainings().contains(trainingKey)) {
+            if (m.isAway() || m.trainings().contains(training.key())) {
                 throw ApiException.conflict(m.name() + (m.inCourse() ? " ist schon in einem Lehrgang."
-                        : " hat diese Ausbildung bereits."));
+                        : m.isAway() ? " ist noch auf dem Heimweg von einem Lehrgang." : " hat diese Ausbildung bereits."));
+            }
+            List<String> missing = catalog.trainings().stream().filter(t -> training.requires().contains(t.key())
+                    && !m.trainings().contains(t.key())).map(Training::name).toList();
+            if (!missing.isEmpty()) {
+                throw ApiException.conflict(m.name() + " braucht vorher: " + String.join(", ", missing) + ".");
             }
         }
-        var affected = staff.lockAtStation(members);
-        Instant endsAt = Sql.now().plusMillis(Math.max(1000,
-                Math.round(60_000 * training.durationMinutes() * settings.getDouble("trainings.durationFactor")
-                        / boosters.factor(userId, Kind.TRAINING))));
-        long id = db.sql("INSERT INTO courses (user_id, building_id, training_id, ends_at) "
-                        + "VALUES (:user, :building, :training, :end) RETURNING id")
-                .param("user", userId).param("building", schoolId).param("training", training.id())
-                .param("end", Sql.ts(endsAt)).query(Long.class).single();
-        personnel.enrol(memberIds, id);
+        Map<Long, Ride> byVehicle = rides.stream().collect(Collectors.toMap(r -> r.vehicle.id(), r -> r));
+        var affected = staff.lockAtStation(members, byVehicle.keySet());
+        List<Vehicle> carriers = affected.stream().filter(v -> byVehicle.containsKey(v.id()))
+                .sorted(Comparator.comparingLong(Vehicle::id)).toList();
+        carriers.forEach(CourseService::requireParked);
+        Map<Long, List<Member>> seats = seat(members, carriers);
+        personnel.enrol(memberIds, course.id());
+        carriers.forEach(v -> depart(byVehicle.get(v.id()), v, seats.get(v.id()), course.id(), now));
         affected.forEach(v -> staff.refresh(v.id()));
         stations.forEach(staff::refreshVolunteers);
-        jobs.schedule(FINISH_JOB, id, endsAt);
         // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
-        stations.add(schoolId);
-        stations.forEach(this::buildingChanged);
-        economy.book(userId, -training.cost() * members.size(),
-                "Lehrgang: " + training.name() + ", Teilnehmer: " + members.size(), "course", schoolId);
+        Set<Long> touched = new TreeSet<>(stations);
+        touched.add(school.id());
+        touched.forEach(this::buildingChanged);
+        economy.book(userId, -course.price(owner(school), userId) * members.size(),
+                "Lehrgang: " + training.name() + ", Teilnehmer: " + members.size(), "course", school.id());
         buildings.requireFirstVehicleAffordable(userId);
-        return buildings.find(schoolId).orElseThrow();
+        tellAlliance(school, course.shared());
+    }
+
+    /** Nach dem Ende oder einer Absage. Wer mit einem Fahrzeug da ist, fehlt noch bis zur Rückkehr. */
+    private void settle(List<Member> members, Long schoolId) {
+        members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(staff::refresh);
+        Set<Long> touched = members.stream().map(Member::buildingId).collect(Collectors.toCollection(TreeSet::new));
+        touched.forEach(staff::refreshVolunteers);
+        if (schoolId != null) {
+            touched.add(schoolId);
+        }
+        touched.forEach(this::buildingChanged);
+    }
+
+    /** Die Schule eines Spielers sieht der Verbund nur, solange sie freigegeben ist oder einen offenen Lehrgang hat. */
+    private void tellAlliance(Building school, boolean open) {
+        if (school.allianceId() == null && (open || school.sharedRooms() > 0)) {
+            memberships.of(school.userId()).ifPresent(m -> events.publishEvent(new SchoolsChanged(m.allianceId())));
+        }
     }
 
     private void buildingChanged(long buildingId) {
@@ -176,16 +533,26 @@ public class CourseService implements JobHandler {
         Training training = catalog.training(course.trainingId());
         List<Member> members = personnel.ofCourse(courseId);
         personnel.graduate(courseId, training.key());
+        sendHome(vehicles.ofCourse(courseId));
         db.sql("DELETE FROM courses WHERE id = :id").param("id", courseId).update();
-        members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(staff::refresh);
-        locks.forEach(staff::refreshVolunteers);
-        locks.forEach(this::buildingChanged);
-        events.publishEvent(new CourseFinished(course.userId(), courseId, training.name(), members.size()));
+        settle(members, course.buildingId());
+        Building school = Optional.ofNullable(course.buildingId()).flatMap(buildings::find).orElse(null);
+        if (school != null) {
+            Long owner = owner(school);
+            long fees = owner == null ? 0 : course.fee() * members.stream().filter(m -> m.userId() != owner).count();
+            if (fees > 0) {
+                economy.book(owner, fees, "Gebühren für den Lehrgang: " + training.name(), "course", school.id());
+            }
+            tellAlliance(school, course.shared());
+        }
+        members.stream().collect(Collectors.groupingBy(Member::userId, TreeMap::new, Collectors.counting())).forEach((user, count) ->
+                events.publishEvent(new CourseFinished(user, courseId, training.name(), count.intValue())));
     }
 
     private Optional<Course> find(long id) {
-        return db.sql("SELECT id, user_id, building_id, training_id, ends_at FROM courses WHERE id = :id")
-                .param("id", id).query((rs, i) -> new Course(rs.getLong(1), rs.getLong(2),
-                        Sql.nullableLong(rs, "building_id"), rs.getLong(4), Sql.instant(rs, "ends_at"))).optional();
+        return db.sql("SELECT id, user_id, building_id, training_id, starts_at, ends_at, shared, cost, fee FROM courses WHERE id = :id")
+                .param("id", id).query((rs, i) -> new Course(rs.getLong(1), Sql.nullableLong(rs, "user_id"),
+                        Sql.nullableLong(rs, "building_id"), rs.getLong(4), Sql.instant(rs, "starts_at"), Sql.instant(rs, "ends_at"),
+                        rs.getBoolean("shared"), rs.getLong("cost"), rs.getLong("fee"))).optional();
     }
 }

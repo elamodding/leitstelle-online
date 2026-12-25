@@ -91,7 +91,8 @@ public class ContentService {
         TRAININGS("trainings", "trainings", "courses", "training_id",
                 Field.of("name", "name", "text"), Field.of("org", "org", "text"),
                 Field.of("durationMinutes", "duration_minutes", "int"), Field.of("cost", "cost", "bigint"),
-                Field.of("school", "school", "text"), Field.of("description", "description", "text"));
+                Field.of("school", "school", "text"), Field.of("description", "description", "text"),
+                Field.json("requires", "requires_json", "[]"));
 
         private final String path;
         private final String table;
@@ -425,7 +426,11 @@ public class ContentService {
                 case VEHICLE_TYPES -> vehicle(data);
                 case EQUIPMENT_TYPES -> equipment(key, data);
                 case BUILDING_TYPES -> building(data);
-                case TRAININGS -> known(Kind.BUILDING_TYPES, data.path("school").asText(), "Das Gebäude");
+                case TRAININGS -> {
+                    known(Kind.BUILDING_TYPES, data.path("school").asText(), "Das Gebäude");
+                    data.path("requires").forEach(r -> known(Kind.TRAININGS, r.asText(), "Den Lehrgang"));
+                    require(!builds(key, key, new HashSet<>()), "Die Voraussetzungen führen im Kreis.");
+                }
             }
         }
 
@@ -495,6 +500,12 @@ public class ContentService {
 
         private void role(String role) {
             require(roles.contains(role), "Die Fahrzeugfunktion " + role + " gibt es nicht.");
+        }
+
+        private boolean builds(String from, String target, Set<String> seen) {
+            Doc doc = all.get(Kind.TRAININGS).get(from);
+            return doc != null && seen.add(from) && stream(doc.data.path("requires"))
+                    .map(JsonNode::asText).anyMatch(n -> n.equals(target) || builds(n, target, seen));
         }
 
         private boolean reaches(String from, String target, Set<String> seen) {
@@ -569,6 +580,11 @@ public class ContentService {
                 extension.path("bays").forEach(b -> placeable(b.path("types")));
                 if (extension.has("countsAs")) {
                     known(Kind.BUILDING_TYPES, extension.get("countsAs").asText(), "Das Gebäude");
+                }
+                if (extension.has("teaches")) {
+                    known(Kind.BUILDING_TYPES, extension.get("teaches").asText(), "Die Schule");
+                    require(data.path("capacity").path("classrooms").asInt() > 0,
+                            "Weitere Lehrgänge kann nur eine Schule anbieten.");
                 }
                 require(!extension.has("specialization") || earlier.contains(extension.get("specialization").asText()),
                         "Die Spezialisierung " + extension.path("key").asText()

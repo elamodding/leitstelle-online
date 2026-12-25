@@ -60,7 +60,7 @@ public class Memberships {
         return member;
     }
 
-    static ApiException noAlliance() {
+    public static ApiException noAlliance() {
         return ApiException.conflict("Du gehörst keinem Verbund an.");
     }
 

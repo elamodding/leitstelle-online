@@ -122,6 +122,22 @@ class StationTest extends StaffFixtures {
     }
 
     @Test
+    void ownerSeesWhenVolunteersAreOnDuty() {
+        Client player = player();
+        long volunteers = volunteers(player, "lf-20");
+        long career = build(player, "rettungswache", "rtw", false).body().get("id").asLong();
+
+        JsonNode duties = player.get("/api/v1/buildings/" + volunteers + "/duties").body();
+        assertThat(duties.size()).isPositive();
+        for (JsonNode duty : duties) {
+            assertThat(Instant.parse(duty.get("to").asText())).isAfter(Instant.now()).isAfter(Instant.parse(duty.get("from").asText()));
+        }
+        // Eine Berufswache ist immer besetzt, und fremde Pläne gehen niemanden etwas an.
+        assertThat(player.get("/api/v1/buildings/" + career + "/duties").status()).isEqualTo(404);
+        assertThat(player().get("/api/v1/buildings/" + volunteers + "/duties").status()).isEqualTo(404);
+    }
+
+    @Test
     void volunteersNeedTimeBeforeTheirVehicleLeaves() {
         settings.set("volunteer.turnoutMinSeconds", 60);
         settings.set("volunteer.turnoutMaxSeconds", 90);

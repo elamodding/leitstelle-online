@@ -97,6 +97,8 @@ export interface LiveMission {
 }
 
 export interface LiveVehicle {
+  /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim. */
+  schoolTrip?: boolean
   id: number
   version: number
   userId: number

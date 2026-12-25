@@ -83,7 +83,7 @@ export const LESSONS: Lesson[] = [
     steps: [
       [info('staff-list', 'Wer kann was?', 'In der Spalte „Ausbildungen“ siehst du, was deine Leute gelernt haben. Manche Fahrzeuge und Einsätze verlangen Fachkräfte, zum Beispiel für Atemschutz bei Bränden.', 'training'), ...tab('staff', 'Personal')],
       [info('build-menu', 'Eine Schule bauen', 'Lehrgänge finden in einer Schule statt. Sie steht im Baumenü bei ihrer Organisation und kostet mehr als eine Wache, das ist also ein Ziel für später. Bist du in einem Verbund, darfst du auch seine Schulen nutzen.'), panel('stations', 'Wachen')],
-      [info('stations', 'Einen Lehrgang starten', 'Steht die Schule, öffnest du ihre „Details“ und dort „Lehrgänge“. Du wählst den Lehrgang und die Leute aus. Sie fehlen so lange auf der Wache und kommen mit der neuen Ausbildung zurück.'), panel('stations', 'Wachen')],
+      [info('stations', 'Einen Lehrgang starten', 'Steht die Schule, öffnest du ihre „Details“ und dort „Lehrgänge“. Du wählst den Lehrgang, die Leute und ein Fahrzeug, das sie hinbringt. Es wartet dort im Status 6 und fährt sie wieder heim, bis dahin fahren alle keine Einsätze.'), panel('stations', 'Wachen')],
     ],
   },
   {
@@ -114,13 +114,13 @@ export const LESSONS: Lesson[] = [
 export const NEXT_LESSONS = LESSONS.filter((l) => l.key !== 'screen')
 
 /** Weg durch die Einführung bis zum ersten Einsatz. Gelesene Hinweise fallen weg, dann kommt der nächste dran. */
-export function basicHints(step: TutorialStep, placing: boolean): Hint[] {
+export function basicHints(step: TutorialStep, placing: boolean, practice = false): Hint[] {
   switch (step) {
     case 'station':
       return placing ? [
         act('build-submit', 'Jetzt bauen', 'Alles ist schon passend ausgewählt: Wache, Leute und das erste Fahrzeug. Du kannst es ändern oder einfach hier drücken.'),
         act('place-here', 'Hier bauen', 'Der Kreis zeigt, wo die meisten Einsätze entstehen. Gefällt dir die Stelle, drücke auf „Hier bauen“.'),
-        info('place-search', 'Such deinen Ort', 'Gib hier deinen Wohnort oder eine Adresse ein und wähle einen Vorschlag, dann springt die Karte dorthin. Danach zeigst du auf der Karte die Stelle für deine Wache.', 'station'),
+        ...practice ? [act('practice-site', 'Hier darfst du bauen', 'Die gelben Schilder sind freie Bauplätze. Drücke auf eines davon.')] : [info('place-search', 'Such deinen Ort', 'Gib hier deinen Wohnort oder eine Adresse ein und wähle einen Vorschlag, dann springt die Karte dorthin. Danach zeigst du auf der Karte die Stelle für deine Wache.', 'station')],
         { ...act('map', 'Tippe auf die Karte', 'Tippe dorthin, wo deine Wache stehen soll.'), ringOnly: true },
         panel('map', 'Karte'),
       ] : [

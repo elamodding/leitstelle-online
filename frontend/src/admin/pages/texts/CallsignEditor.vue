@@ -43,7 +43,7 @@ async function save() {
     <label class="field">Bundesland
       <select v-model="key" class="input" :disabled="changed" @change="draft = {}"><option v-for="s in schemes" :key="s.key" :value="s.key">{{ s.name }}</option></select>
     </label>
-    <p class="muted">Platzhalter: <code>{ort}</code> Ort der Wache, <code>{wache}</code> Nummer der Wache, <code>{kennung}</code> Funkkennung des Typs, <code>{typ}</code> Kurzname, <code>{nr}</code> laufende Nummer. <code>{nr:2}</code> füllt auf zwei Stellen auf. Änderungen gelten für neue Fahrzeuge.</p>
+    <p class="muted">Platzhalter: <code>{ort}</code> Ort der Wache, <code>{wache}</code> Nummer der Wache, <code>{kennung}</code> Funkkennung des Typs, <code>{typ}</code> Kurzname, <code>{nr}</code> laufende Nummer. <code>{nr:2}</code> füllt auf zwei Stellen auf. Beim THW steht <code>{ov}</code> für den Ortsverband samt Nummer: Damit ist jeder Funkrufname im ganzen Spiel einmalig, eine laufende Nummer braucht es dann nicht. Änderungen gelten für neue Fahrzeuge.</p>
     <label v-for="(label, org) in GROUPS" :key="org" class="field">{{ label }}
       <input class="input" :value="patterns[org]" maxlength="80" required @input="draft = { ...draft, [org]: ($event.target as HTMLInputElement).value }" />
       <small>Beispiel: {{ example(patterns[org] ?? '') }}</small>

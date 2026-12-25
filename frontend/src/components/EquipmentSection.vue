@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { isHome as home } from '@/lib/courses'
 import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
 import { requiredText } from '@/lib/staff'
 import type { Building, BuildingType, Equipment, EquipmentType, Vehicle } from '@/lib/types'
@@ -15,7 +16,6 @@ const scrapping = ref<number>()
 const typeOf = (item: Equipment) => game.equipmentType.get(item.typeId)
 const loadedOn = (vehicle: Vehicle, except?: Equipment) => props.building.equipment
   .filter((e) => e.vehicleId === vehicle.id && e.id !== except?.id).map(typeOf).filter((t): t is EquipmentType => !!t)
-const home = (vehicle: Vehicle) => vehicle.status === 2 || vehicle.status === 6
 const problem = (item: Equipment, vehicle: Vehicle) => {
   const type = typeOf(item)
   const carrier = game.vehicleType.get(vehicle.typeId)

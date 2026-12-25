@@ -25,6 +25,7 @@ const benefit = (e: BuildingExtension) => [
   e.bays.length && `Eigene Plätze: ${e.bays.map((b) => `${b.count}× ${names(b.types)}`).join(', ')}`,
   e.unlocks.length && `Schaltet frei: ${names(e.unlocks, 40)}`,
   e.countsAs && `Bringt Einsätze wie eine ${game.buildingTypes.find((t) => t.key === e.countsAs)?.name}`,
+  e.teaches && `Bietet auch alle Lehrgänge der ${game.buildingTypes.find((t) => t.key === e.teaches)?.name} an`,
   e.specialization && 'Die Wache bekommt auf Wunsch nur noch diese Einsätze',
   e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
 ].filter(Boolean).join('. ')

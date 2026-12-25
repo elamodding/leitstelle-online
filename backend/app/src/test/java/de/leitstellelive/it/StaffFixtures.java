@@ -61,7 +61,27 @@ abstract class StaffFixtures extends PersonFixtures {
     }
 
     Response course(Client client, long school, String training, List<Long> ids) {
-        return client.post("/api/v1/buildings/" + school + "/courses", Map.of("training", training, "ids", ids));
+        return client.post("/api/v1/buildings/" + school + "/courses",
+                Map.of("training", training, "ids", ids, "vehicleIds", carriers(ids)));
+    }
+
+    /** Stellt auf jede Wache dieser Personen genug Fahrzeuge ohne eigene Besatzung, die sie zur Schule bringen. */
+    List<Long> carriers(List<Long> people) {
+        if (people.isEmpty()) {
+            return List.of();
+        }
+        return db.sql("""
+                        INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom)
+                        SELECT b.user_id, b.id, t.id, 'Fahrt ' || b.id || '-' || n, 0, 6, b.geom
+                        FROM (SELECT building_id, count(*) AS people FROM personnel WHERE id IN (:ids) GROUP BY building_id) p
+                            JOIN buildings b ON b.id = p.building_id JOIN vehicle_types t ON t.key = 'lf-20',
+                            generate_series(1, (p.people + 8) / 9) n RETURNING id""")
+                .param("ids", people).query(Long.class).list();
+    }
+
+    /** Alle Fahrzeuge dieses Spielers sind von der Schule zurück. */
+    void awaitBack(Client client) {
+        eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE user_id = :id AND school_trip", client.id, Long.class) == 0);
     }
 
     List<Long> staffOf(long building) {

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { isAway, isHome } from '@/lib/courses'
 import { dutyText, offDutyText } from '@/lib/duty'
 import { lockedBy } from '@/lib/equipment'
 import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
@@ -30,7 +31,7 @@ const callsign = ref(vehicle.value?.callsign ?? '')
 const type = computed(() => game.vehicleType.get(vehicle.value?.typeId ?? 0))
 const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0))
 const picture = computed(() => vehicle.value && game.looks.vehicle(vehicle.value.userId, vehicle.value.buildingId, type.value?.key)?.side)
-const home = computed(() => vehicle.value?.status === 2 || vehicle.value?.status === 6)
+const home = computed(() => isHome(vehicle.value))
 const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
 
 /** Ehrenamtliche haben keine feste Besatzung, solange das Fahrzeug auf der Wache steht. */
@@ -41,17 +42,17 @@ const assigned = computed(() => members.value.filter((m) => m.vehicleId === prop
 const crew = computed(() => draft.value ?? new Set(assigned.value.map((m) => m.id)))
 /** Eigene Besatzung und freie Kräfte der Wache. */
 const pool = computed(() => members.value
-  .filter((m) => m.vehicleId === props.id || (m.buildingId === vehicle.value?.buildingId && !m.vehicleId && !m.course))
+  .filter((m) => m.vehicleId === props.id || (m.buildingId === vehicle.value?.buildingId && !m.vehicleId && !isAway(m)))
   .sort((a, b) => Number(b.vehicleId === props.id) - Number(a.vehicleId === props.id)
     || b.trainings.length - a.trainings.length || a.id - b.id))
 const shown = computed(() => (home.value ? pool.value : assigned.value))
 const problem = computed(() => {
   if (!type.value) return ''
-  const ready = pool.value.filter((m) => crew.value.has(m.id) && !m.course)
+  const ready = pool.value.filter((m) => crew.value.has(m.id) && !isAway(m))
   return crewProblem(ready.length, countTrainings(ready), type.value, game.trainings, vehicle.value?.doctorPickup)
 })
 /** Einsatzbereit, aber mit weniger Leuten als vorgesehen. */
-const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !m.course).length, type.value) : ''))
+const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !isAway(m)).length, type.value) : ''))
 const targets = computed(() => [...game.buildings.values()].filter((b) =>
   b.id !== vehicle.value?.buildingId && type.value?.allowedBuildings.includes(game.buildingType.get(b.typeId)?.key ?? '')
   && !lockedBy(type.value.key, b, game.buildingType.get(b.typeId)).length))
@@ -208,7 +209,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
           <input type="checkbox" :checked="crew.has(member.id)" :disabled="busy || !home || (!crew.has(member.id) && crew.size >= type.maxCrew)" @change="toggle(member)" />
           {{ member.name }}
           <span class="muted">{{ member.trainings.map((t) => trainingName(t, game.trainings)).join(', ') }}</span>
-          <span v-if="member.course" class="note">im Lehrgang</span>
+          <span v-if="isAway(member)" class="note">im Lehrgang</span>
         </label>
       </li>
     </ul>

@@ -192,10 +192,14 @@ public class MissionControl {
     /** Stellt ein hängendes Fahrzeug sofort einsatzbereit auf seine Wache. */
     @Transactional
     public void reset(long vehicleId) {
+        // Auf der Schulfahrt gilt wie beim Ende des Lehrgangs: erst die Wache, dann das Fahrzeug.
+        vehicles.find(vehicleId).filter(Vehicle::schoolTrip).ifPresent(v -> buildings.lock(v.buildingId()));
         Detached detached = detach(vehicleId);
         Vehicle vehicle = detached.vehicle;
         service.dropNext(vehicle);
-        if (!vehicle.atStation()) {
+        if (vehicle.schoolTrip()) {
+            personnel.backFromSchool(vehicleId);
+        } else if (!vehicle.atStation()) {
             LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
             vehicles.update(vehicle, 2, null, home, null, null, null);
         }
