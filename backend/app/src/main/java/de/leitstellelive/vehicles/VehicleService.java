@@ -329,6 +329,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
 
     @Transactional
     public Vehicle rename(long userId, long vehicleId, String callsign) {
+        callsigns.requireFree(vehicleId, callsign.trim());
         if (!vehicles.rename(vehicleId, userId, callsign.trim())) {
             throw ApiException.notFound("Fahrzeug nicht gefunden.");
         }

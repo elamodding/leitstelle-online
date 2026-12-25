@@ -143,6 +143,10 @@ class CrewVoice {
         if (m.find()) {
             long from = Long.parseLong(m.group(1));
             long to = m.group(2) == null ? from : Long.parseLong(m.group(2));
+            // „1 bis 120 Minuten“ sagt nichts aus.
+            if (f.minutes != null && to - from > Math.max(5, from / 2)) {
+                return Rating.VAGUE;
+            }
             return f.minutes != null && fits(f.minutes, from, to) ? Rating.RIGHT : Rating.WRONG;
         }
         if (f.settled) {

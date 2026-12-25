@@ -204,7 +204,7 @@ export const api = {
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
   /** Ohne Antwort, wenn die Schule einem anderen Mitglied gehört. */
-  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean }) =>
+  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number }) =>
     request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),
   joinCourse: (id: number, ids: number[], vehicleIds: number[]) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds }),
   leaveCourse: (id: number) => request<Building | undefined>('DELETE', `/api/v1/courses/${id}`),

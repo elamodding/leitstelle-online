@@ -57,7 +57,7 @@ class PersonnelController {
                          Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds,
                          @Min(value = 0, message = "Die Anmeldung kann nicht in der Vergangenheit enden.")
                          @Max(value = 120, message = "Die Anmeldung bleibt höchstens 2 Stunden offen.") int waitMinutes,
-                         boolean shared) {
+                         boolean shared, @Min(0) Long fee) {
     }
 
     record JoinRequest(@NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
@@ -98,7 +98,7 @@ class PersonnelController {
     @PostMapping("/buildings/{id}/courses")
     ResponseEntity<Building> startCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                          @Valid @RequestBody CourseRequest body) {
-        return own(user, courses.start(user.id(), id, body.training, body.ids, body.vehicleIds, body.waitMinutes, body.shared));
+        return own(user, courses.start(user.id(), id, body.training, body.ids, body.vehicleIds, body.waitMinutes, body.shared, body.fee));
     }
 
     /** Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen. */

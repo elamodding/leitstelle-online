@@ -42,6 +42,19 @@ class ThwRadioTest extends AllianceFixtures {
     }
 
     @Test
+    void aTakenNameCannotBeChosen() {
+        String place = uniqueName();
+        Client player = rich();
+        long station = station(player, place);
+        long first = bought(player, station, "gkw");
+        long second = bought(player, station, "gkw");
+        String path = "/api/v1/vehicles/" + second;
+        assertThat(player.send("PATCH", path, java.util.Map.of("callsign", callsign(first)), true).status()).isEqualTo(409);
+        ok(player.send("PATCH", path, java.util.Map.of("callsign", callsign(second)), true));
+        ok(player.send("PATCH", path, java.util.Map.of("callsign", "Dicker Brummer"), true));
+    }
+
+    @Test
     void someCitiesAlwaysNameTheStation() {
         Client player = rich();
         assertThat(buy(player, station(player, "Berlin"), "gkw", 1).get(0)).matches("Heros Berlin \\d\\d/22/51");

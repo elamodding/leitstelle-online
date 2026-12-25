@@ -131,7 +131,7 @@ async function submit() {
   const vehicleIds = carriers.value.map((v) => v.id)
   const target = joined.value
   const done = await run(() => (target ? api.joinCourse(target.id, ids, vehicleIds)
-    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: wait.value > 0 && shared.value && inAlliance.value })))
+    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: wait.value > 0 && shared.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined })))
   if (!done) return
   selected.value = new Set()
   picked.value = new Set()

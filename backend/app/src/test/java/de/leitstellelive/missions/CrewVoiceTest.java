@@ -25,6 +25,8 @@ class CrewVoiceTest {
         assertThat(rate(8L, "Die sind in etwa neun Minuten da")).isEqualTo(Rating.RIGHT);
         assertThat(rate(8L, "Fünf bis sieben Minuten")).isEqualTo(Rating.RIGHT);
         assertThat(rate(8L, "In zwanzig Minuten")).isEqualTo(Rating.WRONG);
+        assertThat(rate(8L, "1 bis 120 Minuten")).isEqualTo(Rating.VAGUE);
+        assertThat(rate(8L, "5 bis 10 Minuten")).isEqualTo(Rating.RIGHT);
         assertThat(rate(8L, "Der ist unterwegs")).isEqualTo(Rating.VAGUE);
         assertThat(rate(8L, "Da kommt keiner")).isEqualTo(Rating.VAGUE);
         assertThat(rate(8L, "Wir haben niemanden mehr")).isEqualTo(Rating.WRONG);

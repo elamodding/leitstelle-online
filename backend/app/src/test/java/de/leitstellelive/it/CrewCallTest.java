@@ -99,6 +99,20 @@ class CrewCallTest extends AllianceFixtures {
     }
 
     @Test
+    void aPartOfTheHelpDoesNotSettleTheQuestion() {
+        Client player = rich();
+        long[] scene = waiting(player);
+        calls.consider(scene[1]);
+        long id = open(player).get("id").asLong();
+        assertThat(player.post("/api/v1/crew-calls/" + id + "/answer", null).body().get("opening").asText()).contains("2 ");
+        ok(player.alarm(scene[0], scene[2]));
+        eventually().until(vehicleStatus(scene[2]), s -> s == 4);
+        JsonNode answer = say(player, id, "Die müssten inzwischen bei Ihnen sein.").body();
+        assertThat(answer.get("state").asText()).as("eines fehlt noch immer").isEqualTo("ACTIVE");
+        assertThat(say(player, id, "Es ist leider niemand frei.").body().get("rating").asText()).isEqualTo("RIGHT");
+    }
+
+    @Test
     void missedCallsEndByThemselves() {
         Client player = rich();
         long[] scene = waiting(player);

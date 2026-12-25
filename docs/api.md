@@ -805,8 +805,10 @@ Meldet in der Schule `{id}` einen Lehrgang an und schickt die Fahrzeuge los. Ant
 Spielers 204.
 
 ```json
-{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false }
+{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false, "fee": 500 }
 ```
+
+`fee` ist die angezeigte Gebühr je Teilnehmer. Ist sie inzwischen höher, kommt 409. Ohne das Feld entfällt die Prüfung.
 
 `vehicleIds` sind ein bis zwanzig eigene Fahrzeuge, die auf den Wachen der Teilnehmer stehen und nicht außer Dienst sind. Jedes nimmt nur Leute
 seiner Wache mit, höchstens `maxCrew`. Jeder braucht einen Platz, keines fährt leer. Die Entfernung ist unbegrenzt. Der Unterricht beginnt nach

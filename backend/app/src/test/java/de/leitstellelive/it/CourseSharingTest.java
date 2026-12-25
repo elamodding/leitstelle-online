@@ -129,6 +129,11 @@ class CourseSharingTest extends AllianceFixtures {
         long guestBefore = credits(guest);
         long ownerBefore = credits(owner);
 
+        List<Long> cheap = people(guest, 0, 2);
+        Response dearer = guest.post("/api/v1/buildings/" + school + "/courses",
+                Map.of("training", "gefahrgut", "ids", cheap, "vehicleIds", carriers(cheap), "fee", 100));
+        assertThat(dearer.status()).as("%s", dearer.body()).isEqualTo(409);
+        assertThat(credits(guest)).isEqualTo(guestBefore);
         assertThat(course(guest, school, "gefahrgut", people(guest, 0, 2)).status()).as("ohne fremdes Gebäude").isEqualTo(204);
         assertThat(credits(guest)).isEqualTo(guestBefore - 2 * (COST + 200));
         assertThat(course(guest, school, "gefahrgut", people(guest, 2, 3)).status()).isEqualTo(409);

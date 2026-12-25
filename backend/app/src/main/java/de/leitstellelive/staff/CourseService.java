@@ -166,15 +166,16 @@ public class CourseService implements JobHandler {
      * @param vehicleIds bringen die Teilnehmer ihrer Wachen zur Schule
      * @param waitMinutes so lange können vorher noch Teilnehmer dazukommen
      * @param shared      auch andere Mitglieder des Verbunds dürfen Leute schicken
+     * @param acceptedFee Gebühr je Person, die der Spieler gesehen hat, {@code null} ohne diese Prüfung
      */
     public Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds, Set<Long> vehicleIds, int waitMinutes,
-                          boolean shared) {
+                          boolean shared, Long acceptedFee) {
         List<Ride> rides = rides(userId, schoolId, vehicleIds);
-        return tx.execute(status -> start(userId, schoolId, trainingKey, memberIds, rides, waitMinutes, shared));
+        return tx.execute(status -> start(userId, schoolId, trainingKey, memberIds, rides, waitMinutes, shared, acceptedFee));
     }
 
     private Building start(long userId, long schoolId, String trainingKey, Set<Long> memberIds, List<Ride> rides, int waitMinutes,
-                           boolean shared) {
+                           boolean shared, Long acceptedFee) {
         Training training = catalog.trainings().stream().filter(t -> t.active() && t.key().equals(trainingKey))
                 .findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
@@ -206,6 +207,9 @@ public class CourseService implements JobHandler {
                 / boosters.factor(userId, Kind.TRAINING)));
         // Die Gebühr zahlen auch die, die sich später bei einem Lehrgang des Besitzers anmelden.
         long fee = school.allianceId() != null ? 0 : Math.min(school.courseFee(), settings.getLong("trainings.maxFee"));
+        if (guest && acceptedFee != null && fee > acceptedFee) {
+            throw ApiException.conflict("Die Gebühr dieser Schule ist gerade gestiegen. Bitte sieh dir den Preis noch einmal an.");
+        }
         long id = db.sql("INSERT INTO courses (user_id, building_id, training_id, starts_at, ends_at, shared, cost, fee) "
                         + "VALUES (:user, :building, :training, :start, :end, :shared, :cost, :fee) RETURNING id")
                 .param("user", userId).param("building", schoolId).param("training", training.id())

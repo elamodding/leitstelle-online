@@ -105,6 +105,18 @@ public class CallsignService {
                 "wache", Long.toString(stationNumber), "nr", Long.toString(number), "ov", ""));
     }
 
+    /** Funkrufnamen des THW gibt es im ganzen Spiel nur einmal, auch von Hand vergebene. */
+    void requireFree(long vehicleId, String callsign) {
+        if (!callsign.regionMatches(true, 0, "Heros ", 0, 6)) {
+            return;
+        }
+        db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicles WHERE callsign = :name AND id <> :id)").param("name", callsign)
+                .param("id", vehicleId).query(Boolean.class).single()) {
+            throw ApiException.conflict("Diesen Funkrufnamen gibt es schon. Beim THW ist jeder im ganzen Spiel einmalig.");
+        }
+    }
+
     private String shared(String pattern, long buildingId, VehicleType type, String[] codes, String place, long stationNumber) {
         // Zwei Spieler, die gleichzeitig kaufen, bekämen sonst denselben Namen.
         db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();

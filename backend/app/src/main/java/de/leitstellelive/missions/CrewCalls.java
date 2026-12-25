@@ -196,9 +196,9 @@ public class CrewCalls {
     private Facts facts(Row call, Mission mission) {
         Instant now = Sql.now();
         List<Need> needs = needs(call.missionId, now);
-        // Die Zahl davor ändert sich, sobald die ersten eintreffen.
-        String label = label(call.subject);
-        Need need = needs.stream().filter(n -> label(n.subject).equals(label)).findFirst().orElse(null);
+        // Die Zahl davor ändert sich, sobald die ersten eintreffen, und mit ihr Ein- und Mehrzahl.
+        String wanted = singular(call.subject);
+        Need need = needs.stream().filter(n -> singular(n.subject).equals(wanted)).findFirst().orElse(null);
         Map<String, Long> coming = new LinkedHashMap<>();
         enroute(call.missionId).forEach(v -> coming.put(v.callsign() + " (" + catalog.vehicleType(v.typeId()).shortName() + ")",
                 minutes(Duration.between(now, v.arriveAt()).toSeconds())));
@@ -209,6 +209,12 @@ public class CrewCalls {
 
     private static String label(String subject) {
         return subject.replaceFirst("^\\d+ ", "");
+    }
+
+    private String singular(String subject) {
+        String label = label(subject);
+        return catalog.roles().stream().filter(r -> r.label().equals(label) || r.labelPlural().equals(label)).findFirst()
+                .map(Catalog.VehicleRole::label).orElse(label);
     }
 
     private static long minutes(long seconds) {

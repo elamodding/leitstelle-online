@@ -192,6 +192,8 @@ public class MissionControl {
     /** Stellt ein hängendes Fahrzeug sofort einsatzbereit auf seine Wache. */
     @Transactional
     public void reset(long vehicleId) {
+        // Auf der Schulfahrt gilt wie beim Ende des Lehrgangs: erst die Wache, dann das Fahrzeug.
+        vehicles.find(vehicleId).filter(Vehicle::schoolTrip).ifPresent(v -> buildings.lock(v.buildingId()));
         Detached detached = detach(vehicleId);
         Vehicle vehicle = detached.vehicle;
         service.dropNext(vehicle);
