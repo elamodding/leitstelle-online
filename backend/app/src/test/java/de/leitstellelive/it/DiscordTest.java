@@ -1182,7 +1182,7 @@ class DiscordTest extends AdminFixtures {
         player();
         connect();
         setup();
-        db.sql("UPDATE discord_settings SET signups_since = now()").update();
+        round();
         assertThat(hidden(discord.channel("registrierungen"))).isTrue();
         assertThat(posts("registrierungen")).isEmpty();
 

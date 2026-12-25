@@ -278,6 +278,9 @@ final class DiscordSetup {
         channel(LOG, logs, "📁┃ticket-protokoll", "Neue und geschlossene Tickets mit Verlauf", Access.TEAM, false);
         channel(MOD_LOG, logs, "🛡️┃moderation", "Was die automatische Moderation und das Team getan haben", Access.TEAM, false);
         if (options.signups()) {
+            if (settings.object(guild.getIdLong(), SIGNUPS).isEmpty()) {
+                settings.startSignups();
+            }
             channel(SIGNUPS, logs, "🆕┃registrierungen", "Wer sich im Spiel neu registriert hat", Access.TEAM, false);
         }
     }

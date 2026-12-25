@@ -250,6 +250,11 @@ public class DiscordSettings {
         db.sql("UPDATE discord_settings SET token = '', guild_id = NULL, invite = NULL").update();
     }
 
+    /** Beim ersten Anlegen des Kanals beginnt die Zählung, nach einem Neuaufbau geht sie weiter. */
+    void startSignups() {
+        db.sql("UPDATE discord_settings SET signups_since = now() WHERE NOT EXISTS (SELECT 1 FROM discord_posts WHERE kind = 'signup')").update();
+    }
+
     public void saveGuild(long guildId) {
         db.sql("UPDATE discord_settings SET invite = CASE WHEN guild_id = :id THEN invite END, guild_id = :id").param("id", guildId).update();
     }

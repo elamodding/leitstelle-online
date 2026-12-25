@@ -1084,17 +1084,7 @@ public class DiscordBot extends ListenerAdapter {
                 .addComponents(ActionRow.of(Button.link(video.link(), "Auf TikTok ansehen")))
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE));
         image.ifPresent(i -> message.addFiles(FileUpload.fromData(i.bytes(), i.name())));
-        boolean again = clipPosted(video);
-        // Vorher merken: Geht nur die Antwort verloren, soll dieselbe Benachrichtigung nicht noch einmal hinausgehen.
-        posted("tiktok", video.id());
-        try {
-            message.complete();
-        } catch (RuntimeException e) {
-            if (!again && !(e instanceof ErrorResponseException response && response.isServerError())) {
-                db.sql("DELETE FROM discord_posts WHERE kind = 'tiktok' AND ref = :id").param("id", video.id()).update();
-            }
-            throw e;
-        }
+        remember("tiktok", video.id(), message::complete);
     }
 
     /** Ersetzt alle Platzhalter auf einmal, damit einer im Titel eines Videos stehen bleibt. */
@@ -1358,9 +1348,9 @@ public class DiscordBot extends ListenerAdapter {
                         + "WHERE p.kind = 'signup' AND p.ref = u.id::text) ORDER BY u.id LIMIT 10")
                 .param("since", java.sql.Timestamp.from(config.signupsSince()))
                 .query((rs, i) -> new Signup(rs.getLong(1), rs.getString(2), Sql.instant(rs, "created_at"), rs.getLong(4))).list().forEach(s -> {
-                    send(channel, "🆕 Neue Registrierung", "**" + MarkdownSanitizer.escape(s.name) + "** ist neu im Spiel.\n\n🕒 " + stamp(s.at)
-                            + "\n👥 Damit sind es " + number(s.number) + " Spieler", null);
-                    posted("signup", String.valueOf(s.id));
+                    String text = "**" + MarkdownSanitizer.escape(s.name) + "** ist neu im Spiel.\n\n🕒 " + stamp(s.at)
+                            + "\n👥 Damit sind es " + number(s.number) + " Spieler";
+                    remember("signup", String.valueOf(s.id), () -> send(channel, "🆕 Neue Registrierung", text, null));
                 });
     }
 
@@ -1400,6 +1390,20 @@ public class DiscordBot extends ListenerAdapter {
         channel.sendMessage(role.isPresent() ? "<@&" + role.getAsLong() + ">" : "").addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                 .setTitle(DiscordTickets.cut(title, 250)).setTimestamp(Instant.now())
                 .setDescription(DiscordTickets.cut(text, 4000)).build()).setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();
+    }
+
+    /** Merkt sich die Meldung vor dem Senden: Geht nur die Antwort verloren, soll sie nicht noch einmal hinausgehen. */
+    private void remember(String kind, String ref, Runnable send) {
+        boolean added = db.sql("INSERT INTO discord_posts (kind, ref) VALUES (:kind, :ref) ON CONFLICT DO NOTHING").param("kind", kind)
+                .param("ref", ref).update() > 0;
+        try {
+            send.run();
+        } catch (RuntimeException e) {
+            if (added && !(e instanceof ErrorResponseException response && response.isServerError())) {
+                db.sql("DELETE FROM discord_posts WHERE kind = :kind AND ref = :ref").param("kind", kind).param("ref", ref).update();
+            }
+            throw e;
+        }
     }
 
     private void posted(String kind, String ref) {

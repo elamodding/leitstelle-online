@@ -180,7 +180,7 @@ class TikTokFeed {
         try {
             HttpResponse<byte[]> answer = get(video.cover);
             byte[] bytes = answer.body();
-            String type = FORMATS.get(answer.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT));
+            String type = FORMATS.get(answer.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT).replaceFirst("\\s*;.*", ""));
             return answer.statusCode() == 200 && bytes.length > 0 && bytes.length <= MAX_IMAGE && type != null
                     ? Optional.of(new Image("tiktok." + type, bytes)) : Optional.empty();
         } catch (ApiException e) {
