@@ -2,6 +2,28 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.33.0
+
+### Für Betreiber
+
+- **Einsatztempo:** Neue Werte unter „System“, „Einsatztempo“ für die größte Häufigkeit neuer Einsätze, das größte Arbeitstempo, die Dauer aller Arbeiten sowie
+  Fahrgeschwindigkeit mit und ohne Sonderrechte. Die größte Häufigkeit stand bisher höchstens auf 2, das Update setzt sie auf 5
+- **Teamränge** sind nach Bereichen geordnet, neu ist die Support-Leitung. Niemand verliert einen Rang oder ein Recht. Test-Supporter sehen
+  jetzt Dashboard und Spieler, Moderatoren bearbeiten Tickets, Senior-Moderatoren verwalten Verbünde
+- **Discord, Rollen:** Wer nicht verknüpft ist, trägt „Nicht verknüpft“. Die Überschriften der Rollen hat jeder, die des Teams nur, wer einen
+  Teamrang oder eine Rolle des Teams hat. Der Bot verteilt sie von selbst, auch an alle, die schon da sind
+- **Discord, Rolle des Bots:** Er gibt sich eine eigene Rolle mit „Administrator“, wenn er dieses Recht auf dem Server hat. Meldet „Bot und
+  Aufbau“, dass es fehlt, lade ihn einmal über „Bot auf einen Server einladen“ neu ein, dabei bleibt alles erhalten. Ganz oben steht die Rolle
+  nur, wenn du in Discord die Rolle, die er beim Einladen bekommen hat, an die Spitze ziehst
+- **Discord, neue Funktionen:** eigene Sprachkanäle, Stufen, Tagesquiz, Blitzalarm, Wochenbeste, Umfragen, Vorschläge und Zahlen in der Kanalliste.
+  Alles steht unter „Leben und Spiele“, ist nach dem Update an und einzeln abschaltbar. Gewinnspiele startest du unter „Gewinnspiele“
+- Einmal „Nur ergänzen“ unter „Bot und Aufbau“ legt die neuen Kanäle an. Bis dahin bleiben die Funktionen, die einen eigenen Kanal brauchen, still
+- Für Stufen speichert das Spiel zu jedem Mitglied, das schreibt oder spricht, Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im
+  Gespräch. Inhalte speichert es nicht. Nenne es in deiner Datenschutzerklärung
+- **Verbandswerbung:** Der Knopf zum Beitreten braucht die Adresse des Spiels. Vorgabe ist die Domain des Servers. Läuft das Spiel ohne Domain
+  oder unter einer anderen, trag sie unter „Aussehen“ ein
+- Die Datenbankmigrationen V45 bis V47 laufen automatisch
+
 ## 0.32.0
 
 ### Für Betreiber
