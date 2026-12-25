@@ -61,18 +61,20 @@ final class DiscordSetup {
     static final String PING_UPDATES = "ping:updates";
     static final String PING_EVENTS = "ping:events";
     static final String PING_GLOBALS = "ping:globals";
+    static final String PING_TIKTOK = "ping:tiktok";
     /** Benachrichtigungen, die sich jeder selbst ein- und ausschaltet. */
-    static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS);
+    static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS, PING_TIKTOK);
     /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}. */
     static final List<String> OWN_ROLES = List.of("sep:team", "staff:lead", "staff:mod", "staff:support", "sep:game",
             LINKED, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
-            PING_GLOBALS);
+            PING_GLOBALS, PING_TIKTOK);
 
     static final String NEWS = "channel:news";
     static final String UPDATES = "channel:updates";
     static final String EVENTS = "channel:events";
     static final String GLOBALS = "channel:globals";
     static final String ADS = "channel:ads";
+    static final String TIKTOK = "channel:tiktok";
     static final String TICKETS = "category:tickets";
     static final String LOG = "channel:log";
     static final String MOD_LOG = "channel:modlog";
@@ -170,6 +172,9 @@ final class DiscordSetup {
         if (options.ads()) {
             channel(ADS, start, "📣┃verbandswerbung", "Verbünde stellen sich vor und suchen Mitglieder", Access.READ, true);
         }
+        if (options.tiktok().on() && options.tiktok().channel().isEmpty()) {
+            channel(TIKTOK, start, "🎵┃tiktok", "Neue Videos, sobald sie online sind", Access.READ, true);
+        }
         if (options.join().on()) {
             channel(JOINS, start, "🛬┃neu-dabei", "Wer gerade dazugekommen ist", Access.READ, true);
         }
@@ -236,7 +241,7 @@ final class DiscordSetup {
         if (!options.roles().isEmpty()) {
             rows.addAll(ActionRow.partitionOf(options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList()));
         }
-        rows.add(ActionRow.of(PINGS.stream()
+        rows.addAll(ActionRow.partitionOf(PINGS.stream()
                 .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList()));
         message("text:roles", channel, "rollen", embed(options.roleText()), rows);
         return channel;

@@ -26,6 +26,15 @@ export const ROLE_GROUPS = [
   { label: 'Interessen und Benachrichtigungen', roles: [
     { key: 'sep:picks', label: 'Überschrift der Rollen zur Wahl' }, { key: 'sep:pings', label: 'Überschrift der Benachrichtigungen' },
     { key: 'ping:news', label: 'Neuigkeiten' }, { key: 'ping:updates', label: 'Updates' },
-    { key: 'ping:events', label: 'Events' }, { key: 'ping:globals', label: 'Großschadenslagen' },
+    { key: 'ping:events', label: 'Events' }, { key: 'ping:globals', label: 'Großschadenslagen' }, { key: 'ping:tiktok', label: 'TikTok' },
   ] },
 ]
+
+/** Rollen, die eine Benachrichtigung bekommen können. */
+export const PINGS = ['ping:news', 'ping:updates', 'ping:events', 'ping:globals', 'ping:tiktok']
+
+/** Name eines TikTok-Accounts aus „@name“ oder einem Link zum Profil. */
+export function tiktokName(typed: string): string {
+  const text = typed.trim()
+  return (/tiktok\.com\/@([\w.]+)/i.exec(text)?.[1] ?? text.replace(/^@/, ''))
+}

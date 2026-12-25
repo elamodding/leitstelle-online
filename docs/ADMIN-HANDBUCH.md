@@ -648,6 +648,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
 | Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
+| TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
 
 Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
@@ -665,6 +666,7 @@ der Bot nie.
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
 | Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |
+| Neue TikToks | Der Bot liest alle paar Minuten die öffentliche Profil-Einbettung von TikTok, ohne Zugang und Schlüssel. Gemeldet wird, was nach dem Einschalten entsteht, jedes Video einmal. Kommen mehrere zugleich, benachrichtigt nur das neueste. Private Accounts gehen nicht. Gibt TikTok keine Liste heraus, steht der Grund unter „TikTok“, der Bot versucht es in größeren Abständen weiter, und du meldest ein Video dort mit seinem Link |
 | Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt |
 | Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
 
@@ -765,6 +767,11 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 
 - An den Anbieter gehen die Beschreibung einer Werbeaktion und beim Notruf das Gespräch samt erfundener Lage und Einsatzadresse
 - Namen, E-Mail- und IP-Adressen der Spieler gehen nicht hinaus. Was jemand selbst eintippt, geht mit
+
+### TikTok
+
+- Der Server ruft die öffentliche Seite des eingestellten Accounts ab. Daten von Spielern gehen dabei nicht hinaus
+- Gespeichert werden nur die Kennungen gemeldeter Videos
 
 ### Discord-Tickets
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.30.0
+
+Neue TikToks erscheinen von selbst auf Discord.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neue TikToks des offiziellen Accounts erscheinen auf Discord in einem eigenen Kanal, sobald sie online sind. Wer eine Benachrichtigung
+  möchte, holt sich im Kanal „rollen“ die Rolle „TikTok“
+
 ## 0.29.0
 
 Leichter Einstieg, mehr Bewegung, frei platzierbare Fenster und ein neues Aussehen.

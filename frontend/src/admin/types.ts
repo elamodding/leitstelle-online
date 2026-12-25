@@ -728,6 +728,18 @@ export interface DiscordOptions {
     on: boolean; messages: number; seconds: number; repeats: number; mentions: number; caps: number; invites: boolean; links: boolean
     domains: string[]; gameWords: boolean; words: string[]; strikes: number; timeoutMinutes: number
   }
+  /** Meldet neue Videos. Leerer Kanal ist der eigene des Bots, leere Benachrichtigung niemand. */
+  tiktok: { on: boolean; account: string; channel: string; ping: string; text: string; minutes: number }
+}
+
+export interface DiscordTikTok {
+  /** Letzter Blick auf TikTok seit dem Start. */
+  checkedAt?: string
+  error?: string
+  /** Darf der Bot alle erwähnen? */
+  everyone: boolean
+  videos: { id: string; title: string; link: string; createdAt: string; posted: boolean }[]
+  channels: { id: string; name: string }[]
 }
 
 export type DiscordMode = 'EXTEND' | 'STYLE' | 'RESET'

@@ -15,5 +15,6 @@ app:
   release-url: http://127.0.0.1:9/latest
   discord-url: http://127.0.0.1:18993/api
   discord-gateway: ws://127.0.0.1:18994
+  tiktok-url: http://127.0.0.1:18995
   task-requests: target/tasks/requests
   task-status: target/tasks/status.json

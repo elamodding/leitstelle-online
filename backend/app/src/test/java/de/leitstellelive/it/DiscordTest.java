@@ -30,6 +30,8 @@ class DiscordTest extends AdminFixtures {
     String url;
     @Value("${app.discord-gateway}")
     String gateway;
+    @Value("${app.tiktok-url}")
+    String tiktokUrl;
     @Autowired
     DiscordBot bot;
     private FakeDiscord discord;
@@ -1070,7 +1072,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(12);
+        assertThat(options.get("roleNames")).hasSize(13);
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
         assertThat(owner.send("PUT", PATH + "/options", incomplete, true).status()).isEqualTo(400);
@@ -1085,5 +1087,92 @@ class DiscordTest extends AdminFixtures {
                 .contains("Heute Abend", "<@&" + roleId("Neuigkeiten") + ">"));
         assertThat(owner.post(PATH + "/posts", Map.of("channel", "1", "title", "a", "text", "b")).status()).isEqualTo(400);
         assertThat(admin(Role.ADMIN).post(PATH + "/posts", Map.of("channel", "1", "title", "a", "text", "b")).status()).isEqualTo(403);
+    }
+
+    /** Kennungen enthalten den Zeitpunkt, zu dem das Video entstand. */
+    private static String clip(Duration age, int number) {
+        return String.valueOf((java.time.Instant.now().minus(age).getEpochSecond() << 32) + number);
+    }
+
+    private ObjectNode tiktok(ObjectNode options, String account, String ping) {
+        ((ObjectNode) options.get("tiktok")).put("on", true).put("account", account).put("ping", ping);
+        return options;
+    }
+
+    @Test
+    void newTikToksArePostedOnceWithAPing() throws Exception {
+        try (FakeTikTok site = new FakeTikTok(URI.create(tiktokUrl).getPort())) {
+            connect();
+            String old = clip(Duration.ofDays(2), 1);
+            site.videos.add(site.video(old, "Schon lange online"));
+            ok(owner.send("PUT", PATH + "/options", tiktok(state().get("options").deepCopy(), "leitstelle.live", "ping:tiktok"), true));
+            setup();
+            // Der Kanal darf noch leer sein, alte Videos zählen nicht als neu.
+            Response first = owner.post(PATH + "/tiktok/check", Map.of());
+            ok(first);
+            assertThat(first.body().get("videos")).singleElement().satisfies(v -> assertThat(v.get("posted").asBoolean()).isFalse());
+            assertThat(posts("tiktok")).isEmpty();
+
+            db.sql("UPDATE discord_settings SET tiktok_since = now() - interval '1 hour'").update();
+            String one = clip(Duration.ofMinutes(9), 2);
+            String two = clip(Duration.ofMinutes(5), 3);
+            site.videos.add(0, site.video(one, "Kran *kippt* um {account} @everyone"));
+            site.videos.add(0, site.video(two, "Zweites Video"));
+            // Diesmal über den Minutentakt.
+            ReflectionTestUtils.setField(bot, "tiktokNext", java.time.Instant.MIN);
+            round();
+            eventually().untilAsserted(() -> assertThat(posts("tiktok")).hasSize(2));
+            ok(owner.post(PATH + "/tiktok/check", Map.of()));
+
+            assertThat(posts("tiktok")).hasSize(2);
+            List<Call> sent = discord.calls.stream().filter(c -> c.path().equals("/channels/" + id("tiktok") + "/messages")
+                    && c.method().equals("POST")).toList();
+            String mention = "<@&" + roleId("TikTok") + ">";
+            assertThat(sent.get(0).body()).contains("Neues TikTok von @leitstelle.live", "um {account} @everyone", "attachment://tiktok.jpg",
+                    "https://www.tiktok.com/@leitstelle.live/video/" + one).doesNotContain(mention, "Schon lange");
+            assertThat(sent.get(1).body()).contains("Zweites Video", mention, "/video/" + two);
+            JsonNode state = owner.get(PATH + "/tiktok").body();
+            assertThat(state.has("error")).isFalse();
+            assertThat(state.get("videos")).hasSize(3);
+            assertThat(state.get("videos").get(0).get("posted").asBoolean()).isTrue();
+
+            // Ein anderer Account bringt seine alten Videos nicht mit.
+            ok(owner.send("PUT", PATH + "/options", tiktok(state().get("options").deepCopy(), "andere", ""), true));
+            ok(owner.post(PATH + "/tiktok/check", Map.of()));
+            assertThat(posts("tiktok")).hasSize(2);
+        }
+    }
+
+    @Test
+    void tikTokProblemsAreExplainedAndLinksWorkByHand() throws Exception {
+        try (FakeTikTok site = new FakeTikTok(URI.create(tiktokUrl).getPort())) {
+            connect();
+            assertThat(owner.post(PATH + "/tiktok/check", Map.of()).status()).isEqualTo(409);
+            ObjectNode options = tiktok(state().get("options").deepCopy(), "leitstelle.live", "everyone");
+            ok(owner.send("PUT", PATH + "/options", options, true));
+            assertThat(owner.post(PATH + "/tiktok/check", Map.of()).body().get("error").asText()).contains("Nur ergänzen");
+            // Statt des eigenen Kanals geht auch jeder andere.
+            setup();
+            ((ObjectNode) options.get("tiktok")).put("channel", id("allgemein"));
+            ok(owner.send("PUT", PATH + "/options", options, true));
+
+            site.page = "<html>Bitte bestätige, dass du ein Mensch bist</html>";
+            assertThat(owner.post(PATH + "/tiktok/check", Map.of()).body().get("error").asText()).contains("keine Videoliste");
+            site.status = 404;
+            assertThat(owner.post(PATH + "/tiktok/check", Map.of()).body().get("error").asText()).contains("nicht");
+
+            String id = clip(Duration.ofDays(30), 4);
+            assertThat(owner.post(PATH + "/tiktok/posts", Map.of("link", "https://example.org/@x/video/" + id)).status()).isEqualTo(400);
+            ok(owner.post(PATH + "/tiktok/posts", Map.of("link", "https://www.tiktok.com/@leitstelle.live/video/" + id + "?lang=de")));
+            assertThat(posts("allgemein")).singleElement().satisfies(m -> assertThat(m.get("content").asText()).isEqualTo("@everyone"));
+            assertThat(discord.calls).filteredOn(c -> c.path().equals("/channels/" + id("allgemein") + "/messages")).last()
+                    .satisfies(c -> assertThat(c.body()).contains("@everyone", "Titel aus dem Link"));
+            assertThat(admin(Role.ADMIN).get(PATH + "/tiktok").status()).isEqualTo(403);
+
+            for (String bad : List.of("@name", "", "x")) {
+                assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), bad, ""), true).status()).isEqualTo(400);
+            }
+            assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), "name", "staff:lead"), true).status()).isEqualTo(400);
+        }
     }
 }

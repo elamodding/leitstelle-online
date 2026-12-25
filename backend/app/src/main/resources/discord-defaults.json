@@ -148,6 +148,15 @@
     "ping:news": "📢 Neuigkeiten #90A4AE",
     "ping:updates": "🚀 Updates #90A4AE",
     "ping:events": "🎉 Events #90A4AE",
-    "ping:globals": "🌍 Großschadenslagen #90A4AE"
+    "ping:globals": "🌍 Großschadenslagen #90A4AE",
+    "ping:tiktok": "🎵 TikTok #90A4AE"
+  },
+  "tiktok": {
+    "on": false,
+    "account": "",
+    "channel": "",
+    "ping": "ping:tiktok",
+    "text": "# 🎵 Neues TikTok von @{account}\n{titel}\n\nSchau rein und lass ein Like da!",
+    "minutes": 10
   }
 }

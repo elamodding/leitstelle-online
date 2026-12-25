@@ -11,6 +11,8 @@ app:
   # Discord-Bot, eingerichtet wird er im Admin-Bereich.
   discord-url: ${DISCORD_URL:https://discord.com/api}
   discord-gateway: ${DISCORD_GATEWAY:wss://gateway.discord.gg/}
+  # Profil-Einbettung für Meldungen über neue Videos.
+  tiktok-url: ${TIKTOK_URL:https://www.tiktok.com}
   # KI für die Öffentlichkeitsarbeit, solange im Admin-Bereich nichts eingerichtet ist. Ohne beides bewerten Regeln.
   ai:
     key: ${AI_API_KEY:}
