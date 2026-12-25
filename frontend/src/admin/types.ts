@@ -701,6 +701,8 @@ export interface DiscordOptions {
   globals: boolean
   /** Verbünde dürfen Werbung schalten. */
   ads: boolean
+  /** Neue Registrierungen im Kanal „registrierungen“ melden, den nur das Team sieht. */
+  signups: boolean
   roles: string[]
   layout: string
   welcome: string

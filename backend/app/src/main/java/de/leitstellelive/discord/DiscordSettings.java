@@ -99,7 +99,7 @@ public class DiscordSettings {
      * @param roleNames Namen und Farben der festen Rollen, geschrieben wie {@code roles}, siehe {@link DiscordSetup#OWN_ROLES}
      * @param rights  Rechte für {@code everyone} und die Rollen des Teams, siehe {@link DiscordRights}
      */
-    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads,
+    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
@@ -138,7 +138,7 @@ public class DiscordSettings {
         }
     }
 
-    record Config(String token, Long guildId, Options options, Instant postsSince, Instant tiktokSince) {
+    record Config(String token, Long guildId, Options options, Instant postsSince, Instant tiktokSince, Instant signupsSince) {
 
         boolean active() {
             return !token.isBlank();
@@ -179,8 +179,8 @@ public class DiscordSettings {
     Config current() {
         return db.sql("SELECT * FROM discord_settings").query((rs, i) -> new Config(rs.getString("token"),
                         Sql.nullableLong(rs, "guild_id"), stored(rs.getString("options_json")),
-                        Sql.instant(rs, "posts_since"), Sql.instant(rs, "tiktok_since"))).optional()
-                .orElseGet(() -> new Config("", null, defaults, Instant.now(), Instant.now()));
+                        Sql.instant(rs, "posts_since"), Sql.instant(rs, "tiktok_since"), Sql.instant(rs, "signups_since"))).optional()
+                .orElseGet(() -> new Config("", null, defaults, Instant.now(), Instant.now(), Instant.now()));
     }
 
     public Options options() {
@@ -242,7 +242,7 @@ public class DiscordSettings {
     public void saveToken(String typed) {
         String token = checkToken(typed);
         db.sql("INSERT INTO discord_settings (token) VALUES (:token) ON CONFLICT (id) DO UPDATE SET token = excluded.token, "
-                + "guild_id = NULL, invite = NULL, posts_since = now(), tiktok_since = now()").param("token", token).update();
+                + "guild_id = NULL, invite = NULL, posts_since = now(), tiktok_since = now(), signups_since = now()").param("token", token).update();
     }
 
     /** Die Einstellungen bleiben für später stehen. */
@@ -264,8 +264,10 @@ public class DiscordSettings {
         db.sql("INSERT INTO discord_settings (options_json) VALUES (:options::jsonb) ON CONFLICT (id) DO UPDATE SET "
                         + "options_json = excluded.options_json, "
                         + "posts_since = CASE WHEN :restart THEN now() ELSE discord_settings.posts_since END, "
-                        + "tiktok_since = CASE WHEN :fresh THEN now() ELSE discord_settings.tiktok_since END")
-                .param("options", json.write(options)).param("restart", restart).param("fresh", fresh).update();
+                        + "tiktok_since = CASE WHEN :fresh THEN now() ELSE discord_settings.tiktok_since END, "
+                        + "signups_since = CASE WHEN :signups THEN now() ELSE discord_settings.signups_since END")
+                .param("options", json.write(options)).param("restart", restart).param("fresh", fresh)
+                .param("signups", options.signups && !before.signups).update();
     }
 
     static void check(Options o) {

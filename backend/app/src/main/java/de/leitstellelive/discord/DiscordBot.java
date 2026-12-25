@@ -36,6 +36,7 @@ import de.leitstellelive.core.GameEvents.TicketChanged;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.UserRegistered;
 import de.leitstellelive.discord.DiscordSettings.Config;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.discord.DiscordSettings.Topic;
@@ -974,6 +975,8 @@ public class DiscordBot extends ListenerAdapter {
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
         post(options.globals(), guild.get(), present(guild.get(), DiscordSetup.GLOBALS), this::globals);
         post(options.ads(), guild.get(), DiscordSetup.ADS, this::ads);
+        // Ohne eigenen Kanal bleibt es still: Namen neuer Konten gehören nicht in die öffentlichen Ankündigungen.
+        post(options.signups(), guild.get(), DiscordSetup.SIGNUPS, channel -> signups(channel, config));
         if (options.tiktok().on() && !Instant.now().isBefore(tiktokNext)) {
             // Bis zum Ergebnis soll der nächste Takt nicht noch einmal nachsehen.
             tiktokNext = Instant.now().plus(Duration.ofMinutes(options.tiktok().minutes()));
@@ -1071,8 +1074,8 @@ public class DiscordBot extends ListenerAdapter {
         String title = MarkdownSanitizer.escape(DiscordTickets.cut(video.title(), 1500));
         EmbedBuilder embed = DiscordEmbeds.text(channel.getJDA().getSelfUser(), settings.options().rgb(), DiscordTickets.cut(
                 fill(wanted.text(), Map.of("titel", title, "account", video.account())), 4000)).setTimestamp(video.createdAt());
-        Optional<byte[]> image = tiktok.image(video);
-        image.ifPresent(i -> embed.setImage("attachment://tiktok.jpg"));
+        Optional<TikTokFeed.Image> image = tiktok.image(video);
+        image.ifPresent(i -> embed.setImage("attachment://" + i.name()));
         OptionalLong role = DiscordSetup.PINGS.contains(wanted.ping()) ? settings.object(channel.getGuild().getIdLong(), wanted.ping())
                 : OptionalLong.empty();
         String ping = List.of("everyone", "here").contains(wanted.ping()) ? "@" + wanted.ping()
@@ -1080,7 +1083,7 @@ public class DiscordBot extends ListenerAdapter {
         MessageCreateAction message = channel.sendMessage(notify ? ping : "").addEmbeds(embed.build())
                 .addComponents(ActionRow.of(Button.link(video.link(), "Auf TikTok ansehen")))
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE));
-        image.ifPresent(i -> message.addFiles(FileUpload.fromData(i, "tiktok.jpg")));
+        image.ifPresent(i -> message.addFiles(FileUpload.fromData(i.bytes(), i.name())));
         boolean again = clipPosted(video);
         // Vorher merken: Geht nur die Antwort verloren, soll dieselbe Benachrichtigung nicht noch einmal hinausgehen.
         posted("tiktok", video.id());
@@ -1333,6 +1336,31 @@ public class DiscordBot extends ListenerAdapter {
                 .query((rs, i) -> new Article(rs.getLong(1), rs.getString(2), rs.getString(3))).list().forEach(a -> {
                     send(channel, "📢 " + a.title, a.text, DiscordSetup.PING_NEWS);
                     posted("news", String.valueOf(a.id));
+                });
+    }
+
+    /** Die Meldung kommt sofort, der Minutentakt holt nach, was der Bot verpasst hat. */
+    @TransactionalEventListener
+    void registered(UserRegistered event) {
+        if (online()) {
+            worker.execute(() -> {
+                Config config = settings.current();
+                guild().ifPresent(g -> post(config.options().signups(), g, DiscordSetup.SIGNUPS, channel -> signups(channel, config)));
+            });
+        }
+    }
+
+    private void signups(StandardGuildMessageChannel channel, Config config) {
+        record Signup(long id, String name, Instant at, long number) {
+        }
+        db.sql("SELECT u.id, u.name, u.created_at, (SELECT count(*) FROM users a WHERE a.role = 'PLAYER' AND a.id <= u.id) FROM users u "
+                        + "WHERE u.role = 'PLAYER' AND u.created_at > :since AND NOT EXISTS (SELECT 1 FROM discord_posts p "
+                        + "WHERE p.kind = 'signup' AND p.ref = u.id::text) ORDER BY u.id LIMIT 10")
+                .param("since", java.sql.Timestamp.from(config.signupsSince()))
+                .query((rs, i) -> new Signup(rs.getLong(1), rs.getString(2), Sql.instant(rs, "created_at"), rs.getLong(4))).list().forEach(s -> {
+                    send(channel, "🆕 Neue Registrierung", "**" + MarkdownSanitizer.escape(s.name) + "** ist neu im Spiel.\n\n🕒 " + stamp(s.at)
+                            + "\n👥 Damit sind es " + number(s.number) + " Spieler", null);
+                    posted("signup", String.valueOf(s.id));
                 });
     }
 

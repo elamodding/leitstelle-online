@@ -24,6 +24,7 @@
   "events": true,
   "globals": true,
   "ads": true,
+  "signups": true,
   "roles": [
     "🚒 Feuerwehr #E53935",
     "🚑 Rettungsdienst #FB8C00",
