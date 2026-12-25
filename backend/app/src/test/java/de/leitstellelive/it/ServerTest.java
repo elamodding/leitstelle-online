@@ -111,6 +111,8 @@ class ServerTest extends AdminFixtures {
 
     @Test
     void theServerAnswersWithItsStateAndLogs() throws Exception {
+        // Von früheren Tests kann eine Anfrage liegen, auf die niemand geantwortet hat.
+        Files.deleteIfExists(requests.resolve("info"));
         Client owner = admin(Role.OWNER);
         List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread root = new Thread(() -> {
