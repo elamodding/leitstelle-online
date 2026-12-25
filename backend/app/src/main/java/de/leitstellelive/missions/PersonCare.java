@@ -26,6 +26,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Comparator;
+import de.leitstellelive.users.UserService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +42,13 @@ import org.springframework.stereotype.Component;
 class PersonCare {
 
     static final String TREATED_JOB = "person.treated";
+    static final String WORSEN_JOB = "person.worsen";
     static final String DOCTOR = "NEF";
     private static final String PATIENT_ROLE = "RTW";
+    /** Sie verlegen Patienten, die schon in Behandlung sind. */
+    private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
+    private static final int MAX_WORSENED = 2;
+    static final List<String> SEVERITIES = List.of("rot", "gelb", "grün");
     private static final String PRISONER_ROLE = "FUSTW";
 
     private final PersonRepository persons;
@@ -50,12 +57,15 @@ class PersonCare {
     private final Catalog catalog;
     private final GameSettings settings;
     private final RadioService radio;
+    private final PatientConditions conditions;
+    private final UserService users;
     private final JobService jobs;
     private final Json json;
     private final ApplicationEventPublisher events;
 
     PersonCare(PersonRepository persons, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-               GameSettings settings, RadioService radio, JobService jobs, Json json,
+               GameSettings settings, RadioService radio, PatientConditions conditions, UserService users,
+               JobService jobs, Json json,
                ApplicationEventPublisher events) {
         this.persons = persons;
         this.vehicles = vehicles;
@@ -63,6 +73,8 @@ class PersonCare {
         this.catalog = catalog;
         this.settings = settings;
         this.radio = radio;
+        this.conditions = conditions;
+        this.users = users;
         this.jobs = jobs;
         this.json = json;
         this.events = events;
@@ -130,9 +142,7 @@ class PersonCare {
             boolean hospital = places.stream().anyMatch(b -> b.beds() > 0);
             ThreadLocalRandom random = ThreadLocalRandom.current();
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
-                String department = patients.departments().isEmpty() ? null
-                        : patients.departments().get(random.nextInt(patients.departments().size()));
-                persons.insert(userId, missionId, Kind.PATIENT, settings.randomName(), department,
+                addPatient(userId, missionId, template.key(), describe(template), patients.departments(),
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
                         hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients));
             }
@@ -142,9 +152,29 @@ class PersonCare {
         if (roles.contains(role) && hasCells(places)) {
             for (int i = count(prisoners) - count(existing, Kind.PRISONER); i > 0; i--) {
                 persons.insert(userId, missionId, Kind.PRISONER, settings.randomName(), null, false, true, role,
-                        treatment(prisoners));
+                        treatment(prisoners), null, 3);
             }
         }
+    }
+
+    /**
+     * Krankheitsbild und Fachabteilung gehören zusammen. Wer einen Notarzt braucht, ist mindestens gelb eingestuft. Bei
+     * Krankentransporten ist die Diagnose längst gestellt.
+     */
+    void addPatient(long userId, long missionId, String template, String text, List<String> departments, boolean doctor,
+                    boolean transport, String role, long treatmentMs) {
+        PatientConditions.Condition condition = TRANSFERS.contains(role) ? null : conditions.draw(template, text, departments);
+        List<String> fitting = condition == null ? departments
+                : departments.stream().filter(condition.departments()::contains).toList();
+        int severity = condition == null ? 3 : doctor ? Math.min(2, condition.severity()) : condition.severity();
+        persons.insert(userId, missionId, Kind.PATIENT, settings.randomName(),
+                fitting.isEmpty() ? null : fitting.get(ThreadLocalRandom.current().nextInt(fitting.size())),
+                doctor, transport, role, treatmentMs, condition == null ? null : condition.key(), severity);
+    }
+
+    private static String describe(MissionTemplate template) {
+        return template.keyword() + ' ' + template.description() + ' '
+                + (template.call() == null || template.call().injuries() == null ? "" : template.call().injuries());
     }
 
     /**
@@ -159,6 +189,9 @@ class PersonCare {
         List<Vehicle> present = vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
         Set<Long> presentIds = present.stream().map(Vehicle::id).collect(Collectors.toSet());
         boolean doctor = present.stream().anyMatch(v -> hasRole(v, DOCTOR));
+        if (triage(missionId, list, present)) {
+            list = persons.atScene(missionId);
+        }
         Map<Long, Integer> occupied = new HashMap<>();
         List<Person> waiting = new ArrayList<>();
         for (Person p : list) {
@@ -176,6 +209,8 @@ class PersonCare {
                 occupied.merge(p.vehicleId(), 1, Integer::sum);
             }
         }
+        // Schwere Fälle zuerst, außer der Spieler zieht jemanden vor.
+        waiting.sort(Comparator.comparing((Person p) -> !p.urgent()).thenComparing(Person::severity).thenComparing(Person::id));
         for (Person p : waiting) {
             if (p.waitsForDoctor() && !doctor) {
                 continue;
@@ -190,7 +225,42 @@ class PersonCare {
                         occupied.merge(v.id(), 1, Integer::sum);
                     });
         }
+        persons.atScene(missionId).stream().filter(p -> p.state() == State.WAITING && p.assessed() && p.condition() != null
+                && p.remainingMs() > 0 && p.worsensAt() == null && p.worsened() < MAX_WORSENED).forEach(p -> {
+            Instant at = now.plus(Duration.ofMinutes(settings.getLong("patients.worsenMinutes") * p.severity()));
+            persons.worsensAt(p.id(), at);
+            jobs.schedule(WORSEN_JOB, p.id(), at);
+        });
         requestDestinations(missionId, present, now);
+    }
+
+    /** Die erste Besatzung, die sich um Patienten kümmern kann, verschafft sich einen Überblick. */
+    private boolean triage(long missionId, List<Person> list, List<Vehicle> present) {
+        List<Person> fresh = list.stream().filter(p -> p.state() == State.WAITING && !p.assessed()).toList();
+        if (fresh.isEmpty()) {
+            return false;
+        }
+        Vehicle first = present.stream().filter(v -> v.status() == 4 && (type(v).org().equals("ems")
+                || fresh.stream().anyMatch(p -> hasRole(v, p.role())))).findFirst().orElse(null);
+        if (first == null) {
+            return false;
+        }
+        persons.assess(missionId);
+        List<Person> patients = fresh.stream().filter(p -> p.condition() != null).toList();
+        if (patients.size() > 1) {
+            StringBuilder text = new StringBuilder("Sichtung abgeschlossen:");
+            String separator = " ";
+            for (int i = 1; i <= 3; i++) {
+                int severity = i;
+                long count = patients.stream().filter(p -> p.severity() == severity).count();
+                if (count > 0) {
+                    text.append(separator).append(count).append(' ').append(SEVERITIES.get(i - 1));
+                    separator = ", ";
+                }
+            }
+            radio.send(first.userId(), first.id(), missionId, 4, text.toString());
+        }
+        return true;
     }
 
     /** Sprechwunsch, sobald ein Fahrzeug alle seine Personen versorgt hat und jemand davon transportiert werden muss. */
@@ -203,11 +273,27 @@ class PersonCare {
                 continue;
             }
             vehicles.update(vehicle, 5, vehicle.missionId(), vehicle.positionAt(now), null, null, null);
-            radio.send(vehicle.userId(), vehicle.id(), missionId, 5, "Sprechwunsch: Ziel für "
-                    + (own.get(0).kind() == Kind.PATIENT ? "Patiententransport" : "Gefangenentransport")
-                    + (own.size() == 1 ? "" : ", " + own.size() + " Personen"));
+            if (leavesAlone(vehicle, own)) {
+                // Die Route entsteht außerhalb dieser Transaktion.
+                jobs.schedule(TransportService.DEPART_JOB, vehicle.id(), now);
+            } else {
+                askForDestination(vehicle, missionId, own);
+            }
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         }
+    }
+
+    /** Mit angemeldetem Ziel oder nur mit Leichtverletzten, wenn der Spieler das so eingestellt hat. */
+    boolean leavesAlone(Vehicle vehicle, List<Person> aboard) {
+        return aboard.stream().anyMatch(p -> p.targetId() != null)
+                || aboard.stream().allMatch(p -> p.kind() == Kind.PATIENT && p.severity() == 3)
+                && users.distributesLightlyInjured(vehicle.userId());
+    }
+
+    void askForDestination(Vehicle vehicle, long missionId, List<Person> aboard) {
+        radio.send(vehicle.userId(), vehicle.id(), missionId, 5, "Sprechwunsch: Ziel für "
+                + (aboard.get(0).kind() == Kind.PATIENT ? "Patiententransport" : "Gefangenentransport")
+                + (aboard.size() == 1 ? "" : ", " + aboard.size() + " Personen"));
     }
 
     /** Beim Abbruch des Einsatzes übernehmen andere die Personen vor Ort. */

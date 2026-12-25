@@ -49,12 +49,13 @@ public class UserService {
      * @param learning         die Lektionen nach dem ersten Einsatz werden angeboten
      * @param lessons          Schlüssel der erledigten Lektionen
      * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
+     * @param autoTransport    Leichtverletzte bringt die Besatzung ohne Sprechwunsch ins nächste passende Krankenhaus
      * @param layout           eigene Anordnung der Fenster, {@code null} für die Vorgabe. Fehlt sie beim Speichern, bleibt die bisherige
      */
     public record Settings(Integer maxDistanceKm, Boolean allianceRadio,
                            String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
                            Boolean setup, Boolean foreignDesigns, Boolean learning, List<String> lessons,
-                           WindowLayout layout) {
+                           Boolean autoTransport, WindowLayout layout) {
         private static final int MAX_DISTANCE = 250;
         private static final int MAX_LESSONS = 30;
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, MAX_DISTANCE);
@@ -69,6 +70,7 @@ public class UserService {
             situationReports = situationReports != null && situationReports;
             setup = setup != null && setup;
             foreignDesigns = foreignDesigns == null || foreignDesigns;
+            autoTransport = autoTransport != null && autoTransport;
             tutorial = tutorial != null && tutorial;
             learning = learning != null && learning;
             lessons = lessons == null ? List.of() : lessons.stream().filter(l -> l != null && l.matches("[a-z]{2,20}")).distinct()
@@ -224,6 +226,12 @@ public class UserService {
     /** Wünscht dieser Spieler zu jedem Einsatz eine Lagemeldung per Sprechwunsch? */
     public boolean wantsSituationReports(long id) {
         return db.sql("SELECT coalesce((settings_json ->> 'situationReports')::boolean, false) FROM users WHERE id = :id")
+                .param("id", id).query(Boolean.class).optional().orElse(false);
+    }
+
+    /** Verteilt die Besatzung Leichtverletzte selbst? */
+    public boolean distributesLightlyInjured(long id) {
+        return db.sql("SELECT coalesce((settings_json ->> 'autoTransport')::boolean, false) FROM users WHERE id = :id")
                 .param("id", id).query(Boolean.class).optional().orElse(false);
     }
 

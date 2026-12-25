@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { DOCTOR, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
-import type { Mission, Vehicle } from '@/lib/types'
+import { DOCTOR, isAtScene, openDecisions, personStatus, treatmentProgress } from '@/lib/persons'
+import type { Mission, Person, Vehicle } from '@/lib/types'
+import SeverityTag from './SeverityTag.vue'
 
 /** Patienten und Gefangene eines Einsatzes. `all` zeigt auch bereits abtransportierte. */
 const props = defineProps<{ mission: Mission; all?: boolean }>()
 const game = useGame()
 
+/** Der Spieler kann hier jetzt etwas entscheiden. */
+const decide = (person: Person) => {
+  const vehicle = person.vehicleId ? game.vehicles.get(person.vehicleId) : undefined
+  return !!vehicle && game.isMine(vehicle) && openDecisions(person) > 0
+}
 const persons = computed(() => props.mission.persons.filter((p) => props.all || isAtScene(p)))
 const hasRole = (vehicle: Vehicle, role: string) => game.typeOf(vehicle)?.capabilities.roles?.includes(role) ?? false
 const onSite = computed(() => game.vehiclesAt(props.mission).filter((v) => v.status === 4))
@@ -35,18 +41,21 @@ const served = computed(() => {
     <li v-for="person in persons" :key="person.id" :class="{ gone: !isAtScene(person) }">
       <span class="name">
         <span class="kind" :class="person.kind === 'PATIENT' ? 'org-ems' : 'org-police'">{{ person.kind === 'PATIENT' ? 'Patient' : 'Gefangener' }}</span>
-        {{ person.name }}
-        <small v-if="all && person.department" class="muted">{{ person.department }}{{ person.needsDoctor ? ', Notarzt' : '' }}</small>
+        <SeverityTag v-if="person.kind === 'PATIENT' && (person.condition || !person.assessed)" :person="person" />
+        <button v-if="isAtScene(person)" class="link open" :title="`Akte von ${person.name} öffnen`" @click="game.openPatient(mission.id, person.id)">{{ person.name }}</button>
+        <template v-else>{{ person.name }}</template>
+        <small v-if="person.condition || (all && person.department)" class="muted">{{ [person.condition, all && person.department, all && person.needsDoctor && 'Notarzt'].filter(Boolean).join(' · ') }}</small>
       </span>
       <span v-if="isAtScene(person)" class="bar" role="progressbar" :aria-label="`Versorgung ${person.name}`" :aria-valuenow="Math.round(treatmentProgress(person, game.now) * 100)">
         <span :style="{ width: `${treatmentProgress(person, game.now) * 100}%` }" />
       </span>
       <button
-        v-if="person.state === 'READY' && person.vehicleId && game.vehicles.has(person.vehicleId)" class="btn btn-small btn-primary"
+        v-if="person.state === 'READY' && !person.targetId && person.vehicleId && game.vehicles.has(person.vehicleId)" class="btn btn-small btn-primary"
         @click="game.openTransport(person.vehicleId)"
       >
         Ziel wählen
       </button>
+      <button v-else-if="decide(person)" class="btn btn-small btn-primary" @click="game.openPatient(mission.id, person.id)">{{ person.condition && (!person.measures || (person.needsTransport && !person.course)) ? 'Behandeln' : 'Ziel anmelden' }}</button>
       <span v-else class="state" :class="{ wanted: person.state === 'WAITING' }">{{ personStatus(person, doctorOnSite, served.has(person.id)) }}</span>
     </li>
   </ul>
@@ -62,4 +71,5 @@ li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding:
 .bar span { display: block; height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
 .wanted { color: #ffb3b3; font-weight: 600; }
 .gone { opacity: 0.7; }
+.open { color: var(--text); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 </style>

@@ -42,6 +42,8 @@ export interface PlayerSettings {
   calls: 'NONE' | 'SOME' | 'ALL'
   /** Jeder Einsatz meldet sich mit Sprechwunsch zur Lage, nicht nur Transporte. */
   situationReports: boolean
+  /** Leichtverletzte bringt die Besatzung selbst ins nächste passende Krankenhaus. */
+  autoTransport: boolean
   /** Die Einführung für neue Spieler läuft. */
   tutorial: boolean
   /** Die Fragen zur Spielweise stehen noch aus. */
@@ -463,6 +465,55 @@ export interface Person {
   treatedUntil?: string
   vehicleId?: number
   buildingId?: number
+  /** Krankheitsbild. Fehlt vor der Sichtung, bei Gefangenen und bei Krankentransporten. */
+  condition?: string
+  /** Sichtungskategorie: 1 rot, 2 gelb, 3 grün. */
+  severity?: Severity
+  assessed: boolean
+  /** Gewählte Maßnahmen, durch Komma getrennt. */
+  measures?: string
+  course?: CareCourse
+  /** Zu- oder Abschlag auf die Vergütung in Prozent. */
+  score: number
+  /** Vom Spieler vorgezogen. */
+  urgent: boolean
+  worsened: number
+  worsensAt?: string
+  /** Vorab angemeldetes Ziel. */
+  targetId?: number
+}
+
+export type Severity = 1 | 2 | 3
+/** Zügig transportieren oder erst vor Ort stabilisieren. */
+export type CareCourse = 'GO' | 'STAY'
+
+/** Patientenakte. */
+export interface PatientFile {
+  person: Person
+  findings?: string
+  vitals?: { pulse: number; pressure: [number, number]; oxygen: number; pain: number }
+  choices: { key: string; name: string }[]
+  /** Passende Maßnahmen, erst nach der Entscheidung. */
+  right: string[]
+  bestCourse?: CareCourse
+  decidable: boolean
+  destinations: TransportDestination[]
+  /** Preis für den Telenotarzt, fehlt, wenn er nicht helfen kann. */
+  teleDoctor?: number
+  mayHurry: boolean
+}
+
+/** Belegtes Bett oder belegte Zelle. */
+export interface Inmate {
+  id: number
+  kind: PersonKind
+  name: string
+  department?: string
+  condition?: string
+  severity?: Severity
+  score: number
+  arrived: boolean
+  leavesAt?: string
 }
 
 export interface TransportDestination {
@@ -476,6 +527,8 @@ export interface TransportDestination {
   meters?: number
   /** Mit Aufschlag der Fachabteilung oder Abzug, wenn sie fehlt. */
   credits: number
+  /** Für einen rot eingestuften Patienten zu weit weg. */
+  far: boolean
   /** Eigenes Gebäude, Verbundsgebäude oder das des Spielers, dem der Einsatz gehört. */
   owner: 'OWN' | 'ALLIANCE' | 'MISSION'
 }

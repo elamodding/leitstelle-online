@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.28.0
+
+### Für Betreiber
+
+- Neue Werte im Admin-Bereich: Credits je vor Ort versorgtem Patienten und Preis des Telenotarztes unter „Wirtschaft“, Minuten bis zur
+  Verschlechterung und größte Fahrzeit für rot eingestufte Patienten unter „System“, „Patienten“
+- `transport.bedMinutes` gilt jetzt für gelb eingestufte Patienten und Krankentransporte. Rote bleiben anderthalbmal so lang, grüne halb so lang
+- Die Datenbankmigration V40 läuft automatisch. Patienten in laufenden Einsätzen werden wie bisher zu Ende versorgt, ohne Akte
+- Krankheitsbilder und Maßnahmen gehören zum Spiel und stehen in `seed/patient-conditions.json`. Für eigene Einsatzvorlagen sucht das Spiel
+  das Krankheitsbild nach Stichwort, Beschreibung und Fachabteilung selbst aus
+
 ## 0.27.0
 
 ### Für Betreiber

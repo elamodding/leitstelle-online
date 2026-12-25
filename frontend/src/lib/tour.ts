@@ -53,8 +53,8 @@ export function tourChapters(org?: Org): TourChapter[] {
       picture: 'status',
     },
     {
-      key: 'persons', title: 'Patienten und Gefangene', text: 'Nach der Versorgung fragt das Fahrzeug nach einem Ziel.',
-      points: ['Wähle ein Krankenhaus mit der passenden Fachabteilung, sonst gibt es weniger Credits.', 'Festgenommene kommen in Zellen deiner Polizeireviere.', 'Bei schweren Fällen muss ein Notarzt mit.'],
+      key: 'persons', title: 'Patienten und Gefangene', text: 'Der Rettungsdienst sichtet alle Verletzten: Rot ist schwer, Gelb dringend, Grün leicht. In der Patientenakte entscheidest du mit.',
+      points: ['Drücke beim Einsatz auf „Behandeln“. Lies den Befund, wähle zwei Maßnahmen und ob es schnell in die Klinik geht. Gute Entscheidungen bringen mehr Credits.', 'Melde das Krankenhaus schon während der Versorgung an, dann fährt der Rettungswagen ohne Sprechwunsch los. Achte auf die passende Fachabteilung.', 'Wer zu lange wartet, dem geht es schlechter. Schicke genug Rettungswagen, bei schweren Fällen auch einen Notarzt.', 'Festgenommene kommen in Zellen deiner Polizeireviere.'],
       picture: 'persons',
     },
     {

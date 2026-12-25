@@ -14,6 +14,10 @@ function person(extra: Partial<Person> = {}): Person {
     state: 'WAITING',
     treatmentMs: 10_000,
     remainingMs: 10_000,
+    assessed: true,
+    score: 0,
+    urgent: false,
+    worsened: 0,
     ...extra,
   }
 }

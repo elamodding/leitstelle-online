@@ -2,9 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatDuration, formatNumber } from '@/lib/format'
+import { usable } from '@/lib/persons'
 import type { TransportDestination, TransportOptions } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import DestinationTable from './DestinationTable.vue'
+import SeverityTag from './SeverityTag.vue'
 
 /** Sprechwunsch bearbeiten: Krankenhaus oder Zelle wählen. */
 const props = defineProps<{ vehicleId: number }>()
@@ -18,8 +20,9 @@ const vehicle = computed(() => game.vehicles.get(props.vehicleId))
 const patient = computed(() => options.value?.person.kind !== 'PRISONER')
 const wanted = computed(() => [...new Set(options.value?.persons.map((p) => p.department).filter(Boolean))].join(', '))
 const place = computed(() => (patient.value ? 'Betten' : 'Zellen'))
-const OWNER = { OWN: 'eigenes', ALLIANCE: 'Verbund', MISSION: 'Einsatzbesitzer' }
-const usable = (d: TransportDestination) => d.free > 0 && d.seconds !== undefined
+/** Nur Leichtverletzte: Das kann die Besatzung künftig allein entscheiden. */
+const light = computed(() => patient.value && !!options.value?.persons.every((p) => p.severity === 3 || !p.condition))
+const autoTransport = () => game.changeSettings({ autoTransport: !game.me?.settings.autoTransport })
 
 async function load() {
   failed.value = false
@@ -59,42 +62,20 @@ async function send(destination: TransportDestination) {
           <strong>{{ options.persons.length }} {{ patient ? 'Patienten' : 'Gefangene' }}</strong><template v-if="wanted">, benötigt wird {{ wanted }}</template>.
           Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle.
         </template>
-        <template v-else><strong>{{ options.person.name }}</strong><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
+        <template v-else><SeverityTag :person="options.person" /> <strong>{{ options.person.name }}</strong><template v-if="options.person.condition">, {{ options.person.condition }}</template><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
       </p>
       <p v-if="options?.escort" class="person">Wegen der schweren Verletzungen begleitet <strong>{{ options.escort }}</strong> den Transport und ist nach der Übergabe wieder frei.</p>
       <p v-if="failed && !options" class="empty">Die Ziele konnten nicht geladen werden. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>
       <p v-else-if="!options" class="empty">Ziele und Fahrzeiten werden geladen …</p>
       <template v-else-if="options.destinations.length">
-        <div class="scroll">
-          <table class="table cards">
-            <thead>
-              <tr>
-                <th scope="col">Ziel</th><th scope="col">Besitzer</th><th scope="col">Fahrzeit</th>
-                <th v-if="patient" scope="col">Fachabteilung</th>
-                <th scope="col">Freie {{ place }}</th><th scope="col">Credits</th><th scope="col"><span class="muted">Aktion</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="d in options.destinations" :key="d.buildingId" :class="{ off: !usable(d) }">
-                <td class="main"><strong>{{ d.name }}</strong></td>
-                <td>{{ OWNER[d.owner] }}</td>
-                <td data-label="Fahrzeit">{{ d.seconds === undefined ? 'keine Straßenverbindung' : formatDuration(d.seconds) }}</td>
-                <td v-if="patient" data-label="Fachabteilung" :class="d.suitable ? 'yes' : 'no'">{{ d.suitable ? '✓ ja' : '✗ nein' }}</td>
-                <td data-label="Frei">{{ d.free }} von {{ d.capacity }}</td>
-                <td data-label="Credits">{{ formatNumber(d.credits) }}</td>
-                <td class="num">
-                  <button class="btn btn-small btn-primary" data-guide="transport-go" :disabled="busy || !usable(d)" :aria-label="`${d.name} anfahren`" @click="send(d)">Anfahren</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <DestinationTable :destinations="options.destinations" :patient="patient" :busy="busy" @choose="send" />
         <p v-if="!options.destinations.some(usable)" class="empty">Alles belegt. {{ place }} werden nach einiger Zeit wieder frei.</p>
         <p v-else-if="patient && !options.destinations.some((d) => d.suitable)" class="hint">
           Keines dieser Krankenhäuser hat diese Fachabteilung. Du kannst sie in den Details deines Krankenhauses ausbauen.
         </p>
       </template>
-      <p v-else class="empty">Du hast dafür noch kein Gebäude.</p>
+      <label v-if="options && light" class="auto"><input type="checkbox" :checked="game.me?.settings.autoTransport" @change="autoTransport" /> Leichtverletzte und Krankentransporte künftig ohne Rückfrage ins nächste passende Krankenhaus bringen</label>
+      <p v-if="options && !options.destinations.length" class="empty">Du hast dafür noch kein Gebäude.</p>
     </div>
   </BaseDialog>
 </template>
@@ -102,9 +83,6 @@ async function send(destination: TransportDestination) {
 <style scoped>
 .body { padding: 12px; }
 .person { margin-bottom: 10px; }
-.scroll { overflow-x: auto; }
-.off { opacity: 0.6; }
-.yes { color: #7bd88f; }
-.no { color: #ff9d9d; }
+.auto { display: flex; align-items: center; gap: 8px; padding-top: 12px; color: var(--text-muted); }
 .hint { padding: 10px 0 0; color: var(--text-muted); }
 </style>

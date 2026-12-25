@@ -1,6 +1,9 @@
 package de.leitstellelive.missions;
 
+import java.util.Objects;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.buildings.BuildingService.Building;
@@ -43,11 +46,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class TransportService {
 
+    private static final Logger log = LoggerFactory.getLogger(TransportService.class);
+
     static final String HANDOVER_JOB = "person.handover";
     static final String ESCORT_JOB = "vehicle.escorted";
     /** So viel später als der Patient fährt das begleitende Notarztfahrzeug los. */
     private static final int ESCORT_GAP_SECONDS = 2;
     static final String LEAVE_JOB = "person.leave";
+    static final String DEPART_JOB = "person.depart";
+    private static final int FAR_PENALTY = -10;
     /** Jedes Ziel kostet eine Abfrage beim Routing-Dienst. */
     private static final int MAX_DESTINATIONS = 15;
 
@@ -55,10 +62,11 @@ public class TransportService {
      * @param suitable passende Fachabteilung vorhanden (bei Gefangenen immer)
      * @param seconds  Fahrzeit, fehlt ohne Straßenverbindung
      * @param credits  Vergütung, mit Aufschlag der Fachabteilung oder Abzug, wenn sie fehlt
+     * @param far      für einen rot eingestuften Patienten zu weit entfernt, das mindert die Vergütung
      * @param owner    eigenes Gebäude, Verbundsgebäude oder das des Einsatzbesitzers
      */
     public record Destination(long buildingId, String name, boolean suitable, int free, int capacity, Long seconds,
-                              Long meters, long credits, Owner owner) {
+                              Long meters, long credits, boolean far, Owner owner) {
     }
 
     public enum Owner { OWN, ALLIANCE, MISSION }
@@ -78,6 +86,8 @@ public class TransportService {
     private final VehicleService vehicleService;
     private final BuildingService buildings;
     private final Memberships memberships;
+    private final PatientConditions conditions;
+    private final PersonCare care;
     private final Catalog catalog;
     private final Journeys journeys;
     private final TreasuryService treasury;
@@ -89,6 +99,7 @@ public class TransportService {
 
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
+                     PatientConditions conditions, PersonCare care,
                      Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
                      GameSettings settings, JobService jobs, ApplicationEventPublisher events,
                      TransactionTemplate tx) {
@@ -99,6 +110,8 @@ public class TransportService {
         this.vehicleService = vehicleService;
         this.buildings = buildings;
         this.memberships = memberships;
+        this.conditions = conditions;
+        this.care = care;
         this.catalog = catalog;
         this.journeys = journeys;
         this.treasury = treasury;
@@ -130,18 +143,34 @@ public class TransportService {
             persons.leaveVehicle(personId, State.DONE);
             radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 4,
                     person.name() + " vor Ort versorgt, kein Transport");
+            payOnSite(person, vehicle);
         }
         missionService.evaluate(person.missionId(), now);
+    }
+
+    private void payOnSite(Person person, Vehicle vehicle) {
+        boolean test = missions.find(person.missionId()).map(m -> "TEST".equals(m.special())).orElse(true);
+        if (person.kind() == Kind.PATIENT && person.condition() != null && !test) {
+            treasury.income(Map.of(vehicle.userId(), missionService.reward(
+                            Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person)))),
+                    "Versorgung vor Ort: " + person.name(), "person", person.id());
+        }
     }
 
     /** Mögliche Ziele für ein Fahrzeug mit Sprechwunsch, die besten zuerst. */
     public Options options(long userId, long vehicleId) {
         Vehicle vehicle = requireWaiting(userId, vehicleId);
         List<Person> aboard = requireReady(vehicle);
+        return new Options(aboard.get(0).visible(conditions), aboard.stream().map(p -> p.visible(conditions)).toList(),
+                destinations(userId, vehicle, aboard), escort(vehicle, aboard).map(Vehicle::callsign).orElse(null));
+    }
+
+    /** Ziele für alle Personen eines Fahrzeugs an der Einsatzstelle, die besten zuerst. */
+    List<Destination> destinations(long userId, Vehicle vehicle, List<Person> aboard) {
         Person person = aboard.get(0);
         LatLon start = vehicle.positionAt(Sql.now());
         Catalog.VehicleType type = catalog.vehicleType(vehicle.typeId());
-        List<Destination> destinations = places(userId, person).stream()
+        return places(userId, person).stream()
                 .filter(b -> capacity(b, person.kind()) > 0)
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
                         .thenComparing(b -> !isSuitable(b, aboard))
@@ -151,11 +180,12 @@ public class TransportService {
                     Journeys.TravelTime time = journeys.times(List.of(new Journeys.Start(type, start)),
                             b.position(), person.kind() == Kind.PATIENT).get(0);
                     int capacity = capacity(b, person.kind());
+                    boolean far = time != null && aboard.stream().anyMatch(p -> isFar(p, time.seconds()));
                     return new Destination(b.id(), b.name(), isSuitable(b, aboard),
                             Math.max(0, capacity - b.occupied()), capacity,
                             time == null ? null : time.seconds(),
                             time == null ? null : time.meters(),
-                            boarding(b, aboard).stream().mapToLong(p -> reward(b, p)).sum(),
+                            boarding(b, aboard).stream().mapToLong(p -> reward(b, p, far && isFar(p, time.seconds()) ? FAR_PENALTY : 0)).sum(), far,
                             b.allianceId() != null ? Owner.ALLIANCE : b.userId() == userId ? Owner.OWN
                                     : Owner.MISSION);
                 })
@@ -163,7 +193,12 @@ public class TransportService {
                         .thenComparing(d -> !d.suitable())
                         .thenComparing(Destination::seconds, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        return new Options(person, aboard, destinations, escort(vehicle, aboard).map(Vehicle::callsign).orElse(null));
+    }
+
+    /** Rot eingestufte Patienten müssen schnell in die Klinik. */
+    private boolean isFar(Person person, long seconds) {
+        return person.kind() == Kind.PATIENT && person.condition() != null && person.severity() == 1
+                && seconds > settings.getLong("patients.farMinutes") * 60;
     }
 
     /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
@@ -172,6 +207,40 @@ public class TransportService {
         missions.find(person.missionId()).filter(m -> m.userId() != userId && !m.major())
                 .ifPresent(m -> result.addAll(buildings.ofUser(m.userId())));
         return result;
+    }
+
+    /** Kann der Spieler die Personen dieses Fahrzeugs dort anmelden? */
+    boolean isDestination(long userId, Person person, long buildingId) {
+        return places(userId, person).stream().anyMatch(b -> b.id() == buildingId && capacity(b, person.kind()) > 0);
+    }
+
+    /**
+     * Fährt ohne Rückfrage los: zum angemeldeten Ziel oder, bei Leichtverletzten, zum nächsten passenden mit freiem Platz.
+     * Geht das nicht, meldet sich die Besatzung wie sonst auch mit einem Sprechwunsch.
+     */
+    void departAlone(long vehicleId) {
+        Vehicle vehicle = vehicles.find(vehicleId).filter(v -> v.status() == 5).orElse(null);
+        List<Person> aboard = vehicle == null ? List.of() : persons.allOfVehicle(vehicleId, State.READY);
+        if (aboard.isEmpty()) {
+            return;
+        }
+        try {
+            Long target = !care.leavesAlone(vehicle, aboard) ? null
+                    : aboard.stream().map(Person::targetId).filter(Objects::nonNull).findFirst().orElseGet(() -> destinations(vehicle.userId(),
+                            vehicle, aboard).stream().filter(d -> d.free() > 0 && d.seconds() != null && d.suitable()).findFirst().map(Destination::buildingId).orElse(null));
+            if (target != null) {
+                depart(vehicle.userId(), vehicleId, target);
+                return;
+            }
+        } catch (RuntimeException e) {
+            log.info("Fahrzeug {} kann nicht selbst losfahren: {}", vehicleId, e.toString());
+        }
+        tx.executeWithoutResult(status -> {
+            missions.lock(aboard.get(0).missionId());
+            List<Person> left = persons.allOfVehicle(vehicleId, State.READY);
+            vehicles.find(vehicleId).filter(v -> v.status() == 5 && !left.isEmpty())
+                    .ifPresent(v -> care.askForDestination(v, left.get(0).missionId(), left));
+        });
     }
 
     /** Beantwortet den Sprechwunsch: Das Fahrzeug fährt mit der Person zum gewählten Gebäude. */
@@ -210,7 +279,12 @@ public class TransportService {
             Instant now = Sql.now();
             Instant arrive = now.plusMillis(route.timeMs());
             List<Person> leaving = boarding(building, aboard);
-            leaving.forEach(p -> persons.transport(p.id(), buildingId));
+            leaving.forEach(p -> {
+                persons.transport(p.id(), buildingId);
+                if (isFar(p, route.timeMs() / 1000)) {
+                    persons.addScore(p.id(), FAR_PENALTY);
+                }
+            });
             // Für wen dort kein Platz mehr ist, der wartet an der Einsatzstelle auf ein anderes Fahrzeug.
             aboard.stream().filter(p -> !leaving.contains(p)).forEach(p -> persons.interrupt(p.id(), 0));
             vehicles.update(vehicle, 7, null, start, route, now, arrive);
@@ -320,14 +394,15 @@ public class TransportService {
         Building target = buildings.find(person.buildingId()).orElseThrow();
         Instant now = Sql.now();
         persons.handOver(personId);
-        jobs.schedule(LEAVE_JOB, personId, now.plus(Duration.ofMinutes(settings.getLong(
-                person.kind() == Kind.PATIENT ? "transport.bedMinutes" : "transport.cellMinutes"))));
+        Instant leaves = now.plus(stay(person));
+        persons.leavesAt(personId, leaves);
+        jobs.schedule(LEAVE_JOB, personId, leaves);
         boolean empty = persons.ofVehicle(vehicle.id(), State.HANDOVER).isEmpty();
         if (empty) {
             vehicleService.release(vehicle, now);
         }
         treasury.income(Map.of(vehicle.userId(),
-                        "TEST".equals(mission.special()) ? 0 : reward(target, person)),
+                        "TEST".equals(mission.special()) ? 0 : reward(target, person, 0)),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         if (empty) {
@@ -335,6 +410,19 @@ public class TransportService {
         }
         missions.touch(person.missionId());
         events.publishEvent(new MissionUpdated(person.userId(), person.missionId()));
+    }
+
+    /** Schwere Fälle bleiben länger in der Klinik als leichte. */
+    private Duration stay(Person person) {
+        if (person.kind() == Kind.PRISONER) {
+            return Duration.ofMinutes(settings.getLong("transport.cellMinutes"));
+        }
+        Duration bed = Duration.ofMinutes(settings.getLong("transport.bedMinutes"));
+        return person.condition() == null ? bed : switch (person.severity()) {
+            case 1 -> bed.multipliedBy(3).dividedBy(2);
+            case 3 -> bed.dividedBy(2);
+            default -> bed;
+        };
     }
 
     /** Bett oder Zelle wird wieder frei. */
@@ -378,13 +466,19 @@ public class TransportService {
         return aboard.stream().allMatch(p -> isSuitable(building, p));
     }
 
-    private long reward(Building target, Person person) {
+    private static double careFactor(Person person) {
+        return 1 + person.score() / 100.0;
+    }
+
+    /** @param penalty Abzug in Prozent, der erst mit der Abfahrt feststeht */
+    private long reward(Building target, Person person, int penalty) {
         if (person.kind() == Kind.PRISONER) {
             return missionService.reward(settings.getLong("economy.prisonerCredits"));
         }
         int bonus = person.department() == null ? 0 : target.bonuses().getOrDefault(person.department(), 0);
         return missionService.reward(Math.round(settings.getLong("economy.patientCredits")
-                * (isSuitable(target, person) ? 1 + bonus / 100.0 : settings.getDouble("economy.wrongDepartmentFactor"))));
+                * (isSuitable(target, person) ? 1 + bonus / 100.0 : settings.getDouble("economy.wrongDepartmentFactor"))
+                * (1 + Math.max(-PatientService.MAX_SCORE, person.score() + penalty) / 100.0)));
     }
 
     private static int capacity(Building building, Kind kind) {
@@ -422,6 +516,27 @@ public class TransportService {
         @Override
         public Instant run(long personId) {
             transports.treated(personId);
+            return null;
+        }
+    }
+
+    @Component
+    static class DepartHandler implements JobHandler {
+
+        private final TransportService transports;
+
+        DepartHandler(TransportService transports) {
+            this.transports = transports;
+        }
+
+        @Override
+        public String type() {
+            return DEPART_JOB;
+        }
+
+        @Override
+        public Instant run(long vehicleId) {
+            transports.departAlone(vehicleId);
             return null;
         }
     }

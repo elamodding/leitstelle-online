@@ -178,6 +178,40 @@ class SeedDataTest {
         });
     }
 
+    /** Jede Fachabteilung braucht ein Krankheitsbild, das auch ohne passendes Meldebild gilt. */
+    @Test
+    void everyPatientGetsAPlausibleCondition() throws IOException {
+        JsonNode file = read("seed/patient-conditions.json");
+        Set<String> measures = new HashSet<>();
+        file.get("measures").fieldNames().forEachRemaining(measures::add);
+        Map<String, JsonNode> conditions = new HashMap<>();
+        Set<String> general = new HashSet<>();
+        file.get("conditions").forEach(c -> {
+            conditions.put(c.get("key").asText(), c);
+            Set<String> offered = new HashSet<>();
+            c.get("right").forEach(m -> offered.add(m.asText()));
+            c.get("wrong").forEach(m -> offered.add(m.asText()));
+            assertThat(offered).as(c.get("key").asText()).hasSize(5).isSubsetOf(measures);
+            assertThat(c.get("right")).hasSize(2);
+            if (!c.has("words")) {
+                c.get("departments").forEach(d -> general.add(d.asText()));
+            }
+        });
+        Map<String, Set<String>> departments = new HashMap<>();
+        read("seed/mission-templates.json").forEach(t -> {
+            Set<String> wanted = new HashSet<>();
+            t.path("patients").path("departments").forEach(d -> wanted.add(d.asText()));
+            departments.put(t.get("key").asText(), wanted);
+            assertThat(general).as(t.get("key").asText()).containsAll(wanted);
+        });
+        file.get("templates").fields().forEachRemaining(e -> e.getValue().forEach(key -> {
+            assertThat(conditions).as(e.getKey()).containsKey(key.asText());
+            Set<String> own = new HashSet<>();
+            conditions.get(key.asText()).get("departments").forEach(d -> own.add(d.asText()));
+            assertThat(own).as(e.getKey() + ": " + key.asText()).containsAnyElementsOf(departments.get(e.getKey()));
+        }));
+    }
+
     /** Abrollbehälter brauchen einen eigenen Platz, ohne ihn ließen sie sich nicht kaufen. */
     @Test
     void everyContainerHasABay() throws IOException {

@@ -23,10 +23,28 @@ public class PersonRepository {
     /**
      * @param role        Funktion des Fahrzeugs, das die Person versorgt und transportiert (z. B. RTW)
      * @param remainingMs offene Versorgungszeit, während der Versorgung gilt {@code treatedUntil}
+     * @param condition   Schlüssel des Krankheitsbilds, für den Spieler dessen Name. {@code null} vor der Sichtung, bei
+     *                    Gefangenen und bei Krankentransporten
+     * @param severity    Sichtungskategorie: 1 rot, 2 gelb, 3 grün, für den Spieler vor der Sichtung {@code null}
+     * @param measures    gewählte Maßnahmen, durch Komma getrennt
+     * @param score       Zu- oder Abschlag auf die Vergütung in Prozent
+     * @param urgent      vom Spieler vorgezogen
+     * @param worsened    so oft hat sich der Zustand durch Warten verschlechtert
+     * @param targetId    vorab angemeldetes Ziel
      */
     public record Person(long id, long userId, long missionId, Kind kind, String name, String department,
                          boolean needsDoctor, boolean needsTransport, String role, State state, long treatmentMs,
-                         long remainingMs, Instant treatedUntil, Long vehicleId, Long buildingId) {
+                         long remainingMs, Instant treatedUntil, Long vehicleId, Long buildingId, String condition,
+                         Integer severity, boolean assessed, String measures, PatientConditions.Course course, int score,
+                         boolean urgent, int worsened, Instant worsensAt, Long targetId) {
+
+        /** Vor der Sichtung weiß niemand, was der Person fehlt. */
+        Person visible(PatientConditions conditions) {
+            PatientConditions.Condition c = conditions.find(condition);
+            return new Person(id, userId, missionId, kind, name, department, needsDoctor, needsTransport, role, state,
+                    treatmentMs, remainingMs, treatedUntil, vehicleId, buildingId, assessed && c != null ? c.name() : null,
+                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId);
+        }
 
         /** Ein Notarzt ist nur bis zum Ende der Versorgung nötig. */
         boolean waitsForDoctor() {
@@ -36,7 +54,8 @@ public class PersonRepository {
 
     private static final String SELECT = """
             SELECT id, user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, state,
-                   treatment_ms, remaining_ms, treated_until, vehicle_id, building_id FROM mission_persons
+                   treatment_ms, remaining_ms, treated_until, vehicle_id, building_id, condition_key, severity, assessed,
+                   measures, course, score, urgent, worsened, worsens_at, target_building_id FROM mission_persons
             """;
     private static final String AT_SCENE = " AND state IN ('WAITING', 'TREATING', 'READY') ";
 
@@ -47,14 +66,15 @@ public class PersonRepository {
     }
 
     void insert(long userId, long missionId, Kind kind, String name, String department, boolean needsDoctor,
-                boolean needsTransport, String role, long treatmentMs) {
+                boolean needsTransport, String role, long treatmentMs, String condition, int severity) {
         db.sql("""
                         INSERT INTO mission_persons (user_id, mission_id, kind, name, department, needs_doctor,
-                            needs_transport, role, treatment_ms, remaining_ms)
-                        VALUES (:user, :mission, :kind, :name, :department, :doctor, :transport, :role, :ms, :ms)""")
+                            needs_transport, role, treatment_ms, remaining_ms, condition_key, severity)
+                        VALUES (:user, :mission, :kind, :name, :department, :doctor, :transport, :role, :ms, :ms,
+                            :condition, :severity)""")
                 .param("user", userId).param("mission", missionId).param("kind", kind.name()).param("name", name)
                 .param("department", department).param("doctor", needsDoctor).param("transport", needsTransport)
-                .param("role", role).param("ms", treatmentMs).update();
+                .param("role", role).param("ms", treatmentMs).param("condition", condition).param("severity", severity).update();
     }
 
     Optional<Person> find(long id) {
@@ -84,21 +104,92 @@ public class PersonRepository {
     }
 
     void treat(long id, long vehicleId, Instant until) {
-        db.sql("UPDATE mission_persons SET state = 'TREATING', vehicle_id = :vehicle, treated_until = :until "
-                        + "WHERE id = :id")
+        db.sql("UPDATE mission_persons SET state = 'TREATING', vehicle_id = :vehicle, treated_until = :until, "
+                        + "assessed = true, urgent = false, worsens_at = NULL WHERE id = :id")
                 .param("vehicle", vehicleId).param("until", ts(until)).param("id", id).update();
     }
 
     /** Das Fahrzeug oder der Notarzt fehlt: Die Person wartet wieder, die Versorgungszeit läuft später weiter. */
     void interrupt(long id, long remainingMs) {
         db.sql("UPDATE mission_persons SET state = 'WAITING', vehicle_id = NULL, treated_until = NULL, "
-                        + "remaining_ms = :remaining WHERE id = :id")
+                        + "remaining_ms = :remaining, target_building_id = NULL WHERE id = :id")
                 .param("remaining", remainingMs).param("id", id).update();
     }
 
     void ready(long id) {
         db.sql("UPDATE mission_persons SET state = 'READY', treated_until = NULL, remaining_ms = 0 WHERE id = :id")
                 .param("id", id).update();
+    }
+
+    /** Gesichtet: Ab jetzt sind Krankheitsbild und Kategorie bekannt. */
+    void assess(long missionId) {
+        db.sql("UPDATE mission_persons SET assessed = true WHERE mission_id = :mission AND state = 'WAITING'")
+                .param("mission", missionId).update();
+    }
+
+    void worsensAt(long id, Instant at) {
+        db.sql("UPDATE mission_persons SET worsens_at = :at WHERE id = :id").param("at", ts(at)).param("id", id).update();
+    }
+
+    /** Eine Stufe schlechter, die Versorgung dauert dann ein Viertel länger. */
+    void worsen(long id, int score) {
+        db.sql("UPDATE mission_persons SET severity = greatest(1, severity - 1), worsened = worsened + 1, worsens_at = NULL, "
+                        + "score = greatest(:min, score + :score), treatment_ms = treatment_ms * 5 / 4, "
+                        + "remaining_ms = remaining_ms * 5 / 4 WHERE id = :id")
+                .param("min", -PatientService.MAX_SCORE).param("score", score).param("id", id).update();
+    }
+
+    /** Nur eine Person je Einsatz kann vorgezogen sein. */
+    void urgent(long missionId, long id) {
+        db.sql("UPDATE mission_persons SET urgent = (id = :id) WHERE mission_id = :mission AND (urgent OR id = :id)")
+                .param("mission", missionId).param("id", id).update();
+    }
+
+    /** Entscheidung des Spielers. {@code factor} verkürzt oder verlängert die laufende Versorgung. */
+    void care(long id, String measures, PatientConditions.Course course, int score, double factor, Instant until) {
+        db.sql("UPDATE mission_persons SET measures = :measures, course = :course, "
+                        + "score = greatest(-:max, least(:max, score + :score)), "
+                        + "treatment_ms = greatest(1, round(treatment_ms * :factor)), treated_until = :until WHERE id = :id")
+                .param("measures", measures).param("course", course == null ? null : course.name()).param("score", score)
+                .param("max", PatientService.MAX_SCORE).param("factor", factor).param("until", ts(until)).param("id", id).update();
+    }
+
+    void addScore(long id, int score) {
+        db.sql("UPDATE mission_persons SET score = greatest(-:max, score + :score) WHERE id = :id")
+                .param("max", PatientService.MAX_SCORE).param("score", score).param("id", id).update();
+    }
+
+    void dropDoctor(long id) {
+        db.sql("UPDATE mission_persons SET needs_doctor = false WHERE id = :id").param("id", id).update();
+    }
+
+    /** Alle im Fahrzeug fahren zum selben Ziel. {@code null} hebt die Anmeldung auf. */
+    void target(long vehicleId, Long buildingId) {
+        db.sql("UPDATE mission_persons SET target_building_id = :building WHERE vehicle_id = :vehicle "
+                        + "AND state IN ('TREATING', 'READY')")
+                .param("building", buildingId).param("vehicle", vehicleId).update();
+    }
+
+    /** @param arrived noch unterwegs, solange {@code false} @param leavesAt dann wird das Bett frei */
+    record Inmate(long id, Kind kind, String name, String department, String condition, Integer severity, int score,
+                  boolean arrived, Instant leavesAt) {
+    }
+
+    /** Wer in diesem Gebäude ein Bett oder eine Zelle belegt. */
+    List<Inmate> inBuilding(long buildingId, PatientConditions conditions) {
+        return db.sql("SELECT id, kind, name, department, condition_key, severity, score, state, leaves_at FROM mission_persons "
+                        + "WHERE building_id = :building AND state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED') "
+                        + "ORDER BY leaves_at NULLS LAST, id")
+                .param("building", buildingId).query((rs, i) -> {
+                    PatientConditions.Condition c = conditions.find(rs.getString("condition_key"));
+                    return new Inmate(rs.getLong("id"), Kind.valueOf(rs.getString("kind")), rs.getString("name"),
+                            rs.getString("department"), c == null ? null : c.name(), c == null ? null : rs.getInt("severity"),
+                            rs.getInt("score"), State.valueOf(rs.getString("state")) == State.ADMITTED, Sql.instant(rs, "leaves_at"));
+                }).list();
+    }
+
+    void leavesAt(long id, Instant at) {
+        db.sql("UPDATE mission_persons SET leaves_at = :at WHERE id = :id").param("at", ts(at)).param("id", id).update();
     }
 
     void cancelTransport(long id) {
@@ -115,7 +206,6 @@ public class PersonRepository {
                 .param("id", id).update();
     }
 
-    /** Vor Ort versorgt oder abgegeben: Das Fahrzeug ist wieder frei für andere. */
     /** Übergeben: Die Wache des Fahrzeugs bleibt für die Statistik stehen. */
     void handOver(long id) {
         db.sql("UPDATE mission_persons SET carried_from = (SELECT v.building_id FROM vehicles v WHERE v.id = vehicle_id) "
@@ -123,6 +213,7 @@ public class PersonRepository {
         leaveVehicle(id, State.ADMITTED);
     }
 
+    /** Vor Ort versorgt oder abgegeben: Das Fahrzeug ist wieder frei für andere. */
     void leaveVehicle(long id, State state) {
         db.sql("UPDATE mission_persons SET state = :state, vehicle_id = NULL, treated_until = NULL, remaining_ms = 0 "
                         + "WHERE id = :id")
@@ -135,6 +226,10 @@ public class PersonRepository {
                 rs.getBoolean("needs_doctor"), rs.getBoolean("needs_transport"), rs.getString("role"),
                 State.valueOf(rs.getString("state")), rs.getLong("treatment_ms"), rs.getLong("remaining_ms"),
                 Sql.instant(rs, "treated_until"), Sql.nullableLong(rs, "vehicle_id"),
-                Sql.nullableLong(rs, "building_id"));
+                Sql.nullableLong(rs, "building_id"), rs.getString("condition_key"), rs.getInt("severity"),
+                rs.getBoolean("assessed"), rs.getString("measures"),
+                rs.getString("course") == null ? null : PatientConditions.Course.valueOf(rs.getString("course")),
+                rs.getInt("score"), rs.getBoolean("urgent"), rs.getInt("worsened"), Sql.instant(rs, "worsens_at"),
+                Sql.nullableLong(rs, "target_building_id"));
     }
 }

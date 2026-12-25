@@ -125,9 +125,13 @@ public class MissionControl {
         }
         calls.reveal(mission, Sql.now());
         for (int i = 0; i < add.count(); i++) {
-            persons.insert(mission.userId(), missionId, add.kind(), settings.randomName(),
-                    patients ? add.department() : null, patients && add.needsDoctor(), transport,
-                    patients ? "RTW" : "FUSTW", TREATMENT_MS);
+            if (patients) {
+                care.addPatient(mission.userId(), missionId, "", mission.keyword() + ' ' + mission.description(),
+                        add.department() == null ? List.of() : List.of(add.department()), add.needsDoctor(), transport, "RTW", TREATMENT_MS);
+            } else {
+                persons.insert(mission.userId(), missionId, Kind.PRISONER, settings.randomName(), null, false, true, "FUSTW",
+                        TREATMENT_MS, null, 3);
+            }
         }
         changed(missionId, patients ? "Weitere Verletzte gemeldet: " + add.count() + "."
                 : "Weitere Festgenommene gemeldet: " + add.count() + ".");
