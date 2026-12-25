@@ -179,7 +179,10 @@ und `REDIS_PORT` die Testvorgaben, und die Tests schreiben in die Entwicklungsda
 ```
 
 Die Version steht in der Datei `VERSION`. Ergebnis: `dist/leitstelle-live-installer-<version>.run` mit
-`.sha256`-Datei. Ein Tag `v<version>` lässt GitHub Actions dieselbe Datei als Release-Asset anlegen.
+`.sha256`-Datei.
+
+Veröffentlicht wird von selbst: Kommt eine neue `VERSION` auf `main` und ist die CI grün, legt GitHub Actions den Tag
+`v<version>` und das Release mit dieser Datei und dem Changelog-Abschnitt an (`.github/workflows/release.yml`).
 
 ## Lizenzen und Daten
 
