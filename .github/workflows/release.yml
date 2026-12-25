@@ -1,32 +1,90 @@
 name: Release
+# Nach grüner CI auf main bekommt jede neue Version von selbst Tag und Release. Welche Version das ist, steht in VERSION.
+# Ein von Hand gesetzter Tag geht weiterhin.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   push:
     tags: ['v*']
 permissions:
   contents: write
+  actions: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  release:
+  versions:
+    # Ein Fork kann seinen Branch auch main nennen, deshalb zählen nur Pushes in dieses Repository.
+    if: >-
+      github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.find.outputs.list }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - id: find
+        name: Versionen ohne Tag suchen
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          entry() { jq -nc --arg version "$1" --arg sha "$2" --argjson latest "$3" '{$version, $sha, $latest}'; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [ "${GITHUB_REF_NAME#v}" = "$(cat VERSION)" ]
+            entry "$(cat VERSION)" "$GITHUB_SHA" true > found
+          else
+            : > found
+            # Auch Versionen, bei denen es früher nicht geklappt hat: jeweils der neueste Stand auf main mit grüner CI.
+            seen=' '
+            for sha in $(git rev-list --first-parent "v0.29.0..HEAD"); do
+              version=$(git show "$sha:VERSION")
+              case "$seen" in *" $version "*) continue ;; esac
+              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+              if ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+                green=$(gh run list --workflow ci.yml --commit "$sha" --event push --status success --json databaseId --jq length)
+                [ "$green" -gt 0 ] || continue
+                entry "$version" "$sha" "$([ "$seen" = ' ' ] && echo true || echo false)" >> found
+              fi
+              seen="$seen$version "
+            done
+          fi
+          echo "list=$(jq -sc reverse found)" >> "$GITHUB_OUTPUT"
+  release:
+    needs: versions
+    if: needs.versions.outputs.list != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.versions.outputs.list) }}
+    runs-on: ubuntu-24.04
+    env:
+      TAG: v${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.sha }}' }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17, cache: maven }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Tag und VERSION vergleichen
-        run: '[ "${GITHUB_REF_NAME#v}" = "$(cat VERSION)" ]'
       # Die Tests laufen im CI-Workflow mit Datenbank.
       - run: ./build-release.sh --skip-tests
       - name: Changelog-Abschnitt dieser Version
         run: awk -v v="$(cat VERSION)" '/^## /{p=index($0,v)>0;next} p' CHANGELOG.md > notes.md
-      - name: Release mit Installer-Datei anlegen
+      - name: Tag und Release mit Installer-Datei anlegen
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           # Ein über die Webseite angelegtes Release wird ergänzt statt den Lauf scheitern zu lassen.
-          title="Leitstelle-Live $GITHUB_REF_NAME"
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.run dist/*.sha256 --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md --draft=false
+          title="Leitstelle-Live $TAG"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.run dist/*.sha256 --clobber
+            gh release edit "$TAG" --title "$title" --notes-file notes.md --draft=false
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.run dist/*.sha256 --verify-tag --title "$title" --notes-file notes.md
+            gh release create "$TAG" dist/*.run dist/*.sha256 --target '${{ matrix.sha }}' --latest='${{ matrix.latest }}' \
+              --title "$title" --notes-file notes.md
           fi
