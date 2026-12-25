@@ -32,9 +32,10 @@ public class UserService {
      * Eigenes Konto, wie es der Client sieht.
      *
      * @param rankPoints Punkte für den Rang
+     * @param practice   übt gerade in der Übungsstadt, danach verschwindet alles wieder
      */
     public record Profile(long id, String name, Role role, long credits, long rankPoints, double gameSpeed,
-                          Tempo tempo, Settings settings) {
+                          Tempo tempo, Settings settings, boolean practice) {
     }
 
     /**
@@ -223,11 +224,11 @@ public class UserService {
 
     public Profile profile(long id) {
         return db.sql("SELECT id, name, role, credits, rank_points, game_speed, settings_json, work_tempo, max_waiting, "
-                        + "pause_away FROM users WHERE id = :id")
+                        + "pause_away, practice_json IS NOT NULL FROM users WHERE id = :id")
                 .param("id", id).query((rs, i) -> new Profile(rs.getLong(1), rs.getString(2),
                         Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getDouble(6),
                         new Tempo(rs.getDouble(8), rs.getInt(9), rs.getBoolean(10)),
-                        json.read(rs.getString(7), Settings.class))).optional()
+                        json.read(rs.getString(7), Settings.class), rs.getBoolean(11))).optional()
                 .orElseThrow(() -> ApiException.notFound("Konto nicht gefunden."));
     }
 
@@ -284,6 +285,12 @@ public class UserService {
     public boolean wantsSituationReports(long id) {
         return db.sql("SELECT coalesce((settings_json ->> 'situationReports')::boolean, false) FROM users WHERE id = :id")
                 .param("id", id).query(Boolean.class).optional().orElse(false);
+    }
+
+    /** Ist dieser Spieler gerade in der Übungsstadt? */
+    public boolean isPracticing(long id) {
+        return db.sql("SELECT practice_json IS NOT NULL FROM users WHERE id = :id").param("id", id).query(Boolean.class)
+                .optional().orElse(false);
     }
 
     /** Verteilt die Besatzung Leichtverletzte selbst? */

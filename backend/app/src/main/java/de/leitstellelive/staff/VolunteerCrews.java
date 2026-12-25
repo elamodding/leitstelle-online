@@ -151,7 +151,7 @@ public class VolunteerCrews {
         Set<Long> out = vehicles.ofBuilding(buildingId).stream()
                 .filter(v -> !v.atStation() && !leaving.contains(v.id())).map(Vehicle::id).collect(Collectors.toSet());
         return personnel.ofBuilding(buildingId).stream()
-                .filter(m -> !m.inCourse() && (m.vehicleId() == null || !out.contains(m.vehicleId()))).toList();
+                .filter(m -> !m.isAway() && (m.vehicleId() == null || !out.contains(m.vehicleId()))).toList();
     }
 
     /** Von {@code people} Leuten kommen mindestens so viele. */
@@ -161,7 +161,7 @@ public class VolunteerCrews {
 
     /** Auf der Wache: höchstens so viele Leute mit diesen Ausbildungen könnten mitfahren. */
     Vehicle potential(Vehicle vehicle) {
-        List<Member> members = personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> !m.inCourse()).toList();
+        List<Member> members = personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> !m.isAway()).toList();
         Map<String, Integer> trainings = PersonnelService.countTrainings(members);
         int crew = Math.min(seats(vehicle.withCrew(0, trainings)), members.size());
         trainings.replaceAll((key, count) -> Math.min(count, crew));

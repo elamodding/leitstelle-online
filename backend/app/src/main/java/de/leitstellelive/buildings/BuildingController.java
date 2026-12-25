@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -122,6 +123,11 @@ class BuildingController {
     BuildingService.Building skip(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                   @PathVariable long construction) {
         return constructions.skip(user.id(), id, construction);
+    }
+
+    @GetMapping("/{id}/duties")
+    List<DutyPlan.Duty> duties(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return buildings.duties(user.id(), id);
     }
 
     @GetMapping("/{id}/demolition")

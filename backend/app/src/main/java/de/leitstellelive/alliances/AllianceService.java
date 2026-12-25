@@ -243,6 +243,9 @@ public class AllianceService {
     }
 
     void addMember(long allianceId, long userId, Rank rank) {
+        if (db.sql("SELECT practice_json IS NOT NULL FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Boolean.class).single()) {
+            throw ApiException.conflict("In der Übungsstadt gibt es keinen Verbund. Zuerst muss die Übung beendet sein.");
+        }
         if (memberships.memberIds(allianceId).size() >= settings.getLong("alliance.maxMembers")) {
             throw ApiException.conflict("Der Verbund ist voll.");
         }

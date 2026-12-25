@@ -9,7 +9,7 @@ import { basicHints, CLOSE_HINT, hintKey, LESSONS, type Hint, type LessonKey } f
 import { tutorialStep } from './lib/tutorial'
 
 /** Fenster, in denen man in Ruhe liest. Dort schweigen die Hinweise. */
-const QUIET = ['tour', 'goals', 'intro', 'help', 'inbox', 'settings', 'layout', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'rewards', 'statistics', 'alliance']
+const QUIET = ['tour', 'goals', 'practice', 'intro', 'help', 'inbox', 'settings', 'layout', 'account', 'graphics', 'graphicsReport', 'report', 'events', 'rewards', 'statistics', 'alliance']
 
 /** Steuert, welcher Hinweis gerade gezeigt wird: Einführung bis zum ersten Einsatz oder eine Lektion. */
 export const useGuide = defineStore('guide', () => {
@@ -51,7 +51,8 @@ export const useGuide = defineStore('guide', () => {
     lessons: [...(settings.value?.lessons ?? []), ...finished.value],
     prices: prices.value,
   }))
-  const aiming = computed(() => ready.value && !running.value && !!settings.value?.learning)
+  // Ohne Gebäude, etwa nach der Übungsstadt, kommt erst die eigene Wache.
+  const aiming = computed(() => ready.value && own.value.length > 0 && !running.value && !game.me?.practice && !!settings.value?.learning)
   /** Nächstes Ziel für die Leiste. */
   const next = computed(() => (aiming.value ? nextGoal(goals.value) : undefined))
 
@@ -93,7 +94,7 @@ export const useGuide = defineStore('guide', () => {
   const hints = computed<Hint[]>(() => {
     if (!ready.value || ringing.value || (game.dialog && QUIET.includes(game.dialog.kind))) return []
     const list = lesson.value ? lesson.value.steps[index.value] ?? []
-      : running.value ? basicHints(step.value, game.placing?.kind === 'building').filter((h) => !read.value.has(hintKey(h))) : []
+      : running.value ? basicHints(step.value, game.placing?.kind === 'building', !!game.me?.practice).filter((h) => !read.value.has(hintKey(h))) : []
     return list.length ? [...list, CLOSE_HINT] : []
   })
   const last = computed(() => !!lesson.value && index.value === lesson.value.steps.length - 1)

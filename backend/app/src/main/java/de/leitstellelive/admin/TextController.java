@@ -5,6 +5,7 @@ import de.leitstellelive.content.IconService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.CallsignService;
 import jakarta.validation.Valid;
@@ -73,6 +74,16 @@ public class TextController {
             new Definition("texts.radio.escalated", "Funk: Lage verschärft", "{lage}", 150, false),
             new Definition("texts.radio.reinforcement", "Funk: Nachforderung", "{kräfte}", 150, false),
             new Definition("texts.radio.callWrong", "Funk: Lage anders als eingestuft", "{lage}", 150, false),
+            new Definition("texts.talk.call", "Funk mit der Leitstelle 1: Fahrzeug ruft", "{rufname}", 150, false),
+            new Definition("texts.talk.answer", "Funk mit der Leitstelle 2: Leitstelle meldet sich", null, 150, false),
+            new Definition("texts.talk.report", "Funk mit der Leitstelle 3: Lagemeldung", "{lage}", 150, false),
+            new Definition("texts.talk.repeat", "Funk mit der Leitstelle 4: Leitstelle wiederholt", "{lage}", 150, false),
+            new Definition("texts.talk.confirm", "Funk mit der Leitstelle 5: Fahrzeug bestätigt", "{rufname}", 150, false),
+            new Definition("texts.crew.arrival", "Einzelruf: Wann kommen die Kräfte? Auch mit {rufname} und {ort}", "{kräfte}", 250, false),
+            new Definition("texts.crew.missing", "Einzelruf: Kommt noch jemand? Auch mit {rufname} und {ort}", "{kräfte}", 250, false),
+            new Definition("texts.crew.right", "Einzelruf: Antwort auf eine richtige Auskunft", null, 200, false),
+            new Definition("texts.crew.vague", "Einzelruf: Antwort auf eine ungenaue Auskunft", null, 200, false),
+            new Definition("texts.crew.wrong", "Einzelruf: Antwort auf eine falsche Auskunft", null, 200, false),
             new Definition("texts.call.location", "Notruf: Antwort auf „Wo?“", "{ort}", 200, false),
             new Definition("texts.call.injured", "Notruf: Zahl der Verletzten", "{anzahl}", 200, false),
             new Definition("texts.call.nobody", "Notruf: keine Verletzten", null, 200, false),
@@ -81,6 +92,7 @@ public class TextController {
             new Definition("texts.call.unknown", "Notruf: Verletzungen unbekannt", null, 200, false),
             new Definition("texts.radio.handedOver", "Funk: Übergabe beendet", null, 150, false),
             new Definition("texts.firstNames", "Vornamen für Personal und Patienten", null, 30, false),
+            new Definition(PracticeSites.KEY, "Übungsstadt: Bauplätze, je Zeile „Name; Breite; Länge“", null, 100, false),
             new Definition("texts.lastNames", "Nachnamen für Personal und Patienten", null, 30, false));
 
     private final GameSettings settings;
@@ -119,6 +131,9 @@ public class TextController {
         }
         if (d.placeholder != null && values.stream().anyMatch(v -> !v.contains(d.placeholder))) {
             throw ApiException.badRequest("Jeder Eintrag braucht den Platzhalter " + d.placeholder + ".");
+        }
+        if (key.equals(PracticeSites.KEY) && values.stream().anyMatch(v -> PracticeSites.parse(v).isEmpty())) {
+            throw ApiException.badRequest("Schreibe jeden Bauplatz als „Name; Breite; Länge“, zum Beispiel „Alexanderplatz; 52.5219; 13.4132“.");
         }
         List<String> before = settings.getStrings(key);
         settings.set(key, values);

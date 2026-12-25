@@ -128,6 +128,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
 | `course.finish` | Ende eines Lehrgangs |
+| `mission.crewcall`, `mission.crewcall.end` | Einzelruf einer Besatzung, sein Ende ohne Antwort |
 | `deployment.start` | Auftrag des Teams starten: Empfänger bestimmen |
 | `deployment.item` | einen Einsatz daraus erzeugen |
 | `admin.bulk` | Massenaktion, je Lauf 100 Spieler |
@@ -206,6 +207,21 @@ Spieler). Sie entsteht aus `seed/situation-reports.json` erst beim Antworten und
 aktuellen Stand. Das Fahrzeug bleibt in Status 4: Status 5 ist in der Datenbank Transporten vorbehalten und würde das
 Fahrzeug aus der Arbeit nehmen. Die 5 zeigt nur der Client (`statusOf`). Verlässt das Fahrzeug die Stelle, verfällt der
 Sprechwunsch.
+
+`ControlTalks` leitet einen Teil davon an das Leitstellengebäude: fünf Funkmeldungen nacheinander (`radio_talks`), was die Leitstelle sagt, trägt
+`radio_messages.control`.
+
+## Einzelruf
+
+`CrewCalls` plant nach der Ankunft einen Anruf (`crew_calls`), wenn am Einsatz noch Kräfte fehlen, der Mindestabstand je Spieler vorbei ist und
+sie nicht ohnehin gleich da sind. `CrewVoice` gibt der KI den wahren Stand mit Fahrzeugen und Ankunftszeiten, sie vergleicht den Satz
+des Spielers damit und formuliert die Antwort. Ohne KI vergleicht `rate` genannte Minuten und Stichwörter mit demselben Stand.
+
+## Stimmen
+
+Die Sprechwünsche und die festen Sätze der Leitstelle liegen als Aufnahmen in `frontend/public/funk`, zwei Stimmen für Besatzungen und eine für die
+Leitstelle. `lib/voices.json` ordnet jede Textvorlage ihrer Aufnahme zu, `lib/voice.ts` sucht sie heraus. Adressen, Zahlen und Texte, für die es
+keine Aufnahme gibt, spricht niemand. Wer Texte in `seed/situation-reports.json` ändert, braucht dafür neue Aufnahmen, sonst bleiben sie stumm.
 
 ## Notarzt vom Krankenhaus
 
@@ -326,6 +342,12 @@ bestätigt, sonst 6. Unterwegs gilt, womit es ausgerückt ist; bei der Rückkehr
 
 Fahrzeuge in Status 6 zählen nicht, wenn geprüft wird, welche Einsätze, Personen, Eskalationen und
 Nachforderungen der Fuhrpark erfüllen kann.
+
+**Lehrgänge:** `CourseService` holt die Routen zur Schule, bevor es Zeilen sperrt. Danach steigen die Teilnehmer ein (`personnel.trip_vehicle_id`),
+und das Fahrzeug fährt mit `vehicles.school_trip` im Status 6. `Vehicle.atStation` ist damit falsch, deshalb lässt es sich weder alarmieren noch
+umbesetzen, verlegen oder verkaufen. Der Unterricht beginnt frühestens mit der letzten Ankunft. `VehicleService.leaveSchool` leert `course_id` und
+schickt es heim, `PersonnelService.backFromSchool` gibt Fahrzeug und Leute wieder frei. Eine Schule lehrt, was zu ihrem Typ gehört oder was eine
+gebaute Erweiterung mit `teaches` dazunimmt.
 
 **Übernahme alter Spielstände:** `PersonnelService` läuft beim Start nach dem `SeedLoader` und besetzt jede
 Wache mit `staffed = false` einmal: je vorhandenem Fahrzeug `maxCrew` Personen samt Pflichtausbildungen, dazu
@@ -559,7 +581,8 @@ in Frage kommt (Gebäudetyp, `countsAs`, Erweiterungen, Spezialisierung).
 
 `vehicles/CallsignService` vergibt beim Fahrzeugkauf den Namen aus dem Muster der Organisation. Das Land kommt
 aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates`, vereinfachte Grenzen aus
-`seed/geo/states.geojson`). Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
+`seed/geo/states.geojson`). Das THW hat bundesweit ein Muster nach seiner Funk-Rufnamen-Regelung (Stand 12.10.2021): `{ov}` zählt die Ortsverbände
+eines Orts über alle Spieler (`buildings.radio_number`), eine Sperre hält die Namen eindeutig. Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
 `callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. Ortsverbände des Rettungsdienstes (`seg`) und Hubschrauber haben eigene Muster, die
 `capabilities.callsign` des Fahrzeugtyps wählt.
 
@@ -674,6 +697,10 @@ einfachen Ansicht folgt ein Glückwunsch (`CheerCard`), sonst öffnen sich die L
 Katalog ohne andere Gebäude baubar ist. Beim THW wählt der Spieler einen Fachbereich (`capacity.startAreas`). Dessen
 Erweiterung trägt `ConstructionService.build` ohne Kosten und ohne ihre Voraussetzungen ein, aber nur im ersten Gebäude
 dieses Typs. Fehlende Pflichtausbildungen des ersten Fahrzeugs ergänzt `PersonnelService.qualify`.
+
+Neue Spieler wählen vorher zwischen ihrer eigenen Stadt und der Übungsstadt. `tutorial/PracticeService` merkt sich beim Beginn Credits und Rangpunkte
+in `users.practice_json` und stellt sie am Ende wieder her. Gebäude, Einsätze und Buchungen der Übung löscht es, Geschenke des Teams bleiben. Die
+Übung nutzt dieselben Regeln wie das Spiel, nur Bauen ist sofort fertig.
 
 Die Führung im Spiel besteht aus Hinweisen (`lib/guide.ts`). Jeder zeigt auf ein Element mit passendem `data-guide`. Eine Liste
 nennt zuerst das Ziel und dahinter den Weg dorthin, gezeigt wird das erste sichtbare und nicht gesperrte Element. `guide.ts` (Pinia)
@@ -796,7 +823,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `turnout.policeMinSeconds`, `turnout.policeMaxSeconds` | 5, 15 | Ausrückzeit der Polizei |
 | `turnout.otherMinSeconds`, `turnout.otherMaxSeconds` | 15, 35 | Ausrückzeit aller übrigen Organisationen |
 | `turnout.containerSeconds` | 15 | so lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf |
-| `missions.maxRoadKm` | 250 | größte Luftlinie bei der Alarmierung von Bodenfahrzeugen, Luftfahrzeuge haben keine Grenze |
+| `missions.maxRoadKm` | 250 | größte Luftlinie bei der Alarmierung von Bodenfahrzeugen, Luftfahrzeuge und das THW haben keine Grenze |
 | `radio.ai`, `radio.aiHours`, `radio.aiShare`, `radio.aiKeep` | an, 3, 60, 40 | Funksprüche der KI: Schalter, Abstand in Stunden, Anteil in Prozent, Vorrat je Anlass |
 | `feature.allianceMap` | `true` | Gebäude und Fahrzeuge der Verbandsmitglieder auf der Karte |
 | `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
@@ -810,6 +837,9 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `demolition.refundHours` | 24 | Frist für kostenlosen Abriss mit voller Erstattung |
 | `demolition.feePercent` | 10 | Gebühr danach in Prozent des Baupreises, je Ausbau |
 | `trainings.durationFactor` | 1.0 | Faktor auf die Dauer der Lehrgänge |
+| `trainings.sharing`, `trainings.maxFee` | an, siehe `SettingsService` | Lehrsäle eigener Schulen für den Verbund, höchste Gebühr je Teilnehmer |
+| `crewCalls.share`, `.pauseMinutes`, `.maxTurns`, `.bonus` | 0.25, 20, 4, 250 | Einzelruf: Wahrscheinlichkeit, Mindestabstand, Antworten, Credits |
+| `radio.controlShare` | 0.5 | Anteil der Lagemeldungen an das Leitstellengebäude |
 | `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Patienten, Gefangenen und des Personals |
 | `alliance.foundingCost` | 25000 | Kosten der Gründung |
 | `alliance.maxMembers` | 50 | Höchstzahl der Mitglieder |

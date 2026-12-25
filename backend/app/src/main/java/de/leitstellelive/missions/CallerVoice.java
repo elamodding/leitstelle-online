@@ -117,22 +117,27 @@ class CallerVoice {
     }
 
     private Turn ask(Call call, String address, String said) {
+        JsonNode answer = ask(INSTRUCTIONS, Map.of("fakten", call.answers(), "gespraech", history(call), "disponent", said));
+        return answer == null ? null : understand(call, address, said, answer);
+    }
+
+    /** Eine Antwort der KI in einem Gespräch oder {@code null}, wenn sie abgeschaltet, ausgelastet oder gestört ist. */
+    JsonNode ask(String instructions, Map<String, ?> conversation) {
         if (!settings.getBoolean("calls.ai") || !ai.current().active() || System.currentTimeMillis() < pausedUntil
                 || !withinDay() || !lines.tryAcquire()) {
             return null;
         }
         try {
-            return understand(call, address, said, ai.ask(INSTRUCTIONS, json.write(Map.of("fakten", call.answers(),
-                    "gespraech", history(call), "disponent", said)), MAX_TOKENS, TIMEOUT));
+            return ai.ask(instructions, json.write(conversation), MAX_TOKENS, TIMEOUT);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException e) {
             pausedUntil = System.currentTimeMillis() + PAUSE_MS;
             // Nur die Art des Fehlers, eine Meldung der Bibliothek könnte Text des Spielers enthalten.
-            log.warn("Notrufgespräch durch die KI gescheitert: {}", AiSettings.explain(e));
+            log.warn("Gespräch durch die KI gescheitert: {}", AiSettings.explain(e));
         } catch (IllegalArgumentException e) {
             pausedUntil = System.currentTimeMillis() + PAUSE_MS;
-            log.warn("Notrufgespräch durch die KI gescheitert: Schlüssel oder Adresse des Anbieters sind ungültig.");
+            log.warn("Gespräch durch die KI gescheitert: Schlüssel oder Adresse des Anbieters sind ungültig.");
         } finally {
             lines.release();
         }

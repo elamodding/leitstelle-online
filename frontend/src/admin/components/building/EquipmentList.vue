@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isHome } from '@/lib/courses'
 import { computed, ref } from 'vue'
 import { KIND_NAMES, loadProblem } from '@/lib/equipment'
 import type { Building, Equipment, EquipmentType, Vehicle } from '@/lib/types'
@@ -26,7 +27,7 @@ function fits(item: Equipment, vehicle: Vehicle): boolean {
     .map(typeOf).filter((t): t is EquipmentType => !!t)
   return !!own && !!carrier && !loadProblem(own, carrier, loaded)
 }
-const targets = (item: Equipment) => own.value.filter((v) => v.id === item.vehicleId || ((v.status === 2 || v.status === 6) && fits(item, v)))
+const targets = (item: Equipment) => own.value.filter((v) => v.id === item.vehicleId || (isHome(v) && fits(item, v)))
 
 async function change(success: string, action: () => Promise<unknown>) {
   busy.value = true

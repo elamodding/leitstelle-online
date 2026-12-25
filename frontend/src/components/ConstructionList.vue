@@ -6,7 +6,7 @@ import { progress, remaining, skipPrice, workName } from '@/lib/construction'
 import { formatDuration, formatNumber } from '@/lib/format'
 import type { Building, Construction } from '@/lib/types'
 
-/** Laufende Bauarbeiten mit Restzeit. Überspringen kostet Credits, nur das erste eigene Gebäude ist kostenlos. */
+/** Laufende Bauarbeiten mit Restzeit. Überspringen kostet Credits, nur das erste eigene Gebäude ist kostenlos, in der Übungsstadt alles. */
 const props = defineProps<{ building: Building; editable: boolean }>()
 const game = useGame()
 const busy = ref(false)
@@ -14,7 +14,7 @@ const asking = ref<number>()
 const type = computed(() => game.buildingType.get(props.building.typeId))
 const first = computed(() => !props.building.allianceId && [...game.buildings.values()].filter((b) => !b.allianceId).length === 1)
 const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
-const price = (work: Construction) => (first.value && work.kind === 'BUILDING' ? 0 : skipPrice(work, game.now, game.limits.skipPerMinute))
+const price = (work: Construction) => ((first.value && work.kind === 'BUILDING') || (game.me?.practice && !props.building.allianceId) ? 0 : skipPrice(work, game.now, game.limits.skipPerMinute))
 
 async function skip(work: Construction) {
   if (price(work) && asking.value !== work.id) {

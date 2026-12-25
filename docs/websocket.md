@@ -49,6 +49,8 @@ dann aktuellen Datensatz.
 | `construction.finished` | persönlich | `{ "buildingId": 3, "building": "Wache 1", "work": "Ausbaustufe 2" }`; ohne `work` ist das Gebäude selbst fertig |
 | `campaign.finished` | persönlich | `{ "buildingId": 3, "building": "Wache 1", "joined": 6, "noSpace": false }`; `noSpace`: Für weitere Leute fehlte der Platz |
 | `course.finished` | persönlich | `{ "id": 4, "training": "Gefahrgut", "participants": 3 }`; `training` ist der Name des Lehrgangs |
+| `crew.call` | persönlich | [Einzelruf](api.md#einzelruf) in seinem neuen Stand |
+| `alliance.schools` | persönlich | `{}`; Schulen oder Lehrgänge im Verbund geändert, `GET /api/v1/alliance/schools` neu laden |
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "rankPoints": 12000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |

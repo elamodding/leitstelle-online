@@ -33,22 +33,29 @@ async function toggleAllianceRadio() {
 
 <template>
   <BasePanel title="Funk">
-    <template v-if="game.alliance" #actions>
-      <button class="btn btn-small" :aria-pressed="game.me?.settings.allianceRadio" :disabled="busy" @click="toggleAllianceRadio">
+    <template #actions>
+      <button
+        v-if="game.has('radioVoice')" class="btn btn-small" :aria-pressed="game.voice" title="Lagemeldungen mit Stimme vorlesen"
+        @click="game.toggleVoice"
+      >
+        Stimme: {{ game.voice ? 'An' : 'Aus' }}
+      </button>
+      <button v-if="game.alliance" class="btn btn-small" :aria-pressed="game.me?.settings.allianceRadio" :disabled="busy" @click="toggleAllianceRadio">
         Verbundsfunk: {{ game.me?.settings.allianceRadio ? 'An' : 'Aus' }}
       </button>
-      <span class="help" role="img" tabindex="0" :title="HELP" :aria-label="HELP">?</span>
+      <span v-if="game.alliance" class="help" role="img" tabindex="0" :title="HELP" :aria-label="HELP">?</span>
     </template>
     <TransitionGroup tag="ul" name="entry">
-      <li v-for="message in game.radio" :key="message.id" :class="{ open: isOpenRequest(message), other: !game.isMine(message) }">
+      <li v-for="message in game.radio" :key="message.id" :class="{ open: isOpenRequest(message), other: !game.isMine(message), control: message.control }">
         <time class="muted" :datetime="message.createdAt">{{ formatClock(message.createdAt) }}</time>
-        <FmsBadge :status="message.status" />
+        <FmsBadge v-if="!message.control" :status="message.status" />
+        <span v-else class="desk" aria-hidden="true">LS</span>
         <button v-if="game.findVehicle(message.vehicleId)" class="link" :aria-label="`${message.callsign} auf der Karte zeigen`" title="Auf der Karte zeigen" @click="locate(message)">⊙</button>
         <button v-if="isOpenRequest(message)" class="link text request" data-guide="radio-request" :disabled="busy" :title="message.request ? 'Mit „Kommen“ antworten' : 'Transportziel wählen'" @click="open(message)">
           <strong>{{ message.callsign }}</strong> {{ message.text }}
         </button>
         <span v-else class="text">
-          <strong>{{ message.callsign }}</strong>
+          <strong>{{ message.control ? 'Leitstelle' : message.callsign }}</strong>
           <span v-if="!game.isMine(message)" class="muted"> ({{ game.memberName(message.userId) }})</span>
           {{ message.text }}
         </span>
@@ -73,6 +80,8 @@ li { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bot
 strong { color: #fff; }
 .open { background: color-mix(in srgb, var(--fms-5) 25%, var(--surface-1)); }
 .other { box-shadow: inset 3px 0 var(--fms-7); }
+.control { box-shadow: inset 3px 0 var(--brand-red); }
+.desk { display: inline-grid; place-items: center; min-width: 20px; padding: 0 3px; border: 1px solid var(--brand-red); border-radius: 3px; color: #fff; font-size: 11px; font-weight: 700; }
 .help { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 50%; color: var(--text-muted); cursor: help; }
 .request { text-align: left; text-decoration: underline; color: #fff; }
 </style>

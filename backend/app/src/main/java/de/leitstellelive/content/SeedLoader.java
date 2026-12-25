@@ -42,12 +42,13 @@ public class SeedLoader implements ApplicationRunner {
                 .param("key", text(n, "key")).param("label", text(n, "label"))
                 .param("plural", text(n, "labelPlural")).update());
         each("trainings", n -> db.sql("""
-                        INSERT INTO trainings (key, name, org, duration_minutes, cost, school, description)
-                        VALUES (:key, :name, :org, :minutes, :cost, :school, :description)
+                        INSERT INTO trainings (key, name, org, duration_minutes, cost, school, description, requires_json)
+                        VALUES (:key, :name, :org, :minutes, :cost, :school, :description, :requires::jsonb)
                         ON CONFLICT (key) DO NOTHING""")
                 .param("key", text(n, "key")).param("name", text(n, "name")).param("org", text(n, "org"))
                 .param("minutes", n.get("durationMinutes").asInt()).param("cost", n.get("cost").asLong())
-                .param("school", text(n, "school")).param("description", text(n, "description")).update());
+                .param("school", text(n, "school")).param("description", text(n, "description"))
+                .param("requires", n.path("requires").isMissingNode() ? "[]" : n.get("requires").toString()).update());
         each("building-types", n -> db.sql("""
                         INSERT INTO building_types (key, name, org, base_cost, base_slots, extensions_json, icon,
                             properties_json)

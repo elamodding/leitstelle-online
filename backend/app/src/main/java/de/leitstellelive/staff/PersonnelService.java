@@ -15,6 +15,7 @@ import de.leitstellelive.core.GameEvents.StaffingChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -287,7 +288,7 @@ public class PersonnelService implements ApplicationRunner {
     public void dismiss(long userId, long buildingId, Set<Long> ids) {
         Building building = lockOwn(userId, buildingId);
         List<Member> members = members(buildingId, ids);
-        if (members.stream().anyMatch(Member::inCourse)) {
+        if (members.stream().anyMatch(Member::isAway)) {
             throw ApiException.conflict("Teilnehmer eines Lehrgangs kannst du nicht entlassen.");
         }
         List<Staff> basic = catalog.buildingType(building.typeId()).capacity().staff();
@@ -308,7 +309,7 @@ public class PersonnelService implements ApplicationRunner {
                         + catalog.trainingName(key) + ".");
             }
         });
-        List<Vehicle> affected = lockAtStation(members);
+        List<Vehicle> affected = lockAtStation(members, Set.of());
         personnel.delete(ids);
         affected.forEach(v -> refresh(v.id()));
         refreshVolunteers(buildingId);
@@ -325,7 +326,7 @@ public class PersonnelService implements ApplicationRunner {
         }
         for (Member m : members(vehicle.buildingId(), ids)) {
             boolean here = Objects.equals(m.vehicleId(), vehicleId);
-            if (!here && (m.vehicleId() != null || m.inCourse())) {
+            if (!here && (m.vehicleId() != null || m.isAway())) {
                 throw ApiException.conflict(m.name() + " ist nicht mehr frei.");
             }
         }
@@ -368,7 +369,7 @@ public class PersonnelService implements ApplicationRunner {
     /** Die Besatzung zieht mit um. Teilnehmer von Lehrgängen wechseln die Wache nicht, siehe {@link CourseService}. */
     public void moveCrew(long vehicleId, Building target) {
         List<Member> crew = personnel.ofVehicle(vehicleId);
-        if (crew.stream().anyMatch(Member::inCourse)) {
+        if (crew.stream().anyMatch(Member::isAway)) {
             throw ApiException.conflict("Ein Teil der Besatzung ist gerade in einem Lehrgang.");
         }
         if (target.personnel() + crew.size() > target.personnelCapacity()) {
@@ -425,7 +426,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void setCrew(Vehicle vehicle, List<Member> assigned) {
-        List<Member> crew = assigned.stream().filter(m -> !m.inCourse()).toList();
+        List<Member> crew = assigned.stream().filter(m -> !m.isAway()).toList();
         Map<String, Integer> trainings = countTrainings(crew);
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         setCrew(vehicle, crew.size(), trainings,
@@ -449,8 +450,8 @@ public class PersonnelService implements ApplicationRunner {
     private void fill(Vehicle vehicle) {
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         List<Member> assigned = personnel.ofVehicle(vehicle.id());
-        List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.inCourse()).toList());
-        personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.inCourse())
+        List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.isAway()).toList());
+        personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.isAway())
                 .sorted(Comparator.comparingInt((Member m) -> m.trainings().size() - (hasBreathing(m) ? 1 : 0))
                         .thenComparing(m -> !hasBreathing(m))).forEach(pool::add);
         List<Member> crew = new ArrayList<>();
@@ -468,7 +469,7 @@ public class PersonnelService implements ApplicationRunner {
                 .forEach(crew::add);
         if (crew.size() <= seats && (type.canRespond(crew.size(), countTrainings(crew))
                 || DoctorPickup.ready(vehicle, type, crew.size(), countTrainings(crew)))) {
-            assigned.stream().filter(Member::inCourse).limit(seats - crew.size()).forEach(crew::add);
+            assigned.stream().filter(Member::isAway).limit(seats - crew.size()).forEach(crew::add);
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
         }
@@ -491,10 +492,31 @@ public class PersonnelService implements ApplicationRunner {
         return vehicles.find(vehicle.id()).orElseThrow();
     }
 
-    /** Sperrt die Fahrzeuge dieser Personen in fester Reihenfolge und verlangt, dass sie auf der Wache stehen. */
-    List<Vehicle> lockAtStation(List<Member> members) {
+    /** Zurück vom Lehrgang: Fahrzeug und Mitfahrer sind wieder auf der Wache. */
+    @Transactional
+    public void backFromSchool(long vehicleId) {
+        buildings.lock(vehicles.find(vehicleId).orElseThrow().buildingId());
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        if (!vehicle.schoolTrip()) {
+            return;
+        }
+        LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
+        vehicles.update(vehicle, 6, null, home, null, null, null);
+        vehicles.setSchoolTrip(vehicleId, false, null);
+        Set<Long> affected = personnel.alight(vehicleId).stream().map(Member::vehicleId).filter(Objects::nonNull)
+                .collect(Collectors.toCollection(TreeSet::new));
+        affected.add(vehicleId);
+        affected.forEach(this::refresh);
+        refreshVolunteers(vehicle.buildingId());
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+        events.publishEvent(new BuildingChanged(vehicle.userId(), vehicle.buildingId()));
+    }
+
+    /** Sperrt die Fahrzeuge dieser Personen und die übrigen genannten in fester Reihenfolge und verlangt, dass sie auf der Wache stehen. */
+    List<Vehicle> lockAtStation(List<Member> members, Set<Long> more) {
         Set<Long> ids = members.stream().map(Member::vehicleId).filter(Objects::nonNull)
                 .collect(Collectors.toCollection(TreeSet::new));
+        ids.addAll(more);
         List<Vehicle> result = ids.stream().map(id -> vehicles.lock(id).orElseThrow()).toList();
         result.forEach(PersonnelService::requireAtStation);
         return result;

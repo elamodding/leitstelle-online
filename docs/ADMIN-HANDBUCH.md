@@ -389,11 +389,12 @@ geleert wurde, bleibt leer.
   die Namen für Patienten, Gefangene und Personal. Ein Eintrag je Zeile, Antwortvorlagen werden durch eine
   Zeile `---` getrennt. Manche Listen brauchen in jedem Eintrag
   einen Platzhalter, zum Beispiel `{lage}` bei der Eskalation; die Seite nennt ihn. Dazu gehören auch die
-  Antworten des Anrufers zu Ort und Verletzten
+  Antworten des Anrufers zu Ort und Verletzten, die fünf Sätze im Funk mit der Leitstelle, Fragen und Antworten beim Einzelruf und die
+  Bauplätze der Übungsstadt, je Zeile „Name; Breite; Länge“. Eigene Sätze im Funk haben keine Stimme und bleiben stumm
 - **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei,
   Katastrophenschutz, Wasser-, Berg- und Seenotrettung, Ortsverband Rettungsdienst und Hubschrauber. Platzhalter
-  `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}` (Pflicht), `{nr:2}` füllt auf zwei Stellen auf. Gilt nur
-  für neu gekaufte Fahrzeuge
+  `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}`, `{nr:2}` füllt auf zwei Stellen auf. Pflicht ist `{nr}` oder `{ov}`. Mit `{ov}` teilen
+  sich alle Spieler die Namen, wie beim THW: Er steht für die Nummer des Ortsverbands am Ort. Gilt nur für neu gekaufte Fahrzeuge
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter
   „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
 
@@ -476,6 +477,30 @@ ungenutzte unter „Booster eines Spielers“ zurücknehmen.
 
 **Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
 Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
+
+## Lehrgänge
+
+Ein Fahrzeug bringt die Teilnehmer zur Schule, wartet dort im Status 6 und fährt sie heim. Hängt eines fest, holt „Status zurücksetzen“ im Leitstand oder
+beim Spieler es samt seinen Leuten sofort zurück. „Laufende Lehrgänge sofort beenden“ schickt alle auf den Heimweg.
+
+- Unter „Inhalte“, „Lehrgänge“ stehen Dauer (höchstens 720 Minuten), Kosten, Schule und vorher nötige Lehrgänge
+- Unter „Inhalte“, „Gebäude“ hat jede Erweiterung das Feld „Bietet auch Lehrgänge der“. So lehrt die Feuerwehrschule mit „Katastrophenschutz“ auch
+  dessen Lehrgänge
+- Unter „Wirtschaft“, „Ausbildung“ stehen die Freigabe von Lehrsälen für den Verbund und die höchste Gebühr
+
+## Einführung in der Übungsstadt
+
+Neue Spieler wählen, ob sie in der eigenen Stadt oder in einer Übungsstadt in Berlin anfangen. Danach ist dort alles weg, und sie starten mit dem normalen
+Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System“, „Funktionen“. Ohne Schalter beginnen alle in der eigenen Stadt.
+
+## Einzelruf, Funk der Leitstelle und Stimmen
+
+- **Einzelruf:** Fehlen an einem Einsatz Kräfte, ruft selten eine Besatzung an und fragt nach. Mit KI spricht der Spieler frei, ohne KI ordnet das Spiel seine
+  Antwort selbst ein. Häufigkeit (Vorgabe 25 % je eintreffendem Fahrzeug), Mindestabstand (20 Minuten), Zahl der Antworten (4) und Credits für die richtige
+  Auskunft (250) stehen unter „Wirtschaft“, „Einzelruf“
+- **Funk der Leitstelle:** Wer eine Leitstelle hat, hört einen Teil der Lagemeldungen als Gespräch mit ihr. Den Anteil (50 %) stellst du unter „Wirtschaft“,
+  „Leitstellengebäude“ ein
+- **Stimmen:** „Lagemeldungen und Einzelrufe mit Stimme vorlesen“ unter „System“, „Funktionen“. Spieler schalten sie für sich im Funk oder in den Einstellungen ab
 
 ## Leitstelle und Disponenten
 

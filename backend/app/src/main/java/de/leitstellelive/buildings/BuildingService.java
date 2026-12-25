@@ -43,7 +43,9 @@ public class BuildingService {
      * @param allianceId Verbund, dem es gehört, sonst {@code null}
      * @param slots    Stellplätze für Fahrzeuge, Erweiterungen eingerechnet (wie auch beds, cells, departments)
      * @param occupied belegte Betten oder Zellen, bereits angemeldete Transporte eingerechnet
-     * @param courses  laufende Lehrgänge einer Schule
+     * @param courses  laufende und angemeldete Lehrgänge einer Schule
+     * @param sharedRooms so viele Lehrsäle darf der Verbund belegen, nur bei Schulen einzelner Spieler
+     * @param courseFee Gebühr je Teilnehmer aus dem Verbund
      * @param volunteer Freiwillige Feuerwehr oder ehrenamtlicher THW-Ortsverband: kein Gehalt, dafür rücken die Fahrzeuge später aus
      * @param staffingLockedUntil bis dahin bleibt es bei Freiwilliger oder Berufsfeuerwehr, sonst {@code null}
      * @param campaign laufende Personalwerbung, sonst {@code null}
@@ -62,7 +64,7 @@ public class BuildingService {
                            int seats, List<Course> courses, Long allianceId, boolean volunteer,
                            Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster,
                            List<Construction> constructions, Map<String, Integer> bonuses, List<Equipment> equipment,
-                           String specialization, Control control) {
+                           String specialization, Control control, int sharedRooms, long courseFee) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -103,7 +105,8 @@ public class BuildingService {
     public record Construction(long id, Work kind, String key, String vehicle, Instant startedAt, Instant endsAt) {
     }
 
-    public record Course(long id, String training, int participants, Instant endsAt) {
+    public record Course(long id, String training, Long userId, int participants, Instant startsAt, Instant endsAt,
+                         boolean shared, long price) {
     }
 
     /**
@@ -135,7 +138,7 @@ public class BuildingService {
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
                    ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.specialization, b.bonus_slots, b.volunteer,
-                   b.volunteer_changed_at, b.duty_seed, b.muster_json, b.control_kind,
+                   b.volunteer_changed_at, b.shared_rooms, b.course_fee, b.duty_seed, b.muster_json, b.control_kind,
                    (SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'strength', c.strength, 'days', c.days,
                         'reason', c.reason, 'ratedBy', c.rated_by, 'joined', c.joined, 'startedAt', c.started_at,
                         'endsAt', c.ends_at)
@@ -143,7 +146,8 @@ public class BuildingService {
                    (SELECT count(*) FROM mission_persons p WHERE p.building_id = b.id
                     AND p.state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED')) AS occupied,
                    (SELECT count(*) FROM personnel p WHERE p.building_id = b.id) AS personnel,
-                   (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'training', t.key, 'endsAt', c.ends_at,
+                   (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'training', t.key, 'userId', c.user_id,
+                        'startsAt', c.starts_at, 'endsAt', c.ends_at, 'shared', c.shared, 'price', c.cost + c.fee,
                         'participants', (SELECT count(*) FROM personnel p WHERE p.course_id = c.id))
                         ORDER BY c.ends_at, c.id), '[]')
                     FROM courses c JOIN trainings t ON t.id = c.training_id WHERE c.building_id = b.id) AS courses,
@@ -284,7 +288,7 @@ public class BuildingService {
         if (building.campaign() != null) {
             throw ApiException.conflict("Warte mit dem Wechsel, bis die laufende Personalwerbung beendet ist.");
         }
-        if (db.sql("SELECT status FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE").param("id", buildingId)
+        if (db.sql("SELECT CASE WHEN school_trip THEN 0 ELSE status END FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE").param("id", buildingId)
                 .query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6)) {
             throw ApiException.conflict("Dafür müssen alle Fahrzeuge auf der Wache stehen.");
         }
@@ -406,7 +410,7 @@ public class BuildingService {
                 .param("lat", plan.position.lat()).param("lon", plan.position.lon()).param("place", plan.place)
                 .param("id", id).update();
         db.sql("UPDATE vehicles v SET geom = b.geom, version = v.version + 1 FROM buildings b "
-                        + "WHERE b.id = :id AND v.building_id = b.id AND v.status IN (2, 6)").param("id", id).update();
+                        + "WHERE b.id = :id AND v.building_id = b.id AND v.status IN (2, 6) AND NOT v.school_trip").param("id", id).update();
         Building after = find(id).orElseThrow();
         reset(after);
         changed(after);
@@ -427,7 +431,7 @@ public class BuildingService {
 
     /** Sperrt die Fahrzeuge und stellt sicher, dass niemand von dort oder dorthin unterwegs ist. */
     void requireIdle(long id) {
-        boolean busy = db.sql("SELECT status FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE")
+        boolean busy = db.sql("SELECT CASE WHEN school_trip THEN 0 ELSE status END FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE")
                 .param("id", id).query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6);
         if (busy) {
             throw ApiException.conflict("Fahrzeuge dieses Gebäudes sind noch unterwegs. Hole sie zuerst zurück.");
@@ -544,6 +548,14 @@ public class BuildingService {
         return visibleTo(userId).stream().filter(b -> !b.unfinished()).toList();
     }
 
+    /** Laufende und kommende Dienste einer Wache mit Ehrenamtlichen. */
+    public List<DutyPlan.Duty> duties(long userId, long buildingId) {
+        return db.sql("SELECT duty_seed FROM buildings WHERE id = :id AND user_id = :user AND volunteer")
+                .param("id", buildingId).param("user", userId).query(Long.class).optional()
+                .map(seed -> DutyPlan.upcoming(seed, Sql.now()))
+                .orElseThrow(() -> ApiException.notFound("Diese Wache hat keinen Dienstplan."));
+    }
+
     /** Was die anderen Mitglieder eines Verbunds von einem Gebäude sehen. */
     public record MemberBuilding(long id, long userId, long typeId, String name, double lat, double lon) {
         public static MemberBuilding of(Building building) {
@@ -601,7 +613,8 @@ public class BuildingService {
                 constructions, ready == 0 ? Map.of() : bonuses(type, built),
                 json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"),
                 !type.capacity().controlCenter() ? null : new Control(Optional.ofNullable(rs.getString("control_kind")).orElse("ILS"),
-                        json.read(rs.getString("dispatchers"), DISPATCHERS)));
+                        json.read(rs.getString("dispatchers"), DISPATCHERS)),
+                rs.getInt("shared_rooms"), rs.getLong("course_fee"));
     }
 
     private static Map<String, Integer> bonuses(Catalog.BuildingType type, List<Catalog.Extension> built) {

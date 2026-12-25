@@ -19,6 +19,7 @@ import de.leitstellelive.core.GameEvents.ChatMessageChanged;
 import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
+import de.leitstellelive.core.GameEvents.CrewCallChanged;
 import de.leitstellelive.core.GameEvents.DesignChanged;
 import de.leitstellelive.core.GameEvents.EventProgressChanged;
 import de.leitstellelive.core.GameEvents.InboxChanged;
@@ -35,6 +36,7 @@ import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RankReached;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
+import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -44,6 +46,7 @@ import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.MissionService;
+import de.leitstellelive.missions.CrewCalls;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.support.TicketService;
@@ -80,6 +83,7 @@ class LiveUpdates {
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
     private final RadioService radio;
+    private final CrewCalls crewCalls;
     private final UserService users;
     private final AaoService aao;
     private final Memberships memberships;
@@ -93,7 +97,7 @@ class LiveUpdates {
     private final RewardService rewards;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
-                BuildingService buildings, RadioService radio, UserService users, AaoService aao,
+                BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
                 AllianceMap allianceMap, RewardService rewards) {
@@ -102,6 +106,7 @@ class LiveUpdates {
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.radio = radio;
+        this.crewCalls = crewCalls;
         this.users = users;
         this.aao = aao;
         this.memberships = memberships;
@@ -235,6 +240,11 @@ class LiveUpdates {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
+    void on(SchoolsChanged e) {
+        sendAll(memberships.memberIds(e.allianceId()), "alliance.schools", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
     void on(CourseFinished e) {
         send(e.userId(), "course.finished", Map.of("id", e.courseId(), "training", e.training(),
                 "participants", e.participants()));
@@ -258,6 +268,11 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(AaoChanged e) {
         send(e.userId(), "aao.updated", aao.ofUser(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(CrewCallChanged e) {
+        crewCalls.find(e.callId()).ifPresent(c -> send(e.userId(), "crew.call", c));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

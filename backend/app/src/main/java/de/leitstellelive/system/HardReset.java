@@ -154,12 +154,14 @@ public class HardReset implements ApplicationRunner {
         clear("deployments", "radio_messages", "vehicle_queue", "missions", "global_missions_state", "event_progress",
                 "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
                         + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%'");
-        List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard ORDER BY id").query(Long.class).list();
+        List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard OR school_trip ORDER BY id").query(Long.class).list();
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
         db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 AND v.unavailable_until IS NULL "
                 + "OR v.out_of_service OR v.crew = 0 AND NOT b.volunteer THEN 6 ELSE 2 END, current_mission_id = NULL, "
-                + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, doctor_due = NULL, doctor_aboard = false, "
+                + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, doctor_due = NULL, doctor_aboard = false, school_trip = false, course_id = NULL, "
                 + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
+        // Wer im Unterricht sitzt, bleibt bis zum Ende dort und ist danach gleich zurück.
+        db.sql("UPDATE personnel SET trip_vehicle_id = NULL WHERE trip_vehicle_id IS NOT NULL").update();
         db.sql("UPDATE buildings SET muster_json = NULL WHERE muster_json IS NOT NULL").update();
         borrowed.forEach(personnel::refresh);
         personnel.settleVolunteers();
@@ -175,13 +177,14 @@ public class HardReset implements ApplicationRunner {
                     WHERE old.id = u.id AND u.credits < :start RETURNING u.id, :start - old.credits AS amount)
                 INSERT INTO transactions (user_id, amount, balance_after, reason)
                 SELECT id, amount, :start, 'Neuanfang' FROM poor""").param("start", startCredits).update();
-        db.sql("UPDATE users SET settings_json = coalesce(settings_json, '{}') || '{\"tutorial\": true, \"learning\": true, \"lessons\": []}'").update();
+        db.sql("UPDATE users SET practice_json = NULL, settings_json = coalesce(settings_json, '{}') || '{\"tutorial\": true, \"learning\": true, \"lessons\": []}'").update();
     }
 
     private void credits(long startCredits) {
         clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims");
         db.sql("UPDATE alliances SET treasury = 0").update();
-        db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0").param("start", startCredits).update();
+        db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0, practice_json = CASE WHEN practice_json IS NULL THEN NULL ELSE "
+                + "jsonb_build_object('credits', :start, 'rankPoints', 0, 'rankRewarded', 0, 'transaction', 0) END").param("start", startCredits).update();
         db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason) "
                 + "SELECT id, credits, credits, 'Startkapital' FROM users").update();
     }

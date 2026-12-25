@@ -1,4 +1,6 @@
 import type {
+  Duty,
+  School,
   AdOffer,
   AaoPreset,
   Alliance,
@@ -6,7 +8,7 @@ import type {
   Article,
   Building,
   CareCourse,
-  CallQuestion,
+  CallQuestion, CrewCall,
   Designs,
   GalleryEntry,
   GraphicsOverview,
@@ -143,6 +145,8 @@ export const api = {
   readInbox: () => request<void>('POST', '/api/v1/inbox/read'),
   deleteInbox: (id: number) => request<void>('DELETE', `/api/v1/inbox/${id}`),
   setSpeed: (speed: number) => request<Profile>('PUT', '/api/v1/me/speed', { speed }),
+  beginPractice: () => request<Profile>('POST', '/api/v1/me/practice'),
+  endPractice: () => request<Profile>('DELETE', '/api/v1/me/practice'),
   setTempo: (tempo: Tempo & { speed: number }) => request<Profile>('PUT', '/api/v1/me/tempo', tempo),
   saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),
   transactions: (before?: number) =>
@@ -199,8 +203,14 @@ export const api = {
   personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
-  startCourse: (schoolId: number, training: string, ids: number[]) =>
-    request<Building>('POST', `/api/v1/buildings/${schoolId}/courses`, { training, ids }),
+  /** Ohne Antwort, wenn die Schule einem anderen Mitglied gehört. */
+  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean }) =>
+    request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),
+  joinCourse: (id: number, ids: number[], vehicleIds: number[]) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds }),
+  leaveCourse: (id: number) => request<Building | undefined>('DELETE', `/api/v1/courses/${id}`),
+  shareSchool: (id: number, rooms: number, fee: number) => request<Building>('PUT', `/api/v1/buildings/${id}/sharing`, { rooms, fee }),
+  allianceSchools: () => request<School[]>('GET', '/api/v1/alliance/schools'),
+  duties: (buildingId: number) => request<Duty[]>('GET', `/api/v1/buildings/${buildingId}/duties`),
   setCrew: (vehicleId: number, ids: number[]) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/crew`, { ids }),
   autoCrew: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/crew/auto`),
   /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */
@@ -282,6 +292,9 @@ export const api = {
     request<void>('PUT', `/api/v1/missions/${missionId}/call/protocol`, { fields }),
   /** Angekündigte Lagemeldung anhören. Sie kommt als Funkmeldung und steht im Einsatzverlauf. */
   answerRadio: (messageId: number) => request<void>('POST', `/api/v1/radio/${messageId}/answer`),
+  answerCrew: (id: number) => request<CrewCall>('POST', `/api/v1/crew-calls/${id}/answer`),
+  tellCrew: (id: number, text: string) => request<CrewCall>('POST', `/api/v1/crew-calls/${id}/say`, { text }),
+  hangUpCrew: (id: number) => request<void>('DELETE', `/api/v1/crew-calls/${id}`),
   askCaller: (missionId: number, question: CallQuestion) =>
     request<void>('POST', `/api/v1/missions/${missionId}/call/questions`, { question }),
   /** Eigene Worte an den Anrufer. */

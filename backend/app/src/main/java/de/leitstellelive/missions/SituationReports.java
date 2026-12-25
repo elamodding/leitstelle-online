@@ -55,11 +55,12 @@ public class SituationReports {
     private final UserService users;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
+    private final ControlTalks control;
 
     SituationReports(MissionService service, MissionRepository missions, PersonRepository persons,
                      VehicleRepository vehicles, ReportTexts texts, Catalog catalog,
                      GameSettings settings, RadioService radio, UserService users, JobService jobs,
-                     ApplicationEventPublisher events) {
+                     ApplicationEventPublisher events, ControlTalks control) {
         this.service = service;
         this.missions = missions;
         this.persons = persons;
@@ -71,12 +72,13 @@ public class SituationReports {
         this.users = users;
         this.jobs = jobs;
         this.events = events;
+        this.control = control;
     }
 
     /** Läuft in der Transaktion der Ankunft. */
     @EventListener
     void arrived(VehicleArrived event) {
-        if (users.wantsSituationReports(event.userId())) {
+        if (users.wantsSituationReports(event.userId()) || control.staffed(event.userId())) {
             // Ein Rest aus dem vorigen Einsatz des Fahrzeugs soll die neue Meldung nicht aufhalten.
             jobs.cancelUnique(JOB, event.vehicleId());
             jobs.scheduleUnique(JOB, event.vehicleId(), Instant.now().plusSeconds(
@@ -88,8 +90,11 @@ public class SituationReports {
     @Transactional
     public Instant announce(long vehicleId) {
         Vehicle vehicle = vehicles.find(vehicleId).orElse(null);
-        if (vehicle == null || vehicle.status() != 4 || vehicle.missionId() == null
-                || !users.wantsSituationReports(vehicle.userId())) {
+        if (vehicle == null || vehicle.status() != 4 || vehicle.missionId() == null) {
+            return null;
+        }
+        boolean wanted = users.wantsSituationReports(vehicle.userId());
+        if (!wanted && !control.staffed(vehicle.userId())) {
             return null;
         }
         Mission mission = missions.lock(vehicle.missionId()).orElse(null);
@@ -98,9 +103,13 @@ public class SituationReports {
         }
         Instant now = Sql.now();
         List<RadioMessage> earlier = radio.requests(vehicle.userId(), mission.id());
+        int talks = control.count(vehicle.userId(), mission.id());
+        if (earlier.size() + talks >= MAX_REPORTS || control.running(mission.id())) {
+            return null;
+        }
         if (!earlier.isEmpty()) {
             RadioMessage last = earlier.get(0);
-            if (earlier.size() >= MAX_REPORTS || !last.handled()
+            if (!last.handled()
                     || last.createdAt().isAfter(now.minusSeconds(PAUSE_SECONDS))) {
                 return null;
             }
@@ -109,7 +118,14 @@ public class SituationReports {
         if (speaker == null) {
             return null;
         }
-        boolean first = earlier.isEmpty();
+        boolean first = earlier.isEmpty() && talks == 0;
+        if (control.takes(vehicle.userId())) {
+            control.begin(vehicle.userId(), speaker.id(), mission.id(), describe(mission, !first, false));
+            return first ? next(mission, now) : null;
+        }
+        if (!wanted) {
+            return null;
+        }
         radio.announce(vehicle.userId(), speaker.id(), mission.id(), radio.line("texts.radio.request"),
                 first ? Request.SITUATION : Request.PROGRESS);
         return first ? next(mission, now) : null;
@@ -123,7 +139,7 @@ public class SituationReports {
     }
 
     /** Wer führt, funkt: ein Führungsfahrzeug, sonst das Fahrzeug mit der größten Besatzung. */
-    private Optional<Vehicle> speaker(long userId, long missionId) {
+    Optional<Vehicle> speaker(long userId, long missionId) {
         return vehicles.ofMission(missionId).stream().filter(v -> v.userId() == userId && v.status() == 4)
                 .max(Comparator.<Vehicle>comparingInt(v -> "command".equals(type(v).icon()) ? 1 : 0)
                         .thenComparingInt(Vehicle::crew).thenComparing(Vehicle::id, Comparator.reverseOrder()));
@@ -145,20 +161,21 @@ public class SituationReports {
         if (mission == null || mission.state() != State.OPEN) {
             return;
         }
-        String text = describe(mission, request);
+        String text = describe(mission, request.request() == Request.PROGRESS, true);
         radio.send(userId, request.vehicleId(), mission.id(), 4, text);
         missions.addReport(mission.id(), null, request.callsign() + ": " + text, Sql.now());
         missions.touch(mission.id());
         events.publishEvent(new MissionUpdated(mission.userId(), mission.id()));
     }
 
-    private String describe(Mission mission, RadioMessage request) {
+    /** @param opening mit Anrede und Ort, im Gespräch mit dem Leitstellengebäude steht beides schon davor */
+    private String describe(Mission mission, boolean progress, boolean opening) {
         // Derselbe Stand wie im Einsatzfenster, mit dem Bedarf der Personen und den abgerückten Transporten.
         List<String> missing = service.fullView(mission.id()).orElseThrow().requirements().stream()
                 .filter(s -> s.missing() > 0).map(s -> s.missing() + " " + s.label()).toList();
         long waiting = persons.atScene(mission.id()).size();
         return texts.compose(mission.org(), mission.keyword(), mission.address(),
-                request.request() == Request.PROGRESS, waiting, missing);
+                progress, waiting, missing, opening);
     }
 
     @Component

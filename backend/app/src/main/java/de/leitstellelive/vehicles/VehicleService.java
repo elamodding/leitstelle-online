@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Kauf, Umbenennen und Rückfahrt von Fahrzeugen. */
 @Service
-public class VehicleService implements JobHandler {
+public class VehicleService implements JobHandler, ApplicationRunner {
 
     /** Berechnet die Rückfahrt eines freigegebenen Fahrzeugs. */
     public static final String RETURN_JOB = "vehicle.return";
@@ -214,6 +216,32 @@ public class VehicleService implements JobHandler {
         }
     }
 
+    /**
+     * Bis 0.33 hatte jeder THW-Ortsverband eigene Nummern. Von selbst vergebene Funkrufnamen aus dieser Zeit werden einmal
+     * umgestellt, erkennbar an der fehlenden Nummer des Ortsverbands. Vom Spieler geänderte bleiben.
+     */
+    @Override
+    public void run(ApplicationArguments args) {
+        db.sql("SELECT b.id FROM buildings b WHERE b.radio_number IS NULL AND EXISTS (SELECT 1 FROM vehicles v JOIN vehicle_types t "
+                        + "ON t.id = v.type_id WHERE v.building_id = b.id AND t.org = 'thw') ORDER BY b.id").query(Long.class).list()
+                .forEach(id -> tx.executeWithoutResult(status -> renameThw(id)));
+    }
+
+    private void renameThw(long buildingId) {
+        Building building = buildings.lock(buildingId).orElse(null);
+        if (building == null) {
+            return;
+        }
+        for (Vehicle v : vehicles.ofBuilding(buildingId)) {
+            VehicleType type = catalog.vehicleType(v.typeId());
+            if (type.callsignGroup().equals("thw") && v.callsign().matches("Heros .+ \\d+/\\d+-\\d+")) {
+                db.sql("UPDATE vehicles SET callsign = :name, version = version + 1 WHERE id = :id")
+                        .param("name", suggestCallsign(v.userId(), building, type)).param("id", v.id()).update();
+            }
+        }
+        db.sql("UPDATE buildings SET radio_number = 1 WHERE id = :id AND radio_number IS NULL").param("id", buildingId).update();
+    }
+
     /** Nach dem Schema des Bundeslands oder dem, das der Spieler gewählt hat. */
     private String suggestCallsign(long userId, Building building, VehicleType type) {
         long stationNumber = db.sql("SELECT count(*) FROM buildings WHERE user_id = :user AND id <= :id")
@@ -224,7 +252,7 @@ public class VehicleService implements JobHandler {
                 .param("id", building.id()).param("org", type.org()).param("code", type.radioCode())
                 .query(Long.class).single();
         String place = building.place().isEmpty() ? building.name() : building.place();
-        return callsigns.suggest(userId, building.position(), type, place, stationNumber, sameCode + 1);
+        return callsigns.suggest(userId, building.id(), building.position(), type, place, stationNumber, sameCode + 1);
     }
 
     public record MissionEntry(long missionId, String keyword, String address, Instant alarmedAt, String state) {
@@ -320,6 +348,16 @@ public class VehicleService implements JobHandler {
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
     }
 
+    /** Der Lehrgang ist vorbei oder abgesagt. Das Fahrzeug bleibt im Status 6, bis alle wieder auf der Wache sind. */
+    @Transactional
+    public void leaveSchool(long vehicleId, Instant now) {
+        Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+        vehicles.update(vehicle, 6, null, vehicle.positionAt(now), null, null, null);
+        vehicles.setSchoolTrip(vehicleId, true, null);
+        jobs.schedule(RETURN_JOB, vehicleId, now);
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+    }
+
     @Override
     public String type() {
         return RETURN_JOB;
@@ -328,7 +366,8 @@ public class VehicleService implements JobHandler {
     @Override
     public Instant run(long vehicleId) {
         Vehicle vehicle = vehicles.find(vehicleId).orElse(null);
-        if (vehicle == null || vehicle.status() != 1 || vehicle.missionId() != null || vehicle.arriveAt() != null) {
+        boolean fromSchool = vehicle != null && vehicle.schoolTrip() && vehicle.courseId() == null;
+        if (vehicle == null || vehicle.status() != 1 && !fromSchool || vehicle.missionId() != null || vehicle.arriveAt() != null) {
             return null;
         }
         LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
@@ -338,12 +377,16 @@ public class VehicleService implements JobHandler {
         tx.executeWithoutResult(status -> {
             if (route.isEmpty()) {
                 log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es auf die Wache", vehicleId);
+                if (fromSchool) {
+                    personnel.backFromSchool(vehicleId);
+                    return;
+                }
                 vehicles.update(vehicle, 2, null, home, null, null, null);
                 personnel.refresh(vehicleId);
             } else {
                 Instant depart = Sql.now();
                 Instant arrive = depart.plusMillis(route.get().timeMs());
-                vehicles.update(vehicle, 1, null, new LatLon(vehicle.lat(), vehicle.lon()), route.get(),
+                vehicles.update(vehicle, vehicle.status(), null, new LatLon(vehicle.lat(), vehicle.lon()), route.get(),
                         depart, arrive);
                 jobs.schedule(ARRIVE_JOB, vehicleId, arrive);
             }

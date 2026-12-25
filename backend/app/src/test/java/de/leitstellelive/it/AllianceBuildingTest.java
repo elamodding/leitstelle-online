@@ -146,6 +146,7 @@ class AllianceBuildingTest extends AllianceFixtures {
 
         eventually().until(() -> value("SELECT count(*) FROM courses WHERE user_id = :id", member.id,
                 Long.class) == 0);
+        awaitBack(member);
         assertThat(crew(vehicle)).isEqualTo(9);
         assertThat(trained(vehicle, "gefahrgut")).isEqualTo(4);
     }

@@ -85,6 +85,7 @@ abstract class IntegrationTest {
         settings.set("night.from", 0);
         settings.set("night.to", 0);
         settings.set("calls.share", 0);
+        settings.set("crewCalls.share", 0);
         settings.set("construction.timeFactor", 0);
         // Sonst begänne mitten in einem Test eine globale Großschadenslage.
         settings.set("global.auto", false);

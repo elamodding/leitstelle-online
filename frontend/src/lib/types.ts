@@ -14,6 +14,15 @@ export interface Profile {
   gameSpeed: number
   tempo: Tempo
   settings: PlayerSettings
+  /** Übt in der Übungsstadt. Danach verschwindet alles, und es geht mit dem Guthaben von vorher los. */
+  practice: boolean
+}
+
+/** Vorgegebener Bauplatz der Übungsstadt. */
+export interface PracticeSite {
+  name: string
+  lat: number
+  lon: number
 }
 
 export interface Tempo {
@@ -171,6 +180,8 @@ export interface BuildingExtension {
   specialization?: string
   /** So viele Personen fangen an, sobald die Erweiterung fertig ist. */
   staff: number
+  /** Eine Schule bietet damit auch die Lehrgänge dieses Gebäudetyps an. */
+  teaches?: string
 }
 
 export interface Bay {
@@ -235,6 +246,8 @@ export interface Training {
   cost: number
   school: string
   description: string
+  /** Ausbildungen, die man vorher haben muss. */
+  requires: string[]
   active: boolean
 }
 
@@ -287,6 +300,10 @@ export interface Building {
   /** Höchstzahl der Teilnehmer je Lehrgang. */
   seats: number
   courses: Course[]
+  /** So viele Lehrsäle dieser Schule darf der Verbund belegen. */
+  sharedRooms: number
+  /** Gebühr je Teilnehmer aus dem Verbund. */
+  courseFee: number
   /** Freiwillige Feuerwehr oder ehrenamtliches THW: kein Gehalt, dafür fahren die Leute erst zur Wache. */
   volunteer: boolean
   /** Bis dahin ist kein Wechsel der Besetzung möglich. */
@@ -386,8 +403,27 @@ export interface CampaignOutcome {
 export interface Course {
   id: number
   training: string
+  /** Wer den Lehrgang angemeldet hat. */
+  userId?: number
   participants: number
+  /** Bis dahin können Teilnehmer dazukommen oder wieder absagen. */
+  startsAt: string
   endsAt: string
+  /** Offen für den ganzen Verbund. */
+  shared: boolean
+  /** Preis je Teilnehmer aus dem Verbund, die Gebühr der Schule eingerechnet. */
+  price: number
+}
+
+/** Schule eines anderen Mitglieds im Verbund, mit freigegebenen Lehrsälen oder offenen Lehrgängen. */
+export interface School extends Pick<Building, 'id' | 'userId' | 'typeId' | 'name' | 'place' | 'classrooms' | 'seats' | 'sharedRooms' | 'courseFee' | 'courses' | 'extensions'> {
+  owner: string
+}
+
+/** Dienst einer Wache mit Ehrenamtlichen. */
+export interface Duty {
+  from: string
+  to: string
 }
 
 /** Person einer Wache. Während eines Lehrgangs sind `course` und `courseEndsAt` gesetzt. */
@@ -399,6 +435,8 @@ export interface Member {
   trainings: string[]
   course?: string
   courseEndsAt?: string
+  /** Fahrzeug, das die Person zur Schule bringt und wieder heim. */
+  tripVehicleId?: number
 }
 
 /** `role`: beliebiges Fahrzeug mit dieser Funktion, `type`: genau dieser Fahrzeugtyp. */
@@ -486,6 +524,10 @@ export interface Vehicle {
   doctorAboard: boolean
   /** Presslufthorn statt E-Horn, beim THW wählbar. */
   airHorn?: boolean
+  /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
+  schoolTrip?: boolean
+  /** Dieser Lehrgang, fehlt auf dem Heimweg. */
+  courseId?: number
   lat: number
   lon: number
   version: number
@@ -690,6 +732,26 @@ export interface RadioMessage {
   callsign: string
   /** Hinter dem Sprechwunsch steckt eine Lagemeldung, kein Transport. */
   request?: 'SITUATION' | 'PROGRESS'
+  /** Hier spricht das eigene Leitstellengebäude mit dem Fahrzeug. */
+  control: boolean
+}
+
+/** Einzelruf einer Besatzung, die auf Verstärkung wartet. */
+export interface CrewCall {
+  id: number
+  missionId: number
+  vehicleId: number
+  callsign: string
+  keyword: string
+  state: 'RINGING' | 'ACTIVE' | 'DONE' | 'MISSED'
+  /** Leer, solange es klingelt. */
+  opening: string
+  talk: { said: string; reply: string }[]
+  /** Vorschläge, nicht jeder stimmt. */
+  options: string[]
+  rating?: 'RIGHT' | 'VAGUE' | 'WRONG'
+  bonus: number
+  createdAt: string
 }
 
 export type Rank = 'LEADER' | 'CO_LEADER' | 'TRAINING' | 'FINANCE' | 'MODERATION' | 'MEMBER'
@@ -825,6 +887,7 @@ export interface Snapshot {
   chat: ChatMessage[]
   /** Ungelesene Nachrichten im Postfach. */
   inboxUnread: number
+  crewCall?: CrewCall
 }
 
 export interface InboxMessage {
@@ -963,6 +1026,9 @@ export interface Limits {
   /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */
   turnoutMin: number
   turnoutMax: number
+  /** Dasselbe, während die Leute im Dienst schon auf der Wache sind. */
+  dutyMin: number
+  dutyMax: number
   /** Dasselbe für hauptamtliche Kräfte. `other` gilt für alle übrigen Organisationen. */
   fireTurnoutMin: number
   fireTurnoutMax: number
@@ -995,6 +1061,9 @@ export interface Limits {
   /** Danach kostet er diesen Anteil des Baupreises je Ausbau. */
   demolitionPercent: number
   courseFactor: number
+  /** 0 = Lehrsäle eigener Schulen lassen sich nicht für den Verbund freigeben. */
+  courseSharing: number
+  courseMaxFee: number
   foundingCost: number
   maxMembers: number
   /** So viele Mitglieder braucht ein Verbund für eine Großlage. */
@@ -1030,7 +1099,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING'
 
@@ -1193,6 +1262,7 @@ export interface World {
   /** Leer, wenn Teamränge nicht gezeigt werden sollen. */
   staffRanks: StaffRank[]
   rewards: Rewards
+  practiceSites: PracticeSite[]
 }
 
 export interface Article {
@@ -1268,6 +1338,7 @@ export type LiveEvent =
   | { type: 'alliance.updated'; at: string; data: Alliance }
   | { type: 'alliance.treasury'; at: string; data: { version: number; treasury: number } }
   | { type: 'alliance.membership'; at: string; data: Record<string, never> }
+  | { type: 'alliance.schools'; at: string; data: Record<string, never> }
   | { type: 'alliance.requests'; at: string; data: OwnRequest[] }
   | { type: 'alliance.vehicle'; at: string; data: Vehicle }
   | { type: 'alliance.building'; at: string; data: MemberBuilding }
@@ -1277,6 +1348,7 @@ export type LiveEvent =
   | { type: 'vehicle.status' | 'vehicle.route'; at: string; data: Vehicle }
   | { type: 'building.updated'; at: string; data: Building }
   | { type: 'radio.message'; at: string; data: RadioMessage }
+  | { type: 'crew.call'; at: string; data: CrewCall }
   | { type: 'credits.changed'; at: string; data: { transactionId: number; credits: number; rankPoints: number; amount: number; reason: string } }
   | { type: 'rank.reached'; at: string; data: { rankId: number; reward: number } }
   | { type: 'course.finished'; at: string; data: { id: number; training: string; participants: number } }

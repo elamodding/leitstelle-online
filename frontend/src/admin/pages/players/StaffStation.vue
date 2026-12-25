@@ -48,7 +48,7 @@ async function hire() {
             <td>{{ names(member) || '–' }}</td>
             <td>
               <template v-if="member.course">{{ trainingName(member.course, admin.choices?.trainings ?? []) }}<template v-if="member.courseEndsAt"> bis {{ formatStamp(member.courseEndsAt) }}</template></template>
-              <template v-else>–</template>
+              <template v-else>{{ member.tripVehicleId ? 'auf dem Heimweg' : '–' }}</template>
             </td>
           </tr>
         </tbody>

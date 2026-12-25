@@ -25,7 +25,7 @@ const roles = computed(() => (admin.choices?.roles ?? []).map((r) => ({ value: r
     <label class="field">Name <input v-model="data.name" class="input" /></label>
     <label class="field">Kurzname <input v-model="data.shortName" class="input" /></label>
     <OrgSelect v-model="data.org" :locked="locked" />
-    <label class="field">Funkkennung <input v-model="data.radioCode" class="input" /></label>
+    <label class="field">Funkkennung <input v-model="data.radioCode" class="input" /><small>Mehrere mit Komma trennen, sie werden der Reihe nach vergeben.</small></label>
     <NumberField v-model="data.minCrew" label="Besatzung mindestens" :min="1" />
     <NumberField v-model="data.maxCrew" label="Besatzung höchstens" :min="1" />
     <NumberField v-model="data.speedFactor" label="Geschwindigkeitsfaktor" :min="0" step="any" />

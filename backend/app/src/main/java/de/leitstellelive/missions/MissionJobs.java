@@ -5,6 +5,7 @@ import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.rewards.BoosterService;
+import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -21,7 +22,7 @@ final class MissionJobs {
     private MissionJobs() {
     }
 
-    /** Ankunft: am Einsatzort (Status 3 → 4), am Transportziel (7 → 8) oder auf der Wache (1 → 2). */
+    /** Ankunft: am Einsatzort (Status 3 → 4), am Transportziel (7 → 8) auf der Wache (1 → 2) oder an der Schule (bleibt 6). */
     @Component
     static class VehicleArrivalHandler implements JobHandler {
 
@@ -30,17 +31,19 @@ final class MissionJobs {
         private final MissionService missions;
         private final TransportService transports;
         private final PersonnelService personnel;
+        private final CourseService courses;
         private final ApplicationEventPublisher events;
         private final TransactionTemplate tx;
 
         VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, MissionService missions,
-                              TransportService transports, PersonnelService personnel,
+                              TransportService transports, PersonnelService personnel, CourseService courses,
                               ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.buildings = buildings;
             this.missions = missions;
             this.transports = transports;
             this.personnel = personnel;
+            this.courses = courses;
             this.events = events;
             this.tx = tx;
         }
@@ -57,7 +60,9 @@ final class MissionJobs {
             if (vehicle == null || vehicle.arriveAt() == null || vehicle.arriveAt().isAfter(Sql.now())) {
                 return null;
             }
-            if (vehicle.status() == 3) {
+            if (vehicle.schoolTrip()) {
+                courses.arrive(vehicle);
+            } else if (vehicle.status() == 3) {
                 missions.arrive(vehicle.missionId(), vehicleId);
             } else if (vehicle.status() == 7) {
                 transports.arrive(vehicle);

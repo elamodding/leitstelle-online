@@ -156,7 +156,7 @@ const arrow = computed(() => {
         </div>
         <footer v-if="hint.info || hidden || guide.lesson">
           <span v-if="guide.lesson" class="count">Schritt {{ guide.index + 1 }} von {{ guide.lesson.steps.length }}</span>
-          <button v-if="hidden && element" class="btn btn-small" @click="reveal(element)">Zeigen</button>
+          <button v-if="hidden && element" class="btn btn-small go" @click="reveal(element)">Zeigen</button>
           <button v-if="hint.info" class="btn btn-small go" @click="guide.advance(hint)">{{ button }}</button>
         </footer>
       </aside>

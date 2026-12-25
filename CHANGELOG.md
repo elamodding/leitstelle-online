@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.34.0
+
+Lehrgänge mit Anfahrt zur Schule, Anrufe von der Einsatzstelle und Stimmen im Funk.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Lehrgänge laufen neu ab: Du wählst ein Fahrzeug, das die Teilnehmer zur Schule bringt, egal wie weit sie weg ist. Es wartet dort im Status 6 und fährt sie
+  danach heim. Bis dahin sind Fahrzeug und Leute für Einsätze gesperrt. Der Unterricht beginnt, sobald alle da sind, und dauert höchstens 4 Stunden
+- Manche Lehrgänge bauen aufeinander auf: erst Notfallsanitäter, dann Notarzt, dann Leitender Notarzt
+- Lehrgänge lassen sich im Voraus anmelden und für den Verbund öffnen. Auch Lehrsäle deiner eigenen Schule kannst du freigeben, auf Wunsch gegen Gebühr
+- Die Feuerwehrschule lässt sich um den Katastrophenschutz erweitern und bildet dann beides aus. Ein zweites Gebäude brauchst du dafür nicht mehr
+- Einzelruf: Lassen Kräfte bei schwierigen Lagen auf sich warten, ruft manchmal eine Besatzung an. Antworte mit eigenen Worten, für die
+  richtige Auskunft gibt es Credits
+- Hast du eine Leitstelle, melden sich Fahrzeuge auch bei ihr, und du hörst das ganze Funkgespräch mit
+- Lagemeldungen und die Leitstelle haben jetzt Stimmen. Ausschalten kannst du sie im Funk oder in den Einstellungen
+- Im Einsatzfenster zeigt jedes Fahrzeug sein Bild, auch aus deinem Grafikpack. Die Lehrgänge stehen nicht mehr unter dem Namen
+- Das THW hat Funkrufnamen nach seiner echten Regelung, jeder ist im ganzen Spiel einmalig. Alarmieren kannst du es jetzt über jede Entfernung
+- Freiwillige Feuerwehren zeigen auf ihrer Wache, wann sie Dienst haben. Dann rücken sie am schnellsten aus
+- Höhenrettung: eine eigene Gruppe als Erweiterung der Feuerwache mit zwei Stellplätzen und acht neue Einsätze
+- Neue Spieler können zuerst in einer Übungsstadt in Berlin üben. Danach verschwindet dort alles, und du startest mit dem vollen Startgeld in deiner Stadt
+
 ## 0.33.0
 
 Du bestimmst das Einsatztempo genauer, und auf Discord ist richtig was los.

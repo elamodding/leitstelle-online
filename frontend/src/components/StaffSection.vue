@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { isAway, isHome } from '@/lib/courses'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
 import { trainingName } from '@/lib/staff'
@@ -24,7 +25,7 @@ const vehicleOf = (m: Member) => game.vehicles.get(m.vehicleId ?? 0)
 const trainingsOf = (m: Member) => m.trainings.map((t) => trainingName(t, game.trainings)).join(', ')
 const away = (m: Member) => {
   const vehicle = vehicleOf(m)
-  return !!m.course || (!!vehicle && vehicle.status !== 2 && vehicle.status !== 6)
+  return isAway(m) || (!!vehicle && !isHome(vehicle))
 }
 const { sorted, sortBy, ariaSort } = useSorting(
   computed(() => props.members),
@@ -81,6 +82,7 @@ async function dismiss() {
           <small v-if="member.course && member.courseEndsAt" class="course">
             Im Lehrgang {{ trainingName(member.course, game.trainings) }}, noch {{ formatDuration((new Date(member.courseEndsAt).getTime() - game.now) / 1000) }}
           </small>
+          <small v-else-if="member.tripVehicleId" class="course">Auf dem Heimweg vom Lehrgang</small>
         </td>
         <td>{{ vehicleOf(member)?.callsign ?? (building.volunteer ? 'bei Alarm' : 'frei') }}</td>
       </tr>

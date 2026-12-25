@@ -9,6 +9,7 @@ import { connectLive } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
+import { silence, speak } from './speech'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import type {
   AaoPreset,
@@ -16,7 +17,7 @@ import type {
   Building,
   BuildingExtension, BuildingLevels,
   BuildingType,
-  ChatMessage,
+  ChatMessage, CrewCall,
   Designs,
   EquipmentType,
   Feature,
@@ -63,7 +64,9 @@ type Dialog =
   /** Fahrzeugkauf für eine Wache. */
   | { kind: 'shop'; id: number }
   | { kind: 'aao' }
+  | { kind: 'crewCall' }
   | { kind: 'goals' }
+  | { kind: 'practice'; finished?: boolean }
   | { kind: 'account' }
   | { kind: 'inbox' }
   | { kind: 'help'; tab?: HelpTab }
@@ -102,7 +105,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
-  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
   majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, maxWorkSpeed: 2, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
@@ -123,11 +126,13 @@ export const useGame = defineStore('game', () => {
   const equipmentTypes = ref<EquipmentType[]>([])
   const vehicleRoles = ref<VehicleRole[]>([])
   const trainings = ref<Training[]>([])
+  /** Steigt, sobald sich an den Schulen der anderen Mitglieder etwas ändert. */
+  const schoolsVersion = ref(0)
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true },
-    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS,
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true },
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [],
   })
   const limits = computed(() => world.value.limits)
   const has = (feature: Feature) => world.value.features[feature]
@@ -171,6 +176,8 @@ export const useGame = defineStore('game', () => {
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
   const radio = ref<RadioMessage[]>([])
+  /** Einzelruf einer Besatzung. Er bleibt nach dem Ende stehen, bis das Fenster zugeht. */
+  const crewCall = ref<CrewCall>()
   const toasts = ref<Toast[]>([])
   const dialog = ref<Dialog>(null)
   const placing = ref<Placing | null>(null)
@@ -182,6 +189,8 @@ export const useGame = defineStore('game', () => {
   const selectedVehicleId = ref<number>()
   const sound = ref(localStorage.getItem('sound') !== 'off')
   const chatSound = ref(localStorage.getItem('chatSound') === 'on')
+  /** Funksprüche vorlesen. Wer den Ton ausgeschaltet hat, bekommt auch keine Stimmen. */
+  const voice = ref((localStorage.getItem('voice') ?? localStorage.getItem('sound')) !== 'off')
   /** Serverzeit minus lokale Zeit. */
   const clockOffset = ref(0)
   const now = ref(Date.now())
@@ -412,6 +421,8 @@ export const useGame = defineStore('game', () => {
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
+    // Ein gerade beendetes Gespräch bleibt im offenen Fenster lesbar.
+    if (s.crewCall || dialog.value?.kind !== 'crewCall') crewCall.value = s.crewCall
     radio.value = [...s.radio, ...s.allianceRadio].sort((a, b) => b.id - a.id)
     withdrawn.clear()
     alliance.value = s.alliance
@@ -606,7 +617,8 @@ export const useGame = defineStore('game', () => {
           }
           if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
             void setTutorial(false)
-            if (me.value.settings.simple) cheer.value = { title: 'Dein erster Einsatz ist geschafft!', text: 'So läuft jeder Einsatz: alarmieren, abarbeiten, Credits bekommen. Oben steht jetzt immer dein nächstes Ziel.', credits }
+            if (me.value.practice) dialog.value = { kind: 'practice', finished: true }
+            else if (me.value.settings.simple) cheer.value = { title: 'Dein erster Einsatz ist geschafft!', text: 'So läuft jeder Einsatz: alarmieren, abarbeiten, Credits bekommen. Oben steht jetzt immer dein nächstes Ziel.', credits }
             // Wer gerade etwas anderes offen hat, wird nicht unterbrochen.
             else if (!dialog.value || (dialog.value.kind === 'mission' && dialog.value.id === id)) dialog.value = { kind: 'tour', finished: true }
             else notice.value = 'Glückwunsch, dein erster Einsatz ist geschafft! Was noch alles geht, zeigen dir die Lektionen unter „Hilfe“, „Anleitung“.'
@@ -661,6 +673,9 @@ export const useGame = defineStore('game', () => {
         // Mit dem Verbund ändern sich Einsätze, Gebäude, Chat und Funk auf einmal.
         void loadSnapshot()
         break
+      case 'alliance.schools':
+        schoolsVersion.value++
+        break
       case 'alliance.requests': {
         const known = new Set(allianceRequests.value.map((r) => r.allianceId))
         const invitation = event.data.find((r) => r.kind === 'INVITATION' && !known.has(r.allianceId))
@@ -683,7 +698,11 @@ export const useGame = defineStore('game', () => {
           const list = [event.data, ...radio.value].sort((a, b) => b.id - a.id)
           // Offene Sprechwünsche bleiben stehen, auch wenn viele neue Meldungen kommen.
           radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && isMine(r)))
+          if (isMine(event.data)) say(event.data.text, event.data.missionId, event.data.control)
         }
+        break
+      case 'crew.call':
+        adoptCrewCall(event.data)
         break
       case 'credits.changed':
         // Zwei fast gleichzeitige Buchungen können in falscher Reihenfolge ankommen.
@@ -780,6 +799,17 @@ export const useGame = defineStore('game', () => {
     if (sound.value) playAlert()
   }
 
+  function toggleVoice() {
+    voice.value = !voice.value
+    localStorage.setItem('voice', voice.value ? 'on' : 'off')
+    if (!voice.value) silence()
+  }
+
+  /** Liest einen Funkspruch vor, soweit es dafür Aufnahmen gibt. */
+  function say(text: string, missionId?: number, control = false, urgent = false) {
+    if (voice.value && has('radioVoice') && !viewedPlayer) void speak(text, { control, mission: missionId ? missions.value.get(missionId) : undefined }, urgent)
+  }
+
   function toggleChatSound() {
     chatSound.value = !chatSound.value
     localStorage.setItem('chatSound', chatSound.value ? 'on' : 'off')
@@ -817,6 +847,24 @@ export const useGame = defineStore('game', () => {
   async function setTutorial(running: boolean) {
     if (!me.value || viewedPlayer || me.value.settings.tutorial === running) return
     await changeSettings({ tutorial: running })
+  }
+
+  /** Beginnt in der Übungsstadt. Klappt das nicht, geht es wie sonst in der eigenen Stadt weiter. */
+  async function beginPractice() {
+    const profile = await attempt(() => api.beginPractice())
+    if (profile) me.value = profile
+    return !!profile
+  }
+  /** Beendet die Übung. Der Server löscht alles davon, danach geht es von vorn los. */
+  async function endPractice() {
+    const profile = await attempt(() => api.endPractice())
+    if (!profile) return false
+    me.value = profile
+    placing.value = null
+    selectedVehicleId.value = undefined
+    await loadSnapshot()
+    dialog.value = { kind: 'start' }
+    return true
   }
 
   /** Angekündigte Lagemeldung eines eigenen Fahrzeugs. */
@@ -871,17 +919,30 @@ export const useGame = defineStore('game', () => {
     focusOn(position.lat, position.lon)
   }
 
+  /** Antwort und Live-Meldung können sich überholen, dann gewinnt der weitere Verlauf. */
+  function adoptCrewCall(call: CrewCall) {
+    const ended = (c: CrewCall) => c.state === 'DONE' || c.state === 'MISSED'
+    const before = crewCall.value
+    if (before?.id === call.id && (ended(before) || before.talk.length > call.talk.length
+      || (before.state === 'ACTIVE' && call.state === 'RINGING'))) return
+    if (before?.id === call.id) {
+      const reply = call.talk.length > before.talk.length ? call.talk.at(-1)!.reply : before.opening ? undefined : call.opening
+      if (reply) say(reply, call.missionId, false, true)
+    }
+    crewCall.value = ended(call) && dialog.value?.kind !== 'crewCall' ? undefined : call
+  }
+
   function focusOn(lat: number, lon: number, zoom = 15, pin?: string) {
     focus.value = { lat, lon, zoom, key: Date.now(), pin }
   }
 
   return {
-    phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, toasts, dialog,
-    placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
+    phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
+    beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
-    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, trainings, aao, limits,
+    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
-    outdated, checkVersion, chatSound, toggleChatSound, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
+    outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }
 })

@@ -24,6 +24,7 @@ import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.users.UserService;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
@@ -72,10 +73,11 @@ public class ConstructionService implements JobHandler {
     private final BoosterService boosters;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final UserService users;
 
     ConstructionService(JdbcClient db, BuildingService buildings, Catalog catalog, EconomyService economy,
                         Prices prices, GameSettings settings, JobService jobs, BoosterService boosters, ApplicationEventPublisher events,
-                        TransactionTemplate tx) {
+                        TransactionTemplate tx, UserService users) {
         this.db = db;
         this.buildings = buildings;
         this.catalog = catalog;
@@ -86,6 +88,7 @@ public class ConstructionService implements JobHandler {
         this.boosters = boosters;
         this.events = events;
         this.tx = tx;
+        this.users = users;
     }
 
     /**
@@ -175,8 +178,8 @@ public class ConstructionService implements JobHandler {
     public Building skip(long userId, long buildingId, long constructionId) {
         Building building = own(userId, buildingId);
         buildings.changed(building);
-        // Das allererste Gebäude soll niemanden beim Einstieg aufhalten.
-        boolean free = building.unfinished() && buildings.ofUser(userId).size() == 1;
+        // Das allererste Gebäude soll niemanden beim Einstieg aufhalten, in der Übungsstadt gar keines.
+        boolean free = users.isPracticing(userId) || building.unfinished() && buildings.ofUser(userId).size() == 1;
         skip(building, constructionId, free, account(userId));
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();

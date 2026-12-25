@@ -11,6 +11,7 @@ import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
 import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.support.TicketService;
+import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.vehicles.CallsignService;
 import java.time.Instant;
 import java.util.List;
@@ -37,12 +38,14 @@ public class WorldService {
      * @param ranks         Ränge der Spieler, vom niedrigsten zum höchsten
      * @param staffRanks    Namen der Teamränge, leer, wenn sie niemand sehen soll
      * @param rewards       tägliche und besondere Belohnungen, Booster
+     * @param practiceSites Bauplätze der Übungsstadt
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
                         List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
-                        List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards) {
+                        List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
+                        List<PracticeSites.Site> practiceSites) {
     }
 
     private final GameSettings settings;
@@ -55,10 +58,11 @@ public class WorldService {
     private final AiRater ai;
     private final RankService ranks;
     private final RewardService rewards;
+    private final PracticeSites practice;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards) {
+                 RewardService rewards, PracticeSites practice) {
         this.settings = settings;
         this.prices = prices;
         this.callsigns = callsigns;
@@ -69,6 +73,7 @@ public class WorldService {
         this.ai = ai;
         this.ranks = ranks;
         this.rewards = rewards;
+        this.practice = practice;
     }
 
     public World of(long userId) {
@@ -88,6 +93,10 @@ public class WorldService {
         limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));
         limits.put("turnoutMin", settings.getLong("volunteer.turnoutMinSeconds"));
         limits.put("turnoutMax", settings.getLong("volunteer.turnoutMaxSeconds"));
+        limits.put("dutyMin", settings.getLong("volunteer.dutyMinSeconds"));
+        limits.put("dutyMax", settings.getLong("volunteer.dutyMaxSeconds"));
+        limits.put("courseSharing", settings.getBoolean("trainings.sharing") ? 1 : 0);
+        limits.put("courseMaxFee", settings.getLong("trainings.maxFee"));
         for (String org : List.of("fire", "ems", "police", "other")) {
             limits.put(org + "TurnoutMin", settings.getLong("turnout." + org + "MinSeconds"));
             limits.put(org + "TurnoutMax", settings.getLong("turnout." + org + "MaxSeconds"));
@@ -128,14 +137,15 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());
+        features.put("practice", practice.available());
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
                 settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId),
-                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId));
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all());
     }
 }

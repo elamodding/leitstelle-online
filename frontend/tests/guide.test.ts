@@ -16,7 +16,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 vi.stubGlobal('document', { addEventListener: () => {} })
 
 const STEPS: TutorialStep[] = ['station', 'build', 'vehicle', 'wait', 'alarm', 'work', 'scene', 'transport']
-const basics = STEPS.flatMap((s) => [...basicHints(s, false), ...basicHints(s, true)])
+const basics = STEPS.flatMap((s) => [...basicHints(s, false), ...basicHints(s, true), ...basicHints(s, true, true)])
 const all = [...basics, ...LESSONS.flatMap((l) => l.steps.flat()), CLOSE_HINT]
 
 describe('Hinweise', () => {

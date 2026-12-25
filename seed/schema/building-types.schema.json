@@ -140,6 +140,10 @@
               "type": "integer",
               "minimum": 0
             },
+            "teaches": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
             "countsAs": {
               "type": "string",
               "pattern": "^[a-z0-9-]+$"

@@ -238,6 +238,9 @@ public class MissionService {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES_PER_ALARM + " Fahrzeuge aus.");
         }
         Mission mission = requireOpen(missions.find(missionId), userId);
+        if (mission.global() && users.isPracticing(userId)) {
+            throw ApiException.conflict("Aus der Übungsstadt geht es nicht zu globalen Großschadenslagen. Beende zuerst die Übung.");
+        }
         List<Vehicle> selected = vehicles.findAll(vehicleIds);
         if (selected.size() != vehicleIds.size() || selected.stream().anyMatch(v -> v.userId() != userId)) {
             throw ApiException.notFound("Mindestens ein Fahrzeug wurde nicht gefunden.");
@@ -877,10 +880,10 @@ public class MissionService {
         return result;
     }
 
-    /** Bodenfahrzeuge nur bis zu einer festen Luftlinie, bei globalen Lagen auf Wunsch unbegrenzt. Luftfahrzeuge über die ganze Karte. */
+    /** Bodenfahrzeuge nur bis zu einer festen Luftlinie, bei globalen Lagen auf Wunsch unbegrenzt. Luftfahrzeuge und THW über die ganze Karte. */
     private boolean inReach(Vehicle vehicle, LatLon from, Mission mission) {
         long km = settings.getLong(mission.global() ? "global.maxRoadKm" : "missions.maxRoadKm");
-        return catalog.vehicleType(vehicle.typeId()).isAirborne() || mission.global() && km == 0
+        return catalog.vehicleType(vehicle.typeId()).isNationwide() || mission.global() && km == 0
                 || LocationFinder.distance(from, mission.position()) <= km * 1000;
     }
 

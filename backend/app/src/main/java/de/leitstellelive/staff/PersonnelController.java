@@ -6,6 +6,8 @@ import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.DutyHours;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +15,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,7 +51,25 @@ class PersonnelController {
     record CourseRequest(@NotBlank(message = "Der Lehrgang fehlt.") String training,
                          @NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
                          @Size(max = 200, message = "Das sind zu viele Personen auf einmal.")
-                         Set<@NotNull(message = "Ungültige Person.") Long> ids) {
+                         Set<@NotNull(message = "Ungültige Person.") Long> ids,
+                         @NotEmpty(message = "Bitte wähle ein Fahrzeug aus, das die Teilnehmer zur Schule bringt.")
+                         @Size(max = 20, message = "Das sind zu viele Fahrzeuge auf einmal.")
+                         Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds,
+                         @Min(value = 0, message = "Die Anmeldung kann nicht in der Vergangenheit enden.")
+                         @Max(value = 120, message = "Die Anmeldung bleibt höchstens 2 Stunden offen.") int waitMinutes,
+                         boolean shared) {
+    }
+
+    record JoinRequest(@NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
+                       @Size(max = 200, message = "Das sind zu viele Personen auf einmal.")
+                       Set<@NotNull(message = "Ungültige Person.") Long> ids,
+                       @NotEmpty(message = "Bitte wähle ein Fahrzeug aus, das die Teilnehmer zur Schule bringt.")
+                       @Size(max = 20, message = "Das sind zu viele Fahrzeuge auf einmal.")
+                       Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds) {
+    }
+
+    record SharingRequest(@Min(value = 0, message = "Ungültige Anzahl an Lehrsälen.") int rooms,
+                          @Min(value = 0, message = "Die Gebühr kann nicht negativ sein.") long fee) {
     }
 
     private final PersonnelService personnel;
@@ -72,10 +94,39 @@ class PersonnelController {
         personnel.dismiss(user.id(), id, body.ids);
     }
 
+    /** Antwort: die Schule, bei einer freigegebenen Schule eines anderen Spielers nichts. */
     @PostMapping("/buildings/{id}/courses")
-    Building startCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
-                         @Valid @RequestBody CourseRequest body) {
-        return courses.start(user.id(), id, body.training, body.ids);
+    ResponseEntity<Building> startCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                         @Valid @RequestBody CourseRequest body) {
+        return own(user, courses.start(user.id(), id, body.training, body.ids, body.vehicleIds, body.waitMinutes, body.shared));
+    }
+
+    /** Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen. */
+    @GetMapping("/alliance/schools")
+    List<CourseService.School> schools(@AuthenticationPrincipal SessionUser user) {
+        return courses.sharedWith(user.id());
+    }
+
+    @PostMapping("/courses/{id}/participants")
+    ResponseEntity<Building> joinCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                        @Valid @RequestBody JoinRequest body) {
+        return own(user, courses.join(user.id(), id, body.ids, body.vehicleIds));
+    }
+
+    /** Vor Beginn: Der Veranstalter sagt ab, alle anderen melden nur ihre eigenen Leute ab. */
+    @DeleteMapping("/courses/{id}")
+    ResponseEntity<Building> withdraw(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return own(user, courses.withdraw(user.id(), id));
+    }
+
+    @PutMapping("/buildings/{id}/sharing")
+    Building share(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody SharingRequest body) {
+        return courses.share(user.id(), id, body.rooms, body.fee);
+    }
+
+    private static ResponseEntity<Building> own(SessionUser user, Building school) {
+        return school.allianceId() != null || school.userId() == user.id() ? ResponseEntity.ok(school)
+                : ResponseEntity.noContent().build();
     }
 
     @PutMapping("/vehicles/{id}/crew")

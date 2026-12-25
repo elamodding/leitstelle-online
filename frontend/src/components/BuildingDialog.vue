@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
+import { isHome, schoolTitle } from '@/lib/courses'
 import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { dutyText } from '@/lib/duty'
@@ -16,6 +17,7 @@ import CourseSection from './CourseSection.vue'
 import DemolitionSection from './DemolitionSection.vue'
 import DesignSection from './DesignSection.vue'
 import DispatcherSection from './DispatcherSection.vue'
+import DutyOverview from './DutyOverview.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
@@ -70,7 +72,7 @@ const names = computed(() => staffingNames(type.value?.org))
 /** Wechsel zwischen Ehrenamt und Hauptamt. */
 const type = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
 const locked = computed(() => (new Date(building.value?.staffingLockedUntil ?? 0).getTime() - game.now) / 1000)
-const switchable = computed(() => locked.value <= 0 && !building.value?.campaign && vehicles.value.every((v) => v.status === 2 || v.status === 6))
+const switchable = computed(() => locked.value <= 0 && !building.value?.campaign && vehicles.value.every(isHome))
 const switching = ref(false)
 async function switchStaffing() {
   if (!switching.value) {
@@ -105,7 +107,7 @@ const departments = computed(() => building.value?.departments
   <BaseDialog v-if="building" :title="building.name" wide @close="emit('close')">
     <img v-if="banner" class="banner" :src="imageUrl(banner)" alt="" />
     <dl class="facts-bar">
-      <div><dt>Gebäude</dt><dd>{{ type?.name }}<template v-if="building.control"> ({{ building.control.kind }})</template></dd></div>
+      <div><dt>Gebäude</dt><dd>{{ type && schoolTitle(type, building.extensions, game.buildingTypes) }}<template v-if="building.control"> ({{ building.control.kind }})</template></dd></div>
       <div v-if="building.place"><dt>Ort</dt><dd>{{ building.place }}</dd></div>
       <div v-if="type?.capacity.levels"><dt>Ausbaustufe</dt><dd>{{ building.level }} von {{ type.capacity.levels.max }}</dd></div>
       <div v-if="building.slots"><dt>Einsatzbereit</dt><dd>{{ ready }} von {{ vehicles.length }} Fahrzeugen</dd></div>
@@ -143,6 +145,7 @@ const departments = computed(() => building.value?.departments
           <template v-else>Danach ist {{ game.limits.switchHours }} Stunden kein weiterer Wechsel möglich.</template>
         </small>
         <MusterLine :building="building" />
+        <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
       <DemolitionSection v-if="editable" :building="building" :vehicles="vehicles.length" @demolished="emit('close')" />
     </div>
@@ -159,7 +162,7 @@ const departments = computed(() => building.value?.departments
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
             <td>{{ vehicle.callsign }}<small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
             <td><PackPicture v-if="pictureOf(vehicle)" class="thumb" :picture="pictureOf(vehicle)!" />{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
-            <td class="num" data-label="Besatzung"><template v-if="building.volunteer && (vehicle.status === 2 || vehicle.status === 6)">bis zu </template>{{ crewText(vehicle) }}</td>
+            <td class="num" data-label="Besatzung"><template v-if="building.volunteer && isHome(vehicle)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">
               <button v-if="!building.volunteer && wantsCrew(vehicle, typeOf(vehicle))" class="btn btn-small" :disabled="busy" :aria-label="`${vehicle.callsign} besetzen`" @click="fill(vehicle)">Besetzen</button>
               <button class="btn btn-small" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id, from: id }">Details</button>

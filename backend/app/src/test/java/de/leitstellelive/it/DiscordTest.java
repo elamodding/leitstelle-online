@@ -77,7 +77,8 @@ class DiscordTest extends AdminFixtures {
      * Sie gehört nicht zum gerade laufenden Test.
      */
     static ConditionFactory eventually() {
-        return IntegrationTest.eventually().dontCatchUncaughtExceptions();
+        // Seltener nachsehen, sonst greift die Grenze für Anfragen je Konto.
+        return IntegrationTest.eventually().pollInterval(Duration.ofMillis(200)).dontCatchUncaughtExceptions();
     }
 
     private JsonNode state() {

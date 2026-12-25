@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, triggerRef } from 'vue'
+import { isHome } from '@/lib/courses'
 import { connectLive } from '@/lib/live'
 import { adminApi } from '../api'
 import { useAdmin } from '../store'
@@ -7,7 +8,7 @@ import type { AdminEvent, LiveMission, LiveVehicle, Situation } from '../types'
 const RESYNC_MS = 120_000
 
 /** Diese Fahrzeuge stehen auf der Wache und gehören nicht auf die Karte. */
-const isParked = (vehicle: LiveVehicle) => vehicle.status === 2 || vehicle.status === 6
+const isParked = (vehicle: LiveVehicle) => isHome(vehicle)
 
 export interface SituationState {
   missions: Map<number, LiveMission>

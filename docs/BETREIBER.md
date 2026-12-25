@@ -2,6 +2,21 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.34.0
+
+### Für Betreiber
+
+- **Lehrgänge:** Ein Fahrzeug bringt die Teilnehmer zur Schule und steht so lange im Status 6. Lehrgänge, die beim Update schon laufen, enden wie bisher.
+  Welche Lehrgänge aufeinander aufbauen, wie lange sie dauern und was eine Schule zusätzlich lehrt, änderst du unter „Inhalte“
+- Lehrsäle eigener Schulen lassen sich für den Verbund freigeben. Schalter und Höchstgebühr stehen unter „Wirtschaft“, „Ausbildung“
+- **Einzelruf und Funk der Leitstelle:** Häufigkeit, Abstand und Credits stehen unter „Wirtschaft“, die Schalter unter „System“, „Funktionen“, die Sätze unter
+  „Texte“. Mit KI kostet jeder Einzelruf wenige Anfragen aus ihrem Kontingent, ohne KI geht es auch
+- **Stimmen:** 191 Aufnahmen liegen dem Spiel bei (3,5 MB), erzeugt mit ElevenLabs. Der Server braucht dafür keinen Zugang und ruft nichts ab
+- **THW:** Automatisch vergebene Funkrufnamen werden beim Update einmal auf die neue Regelung umgestellt, selbst vergebene bleiben. Das Muster steht unter
+  „Texte“, „Funkrufnamen“
+- **Übungsstadt:** Neue Spieler dürfen sie wählen. Bauplätze stehen unter „Texte“, der Schalter unter „System“, „Funktionen“
+- Die Datenbankmigrationen V48 bis V54 laufen automatisch
+
 ## 0.33.0
 
 ### Für Betreiber

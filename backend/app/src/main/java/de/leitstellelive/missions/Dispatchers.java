@@ -13,6 +13,7 @@ import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.missions.MissionService.Busy;
 import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.rewards.BoosterService;
+import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.SalaryService;
 import java.time.Duration;
 import java.time.Instant;
@@ -109,8 +110,8 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
             throw ApiException.conflict("Alle Arbeitsplätze in dieser Leitstelle sind besetzt.");
         }
         Instant now = Sql.now();
-        Instant trained = now.plusMillis(Math.max(1000, Math.round(60_000 * settings.getLong("dispatch.trainingMinutes")
-                * settings.getDouble("trainings.durationFactor") / boosters.factor(userId, Kind.TRAINING))));
+        Instant trained = now.plusMillis(CourseService.length(settings.getLong("dispatch.trainingMinutes")
+                * settings.getDouble("trainings.durationFactor") / boosters.factor(userId, Kind.TRAINING)));
         String name = settings.randomName();
         db.sql("INSERT INTO dispatchers (building_id, name, hired_at, trained_at) VALUES (:building, :name, :now, :trained)")
                 .param("building", buildingId).param("name", name).param("now", Sql.ts(now)).param("trained", Sql.ts(trained)).update();
