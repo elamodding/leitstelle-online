@@ -97,7 +97,7 @@ const specialize = (e: BuildingExtension) =>
 
 <style scoped>
 .expansion { display: grid; gap: 12px; }
-.level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+.level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
 h3 { font-size: 15px; }
 h3 .muted { font: 400 13px var(--font-body); }
 .reason { display: block; color: var(--fms-3); }

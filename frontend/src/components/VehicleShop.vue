@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
 import { formatFactor, formatNumber } from '@/lib/format'
+import { isStill } from '@/lib/motion'
 import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { requiredText } from '@/lib/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -96,7 +97,7 @@ async function choose(type: Offer) {
   bought.value = ''
   await nextTick()
   // Am Handy steht das Datenblatt über der Liste.
-  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  if (window.matchMedia('(max-width: 900px)').matches) detail.value?.scrollIntoView({ block: 'start', behavior: isStill() ? 'auto' : 'smooth' })
 }
 
 async function buy(offer: Offer) {
@@ -210,14 +211,14 @@ async function buy(offer: Offer) {
 .summary p { display: grid; }
 .summary span { color: var(--text-muted); font-size: 12px; }
 .summary .slots { display: flex; flex-wrap: wrap; gap: 4px; }
-.slots i { width: 22px; height: 12px; border: 1px solid #6b86a2; border-radius: 2px; }
+.slots i { width: 22px; height: 12px; border: 1px solid var(--text-muted); border-radius: 2px; }
 .slots .used { background: var(--fms-1); border-color: var(--fms-1); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .filters [aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: start; gap: 14px; padding: 0 14px 14px; }
-.detail { grid-column: 2; grid-row: 1; position: sticky; top: 0; display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
-.stage { padding: 14px 18px 6px; border-radius: var(--radius); background: linear-gradient(#26313a 0 72%, var(--track) 72%); }
+.detail { grid-column: 2; grid-row: 1; position: sticky; top: 0; display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.stage { padding: 14px 18px 6px; border-radius: var(--radius); background: linear-gradient(var(--surface-3) 0 72%, var(--track) 72%); }
 .detail h3 { font-size: 20px; }
 .detail h3 .muted { display: block; font: 400 13px var(--font-body); }
 .detail h4 { margin: 4px 0 0; }
@@ -226,7 +227,7 @@ async function buy(offer: Offer) {
 .bars dt { color: var(--text-muted); }
 .bars dd { margin: 0; font-weight: 600; }
 .bars .track { grid-column: 1 / -1; height: 9px; }
-.track { display: block; height: 5px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.track { display: block; height: 5px; border-radius: var(--radius); background: var(--surface-3); overflow: hidden; }
 .track i { display: block; height: 100%; border-radius: inherit; background: #a8a8a8; }
 .water .track i { background: #3b9fe0; }
 .pump .track i { background: #f2c80f; }
@@ -242,8 +243,8 @@ async function buy(offer: Offer) {
 .groups h3 { margin: 0 0 8px; font-size: 17px; }
 .groups small { color: var(--text-muted); font: 400 13px var(--font-body); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.card { display: grid; gap: 8px; width: 100%; height: 100%; padding: 10px 12px; text-align: left; background: var(--surface-2); border: 2px solid var(--line); border-radius: 6px; }
-.card:hover { border-color: #6b86a2; }
+.card { display: grid; gap: 8px; width: 100%; height: 100%; padding: 10px 12px; text-align: left; background: var(--surface-2); border: 2px solid var(--line); border-radius: var(--radius); }
+.card:hover { border-color: var(--text-muted); }
 .card[aria-pressed='true'] { border-color: #fff; }
 .card.expensive .picture { opacity: 0.45; }
 .card.expensive .price { color: var(--text-muted); }

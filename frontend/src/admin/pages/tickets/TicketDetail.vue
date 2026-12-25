@@ -98,6 +98,6 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz' }
 
 <style scoped>
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.staff { border-left: 3px solid #1c7ed6; }
+.staff { border-left: 3px solid var(--text-muted); }
 .note { background: #3d3212; border-left: 3px solid var(--fms-3); }
 </style>

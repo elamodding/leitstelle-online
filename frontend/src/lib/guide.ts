@@ -42,13 +42,11 @@ export const CLOSE_HINT = act('close', 'Schließe dieses Fenster', 'Danach geht 
 
 export const LESSONS: Lesson[] = [
   {
-    key: 'screen', title: 'Dein Bildschirm', summary: 'Karte, Einsätze, Wachen, Funk und Guthaben: Was du wo findest.', picture: 'map',
+    key: 'screen', title: 'Dein Bildschirm', summary: 'Karte, Einsätze, Wachen und Guthaben: Was du wo findest.', picture: 'map',
     steps: [
       [info('map', 'Die Karte', 'Hier siehst du deine Wachen, die Einsätze und alle Fahrzeuge, die unterwegs sind. Sie fahren auf echten Straßen. Mit dem Mausrad oder zwei Fingern zoomst du.', 'map'), panel('map', 'Karte')],
       [info('missions', 'Die Einsatzliste', 'Jeder Einsatz bekommt hier eine Karte. Rot heißt: Es ist noch niemand alarmiert. Gelb heißt: Fahrzeuge sind unterwegs. Grün heißt: Es wird gearbeitet.', 'mission'), panel('missions', 'Einsätze')],
-      [info('speed', 'Das Tempo', 'Hier stellst du ein, wie schnell neue Einsätze kommen. Bei „Pause“ kommt keiner dazu, laufende gehen weiter.'), panel('missions', 'Einsätze')],
       [info('stations', 'Deine Wachen', 'Hier stehen deine Wachen mit ihren Fahrzeugen. Die Zahl vor jedem Fahrzeug ist sein Status, sie sagt dir, was es gerade macht.', 'status'), panel('stations', 'Wachen')],
-      [info('radio', 'Der Funk', 'Deine Fahrzeuge melden hier jeden Schritt. Wird eine Meldung rot, möchte jemand mit dir sprechen. Dann drückst du darauf und antwortest.'), panel('radio', 'Funk')],
       [info('credits', 'Dein Guthaben', 'Credits sind das Geld im Spiel. Du bekommst sie für fertige Einsätze und bezahlst damit Fahrzeuge, Ausbauten und Personal. Ein Druck darauf zeigt dir jede Buchung.', 'credits')],
       [info('help', 'Hilfe findest du immer hier', 'Unter „Hilfe“ stehen Antworten auf häufige Fragen. Alle Lektionen kannst du dort jederzeit wiederholen.'), MENU],
     ],
@@ -120,10 +118,7 @@ export function basicHints(step: TutorialStep, placing: boolean): Hint[] {
   switch (step) {
     case 'station':
       return placing ? [
-        info('build-cost', 'Das bekommst du', 'Hier steht, was deine Wache kostet und was dazugehört. Die ersten Leute sind gleich dabei, ein Stellplatz für ein Fahrzeug auch.', 'station'),
-        info('build-staffing', 'Ehrenamt oder Hauptamt?', 'Ehrenamtliche kosten nichts, fahren nach dem Alarm aber erst zur Wache. Hauptamtliche sind schneller draußen und bekommen Gehalt. Später kannst du wechseln.'),
-        info('build-vehicle', 'Dein erstes Fahrzeug', 'Du kaufst es gleich mit. Der Vorschlag passt gut für den Anfang, du kannst ihn einfach übernehmen.', 'vehicle'),
-        act('build-submit', 'Jetzt bauen', 'Alles gewählt? Dann drücke hier. Das Geld reicht für den Anfang, danach verdienst du mit Einsätzen neues.'),
+        act('build-submit', 'Jetzt bauen', 'Alles ist schon passend ausgewählt: Wache, Leute und das erste Fahrzeug. Du kannst es ändern oder einfach hier drücken.'),
         act('place-here', 'Hier bauen', 'Der Kreis zeigt, wo die meisten Einsätze entstehen. Gefällt dir die Stelle, drücke auf „Hier bauen“.'),
         info('place-search', 'Such deinen Ort', 'Gib hier deinen Wohnort oder eine Adresse ein und wähle einen Vorschlag, dann springt die Karte dorthin. Danach zeigst du auf der Karte die Stelle für deine Wache.', 'station'),
         { ...act('map', 'Tippe auf die Karte', 'Tippe dorthin, wo deine Wache stehen soll.'), ringOnly: true },

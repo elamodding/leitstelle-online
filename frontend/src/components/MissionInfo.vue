@@ -31,8 +31,8 @@ const groups = computed(() => {
 <template>
   <section class="info" :class="`org-${mission.org}`">
     <header>
-      <h3>{{ mission.keyword }}</h3>
-      <div class="tools">
+      <h3>{{ game.simple ? 'Was ist los?' : mission.keyword }}</h3>
+      <div v-if="!game.simple" class="tools">
         <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')"><UiIcon name="share" /></button>
         <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open"><UiIcon :name="open ? 'up' : 'down'" /></button>
         <button class="btn btn-small" aria-label="Fahrzeiten aktualisieren" title="Fahrzeiten aktualisieren" @click="emit('refresh')"><UiIcon name="refresh" /></button>
@@ -70,9 +70,10 @@ const groups = computed(() => {
 </template>
 
 <style scoped>
-.info { margin-top: 12px; padding: 8px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--org) 45%, #000); color: #fff; }
-header { display: flex; align-items: center; gap: 8px; }
-h3 { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.info { overflow: hidden; margin-top: 12px; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); }
+/* Der Kopf trägt die Farbe der Organisation. */
+header { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 6px 12px; background: color-mix(in srgb, var(--org) 70%, #000); color: #fff; }
+h3 { font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
 h4 { margin: 6px 0 0; }
 .tools { display: flex; gap: 4px; margin-left: auto; }
 .groups { display: flex; flex-wrap: wrap; gap: 0 28px; }
@@ -86,5 +87,5 @@ summary { cursor: pointer; }
 .protocol dt { opacity: 0.8; }
 .protocol dd { margin: 0; overflow-wrap: anywhere; }
 details dl { margin-top: 6px; }
-.reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / 40%); font-weight: 600; }
+.reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius); background: rgb(0 0 0 / 40%); color: #8ce99a; font-weight: 600; }
 </style>

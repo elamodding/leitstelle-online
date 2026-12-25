@@ -19,7 +19,7 @@ defineProps<{ status: number }>()
 </template>
 
 <style scoped>
-.fms { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgb(255 255 255 / 25%); color: #fff; font-weight: 600; font-size: 12px; overflow: hidden; transition: background-color var(--calm); }
+.fms { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: var(--radius); border: 1px solid rgb(255 255 255 / 25%); color: #fff; font-weight: 600; font-size: 12px; overflow: hidden; transition: background-color var(--calm); }
 /* Wie an einer Anzeigetafel: Die alte Ziffer geht nach oben, die neue kommt von unten. */
 .turn-enter-active, .turn-leave-active { transition: transform 0.13s ease-in-out, opacity 0.13s; }
 .turn-enter-from { transform: translateY(9px); opacity: 0; }

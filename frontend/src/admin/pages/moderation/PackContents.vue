@@ -19,7 +19,7 @@ const images = computed(() => [...Object.entries(props.content.icons), ...Object
 </template>
 
 <style scoped>
-.contents { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; padding: 10px; background: #26313a; border-radius: var(--radius); }
+.contents { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; padding: 10px; background: var(--surface-3); border-radius: var(--radius); }
 figure { display: grid; gap: 4px; align-content: end; margin: 0; }
 figure > * { justify-self: center; width: 100%; }
 figure > img { width: auto; max-width: 100%; max-height: 110px; }

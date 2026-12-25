@@ -5,13 +5,15 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, wa
 import germanyUrl from '@seed/geo/germany.geojson?url'
 import { isUnfinished } from '@/lib/construction'
 import { useGame } from '@/game'
+import { useGuide } from '@/guide'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
-import { formatDuration, formatKm } from '@/lib/format'
+import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
 import { imageUrl, mirrored, packHitch, packVehicleIcon } from '@/lib/graphics'
 import { buildingIcon, carIcon, containerIcon, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
 import { phaseOf } from '@/lib/mission'
+import { isStill } from '@/lib/motion'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import { hitchOf, pull, trailerOf, trailerTransform, type Tow } from '@/lib/trailer'
@@ -23,6 +25,7 @@ import UiIcon from './UiIcon.vue'
 const emit = defineEmits<{ place: [position: { lat: number; lon: number }] }>()
 
 const game = useGame()
+const guide = useGuide()
 const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
 const layerMenu = ref(false)
@@ -134,6 +137,7 @@ onMounted(async () => {
   syncMemberBuildings()
   syncMissions()
   syncVehicles()
+  noticeArrivals()
   responderLayer.addTo(layers.vehicles)
   syncResponders()
   if (game.buildings.size) {
@@ -194,6 +198,7 @@ function syncBuildings() {
     // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
     const org = type?.org ?? 'fire'
     const layer = type?.capacity.beds ? layers.hospitals : layers.buildings
+    const finished = !!old && !site && !!old.look?.startsWith('true')
     if (old) for (const l of [layers.hospitals, layers.buildings]) l.removeLayer(old)
     const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `org-${org}${site ? ' marker-site' : ''}`, type?.icon, org), '', custom ? 36 : 30),
@@ -204,6 +209,7 @@ function syncBuildings() {
     marker.look = look
     buildingMarkers.set(building.id, marker)
     layer.addLayer(marker)
+    if (started && (!old || finished)) marker.getElement()?.firstElementChild?.classList.add('marker-built')
   }
 }
 
@@ -288,6 +294,27 @@ function syncMissions() {
     marker.look = look
   }
   started = true
+}
+
+/** Zeichen für einen Augenblick, zum Beispiel der Verdienst an der Einsatzstelle. */
+const MOMENT_MS = 2400
+function flash(at: L.LatLngExpression, html: string, name: string) {
+  if (isStill()) return
+  const marker = L.marker(at, { icon: L.divIcon({ html, className: `moment ${name}`, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 3000 }).addTo(map)
+  setTimeout(() => marker.remove(), MOMENT_MS)
+}
+watch(() => game.reward, (reward) => {
+  if (reward) flash([reward.lat, reward.lon], `<b>+${formatNumber(reward.credits)}</b>`, 'moment-gain')
+})
+/** Status je Fahrzeug, um die Ankunft an der Einsatzstelle zu bemerken. */
+let states = new Map<number, number>()
+function noticeArrivals() {
+  const now = new Map([...game.vehicles.values()].map((v) => [v.id, v.status]))
+  for (const [id, status] of now) {
+    const vehicle = game.vehicles.get(id)!
+    if (status === 4 && states.get(id) === 3) flash([vehicle.lat, vehicle.lon], '<i></i>', 'moment-arrival')
+  }
+  states = now
 }
 
 function reportButton(id: number, name: string) {
@@ -635,7 +662,10 @@ watch(() => game.looks, () => {
 })
 watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
 watch(() => [...game.missions.values()], syncMissions)
-watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], syncVehicles)
+watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], () => {
+  syncVehicles()
+  noticeArrivals()
+})
 watch(() => game.selectedVehicleId, drawRoute)
 /** Gefundene Adresse */
 let pin: L.Marker | undefined
@@ -704,7 +734,8 @@ watch(visible, () => {
       <span>Ankunft in {{ formatDuration(follow.arrival) }}</span>
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
     </div></Transition>
-    <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
+    <!-- In der Einführung steht dasselbe schon in der Leiste darüber. -->
+    <Transition name="hint"><div v-if="game.placing && (spot || !guide.running)" class="hint" role="status">
       <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
         <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">Hier bauen</button></template>
       <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>

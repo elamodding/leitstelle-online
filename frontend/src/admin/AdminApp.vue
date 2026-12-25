@@ -62,7 +62,7 @@ const VIEWS: Record<PageKey, Component> = {
 <style scoped>
 .admin { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: 100%; }
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--brand-black); border-right: 1px solid var(--line); }
-.wordmark { padding: 12px; font: italic 800 19px var(--font-head); color: #fff; }
+.wordmark { padding: 12px; font: italic 800 19px var(--font-logo); color: #fff; }
 .wordmark b { color: var(--brand-red); font-weight: inherit; }
 nav { flex: 1; overflow: auto; }
 nav a { display: block; padding: 9px 12px; border-left: 3px solid transparent; color: var(--text); text-decoration: none; }

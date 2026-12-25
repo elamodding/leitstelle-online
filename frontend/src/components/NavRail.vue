@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
+import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import AllianceMenu from './AllianceMenu.vue'
@@ -9,13 +10,17 @@ import UiIcon from './UiIcon.vue'
 /** Hauptmenü: am großen Bildschirm eine Leiste am linken Rand, sonst eine Liste unter „Menü“. */
 const open = defineModel<boolean>('open', { required: true })
 const game = useGame()
+const guide = useGuide()
+/** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
+const more = ref(false)
+const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
 const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.role !== 'PLAYER')
 /** Belohnungen, die bereitliegen. */
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 
 /** Das Untermenü des Verbunds hält das Menü offen, alles andere öffnet ein Fenster. */
 function choose(event: MouseEvent) {
-  if (!(event.target as Element).closest('[aria-expanded]')) open.value = false
+  if (!(event.target as Element).closest('[aria-expanded], .more')) open.value = false
 }
 function outside(event: MouseEvent) {
   if (!(event.target as Element).closest('.rail, .menu-toggle')) open.value = false
@@ -27,23 +32,24 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 <template>
   <nav id="menu" class="rail" :class="{ open }" aria-label="Hauptmenü" @click="choose" @keydown.esc="open = false">
     <button
-      v-if="game.world.events.length" class="item" :class="{ event: game.runningEvents.length }"
+      v-if="game.world.events.length && (all || rewards)" class="item" :class="{ event: game.runningEvents.length }"
       :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
     >
       <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
     </button>
-    <AllianceMenu />
-    <button class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
-    <button class="item" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
-    <button v-if="game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
-    <button class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
+    <AllianceMenu v-if="all || game.alliance || game.allianceRequests.length" />
+    <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
+    <button v-if="all" class="item" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
+    <button v-if="all && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
+    <button v-if="all || game.inboxUnread" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
     <button
       class="item" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
       @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
     >
       <UiIcon name="help" :size="20" /><span>Hilfe</span><b v-if="game.world.unreadTickets || game.newsUnread">{{ game.world.unreadTickets || 'neu' }}</b>
     </button>
-    <button class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
+    <button v-if="all" class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
+    <button v-if="game.simple" class="item more" :title="more ? 'Seltenes wieder einklappen' : 'Verbund, Statistik, Gestaltung und mehr'" @click="more = !more"><UiIcon :name="more ? 'up' : 'down'" :size="20" /><span>{{ more ? 'Weniger' : 'Mehr' }}</span></button>
     <i class="space" />
     <a v-if="staff" class="item" href="/admin"><UiIcon name="shield" :size="20" /><span>Admin</span></a>
     <button class="item" title="Einstellungen" :aria-label="`Einstellungen von ${game.me?.name}`" @click="game.dialog = { kind: 'settings' }"><UiIcon name="person" :size="20" /><span><span class="narrow-only">Einstellungen von </span>{{ game.me?.name }}</span></button>
@@ -56,7 +62,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .rail :deep(.item) { position: relative; display: grid; justify-items: center; gap: 3px; width: 100%; padding: 8px 2px; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); font-size: 12px; line-height: 1.2; text-align: center; text-decoration: none; transition: background-color var(--quick), color var(--quick); }
 .rail :deep(.item:hover), .rail :deep(.item[aria-expanded='true']) { background: var(--surface-2); color: #fff; }
 .rail :deep(.item span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.rail :deep(.item b) { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
+.rail :deep(.item b) { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; padding: 0 4px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
 .rail .event { color: #8ce99a; }
 .space { flex: 1; }
 @media (min-width: 1200px) { .narrow-only { display: none; } }

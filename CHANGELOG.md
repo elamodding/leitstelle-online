@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.29.0
+
+Leichter Einstieg, mehr Bewegung, frei platzierbare Fenster und ein neues Aussehen.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neues Aussehen: Dunkelgrau und Rot statt Blau, eine neue Schrift und weniger Kästen
+- Einfache Ansicht für den Einstieg: Du siehst nur, was du gerade brauchst, auch im Einsatzfenster. Der Rest liegt hinter „Mehr“. Neue Konten
+  beginnen damit, alle anderen schalten sie unter „Einstellungen“ ein
+- Kürzerer Start: eine einzige Frage, vier Seiten Einführung und dann Schritt für Schritt bis zum ersten Einsatz
+- Ziele statt langer Rundgänge: Oben steht immer, was sich als Nächstes lohnt und wie viele Credits noch fehlen. „Zeig es mir“ führt dich hin
+- Fenster frei platzieren: Zieh sie an der Titelzeile an jede Stelle, auch über die Karte, und ändere die Größe an jeder Kante. Am Rand
+  rasten sie wie bisher ein. Das Menü passt jetzt auch auf die rechte Seite
+- Neue Animationen: Ein kleines Fahrzeug fährt in der Einsatzliste mit, Einsätze machen auf der Karte auf sich aufmerksam, der Verdienst
+  steigt an der Einsatzstelle auf, und fertige Gebäude, Ziele und Beförderungen werden gefeiert. Abschalten kannst du sie unter „Einstellungen“
+
 ## 0.28.0
 
 Patienten versorgen statt nur Sprechwünsche annehmen.

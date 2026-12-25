@@ -38,6 +38,9 @@ const list = useMissionList()
 
 /** Weitere Filter sind erst auf Wunsch zu sehen. Der Knopf zeigt, wie viele davon gerade wirken. */
 const more = ref(false)
+/** Bei wenigen Einsätzen gibt es nichts zu filtern. */
+const FEW = 4
+const filters = computed(() => !game.simple || list.all.length >= FEW || list.phases.size > 0 || active.value > 0)
 const active = computed(() => list.scopes.size + list.persons.size + (list.search ? 1 : 0))
 
 function resetFilter() {
@@ -60,12 +63,12 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       <button class="btn btn-small" :aria-pressed="game.sound" aria-label="Ton bei neuen Einsätzen" :title="game.sound ? 'Ton ist an' : 'Ton ist aus'" @click="game.toggleSound">
         <UiIcon :name="game.sound ? 'sound' : 'mute'" />
       </button>
-      <button class="btn btn-small" :aria-pressed="more" aria-controls="mission-filter" :aria-label="active ? `Weitere Filter, ${active} aktiv` : 'Weitere Filter'" title="Suchen, sortieren und filtern" @click="more = !more">
+      <button v-if="filters" class="btn btn-small" :aria-pressed="more" aria-controls="mission-filter" :aria-label="active ? `Weitere Filter, ${active} aktiv` : 'Weitere Filter'" title="Suchen, sortieren und filtern" @click="more = !more">
         <UiIcon name="filter" /><b v-if="active" class="active">{{ active }}</b>
       </button>
     </template>
     <template #toolbar>
-      <div class="toolbar">
+      <div v-if="filters" class="toolbar">
         <div class="phases" role="group" aria-label="Statusfilter">
           <button
             v-for="phase in PHASES" :key="phase.key" :class="`phase-${phase.key}`" :aria-label="`Filter ${phase.caption}: ${list.counts[phase.key]}`"
@@ -122,7 +125,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 .active { margin-left: 5px; }
 .toolbar { display: grid; gap: 8px; padding: 2px 10px 10px; }
 .phases { display: flex; gap: 6px; }
-.phases button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: 16px; color: var(--text-muted); font-size: 13px; white-space: nowrap; transition: background-color var(--quick), border-color var(--quick); }
+.phases button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius); color: var(--text-muted); font-size: 13px; white-space: nowrap; transition: background-color var(--quick), border-color var(--quick); }
 .phases button:hover { background: var(--surface-3); }
 .phases button[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); color: #fff; }
 .phases i { width: 9px; height: 9px; border-radius: 50%; background: var(--phase); }
@@ -134,9 +137,11 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 .sort { flex: 0 1 auto; width: auto; }
 .search { flex: 1 1 130px; min-width: 0; }
 .reset { margin-top: 8px; }
-.list { position: relative; display: grid; gap: 8px; padding: 0 10px 10px; }
-.mission-enter-active, .mission-move { transition: opacity 0.3s, transform 0.3s var(--ease); }
-.mission-enter-from { opacity: 0; transform: translateX(24px); }
-.mission-leave-active { position: absolute; left: 10px; right: 10px; transition: opacity 0.18s; }
-.mission-leave-to { opacity: 0; }
+.list { position: relative; display: grid; }
+.mission-enter-active { transition: opacity 0.3s, transform 0.35s var(--ease); animation: arrive 1.6s; }
+.mission-move { transition: transform 0.35s var(--ease); }
+.mission-enter-from { opacity: 0; transform: translateX(-30px); }
+.mission-leave-active { position: absolute; left: 0; right: 0; transition: opacity 0.35s, transform 0.35s var(--ease); }
+.mission-leave-to { opacity: 0; transform: translateX(40px); }
+@keyframes arrive { 0%, 40% { background: #5a1c20; } }
 </style>

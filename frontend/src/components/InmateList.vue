@@ -34,7 +34,7 @@ const left = (inmate: Inmate) => Math.max(0, Math.round((new Date(inmate.leavesA
 
 <style scoped>
 .inmates { display: grid; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; }
-li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; background: var(--surface-3); }
+li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius); background: var(--surface-3); }
 .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .who small { display: block; }
 </style>

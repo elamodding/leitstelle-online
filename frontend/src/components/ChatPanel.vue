@@ -188,7 +188,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .join { margin-top: 10px; white-space: normal; }
 .chat { display: flex; flex-direction: column; height: 100%; }
 /* Lange Mitteilungen dürfen die Nachrichten nicht verdrängen. */
-.notice { display: flex; flex: none; align-items: flex-start; gap: 8px; max-height: 35%; overflow: auto; padding: 6px 8px; background: #123a63; border-bottom: 1px solid #1c7ed6; color: #fff; }
+.notice { display: flex; flex: none; align-items: flex-start; gap: 8px; max-height: 35%; overflow: auto; padding: 6px 8px; background: var(--surface-3); border-bottom: 1px solid var(--line); color: #fff; }
 .notice p { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .messages { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
 li:not(.empty) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 3px 8px; border-bottom: 1px solid var(--line); }

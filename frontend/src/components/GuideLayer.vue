@@ -9,6 +9,7 @@ const layers = shared<symbol[]>([])
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useGuide } from '@/guide'
 import { type Box, type Hint, hintKey, placeBubble, type Side } from '@/lib/guide'
+import { isStill } from '@/lib/motion'
 import GuidePicture from './GuidePicture.vue'
 
 /** Leuchtender Rahmen, Pfeil und Sprechblase am nächsten Knopf. Liegt einmal über dem Spiel und in jedem Fenster. */
@@ -26,12 +27,14 @@ const box = ref<Box>()
 const spot = ref<{ x: number; y: number; side: Side }>()
 /** Das Ziel ist da, aber aus dem Bild gescrollt. */
 const hidden = ref(false)
+/** Wer im Ziel gerade etwas eintippt, braucht den Platz für die Vorschläge. */
+const typing = ref(false)
 let element: HTMLElement | undefined
 let missing = 0
 let timer: ReturnType<typeof setInterval> | undefined
 
 const folded = computed(() => !!hint.value && guide.folded.has(hintKey(hint.value)))
-const talking = computed(() => !!hint.value && !hint.value.ringOnly && !folded.value)
+const talking = computed(() => !!hint.value && !hint.value.ringOnly && !folded.value && !typing.value)
 const button = computed(() => (guide.lesson ? (guide.last ? 'Fertig' : 'Weiter') : 'Verstanden'))
 
 function find(target: string): HTMLElement | undefined {
@@ -50,7 +53,7 @@ function visible(target: HTMLElement): Box | undefined {
   return x2 - x1 > 6 && y2 - y1 > 6 ? { x: x1, y: y1, width: x2 - x1, height: y2 - y1 } : undefined
 }
 function reveal(target: HTMLElement) {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = isStill()
   target.scrollIntoView({ block: target.offsetHeight > innerHeight / 2 ? 'start' : 'center', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' })
 }
 
@@ -87,6 +90,8 @@ function look() {
     hidden.value = !seen
     box.value = seen && { x: seen.x - 5, y: seen.y - 5, width: seen.width + 10, height: seen.height + 10 }
   }
+  const active = document.activeElement
+  typing.value = active instanceof HTMLInputElement && active.value !== '' && !!element?.contains(active)
   void nextTick(settle)
 }
 function settle() {
@@ -162,12 +167,12 @@ const arrow = computed(() => {
 <style scoped>
 .guide-layer { display: contents; }
 .ring, .arrow, .bubble { position: fixed; z-index: 1900; }
-.ring { border: 3px solid var(--guide); border-radius: 9px; pointer-events: none; animation: glow 1.3s ease-in-out infinite; }
+.ring { border: 3px solid var(--guide); border-radius: var(--radius); pointer-events: none; animation: glow 1.3s ease-in-out infinite; }
 .ring.dim { box-shadow: 0 0 0 200vmax rgb(0 0 0 / 55%); animation: edge 1.3s ease-in-out infinite; }
 .arrow { pointer-events: none; }
 .arrow svg { display: block; animation: bob 0.7s ease-in-out infinite alternate; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 70%)); }
 .arrow path { fill: var(--guide); stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }
-.bubble { display: grid; gap: 8px; width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; padding: 14px; visibility: hidden; border-radius: 10px; background: #fff; color: #1a1a1a; font-size: 14px; box-shadow: 0 8px 30px rgb(0 0 0 / 65%); }
+.bubble { display: grid; gap: 8px; width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; padding: 14px; visibility: hidden; border-radius: var(--radius); background: #fff; color: #1a1a1a; font-size: 15px; box-shadow: 0 8px 30px rgb(0 0 0 / 65%); }
 .bubble.ready { visibility: visible; }
 .bubble strong { display: block; margin-bottom: 3px; padding-right: 26px; font-size: 16px; color: #000; }
 .scene { order: -1; }
@@ -176,10 +181,10 @@ footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px
 .count { margin-right: auto; color: #555; font-size: 12px; }
 .go { min-height: 32px; padding-inline: 16px; background: var(--guide); border-color: #a87c00; color: #111; font-weight: 700; }
 .go:hover { background: #ffd978; }
-@keyframes glow { 0%, 100% { box-shadow: 0 0 6px 2px rgb(255 197 49 / 55%), inset 0 0 6px rgb(255 197 49 / 35%); } 50% { box-shadow: 0 0 24px 9px rgb(255 197 49 / 90%), inset 0 0 14px rgb(255 197 49 / 55%); } }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 rgb(255 197 49 / 80%); } 80%, 100% { box-shadow: 0 0 0 14px rgb(255 197 49 / 0%); } }
 @keyframes edge { 50% { border-color: #fff2c9; } }
 @keyframes bob { to { transform: translateY(-8px); } }
-@media (prefers-reduced-motion: reduce) { .ring, .ring.dim, .arrow svg { animation: none; } .ring:not(.dim) { box-shadow: 0 0 18px 6px rgb(255 197 49 / 80%); } }
+@media (prefers-reduced-motion: reduce) { .ring, .ring.dim, .arrow svg { animation: none; } .ring:not(.dim) { box-shadow: 0 0 0 3px rgb(255 197 49 / 60%); } }
 @media (max-width: 600px) { .bubble { padding: 12px; font-size: 13px; } .scene { max-width: 230px; justify-self: center; } }
 @media (max-height: 620px) { .scene { display: none; } }
 </style>

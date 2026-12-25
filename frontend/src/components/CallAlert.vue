@@ -34,7 +34,7 @@ async function pickUp(mission: Mission) {
 
 <style scoped>
 .lines { position: fixed; z-index: 2000; left: 50%; bottom: 72px; translate: -50%; width: max-content; max-width: calc(100vw - 20px); }
-p { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #fff; border-radius: 6px; background: var(--brand-red); color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / 60%); }
+p { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #fff; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / 60%); }
 .held { background: var(--surface-3); border-color: var(--border); }
 small { display: block; font-weight: 400; }
 .btn { margin-left: auto; }

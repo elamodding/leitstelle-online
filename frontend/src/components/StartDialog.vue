@@ -32,7 +32,6 @@ function choose(type: BuildingType) {
         <button :class="`org-${option.org}`" :disabled="price > credits" @click="choose(type)">
           <span class="head"><OrgIcon :org="option.org" :size="26" /><strong>{{ option.title }}</strong></span>
           <span>{{ option.text }}</span>
-          <span class="points"><span v-for="point in option.points" :key="point">{{ point }}</span></span>
           <span class="price">{{ type.name }} mit Fahrzeug ab {{ formatNumber(price) }} Credits</span>
         </button>
       </li>
@@ -44,13 +43,10 @@ function choose(type: BuildingType) {
 <style scoped>
 .intro { padding: 14px 16px 4px; }
 ul { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 12px 16px 16px; list-style: none; }
-button { display: flex; flex-direction: column; gap: 9px; width: 100%; height: 100%; padding: 14px; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-top: 4px solid var(--org); border-radius: 6px; transition: background-color var(--quick), border-color var(--quick); }
+button { display: flex; flex-direction: column; gap: 9px; width: 100%; height: 100%; padding: 14px; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); transition: background-color var(--quick), border-color var(--quick); }
 button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--org); }
 .head { display: flex; align-items: center; gap: 10px; }
-.head strong { color: #fff; font: 700 18px/1.2 var(--font-head); }
-.points { display: grid; gap: 4px; color: var(--text-muted); }
-.points > span { padding-left: 14px; position: relative; }
-.points > span::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: var(--org); }
+.head strong { color: #fff; font: 700 22px/1.2 var(--font-head); }
 .price { margin-top: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { ul { grid-template-columns: 1fr; } }
 </style>

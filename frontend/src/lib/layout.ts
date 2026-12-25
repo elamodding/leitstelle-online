@@ -1,4 +1,4 @@
-import type { Layout, Slot, WindowKey, Zone } from './types'
+import type { Floating, Layout, Slot, WindowKey, Zone } from './types'
 
 /** Anordnung der Fenster rund um die Karte. Hier wird nur gerechnet, gespeichert wird in `layout.ts`. */
 export const WINDOWS: { key: WindowKey; label: string }[] = [
@@ -12,34 +12,44 @@ export const ZONES: { key: Zone; label: string }[] = [
   { key: 'right', label: 'Rechts' },
   { key: 'bottom', label: 'Unten' },
 ]
+/** Wo ein Fenster stehen kann. */
+export type Place = Zone | 'floating'
 
 export interface Rect { x: number; y: number; width: number; height: number }
 /** Griff zwischen zwei Flächen. `zone` ohne `pair` verändert die Breite oder Höhe des ganzen Bereichs. */
-export interface Splitter { id: string; rect: Rect; zone: Zone; pair?: [number, number]; vertical: boolean }
+export interface Splitter { id: string; rect: Rect; zone: Zone; pair?: [WindowKey, WindowKey]; vertical: boolean }
 export interface Arrangement { map: Rect; windows: Partial<Record<WindowKey, Rect>>; splitters: Splitter[] }
 
-export const GAP = 10
+export const GAP = 6
 export const HEADER = 44
 const MIN_COLUMN = 260
 const MIN_ROW = 140
 const MIN_MAP = 320
 const MIN_SHARE = 0.05
+/** So nah am Rand dockt ein gezogenes Fenster an, wenn dort noch keines steht. */
+const EDGE = 28
+/** Größer schwebt ein Fenster nicht los, das vorher eine ganze Spalte gefüllt hat. */
+const LOOSE = 0.55
 
 const slot = (key: WindowKey, size = 1, collapsed = false): Slot => ({ key, size, collapsed })
+const free = (key: WindowKey, x: number, y: number, width: number, height: number, collapsed = false): Floating => ({ key, x, y, width, height, collapsed })
+const SIZES = { floating: [] as Floating[], menu: 'left' as const, leftWidth: 370, rightWidth: 370, bottomHeight: 260 }
 
 export const PRESETS: { key: string; label: string; text: string; layout: Layout }[] = [
   { key: 'standard', label: 'Standard', text: 'Einsätze links, Wachen und Funk rechts.',
-    layout: { left: [slot('missions')], right: [slot('stations', 3), slot('radio', 2), slot('chat', 2, true)], bottom: [], hidden: [], leftWidth: 370, rightWidth: 370, bottomHeight: 260 } },
+    layout: { left: [slot('missions')], right: [slot('stations', 3), slot('radio', 2), slot('chat', 2, true)], bottom: [], hidden: [], ...SIZES } },
   { key: 'map', label: 'Große Karte', text: 'Nur die Einsätze neben der Karte, der Rest eingeklappt.',
-    layout: { left: [], right: [slot('missions', 3), slot('stations', 2, true), slot('radio', 2, true), slot('chat', 2, true)], bottom: [], hidden: [], leftWidth: 370, rightWidth: 370, bottomHeight: 260 } },
+    layout: { left: [], right: [slot('missions', 3), slot('stations', 2, true), slot('radio', 2, true), slot('chat', 2, true)], bottom: [], hidden: [], ...SIZES } },
   { key: 'columns', label: 'Alles offen', text: 'Zwei Fenster links, zwei rechts, die Karte in der Mitte.',
-    layout: { left: [slot('missions', 3), slot('chat', 2)], right: [slot('stations', 3), slot('radio', 2)], bottom: [], hidden: [], leftWidth: 370, rightWidth: 370, bottomHeight: 260 } },
+    layout: { left: [slot('missions', 3), slot('chat', 2)], right: [slot('stations', 3), slot('radio', 2)], bottom: [], hidden: [], ...SIZES } },
   { key: 'bottom', label: 'Breite Karte', text: 'Einsätze links, alles andere unter der Karte.',
-    layout: { left: [slot('missions')], right: [], bottom: [slot('stations'), slot('radio'), slot('chat')], hidden: [], leftWidth: 390, rightWidth: 370, bottomHeight: 280 } },
+    layout: { left: [slot('missions')], right: [], bottom: [slot('stations'), slot('radio'), slot('chat')], hidden: [], ...SIZES, leftWidth: 390, bottomHeight: 280 } },
+  { key: 'free', label: 'Frei schwebend', text: 'Die Karte füllt alles, die Fenster liegen lose darüber.',
+    layout: { left: [], right: [], bottom: [], hidden: [], ...SIZES, floating: [free('missions', 0.045, 0.02, 0.27, 0.62), free('stations', 0.72, 0.08, 0.27, 0.42), free('chat', 0.72, 0.52, 0.27, 0.3, true), free('radio', 0.72, 0.6, 0.27, 0.34)] } },
 ]
 const DEFAULT = PRESETS[0]!.layout
 const copies = (slots: Slot[]) => slots.map((s) => ({ ...s }))
-const copy = (l: Layout): Layout => ({ ...l, left: copies(l.left), right: copies(l.right), bottom: copies(l.bottom), hidden: [...l.hidden] })
+const copy = (l: Layout): Layout => ({ ...l, left: copies(l.left), right: copies(l.right), bottom: copies(l.bottom), floating: l.floating.map((f) => ({ ...f })), hidden: [...l.hidden] })
 export const defaultLayout = () => copy(DEFAULT)
 
 /** Ergänzt fehlende Fenster an ihrem üblichen Platz und lässt unbekannte weg. */
@@ -49,7 +59,9 @@ export function normalize(raw?: Layout | null): Layout {
   const take = (key: WindowKey) => open.delete(key)
   const slots = (list: Slot[]) => list.filter((s) => take(s.key)).map((s) => slot(s.key, s.size, s.collapsed))
   const result: Layout = {
-    left: slots(raw.left), right: slots(raw.right), bottom: slots(raw.bottom), hidden: raw.hidden.filter(take),
+    left: slots(raw.left), right: slots(raw.right), bottom: slots(raw.bottom),
+    floating: (raw.floating ?? []).filter((f) => take(f.key)).map((f) => free(f.key, f.x, f.y, f.width, f.height, f.collapsed)),
+    hidden: raw.hidden.filter(take), menu: raw.menu === 'right' ? 'right' : 'left',
     leftWidth: raw.leftWidth, rightWidth: raw.rightWidth, bottomHeight: raw.bottomHeight,
   }
   for (const { key: zone } of ZONES) for (const s of DEFAULT[zone]) if (open.has(s.key)) result[zone].push({ ...s })
@@ -59,23 +71,61 @@ export function normalize(raw?: Layout | null): Layout {
 /** Für geführte Hinweise: Alle erklärten Fenster sind offen, damit der Pfeil sein Ziel findet. */
 export function revealed(layout: Layout): Layout {
   const all = normalize({ ...layout, hidden: [] })
-  for (const { key } of ZONES) all[key].forEach((s) => (s.collapsed &&= s.key === 'chat'))
+  slotsOf(all).forEach((s) => (s.collapsed &&= s.key === 'chat'))
   return all
 }
 
-export function zoneOf(layout: Layout, key: WindowKey): Zone | undefined {
+/** Alle sichtbaren Fenster, gleich an welcher Stelle. */
+export const slotsOf = (layout: Layout): (Slot | Floating)[] => [...layout.left, ...layout.right, ...layout.bottom, ...layout.floating]
+
+/** Einfache Ansicht: Nur diese Fenster sind zu sehen, die Anordnung selbst ändert sich nicht. */
+export function only(layout: Layout, keys: WindowKey[]): Layout {
+  const keep = (s: { key: WindowKey }) => keys.includes(s.key)
+  return { ...layout, left: layout.left.filter(keep), right: layout.right.filter(keep), bottom: layout.bottom.filter(keep), floating: layout.floating.filter(keep) }
+}
+
+export function zoneOf(layout: Layout, key: WindowKey): Place | undefined {
+  if (layout.floating.some((f) => f.key === key)) return 'floating'
   return ZONES.find((z) => layout[z.key].some((s) => s.key === key))?.key
+}
+
+/** Nimmt ein Fenster heraus und merkt sich, wie groß es war und ob es zugeklappt ist. */
+function take(layout: Layout, key: WindowKey): Slot {
+  const old = slotsOf(layout).find((s) => s.key === key)
+  for (const z of ZONES) layout[z.key] = layout[z.key].filter((s) => s.key !== key)
+  layout.floating = layout.floating.filter((f) => f.key !== key)
+  layout.hidden = layout.hidden.filter((k) => k !== key)
+  return slot(key, old && 'size' in old ? old.size : 1, old?.collapsed)
 }
 
 /** Stellt ein Fenster an eine andere Stelle, ohne Bereich wird es ausgeblendet. `index` zählt ohne das Fenster selbst. */
 export function move(layout: Layout, key: WindowKey, zone?: Zone, index = Infinity): Layout {
   const next = copy(layout)
-  const old = ZONES.flatMap((z) => next[z.key]).find((s) => s.key === key) ?? slot(key)
-  for (const z of ZONES) next[z.key] = next[z.key].filter((s) => s.key !== key)
-  next.hidden = next.hidden.filter((k) => k !== key)
+  const old = take(next, key)
   if (zone) next[zone].splice(Math.min(index, next[zone].length), 0, old)
   else next.hidden.push(key)
   return next
+}
+
+/** Legt ein Fenster frei an diese Stelle, es liegt dann über allen anderen. Die Maße sind Pixel. */
+export function float(layout: Layout, key: WindowKey, rect: Rect, width: number, height: number): Layout {
+  const next = copy(layout)
+  const old = layout.floating.find((f) => f.key === key)
+  const { collapsed } = take(next, key)
+  const share = (value: number, whole: number) => Number((value / whole).toFixed(4))
+  // Zugeklappt ist nur die Titelzeile da, die Höhe zum Aufklappen bleibt gemerkt.
+  const tall = collapsed ? old?.height ?? 0.4 : share(rect.height, height)
+  next.floating.push(free(key, share(rect.x, width), share(rect.y, height), share(rect.width, width), tall, collapsed))
+  return next
+}
+/** Holt ein freies Fenster nach vorn. */
+export function raise(layout: Layout, key: WindowKey): Layout {
+  const found = layout.floating.find((f) => f.key === key)
+  return found && layout.floating.at(-1) !== found ? { ...layout, floating: [...layout.floating.filter((f) => f !== found), found] } : layout
+}
+/** Größe, mit der ein Fenster beim Ziehen über der Karte liegt. */
+export function looseSize(rect: Rect, floating: boolean, height: number): Rect {
+  return floating ? rect : { ...rect, height: rect.height <= HEADER ? HEADER : Math.min(rect.height, Math.max(MIN_ROW, height * LOOSE)) }
 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, Math.max(min, max)))
@@ -108,7 +158,7 @@ function stack(slots: Slot[], area: Rect, zone: Zone, out: Arrangement) {
     out.windows[s.key] = { x: area.x, y, width: area.width, height }
     y += height + GAP
     const next = s.collapsed ? -1 : slots.findIndex((o, j) => j > i && !o.collapsed)
-    if (next > 0) out.splitters.push({ id: `${zone}-${s.key}`, zone, pair: [i, next], vertical: false, rect: { x: area.x, y: y - GAP, width: area.width, height: GAP } })
+    if (next > 0) out.splitters.push({ id: `${zone}-${s.key}`, zone, pair: [s.key, slots[next]!.key], vertical: false, rect: { x: area.x, y: y - GAP, width: area.width, height: GAP } })
   })
 }
 
@@ -122,7 +172,7 @@ function row(slots: Slot[], area: Rect, out: Arrangement) {
     const height = s.collapsed ? HEADER : area.height
     out.windows[s.key] = { x, y: area.y + area.height - height, width, height }
     x += width + GAP
-    if (i < slots.length - 1) out.splitters.push({ id: `bottom-${s.key}`, zone: 'bottom', pair: [i, i + 1], vertical: true, rect: { x: x - GAP, y: area.y, width: GAP, height: area.height } })
+    if (i < slots.length - 1) out.splitters.push({ id: `bottom-${s.key}`, zone: 'bottom', pair: [s.key, slots[i + 1]!.key], vertical: true, rect: { x: x - GAP, y: area.y, width: GAP, height: area.height } })
   })
 }
 
@@ -145,24 +195,32 @@ export function arrange(layout: Layout, width: number, height: number): Arrangem
     row(layout.bottom, { x: map.x, y: height - bottom, width: map.width, height: bottom }, out)
     if (bottom > HEADER) out.splitters.push({ id: 'bottom', zone: 'bottom', vertical: false, rect: { x: map.x, y: map.height, width: map.width, height: GAP } })
   }
+  for (const f of layout.floating) {
+    const w = Math.round(clamp(f.width * width, MIN_COLUMN, width))
+    const h = f.collapsed ? HEADER : Math.round(clamp(f.height * height, MIN_ROW, height))
+    out.windows[f.key] = { x: Math.round(clamp(f.x * width, 0, width - w)), y: Math.round(clamp(f.y * height, 0, height - h)), width: w, height: h }
+  }
   return out
 }
 
-/** Verschiebt einen Griff um `delta` Pixel nach rechts oder unten. */
-export function resize(layout: Layout, splitter: Pick<Splitter, 'zone' | 'pair'>, delta: number, width: number, height: number): Layout {
+/**
+ * Verschiebt einen Griff um `delta` Pixel nach rechts oder unten.
+ * `seen` ist die Anordnung, wie sie gerade zu sehen ist, falls die einfache Ansicht Fenster weglässt.
+ */
+export function resize(layout: Layout, splitter: Pick<Splitter, 'zone' | 'pair'>, delta: number, width: number, height: number, seen = layout): Layout {
   const next = copy(layout)
   const { zone, pair } = splitter
   if (!pair) {
-    const now = columns(layout, width)
-    const free = width - MIN_MAP - (now.left ? GAP : 0) - (now.right ? GAP : 0)
-    if (zone === 'left') next.leftWidth = Math.round(clamp(now.left + delta, MIN_COLUMN, free - now.right))
-    else if (zone === 'right') next.rightWidth = Math.round(clamp(now.right - delta, MIN_COLUMN, free - now.left))
-    else next.bottomHeight = Math.round(clamp(rowHeight(layout, height) - delta, MIN_ROW, height * 0.65))
+    const now = columns(seen, width)
+    const room = width - MIN_MAP - (now.left ? GAP : 0) - (now.right ? GAP : 0)
+    if (zone === 'left') next.leftWidth = Math.round(clamp(now.left + delta, MIN_COLUMN, room - now.right))
+    else if (zone === 'right') next.rightWidth = Math.round(clamp(now.right - delta, MIN_COLUMN, room - now.left))
+    else next.bottomHeight = Math.round(clamp(rowHeight(seen, height) - delta, MIN_ROW, height * 0.65))
     return next
   }
-  const rects = arrange(layout, width, height).windows
+  const rects = arrange(seen, width, height).windows
   const side = zone === 'bottom' ? 'width' : 'height'
-  const [a, b] = pair.map((i) => next[zone][i]!) as [Slot, Slot]
+  const [a, b] = pair.map((key) => next[zone].find((s) => s.key === key)!) as [Slot, Slot]
   const [first, second] = [rects[a.key]![side], rects[b.key]![side]]
   const least = zone === 'bottom' ? 180 : 90
   const both = first + second
@@ -173,12 +231,25 @@ export function resize(layout: Layout, splitter: Pick<Splitter, 'zone' | 'pair'>
   return next
 }
 
-/** Wohin ein gezogenes Fenster fällt. Über der Mitte der Karte nirgendwohin. */
+/** Zieht ein freies Fenster an einer Seite oder Ecke größer oder kleiner. `edges` nennt die Seiten: n, e, s, w. */
+export function stretch(layout: Layout, key: WindowKey, edges: string, dx: number, dy: number, width: number, height: number): Layout {
+  const r = arrange(layout, width, height).windows[key]!
+  const next = { ...r }
+  if (edges.includes('e')) next.width = clamp(r.width + dx, MIN_COLUMN, width - r.x)
+  if (edges.includes('s')) next.height = clamp(r.height + dy, MIN_ROW, height - r.y)
+  if (edges.includes('w')) next.width = clamp(r.width - dx, MIN_COLUMN, r.x + r.width)
+  if (edges.includes('n')) next.height = clamp(r.height - dy, MIN_ROW, r.y + r.height)
+  if (edges.includes('w')) next.x = r.x + r.width - next.width
+  if (edges.includes('n')) next.y = r.y + r.height - next.height
+  return float(layout, key, next, width, height)
+}
+
+/** Wo ein gezogenes Fenster andockt: über einer vorhandenen Spalte oder Reihe und dicht am Rand. Sonst bleibt es frei liegen. */
 export function dropTarget(layout: Layout, key: WindowKey, x: number, y: number, width: number, height: number): { zone: Zone; index: number } | undefined {
   const { map, windows } = arrange(layout, width, height)
-  const inX = (x - map.x) / map.width
-  const inY = (y - map.y) / map.height
-  const zone: Zone | undefined = inX >= 0 && inX <= 1 && inY > 1 ? 'bottom' : inX < 0.22 ? 'left' : inX > 0.78 ? 'right' : inY > 0.7 ? 'bottom' : undefined
+  const zone: Zone | undefined = x < (layout.left.length ? map.x : EDGE) ? 'left'
+    : x > (layout.right.length ? map.x + map.width : width - EDGE) ? 'right'
+      : y > (layout.bottom.length ? map.height : height - EDGE) ? 'bottom' : undefined
   if (!zone) return undefined
   const others = layout[zone].filter((s) => s.key !== key)
   const index = others.filter((s) => {

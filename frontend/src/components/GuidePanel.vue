@@ -21,7 +21,7 @@ async function start() {
     <section>
       <h3>Einführung</h3>
       <GuidePicture class="picture" name="guide" />
-      <p>Die Einführung begleitet dich von der ersten Wache bis zum ersten Einsatz und danach durch die wichtigsten Lektionen. Der nächste Knopf leuchtet, ein Pfeil zeigt darauf.</p>
+      <p>Die Einführung begleitet dich von der ersten Wache bis zum ersten Einsatz und nennt dir danach immer das nächste Ziel. Der nächste Knopf leuchtet, ein Pfeil zeigt darauf.</p>
       <p v-if="running">Die Einführung läuft gerade. Schließe dieses Fenster und folge dem gelben Pfeil.</p>
       <button v-else class="btn btn-primary" @click="start">Einführung starten</button>
       <button class="btn" @click="game.dialog = { kind: 'intro' }">Bildergeschichte ansehen</button>

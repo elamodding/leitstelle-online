@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useGame } from '@/game'
+import { motionOn, setMotion } from '@/lib/motion'
 import BaseDialog from './BaseDialog.vue'
 import DiscordLink from './DiscordLink.vue'
 import PlayStyleFields from './PlayStyleFields.vue'
@@ -13,6 +14,10 @@ const calls = ref(game.me?.settings.calls ?? 'SOME')
 const reports = ref(game.me?.settings.situationReports ?? false)
 const autoTransport = ref(game.me?.settings.autoTransport ?? false)
 const foreignDesigns = ref(game.me?.settings.foreignDesigns ?? true)
+const simple = ref(game.me?.settings.simple ?? false)
+/** Gilt sofort und nur auf diesem Gerät. */
+const motion = ref(motionOn())
+watch(motion, setMotion)
 const busy = ref(false)
 
 async function save() {
@@ -23,7 +28,7 @@ async function save() {
   const profile = await game.attempt(async () => {
     // Der Funk braucht danach einen neuen Stand, das übernimmt der Schalter im Spiel.
     if (radioChanged) await game.toggleAllianceRadio()
-    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, autoTransport: autoTransport.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
+    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, autoTransport: autoTransport.value, simple: simple.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
   })
   busy.value = false
   if (!profile) return
@@ -35,6 +40,8 @@ async function save() {
 <template>
   <BaseDialog title="Einstellungen" @close="emit('close')">
     <form id="settings" class="form" @submit.prevent="save">
+      <label class="check"><input v-model="simple" type="checkbox" /><span>Einfache Ansicht <small class="muted">Zeigt nur, was du für den Alltag brauchst. Der Rest steckt im Menü unter „Mehr“.</small></span></label>
+      <label class="check"><input v-model="motion" type="checkbox" /> Animationen zeigen (nur auf diesem Gerät)</label>
       <label>Funkrufnamen für neue Fahrzeuge
         <select v-model="scheme" class="input">
           <option value="">Nach dem Bundesland der Wache</option>
@@ -58,4 +65,5 @@ async function save() {
 .form { display: grid; gap: 14px; padding: 16px; }
 .form > label:not(.check) { display: grid; gap: 5px; }
 .check { display: flex; align-items: center; gap: 8px; }
+.check small { display: block; }
 </style>

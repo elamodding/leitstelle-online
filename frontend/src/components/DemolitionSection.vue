@@ -64,6 +64,6 @@ async function demolish() {
 <style scoped>
 .demolition { display: grid; justify-items: start; gap: 8px; }
 h3 { font-size: 15px; }
-.ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid var(--brand-red); border-radius: 6px; }
+.ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid var(--brand-red); border-radius: var(--radius); }
 .ask p { flex-basis: 100%; }
 </style>

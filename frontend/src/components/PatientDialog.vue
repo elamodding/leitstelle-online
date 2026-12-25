@@ -150,23 +150,23 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
 .s3 { border-left-color: #2f9e44; }
 .who { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .who strong { display: block; color: #fff; font-size: 17px; }
-.score { padding: 2px 10px; border-radius: 10px; background: var(--track); font-weight: 600; }
+.score { padding: 2px 10px; border-radius: var(--radius); background: var(--track); font-weight: 600; }
 .progress { display: grid; gap: 6px; }
-.bar { height: 8px; background: var(--track); border-radius: 6px; overflow: hidden; }
+.bar { height: 8px; background: var(--track); border-radius: var(--radius); overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
-.note { padding: 8px 12px; border-radius: 6px; background: var(--surface-3); }
+.note { padding: 8px 12px; border-radius: var(--radius); background: var(--surface-3); }
 .warn { background: #54262f; color: #fff; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 h3 { margin: 0 0 6px; }
 h3 .muted { font-size: 13px; font-weight: 400; }
 .vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 0; }
-.vitals div { padding: 8px 12px; border-radius: 8px; background: var(--track); }
+.vitals div { padding: 8px 12px; border-radius: var(--radius); background: var(--track); }
 .vitals dt { color: var(--text-muted); font-size: 12px; }
 .vitals dd { margin: 0; font-size: 17px; font-weight: 600; }
 .vitals .off dd { color: #ff9d9d; }
 .choices, .courses { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 10px; }
 .courses { margin-bottom: 0; }
-.choice { display: grid; gap: 2px; align-content: center; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--quick), border-color var(--quick); }
+.choice { display: grid; gap: 2px; align-content: center; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--quick), border-color var(--quick); }
 .choice:hover:not(:disabled) { background: var(--hover); }
 .choice:disabled { cursor: default; opacity: 1; }
 .choice small { color: var(--text-muted); }

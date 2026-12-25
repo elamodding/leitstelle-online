@@ -15,9 +15,11 @@ import BuildingDialog from './BuildingDialog.vue'
 import DialogOverlay from './DialogOverlay.vue'
 import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
+import CheerCard from './CheerCard.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
 import GraphicsReport from './GraphicsReport.vue'
+import GoalsDialog from './GoalsDialog.vue'
 import HelpDialog from './HelpDialog.vue'
 import IntroDialog from './IntroDialog.vue'
 import InboxDialog from './InboxDialog.vue'
@@ -49,6 +51,7 @@ import WindowFrame from './WindowFrame.vue'
 
 /** Neue Fenster brauchen einen Eintrag in `lib/layout.ts` und ihren Inhalt unten im Raster. */
 const PANELS = [{ key: 'map' as const, label: 'Karte' }, ...WINDOWS]
+const panels = computed(() => PANELS.filter((p) => p.key === 'map' || layout.windows.includes(p.key)))
 
 const game = useGame()
 const guide = useGuide()
@@ -130,7 +133,7 @@ function sizeByKey(splitter: Splitter, event: KeyboardEvent) {
 
 const splitterLabel = (s: Splitter) => {
   if (!s.pair) return { left: 'Breite der linken Spalte', right: 'Breite der rechten Spalte', bottom: 'Höhe der unteren Reihe' }[s.zone]
-  const [a, b] = s.pair.map((i) => WINDOWS.find((w) => w.key === layout.layout[s.zone][i]?.key)?.label)
+  const [a, b] = s.pair.map((key) => WINDOWS.find((w) => w.key === key)?.label)
   return `Grenze zwischen ${a} und ${b}`
 }
 /** Lage des Griffs in Prozent der ganzen Fläche. */
@@ -167,7 +170,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     </p>
     <TopBar v-model:open="menu" />
     <TutorialBar v-if="guide.running || guide.lesson || guide.next" />
-    <div class="middle">
+    <div class="middle" :class="{ mirrored: layout.layout.menu === 'right' }">
       <NavRail v-model:open="menu" />
       <main ref="stage" class="stage" :class="{ sizing }" :data-tab="tab">
         <div class="map-place" :style="mapStyle"><MapPanel data-guide="map" @place="buildAt = $event" /></div>
@@ -183,13 +186,13 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
           />
           <template v-if="layout.drag">
             <div v-if="layout.preview" class="preview" :style="boxStyle(layout.preview)" />
-            <div class="ghost" :style="{ left: `${layout.drag.x}px`, top: `${layout.drag.y}px` }">{{ layout.drag.target ? 'Hier ablegen' : 'An einen Rand der Karte ziehen' }}</div>
+            <div class="ghost" :style="{ left: `${layout.drag.x}px`, top: `${layout.drag.y}px` }">{{ layout.drag.target ? 'Hier einrasten' : 'Frei ablegen' }}</div>
           </template>
         </template>
       </main>
     </div>
     <nav class="tabs" aria-label="Bereiche">
-      <button v-for="panel in PANELS" :key="panel.key" :data-guide="tab === panel.key ? undefined : `panel-${panel.key}`" :aria-current="tab === panel.key" @click="tab = panel.key">
+      <button v-for="panel in panels" :key="panel.key" :data-guide="tab === panel.key ? undefined : `panel-${panel.key}`" :aria-current="tab === panel.key" @click="tab = panel.key">
         <UiIcon :name="panel.key" :size="21" /><span>{{ panel.label }}</span>
         <b v-if="badges[panel.key] && tab !== panel.key" :aria-label="`${badges[panel.key]} offen`">{{ badges[panel.key] }}</b>
       </button>
@@ -197,6 +200,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
 
     <DialogOverlay />
     <RankUpCard />
+    <CheerCard />
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
@@ -214,6 +218,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <StartDialog v-else-if="game.dialog?.kind === 'start'" @close="game.dialog = null" />
     <IntroDialog v-else-if="game.dialog?.kind === 'intro'" @close="game.dialog = null" />
     <TourDialog v-else-if="game.dialog?.kind === 'tour'" :finished="game.dialog.finished" @close="game.dialog = null" />
+    <GoalsDialog v-else-if="game.dialog?.kind === 'goals'" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
@@ -232,12 +237,16 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
 .middle { position: relative; display: flex; flex: 1; min-height: 0; }
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .banner { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 6px 12px; background: var(--brand-red); color: #fff; font-weight: 600; }
-.update { background: var(--accent-strong); }
+.update { background: var(--surface-3); }
 .tabs { display: none; }
 
 @media (min-width: 1200px) {
-  .stage { margin: 10px 10px 10px 0; }
-  .map-place { position: absolute; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-large); }
+  .stage { margin: 6px 6px 6px 0; }
+  .mirrored { flex-direction: row-reverse; }
+  .mirrored .stage { margin: 6px 0 6px 6px; }
+  /* Untermenüs klappen zur Karte hin auf. */
+  .mirrored :deep(.alliance ul) { left: auto; right: calc(100% + 6px); }
+  .map-place { position: absolute; overflow: hidden; border: 1px solid var(--line); }
   .sizing > * { transition: none !important; }
   .splitter { position: absolute; z-index: 1100; cursor: row-resize; touch-action: none; }
   .splitter.vertical { cursor: col-resize; }
@@ -246,8 +255,9 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
   .splitter:hover::after, .splitter:focus-visible::after, .sizing .splitter:active::after { opacity: 1; }
   .splitter:focus-visible { outline: none; }
   .preview { position: absolute; z-index: 1250; border: 2px dashed var(--accent); border-radius: var(--radius-large); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: all var(--quick); }
-  .ghost { position: absolute; z-index: 1260; translate: 14px 14px; padding: 6px 12px; border-radius: 16px; background: var(--accent-strong); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  .ghost { position: absolute; z-index: 1260; translate: 14px 14px; padding: 6px 12px; border-radius: var(--radius); background: var(--accent-strong); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
 }
+@media (min-width: 1200px) and (max-height: 620px) { .mirrored :deep(.alliance ul) { right: 98px; } }
 @media (max-width: 1199px) {
   .stage > * { display: none; height: 100%; }
   .stage[data-tab='map'] > .map-place, .stage[data-tab='missions'] > .area-missions, .stage[data-tab='stations'] > .area-stations,
@@ -255,6 +265,6 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
   .tabs { display: flex; flex: none; padding: 4px 6px max(4px, env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--line); }
   .tabs button { position: relative; display: grid; flex: 1; justify-items: center; gap: 2px; padding: 6px 2px; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); font-size: 12px; transition: color var(--quick), background-color var(--quick); }
   .tabs button[aria-current='true'] { background: var(--surface-3); color: #fff; font-weight: 600; }
-  .tabs b { position: absolute; top: 3px; left: calc(50% + 7px); min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
+  .tabs b { position: absolute; top: 3px; left: calc(50% + 7px); min-width: 17px; padding: 0 4px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
 }
 </style>

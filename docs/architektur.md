@@ -662,8 +662,8 @@ Wache mal 2,5, mindestens 10 km, höchstens 1 km von einer erreichbaren Straße.
 ## Einführung
 
 `settings.tutorial` steht bei neuen Konten auf `true`. Der Schritt wird nicht gespeichert, sondern aus Wachen,
-Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie und öffnet
-die Lektionen mit Bildern (`lib/tour.ts`). Dieselbe Datei beschreibt die vier Organisationen zum Start; angeboten wird nur, was laut
+Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie. In der
+einfachen Ansicht folgt ein Glückwunsch (`CheerCard`), sonst öffnen sich die Lektionen mit Bildern (`lib/tour.ts`). `lib/tutorial.ts` beschreibt die vier Organisationen zum Start; angeboten wird nur, was laut
 Katalog ohne andere Gebäude baubar ist. Beim THW wählt der Spieler einen Fachbereich (`capacity.startAreas`). Dessen
 Erweiterung trägt `ConstructionService.build` ohne Kosten und ohne ihre Voraussetzungen ein, aber nur im ersten Gebäude
 dieses Typs. Fehlende Pflichtausbildungen des ersten Fahrzeugs ergänzt `PersonnelService.qualify`.
@@ -672,8 +672,16 @@ Die Führung im Spiel besteht aus Hinweisen (`lib/guide.ts`). Jeder zeigt auf ei
 nennt zuerst das Ziel und dahinter den Weg dorthin, gezeigt wird das erste sichtbare und nicht gesperrte Element. `guide.ts` (Pinia)
 wählt die Liste: Einführung nach dem abgeleiteten Schritt oder eine der Lektionen. `GuideLayer` zeichnet Rahmen, Pfeil und
 Sprechblase; sie liegt einmal über dem Spiel und in jedem Fenster, nur die oberste arbeitet. Fehlt das Ziel einer Lektion, geht es
-nach kurzer Zeit ohne Pfeil weiter. Erledigte Lektionen stehen in `settings.lessons`, solange `settings.learning` gesetzt ist, bietet
-die Leiste die nächste an. Die Zeichnungen entstehen in `lib/pictures.ts`.
+nach kurzer Zeit ohne Pfeil weiter. Erledigte Lektionen stehen in `settings.lessons`. Die Zeichnungen entstehen in `lib/pictures.ts`.
+
+Solange `settings.learning` gesetzt ist, nennt die Leiste das nächste Ziel (`lib/goals.ts`). Ob es erreicht ist, ergibt sich aus dem
+Spielstand. Geschaffte Ziele stehen zusätzlich als `done…`, übersprungene als `skip…` in `settings.lessons`, damit sie nicht wieder aufgehen.
+
+`settings.simple` schaltet die einfache Ansicht ein (`game.simple`). Sie blendet nur aus, was gerade nichts bewirkt; was man zum Spielen
+braucht, muss auf jedem Bildschirm erreichbar bleiben. Admins sehen in der Leseansicht immer die volle Ansicht.
+
+Animationen stehen in den Styles. `lib/motion.ts` schaltet sie je Gerät ab (Klasse `still`), Code fragt `isStill()`. Endlose Animationen
+ändern nur `opacity` und `transform`.
 
 ## Grenze und Statistik je Wache
 
@@ -711,6 +719,8 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 - `layout.ts` hält die Anordnung und speichert sie verzögert über `PUT /me/settings`. Der Server prüft nur die Form (`WindowLayout`), welche
   Fenster es gibt, weiß allein die Oberfläche. Fehlende Fenster ergänzt `normalize` an ihrem üblichen Platz
 - Alle Fenster sind Geschwister mit fester Reihenfolge im Dokument und ändern nur ihre Lage. Deshalb bleiben Filter und angefangene Texte erhalten
+- `floating` enthält Fenster, die frei über der Karte liegen, als Anteile der Spielfläche. Das letzte liegt oben. `menu` ist die Seite des Menüs
+- `only` lässt für die einfache Ansicht Fenster weg, ohne die gespeicherte Anordnung zu ändern
 - Ein neues Fenster braucht einen Schlüssel in `WindowKey`, einen Eintrag in `WINDOWS` und in der ersten Vorlage sowie ein `WindowFrame` im `Dashboard`
 - Unter 1200 Pixeln gibt es Reiter statt Fenster. Während Einführung und Lektionen sind Einsätze, Wachen und Funk immer offen
 - Meldet der Server nach einem neuen Verbindungsaufbau eine andere Version, lädt sich die Seite neu (`checkVersion` in `game.ts`)

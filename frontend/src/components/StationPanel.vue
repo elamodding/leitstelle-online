@@ -87,12 +87,12 @@ onBeforeUnmount(() => {
 <template>
   <BasePanel title="Wachen">
     <template #actions>
-      <button v-if="!viewedPlayer && game.buildings.size" class="btn btn-small" :class="{ on: shown }" :aria-pressed="shown" title="Verdienst und Einsätze je Wache einblenden" @click="toggleNumbers">Statistik</button>
+      <button v-if="!viewedPlayer && game.buildings.size && (!game.simple || shown)" class="btn btn-small" :class="{ on: shown }" :aria-pressed="shown" title="Verdienst und Einsätze je Wache einblenden" @click="toggleNumbers">Statistik</button>
       <BuildMenu />
     </template>
     <template #toolbar>
-      <div v-if="game.buildings.size > 1" class="searching"><input v-model="search" class="input" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" /></div>
-      <div v-if="tabs.length > 1" class="filter" role="group" aria-label="Wachen filtern">
+      <div v-if="game.buildings.size > (game.simple ? 5 : 1)" class="searching"><input v-model="search" class="input" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" /></div>
+      <div v-if="tabs.length > 1 && (!game.simple || game.buildings.size > 5 || filters.size)" class="filter" role="group" aria-label="Wachen filtern">
         <button v-for="{ key, label } in tabs" :key="key" class="btn btn-small" :class="{ on: filters.has(key) }" :aria-pressed="filters.has(key)" @click="toggleFilter(key)">{{ label }}</button>
         <button v-if="filters.size" class="btn btn-small all" @click="filters.clear()">Alle anzeigen</button>
       </div>

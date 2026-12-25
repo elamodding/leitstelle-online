@@ -1,18 +1,18 @@
 :root {
-  --brand-black: #0f161f;
+  --brand-black: #131313;
   --brand-white: #ffffff;
   --brand-red: #e3121b;
-  --surface-1: #18222e;
-  --surface-2: #202c3a;
-  --surface-3: #2a394a;
-  --line: #2f3f51;
-  --text: #e3e9f0;
-  --text-muted: #a9b7c6;
-  /* Auswahl und normale Hauptknöpfe. Rot bleibt dem Alarm vorbehalten. */
-  --accent: #5aa9f0;
-  --accent-strong: #2a6db0;
-  --hover: #35475b;
-  --track: #101822;
+  --surface-1: #1c1c1d;
+  --surface-2: #252526;
+  --surface-3: #333335;
+  --line: #38383a;
+  --text: #eae8e4;
+  --text-muted: #b0ada7;
+  /* Rot zeigt, was gewählt ist und was als Nächstes dran ist. Eingeschaltete Filter bleiben grau, sonst leuchtet alles. */
+  --accent: #f0383f;
+  --accent-strong: #5b5b5f;
+  --hover: #414144;
+  --track: #0e0e0e;
 
   /* Status der Fahrzeuge (FMS) */
   --fms-1: #2f9e44;
@@ -32,20 +32,21 @@
   --org-water: #0b7285;
   --org-mountain: #7f5539;
   --org-sea: #1b3a6b;
-  --org-call: #6741d9;
+  --org-call: #1a1a1a;
 
   /* Einsatzstatus */
   --mission-open: #a51d1d;
   --mission-enroute: #f2c80f;
   --mission-working: #2b8a3e;
 
-  --font-head: 'Exo 2', 'Arial Narrow', sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
+  --font-logo: 'Exo 2', 'Arial Narrow', sans-serif;
+  --font-head: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Barlow', system-ui, sans-serif;
 
-  --border: #41556b;
-  --radius: 8px;
-  --radius-large: 14px;
-  --shadow: 0 10px 30px rgb(4 10 18 / 45%);
+  --border: #515155;
+  --radius: 3px;
+  --radius-large: 3px;
+  --shadow: 0 8px 24px rgb(0 0 0 / 50%);
   /* Bewegung zeigt nur, dass sich etwas geändert hat, und ist danach sofort vorbei. */
   --quick: 0.12s;
   --calm: 0.22s;
@@ -56,14 +57,14 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-html { color-scheme: dark; scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+html { color-scheme: dark; accent-color: var(--accent); scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
 body {
   background: var(--brand-black);
   color: var(--text);
-  font: 14px/1.45 var(--font-body);
+  font: 15px/1.4 var(--font-body);
   overflow: hidden;
 }
-h1, h2, h3 { margin: 0; color: var(--brand-white); font-family: var(--font-head); font-weight: 700; }
+h1, h2, h3 { margin: 0; color: var(--brand-white); font-family: var(--font-head); font-weight: 700; letter-spacing: 0.01em; }
 p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -76,18 +77,19 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   border-radius: var(--radius);
   padding: 6px 12px;
   white-space: nowrap;
-  transition: background-color var(--quick), border-color var(--quick), color var(--quick), opacity var(--quick);
+  transition: background-color var(--quick), border-color var(--quick), color var(--quick), opacity var(--quick), transform var(--quick);
 }
-.btn:hover:not(:disabled) { background: var(--hover); border-color: #587089; }
-.btn:active:not(:disabled) { translate: 0 1px; }
-.btn-primary { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
-.btn-primary:hover:not(:disabled) { background: #3078be; border-color: #3078be; }
+.btn:hover:not(:disabled) { background: var(--hover); border-color: #6c6c70; }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary { background: #bd141b; border-color: #bd141b; color: #fff; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: #d6161e; border-color: #d6161e; }
 .btn-alarm { background: var(--brand-red); border-color: var(--brand-red); color: #fff; font-weight: 600; }
 .btn-alarm:hover:not(:disabled) { background: #bf0f17; border-color: #bf0f17; }
 /* Der Knopf, der als Nächstes dran ist, außerhalb der geführten Hinweise. */
 .glow { animation: glow-button 1.4s ease-in-out infinite; }
-@keyframes glow-button { 0%, 100% { box-shadow: 0 0 0 2px var(--guide); } 50% { box-shadow: 0 0 0 3px var(--guide), 0 0 20px 6px rgb(255 197 49 / 75%); } }
+@keyframes glow-button { 0% { box-shadow: 0 0 0 2px var(--guide), 0 0 0 2px rgb(255 197 49 / 70%); } 80%, 100% { box-shadow: 0 0 0 2px var(--guide), 0 0 0 11px rgb(255 197 49 / 0%); } }
 @media (prefers-reduced-motion: reduce) { .glow { animation: none; box-shadow: 0 0 0 3px var(--guide); } }
+:root.still .glow { box-shadow: 0 0 0 3px var(--guide); }
 /* Für Knöpfe, die in jeder Zeile stehen: erst beim Zeigen ein Kasten. */
 .btn-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
 .btn-quiet:hover:not(:disabled) { color: #fff; }
@@ -103,8 +105,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   padding: 7px 9px;
   transition: border-color var(--quick);
 }
-.input:hover:not(:disabled) { border-color: #6b86a2; }
-.input::placeholder { color: #8fa0b2; }
+.input:hover:not(:disabled) { border-color: var(--text-muted); }
+.input::placeholder { color: #95928c; }
 .muted { color: var(--text-muted); }
 .empty { padding: 18px 14px; color: var(--text-muted); text-align: center; }
 
@@ -137,16 +139,33 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .leaflet-container .leaflet-bar a { background: var(--surface-3); color: #fff; border-bottom-color: var(--border); transition: background-color var(--quick); }
 .leaflet-container .leaflet-bar a:hover { background: var(--hover); }
 .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface-2); color: #777; }
-.leaflet-container .leaflet-control-attribution, .leaflet-container .leaflet-control-scale-line { background: rgb(24 34 46 / 82%); color: #ddd; border-color: #ddd; text-shadow: none; }
+.leaflet-container .leaflet-control-attribution, .leaflet-container .leaflet-control-scale-line { background: rgb(20 20 20 / 82%); color: #ddd; border-color: #ddd; text-shadow: none; }
 .leaflet-container .leaflet-control-attribution a { color: #fff; }
 .leaflet-container .leaflet-tooltip { padding: 4px 8px; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); color: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 40%); }
 .leaflet-container .leaflet-tooltip-top::before { border-top-color: var(--border); }
 .leaflet-container .leaflet-tooltip-bottom::before { border-bottom-color: var(--border); }
 /* Ein neuer Einsatz setzt einmal auf der Karte auf. */
 .marker-new { animation: marker-new 0.35s var(--ease); }
+/* Wellen liegen als eigene Fläche hinter dem Zeichen, so bleibt dessen Rahmen frei. */
+.marker-new::after, .marker-mission.phase-working::after { content: ''; position: absolute; z-index: -1; inset: -2px; border-radius: 50%; opacity: 0; background: var(--brand-red); pointer-events: none; }
+.marker-new::after { animation: wave 1.3s 0.3s ease-out 3; }
+@keyframes wave { from { opacity: 0.8; } to { opacity: 0; transform: scale(2.6); } }
+/* Hier wird gearbeitet. */
+.marker-mission.phase-working::after { background: #40c057; animation: work-wave 2s ease-out infinite; }
+@keyframes work-wave { from { opacity: 0.7; } 70%, to { opacity: 0; transform: scale(1.8); } }
+.marker-built { animation: marker-built 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes marker-built { from { opacity: 0; transform: scale(0.2); } }
+.moment-gain b { position: absolute; translate: -50% -50%; color: #8ce99a; font: 700 26px/1 var(--font-head); text-shadow: 0 0 3px #000, 0 1px 6px #000; white-space: nowrap; animation: moment-gain 2.4s var(--ease) both; }
+@keyframes moment-gain { 0% { opacity: 0; transform: translateY(6px) scale(0.6); } 15% { opacity: 1; transform: translateY(-14px); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-62px); } }
+.moment-arrival i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border: 3px solid #f2c80f; border-radius: 50%; animation: moment-arrival 0.8s ease-out 2 both; }
+@keyframes moment-arrival { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(1.7); } }
+/* Ausrückende Fahrzeuge tauchen auf, statt aufzublitzen. */
+.marker-vehicle > div { animation: roll-out 0.45s ease-out; }
+@keyframes roll-out { from { opacity: 0; } }
 @keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }
 .leaflet-container { background: var(--surface-1); font: inherit; }
 .marker-pin {
+  position: relative;
   display: grid;
   place-items: center;
   width: 30px;
@@ -179,8 +198,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-vehicle > .trailer { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+/* Derselbe Zustand, wenn jemand die Animationen im Spiel ausschaltet. Das Blaulicht bleibt dann ruhig an. */
+:root.still *, :root.still ::before, :root.still ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 /* Blaulicht: beide Lampen im Wechsel, gut zwei Blitze je Sekunde. */
 .marker-vehicle .container-load { position: absolute; inset: 0; pointer-events: none; }
 .marker-vehicle .reverse-lights { stroke: #fff; stroke-width: 1.4; opacity: 0; }
@@ -204,7 +225,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .marker-vehicle.emergency .beacon { opacity: 0.6; }
 }
 .marker-call { background: var(--org); color: #fff; animation: ring 1.2s ease-in-out infinite; }
-@keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(103 65 217 / 45%); } }
+@keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(227 18 27 / 45%); } }
 @media (prefers-reduced-motion: reduce) { .marker-call { animation: none; } }
 /* Tabellen mit Knöpfen werden am Handy zu Karten, sonst liegt der Knopf außerhalb des Bildes. */
 @media (max-width: 600px) {
@@ -220,7 +241,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* Bedienung mit dem Finger: größere Ziele, und Eingaben ab 16 px, sonst zoomt das iPhone hinein. */
 @media (max-width: 900px), (pointer: coarse) {
-  body { font-size: 14px; }
   .btn { min-height: 38px; }
   .btn-small { min-height: 36px; padding: 4px 10px; }
   .link { min-width: 32px; min-height: 32px; }

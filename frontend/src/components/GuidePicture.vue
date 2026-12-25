@@ -10,7 +10,7 @@ defineProps<{ name: PictureName }>()
 </template>
 
 <style scoped>
-.picture { display: block; width: 100%; height: auto; border-radius: 6px; background: #171717; font-family: var(--font-body); }
+.picture { display: block; width: 100%; height: auto; border-radius: var(--radius); background: #171717; font-family: var(--font-body); }
 .picture :deep(.glow) { animation: glow 1.4s ease-in-out infinite; }
 .picture :deep(.bob) { animation: bob 0.9s ease-in-out infinite alternate; }
 .picture :deep(.blink) { animation: blink 0.8s steps(2) infinite; }

@@ -63,6 +63,6 @@ function start(template: MajorTemplate) {
 
 <style scoped>
 .push { margin-left: auto; }
-.running { width: 100%; text-align: left; border-left: 4px solid var(--brand-red); }
+.running { width: 100%; text-align: left; border-color: var(--brand-red); }
 .wait { color: var(--fms-3); font-variant-numeric: tabular-nums; }
 </style>

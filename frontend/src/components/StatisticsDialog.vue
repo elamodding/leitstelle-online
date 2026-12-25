@@ -112,7 +112,7 @@ const ownBelow = computed(() => {
 nav { display: flex; border-bottom: 1px solid var(--line); }
 nav button { padding: 10px 14px; background: none; border: 0; border-bottom: 3px solid transparent; }
 nav button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
-.body { --in-time: #3987e5; --too-late: #d95926; display: grid; gap: 22px; padding: 14px; }
+.body { --in-time: #b3aea4; --too-late: #d95926; display: grid; gap: 22px; padding: 14px; }
 section { display: grid; gap: 10px; min-width: 0; }
 h3 { font-size: 16px; }
 .hero strong { margin-right: 6px; color: #fff; font-size: 34px; line-height: 1; }

@@ -187,5 +187,5 @@ Die Version steht in der Datei `VERSION`. Ergebnis: `dist/leitstelle-live-instal
   (https://www.openstreetmap.org/copyright)
 - Landesgrenze (`seed/geo/germany.geojson`): aus geo-maps, Datenquelle OpenStreetMap, ODbL
 - Grenzen der Bundesländer (`seed/geo/states.geojson`, vereinfacht): Natural Earth, gemeinfrei
-- Schriften Exo 2 und Inter: SIL Open Font License (OFL), lokal ausgeliefert
+- Schriften Exo 2, Saira Condensed und Barlow: SIL Open Font License (OFL), lokal ausgeliefert
 - GraphHopper: Apache License 2.0

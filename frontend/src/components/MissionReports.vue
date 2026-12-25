@@ -29,10 +29,10 @@ async function send() {
 <template>
   <section>
     <div class="top">
-      <h3>Rückmeldung schreiben</h3>
-      <label class="muted" :title="game.alliance ? undefined : 'Dafür brauchst du einen Verbund'"><input v-model="toChat" type="checkbox" :disabled="!game.alliance" /> Im Verbundschat posten</label>
+      <h3>{{ game.simple ? 'Rückmeldungen' : 'Rückmeldung schreiben' }}</h3>
+      <label v-if="!game.simple" class="muted" :title="game.alliance ? undefined : 'Dafür brauchst du einen Verbund'"><input v-model="toChat" type="checkbox" :disabled="!game.alliance" /> Im Verbundschat posten</label>
     </div>
-    <form @submit.prevent="send">
+    <form v-if="!game.simple" @submit.prevent="send">
       <select class="input bricks" aria-label="Textbaustein einfügen" title="Textbaustein einfügen" @change="insert">
         <option value="">Textbaustein</option>
         <option v-for="line in game.world.snippets" :key="line">{{ line }}</option>

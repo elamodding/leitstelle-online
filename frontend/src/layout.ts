@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useGame } from './game'
 import { useGuide } from './guide'
 import { viewedPlayer } from './lib/api'
-import { arrange, dropTarget, move, normalize, resize, revealed, type Splitter } from './lib/layout'
+import { arrange, dropTarget, float, looseSize, move, normalize, only, raise, resize, revealed, slotsOf, stretch, type Rect, type Splitter, WINDOWS } from './lib/layout'
 import type { Layout, WindowKey, Zone } from './lib/types'
 
 const SAVE_MS = 500
@@ -58,34 +58,78 @@ export const useLayout = defineStore('layout', () => {
 
   /** Während der Einführung ist jedes erklärte Fenster offen, die eigene Anordnung bleibt unverändert gespeichert. */
   const guided = computed(() => guide.running || !!guide.lesson)
-  const shown = computed(() => (guided.value ? revealed(layout.value) : layout.value))
+  /** Bis zur ersten Wache zeigt die Einführung nur die Karte. Ohne sie braucht es die Fenster zum Bauen. */
+  const blank = computed(() => game.simple && !guide.own.length && (guide.running || !!game.me?.settings.setup))
+  /** In der einfachen Ansicht kommt der Funk erst mit der ersten Meldung dazu und der Chat mit einem Verbund. */
+  const windows = computed<WindowKey[]>(() => blank.value ? [] : WINDOWS.map((w) => w.key)
+    .filter((key) => !game.simple || (key === 'radio' ? game.radio.length > 0 : key === 'chat' ? !!game.alliance : true)))
+  const shown = computed(() => {
+    const all = guided.value ? revealed(layout.value) : layout.value
+    return windows.value.length < WINDOWS.length ? only(all, windows.value) : all
+  })
 
   /** Gerade gezogenes Fenster mit seinem Ziel. */
-  const drag = ref<{ key: WindowKey; x: number; y: number; target?: { zone: Zone; index: number } }>()
-  const arrangement = computed(() => arrange(shown.value, stage.value.width, stage.value.height))
+  const drag = ref<{ key: WindowKey; x: number; y: number; rect: Rect; target?: { zone: Zone; index: number } }>()
+  const isFloating = (key: WindowKey) => shown.value.floating.some((f) => f.key === key)
+  const arrangement = computed(() => {
+    const { width, height } = stage.value
+    const d = drag.value
+    // Ein freies Fenster folgt dem Zeiger, ein angedocktes bleibt bis zum Loslassen stehen.
+    return arrange(d && isFloating(d.key) ? float(shown.value, d.key, d.rect, width, height) : shown.value, width, height)
+  })
   /** So groß wäre das gezogene Fenster an der neuen Stelle. */
   const preview = computed(() => {
     const d = drag.value
-    if (!d?.target) return undefined
+    if (!d) return undefined
+    if (!d.target) return isFloating(d.key) ? undefined : d.rect
     return arrange(move(shown.value, d.key, d.target.zone, d.target.index), stage.value.width, stage.value.height).windows[d.key]
   })
 
-  function dragTo(key: WindowKey, x: number, y: number) {
-    drag.value = { key, x, y, target: dropTarget(shown.value, key, x, y, stage.value.width, stage.value.height) }
+  /** @param grip Abstand des Zeigers von der linken oberen Ecke des Fensters */
+  function dragTo(key: WindowKey, x: number, y: number, grip: { x: number; y: number }) {
+    const { width, height } = stage.value
+    const now = arrange(shown.value, width, height).windows[key]
+    if (!now) return
+    const size = looseSize(now, isFloating(key), height)
+    const rect = {
+      ...size,
+      x: Math.round(Math.max(0, Math.min(x - grip.x, width - size.width))), y: Math.round(Math.max(0, Math.min(y - grip.y, height - size.height))),
+    }
+    drag.value = { key, x, y, rect, target: dropTarget(shown.value, key, x, y, width, height) }
   }
   function drop() {
     const d = drag.value
     drag.value = undefined
-    if (d?.target) change(move(layout.value, d.key, d.target.zone, d.target.index))
+    if (!d) return
+    if (!d.target) return change(float(layout.value, d.key, d.rect, stage.value.width, stage.value.height))
+    const { zone, index } = d.target
+    // Fenster, die gerade nicht zu sehen sind, zählen für die Stelle nicht mit.
+    const before = shown.value[zone].filter((s) => s.key !== d.key)[index]
+    const at = layout.value[zone].filter((s) => s.key !== d.key).findIndex((s) => s.key === before?.key)
+    change(move(layout.value, d.key, zone, at < 0 ? Infinity : at))
   }
   function toggle(key: WindowKey) {
     const next = normalize(layout.value)
-    for (const slot of [...next.left, ...next.right, ...next.bottom]) if (slot.key === key) slot.collapsed = !slot.collapsed
+    for (const slot of slotsOf(next)) if (slot.key === key) slot.collapsed = !slot.collapsed
     change(next)
   }
-  const isCollapsed = (key: WindowKey) => [...shown.value.left, ...shown.value.right, ...shown.value.bottom].some((s) => s.key === key && s.collapsed)
+  const isCollapsed = (key: WindowKey) => slotsOf(shown.value).some((s) => s.key === key && s.collapsed)
   /** @param from Anordnung zu Beginn des Ziehens, `delta` zählt ab dort */
-  const resizeFrom = (from: Layout, splitter: Splitter, delta: number) => change(resize(from, splitter, delta, stage.value.width, stage.value.height))
+  const resizeFrom = (from: Layout, splitter: Splitter, delta: number) => change(resize(from, splitter, delta, stage.value.width, stage.value.height, only(from, windows.value)))
+  const stretchFrom = (from: Layout, key: WindowKey, edges: string, dx: number, dy: number) => change(stretch(from, key, edges, dx, dy, stage.value.width, stage.value.height))
+  const front = (key: WindowKey) => { if (!guided.value) change(raise(layout.value, key)) }
+  /** Verschiebt ein freies Fenster um einige Pixel, für die Bedienung mit der Tastatur. */
+  function nudge(key: WindowKey, dx: number, dy: number) {
+    const { width, height } = stage.value
+    const rect = arrange(layout.value, width, height).windows[key]!
+    change(float(layout.value, key, { ...rect, x: Math.max(0, Math.min(rect.x + dx, width - rect.width)), y: Math.max(0, Math.min(rect.y + dy, height - rect.height)) }, width, height))
+  }
+  /** Löst ein Fenster ohne Ziehen aus seiner Spalte und legt es in die Mitte. */
+  function release(key: WindowKey) {
+    const { width, height } = stage.value
+    const size = { width: Math.min(380, width), height: Math.round(height * 0.5) }
+    change(float(move(layout.value, key, 'left'), key, { ...size, x: Math.round((width - size.width) / 2), y: Math.round((height - size.height) / 3) }, width, height))
+  }
 
-  return { layout, shown, stage, wide, guided, drag, arrangement, preview, change, dragTo, drop, toggle, isCollapsed, resizeFrom }
+  return { windows, isFloating, stretchFrom, front, nudge, release, layout, shown, stage, wide, guided, drag, arrangement, preview, change, dragTo, drop, toggle, isCollapsed, resizeFrom }
 })

@@ -17,6 +17,15 @@ export interface Profile {
 /** Fenster rund um die Karte. */
 export type WindowKey = 'missions' | 'stations' | 'radio' | 'chat'
 export type Zone = 'left' | 'right' | 'bottom'
+/** Frei liegendes Fenster. Lage und Größe sind Anteile der ganzen Fläche, damit sie auf jeden Bildschirm passen. */
+export interface Floating {
+  key: WindowKey
+  x: number
+  y: number
+  width: number
+  height: number
+  collapsed: boolean
+}
 export interface Slot {
   key: WindowKey
   /** Anteil am Platz seiner Spalte oder Reihe. */
@@ -25,7 +34,11 @@ export interface Slot {
   collapsed: boolean
 }
 export interface Layout extends Record<Zone, Slot[]> {
+  /** Frei liegende Fenster, das letzte liegt oben. */
+  floating: Floating[]
   hidden: WindowKey[]
+  /** Seite des Hauptmenüs. */
+  menu: 'left' | 'right'
   leftWidth: number
   rightWidth: number
   bottomHeight: number
@@ -52,7 +65,9 @@ export interface PlayerSettings {
   foreignDesigns: boolean
   /** Die Lektionen nach dem ersten Einsatz werden angeboten. */
   learning: boolean
-  /** Schlüssel der erledigten Lektionen. */
+  /** Einfache Ansicht: Zuerst ist nur zu sehen, was man für die ersten Einsätze braucht. */
+  simple: boolean
+  /** Schlüssel der erledigten Lektionen, mit „skip“ davor die übersprungenen Ziele. */
   lessons: string[]
   /** Eigene Anordnung der Fenster, ohne Angabe gilt die Vorgabe. */
   layout?: Layout | null

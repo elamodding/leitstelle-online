@@ -134,7 +134,7 @@ async function remove() {
 
 <style scoped>
 .close { margin-left: auto; }
-.missing { margin: 0; padding: 6px 10px; list-style: none; background: #4a1417; border: 1px solid #8c2329; border-radius: 6px; color: #fff; }
+.missing { margin: 0; padding: 6px 10px; list-style: none; background: #4a1417; border: 1px solid #8c2329; border-radius: var(--radius); color: #fff; }
 .vehicle { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .stack { display: grid; gap: 8px; }
 .start { justify-self: start; }
