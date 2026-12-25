@@ -1,7 +1,7 @@
 import { formatFactor, formatNumber } from './format'
 import type { Booster, BoosterKind, Gift, RewardClaim, Rewards, SpecialReward } from './types'
 
-const WHAT: Record<BoosterKind, string> = {
+export const KIND_NAME: Record<BoosterKind, string> = {
   SPEED: 'Fahrgeschwindigkeit', WORK: 'Einsatzgeschwindigkeit', CREDITS: 'Credits', BUILD: 'Baugeschwindigkeit',
   TRAINING: 'Lehrgangsgeschwindigkeit',
 }
@@ -15,10 +15,10 @@ export const KIND_EFFECT: Record<BoosterKind, string> = {
   BUILD: 'Bauarbeiten, die in dieser Zeit beginnen, sind schneller fertig.',
   TRAINING: 'Lehrgänge, die in dieser Zeit beginnen, dauern kürzer.',
 }
-export const KINDS = Object.keys(WHAT) as BoosterKind[]
+export const KINDS = Object.keys(KIND_NAME) as BoosterKind[]
 
 /** „Doppelte Credits“ oder „1,5-fache Credits“ */
-export const giftName = (gift: Gift) => `${gift.factor === 2 ? 'Doppelte' : `${formatFactor(gift.factor)}-fache`} ${WHAT[gift.kind]}`
+export const giftName = (gift: Gift) => `${gift.factor === 2 ? 'Doppelte' : `${formatFactor(gift.factor)}-fache`} ${KIND_NAME[gift.kind]}`
 export const scopeName = (gift: Gift) => (gift.scope === 'ALLIANCE' ? 'Verbandsbooster' : 'Einzelspielerbooster')
 
 /** 90 → „1 Std. 30 Min.“ */

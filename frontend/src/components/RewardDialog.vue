@@ -32,7 +32,8 @@ async function use(booster: Booster) {
   if (!result) return
   game.setRewards(result)
   const started = result.active.find((b) => b.id === booster.id)
-  game.toast(started && !isRunning(started, game.serverNow())
+  // Die eigene Uhr kann der des Servers kurz hinterherhinken.
+  game.toast(started && !isRunning(started, game.serverNow() + 3000)
     ? `Eingereiht: ${giftName(booster)} beginnt nach dem laufenden Booster` : `Booster läuft: ${giftName(booster)}`, 'success')
 }
 </script>
@@ -57,12 +58,12 @@ async function use(booster: Booster) {
       </ol>
       <div class="row">
         <button v-if="!daily.claimed" class="btn btn-primary" :disabled="busy || !!viewedPlayer" @click="claim(api.claimDaily)">Tag {{ daily.day }} abholen</button>
-        <span v-else>Die nächste gibt es in {{ left(daily.nextAt) }}.</span>
+        <span v-else>Die nächste gibt es in {{ left(daily.nextAt) }}</span>
         <span class="muted">{{ rewards.boostersEnabled ? 'Am siebten Tag in Folge kommt ein zufälliger Booster dazu. ' : '' }}Lässt du einen Tag aus, geht es wieder bei Tag 1 los.</span>
       </div>
     </section>
 
-    <section v-for="{ reward, claimed } in rewards.specials.filter((s) => new Date(s.reward.endAt).getTime() > game.now)" :key="reward.id" class="special">
+    <section v-for="{ reward, claimed } in rewards.specials.filter((s) => new Date(s.reward.endAt).getTime() > game.now)" :key="reward.id" class="bonus">
       <header>
         <h3>{{ reward.title }}</h3>
         <span class="muted">{{ isOpen(reward, game.now) ? `noch ${left(reward.endAt)}` : `ab ${formatDateTime(reward.startAt)} Uhr` }}</span>
@@ -97,7 +98,7 @@ async function use(booster: Booster) {
       <ul v-if="stock.length" class="boosters">
         <li v-for="{ first, count } in stock" :key="first.id">
           <div>
-            <strong>{{ giftName(first) }}</strong><span v-if="count > 1"> {{ count }} Stück</span>
+            <strong>{{ giftName(first) }}</strong><span v-if="count > 1" class="count">{{ count }} Stück</span>
             <small class="muted">{{ scopeName(first) }}, {{ minutesText(first.minutes) }}{{ first.scope === 'ALLIANCE' ? ', wirkt für alle Mitglieder' : '' }}</small>
             <small class="muted">{{ KIND_EFFECT[first.kind] }}</small>
           </div>
@@ -114,11 +115,11 @@ async function use(booster: Booster) {
 <style scoped>
 section { padding: 14px; border-bottom: 1px solid var(--line); }
 section:last-child { border-bottom: 0; }
-.special { border-left: 3px solid var(--brand-red); }
+.bonus { border-left: 3px solid var(--brand-red); }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
 h3 { margin-right: auto; font-size: 16px; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.special ul { margin: 6px 0; padding-left: 20px; }
+.bonus ul { margin: 6px 0; padding-left: 20px; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .days li { display: grid; justify-items: center; gap: 2px; padding: 9px 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .days span, .days small { color: var(--text-muted); font-size: 12px; }
@@ -131,6 +132,7 @@ h3 { margin-right: auto; font-size: 16px; }
 .boosters li div { flex: 1 1 200px; }
 .boosters .running { border-left-color: #40c057; }
 .boosters small { display: block; }
+.count { margin-left: 8px; }
 .note { flex-basis: 100%; color: var(--fms-3); }
 @media (max-width: 560px) { .days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>
