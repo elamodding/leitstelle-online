@@ -252,6 +252,8 @@ class DiscordTest extends AdminFixtures {
     void newsAndVersionsArePostedOnce() {
         connect();
         setup();
+        // Der Minutentakt kann sich die laufende Version schon gemerkt haben.
+        db.sql("DELETE FROM discord_posts WHERE kind = 'release'").update();
         db.sql("INSERT INTO discord_posts (kind, ref) VALUES ('release', '0.0.1')").update();
         db.sql("INSERT INTO news (title, text, author, published_at) VALUES ('Früher', 'Alt', 'Team', now() - interval '1 day'), "
                 + "('Wartung am Abend', 'Um 22 Uhr', 'Team', now())").update();
