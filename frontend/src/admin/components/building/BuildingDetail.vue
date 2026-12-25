@@ -95,5 +95,5 @@ async function remove() {
 
 <style scoped>
 .detail { display: grid; gap: 10px; }
-fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
 </style>

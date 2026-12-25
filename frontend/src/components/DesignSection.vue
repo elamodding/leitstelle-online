@@ -62,7 +62,7 @@ const FIELDS = [
 .design { display: grid; gap: 24px; }
 section { display: grid; justify-items: start; gap: 8px; }
 .icon { width: 56px; height: 56px; object-fit: contain; }
-.banner { width: min(520px, 100%); max-height: 140px; object-fit: cover; border-radius: 4px; }
+.banner { width: min(520px, 100%); max-height: 140px; object-fit: cover; border-radius: var(--radius); }
 .row { display: flex; gap: 6px; }
 label { display: grid; gap: 5px; width: min(420px, 100%); }
 </style>

@@ -14,6 +14,23 @@ export interface Profile {
   settings: PlayerSettings
 }
 
+/** Fenster rund um die Karte. */
+export type WindowKey = 'missions' | 'stations' | 'radio' | 'chat'
+export type Zone = 'left' | 'right' | 'bottom'
+export interface Slot {
+  key: WindowKey
+  /** Anteil am Platz seiner Spalte oder Reihe. */
+  size: number
+  /** Nur die Titelzeile ist zu sehen. */
+  collapsed: boolean
+}
+export interface Layout extends Record<Zone, Slot[]> {
+  hidden: WindowKey[]
+  leftWidth: number
+  rightWidth: number
+  bottomHeight: number
+}
+
 export interface PlayerSettings {
   /** Größte Fahrstrecke freier Bodenfahrzeuge im Einsatzfenster, 250 = alle im erlaubten Umkreis. */
   maxDistanceKm: number
@@ -35,6 +52,8 @@ export interface PlayerSettings {
   learning: boolean
   /** Schlüssel der erledigten Lektionen. */
   lessons: string[]
+  /** Eigene Anordnung der Fenster, ohne Angabe gilt die Vorgabe. */
+  layout?: Layout | null
 }
 
 /** Gelände, das ein Gebäude in der Nähe braucht. */

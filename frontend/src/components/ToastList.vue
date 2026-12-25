@@ -25,7 +25,7 @@ watch(() => game.toasts.length, async (count, before) => {
 <style scoped>
 .layer { inset: auto 0 20px; width: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
 .toasts { display: grid; gap: 8px; justify-items: center; }
-.toast { background: var(--surface-3); border: 1px solid #5a5a5a; border-radius: var(--radius); padding: 9px 14px; color: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / 50%); }
+.toast { background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 14px; color: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / 50%); }
 .success { background: #1d5c2b; border-color: #2f9e44; }
 .error { background: #6b1216; border-color: var(--brand-red); }
 .toast-enter-active, .toast-leave-active { transition: opacity var(--calm), transform var(--calm) var(--ease); }

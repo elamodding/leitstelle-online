@@ -1,13 +1,18 @@
 :root {
-  --brand-black: #000000;
+  --brand-black: #0f161f;
   --brand-white: #ffffff;
   --brand-red: #e3121b;
-  --surface-1: #121212;
-  --surface-2: #1c1c1c;
-  --surface-3: #262626;
-  --line: #363636;
-  --text: #e4e4e4;
-  --text-muted: #a3a3a3;
+  --surface-1: #18222e;
+  --surface-2: #202c3a;
+  --surface-3: #2a394a;
+  --line: #2f3f51;
+  --text: #e3e9f0;
+  --text-muted: #a9b7c6;
+  /* Auswahl und normale Hauptknöpfe. Rot bleibt dem Alarm vorbehalten. */
+  --accent: #5aa9f0;
+  --accent-strong: #2a6db0;
+  --hover: #35475b;
+  --track: #101822;
 
   /* Status der Fahrzeuge (FMS) */
   --fms-1: #2f9e44;
@@ -37,8 +42,10 @@
   --font-head: 'Exo 2', 'Arial Narrow', sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
 
-  --border: #434343;
-  --radius: 5px;
+  --border: #41556b;
+  --radius: 8px;
+  --radius-large: 14px;
+  --shadow: 0 10px 30px rgb(4 10 18 / 45%);
   /* Bewegung zeigt nur, dass sich etwas geändert hat, und ist danach sofort vorbei. */
   --quick: 0.12s;
   --calm: 0.22s;
@@ -49,14 +56,14 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-html { color-scheme: dark; scrollbar-color: #4a4a4a transparent; scrollbar-width: thin; }
+html { color-scheme: dark; scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
 body {
   background: var(--brand-black);
   color: var(--text);
-  font: 13px/1.45 var(--font-body);
+  font: 14px/1.45 var(--font-body);
   overflow: hidden;
 }
-h1, h2, h3 { margin: 0; color: var(--brand-white); font-family: var(--font-head); font-weight: 800; font-style: italic; }
+h1, h2, h3 { margin: 0; color: var(--brand-white); font-family: var(--font-head); font-weight: 700; }
 p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -67,14 +74,16 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   background: var(--surface-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 5px 10px;
+  padding: 6px 12px;
   white-space: nowrap;
   transition: background-color var(--quick), border-color var(--quick), color var(--quick), opacity var(--quick);
 }
-.btn:hover:not(:disabled) { background: #343434; border-color: #5c5c5c; }
+.btn:hover:not(:disabled) { background: var(--hover); border-color: #587089; }
 .btn:active:not(:disabled) { translate: 0 1px; }
-.btn-primary { background: var(--brand-red); border-color: var(--brand-red); color: #fff; font-weight: 600; }
-.btn-primary:hover:not(:disabled) { background: #bf0f17; border-color: #bf0f17; }
+.btn-primary { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: #3480cb; border-color: #3480cb; }
+.btn-alarm { background: var(--brand-red); border-color: var(--brand-red); color: #fff; font-weight: 600; }
+.btn-alarm:hover:not(:disabled) { background: #bf0f17; border-color: #bf0f17; }
 /* Der Knopf, der als Nächstes dran ist, außerhalb der geführten Hinweise. */
 .glow { animation: glow-button 1.4s ease-in-out infinite; }
 @keyframes glow-button { 0%, 100% { box-shadow: 0 0 0 2px var(--guide); } 50% { box-shadow: 0 0 0 3px var(--guide), 0 0 20px 6px rgb(255 197 49 / 75%); } }
@@ -82,7 +91,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Für Knöpfe, die in jeder Zeile stehen: erst beim Zeigen ein Kasten. */
 .btn-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
 .btn-quiet:hover:not(:disabled) { color: #fff; }
-.btn-small { padding: 2px 7px; font-size: 12px; }
+.btn-small { padding: 3px 9px; font-size: 13px; }
 .link { background: none; border: 0; padding: 0; text-align: left; color: var(--text); }
 .link:hover { color: #fff; text-decoration: underline; }
 
@@ -94,8 +103,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   padding: 7px 9px;
   transition: border-color var(--quick);
 }
-.input:hover:not(:disabled) { border-color: #6a6a6a; }
-.input::placeholder { color: #8b8b8b; }
+.input:hover:not(:disabled) { border-color: #6b86a2; }
+.input::placeholder { color: #8fa0b2; }
 .muted { color: var(--text-muted); }
 .empty { padding: 18px 14px; color: var(--text-muted); text-align: center; }
 
@@ -126,9 +135,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Kartenmarker */
 .leaflet-container .leaflet-bar { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .leaflet-container .leaflet-bar a { background: var(--surface-3); color: #fff; border-bottom-color: var(--border); transition: background-color var(--quick); }
-.leaflet-container .leaflet-bar a:hover { background: #343434; }
+.leaflet-container .leaflet-bar a:hover { background: var(--hover); }
 .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface-2); color: #777; }
-.leaflet-container .leaflet-control-attribution, .leaflet-container .leaflet-control-scale-line { background: rgb(18 18 18 / 78%); color: #ddd; border-color: #ddd; text-shadow: none; }
+.leaflet-container .leaflet-control-attribution, .leaflet-container .leaflet-control-scale-line { background: rgb(24 34 46 / 82%); color: #ddd; border-color: #ddd; text-shadow: none; }
 .leaflet-container .leaflet-control-attribution a { color: #fff; }
 .leaflet-container .leaflet-tooltip { padding: 4px 8px; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); color: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 40%); }
 .leaflet-container .leaflet-tooltip-top::before { border-top-color: var(--border); }
@@ -136,7 +145,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Ein neuer Einsatz setzt einmal auf der Karte auf. */
 .marker-new { animation: marker-new 0.35s var(--ease); }
 @keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }
-.leaflet-container { background: #1a1a1a; font: inherit; }
+.leaflet-container { background: var(--surface-1); font: inherit; }
 .marker-pin {
   display: grid;
   place-items: center;
@@ -213,7 +222,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (max-width: 900px), (pointer: coarse) {
   body { font-size: 14px; }
   .btn { min-height: 38px; }
-  .btn-small { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+  .btn-small { min-height: 36px; padding: 4px 10px; }
   .link { min-width: 32px; min-height: 32px; }
   .input, input:not([type='checkbox'], [type='radio']), select, textarea { font-size: 16px; }
   input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; flex: none; }

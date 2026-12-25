@@ -115,7 +115,7 @@ async function start() {
 section { display: grid; gap: 8px; justify-items: start; }
 h3 { font-size: 16px; }
 section > .picture { max-width: 420px; }
-details { width: 100%; padding: 8px 10px; background: var(--surface-2); border-radius: 4px; }
+details { width: 100%; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius); }
 summary { cursor: pointer; font-weight: 600; }
 details p { margin-top: 6px; }
 ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }

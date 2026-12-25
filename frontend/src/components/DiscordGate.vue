@@ -81,7 +81,7 @@ async function renew() {
 
 <style scoped>
 .gate { height: 100%; overflow: auto; display: grid; align-content: start; justify-items: center; gap: 14px; padding: 24px 16px 32px; }
-.logo { width: min(300px, 70vw); }
+.logo { mix-blend-mode: lighten; width: min(300px, 70vw); }
 h1 { font-size: 24px; text-align: center; }
 .lead { max-width: 66ch; text-align: center; font-size: 15px; }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: min(1080px, 100%); margin: 8px 0 0; padding: 0; list-style: none; }

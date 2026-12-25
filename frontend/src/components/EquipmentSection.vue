@@ -84,7 +84,7 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
 <style scoped>
 .equipment { display: grid; gap: 8px; padding: 0 10px 10px; }
 ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .name { flex: 1 1 200px; }
 .name small { display: block; }
 .warn { color: var(--fms-3); }

@@ -30,7 +30,7 @@ function remove(key: string) {
 </template>
 
 <style scoped>
-fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
 legend { color: var(--text-muted); }
 .input { width: auto; max-width: 100%; }
 </style>

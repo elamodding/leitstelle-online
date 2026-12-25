@@ -37,12 +37,12 @@ function closed() {
 </template>
 
 <style scoped>
-dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: inherit; overflow: hidden; }
+dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-large); background: var(--surface-1); color: inherit; overflow: hidden; }
 dialog:focus-visible { outline: none; }
 dialog.wide { width: 95vw; height: 94vh; max-height: none; }
 dialog.full { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
 .frame:focus { outline: none; }
-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+dialog::backdrop { background: rgb(6 11 18 / 72%); }
 dialog[open] { animation: rise var(--calm) var(--ease); }
 dialog[open]::backdrop { animation: dim var(--calm); }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }

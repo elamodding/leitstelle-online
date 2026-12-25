@@ -79,6 +79,6 @@ const title = computed(() => (game.alliance ? `${game.alliance.name} [${game.all
 :deep(textarea.input) { font: inherit; color: inherit; resize: vertical; }
 :deep(.multiline) { white-space: pre-wrap; overflow-wrap: anywhere; }
 :deep(.scroll) { overflow-x: auto; }
-:deep(.card) { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; }
+:deep(.card) { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); overflow-wrap: anywhere; }
 :deep(.card.row) { display: flex; }
 </style>

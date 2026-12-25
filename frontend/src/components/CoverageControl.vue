@@ -25,7 +25,7 @@ const org = defineModel<Org | ''>('org', { required: true })
 </template>
 
 <style scoped>
-.coverage { position: absolute; z-index: 1000; left: 10px; bottom: 34px; max-width: calc(100% - 20px); display: grid; gap: 6px; padding: 8px 12px; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
+.coverage { position: absolute; z-index: 1000; left: 10px; bottom: 34px; max-width: calc(100% - 20px); display: grid; gap: 6px; padding: 8px 12px; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
 .row, ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 i { width: 14px; height: 14px; border-radius: 2px; border: 1px solid rgb(255 255 255 / 45%); }

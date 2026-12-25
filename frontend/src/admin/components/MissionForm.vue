@@ -109,7 +109,7 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
 
 <style scoped>
 .mission { display: grid; gap: 12px; }
-fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 legend { padding: 0 5px; font-weight: 600; }
 .entry { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .stack { display: grid; gap: 8px; }

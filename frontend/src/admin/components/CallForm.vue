@@ -42,7 +42,7 @@ function add(event: Event) {
 </template>
 
 <style scoped>
-fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 legend { padding: 0 5px; font-weight: 600; }
 .fields { margin-top: 8px; }
 </style>

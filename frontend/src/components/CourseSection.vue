@@ -116,7 +116,7 @@ h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .bar label { flex: 1 1 200px; display: grid; gap: 4px; }
 .text { padding: 0 10px 10px; }
 .note { color: var(--fms-3); }
-.people { max-height: 34vh; overflow: auto; margin: 0 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.people { max-height: 34vh; overflow: auto; margin: 0 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 fieldset { margin: 0; padding: 0 8px 8px; border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; }
 legend { padding: 8px 0 4px; font-weight: 600; color: #fff; }
 .person { display: flex; align-items: center; gap: 6px; }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import type { MissionPhase, MissionScope } from '@/lib/mission'
 import type { PersonKind } from '@/lib/types'
@@ -7,30 +7,25 @@ import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
 import CounterTile from './CounterTile.vue'
 import MissionCard from './MissionCard.vue'
+import UiIcon from './UiIcon.vue'
 
 const SPEED = ['Pause', '1x', '2x']
 const ICON = {
-  play: '<path d="M7 4.5l12 7.5-12 7.5z"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>',
   own: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4.5 3.4-7 7.5-7s7.5 2.5 7.5 7"/>',
   alliance: '<circle cx="9" cy="9" r="3.5"/><path d="M2.5 20c0-4 2.9-6 6.5-6s6.5 2 6.5 6M16 5.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.7 3.5 5.5"/>',
   major: '<path d="M12 2l2.4 6 6.1-2-3 5.6 4.5 4.4-6.4.6.4 5.9-4-4.5-4 4.5.4-5.9L2 16l4.5-4.4-3-5.6 6.1 2z"/>',
-  planned: '<path d="M4 5.5h16V20H4zM4 10h16M8.5 3v5M15.5 3v5"/>',
-  open: '<path d="M12 3.5L22 20.5H2zM12 10v4.5M12 17.5v.01"/>',
-  enroute: '<path d="M2.5 6h11v10h-11zM13.5 9.5h4.5l3.5 3.5v3h-8"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
-  working: '<path d="M14.5 4a5 5 0 0 0-5 6.5L3.5 17a2.1 2.1 0 0 0 3 3l6.5-6a5 5 0 0 0 6.5-6.5l-3 3-3-1-1-3 3-3z"/>',
   patients: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
   persons: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21l1-7-2-1 1.5-4h7l1.5 4-2 1 1 7"/>',
 }
-const SCOPES: { key: MissionScope; icon: string; label: string }[] = [
-  { key: 'own', icon: ICON.own, label: 'Eigene Einsätze, aktiv und maximal' },
-  { key: 'alliance', icon: ICON.alliance, label: 'Freigegebene Einsätze des Verbunds' },
-  { key: 'major', icon: ICON.major, label: 'Großlagen des Verbunds und für alle Spieler' },
+const SCOPES: { key: MissionScope; icon: string; caption: string; label: string }[] = [
+  { key: 'own', icon: ICON.own, caption: 'Eigene', label: 'Eigene Einsätze' },
+  { key: 'alliance', icon: ICON.alliance, caption: 'Verbund', label: 'Freigegebene Einsätze des Verbunds' },
+  { key: 'major', icon: ICON.major, caption: 'Großlagen', label: 'Großlagen des Verbunds und für alle Spieler' },
 ]
 const PHASES: { key: MissionPhase; caption: string }[] = [
-  { key: 'open', caption: 'nicht alarmiert' },
+  { key: 'open', caption: 'Wartend' },
   { key: 'enroute', caption: 'Anfahrt' },
-  { key: 'working', caption: 'in Arbeit' },
+  { key: 'working', caption: 'In Arbeit' },
 ]
 
 const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }[] = [
@@ -40,6 +35,10 @@ const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }
 
 const game = useGame()
 const list = useMissionList()
+
+/** Weitere Filter sind erst auf Wunsch zu sehen. Der Knopf zeigt, wie viele davon gerade wirken. */
+const more = ref(false)
+const active = computed(() => list.scopes.size + list.persons.size + (list.search ? 1 : 0))
 
 function resetFilter() {
   list.scopes.clear()
@@ -53,65 +52,49 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 </script>
 
 <template>
-  <BasePanel title="Einsätze">
+  <BasePanel title="Einsätze" :count="`${list.scopeCounts.own}/${game.maxMissions}`">
     <template #actions>
-      <button class="btn btn-small" :aria-pressed="game.sound" @click="game.toggleSound">
-        Ton {{ game.sound ? 'an' : 'aus' }}
+      <button class="btn btn-small tempo" :class="{ paused: game.me?.gameSpeed === 0 }" data-guide="speed" title="Tempo wechseln: 1x, 2x oder Pause" :aria-label="`Tempo ${SPEED[game.me?.gameSpeed ?? 1]}, wechseln`" @click="game.cycleSpeed">
+        <UiIcon :name="game.me?.gameSpeed === 0 ? 'pause' : 'play'" /> {{ SPEED[game.me?.gameSpeed ?? 1] }}
+      </button>
+      <button class="btn btn-small" :aria-pressed="game.sound" aria-label="Ton bei neuen Einsätzen" :title="game.sound ? 'Ton ist an' : 'Ton ist aus'" @click="game.toggleSound">
+        <UiIcon :name="game.sound ? 'sound' : 'mute'" />
+      </button>
+      <button class="btn btn-small" :aria-pressed="more" aria-controls="mission-filter" :aria-label="active ? `Weitere Filter, ${active} aktiv` : 'Weitere Filter'" title="Suchen, sortieren und filtern" @click="more = !more">
+        <UiIcon name="filter" /><b v-if="active" class="active">{{ active }}</b>
       </button>
     </template>
     <template #toolbar>
       <div class="toolbar">
-        <div class="tiles">
-          <CounterTile
-            data-guide="speed"
-            :icon="game.me?.gameSpeed === 0 ? ICON.pause : ICON.play"
-            :value="SPEED[game.me?.gameSpeed ?? 1] ?? ''"
-            label="Spielgeschwindigkeit wechseln (1x, 2x, Pause)"
-            @click="game.cycleSpeed"
-          />
-          <CounterTile
-            v-for="scope in SCOPES"
-            :key="scope.key"
-            :icon="scope.icon"
-            :value="scope.key === 'own' ? `${list.scopeCounts.own}/${game.maxMissions}` : list.scopeCounts[scope.key]"
-            :label="`Filter ${scope.label}`"
-            :aria-pressed="list.scopes.has(scope.key)"
-            @click="list.toggleScope(scope.key)"
-          />
-          <CounterTile :icon="ICON.planned" value="0/0" label="Geplante Einsätze (kommen später)" disabled />
+        <div class="phases" role="group" aria-label="Statusfilter">
+          <button
+            v-for="phase in PHASES" :key="phase.key" :class="`phase-${phase.key}`" :aria-label="`Filter ${phase.caption}: ${list.counts[phase.key]}`"
+            :aria-pressed="list.phases.has(phase.key)" @click="list.togglePhase(phase.key)"
+          >
+            <i /><b>{{ list.counts[phase.key] }}</b> {{ phase.caption }}
+          </button>
         </div>
-        <div class="tiles" role="group" aria-label="Statusfilter">
-          <CounterTile
-            v-for="phase in PHASES"
-            :key="phase.key"
-            :class="`phase-${phase.key} status`"
-            :icon="ICON[phase.key]"
-            :value="list.counts[phase.key]"
-            :caption="phase.caption"
-            :label="`Filter ${phase.caption}`"
-            :aria-pressed="list.phases.has(phase.key)"
-            @click="list.togglePhase(phase.key)"
-          />
-          <CounterTile
-            v-for="person in PERSONS"
-            :key="person.key"
-            :icon="person.icon"
-            :value="list.personCounts[person.key]"
-            :caption="person.caption"
-            :label="`Filter ${person.label}`"
-            :aria-pressed="list.persons.has(person.key)"
-            @click="list.togglePersons(person.key)"
-          />
-        </div>
-        <div class="controls">
-          <select v-model="list.sort" class="input sort" aria-label="Einsätze sortieren">
-            <option value="oldest">Älteste</option>
-            <option value="newest">Neueste</option>
-            <option value="distance">Entfernung</option>
-            <option value="credits">Credits</option>
-            <option value="shared">Freigegebene zuerst</option>
-          </select>
-          <input v-model="list.search" class="input search" type="search" placeholder="Einsatz suchen" aria-label="Einsatz suchen" />
+        <div v-if="more" id="mission-filter" class="more">
+          <div class="tiles">
+            <CounterTile
+              v-for="scope in SCOPES" :key="scope.key" :icon="scope.icon" :value="list.scopeCounts[scope.key]" :caption="scope.caption"
+              :label="`Filter ${scope.label}`" :aria-pressed="list.scopes.has(scope.key)" @click="list.toggleScope(scope.key)"
+            />
+            <CounterTile
+              v-for="person in PERSONS" :key="person.key" :icon="person.icon" :value="list.personCounts[person.key]" :caption="person.caption"
+              :label="`Filter ${person.label}`" :aria-pressed="list.persons.has(person.key)" @click="list.togglePersons(person.key)"
+            />
+          </div>
+          <div class="controls">
+            <select v-model="list.sort" class="input sort" aria-label="Einsätze sortieren">
+              <option value="oldest">Älteste zuerst</option>
+              <option value="newest">Neueste zuerst</option>
+              <option value="distance">Nach Entfernung</option>
+              <option value="credits">Nach Credits</option>
+              <option value="shared">Freigegebene zuerst</option>
+            </select>
+            <input v-model="list.search" class="input search" type="search" placeholder="Einsatz suchen" aria-label="Einsatz suchen" />
+          </div>
         </div>
       </div>
     </template>
@@ -134,18 +117,26 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 </template>
 
 <style scoped>
-.toolbar { display: grid; gap: 4px; padding: 6px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.status { --tile-icon: var(--phase); }
-.phase-open { --tile-icon: var(--fms-5); }
-.controls { display: flex; flex-wrap: wrap; gap: 4px; }
-.controls .input { padding: 4px 6px; }
+.tempo { display: inline-flex; align-items: center; gap: 5px; }
+.paused { background: #6b4a00; border-color: #a87400; color: #fff; }
+.active { margin-left: 5px; }
+.toolbar { display: grid; gap: 8px; padding: 2px 10px 10px; }
+.phases { display: flex; gap: 6px; }
+.phases button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: 16px; color: var(--text-muted); font-size: 13px; white-space: nowrap; transition: background-color var(--quick), border-color var(--quick); }
+.phases button:hover { background: var(--surface-3); }
+.phases button[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); color: #fff; }
+.phases i { width: 9px; height: 9px; border-radius: 50%; background: var(--phase); }
+.phases b { color: #fff; font-variant-numeric: tabular-nums; }
+.more { display: grid; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.controls .input { padding: 5px 8px; }
 .sort { flex: 0 1 auto; width: auto; }
 .search { flex: 1 1 130px; min-width: 0; }
 .reset { margin-top: 8px; }
-.list { position: relative; }
+.list { position: relative; display: grid; gap: 8px; padding: 0 10px 10px; }
 .mission-enter-active, .mission-move { transition: opacity 0.3s, transform 0.3s var(--ease); }
 .mission-enter-from { opacity: 0; transform: translateX(24px); }
-.mission-leave-active { position: absolute; left: 0; right: 0; transition: opacity 0.18s; }
+.mission-leave-active { position: absolute; left: 10px; right: 10px; transition: opacity 0.18s; }
 .mission-leave-to { opacity: 0; }
 </style>

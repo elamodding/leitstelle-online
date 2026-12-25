@@ -704,6 +704,17 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 - `lib/sorting.ts` (`useSorting`) liefert die Sortierung per Spaltenkopf (Komponente `SortHeader`) für die
   Fahrzeugtabellen.
 
+### Fenster rund um die Karte
+
+- `lib/layout.ts` rechnet eine Anordnung in Rechtecke um: Spalten links und rechts, eine Reihe unter der Karte, die Karte bekommt den Rest.
+  Auch Ziehen, Größe ändern und Ablegen sind dort reine Funktionen, geprüft in `tests/layout.test.ts`
+- `layout.ts` hält die Anordnung und speichert sie verzögert über `PUT /me/settings`. Der Server prüft nur die Form (`WindowLayout`), welche
+  Fenster es gibt, weiß allein die Oberfläche. Fehlende Fenster ergänzt `normalize` an ihrem üblichen Platz
+- Alle Fenster sind Geschwister mit fester Reihenfolge im Dokument und ändern nur ihre Lage. Deshalb bleiben Filter und angefangene Texte erhalten
+- Ein neues Fenster braucht einen Schlüssel in `WindowKey`, einen Eintrag in `WINDOWS` und in der ersten Vorlage sowie ein `WindowFrame` im `Dashboard`
+- Unter 1200 Pixeln gibt es Reiter statt Fenster. Während Einführung und Lektionen sind Einsätze, Wachen und Funk immer offen
+- Meldet der Server nach einem neuen Verbindungsaufbau eine andere Version, lädt sich die Seite neu (`checkVersion` in `game.ts`)
+
 ## Neue Anforderungsart ergänzen
 
 1. Eine Spring-Komponente schreiben, die `missions/RequirementRule` implementiert: `type()` liefert den

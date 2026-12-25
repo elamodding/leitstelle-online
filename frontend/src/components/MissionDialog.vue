@@ -336,9 +336,9 @@ function onClick(event: MouseEvent) {
 .head s { opacity: 0.6; }
 .status { flex: 1; max-width: 560px; margin-left: auto; text-align: right; display: grid; gap: 6px; }
 .status p { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; }
-.bar { height: 16px; background: #000; border-radius: 3px; overflow: hidden; }
+.bar { height: 16px; background: var(--track); border-radius: 6px; overflow: hidden; }
 .bar div { height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
-.staff { padding: 1px 7px; border-radius: 3px; background: var(--org); color: #fff; text-transform: uppercase; font-size: 11px; }
+.staff { padding: 1px 7px; border-radius: 6px; background: var(--org); color: #fff; text-transform: uppercase; font-size: 11px; }
 .none { background: var(--surface-1); color: var(--text-muted); }
 .banner { padding: 8px 12px; background: #8c1a20; color: #fff; font-weight: 600; }
 .banner.ok { background: #23662f; }

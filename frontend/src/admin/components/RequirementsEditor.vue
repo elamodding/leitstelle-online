@@ -63,7 +63,7 @@ const orgs = Object.entries(ORG_LABEL) as [Org, string][]
 </template>
 
 <style scoped>
-.list { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.list { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 legend { padding: 0 5px; font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .row .input { flex: 1 1 120px; width: auto; min-width: 0; padding: 5px 6px; }

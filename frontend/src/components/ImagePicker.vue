@@ -54,7 +54,7 @@ async function send(picture: File, name: string) {
 .new { display: grid; justify-items: start; gap: 8px; }
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 li button { display: grid; gap: 6px; width: 100%; padding: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
-li button:hover { border-color: #6a6a6a; }
+li button:hover { border-color: #6b86a2; }
 img { width: 100%; height: 76px; object-fit: contain; }
 li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

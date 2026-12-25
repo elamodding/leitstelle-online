@@ -117,7 +117,7 @@ section { display: grid; gap: 10px; min-width: 0; }
 h3 { font-size: 16px; }
 .hero strong { margin-right: 6px; color: #fff; font-size: 34px; line-height: 1; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0; }
-.tiles div { padding: 8px 10px; background: var(--surface-2); border-radius: 4px; }
+.tiles div { padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius); }
 dt { color: var(--text-muted); font-size: 12px; }
 dd { margin: 0; color: #fff; font-size: 17px; font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
@@ -127,7 +127,7 @@ i.good { background: var(--in-time); }
 i.late { background: var(--too-late); }
 .use { display: grid; grid-template-columns: 190px 1fr 48px; align-items: center; gap: 10px; }
 .use b { text-align: right; font-variant-numeric: tabular-nums; }
-.track { height: 10px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.track { height: 10px; border-radius: var(--radius); background: var(--surface-3); overflow: hidden; }
 .track span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--in-time); }
 .own td { color: #fff; font-weight: 600; background: var(--surface-3); }
 @media (max-width: 520px) { .use { grid-template-columns: 120px 1fr 44px; } }

@@ -73,7 +73,7 @@ function show(place: Place) {
 .picker { display: grid; gap: 6px; isolation: isolate; }
 .canvas { height: 300px; cursor: crosshair; }
 .search { position: relative; }
-ul { position: absolute; z-index: 1100; left: 0; right: 0; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
+ul { position: absolute; z-index: 1100; left: 0; right: 0; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
 li button { width: 100%; padding: 6px 8px; background: none; border: 0; text-align: left; }
-li button:hover, li button:focus { background: #444; }
+li button:hover, li button:focus { background: var(--hover); }
 </style>

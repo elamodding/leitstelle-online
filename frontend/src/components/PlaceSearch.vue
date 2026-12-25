@@ -65,7 +65,7 @@ function move(step: number) {
 <style scoped>
 .search { position: relative; width: min(280px, 40vw); }
 .input { padding: 5px 9px; }
-ul { position: absolute; z-index: 2000; top: 100%; left: 0; right: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; }
-li { padding: 6px 8px; border-radius: 3px; cursor: pointer; }
-li[aria-selected='true'] { background: #444; color: #fff; }
+ul { position: absolute; z-index: 2000; top: 100%; left: 0; right: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
+li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+li[aria-selected='true'] { background: var(--hover); color: #fff; }
 </style>

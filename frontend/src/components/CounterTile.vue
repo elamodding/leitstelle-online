@@ -31,9 +31,10 @@ defineProps<{
   transition: background-color var(--quick), border-color var(--quick), box-shadow var(--quick);
 }
 .tile:hover:not(:disabled) { border-color: var(--text-muted); }
-.tile[aria-pressed='true'] { background: var(--brand-black); border-color: var(--brand-white); box-shadow: inset 0 -3px var(--brand-red); }
+.tile[aria-pressed='true'] { background: var(--accent-strong); border-color: var(--accent); }
 .main { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
 svg { color: var(--tile-icon, currentColor); flex: none; }
 b { color: var(--brand-white); font-variant-numeric: tabular-nums; }
 .caption { font-size: 11px; line-height: 1.15; color: var(--text-muted); text-align: center; overflow-wrap: anywhere; }
+.tile[aria-pressed='true'] .caption { color: #fff; }
 </style>

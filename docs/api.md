@@ -147,7 +147,9 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 ```json
 { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
   "situationReports": true, "tutorial": false, "setup": false, "foreignDesigns": true,
-  "learning": true, "lessons": ["screen", "expand"] }
+  "learning": true, "lessons": ["screen", "expand"],
+  "layout": { "left": [{ "key": "missions", "size": 1, "collapsed": false }], "right": [{ "key": "stations", "size": 3, "collapsed": false }],
+    "bottom": [], "hidden": ["chat"], "leftWidth": 370, "rightWidth": 370, "bottomHeight": 260 } }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -162,9 +164,10 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `learning` | nach der Einführung die nächste Lektion anbieten. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `lessons` | erledigte Lektionen | höchstens 30 Namen aus 2 bis 20 Kleinbuchstaben | `[]` |
 | `foreignDesigns` | [Grafiken](#grafikpacks) der Verbundsmitglieder zeigen | `true`, `false` | `true` |
+| `layout` | Anordnung der Fenster links, rechts und unter der Karte. `size` ist der Anteil am Platz (0,05 bis 20), die drei Maße sind Pixel (100 bis 3000) | Fensternamen aus 2 bis 20 Kleinbuchstaben, jeder höchstens einmal | fehlt, dann gilt die Vorgabe der Oberfläche |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
-gespeichert. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
+gespeichert. Nur ein fehlendes `layout` lässt die gespeicherte Anordnung stehen. Andere gespeicherte Einstellungen bleiben erhalten. Die Entfernung filtert nur die Anzeige im
 Client; `alarm` prüft sie nicht.
 
 ### GET /api/v1/me/transactions?before={id}

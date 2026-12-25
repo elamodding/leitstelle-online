@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.27.0
+
+### Für Betreiber
+
+- Die Spielseite lädt sich nach einem Update selbst neu, sobald kein Dialog offen ist und niemand tippt. Das gilt ab dem nächsten Update.
+  Wer dieses Update mit offener Seite erlebt, muss sie noch einmal selbst neu laden (Strg + F5)
+- Neue Ausrüstung, Fahrzeugfunktionen und Einsatzvorlagen kommen beim Start von selbst dazu. Preise und Werte änderst du wie gewohnt unter „Inhalte“
+- Die Anordnung der Fenster liegt in den Einstellungen des Kontos. Eine Datenbankmigration gibt es nicht
+
 ## 0.26.0
 
 ### Für Betreiber

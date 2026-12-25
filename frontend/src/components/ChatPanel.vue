@@ -116,7 +116,7 @@ onBeforeUnmount(() => observer?.disconnect())
 <template>
   <BasePanel title="Chat">
     <template v-if="game.alliance && game.has('chat')" #actions>
-      <button class="btn btn-small" :class="{ on: manage }" :aria-pressed="manage" @click="manage = !manage">Nachrichten verwalten</button>
+      <button class="btn btn-small" :class="{ on: manage }" :aria-pressed="manage" title="Nachrichten verwalten" @click="manage = !manage">Verwalten</button>
       <button
         class="btn btn-small" :aria-pressed="game.chatSound" aria-label="Ton bei neuen Nachrichten"
         :title="game.chatSound ? 'Chat-Ton ist an' : 'Chat-Ton ist aus'" @click="game.toggleChatSound"
@@ -180,7 +180,7 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-.on, .on:hover { background: #2b7a3a; border-color: #2b7a3a; color: #fff; }
+.on, .on:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .join { margin-top: 10px; white-space: normal; }
 .chat { display: flex; flex-direction: column; height: 100%; }
 /* Lange Mitteilungen dürfen die Nachrichten nicht verdrängen. */

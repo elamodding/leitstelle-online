@@ -89,12 +89,12 @@ onBeforeUnmount(() => {
     <template #actions>
       <button v-if="!viewedPlayer && game.buildings.size" class="btn btn-small" :class="{ on: shown }" :aria-pressed="shown" title="Verdienst und Einsätze je Wache einblenden" @click="toggleNumbers">Statistik</button>
       <BuildMenu />
-      <input v-model="search" class="input find" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" />
     </template>
     <template #toolbar>
+      <div v-if="game.buildings.size > 1" class="searching"><input v-model="search" class="input" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" /></div>
       <div v-if="tabs.length > 1" class="filter" role="group" aria-label="Wachen filtern">
         <button v-for="{ key, label } in tabs" :key="key" class="btn btn-small" :class="{ on: filters.has(key) }" :aria-pressed="filters.has(key)" @click="toggleFilter(key)">{{ label }}</button>
-        <button class="btn btn-small all" :disabled="!filters.size" @click="filters.clear()">Alle anzeigen</button>
+        <button v-if="filters.size" class="btn btn-small all" @click="filters.clear()">Alle anzeigen</button>
       </div>
     </template>
     <section v-for="{ building, vehicles } in stations" :key="building.id">
@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
         <button class="link name" :aria-expanded="!collapsed.has(building.id)" @click="toggle(building.id)">
           <svg v-if="building.slots" class="arrow" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
           <OrgIcon :org="orgOf(building)" :size="14" />
-          {{ building.name }} <span class="muted">
+          <span class="words">{{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
             <template v-if="building.volunteer">{{ orgOf(building) === 'fire' ? 'FF' : 'Ehrenamt' }} · </template>
             <template v-if="building.constructions.length"><span class="work">{{ isUnfinished(building) ? 'im Bau' : 'Ausbau' }}, noch {{ formatDuration(remaining(building.constructions[0]!, game.now)) }}</span> </template>
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
             <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
             <template v-if="building.beds"><template v-if="building.slots"> · </template>Betten {{ building.occupied }}/{{ building.beds }}</template>
             <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>
-          </span>
+          </span></span>
         </button>
         <button class="btn btn-small btn-quiet" :data-guide="building.id === guide.station?.id ? 'station-details' : undefined" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
       </div>
@@ -141,9 +141,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.find { flex: 0 1 130px; min-width: 0; padding: 2px 8px; }
-.filter { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
-.on, .on:hover { background: #2b7a3a; border-color: #2b7a3a; color: #fff; }
+.searching { padding: 0 10px 8px; }
+.searching .input { padding: 5px 10px; }
+.filter { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px; }
+.on, .on:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .numbers { display: flex; flex-wrap: wrap; gap: 2px 14px; width: 100%; padding: 5px 10px 5px 27px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 13px; text-align: left; cursor: pointer; }
 .numbers:hover { background: var(--surface-2); }
 .numbers b { color: #fff; }
@@ -151,18 +152,20 @@ onBeforeUnmount(() => {
 .all { margin-left: auto; }
 .station { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
-.name .muted { font-weight: 400; }
+.words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.name .muted { display: block; font-size: 13px; font-weight: 400; }
 .arrow { flex: none; color: var(--text-muted); transition: rotate var(--calm) var(--ease); }
 [aria-expanded='true'] .arrow { rotate: 90deg; }
 .fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--calm) var(--ease); }
 .fold.closed { grid-template-rows: 0fr; }
 .fold > ul { min-height: 0; overflow: hidden; }
 .fold.closed > ul { padding-block: 0; }
-ul { margin: 0; padding: 4px 8px 8px 27px; list-style: none; transition: padding var(--calm) var(--ease); }
+ul { margin: 0; padding: 4px 8px 8px 16px; list-style: none; transition: padding var(--calm) var(--ease); }
 .name:hover { text-decoration: none; }
 .work { color: #e0a526; }
 .more { margin-left: auto; }
 .reason { flex-basis: 100%; padding-left: 28px; color: var(--fms-3); }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
+li > .link { flex: 1 1 110px; min-width: 0; text-align: left; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .filter { flex-wrap: nowrap; overflow-x: auto; } .filter .btn { flex: none; } }
 </style>

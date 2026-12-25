@@ -33,7 +33,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <template>
   <div ref="root" class="build" @keydown.esc="open = false">
-    <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" @click="open = !open">Neues Gebäude bauen</button>
+    <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" title="Neues Gebäude bauen" @click="open = !open">Bauen</button>
     <ul v-if="open">
       <template v-for="group in groups" :key="group.title">
         <li class="group">{{ group.title }}</li>
@@ -51,13 +51,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <style scoped>
 .build { position: relative; }
-ul { position: absolute; max-height: 60vh; overflow: auto; z-index: 20; top: 100%; right: 0; width: min(290px, 92vw); margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid #4a4a4a; border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
+ul { position: absolute; max-height: 60vh; overflow: auto; z-index: 20; top: 100%; right: 0; width: min(290px, 92vw); margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / 50%); }
 .group { padding: 6px 8px 2px; font-weight: 600; }
 .group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line); }
-li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: 3px; text-align: left; }
+li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: 6px; text-align: left; }
 li button:hover { background: var(--surface-1); }
 .muted { margin-left: auto; font-variant-numeric: tabular-nums; }
-/* Am großen Bildschirm liegt die Wachenliste unten, dort klappt das Menü nach oben auf. */
-@media (min-width: 1200px) { ul { top: auto; bottom: 100%; margin: 0 0 4px; } }
 @media (max-width: 700px) { .build { position: static; } ul { left: 8px; right: 8px; width: auto; max-height: 55vh; top: 44px; } li button { min-height: 42px; } }
 </style>

@@ -145,12 +145,12 @@ function move(index: number, by: number) {
 
 <style scoped>
 .text { padding: 10px; }
-.chip { padding: 2px 8px; border-radius: 3px; font-weight: 600; }
+.chip { padding: 2px 8px; border-radius: 6px; font-weight: 600; }
 .form { display: grid; gap: 10px; padding: 12px 10px; border-top: 1px solid var(--line); }
 h3 { font-size: 15px; }
 .line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .line label { display: grid; gap: 4px; }
 .grow { flex: 1 1 180px; }
 .count { width: 72px; }
-.color { width: 60px; height: 34px; padding: 2px; border: 1px solid #4a4a4a; border-radius: 4px; background: var(--brand-black); }
+.color { width: 60px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--brand-black); }
 </style>

@@ -167,7 +167,7 @@ tbody tr:hover { background: var(--surface-2); }
 .needed td:first-child { box-shadow: inset 3px 0 0 var(--mission-enroute); }
 .chosen, tbody .chosen:hover { background: #1f3d27; }
 .off { cursor: not-allowed; opacity: 0.6; }
-.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 3px; color: var(--mission-enroute); font-size: 11px; }
+.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: 6px; color: var(--mission-enroute); font-size: 11px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; }
 /* Die Wache steckt meist schon im Funkrufnamen. */
