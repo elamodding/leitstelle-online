@@ -108,6 +108,7 @@ onBeforeUnmount(() => {
             <template v-if="building.constructions.length"><span class="work">{{ isUnfinished(building) ? 'im Bau' : 'Ausbau' }}, noch {{ formatDuration(remaining(building.constructions[0]!, game.now)) }}</span> </template>
             <template v-if="building.slots">{{ Math.min(game.usedSlots(building), vehicles.length) }}/{{ building.slots }}</template>
             <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>
+            <template v-if="building.control">{{ building.control.kind }} · Disponenten {{ building.control.dispatchers.length }}/{{ game.limits.dispatchers }}</template>
             <template v-if="building.classrooms">Lehrgänge {{ building.courses.length }}/{{ building.classrooms }}</template>
             <template v-if="building.beds"><template v-if="building.slots"> · </template>Betten {{ building.occupied }}/{{ building.beds }}</template>
             <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>

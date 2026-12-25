@@ -39,6 +39,8 @@ class MissionRepository {
      * @param expiresAt  festes Ende einer globalen Lage, sonst {@code null}
      * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
      * @param workSpeed  Tempo der laufenden Abarbeitung, 2 = doppelt so schnell. {@code workRemainingMs} gilt für Tempo 1
+     * @param creditsFactor Anteil der Vergütung, den es gibt. In {@code credits} ist er schon eingerechnet
+     * @param dispatcher Disponent, der ihn übernommen hat, sonst {@code null}
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
@@ -46,7 +48,7 @@ class MissionRepository {
                    State state, long workRemainingMs, Instant workEndsAt, double workSpeed, Instant createdAt, long version,
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
                    boolean major, boolean global, int scale, Instant expiresAt, String special, CallState callState,
-                   Call call) {
+                   Call call, double creditsFactor, String dispatcher) {
 
         /** Restliche Arbeit bei Tempo 1. */
         long remainingAt(Instant now) {
@@ -77,7 +79,7 @@ class MissionRepository {
                    work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
                    (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, global, scale,
                    expires_at, special,
-                   call_state, call_json
+                   call_state, call_json, credits_factor, dispatcher
             FROM missions
             """;
 
@@ -120,6 +122,24 @@ class MissionRepository {
         return userIds.isEmpty() ? List.of() : db.sql("SELECT id FROM missions WHERE state = 'OPEN' AND NOT global "
                         + "AND work_ends_at IS NOT NULL AND user_id IN (:users) ORDER BY id")
                 .param("users", userIds).query(Long.class).list();
+    }
+
+    /** Eigene Einsätze, zu denen noch niemand alarmiert ist und um die sich kein Verbund kümmert, der älteste zuerst. */
+    List<Long> unattended(long userId) {
+        return db.sql("""
+                        SELECT m.id FROM missions m WHERE m.user_id = :user AND m.state = 'OPEN' AND NOT m.major
+                            AND m.alliance_id IS NULL AND m.special IS NULL AND m.dispatched_at IS NULL
+                            AND m.work_ends_at IS NULL AND m.work_remaining_ms > 0
+                            AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.current_mission_id = m.id)
+                            AND NOT EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.mission_id = m.id)
+                        ORDER BY m.id LIMIT 20""").param("user", userId).query(Long.class).list();
+    }
+
+    void markDispatched(long id, String dispatcher, Instant now, double factor) {
+        db.sql("UPDATE missions SET dispatcher = :dispatcher, dispatched_at = :now, credits_factor = :factor, "
+                        + "credits = round(credits * :factor), bonus_credits = round(bonus_credits * :factor), version = version + 1 "
+                        + "WHERE id = :id")
+                .param("dispatcher", dispatcher).param("now", ts(now)).param("factor", factor).param("id", id).update();
     }
 
     /** Beginn der letzten globalen Lage, auch wenn sie schon beendet ist. */
@@ -290,7 +310,7 @@ class MissionRepository {
         db.sql("""
                         UPDATE missions SET previous_keyword = keyword, template_id = :template, org = :org,
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
-                            credits = CASE WHEN special = 'TEST' THEN 0 ELSE :credits + bonus_credits END,
+                            credits = CASE WHEN special = 'TEST' THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
                             duration_seconds = :duration, work_remaining_ms = :remaining,
                             escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
                         WHERE id = :id""")
@@ -308,7 +328,7 @@ class MissionRepository {
 
     void reinforce(long id, String requirements, long extraCredits) {
         db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, "
-                        + "credits = CASE WHEN special = 'TEST' THEN 0 ELSE credits + :credits END, "
+                        + "credits = CASE WHEN special = 'TEST' THEN 0 ELSE credits + round(:credits * credits_factor) END, "
                         + "reinforcement_json = NULL, version = version + 1 WHERE id = :id")
                 .param("requirements", requirements).param("credits", extraCredits).param("id", id).update();
     }
@@ -375,6 +395,6 @@ class MissionRepository {
                 rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"),
                 rs.getBoolean("global"), rs.getInt("scale"), Sql.instant(rs, "expires_at"), rs.getString("special"),
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
-                json.read(rs.getString("call_json"), Call.class));
+                json.read(rs.getString("call_json"), Call.class), rs.getDouble("credits_factor"), rs.getString("dispatcher"));
     }
 }

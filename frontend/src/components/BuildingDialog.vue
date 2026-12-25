@@ -15,6 +15,7 @@ import ConstructionList from './ConstructionList.vue'
 import CourseSection from './CourseSection.vue'
 import DemolitionSection from './DemolitionSection.vue'
 import DesignSection from './DesignSection.vue'
+import DispatcherSection from './DispatcherSection.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
@@ -45,11 +46,12 @@ const equippable = computed(() => !!building.value?.equipment.length
 const editable = computed(() => !building.value?.allianceId || game.canBuild(type.value))
 const unfinished = computed(() => !!building.value && isUnfinished(building.value))
 
-type Tab = 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview' | 'statistics'
+type Tab = 'dispatchers' | 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview' | 'statistics'
 const tabs = computed(() => {
   const b = building.value
   if (!b || unfinished.value) return []
   return ([
+    b.control && { key: 'dispatchers', label: `Disponenten (${b.control.dispatchers.length}/${game.limits.dispatchers})` },
     { key: 'overview', label: 'Übersicht' },
     b.slots > 0 && { key: 'vehicles', label: `Fahrzeuge (${used.value}/${b.slots})` },
     equippable.value && { key: 'equipment', label: `Ausrüstung (${b.equipment.length})` },
@@ -61,7 +63,7 @@ const tabs = computed(() => {
   ] as (false | undefined | 0 | { key: Tab; label: string })[]).filter((t) => !!t)
 })
 const chosen = ref<Tab | undefined>(props.start)
-const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : 'overview'))
+const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : building.value?.control && !unfinished.value ? 'dispatchers' : 'overview'))
 const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
 const names = computed(() => staffingNames(type.value?.org))
@@ -103,7 +105,7 @@ const departments = computed(() => building.value?.departments
   <BaseDialog v-if="building" :title="building.name" wide @close="emit('close')">
     <img v-if="banner" class="banner" :src="imageUrl(banner)" alt="" />
     <dl class="facts-bar">
-      <div><dt>Gebäude</dt><dd>{{ type?.name }}</dd></div>
+      <div><dt>Gebäude</dt><dd>{{ type?.name }}<template v-if="building.control"> ({{ building.control.kind }})</template></dd></div>
       <div v-if="building.place"><dt>Ort</dt><dd>{{ building.place }}</dd></div>
       <div v-if="type?.capacity.levels"><dt>Ausbaustufe</dt><dd>{{ building.level }} von {{ type.capacity.levels.max }}</dd></div>
       <div v-if="building.slots"><dt>Einsatzbereit</dt><dd>{{ ready }} von {{ vehicles.length }} Fahrzeugen</dd></div>
@@ -175,6 +177,7 @@ const departments = computed(() => building.value?.departments
     </div>
     <StaffSection v-else-if="tab === 'staff'" :building="building" :members="staff" :loaded="loaded" @changed="reload" />
     <CourseSection v-else-if="tab === 'courses'" :school="building" :members="members" :loaded="loaded" @changed="reload" />
+    <DispatcherSection v-else-if="tab === 'dispatchers'" :building="building" />
     <StationStatistics v-else-if="tab === 'statistics'" :id="id" />
     <DesignSection v-else-if="tab === 'design'" class="pad" :building="building" :type="type" />
     <ExpansionSection v-else-if="tab === 'expansion' && type" class="pad" :building="building" :type="type" :editable="editable" />

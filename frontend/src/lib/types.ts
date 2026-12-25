@@ -109,6 +109,10 @@ export interface BuildingType {
     levels?: BuildingLevels
     /** Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen. */
     bonus: number
+    /** So viele darf ein Spieler davon haben, 0 = beliebig viele. */
+    maxPerPlayer: number
+    /** Leitstelle, in der Disponenten arbeiten. */
+    controlCenter: boolean
   }
   extensions: BuildingExtension[]
   /** Nicht mehr aktive Typen bleiben bestehen, sind aber nicht mehr zu bauen. */
@@ -288,6 +292,33 @@ export interface Building {
   equipment: Equipment[]
   /** Erweiterung, die die Wache auf bestimmte Einsätze beschränkt. */
   specialization?: string
+  /** Nur bei einer Leitstelle. */
+  control?: { kind: ControlKind; dispatchers: Dispatcher[] }
+}
+
+/** Integrierte Leitstelle oder Integrierte Regionalleitstelle. */
+export type ControlKind = 'ILS' | 'IRLS'
+
+export interface Dispatcher {
+  id: number
+  name: string
+  hiredAt: string
+  /** Ende der Ausbildung. */
+  trainedAt: string
+  /** An diesem Tag hat er `handled` Einsätze übernommen. */
+  day?: string
+  handled: number
+}
+
+/** Automatisch disponierter Einsatz. */
+export interface DispatchEntry {
+  missionId: number
+  keyword: string
+  address: string
+  dispatcher: string
+  at: string
+  state: string
+  credits: number
 }
 
 export interface Construction {
@@ -627,6 +658,8 @@ export interface Mission {
   call?: EmergencyCall
   /** Einsatzprotokoll aus der Notrufabfrage, sonst leer. */
   protocol: Protocol
+  /** Disponent, der ihn übernommen hat. Dann gibt es weniger Credits. */
+  dispatcher?: string
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
   /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
@@ -971,10 +1004,18 @@ export interface Limits {
   callBonus: number
   /** Aufpreis für ein Presslufthorn beim THW. */
   airHornCost: number
+  /** Arbeitsplätze einer Leitstelle. */
+  dispatchers: number
+  /** Einsätze je Disponent und Tag. */
+  dispatchPerDay: number
+  dispatchTrainingMinutes: number
+  /** Anteil der Credits bei automatisch disponierten Einsätzen, 0 bis 1. */
+  dispatchCredits: number
+  dispatcherCost: number
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING'
 

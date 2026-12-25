@@ -66,6 +66,7 @@ function removeStaff(index: number) {
     <NumberField v-model="data.capacity.classrooms" label="Lehrsäle" :min="0" />
     <NumberField v-model="data.capacity.seats" label="Plätze je Lehrsaal" :min="1" />
     <NumberField v-model="data.capacity.minBuildings" label="Ab eigenen Gebäuden" :min="0" />
+    <NumberField v-model="data.capacity.maxPerPlayer" label="Höchstens je Spieler, 0 = beliebig viele" :min="0" />
     <label class="field">Nötiges Gelände in 10 km Umkreis
       <select v-model="data.capacity.terrain" class="input">
         <option :value="undefined">keins</option>
@@ -76,6 +77,7 @@ function removeStaff(index: number) {
     </label>
     <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Ehrenamtlich oder hauptamtlich wählbar</label>
     <label v-if="data.capacity.volunteerOption" class="check"><input type="checkbox" :checked="data.capacity.freeStaff" @change="setFreeStaff(($event.target as HTMLInputElement).checked)" /> Hauptamtliche kosten hier kein Gehalt</label>
+    <label class="check"><input v-model="data.capacity.controlCenter" type="checkbox" /> Leitstelle, in der Disponenten arbeiten</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
     <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>

@@ -22,7 +22,9 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.DoublePredicate;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -182,14 +184,7 @@ public class MissionGenerator implements JobHandler {
         if (player == null || player.speed == 0 || player.lastSeen.isBefore(activeSince) || own.isEmpty()) {
             return null;
         }
-        Map<Long, Long> limits = limits(own);
-        Map<Long, Long> open = open(userId);
-        List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
-        // Einsätze ohne bekannte Wache, etwa nach einem Abriss, belegen die freien Plätze.
-        long unknown = missions.countOpen(userId) - open.values().stream().mapToLong(l -> l).sum();
-        if (unknown < free.stream().mapToLong(b -> limits.get(b.id()) - open.getOrDefault(b.id(), 0L)).sum()) {
-            generate(userId, all, own, free);
-        }
+        create(userId, all, own, random -> random < callShare(userId));
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
         double seconds = interval(userId) / speed(player.speed)
@@ -197,12 +192,31 @@ public class MissionGenerator implements JobHandler {
         return Sql.now().plusMillis(Math.max(1000, Math.round(seconds * 1000)));
     }
 
+    /** Neuer Einsatz für die Disponenten eines Spielers, der nicht da ist. Notrufe gibt es dabei nicht. */
+    Optional<Long> spawn(long userId) {
+        List<Building> all = buildings.usableBy(userId);
+        List<Building> own = generating(userId, all);
+        return own.isEmpty() ? Optional.empty() : create(userId, all, own, random -> false);
+    }
+
+    /** Erzeugt einen Einsatz, wenn eine der Wachen noch einen mehr haben darf. */
+    private Optional<Long> create(long userId, List<Building> all, List<Building> own, DoublePredicate asCall) {
+        Map<Long, Long> limits = limits(own);
+        Map<Long, Long> open = open(userId);
+        List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
+        // Einsätze ohne bekannte Wache, etwa nach einem Abriss, belegen die freien Plätze.
+        long unknown = missions.countOpen(userId) - open.values().stream().mapToLong(l -> l).sum();
+        return unknown < free.stream().mapToLong(b -> limits.get(b.id()) - open.getOrDefault(b.id(), 0L)).sum()
+                ? generate(userId, all, own, free, asCall) : Optional.empty();
+    }
+
     /**
      * @param all alle nutzbaren Gebäude samt denen des Verbunds, sie schalten Vorlagen frei (Krankentransporte brauchen ein Krankenhaus)
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
      * @param free Teil davon, der noch einen Einsatz mehr haben darf
+     * @param calls entscheidet über eine Zufallszahl, ob er als Notruf eingeht
      */
-    private void generate(long userId, List<Building> all, List<Building> own, List<Building> free) {
+    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, DoublePredicate calls) {
         List<StationProfile> usable = profiles(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
@@ -210,11 +224,11 @@ public class MissionGenerator implements JobHandler {
                 .filter(l -> l.stream().anyMatch(free::contains)).orElse(own);
         Pick pick = pick(userId, usable, around, around.size() < own.size(), free);
         if (pick == null) {
-            return;
+            return Optional.empty();
         }
         MissionTemplate template = pick.template;
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        boolean asCall = random.nextDouble() < callShare(userId);
+        boolean asCall = calls.test(random.nextDouble());
         // Der Einsatz liegt bei einer Wache, die zu ihm passt.
         List<Building> fitting = fitting(template, around).stream().filter(free::contains).toList();
         // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
@@ -222,8 +236,8 @@ public class MissionGenerator implements JobHandler {
         List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
         String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
-        locations.find(station.position(), settings.getDouble("missions.radiusMeters"), locationType)
-                .ifPresent(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
+        return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), locationType)
+                .map(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }
 

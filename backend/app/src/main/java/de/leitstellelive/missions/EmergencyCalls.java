@@ -282,6 +282,17 @@ public class EmergencyCalls {
         save(userId, missionId, CallState.CLASSIFIED, call.with(chosen));
     }
 
+    /** Ein Disponent nimmt den Notruf an und stuft ihn richtig ein. Ein gewöhnlicher Einsatz bleibt, wie er ist. */
+    @Transactional
+    public void classifyCorrectly(long missionId) {
+        missions.lock(missionId).filter(m -> m.state() == State.OPEN && m.callState() == CallState.RINGING).ifPresent(m -> {
+            Call call = m.call();
+            MissionDevelopment.scheduleEscalation(jobs, missionId, call.escalation(), Sql.now());
+            save(m.userId(), missionId, CallState.CLASSIFIED, call.pickedUp().with(new Turn(List.of(Question.LOCATION), null, null))
+                    .with(call.options().stream().filter(o -> o.key().equals(call.truth())).findFirst().orElseThrow()));
+        });
+    }
+
     private Mission requireRinging(long userId, long missionId) {
         Mission mission = missions.lock(missionId).filter(m -> m.userId() == userId && !m.major())
                 .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));

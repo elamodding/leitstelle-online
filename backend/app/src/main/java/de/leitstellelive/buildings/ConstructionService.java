@@ -110,6 +110,10 @@ public class ConstructionService implements JobHandler {
             // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
             db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
             requireExperience(userId, plan.type());
+            int most = plan.type().capacity().maxPerPlayer();
+            if (most > 0 && buildings.ofUser(userId).stream().filter(b -> b.typeId() == plan.type().id()).count() >= most) {
+                throw ApiException.conflict(plan.type().name() + ": Davon kannst du höchstens " + most + " haben.");
+            }
             Start start = first == null ? new Start(null, null) : first.apply(plan.type());
             VehicleType vehicle = start.vehicle();
             long cost = prices.building(plan.type(), stationsOf(userId));

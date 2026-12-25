@@ -1,0 +1,229 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog.PersonGroup;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.missions.Dispatchers;
+import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.staff.SalaryService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+/** Leitstellengebäude: Einstellen, Ausbilden und die Arbeit, solange der Spieler nicht da ist. */
+class DispatcherTest extends StaffFixtures {
+
+    @Autowired
+    Dispatchers dispatchers;
+    @Autowired
+    SalaryService salaries;
+    @Autowired
+    GameSettings settings;
+
+    @AfterEach
+    void restore() {
+        settings.set("feature.dispatchCenter", true);
+        settings.set("dispatch.intervalMinutes", 10);
+    }
+
+    private long center(Client player) {
+        for (int i = value("SELECT count(*) FROM buildings WHERE user_id = :id", player.id, Integer.class); i < 3; i++) {
+            building(player, "rettungswache", "Wache " + i);
+        }
+        Response built = player.post("/api/v1/buildings", Map.of("type", "leitstelle", "name", "ILS Mitte",
+                "lat", BERLIN.lat(), "lon", BERLIN.lon(), "control", "IRLS"));
+        assertThat(built.status()).as("%s", built.body()).isEqualTo(200);
+        assertThat(built.body().get("control").get("kind").asText()).isEqualTo("IRLS");
+        return built.body().get("id").asLong();
+    }
+
+    private Response hire(Client player, long center) {
+        return player.post("/api/v1/buildings/" + center + "/dispatchers", null);
+    }
+
+    /** Fertig ausgebildet, der Spieler ist seit einer Stunde weg. */
+    private void readyAndAway(Client player) {
+        db.sql("UPDATE dispatchers SET trained_at = now() - interval '1 minute' WHERE building_id IN "
+                + "(SELECT id FROM buildings WHERE user_id = :id)").param("id", player.id).update();
+        away(player, "1 hour");
+        db.sql("DELETE FROM jobs WHERE type IN ('mission.dispatch', 'mission.generate') AND ref_id = :id").param("id", player.id).update();
+    }
+
+    private void away(Client player, String time) {
+        db.sql("UPDATE users SET last_seen = now() - CAST(:time AS interval) WHERE id = :id").param("time", time)
+                .param("id", player.id).update();
+    }
+
+    private String dispatcherOf(long mission) {
+        return db.sql("SELECT coalesce(dispatcher, '') FROM missions WHERE id = :id").param("id", mission).query(String.class).single();
+    }
+
+    @Test
+    void centerIsBuiltOnceAndTrainsUpToFive() {
+        Client player = rich();
+        long center = center(player);
+        Response second = post(player, "leitstelle", "Noch eine");
+        assertThat(second.status()).isEqualTo(409);
+        assertThat(second.body().toString()).contains("höchstens 1");
+
+        long before = credits(player);
+        Response hired = hire(player, center);
+        assertThat(hired.status()).as("%s", hired.body()).isEqualTo(200);
+        JsonNode person = hired.body().get("control").get("dispatchers").get(0);
+        assertThat(person.get("name").asText()).isNotBlank();
+        assertThat(Duration.between(Instant.now(), Instant.parse(person.get("trainedAt").asText())).toMinutes())
+                .isCloseTo(360, within(2L));
+        assertThat(credits(player)).isEqualTo(before - 5000);
+        for (int i = 0; i < 4; i++) {
+            assertThat(hire(player, center).status()).isEqualTo(200);
+        }
+        assertThat(hire(player, center).status()).isEqualTo(409);
+
+        Client stranger = rich();
+        assertThat(hire(stranger, center).status()).isEqualTo(404);
+        String path = "/api/v1/buildings/" + center;
+        assertThat(stranger.send("DELETE", path + "/dispatchers/" + person.get("id"), null, true).status()).isEqualTo(404);
+        Response left = player.send("DELETE", path + "/dispatchers/" + person.get("id"), null, true);
+        assertThat(left.body().get("control").get("dispatchers")).hasSize(4);
+        assertThat(player.send("PUT", path + "/control", Map.of("kind", "ILS"), true).body().get("control").get("kind").asText())
+                .isEqualTo("ILS");
+        assertThat(player.send("PUT", path + "/control", Map.of("kind", "XY"), true).status()).isEqualTo(400);
+        assertThat(hire(player, value("SELECT min(id) FROM buildings WHERE user_id = :id", player.id, Long.class)).status())
+                .as("nicht in einer Wache").isEqualTo(404);
+    }
+
+    @Test
+    void theyWorkOnlyWhileThePlayerIsAway() {
+        Client player = rich();
+        long lf = vehicle(player, station(player));
+        hire(player, center(player));
+        long mission = mission(player, 1, 1000);
+        readyAndAway(player);
+
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        assertThat(dispatchers.run(player.id)).isAfter(Instant.now().plusSeconds(200));
+        assertThat(dispatcherOf(mission)).isEmpty();
+
+        away(player, "20 days");
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("nach zwei Wochen ist Schluss").isEmpty();
+
+        away(player, "1 hour");
+        settings.set("feature.dispatchCenter", false);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isEmpty();
+
+        settings.set("feature.dispatchCenter", true);
+        long before = credits(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+        eventually().until(() -> missionState(mission).equals("DONE"));
+        assertThat(credits(player)).as("halbe Vergütung").isEqualTo(before + 500);
+        assertThat(value("SELECT sum(handled) FROM dispatchers d JOIN buildings b ON b.id = d.building_id WHERE b.user_id = :id",
+                player.id, Integer.class)).isEqualTo(1);
+        JsonNode log = player.get("/api/v1/dispatched").body();
+        assertThat(log).hasSize(1);
+        assertThat(log.get(0).get("credits").asLong()).isEqualTo(500);
+        assertThat(lf).isPositive();
+    }
+
+    @Test
+    void fiveMissionsADayPerDispatcher() {
+        Client player = rich();
+        vehicle(player, station(player));
+        hire(player, center(player));
+        settings.set("dispatch.intervalMinutes", 0);
+        readyAndAway(player);
+        db.sql("UPDATE dispatchers SET shift_day = (now() AT TIME ZONE 'Europe/Berlin')::date, handled = 5 WHERE building_id IN "
+                + "(SELECT id FROM buildings WHERE user_id = :id)").param("id", player.id).update();
+        long mission = mission(player, 600, 1000);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("für heute fertig").isEmpty();
+
+        db.sql("UPDATE dispatchers SET shift_day = shift_day - 1 WHERE building_id IN "
+                + "(SELECT id FROM buildings WHERE user_id = :id)").param("id", player.id).update();
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("am nächsten Tag wieder").isNotEmpty();
+        assertThat(value("SELECT max(handled) FROM dispatchers d JOIN buildings b ON b.id = d.building_id WHERE b.user_id = :id",
+                player.id, Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void theySkipWhatTheFleetCannotCoverAndSendNoMoreThanNeeded() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        vehicle(player, station);
+        vehicle(player, station);
+        hire(player, center(player));
+        long tooBig = mission(player, "[{\"type\": \"vehicle\", \"role\": \"DLK\", \"count\": 3}]", 600, 1000, List.of(), List.of());
+        long fits = mission(player, 600, 1000);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(tooBig)).isEmpty();
+        assertThat(dispatcherOf(fits)).isNotEmpty();
+        assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", fits, Integer.class)).isEqualTo(1);
+        assertThat(missionView(player, fits).get("dispatcher").asText()).isNotBlank();
+    }
+
+    @Test
+    void patientsAreBroughtToTheHospitalForHalfTheCredits() {
+        Client player = rich();
+        long rtw = vehicle(player, building(player, "rettungswache", "Rettungswache"), "rtw");
+        building(player, "krankenhaus", "Klinik");
+        hire(player, center(player));
+        long mission = mission(player, NONE_REQUIRED, 1, 1000, patient("Chirurgie", 0, 1, 1), PersonGroup.NONE);
+        readyAndAway(player);
+        long before = credits(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+        awaitStatus(rtw, 5);
+        away(player, "1 hour");
+        dispatchers.run(player.id);
+        eventually().until(() -> missionState(mission).equals("DONE") && state(mission).equals("ADMITTED"));
+        assertThat(credits(player)).as("je zur Hälfte: Einsatz 1000, Transport 345").isEqualTo(before + 500 + 173);
+    }
+
+    @Test
+    void withoutWaitingMissionsANewOneIsCreated() {
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
+        Client player = rich();
+        vehicle(player, station(player));
+        vehicle(player, building(player, "feuerwache", "Zweite"), "dlk-23");
+        hire(player, center(player));
+        readyAndAway(player);
+        for (int i = 0; i < 20 && player.get("/api/v1/dispatched").body().isEmpty(); i++) {
+            away(player, "1 hour");
+            dispatchers.run(player.id);
+        }
+        assertThat(player.get("/api/v1/dispatched").body()).hasSize(1);
+        long mission = value("SELECT max(id) FROM missions WHERE user_id = :id AND dispatched_at IS NOT NULL", player.id, Long.class);
+        assertThat(value("SELECT call_state IS NULL FROM missions WHERE id = :id", mission, Boolean.class)).isTrue();
+        assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", mission, Integer.class)).isPositive();
+    }
+
+    @Test
+    void theirSalaryIsDueWhenTheyWorked() {
+        Client player = rich();
+        long station = station(player);
+        bought(player, station, "tsf-w");
+        hire(player, center(player));
+        hire(player, value("SELECT max(id) FROM buildings WHERE user_id = :id", player.id, Long.class));
+        away(player, "3 hours");
+        long before = credits(player);
+        salaries.run(player.id);
+        assertThat(credits(player)).as("niemand hat gearbeitet").isEqualTo(before);
+
+        long mission = mission(player, 600, 1000);
+        db.sql("UPDATE missions SET dispatched_at = now(), dispatcher = 'Test' WHERE id = :id").param("id", mission).update();
+        salaries.run(player.id);
+        assertThat(credits(player)).as("nur die Disponenten").isEqualTo(before - 2 * 10);
+    }
+}
