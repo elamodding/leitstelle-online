@@ -117,7 +117,30 @@ class PersonGenerationTest extends PersonFixtures {
         for (int i = 0; i < 25; i++) {
             generator.run(player.id);
         }
-        assertThat(templateKeys(player)).hasSize(2 + 3);
+        assertThat(templateKeys(player)).hasSize(3);
+    }
+
+    @Test
+    void everyThirdVehicleAllowsOneMoreMission() {
+        Client player = generatingPlayer();
+        long first = building(player, "rettungswache", "Wache");
+        db.sql("UPDATE buildings SET level = 10 WHERE id = :id").param("id", first).update();
+        for (int vehicles = 1; vehicles <= 6; vehicles++) {
+            vehicle(player, first, "rtw");
+            for (int i = 0; i < 12; i++) {
+                generator.run(player.id);
+            }
+            assertThat(templateKeys(player)).as("%d Fahrzeuge", vehicles).hasSize(3 + vehicles / 3);
+        }
+        // Eine zweite Wache hat ihre eigene Grenze und nimmt der ersten nichts weg.
+        long second = building(player, "rettungswache", "Zweite");
+        vehicle(player, second, "rtw");
+        for (int i = 0; i < 20; i++) {
+            generator.run(player.id);
+        }
+        String count = "SELECT count(*) FROM missions WHERE building_id = :id";
+        assertThat(value(count, first, Long.class)).isEqualTo(5);
+        assertThat(value(count, second, Long.class)).isEqualTo(3);
     }
 
     @Test

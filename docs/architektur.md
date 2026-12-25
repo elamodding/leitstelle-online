@@ -662,10 +662,30 @@ Wache mal 2,5, mindestens 10 km, höchstens 1 km von einer erreichbaren Straße.
 
 `settings.tutorial` steht bei neuen Konten auf `true`. Der Schritt wird nicht gespeichert, sondern aus Wachen,
 Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie und öffnet
-den Rundgang (`lib/tour.ts`). Dieselbe Datei beschreibt die vier Organisationen zum Start; angeboten wird nur, was laut
+die Lektionen mit Bildern (`lib/tour.ts`). Dieselbe Datei beschreibt die vier Organisationen zum Start; angeboten wird nur, was laut
 Katalog ohne andere Gebäude baubar ist. Beim THW wählt der Spieler einen Fachbereich (`capacity.startAreas`). Dessen
 Erweiterung trägt `ConstructionService.build` ohne Kosten und ohne ihre Voraussetzungen ein, aber nur im ersten Gebäude
 dieses Typs. Fehlende Pflichtausbildungen des ersten Fahrzeugs ergänzt `PersonnelService.qualify`.
+
+Die Führung im Spiel besteht aus Hinweisen (`lib/guide.ts`). Jeder zeigt auf ein Element mit passendem `data-guide`. Eine Liste
+nennt zuerst das Ziel und dahinter den Weg dorthin, gezeigt wird das erste sichtbare und nicht gesperrte Element. `guide.ts` (Pinia)
+wählt die Liste: Einführung nach dem abgeleiteten Schritt oder eine der Lektionen. `GuideLayer` zeichnet Rahmen, Pfeil und
+Sprechblase; sie liegt einmal über dem Spiel und in jedem Fenster, nur die oberste arbeitet. Fehlt das Ziel einer Lektion, geht es
+nach kurzer Zeit ohne Pfeil weiter. Erledigte Lektionen stehen in `settings.lessons`, solange `settings.learning` gesetzt ist, bietet
+die Leiste die nächste an. Die Zeichnungen entstehen in `lib/pictures.ts`.
+
+## Grenze und Statistik je Wache
+
+`missions.building_id` nennt die Wache, in deren Umkreis ein Einsatz entstand. Der Generator wählt nur Vorlagen, für die eine Wache mit
+freiem Platz in Frage kommt: `missions.perStation` plus einer je `missions.vehiclesPerExtra` Fahrzeuge. `StationStatistics` rechnet die
+Vergütung nach Zahl der eingetroffenen Fahrzeuge auf deren Wachen um (`mission_vehicles.building_id`, bei Transporten
+`mission_persons.carried_from`). Stichworte laufender, noch nicht geklärter Notrufe erscheinen dort nicht.
+
+## Pflicht zur Verknüpfung mit Discord
+
+`DiscordGate` weist Anfragen von Konten ohne Verknüpfung mit 403 und `discordRequired` ab, solange der Bot verbunden, die Pflicht
+eingeschaltet und eine Einladung vorhanden ist. `LiveSessions` trennt offene WebSocket-Verbindungen. Ohne Verbindung zu Discord ruht
+die Sperre. Frei bleiben Anmeldung, Profil, Verknüpfung und der Admin-Bereich.
 
 ## Snapshot und Deltas
 

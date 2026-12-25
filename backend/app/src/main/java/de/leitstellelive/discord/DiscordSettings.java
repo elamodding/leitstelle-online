@@ -48,8 +48,11 @@ public class DiscordSettings {
                        String notifications, String filter, int afkMinutes, String botName, String botText, String activity) {
     }
 
-    /** @param mirror Tickets aus dem Spiel auch auf Discord führen */
-    public record Link(boolean on, boolean mirror, String text) {
+    /**
+     * @param required ohne Verknüpfung geht es nicht ins Spiel, siehe {@link DiscordGate}
+     * @param mirror   Tickets aus dem Spiel auch auf Discord führen
+     */
+    public record Link(boolean on, boolean required, boolean mirror, String text) {
     }
 
     /** Begrüßung. Platzhalter: {@code {name}}, {@code {mention}}, {@code {server}}, {@code {anzahl}}. */

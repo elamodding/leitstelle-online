@@ -620,7 +620,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Kanäle und Texte | Bereiche und Kanäle, Muster für deren Namen, Themen und Zahl der Tickets, alle Texte |
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
 | Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
-| Verknüpfen und Begrüßen | Verknüpfung, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
+| Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
 
 Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
@@ -632,7 +632,7 @@ der Bot nie.
 | Ticket öffnen | Knopf in „ticket-eröffnen“, Formular, danach ein eigener Kanal für Mitglied und Team |
 | Übernehmen, Schließen | Knöpfe im Ticket. Schließen darf auch, wer es eröffnet hat |
 | Verlauf | Beim Schließen als Textdatei in „ticket-protokoll“, danach verschwindet der Kanal. Bilder werden nur mit Dateinamen genannt |
-| Konto verknüpfen | Der Spieler holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seiner Stufe |
+| Konto verknüpfen | Der Spieler holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seiner Stufe. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht |
 | Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |

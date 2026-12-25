@@ -23,7 +23,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 <template>
   <article class="card" :class="`phase-${phase}`">
     <header>
-      <button class="alarm" :aria-label="ringing ? (isUnanswered(mission) ? 'Notruf öffnen' : 'Notrufabfrage fortsetzen') : `Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
+      <button class="alarm" data-guide="mission-open" :aria-label="ringing ? (isUnanswered(mission) ? 'Notruf öffnen' : 'Notrufabfrage fortsetzen') : `Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
         {{ ringing ? 'Notruf' : 'Alarm' }}
       </button>
       <MissionOwner :mission="mission" />

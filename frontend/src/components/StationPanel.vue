@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useGame } from '@/game'
+import { useGuide } from '@/guide'
 import { isUnfinished, remaining } from '@/lib/construction'
-import { formatDuration } from '@/lib/format'
+import { api, viewedPlayer } from '@/lib/api'
+import { formatDuration, formatNumber } from '@/lib/format'
 import { notReadyReason } from '@/lib/staff'
-import type { Building, Org } from '@/lib/types'
+import type { Building, Org, StationSummary } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
 import FmsBadge from './FmsBadge.vue'
@@ -12,6 +14,7 @@ import MusterLine from './MusterLine.vue'
 import OrgIcon from './OrgIcon.vue'
 
 const game = useGame()
+const guide = useGuide()
 const search = ref('')
 /** Eingeschaltete Filter. Leer = alle anzeigen. */
 type Filter = Org | 'school' | 'alliance'
@@ -52,11 +55,39 @@ function toggle(id: number) {
 function toggleFilter(key: Filter) {
   if (!filters.value.delete(key)) filters.value.add(key)
 }
+
+/** Zahlen je Wache, auf Wunsch eingeblendet und regelmäßig erneuert. */
+const DAYS = 7
+const RELOAD_MS = 30_000
+const STORE = 'station-statistics'
+const shown = ref(!viewedPlayer && localStorage.getItem(STORE) === '1')
+const numbers = ref(new Map<number, StationSummary>())
+let timer: ReturnType<typeof setTimeout> | undefined
+async function load() {
+  clearTimeout(timer)
+  if (!shown.value) return
+  // Ohne Meldung bei einem Fehler, der nächste Versuch kommt von selbst.
+  const list = await api.stationSummaries(DAYS).catch(() => undefined)
+  if (list) numbers.value = new Map(list.map((s) => [s.buildingId, s]))
+  clearTimeout(timer)
+  if (shown.value) timer = setTimeout(load, RELOAD_MS)
+}
+function toggleNumbers() {
+  shown.value = !shown.value
+  localStorage.setItem(STORE, shown.value ? '1' : '0')
+  void load()
+}
+void load()
+onBeforeUnmount(() => {
+  shown.value = false
+  clearTimeout(timer)
+})
 </script>
 
 <template>
   <BasePanel title="Wachen">
     <template #actions>
+      <button v-if="!viewedPlayer && game.buildings.size" class="btn btn-small" :class="{ on: shown }" :aria-pressed="shown" title="Verdienst und Einsätze je Wache einblenden" @click="toggleNumbers">Statistik</button>
       <BuildMenu />
       <input v-model="search" class="input find" type="search" placeholder="Wachen suchen" aria-label="Wachen suchen" />
     </template>
@@ -82,8 +113,15 @@ function toggleFilter(key: Filter) {
             <template v-if="building.cells"> · Zellen {{ building.occupied }}/{{ building.cells }}</template>
           </span>
         </button>
-        <button class="btn btn-small btn-quiet" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
+        <button class="btn btn-small btn-quiet" :data-guide="building.id === guide.station?.id ? 'station-details' : undefined" @click="game.dialog = { kind: 'building', id: building.id }">Details</button>
       </div>
+      <button v-if="shown && numbers.get(building.id)" class="numbers" :aria-label="`${building.name}: Statistik öffnen`" @click="game.dialog = { kind: 'building', id: building.id, tab: 'statistics' }">
+        <span><b>{{ formatNumber(numbers.get(building.id)!.credits) }}</b> Credits</span>
+        <span><b>{{ formatNumber(numbers.get(building.id)!.driven) }}</b> gefahren</span>
+        <span><b>{{ formatNumber(numbers.get(building.id)!.generated) }}</b> entstanden</span>
+        <span><b>{{ numbers.get(building.id)!.open }}/{{ game.stationLimit(building.id) }}</b> offen</span>
+        <small>{{ DAYS }} Tage</small>
+      </button>
       <MusterLine :building="building" />
       <div v-if="building.slots" class="fold" :class="{ closed: collapsed.has(building.id) }" :inert="collapsed.has(building.id)"><ul>
         <li v-for="vehicle in vehicles" :key="vehicle.id">
@@ -106,6 +144,10 @@ function toggleFilter(key: Filter) {
 .find { flex: 0 1 130px; min-width: 0; padding: 2px 8px; }
 .filter { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .on, .on:hover { background: #2b7a3a; border-color: #2b7a3a; color: #fff; }
+.numbers { display: flex; flex-wrap: wrap; gap: 2px 14px; width: 100%; padding: 5px 10px 5px 27px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 13px; text-align: left; cursor: pointer; }
+.numbers:hover { background: var(--surface-2); }
+.numbers b { color: #fff; }
+.numbers small { margin-left: auto; }
 .all { margin-left: auto; }
 .station { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }

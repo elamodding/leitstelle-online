@@ -1,6 +1,7 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -70,6 +71,8 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/token", Map.of("token", FakeDiscord.TOKEN), true));
         eventually().until(() -> state().get("bot").has("server")
                 && state().get("bot").get("status").asText().equals("ONLINE"));
+        // Die meisten Abläufe hier spielen auch Konten ohne Verknüpfung durch.
+        require(false);
     }
 
     private void setup() {
@@ -645,6 +648,52 @@ class DiscordTest extends AdminFixtures {
         Response created = client.post("/api/v1/tickets", Map.of("category", "BUG", "subject", "Karte bleibt leer", "text", text));
         ok(created);
         return db.sql("SELECT max(id) FROM tickets").query(Long.class).single();
+    }
+
+    private void require(boolean required) {
+        ObjectNode options = (ObjectNode) state().get("options");
+        ((ObjectNode) options.get("link")).put("required", required);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+    }
+
+    @Test
+    void withoutALinkedAccountTheGameStaysClosed() throws Exception {
+        Client client = player();
+        connect();
+        require(true);
+        // Ohne Einladung käme niemand auf den Server.
+        ok(client.get("/api/v1/state"));
+        setup();
+
+        eventually().untilAsserted(() -> assertThat(client.get("/api/v1/state").status()).isEqualTo(403));
+        Response refused = client.post("/api/v1/buildings", Map.of());
+        assertThat(refused.status()).isEqualTo(403);
+        assertThat(refused.body().get("discordRequired").asBoolean()).isTrue();
+        assertThat(client.get("/ws").body().get("discordRequired").asBoolean()).isTrue();
+        ok(client.get("/api/v1/me"));
+        assertThat(client.get("/api/v1/discord").body().get("required").asBoolean()).isTrue();
+        // Ein umgeschriebener Pfad führt nicht vorbei.
+        assertThat(client.get("/%61pi/v1/state").status()).isGreaterThanOrEqualTo(400);
+        // Auch das Team spielt nur verknüpft, verwaltet aber weiter.
+        assertThat(owner.get("/api/v1/state").status()).isEqualTo(403);
+        ok(owner.get("/api/v1/places?q=Berlin"));
+        assertThat(client.get("/api/v1/places?q=Berlin").status()).isEqualTo(403);
+        // Die Absage kommt hier erst vom WebSocket, weil es keine echte Verbindung ist.
+        assertThatThrownBy(() -> owner.get("/ws")).hasStackTraceContaining("'Can'");
+
+        Client linked = linked(LENA);
+        ok(linked.get("/api/v1/state"));
+        ok(linked.send("DELETE", "/api/v1/discord", null, true));
+        assertThat(linked.get("/api/v1/state").status()).isEqualTo(403);
+
+        require(false);
+        ok(client.get("/api/v1/state"));
+        require(true);
+        assertThat(client.get("/api/v1/state").status()).isEqualTo(403);
+
+        // Ist der Bot weg, könnte sich niemand mehr verknüpfen.
+        ok(owner.send("DELETE", PATH, null, true));
+        eventually().until(() -> client.get("/api/v1/state").status() == 200);
     }
 
     @Test

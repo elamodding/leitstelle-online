@@ -164,7 +164,7 @@ public class HardReset implements ApplicationRunner {
                     WHERE old.id = u.id AND u.credits < :start RETURNING u.id, :start - old.credits AS amount)
                 INSERT INTO transactions (user_id, amount, balance_after, reason)
                 SELECT id, amount, :start, 'Neuanfang' FROM poor""").param("start", startCredits).update();
-        db.sql("UPDATE users SET settings_json = coalesce(settings_json, '{}') || '{\"tutorial\": true}'").update();
+        db.sql("UPDATE users SET settings_json = coalesce(settings_json, '{}') || '{\"tutorial\": true, \"learning\": true, \"lessons\": []}'").update();
     }
 
     private void credits(long startCredits) {

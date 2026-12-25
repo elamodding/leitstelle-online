@@ -32,6 +32,8 @@ import type {
   PublicConfig,
   Rank,
   Snapshot,
+  StationDetail,
+  StationSummary,
   Statistics,
   Ticket,
   TicketCategory,
@@ -50,6 +52,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly maintenance = false,
+    readonly discordRequired = false,
   ) {
     super(message)
   }
@@ -98,8 +101,8 @@ async function send<T>(method: string, path: string, body: string | File | undef
     data = undefined
   }
   if (!response.ok) {
-    const error = (data ?? {}) as { message?: string; maintenance?: boolean }
-    throw new ApiError(response.status, error.message ?? 'Der Server antwortet nicht richtig.', error.maintenance)
+    const error = (data ?? {}) as { message?: string; maintenance?: boolean; discordRequired?: boolean }
+    throw new ApiError(response.status, error.message ?? 'Der Server antwortet nicht richtig.', error.maintenance, error.discordRequired)
   }
   return data as T
 }
@@ -113,6 +116,7 @@ export const api = {
     request<Profile>('POST', '/api/v1/auth/register', { name, email, password }),
   login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
+  me: () => request<Profile>('GET', '/api/v1/me'),
   state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
   world: () => request<World>('GET', '/api/v1/world'),
   claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
@@ -280,6 +284,8 @@ export const api = {
     request<void>('POST', '/api/v1/graphics/reports', { ...target, reason }),
   classifyCall: (missionId: number, template: string) =>
     request<void>('POST', `/api/v1/missions/${missionId}/call/classification`, { template }),
+  stationSummaries: (days: 1 | 7 | 30) => request<StationSummary[]>('GET', `/api/v1/statistics/stations?days=${days}`),
+  stationStatistics: (id: number, days: 1 | 7 | 30) => request<StationDetail>('GET', `/api/v1/statistics/stations/${id}?days=${days}`),
   statistics: (days: 1 | 7 | 30) => request<Statistics>('GET', `/api/v1/statistics?days=${days}`),
   coverage: (minutes: number, org: Org | '') =>
     request<Coverage>('GET', `/api/v1/coverage?minutes=${minutes}${org && `&org=${org}`}`),

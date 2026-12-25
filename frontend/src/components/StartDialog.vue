@@ -27,7 +27,7 @@ function choose(type: BuildingType) {
 <template>
   <BaseDialog title="Womit möchtest du anfangen?" @close="emit('close')">
     <p class="intro">Such dir aus, was dir am meisten Spaß macht. Die anderen Organisationen kannst du jederzeit dazubauen. Du hast {{ formatNumber(credits) }} Credits.</p>
-    <ul>
+    <ul data-guide="start-first">
       <li v-for="{ option, type, price } in starts" :key="option.org">
         <button :class="`org-${option.org}`" :disabled="price > credits" @click="choose(type)">
           <span class="head"><OrgIcon :org="option.org" :size="26" /><strong>{{ option.title }}</strong></span>

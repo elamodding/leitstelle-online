@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { useGuide } from '@/guide'
 import { api } from '@/lib/api'
 import { isUnfinished, remaining } from '@/lib/construction'
 import { formatDuration } from '@/lib/format'
-import { START_OPTIONS, TUTORIAL_PART, TUTORIAL_PARTS, starterVehicles, tutorialStep } from '@/lib/tutorial'
+import { NEXT_LESSONS } from '@/lib/guide'
+import { START_OPTIONS, TUTORIAL_PART, TUTORIAL_PARTS, starterVehicles } from '@/lib/tutorial'
+import GuidePicture from './GuidePicture.vue'
 import OrgIcon from './OrgIcon.vue'
 
 const game = useGame()
-const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianceId))
+const guide = useGuide()
+const own = computed(() => guide.own)
+const missions = computed(() => guide.missions)
+const step = computed(() => guide.step)
 const station = computed(() => own.value.find((b) => b.slots > 0))
 const site = computed(() => own.value.find(isUnfinished))
-/** Mit dem angezeigten Status, auch eine Lagemeldung steht dort als 5. */
-const vehicles = computed(() => [...game.vehicles.values()].map((v) => ({ ...v, status: game.statusOf(v) })))
-const missions = computed(() => [...game.missions.values()].filter((m) => game.isMine({ userId: m.ownerId }) && !m.major))
-const step = computed(() => tutorialStep(own.value, vehicles.value, missions.value))
+/** Welche Lektion läuft oder als Nächstes kommt, sobald der erste Einsatz geschafft ist. */
+const lesson = computed(() => guide.lesson ?? guide.next)
+const place = computed(() => NEXT_LESSONS.findIndex((l) => l.key === lesson.value?.key))
 const part = computed(() => TUTORIAL_PART[step.value])
 /** Die gewählte Organisation: erst nach der Stelle auf der Karte, dann nach der Wache. */
 const type = computed(() => {
@@ -73,7 +78,25 @@ function openMission() {
 </script>
 
 <template>
-  <section class="tutorial" :class="option && `org-${option.org}`" aria-label="Einführung">
+  <section v-if="lesson" class="tutorial lesson" aria-label="Lektionen">
+    <GuidePicture class="thumb" :name="lesson.picture" />
+    <div class="text" role="status">
+      <strong>{{ guide.lesson ? lesson.title : `Nächste Lektion: ${lesson.title}` }}</strong>
+      <p>{{ guide.lesson ? 'Folge dem gelben Pfeil.' : lesson.summary }}</p>
+    </div>
+    <ol v-if="place >= 0" :aria-label="`Lektion ${place + 1} von ${NEXT_LESSONS.length}`">
+      <li v-for="l in NEXT_LESSONS" :key="l.key" class="dot" :class="{ done: guide.learned(l.key) }" :aria-current="l.key === lesson.key ? 'step' : undefined" :title="l.title" />
+    </ol>
+    <div class="buttons">
+      <button v-if="guide.lesson" class="btn" @click="guide.finish">Lektion beenden</button>
+      <template v-else>
+        <button class="btn btn-primary glow" @click="guide.start(lesson.key)">Zeig es mir</button>
+        <button class="btn" @click="game.dialog = { kind: 'tour' }">Alle Lektionen</button>
+        <button class="btn btn-quiet" @click="guide.dismiss">Ausblenden</button>
+      </template>
+    </div>
+  </section>
+  <section v-else class="tutorial" :class="option && `org-${option.org}`" aria-label="Einführung">
     <OrgIcon v-if="option" class="icon" :org="option.org" :size="24" />
     <div class="text" role="status">
       <strong>{{ message.title }}</strong>
@@ -83,12 +106,12 @@ function openMission() {
       <li v-for="(name, i) in TUTORIAL_PARTS" :key="name" :class="{ done: i < part }" :aria-current="i === part ? 'step' : undefined">{{ name }}</li>
     </ol>
     <div class="buttons">
-      <button v-if="step === 'station' && !game.placing" class="btn btn-primary" @click="game.dialog = { kind: 'start' }">Organisation wählen</button>
+      <button v-if="step === 'station' && !game.placing" class="btn btn-primary" data-guide="bar-start" @click="game.dialog = { kind: 'start' }">Organisation wählen</button>
       <button v-else-if="step === 'station'" class="btn" @click="chooseAgain">Andere Wahl</button>
-      <button v-else-if="step === 'build' && own.length === 1" class="btn btn-primary" :disabled="busy" @click="finish">Sofort fertigstellen</button>
-      <button v-else-if="step === 'vehicle' && station" class="btn btn-primary" @click="game.dialog = { kind: 'shop', id: station.id }">Fahrzeug kaufen</button>
-      <button v-else-if="missions.length && part >= 3" class="btn btn-primary" @click="openMission">Einsatz öffnen</button>
-      <button class="btn btn-quiet" aria-label="Einführung beenden" @click="game.setTutorial(false)">Beenden</button>
+      <button v-else-if="step === 'build' && own.length === 1" class="btn" :disabled="busy" @click="finish">Sofort fertigstellen</button>
+      <button v-else-if="step === 'vehicle' && station" class="btn" @click="game.dialog = { kind: 'shop', id: station.id }">Fahrzeug kaufen</button>
+      <button v-else-if="missions.length && part >= 3" class="btn" @click="openMission">Einsatz öffnen</button>
+      <button class="btn btn-quiet" aria-label="Einführung beenden" @click="guide.dismiss">Beenden</button>
     </div>
   </section>
 </template>
@@ -104,12 +127,18 @@ function openMission() {
 ol { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 12px; }
 li { min-width: 74px; padding-top: 6px; border-top: 4px solid var(--border); }
 li.done { border-color: var(--org); }
+.lesson { --org: var(--guide); }
+.thumb { width: 84px; }
+li.dot { min-width: 22px; }
 li[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
 .buttons { display: flex; gap: 6px; }
 @media (max-width: 1199px) { .tutorial { grid-template-columns: auto 1fr auto; } ol { grid-area: 2 / 1 / 3 / 4; } li { flex: 1; min-width: 0; } }
 @media (max-width: 700px) {
   .tutorial { grid-template-columns: auto 1fr; padding: 10px 12px; }
   ol { grid-area: 1 / 1 / 2 / 3; }
+  .thumb { display: none; }
+  .lesson ol { display: none; }
+  .lesson .text { grid-column: 1 / 3; }
   li { font-size: 0; padding: 0; }
   .buttons { grid-column: 1 / 3; }
   .buttons .btn { min-height: 40px; }

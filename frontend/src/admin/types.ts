@@ -693,7 +693,7 @@ export interface DiscordOptions {
     on: boolean; name: string; description: string; icon: boolean; banner: boolean; verification: string; notifications: string
     filter: string; afkMinutes: number; botName: string; botText: string; activity: string
   }
-  link: { on: boolean; mirror: boolean; text: string }
+  link: { on: boolean; required: boolean; mirror: boolean; text: string }
   join: { on: boolean; text: string; dm: boolean; dmText: string; leave: boolean; leaveText: string }
   /** Automatische Moderation, 0 schaltet eine Zahl ab. */
   guard: {

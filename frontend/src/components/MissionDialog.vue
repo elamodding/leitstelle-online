@@ -249,7 +249,7 @@ function onClick(event: MouseEvent) {
         <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }} <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span></h2>
         <p class="muted">{{ mission.address }} | {{ formatMoment(mission.createdAt, game.now) }}</p>
       </div>
-      <div class="status">
+      <div class="status" data-guide="mission-progress">
         <div class="bar" role="progressbar" aria-label="Fortschritt" :aria-valuenow="Math.round(progress * 100)"><div :style="{ width: `${progress * 100}%` }" /></div>
         <p>
           <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}<template v-if="mission.workSpeed > 1"> (Abpumpen {{ formatFactor(mission.workSpeed) }}-mal so schnell)</template></span>
@@ -262,7 +262,7 @@ function onClick(event: MouseEvent) {
       </div>
     </template>
 
-    <div class="banner" :class="{ ok: !missing.length }" role="status">
+    <div class="banner" data-guide="mission-needs" :class="{ ok: !missing.length }" role="status">
       <template v-if="missing.length"><p v-for="line in missing" :key="line">{{ line }}</p></template>
       <p v-else>Alle Anforderungen sind vor Ort erfüllt.</p>
     </div>
@@ -283,7 +283,7 @@ function onClick(event: MouseEvent) {
         </p>
 
         <h3>Fahrzeuge auf Anfahrt</h3>
-        <MissionVehicles v-if="enroute.length" :mission-id="id" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
+        <MissionVehicles v-if="enroute.length" data-guide="mission-enroute" :mission-id="id" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else class="empty">Kein Fahrzeug auf Anfahrt.</p>
 
         <template v-if="queued.length || queuedOthers.length">
@@ -304,7 +304,7 @@ function onClick(event: MouseEvent) {
         <MissionReports :key="mission.id" :mission="mission" />
         <MissionInfo :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
 
-        <div class="free-head">
+        <div class="free-head" data-guide="mission-free">
           <h3>Freie Fahrzeuge</h3>
           <button class="btn btn-small btn-primary" :disabled="!selected.size || busy" @click="alarm()">Alarmieren</button>
           <button class="btn btn-small" :disabled="!selected.size || busy" aria-label="Alarmieren und zum nächsten Einsatz" title="Alarmieren und zum nächsten Einsatz" @click="alarm(true)"><UiIcon name="next" /></button>
@@ -317,7 +317,7 @@ function onClick(event: MouseEvent) {
     </div>
 
     <template #footer>
-      <button class="btn btn-primary" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
+      <button class="btn btn-primary" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
       <button class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
       <button class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>

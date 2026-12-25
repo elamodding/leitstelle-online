@@ -33,7 +33,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
 
 <template>
   <div ref="root" class="build" @keydown.esc="open = false">
-    <button class="btn btn-small btn-primary" :aria-expanded="open" @click="open = !open">Neues Gebäude bauen</button>
+    <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" @click="open = !open">Neues Gebäude bauen</button>
     <ul v-if="open">
       <template v-for="group in groups" :key="group.title">
         <li class="group">{{ group.title }}</li>

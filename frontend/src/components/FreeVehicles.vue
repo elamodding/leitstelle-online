@@ -120,7 +120,7 @@ async function toggleFilter() {
       </thead>
       <tbody>
         <tr
-          v-for="vehicle in sorted" :key="vehicle.id"
+          v-for="(vehicle, i) in sorted" :key="vehicle.id" :data-guide="i || selected.size || blocked(vehicle) ? undefined : 'mission-vehicle'"
           :class="{ chosen: selected.has(vehicle.id), needed: needed(vehicle), off: blocked(vehicle) }"
           @click="toggle(vehicle)"
         >

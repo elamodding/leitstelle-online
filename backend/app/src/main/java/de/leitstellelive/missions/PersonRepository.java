@@ -116,6 +116,13 @@ public class PersonRepository {
     }
 
     /** Vor Ort versorgt oder abgegeben: Das Fahrzeug ist wieder frei für andere. */
+    /** Übergeben: Die Wache des Fahrzeugs bleibt für die Statistik stehen. */
+    void handOver(long id) {
+        db.sql("UPDATE mission_persons SET carried_from = (SELECT v.building_id FROM vehicles v WHERE v.id = vehicle_id) "
+                + "WHERE id = :id").param("id", id).update();
+        leaveVehicle(id, State.ADMITTED);
+    }
+
     void leaveVehicle(long id, State state) {
         db.sql("UPDATE mission_persons SET state = :state, vehicle_id = NULL, treated_until = NULL, remaining_ms = 0 "
                         + "WHERE id = :id")

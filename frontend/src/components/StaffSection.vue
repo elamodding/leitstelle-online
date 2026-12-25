@@ -61,7 +61,7 @@ async function dismiss() {
     <button type="button" class="btn dismiss" :disabled="busy || !chosen.length" @click="dismiss" @blur="confirming = false">{{ confirming ? `${chosen.length} wirklich entlassen?` : `Ausgewählte entlassen (${chosen.length})` }}</button>
   </div>
   <p v-if="minimum" class="text muted">Entlassen geht nur, solange danach mindestens {{ minimum }} Personen hier bleiben.</p>
-  <table class="table">
+  <table class="table" data-guide="staff-list">
     <thead>
       <tr>
         <th scope="col"><span class="sr">Auswahl</span></th>

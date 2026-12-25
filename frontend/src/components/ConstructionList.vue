@@ -36,7 +36,7 @@ async function skip(work: Construction) {
         <strong>{{ workName(work, building, type) }}</strong>
         <span>{{ remaining(work, game.now) ? `fertig in ${formatDuration(remaining(work, game.now))}` : 'gleich fertig' }}</span>
         <button
-          v-if="editable" class="btn btn-small" :class="{ 'btn-primary': !price(work) || asking === work.id }" :disabled="busy || funds < price(work)"
+          v-if="editable" :data-guide="price(work) ? undefined : 'skip-work'" class="btn btn-small" :class="{ 'btn-primary': !price(work) || asking === work.id }" :disabled="busy || funds < price(work)"
           @click="skip(work)" @blur="asking = undefined"
         >
           <template v-if="!price(work)">Kostenlos sofort fertigstellen</template>

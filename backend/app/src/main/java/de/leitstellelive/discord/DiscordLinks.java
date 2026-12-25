@@ -118,7 +118,7 @@ public class DiscordLinks {
 
     Modal form() {
         return Modal.create("link:code", "Spielkonto verknüpfen").addComponents(Label.of("Code aus dem Spiel",
-                "Im Spiel auf deinen Namen klicken, dann „Discord“.",
+                "Du bekommst ihn im Spiel mit „Code holen“.",
                 TextInput.create("code", TextInputStyle.SHORT).setRequiredRange(LENGTH, LENGTH + 4).build())).build();
     }
 

@@ -12,6 +12,8 @@ defineProps<{ members: boolean }>()
       <h2>Spielkonto verknüpfen</h2>
       <label class="check"><input v-model="form.link.on" type="checkbox" /> Spieler dürfen ihr Discord-Konto verknüpfen</label>
       <p class="muted">Den Code dafür holen sie sich in den Einstellungen des Spiels. Danach bekommen sie die Rolle ihrer Stufe.</p>
+      <label class="check"><input v-model="form.link.required" type="checkbox" :disabled="!form.link.on" /> Verknüpfung ist Pflicht, ohne sie geht es nicht ins Spiel</label>
+      <p class="muted">Gilt für alle Spieler, auch für bestehende und für das Team im Spiel. Der Admin-Bereich bleibt immer erreichbar. Die Pflicht ruht, solange der Bot nicht verbunden ist oder die Einladung zum Server fehlt, damit niemand ausgesperrt wird.</p>
       <label class="check"><input v-model="form.link.mirror" type="checkbox" /> Tickets aus dem Spiel auch auf Discord führen</label>
       <p class="muted">Schaltest du das ab, löscht der Bot die Kanäle dazu. Im Spiel bleiben die Tickets mit ihrem Verlauf.</p>
       <p class="muted">Jedes Ticket bekommt einen Kanal für das Team. Wer verknüpft ist, sieht dort auch das eigene. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich.</p>

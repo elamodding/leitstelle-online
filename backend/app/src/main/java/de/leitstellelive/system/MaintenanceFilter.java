@@ -37,7 +37,7 @@ public class MaintenanceFilter extends OncePerRequestFilter {
 
     /** Anmeldung und Konfiguration bleiben erreichbar, damit sich das Team anmelden kann. */
     private static boolean isPlayerRequest(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = request.getServletPath();
         if (path.equals("/api/v1/auth/register")) {
             return true;
         }

@@ -678,7 +678,7 @@ watch(visible, () => {
     <div ref="container" class="canvas" />
     <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
     <div class="control layers">
-      <button class="btn" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
+      <button class="btn" data-guide="layers" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
       <Transition name="menu"><div v-if="layerMenu" class="menu">
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
         <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
@@ -706,7 +706,7 @@ watch(visible, () => {
     </div></Transition>
     <Transition name="hint"><div v-if="game.placing" class="hint" role="status">
       <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
-        <button class="btn btn-small btn-primary" @click="emit('place', spot)">Hier bauen</button></template>
+        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">Hier bauen</button></template>
       <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>

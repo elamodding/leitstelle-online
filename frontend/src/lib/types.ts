@@ -29,6 +29,10 @@ export interface PlayerSettings {
   setup: boolean
   /** Symbole, Banner und Fahrzeugbilder der anderen Verbundsmitglieder zeigen. */
   foreignDesigns: boolean
+  /** Die Lektionen nach dem ersten Einsatz werden angeboten. */
+  learning: boolean
+  /** Schlüssel der erledigten Lektionen. */
+  lessons: string[]
 }
 
 /** Gelände, das ein Gebäude in der Nähe braucht. */
@@ -799,8 +803,9 @@ export interface Limits {
   graphicImages: number
   graphicMegabytes: number
   graphicLights: number
-  maxBase: number
-  maxPerBuilding: number
+  /** Gleichzeitige Einsätze je Wache und die Zahl der Fahrzeuge, die einen mehr erlaubt (0 = nie). */
+  missionsPerStation: number
+  vehiclesPerExtra: number
   /** Gehalt je Person und Stunde bei Wachen, die hauptamtlich besetzt sind, obwohl sie es nicht müssten. */
   salaryPerHour: number
   /** Preis der Werbung je Tag und Stärke. */
@@ -1082,9 +1087,31 @@ export interface Statistics {
   own?: RankedPlayer
 }
 
+/** Leistung einer eigenen Wache im gewählten Zeitraum. */
+export interface StationSummary {
+  buildingId: number
+  /** Offene Einsätze, die bei ihr entstanden sind, und wie viele es zugleich sein dürfen. */
+  open: number
+  limit: number
+  generated: number
+  expired: number
+  driven: number
+  credits: number
+}
+
+export interface StationDetail {
+  summary: StationSummary
+  generated: { name: string; count: number }[]
+  driven: { name: string; count: number }[]
+  vehicles: { name: string; count: number }[]
+  possible: { keyword: string; org: string }[]
+}
+
 /** Verknüpfung des Spielkontos mit Discord. */
 export interface DiscordAccount {
   available: boolean
+  /** Ohne Verknüpfung geht es zurzeit nicht ins Spiel. */
+  required: boolean
   /** Link zum Server, leer ohne. */
   invite: string
   /** Name des verknüpften Discord-Kontos. */

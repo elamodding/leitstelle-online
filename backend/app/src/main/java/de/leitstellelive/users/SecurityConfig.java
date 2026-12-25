@@ -1,5 +1,6 @@
 package de.leitstellelive.users;
 
+import de.leitstellelive.discord.DiscordGate;
 import de.leitstellelive.system.MaintenanceFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -25,7 +26,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, MaintenanceFilter maintenance,
-                                 IpBlocks blocks,
+                                 IpBlocks blocks, DiscordGate discord,
                                  UserService users) throws Exception {
         // Token steht im lesbaren Cookie XSRF-TOKEN, der Client schickt es im Header X-XSRF-TOKEN zurück.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
@@ -46,6 +47,7 @@ class SecurityConfig {
                 // Erst nach der Sitzungsprüfung ist sicher, ob jemand zum Team gehört.
                 .addFilterBefore(blocks, AuthorizationFilter.class)
                 .addFilterAfter(maintenance, AuthorizationFilter.class)
+                .addFilterAfter(discord, MaintenanceFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> message(res, 401, "Bitte melde dich an."))
                         .accessDeniedHandler((req, res, ex) -> message(res, 403, "Zugriff verweigert.")))
@@ -67,6 +69,13 @@ class SecurityConfig {
     @Bean
     FilterRegistrationBean<MaintenanceFilter> maintenanceRegistration(MaintenanceFilter filter) {
         FilterRegistrationBean<MaintenanceFilter> bean = new FilterRegistrationBean<>(filter);
+        bean.setEnabled(false);
+        return bean;
+    }
+
+    @Bean
+    FilterRegistrationBean<DiscordGate> discordGateRegistration(DiscordGate filter) {
+        FilterRegistrationBean<DiscordGate> bean = new FilterRegistrationBean<>(filter);
         bean.setEnabled(false);
         return bean;
     }

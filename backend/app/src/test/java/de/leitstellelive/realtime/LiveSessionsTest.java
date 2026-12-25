@@ -8,12 +8,14 @@ import static org.mockito.Mockito.when;
 
 import de.leitstellelive.admin.AdminAccess;
 import de.leitstellelive.admin.AdminLeft;
+import de.leitstellelive.discord.DiscordGate;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.socket.CloseStatus;
@@ -23,11 +25,16 @@ import org.springframework.web.socket.WebSocketSession;
 class LiveSessionsTest {
 
     private final UserService users = mock(UserService.class);
-    private final LiveSessions sessions = new LiveSessions(users);
+    private final DiscordGate discord = mock(DiscordGate.class);
+    private final LiveSessions sessions = new LiveSessions(users, discord);
 
     private WebSocketSession session(long userId, Map<String, Object> attributes) {
+        return session(userId, Role.SUPPORT, attributes);
+    }
+
+    private WebSocketSession session(long userId, Role role, Map<String, Object> attributes) {
         WebSocketSession session = mock(WebSocketSession.class);
-        var user = new SessionUser(userId, Role.SUPPORT, 1);
+        var user = new SessionUser(userId, role, 1);
         when(session.getPrincipal()).thenReturn(new UsernamePasswordAuthenticationToken(user, null, List.of()));
         when(session.getAttributes()).thenReturn(attributes);
         sessions.add(session);
@@ -50,6 +57,19 @@ class LiveSessionsTest {
         verify(expired).close(CloseStatus.POLICY_VIOLATION);
         verify(fresh, never()).close(any());
         verify(game, never()).close(any());
+    }
+
+    @Test
+    void playersWithoutTheRequiredLinkAreDisconnected() throws Exception {
+        when(users.sessionVersions(any())).thenReturn(Map.of(1L, 1, 2L, 1, 3L, 1));
+        when(discord.blocked(Set.of(1L, 2L))).thenReturn(Set.of(1L));
+        WebSocketSession unlinked = session(1, Role.PLAYER, Map.of());
+        WebSocketSession linked = session(2, Role.PLAYER, Map.of());
+        WebSocketSession team = session(3, Map.of());
+        sessions.closeInvalid();
+        verify(unlinked).close(CloseStatus.POLICY_VIOLATION);
+        verify(linked, never()).close(any());
+        verify(team, never()).close(any());
     }
 
     @Test

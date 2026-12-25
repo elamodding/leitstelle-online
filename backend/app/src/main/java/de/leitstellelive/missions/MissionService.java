@@ -162,6 +162,15 @@ public class MissionService {
         return create(userId, null, template, position, address, "missions.expireHours", callOptions);
     }
 
+    /** Wie {@link #create}, der Einsatz zählt aber für die Wache, in deren Umkreis er liegt. */
+    @Transactional
+    public long createAt(long buildingId, long userId, MissionTemplate template, LatLon position, String address,
+                         List<MissionTemplate> callOptions) {
+        long id = create(userId, template, position, address, callOptions);
+        missions.setStation(id, buildingId);
+        return id;
+    }
+
     /** Großlage für den ganzen Verbund. Rechte und Wartezeit prüft {@link SharedMissions}. */
     @Transactional
     public long createMajor(long userId, long allianceId, MissionTemplate template, LatLon position, String address) {

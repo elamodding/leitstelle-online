@@ -86,6 +86,45 @@ class StatisticsTest extends AllianceFixtures {
     }
 
     @Test
+    void stationsShareTheIncomeOfTheirVehicles() {
+        Client player = player();
+        long first = station(player);
+        long second = station(player);
+        long a = vehicle(player, first);
+        long b = vehicle(player, second);
+        long mission = mission(player, 1, 501);
+        db.sql("UPDATE missions SET building_id = :station WHERE id = :id").param("station", first)
+                .param("id", mission).update();
+        JsonNode before = player.get("/api/v1/statistics/stations?days=1").body();
+        assertThat(before).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(one(before, first).get("open").asInt()).isEqualTo(1);
+        assertThat(one(before, first).get("limit").asInt()).isEqualTo(3);
+        ok(player.alarm(mission, a, b));
+        eventually().until(() -> missionState(mission).equals("DONE"));
+
+        JsonNode after = player.get("/api/v1/statistics/stations?days=1").body();
+        assertThat(one(after, first).get("generated").asInt()).isEqualTo(1);
+        assertThat(one(after, second).get("generated").asInt()).isZero();
+        assertThat(one(after, first).get("credits").asInt() + one(after, second).get("credits").asInt())
+                .isBetween(500, 502);
+        JsonNode detail = player.get("/api/v1/statistics/stations/" + first + "?days=1").body();
+        assertThat(detail.at("/generated/0/name").asText()).isEqualTo("Testeinsatz");
+        assertThat(detail.at("/driven/0/count").asInt()).isEqualTo(1);
+        assertThat(detail.at("/vehicles/0/count").asInt()).isEqualTo(1);
+        assertThat(detail.get("possible")).isNotEmpty();
+        assertThat(player().get("/api/v1/statistics/stations/" + first).status()).isEqualTo(404);
+    }
+
+    private static JsonNode one(JsonNode stations, long id) {
+        for (JsonNode station : stations) {
+            if (station.get("buildingId").asLong() == id) {
+                return station;
+            }
+        }
+        throw new AssertionError("Wache " + id + " fehlt in " + stations);
+    }
+
+    @Test
     void playersWithoutAnythingGetEmptyStatistics() {
         JsonNode result = statistics(player(), 30);
         assertThat(result.get("response").has("p95")).isFalse();

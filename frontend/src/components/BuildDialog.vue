@@ -74,13 +74,13 @@ async function build() {
   <BaseDialog :title="`${type.name} ${alliance ? 'für den Verbund ' : ''}bauen`" @close="emit('close')">
     <form id="build" class="form" @submit.prevent="build">
       <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
-      <p>
+      <p data-guide="build-cost">
         Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
         Bauzeit: <strong>{{ formatSpan(game.buildSeconds(type.capacity.buildMinutes)) }}</strong>{{ first ? ', dein erstes Gebäude darfst du kostenlos sofort fertigstellen.' : '' }}
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
       <template v-if="choosable">
-        <fieldset>
+        <fieldset data-guide="build-staffing">
           <legend>Wer besetzt die Wache?</legend>
           <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="true" />
             <span>{{ names.volunteer }}<small class="muted">{{ type.capacity.freeStaff ? '' : 'Kein Gehalt. ' }}Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
@@ -94,20 +94,20 @@ async function build() {
           <span>{{ a.name }}<small class="muted">{{ a.text }}</small></span></label>
         <p class="muted">Dieser Fachbereich ist im Preis enthalten. Weitere baust du später als Erweiterung.</p>
       </fieldset>
-      <label v-if="starters.length > 1">Erstes Fahrzeug
+      <label v-if="starters.length > 1" data-guide="build-vehicle">Erstes Fahrzeug
         <select v-model="vehicle" class="input">
           <option v-if="!required" value="">Später kaufen</option>
           <option v-for="t in starters" :key="t.key" :value="t.key">{{ t.shortName }}, {{ t.minCrew }} bis {{ t.maxCrew }} Kräfte, {{ formatNumber(game.vehiclePrice(t)) }} Credits</option>
         </select>
       </label>
       <template v-for="t in starters.length === 1 ? starters : []" :key="t.key">
-        <p v-if="required">Erstes Fahrzeug: <strong>{{ t.name }} ({{ t.shortName }})</strong> für {{ formatNumber(game.vehiclePrice(t)) }} Credits.</p>
+        <p v-if="required" data-guide="build-vehicle">Erstes Fahrzeug: <strong>{{ t.name }} ({{ t.shortName }})</strong> für {{ formatNumber(game.vehiclePrice(t)) }} Credits.</p>
         <label v-else class="check"><input type="checkbox" :checked="!!vehicle" @change="vehicle = vehicle ? '' : t.key" /> {{ t.name }} ({{ t.shortName }}) gleich mitkaufen, {{ formatNumber(game.vehiclePrice(t)) }} Credits</label>
       </template>
       <p v-if="type.capacity.terrain">Standort: {{ TERRAIN_HINTS[type.capacity.terrain] }}.</p>
     </form>
     <template #footer>
-      <button class="btn btn-primary" form="build" :disabled="busy || funds < total">
+      <button class="btn btn-primary" data-guide="build-submit" form="build" :disabled="busy || funds < total">
         {{ total ? `Für ${formatNumber(total)} Credits bauen` : 'Kostenlos bauen' }}
       </button>
     </template>
