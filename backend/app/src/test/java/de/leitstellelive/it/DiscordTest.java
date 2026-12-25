@@ -12,6 +12,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.awaitility.core.ConditionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,14 @@ class DiscordTest extends AdminFixtures {
     de.leitstellelive.ranks.RankService ranks;
     @org.springframework.beans.factory.annotation.Autowired
     org.springframework.transaction.support.TransactionTemplate transaction;
+
+    /**
+     * Beim Trennen bricht JDA laufende Anfragen ab, ein Faden der alten Verbindung kann danach noch eine Ausnahme werfen.
+     * Sie gehört nicht zum gerade laufenden Test.
+     */
+    static ConditionFactory eventually() {
+        return IntegrationTest.eventually().dontCatchUncaughtExceptions();
+    }
 
     private JsonNode state() {
         Response response = owner.get(PATH);
