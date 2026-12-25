@@ -1390,6 +1390,10 @@ class DiscordTest extends AdminFixtures {
             ((ObjectNode) l.get("quiz")).put("hour", 0).putArray("questions").add("Notruf? | 112 | 999");
             ((ObjectNode) l.get("levels")).put("credits", 0);
         });
+        // Der Minutentakt des Bots kann inzwischen schon eine andere Frage gestellt haben.
+        idle();
+        db.sql("DELETE FROM discord_quiz").update();
+        discord.messages.remove(id("quiz"));
         minute();
         eventually().until(() -> posts("quiz").size() == 1);
         minute();
