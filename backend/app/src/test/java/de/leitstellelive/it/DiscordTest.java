@@ -739,7 +739,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE users SET rank_points = 65000, role = 'TRIAL_MODERATOR' WHERE id = :id").param("id", client.id).update();
         reconnect();
         eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA))
-                .contains(roleId("Disponent"), roleId("Moderator auf Probe"), roleId("Verknüpft")).doesNotContain(roleId("Neuling")));
+                .contains(roleId("Disponent"), roleId("Test-Moderator"), roleId("Verknüpft")).doesNotContain(roleId("Neuling")));
 
         // Dasselbe Discord-Konto gehört danach nur noch zum zweiten Spielkonto.
         Client second = linked(LENA);
@@ -758,7 +758,7 @@ class DiscordTest extends AdminFixtures {
         connect();
         setup();
         assertThat(discord.role("Oberdisponent").get("permissions").asLong()).isZero();
-        assertThat(discord.role("Leitender Admin").get("permissions").asLong()).isZero();
+        assertThat(discord.role("Admin-Leitung").get("permissions").asLong()).isZero();
         String known = roleId("Neuling");
         eventually().until(() -> !discord.roles.containsKey("260000000000000009"));
 

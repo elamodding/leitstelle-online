@@ -1,32 +1,61 @@
 package de.leitstellelive.users;
 
-/** Ränge im Team, von unten nach oben. Namen und Farben sind Vorgaben, der Owner kann sie ändern. */
+/**
+ * Ränge im Team, von unten nach oben und nach Bereichen geordnet. Namen und Farben sind Vorgaben, der Owner kann sie ändern. In jedem
+ * Bereich steht der Einstieg unten und die Leitung oben, die Farbe wird nach oben kräftiger.
+ */
 public enum Role {
-    PLAYER("Spieler", "#9E9E9E"),
-    TRIAL_SUPPORT("Supporter auf Probe", "#80CBC4"),
-    SUPPORT("Supporter", "#26A69A"),
-    SENIOR_SUPPORT("Erfahrener Supporter", "#00897B"),
-    DESIGNER("Grafikteam", "#F06292"),
-    CONTENT_EDITOR("Content-Editor", "#BA68C8"),
-    CONTENT_LEAD("Content-Leitung", "#8E24AA"),
-    EVENT_MANAGER("Eventteam", "#FF8A65"),
-    COMMUNITY_MANAGER("Community-Management", "#4FC3F7"),
-    TRIAL_MODERATOR("Moderator auf Probe", "#FFF176"),
-    MODERATOR("Moderator", "#F2C311"),
-    SENIOR_MODERATOR("Erfahrener Moderator", "#FFA000"),
-    HEAD_MODERATOR("Moderationsleitung", "#EF6C00"),
-    DEVELOPER("Entwicklung", "#64B5F6"),
-    ADMIN("Admin", "#EF5350"),
-    HEAD_ADMIN("Leitender Admin", "#E53935"),
-    DEPUTY_OWNER("Stellvertretende Projektleitung", "#D32F2F"),
-    OWNER("Owner", "#E3141B");
+    PLAYER("Spieler", "#9E9E9E", null),
+    DESIGNER("Grafikteam", "#CE93D8", Area.CONTENT),
+    CONTENT_EDITOR("Content-Team", "#AB47BC", Area.CONTENT),
+    CONTENT_LEAD("Content-Leitung", "#7B1FA2", Area.CONTENT),
+    EVENT_MANAGER("Eventteam", "#F48FB1", Area.COMMUNITY),
+    COMMUNITY_MANAGER("Community-Leitung", "#D81B60", Area.COMMUNITY),
+    TRIAL_SUPPORT("Test-Supporter", "#A5D6A7", Area.SUPPORT),
+    SUPPORT("Supporter", "#66BB6A", Area.SUPPORT),
+    SENIOR_SUPPORT("Senior-Supporter", "#388E3C", Area.SUPPORT),
+    HEAD_SUPPORT("Support-Leitung", "#1B5E20", Area.SUPPORT),
+    TRIAL_MODERATOR("Test-Moderator", "#FFE082", Area.MODERATION),
+    MODERATOR("Moderator", "#FFC107", Area.MODERATION),
+    SENIOR_MODERATOR("Senior-Moderator", "#FB8C00", Area.MODERATION),
+    HEAD_MODERATOR("Moderations-Leitung", "#E65100", Area.MODERATION),
+    DEVELOPER("Entwicklung", "#BDBDBD", Area.TECHNOLOGY),
+    ADMIN("Admin", "#EF5350", Area.MANAGEMENT),
+    HEAD_ADMIN("Admin-Leitung", "#E53935", Area.MANAGEMENT),
+    DEPUTY_OWNER("Co-Owner", "#C62828", Area.MANAGEMENT),
+    OWNER("Owner", "#E3141B", Area.MANAGEMENT);
+
+    /** Bereiche des Teams. */
+    public enum Area {
+        CONTENT("Inhalte", "🎨"), COMMUNITY("Community", "🎉"), SUPPORT("Support", "🎧"), MODERATION("Moderation", "🛡️"),
+        TECHNOLOGY("Technik", "🔧"), MANAGEMENT("Leitung und Administration", "👑");
+
+        private final String label;
+        private final String icon;
+
+        Area(String label, String icon) {
+            this.label = label;
+            this.icon = icon;
+        }
+
+        /** Steht auf Discord vor dem Namen des Rangs. */
+        public String icon() {
+            return icon;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
 
     private final String label;
     private final String color;
+    private final Area area;
 
-    Role(String label, String color) {
+    Role(String label, String color, Area area) {
         this.label = label;
         this.color = color;
+        this.area = area;
     }
 
     /** Rang eines Teammitglieds für andere Spieler, {@code null} bei Spielern oder wenn das Team verborgen bleibt. */
@@ -41,6 +70,11 @@ public enum Role {
 
     public String color() {
         return color;
+    }
+
+    /** {@code null} bei Spielern */
+    public Area area() {
+        return area;
     }
 
     public boolean isStaff() {

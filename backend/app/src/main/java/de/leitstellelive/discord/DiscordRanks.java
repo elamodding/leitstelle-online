@@ -54,7 +54,7 @@ class DiscordRanks {
         Map<String, Pick> result = new LinkedHashMap<>();
         List<RankService.StaffRank> all = new ArrayList<>(ranks.staff());
         Collections.reverse(all);
-        all.forEach(r -> result.put(TEAM + r.role().name(), new Pick("🔰 " + r.name(), rgb(r.color()))));
+        all.forEach(r -> result.put(TEAM + r.role().name(), new Pick(r.role().area().icon() + " " + r.name(), rgb(r.color()))));
         return result;
     }
 
@@ -169,9 +169,13 @@ class DiscordRanks {
         }
     }
 
-    /** Stehen die Ränge der Spieler noch untereinander in der Reihenfolge des Spiels? */
     private boolean sorted(Guild guild) {
-        List<Integer> positions = players().keySet().stream().map(key -> role(guild, key)).filter(Objects::nonNull)
+        return sorted(guild, players().keySet()) && sorted(guild, team().keySet());
+    }
+
+    /** Stehen diese Ränge noch untereinander in der Reihenfolge des Spiels? */
+    private boolean sorted(Guild guild, Set<String> keys) {
+        List<Integer> positions = keys.stream().map(key -> role(guild, key)).filter(Objects::nonNull)
                 .filter(guild.getSelfMember()::canInteract)
                 .map(Role::getPosition).toList();
         return positions.equals(positions.stream().sorted(Comparator.reverseOrder()).toList());

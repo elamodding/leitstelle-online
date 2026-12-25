@@ -6,14 +6,16 @@ import type { Booster, Gift, SpecialReward,
 
 /** Von unten nach oben wie in Role.java. */
 export type Role =
-  | 'PLAYER' | 'TRIAL_SUPPORT' | 'SUPPORT' | 'SENIOR_SUPPORT' | 'DESIGNER' | 'CONTENT_EDITOR' | 'CONTENT_LEAD' | 'EVENT_MANAGER'
-  | 'COMMUNITY_MANAGER' | 'TRIAL_MODERATOR' | 'MODERATOR' | 'SENIOR_MODERATOR' | 'HEAD_MODERATOR' | 'DEVELOPER' | 'ADMIN'
+  | 'PLAYER' | 'DESIGNER' | 'CONTENT_EDITOR' | 'CONTENT_LEAD' | 'EVENT_MANAGER' | 'COMMUNITY_MANAGER'
+  | 'TRIAL_SUPPORT' | 'SUPPORT' | 'SENIOR_SUPPORT' | 'HEAD_SUPPORT' | 'TRIAL_MODERATOR' | 'MODERATOR' | 'SENIOR_MODERATOR' | 'HEAD_MODERATOR' | 'DEVELOPER' | 'ADMIN'
   | 'HEAD_ADMIN' | 'DEPUTY_OWNER' | 'OWNER'
 
 export interface StaffRole {
   role: Role
   name: string
   color: string
+  /** Bereich des Teams. */
+  area: string
 }
 
 /** Rangliste zum Bearbeiten, neue Ränge haben noch keine Nummer. */

@@ -6,7 +6,7 @@ Verwaltung von Leitstelle-Live, Stand Version 0.9.3. Technische Angaben: [API](a
 ## Zugang
 
 - Adresse: `/admin`, im Spiel über den Knopf „Admin“ in der Kopfzeile (nur für Teamkonten sichtbar)
-- Voraussetzung: Teamrolle (Support, Content-Editor, Moderator, Admin oder Owner). Ohne Teamrolle meldet der
+- Voraussetzung: Teamrolle (Support, Content-Team, Moderator, Admin oder Owner). Ohne Teamrolle meldet der
   Server „nicht gefunden“, die Seite zeigt „Kein Zugang“
 - Anmeldung wie im Spiel, danach zusätzlich ein sechsstelliger Code aus einer Authenticator-App
 - Erstes Teamkonto (Owner): vom Installer angelegt, weitere über die Seite „Team und Rechte“ oder
@@ -40,28 +40,32 @@ In beiden Fällen enden alle Sitzungen des Kontos. Beim nächsten Besuch wird di
 Der Owner hat immer alle Rechte. Name, Farbe und Rechte der anderen Teamränge ändert nur der Owner („Team und Rechte“, Abschnitt
 „Teamränge und Rechte“). Neue Rechte melden alle Mitglieder des Rangs ab, ein neuer Name nicht.
 
-Die 17 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installation bzw. dem Update:
+Die 18 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installation bzw. dem Update:
 
 | Rang | Rechte zu Beginn |
 |---|---|
 | Owner | alle |
-| Stellvertretende Projektleitung, Leitender Admin | wie Admin, dazu „System“ |
+| Co-Owner, Admin-Leitung | wie Admin, dazu „System“ |
 | Admin | siehe Tabelle unten |
 | Entwicklung | Dashboard, Leitstand ansehen, Inhalte, System, Audit-Log |
-| Moderationsleitung | wie Erfahrener Moderator, dazu Verbünde, Ankündigungen, Sicherheit, Audit-Log |
-| Erfahrener Moderator | wie Moderator, dazu Tickets |
+| Moderations-Leitung | wie Senior-Moderator, dazu Ankündigungen, Sicherheit, Audit-Log |
+| Senior-Moderator | wie Moderator, dazu Verbünde |
 | Moderator | siehe Tabelle unten |
-| Moderator auf Probe | Dashboard, Spieler ansehen, Meldungen bearbeiten |
-| Community-Management | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events, Booster |
+| Test-Moderator | Dashboard, Spieler ansehen, Meldungen bearbeiten |
+| Support-Leitung | wie Supporter, dazu sperren und stummschalten, Meldungen, Verbünde |
+| Senior-Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
+| Test-Supporter | Dashboard, Spieler ansehen, Tickets |
+| Community-Leitung | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events, Booster |
 | Eventteam | Dashboard, Leitstand ansehen und steuern, Events, Booster |
 | Content-Leitung | Dashboard, Inhalte, Wirtschaft, Events, Booster |
-| Content-Editor, Grafikteam | Dashboard, Inhalte |
-| Erfahrener Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
-| Supporter auf Probe | Tickets |
+| Content-Team, Grafikteam | Dashboard, Inhalte |
+
+Die Ränge sind nach Bereichen geordnet: Leitung und Administration, Technik, Moderation, Support, Community, Inhalte. In jedem Bereich
+steht die Leitung oben und der Einstieg unten.
 
 Die Ränge mit vielen Rechten im Einzelnen:
 
-| Recht | Admin | Moderator | Content-Editor | Supporter |
+| Recht | Admin | Moderator | Content-Team | Supporter |
 |---|---|---|---|---|
 | Dashboard und Systemzustand ansehen | ja | ja | ja | ja |
 | Live-Leitstand ansehen | ja | ja | | ja |
@@ -79,13 +83,13 @@ Die Ränge mit vielen Rechten im Einzelnen:
 | Events planen, Booster vergeben | ja | | | |
 | Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren | ja | ja | | |
 | Ankündigungen, Neuigkeiten und Rundnachrichten | ja | | | |
-| Tickets bearbeiten | ja | | | ja |
+| Tickets bearbeiten | ja | ja | | ja |
 | Auffälligkeiten, Anmeldungen und IP-Sperren | ja | | | |
 | Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
 | Audit-Log ansehen | ja | | | |
 
 Nur der Owner: Ränge vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
-wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Stellvertretung, Leitender Admin und Entwicklung.
+wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Co-Owner, Admin-Leitung und Entwicklung.
 
 Rangschutz: Wer nicht Owner ist, kann Konten gleichen oder höheren Ranges nicht ändern (Ausnahme: das eigene
 Konto). Es gilt die Reihenfolge der Tabelle oben. Nicht erfasst: Postfachnachrichten,

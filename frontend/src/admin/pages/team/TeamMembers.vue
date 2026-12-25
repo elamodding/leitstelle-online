@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { reactive } from 'vue'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RankOptions from '../../components/RankOptions.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { Role, Team } from '../../types'
@@ -9,7 +10,6 @@ import type { Role, Team } from '../../types'
 defineProps<{ members: Team['members'] }>()
 const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
-const roles = computed<Role[]>(() => ['PLAYER', ...admin.roles.map((r) => r.role)])
 /** Gewählte, noch nicht gespeicherte Rollen je Mitglied. */
 const drafts = reactive(new Map<number, Role>())
 
@@ -39,7 +39,8 @@ async function reset(id: number) {
               class="input role" :value="drafts.get(member.id) ?? member.role" :disabled="member.id === admin.session?.id"
               :aria-label="`Teamrang von ${member.name}`" @change="drafts.set(member.id, ($event.target as HTMLSelectElement).value as Role)"
             >
-              <option v-for="r in roles" :key="r" :value="r">{{ r === 'PLAYER' ? 'Spieler (aus dem Team)' : admin.roleName(r) }}</option>
+              <option value="PLAYER">Spieler (aus dem Team)</option>
+              <RankOptions />
             </select>
           </td>
           <td><span class="tag" :class="{ 'tag-good': member.secondFactor }">{{ member.secondFactor ? 'eingerichtet' : 'fehlt' }}</span></td>
