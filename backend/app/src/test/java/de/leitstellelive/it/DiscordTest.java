@@ -108,8 +108,8 @@ class DiscordTest extends AdminFixtures {
 
     private void build(String mode) {
         ok(owner.post(PATH + "/setup", Map.of("mode", mode, "server", FakeDiscord.GUILD)));
-        // Ein Neuaufbau sind über hundert Anfragen nacheinander, auf langsamen Rechnern dauert das länger als alles andere hier.
-        eventually().atMost(Duration.ofSeconds(40)).pollInterval(Duration.ofMillis(400)).until(() -> !state().get("bot").get("running").asBoolean());
+        // Einmal je Stunde fragt der Bot vorher nach der Adresse des Servers. Hier antwortet niemand, das kostet ihn 8 Sekunden.
+        eventually().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(400)).until(() -> !state().get("bot").get("running").asBoolean());
     }
 
     private String refusedRebuild() {

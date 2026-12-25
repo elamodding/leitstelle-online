@@ -111,6 +111,8 @@ class ServerTest extends AdminFixtures {
 
     @Test
     void theServerAnswersWithItsStateAndLogs() throws Exception {
+        // Von früheren Tests kann eine Anfrage liegen, auf die niemand geantwortet hat.
+        Files.deleteIfExists(requests.resolve("info"));
         Client owner = admin(Role.OWNER);
         List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread root = new Thread(() -> {
@@ -139,8 +141,7 @@ class ServerTest extends AdminFixtures {
             assertThat(state.at("/tasks/available").asBoolean()).isTrue();
             assertThat(owner.get(SERVER + "/logs/INSTALL").body().get("text").asText()).isEqualTo("Zeile 1\nZeile 2");
             assertThat(owner.get(SERVER + "/logs/passwd").status()).isBetween(400, 404);
-            // Der Discord-Bot fragt für seine Knöpfe im Hintergrund auch nach dem Status.
-            assertThat(asked).endsWith("log-install").containsOnly("status", "log-install").containsOnlyOnce("log-install");
+            assertThat(asked).containsExactly("status", "log-install");
         } finally {
             root.interrupt();
             root.join();
