@@ -129,7 +129,7 @@ export function basicHints(step: TutorialStep, placing: boolean): Hint[] {
         { ...act('map', 'Tippe auf die Karte', 'Tippe dorthin, wo deine Wache stehen soll.'), ringOnly: true },
         panel('map', 'Karte'),
       ] : [
-        act('start-first', 'Womit fängst du an?', 'Die Feuerwehr ist ein guter Anfang, du kannst aber auch eine andere Karte wählen. Alle anderen baust du später dazu.'),
+        act('start-first', 'Womit fängst du an?', 'Drücke auf eine der Karten. Die Feuerwehr ist ein guter Anfang. Alle anderen baust du später dazu.'),
         act('bar-start', 'Hier geht es los', 'Drücke auf den leuchtenden Knopf und such dir deine erste Organisation aus.'),
       ]
     case 'build':

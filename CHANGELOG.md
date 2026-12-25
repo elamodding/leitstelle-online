@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.25.0
+
+Neue Einführung mit Bildern und Pfeilen, Statistik für jede Wache.
+Stand 2026-12-25.
+
+### Für Spieler
+
+- Neue Einführung: Der nächste Knopf leuchtet, ein Pfeil zeigt darauf, und eine Sprechblase erklärt, was passiert
+- Nach dem ersten Einsatz geht es mit Lektionen weiter: Wache ausbauen, Personal gewinnen, Fahrzeug kaufen, Lehrgänge, Alarmvorlagen,
+  zweite Wache und Verbund. Alle findest du mit Bildern unter „Hilfe“, „Tutorial“
+- Statistik für jede Wache: verdiente Credits, gefahrene und entstandene Einsätze, Einsätze je Fahrzeug und was dort entstehen kann.
+  „Statistik“ über der Wachenliste zeigt die wichtigsten Zahlen bei allen Wachen
+- Jede Wache hat höchstens 3 Einsätze zugleich, je 3 Fahrzeuge kommt einer dazu. Mit 3 Fahrzeugen sind es 4, mit 6 sind es 5
+- Zum Spielen brauchst du ein verknüpftes Discord-Konto. Das Spiel zeigt dir Schritt für Schritt, wie es geht
+
 ## 0.24.0
 
 Gestalte deine Fahrzeuge und Wachen selbst und sprich frei mit den Anrufern.

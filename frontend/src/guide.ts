@@ -22,7 +22,9 @@ export const useGuide = defineStore('guide', () => {
   const settings = computed(() => game.me?.settings)
   const ready = computed(() => game.phase === 'game' && !viewedPlayer && !!settings.value && !settings.value.setup)
   const running = computed(() => ready.value && !!settings.value?.tutorial)
-  const learned = (key: LessonKey) => !!settings.value?.lessons.includes(key)
+  /** Sofort gemerkt, damit eine Lektion nicht von vorn beginnt, bis der Server sie gespeichert hat. */
+  const finished = ref(new Set<LessonKey>())
+  const learned = (key: LessonKey) => finished.value.has(key) || !!settings.value?.lessons.includes(key)
   /** Nächste Lektion, die nach dem ersten Einsatz noch offen ist. */
   const next = computed(() => (ready.value && !running.value && settings.value?.learning ? NEXT_LESSONS.find((l) => !learned(l.key)) : undefined))
 
@@ -42,6 +44,7 @@ export const useGuide = defineStore('guide', () => {
     lessonKey.value = undefined
     read.value.clear()
     folded.value.clear()
+    finished.value.clear()
   })
 
   const ringing = computed(() => game.dialog?.kind === 'mission' && isRinging(game.missions.get(game.dialog.id)))
@@ -62,9 +65,11 @@ export const useGuide = defineStore('guide', () => {
 
   async function finish() {
     const key = lessonKey.value
+    const fresh = !!key && !!settings.value && !learned(key)
+    if (key) finished.value.add(key)
     lessonKey.value = undefined
-    if (!key || !settings.value || learned(key)) return
-    const lessons = [...settings.value.lessons, key]
+    if (!fresh || !settings.value) return
+    const lessons = [...new Set([...settings.value.lessons, ...finished.value])]
     const open = NEXT_LESSONS.some((l) => !lessons.includes(l.key))
     if (!open && settings.value.learning) game.toast('Geschafft, du kennst jetzt alles Wichtige!', 'success')
     await game.changeSettings({ lessons, learning: settings.value.learning && open })
@@ -79,11 +84,18 @@ export const useGuide = defineStore('guide', () => {
   function fold(hint: Hint) {
     folded.value.add(hintKey(hint))
   }
+  /** Einführung und Lektionen noch einmal von vorn. */
+  async function restart() {
+    finished.value.clear()
+    read.value.clear()
+    folded.value.clear()
+    await game.changeSettings({ tutorial: true, learning: true, lessons: [] })
+  }
   /** Lektionen nicht weiter anbieten, unter „Hilfe“ bleiben sie. */
   async function dismiss() {
     lessonKey.value = undefined
     await game.changeSettings({ tutorial: false, learning: false })
   }
 
-  return { station, own, vehicles, missions, step, running, next, lesson, index, last, hints, folded, learned, start, finish, advance, fold, dismiss }
+  return { station, own, vehicles, missions, step, running, next, lesson, index, last, hints, folded, learned, start, finish, advance, fold, restart, dismiss }
 })

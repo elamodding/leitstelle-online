@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
+import { useGuide } from '@/guide'
 import GuidePicture from './GuidePicture.vue'
 
 const emit = defineEmits<{ start: [] }>()
 const game = useGame()
+const guide = useGuide()
 const running = computed(() => game.me?.settings.tutorial)
 
 async function start() {
-  await game.changeSettings({ tutorial: true, learning: true, lessons: [] })
+  await guide.restart()
   emit('start')
   if (![...game.buildings.values()].some((b) => !b.allianceId)) game.dialog = { kind: 'intro' }
 }

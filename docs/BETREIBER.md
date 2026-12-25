@@ -2,6 +2,21 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.25.0
+
+### Für Betreiber
+
+- Die Verknüpfung mit Discord ist nach dem Update **Pflicht**, sobald der Bot verbunden ist und ein Einladungslink besteht. Auch vorhandene
+  Spieler sehen dann zuerst die Seite zum Verknüpfen. Das Team ist im Spiel ebenso betroffen, im Admin-Bereich nicht
+- Abschalten: Admin-Bereich, „Server“, „Discord“, „Verknüpfen und Begrüßen“, Haken bei „Verknüpfung ist Pflicht“ entfernen
+- Ist der Bot aus oder nicht verbunden, ruht die Pflicht, damit niemand ausgesperrt ist
+- Hast du die Texte für Discord schon einmal gespeichert, bleibt dein Wortlaut im Kanal zum Verknüpfen. Den neuen Hinweis auf die Pflicht
+  trägst du dort selbst nach
+- Gleichzeitige Einsätze gelten jetzt je Wache: „Wirtschaft“, „Einsätze“, Grundwert (3) und Zahl der Fahrzeuge für einen Einsatz mehr
+  (3, 0 = nie). Die alten Werte „Grundwert“ und „zusätzlich je Gebäude“ entfallen, eigene Einstellungen dazu gelten nicht mehr
+- Offene Einsätze über der neuen Grenze bleiben. Neue entstehen erst, wenn die Wache wieder darunter liegt
+- Einsätze der letzten 30 Tage ordnet das Update der nächstgelegenen Wache des Spielers zu, ältere bleiben ohne Wache
+
 ## 0.24.0
 
 ### Für Betreiber

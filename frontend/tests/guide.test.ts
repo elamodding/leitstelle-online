@@ -87,6 +87,9 @@ describe('Ablauf', () => {
     await nextTick()
     // Beim Warten auf den ersten Einsatz kommt die Führung über den Bildschirm.
     expect(guide.lesson?.key).toBe('screen')
+    while (guide.lesson) guide.advance(guide.hints[0]!)
+    await nextTick()
+    expect(guide.lesson).toBeUndefined()
   })
 
   it('bietet danach die Lektionen der Reihe nach an', async () => {

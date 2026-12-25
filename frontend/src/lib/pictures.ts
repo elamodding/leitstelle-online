@@ -68,8 +68,8 @@ const SCENES = {
     + pin(100, 72) + pin(196, 60) + pin(180, 132) + text(278, 20, 'Umkreis', 11, GOLD),
   vehicle: () => house(12, 48, FIRE, 2) + line('M0 101h320', '#4d4d4d', 4) + truck(98, 62, FIRE, true, 1.25) + person(196, 58, THW) + person(222, 58, THW) + person(248, 58, THW)
     + text(240, 118, 'Besatzung') + text(136, 118, 'Fahrzeug') + text(46, 118, 'Stellplatz'),
-  mission: () => map + pin(206, 62) + card(10, 24, 150, 84, rect(10, 24, 150, 22, RED, 5) + text(20, 39, 'Brennt Mülleimer', 11, '#fff', 'start') + text(20, 64, 'Es fehlt:', 11, DIM, 'start')
-    + text(20, 80, '1 Löschfahrzeug', 11, GOLD, 'start') + button(98, 82, 54, 'Alarm')) + truck(228, 104, FIRE),
+  mission: () => map + pin(206, 62) + card(10, 24, 150, 84, rect(10, 24, 150, 22, RED, 5) + text(20, 39, 'Brennt Mülleimer', 11, '#fff', 'start') + text(20, 61, 'Es fehlt:', 11, DIM, 'start')
+    + text(20, 76, '1 Löschfahrzeug', 11, GOLD, 'start') + button(98, 81, 54, 'Alarm')) + truck(228, 104, FIRE),
   alarm: () => card(14, 14, 196, 62, [0, 1].map((i) => rect(24, 25 + i * 24, 14, 14, i ? '#111' : GREEN, 3, `stroke="${DIM}"`) + status(46, 22 + i * 24, 2, GREEN)
     + text(78, 37 + i * 24, i ? 'Florian 1/33' : 'Florian 1/44', 12, INK, 'start')).join('') + line('M27 32l3 4 6-8', '#fff', 2.5)) + button(90, 112, 90, 'Alarmieren', true) + pointer(135, 104)
     + arrow(200, 123, 232, 110) + truck(238, 88, FIRE),

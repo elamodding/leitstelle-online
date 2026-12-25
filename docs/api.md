@@ -119,7 +119,8 @@ Profil:
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "gameSpeed": 1,
   "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
-                "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false } }
+                "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false,
+                "learning": false, "lessons": [] } }
 ```
 
 ### POST /api/v1/auth/logout
@@ -145,7 +146,8 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 
 ```json
 { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "BY", "calls": "ALL",
-  "situationReports": true, "tutorial": false, "setup": false, "foreignDesigns": true }
+  "situationReports": true, "tutorial": false, "setup": false, "foreignDesigns": true,
+  "learning": true, "lessons": ["screen", "expand"] }
 ```
 
 | Feld | Bedeutung | erlaubte Werte | Vorgabe |
@@ -157,6 +159,8 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
+| `learning` | nach der Einführung die nächste Lektion anbieten. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
+| `lessons` | erledigte Lektionen | höchstens 30 Namen aus 2 bis 20 Kleinbuchstaben | `[]` |
 | `foreignDesigns` | [Grafiken](#grafikpacks) der Verbundsmitglieder zeigen | `true`, `false` | `true` |
 
 Sende immer alle Felder: Fehlende oder unzulässige Werte werden durch die Vorgabe ersetzt und so
@@ -432,7 +436,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 
 ```json
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
-              "ownerShare": 0.5, "maxBase": 2, "maxPerBuilding": 3, "courseFactor": 1.0,
+              "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "pumpMaxFactor": 3.0, "refundHours": 24,
@@ -881,6 +885,20 @@ eine der festen Fragen.
 
 ## Statistik und Abdeckung
 
+### GET /api/v1/statistics/stations?days={1|7|30}
+
+Alle eigenen Wachen mit Stellplätzen. `open`/`limit`: offene und höchstens zugleich mögliche Einsätze, `generated`: hier entstanden,
+`driven`: Einsätze, an denen Fahrzeuge der Wache eintrafen, `credits`: Einnahmen vor der Verbundsabgabe.
+
+```json
+[ { "buildingId": 12, "open": 2, "limit": 4, "generated": 31, "expired": 1, "driven": 28, "credits": 14200 } ]
+```
+
+### GET /api/v1/statistics/stations/{id}?days={1|7|30}
+
+`summary` wie oben, dazu `generated` und `driven` (Stichwort und Anzahl), `vehicles` (Funkrufname und Anzahl) als
+`{ "name", "count" }` sowie `possible` mit `{ "keyword", "org" }`: was dort zurzeit entstehen kann. Fremde Wache: 404.
+
 ### GET /api/v1/statistics?days={1|7|30}
 
 ```json
@@ -1172,7 +1190,7 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
-| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
 | `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
 | `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
@@ -1473,7 +1491,7 @@ Recht `ECONOMY`.
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `missions.intervalSeconds` | 10 bis 3600 |
-| `missions.maxBase` / `missions.maxPerBuilding` | 1 bis 50 / 0 bis 20 |
+| `missions.perStation` / `missions.vehiclesPerExtra` | 1 bis 50 / 0 bis 100 |
 | `missions.pumpMaxFactor` | 1 bis 20 |
 | `calls.share` / `calls.bonus` | 0 bis 1 / 0 bis 2 |
 
