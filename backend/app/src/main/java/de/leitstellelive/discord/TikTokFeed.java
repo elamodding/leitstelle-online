@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -48,6 +49,9 @@ class TikTokFeed {
         }
     }
 
+    record Image(String name, byte[] bytes) {
+    }
+
     static final String ACCOUNT = "[A-Za-z0-9_.]{2,24}";
     /** Passt immer in einen {@code long}. */
     private static final String NUMBER = "[1-8]\\d{16,18}";
@@ -59,9 +63,11 @@ class TikTokFeed {
     private static final Pattern SHORT = Pattern.compile("https://(?:(?:vm|vt)\\.tiktok\\.com/|www\\.tiktok\\.com/t/)[A-Za-z0-9]{5,20}/?(?:\\?.*)?");
     /** Von anderen Adressen lädt der Bot keine Bilder. */
     private static final Pattern IMAGES = Pattern.compile("https://[a-z0-9.-]+\\.(?:tiktokcdn(?:-[a-z]+)?|ibyteimg|muscdn)\\.com/.*");
+    /** Andere Formate zeigt Discord nicht an, dann bleibt die Meldung ohne Bild. */
+    private static final Map<String, String> FORMATS = Map.of("image/jpeg", "jpg", "image/png", "png", "image/webp", "webp");
     private static final int MAX_IMAGE = 8_000_000;
     /** Für die ganze Antwort. Link, Beschreibung und Bild müssen zusammen fertig sein, bevor der Webserver nach 30 Sekunden abbricht. */
-    private static final Duration TIMEOUT = Duration.ofSeconds(7);
+    private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
     private final ObjectMapper mapper;
     private final String url;
@@ -76,8 +82,9 @@ class TikTokFeed {
     List<Video> latest(String account) {
         HttpResponse<byte[]> answer = get(url + "/embed/@" + account);
         String page = new String(answer.body(), StandardCharsets.UTF_8);
-        if (answer.statusCode() == 404) {
-            throw ApiException.conflict("Diesen Account findet TikTok nicht.");
+        // Bei unbekannten Namen antwortet die Einbettung mit 400.
+        if (answer.statusCode() == 404 || answer.statusCode() == 400) {
+            throw ApiException.conflict("Diesen Account findet TikTok nicht, oder er ist privat.");
         }
         if (answer.statusCode() != 200) {
             throw ApiException.conflict("TikTok antwortet mit Fehler " + answer.statusCode() + ".");
@@ -151,23 +158,31 @@ class TikTokFeed {
         try {
             HttpResponse<byte[]> answer = get(url + "/oembed?url=" + URLEncoder.encode(plain.link(), StandardCharsets.UTF_8));
             JsonNode info = mapper.readTree(answer.body());
-            return answer.statusCode() == 200 ? new Video(plain.id, plain.account, info.path("title").asText().strip(),
-                    info.path("thumbnail_url").asText()) : plain;
+            if (answer.statusCode() == 200 && info.hasNonNull("title")) {
+                return new Video(plain.id, plain.account, info.get("title").asText().strip(), info.path("thumbnail_url").asText());
+            }
         } catch (ApiException | IOException e) {
+            // Vielleicht steht es in der Liste.
+        }
+        try {
+            // Nicht zu jedem Video nennt TikTok hier den Titel. Bei den neuesten hilft die Liste des Accounts.
+            return latest(plain.account).stream().filter(v -> v.id.equals(plain.id)).findFirst().orElse(plain);
+        } catch (ApiException e) {
             return plain;
         }
     }
 
     /** Die Adressen der Bilder laufen nach Stunden ab, deshalb lädt der Bot das Bild zu Discord hoch. */
-    Optional<byte[]> image(Video video) {
+    Optional<Image> image(Video video) {
         if (!IMAGES.matcher(video.cover).matches() && !video.cover.startsWith(url + "/")) {
             return Optional.empty();
         }
         try {
             HttpResponse<byte[]> answer = get(video.cover);
             byte[] bytes = answer.body();
-            return answer.statusCode() == 200 && bytes.length > 0 && bytes.length <= MAX_IMAGE
-                    && answer.headers().firstValue("Content-Type").orElse("").startsWith("image/") ? Optional.of(bytes) : Optional.empty();
+            String type = FORMATS.get(answer.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT).replaceFirst("\\s*;.*", ""));
+            return answer.statusCode() == 200 && bytes.length > 0 && bytes.length <= MAX_IMAGE && type != null
+                    ? Optional.of(new Image("tiktok." + type, bytes)) : Optional.empty();
         } catch (ApiException e) {
             return Optional.empty();
         }
@@ -177,6 +192,7 @@ class TikTokFeed {
         CompletableFuture<HttpResponse<byte[]>> answer = null;
         try {
             answer = http.sendAsync(HttpRequest.newBuilder(URI.create(address)).timeout(TIMEOUT).header("Accept-Language", "de")
+                    .header("Accept", "text/html, application/json, image/jpeg, image/webp, image/png")
                     .header("User-Agent", "Mozilla/5.0 (compatible; Leitstelle-Live)").build(), TikTokFeed::limited);
             return answer.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
         } catch (InterruptedException e) {

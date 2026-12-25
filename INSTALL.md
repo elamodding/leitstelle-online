@@ -247,7 +247,8 @@ weitere Adressen unter `discord.gg` auf Port 443, für Meldungen über neue TikT
 `tiktokcdn-us.com`, `ibyteimg.com` und `muscdn.com`. Der Token steht in der Datenbank und damit auch in deren Backups. Von einem Ticket speichert
 das Spiel Name und Kennung bei Discord, Thema und Betreff und löscht sie 90 Tage nach dem Schließen; der Verlauf bleibt in Discord.
 Verknüpfte
-Spieler speichert es mit Name und Kennung, bis sie die Verknüpfung lösen, Eingriffe der Moderation 180 Tage. Nenne das in deiner Datenschutzerklärung.
+Spieler speichert es mit Name und Kennung, bis sie die Verknüpfung lösen, Eingriffe der Moderation 180 Tage. Den Namen jedes
+neu registrierten Spielers schickt es in einen Kanal nur für das Team, abschaltbar. Nenne das in deiner Datenschutzerklärung.
 
 ### KI für die Öffentlichkeitsarbeit
 

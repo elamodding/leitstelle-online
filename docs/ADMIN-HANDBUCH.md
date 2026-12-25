@@ -666,6 +666,7 @@ der Bot nie.
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
 | Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |
+| Neue Registrierungen | Name, Zeitpunkt und Zahl der Spieler erscheinen sofort in „registrierungen“. Den Kanal sehen nur Leitung, Moderation und Support. Teamkonten, die der Admin-Bereich anlegt, zählen nicht. Abschalten: „Kanäle und Texte“ |
 | Neue TikToks | Der Bot liest alle paar Minuten die öffentliche Profil-Einbettung von TikTok, ohne Zugang und Schlüssel. Gemeldet wird, was nach dem Einschalten entsteht, jedes Video einmal. Kommen mehrere zugleich, benachrichtigt nur das neueste. Private Accounts gehen nicht. Gibt TikTok keine Liste heraus, steht der Grund unter „TikTok“, der Bot versucht es in größeren Abständen weiter, und du meldest ein Video dort mit seinem Link |
 | Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt |
 | Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
@@ -754,6 +755,8 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 - Verknüpfung: Kennung und Name bei Discord zum Spielkonto. Gelöscht, sobald der Spieler sie löst oder das Konto gelöscht wird
 - Moderation: Name und Kennung bei Discord, Art, Grund und wer eingegriffen hat, gelöscht nach 180 Tagen oder einzeln im „Überblick“.
   Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
+- Registrierungen: Name und Zeitpunkt stehen im Team-Kanal „registrierungen“, E-Mail- und IP-Adressen nie. Löschst du ein Konto, bleibt die
+  Nachricht auf Discord stehen, bis das Team sie dort löscht
 - Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist.
   Schaltest du es ab oder löschst das Konto, entfernt der Bot die Kanäle, sobald er verbunden ist
 

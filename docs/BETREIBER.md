@@ -11,7 +11,10 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - Die Funktion ist nach dem Update aus. Kanal, Benachrichtigung, Text und Abstand der Abfragen sind einstellbar
 - Der Server muss dafür `www.tiktok.com` und die Bildserver von TikTok erreichen, alle Adressen stehen in [INSTALL.md](../INSTALL.md#discord-bot)
 - Der Bot bekommt eine neue feste Rolle „Neue TikToks“. Gibt es bei dir schon eine Rolle zur Wahl mit diesem Namen, benenne eine davon um
-- Die Datenbankmigration V41 läuft automatisch
+- **Discord:** Neue Registrierungen meldet der Bot in „registrierungen“, sichtbar nur für Leitung, Moderation und Support. Den Kanal legt
+  ebenfalls „Nur ergänzen“ an, gemeldet wird, wer sich danach registriert. Abschalten: „Discord“, „Kanäle und Texte“. Nenne es in deiner
+  Datenschutzerklärung, der Spielername geht dabei an Discord
+- Die Datenbankmigrationen V41 und V42 laufen automatisch
 
 ## 0.29.0
 

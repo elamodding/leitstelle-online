@@ -28,7 +28,8 @@ const MAX_TOPICS = 10
       <label class="check"><input v-model="form.events" type="checkbox" /> Beginn und Ende von Events in „events“ melden</label>
       <label class="check"><input v-model="form.globals" type="checkbox" /> Globale Großschadenslagen in „großschadenslagen“ melden</label>
       <label class="check"><input v-model="form.ads" type="checkbox" /> Verbünde dürfen im Kanal „verbandswerbung“ werben</label>
-      <p class="muted">Eigene Kanäle dafür legt „Bot und Aufbau“ mit „Nur ergänzen“ an. Bis dahin stehen Events und Großschadenslagen bei den Ankündigungen, Werbung ist erst mit eigenem Kanal möglich. Preis und Anzahl der Werbung stehen unter Einstellungen, „Verbünde“.</p>
+      <label class="check"><input v-model="form.signups" type="checkbox" /> Neue Registrierungen in „registrierungen“ melden, nur für das Team sichtbar</label>
+      <p class="muted">Eigene Kanäle dafür legt „Bot und Aufbau“ mit „Nur ergänzen“ an. Bis dahin stehen Events und Großschadenslagen bei den Ankündigungen, Werbung und Registrierungen gibt es erst mit eigenem Kanal. Preis und Anzahl der Werbung stehen unter Einstellungen, „Verbünde“.</p>
       <label class="check"><input v-model="form.tickets" type="checkbox" /> Tickets auf Discord annehmen</label>
       <label class="field">Offene Tickets je Mitglied <input v-model.number="form.maxOpen" class="input" type="number" min="1" max="10" required /></label>
       <h3>Themen für Tickets</h3>

@@ -36,6 +36,7 @@ import de.leitstellelive.core.GameEvents.TicketChanged;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.UserRegistered;
 import de.leitstellelive.discord.DiscordSettings.Config;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.discord.DiscordSettings.Topic;
@@ -974,6 +975,8 @@ public class DiscordBot extends ListenerAdapter {
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
         post(options.globals(), guild.get(), present(guild.get(), DiscordSetup.GLOBALS), this::globals);
         post(options.ads(), guild.get(), DiscordSetup.ADS, this::ads);
+        // Ohne eigenen Kanal bleibt es still: Namen neuer Konten gehören nicht in die öffentlichen Ankündigungen.
+        post(options.signups(), guild.get(), DiscordSetup.SIGNUPS, channel -> signups(channel, config));
         if (options.tiktok().on() && !Instant.now().isBefore(tiktokNext)) {
             // Bis zum Ergebnis soll der nächste Takt nicht noch einmal nachsehen.
             tiktokNext = Instant.now().plus(Duration.ofMinutes(options.tiktok().minutes()));
@@ -1071,8 +1074,8 @@ public class DiscordBot extends ListenerAdapter {
         String title = MarkdownSanitizer.escape(DiscordTickets.cut(video.title(), 1500));
         EmbedBuilder embed = DiscordEmbeds.text(channel.getJDA().getSelfUser(), settings.options().rgb(), DiscordTickets.cut(
                 fill(wanted.text(), Map.of("titel", title, "account", video.account())), 4000)).setTimestamp(video.createdAt());
-        Optional<byte[]> image = tiktok.image(video);
-        image.ifPresent(i -> embed.setImage("attachment://tiktok.jpg"));
+        Optional<TikTokFeed.Image> image = tiktok.image(video);
+        image.ifPresent(i -> embed.setImage("attachment://" + i.name()));
         OptionalLong role = DiscordSetup.PINGS.contains(wanted.ping()) ? settings.object(channel.getGuild().getIdLong(), wanted.ping())
                 : OptionalLong.empty();
         String ping = List.of("everyone", "here").contains(wanted.ping()) ? "@" + wanted.ping()
@@ -1080,18 +1083,8 @@ public class DiscordBot extends ListenerAdapter {
         MessageCreateAction message = channel.sendMessage(notify ? ping : "").addEmbeds(embed.build())
                 .addComponents(ActionRow.of(Button.link(video.link(), "Auf TikTok ansehen")))
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE));
-        image.ifPresent(i -> message.addFiles(FileUpload.fromData(i, "tiktok.jpg")));
-        boolean again = clipPosted(video);
-        // Vorher merken: Geht nur die Antwort verloren, soll dieselbe Benachrichtigung nicht noch einmal hinausgehen.
-        posted("tiktok", video.id());
-        try {
-            message.complete();
-        } catch (RuntimeException e) {
-            if (!again && !(e instanceof ErrorResponseException response && response.isServerError())) {
-                db.sql("DELETE FROM discord_posts WHERE kind = 'tiktok' AND ref = :id").param("id", video.id()).update();
-            }
-            throw e;
-        }
+        image.ifPresent(i -> message.addFiles(FileUpload.fromData(i.bytes(), i.name())));
+        remember("tiktok", video.id(), message::complete);
     }
 
     /** Ersetzt alle Platzhalter auf einmal, damit einer im Titel eines Videos stehen bleibt. */
@@ -1336,6 +1329,31 @@ public class DiscordBot extends ListenerAdapter {
                 });
     }
 
+    /** Die Meldung kommt sofort, der Minutentakt holt nach, was der Bot verpasst hat. */
+    @TransactionalEventListener
+    void registered(UserRegistered event) {
+        if (online()) {
+            worker.execute(() -> {
+                Config config = settings.current();
+                guild().ifPresent(g -> post(config.options().signups(), g, DiscordSetup.SIGNUPS, channel -> signups(channel, config)));
+            });
+        }
+    }
+
+    private void signups(StandardGuildMessageChannel channel, Config config) {
+        record Signup(long id, String name, Instant at, long number) {
+        }
+        db.sql("SELECT u.id, u.name, u.created_at, (SELECT count(*) FROM users a WHERE a.role = 'PLAYER' AND a.id <= u.id) FROM users u "
+                        + "WHERE u.role = 'PLAYER' AND u.created_at > :since AND NOT EXISTS (SELECT 1 FROM discord_posts p "
+                        + "WHERE p.kind = 'signup' AND p.ref = u.id::text) ORDER BY u.id LIMIT 10")
+                .param("since", java.sql.Timestamp.from(config.signupsSince()))
+                .query((rs, i) -> new Signup(rs.getLong(1), rs.getString(2), Sql.instant(rs, "created_at"), rs.getLong(4))).list().forEach(s -> {
+                    String text = "**" + MarkdownSanitizer.escape(s.name) + "** ist neu im Spiel.\n\n🕒 " + stamp(s.at)
+                            + "\n👥 Damit sind es " + number(s.number) + " Spieler";
+                    remember("signup", String.valueOf(s.id), () -> send(channel, "🆕 Neue Registrierung", text, null));
+                });
+    }
+
     /** Beim ersten Mal merkt sich der Bot nur die Version, sonst meldete er eine alte als neu. */
     private void release(StandardGuildMessageChannel channel) {
         List<String> known = db.sql("SELECT ref FROM discord_posts WHERE kind = 'release'").query(String.class).list();
@@ -1372,6 +1390,20 @@ public class DiscordBot extends ListenerAdapter {
         channel.sendMessage(role.isPresent() ? "<@&" + role.getAsLong() + ">" : "").addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                 .setTitle(DiscordTickets.cut(title, 250)).setTimestamp(Instant.now())
                 .setDescription(DiscordTickets.cut(text, 4000)).build()).setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();
+    }
+
+    /** Merkt sich die Meldung vor dem Senden: Geht nur die Antwort verloren, soll sie nicht noch einmal hinausgehen. */
+    private void remember(String kind, String ref, Runnable send) {
+        boolean added = db.sql("INSERT INTO discord_posts (kind, ref) VALUES (:kind, :ref) ON CONFLICT DO NOTHING").param("kind", kind)
+                .param("ref", ref).update() > 0;
+        try {
+            send.run();
+        } catch (RuntimeException e) {
+            if (added && !(e instanceof ErrorResponseException response && response.isServerError())) {
+                db.sql("DELETE FROM discord_posts WHERE kind = :kind AND ref = :ref").param("kind", kind).param("ref", ref).update();
+            }
+            throw e;
+        }
     }
 
     private void posted(String kind, String ref) {

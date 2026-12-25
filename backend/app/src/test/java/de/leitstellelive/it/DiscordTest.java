@@ -1176,4 +1176,30 @@ class DiscordTest extends AdminFixtures {
             assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), "name", "staff:lead"), true).status()).isEqualTo(400);
         }
     }
+
+    @Test
+    void theTeamSeesNewRegistrations() {
+        player();
+        connect();
+        setup();
+        round();
+        assertThat(hidden(discord.channel("registrierungen"))).isTrue();
+        assertThat(posts("registrierungen")).isEmpty();
+
+        Client lena = player();
+        // Ohne auf den Minutentakt zu warten.
+        eventually().untilAsserted(() -> assertThat(posts("registrierungen")).singleElement()
+                .satisfies(m -> assertThat(m.toString()).contains("Neue Registrierung", lena.name).doesNotContain("@")));
+        round();
+        assertThat(posts("registrierungen")).hasSize(1);
+        assertThat(posts("ankündigungen")).isEmpty();
+
+        ObjectNode options = state().get("options").deepCopy();
+        ok(owner.send("PUT", PATH + "/options", options.put("signups", false), true));
+        player();
+        round();
+        ok(owner.send("PUT", PATH + "/options", options.put("signups", true), true));
+        round();
+        assertThat(posts("registrierungen")).hasSize(1);
+    }
 }
