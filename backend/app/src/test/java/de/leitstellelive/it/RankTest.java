@@ -80,6 +80,11 @@ class RankTest extends AdminFixtures {
         ok(admin.send("PUT", ADMIN + "/communication/announcements/0", Map.of("text", "Hallo", "level", "INFO", "audience", "LEVEL",
                 "rankFrom", second, "startAt", Instant.now().minusSeconds(5).toString(), "endAt", Instant.now().plusSeconds(600).toString()), true));
 
+        // Eine Rundnachricht, die gerade noch läuft.
+        long bulk = db.sql("INSERT INTO bulk_actions (created_by, request_json, total) VALUES (:admin, jsonb_build_object('action', "
+                + "'MESSAGE', 'title', 'x', 'text', 'y', 'amount', 0, 'rankTo', :rank::bigint), 200) RETURNING id").param("admin", admin.id).param("rank", second)
+                .query(Long.class).single();
+
         // Schwellen tauschen, einen Rang streichen, einen anlegen.
         long first = list.get(0).get("id").asLong();
         list.remove(1);
@@ -91,6 +96,9 @@ class RankTest extends AdminFixtures {
         assertThat(saved.get("ranks").findValuesAsText("name")).endsWith("Ganz oben").doesNotContain("Praktikant");
         assertThat(saved.get("ranks").get(1).get("name").asText()).isEqualTo("Anrufannehmer");
         assertThat(db.sql("SELECT rank_from FROM announcements WHERE text = 'Hallo'").query(Long.class).single()).isEqualTo(first);
+        assertThat(db.sql("SELECT (request_json ->> 'rankTo')::bigint FROM bulk_actions WHERE id = :id").param("id", bulk).query(Long.class).single())
+                .isEqualTo(first);
+        db.sql("DELETE FROM bulk_actions WHERE id = :id").param("id", bulk).update();
         assertThat(player().get("/api/v1/world").body().get("ranks").findValuesAsText("name")).contains("Ganz oben");
         assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE action = 'Ränge geändert' AND admin_id = :id").param("id", admin.id)
                 .query(Long.class).single()).isEqualTo(1);
@@ -100,7 +108,6 @@ class RankTest extends AdminFixtures {
         ok(admin.send("PUT", RANKS, Map.of("ranks", saved.get("ranks"), "loaded", saved.get("ranks")), true));
         assertThat(admin.post(ADMIN + "/communication/messages", Map.of("title", "Hallo", "text", "Text", "rankTo", second)).status())
                 .isEqualTo(409);
-        db.sql("UPDATE announcements SET rank_from = NULL, rank_to = NULL").update();
         assertThat(db.sql("SELECT count(*) FROM users u WHERE " + de.leitstellelive.ranks.RankService.between("NULL::bigint", ":gone"))
                 .param("gone", second).query(Long.class).single()).isZero();
 

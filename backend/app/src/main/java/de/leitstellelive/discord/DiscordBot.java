@@ -437,7 +437,7 @@ public class DiscordBot extends ListenerAdapter {
                 running.set(false);
             }
             mirror();
-            if (mode == Mode.EXTEND) {
+            if (mode == DiscordSetup.Mode.EXTEND) {
                 roles();
             } else {
                 // Die Ränge stehen schon. Ihre neue Reihenfolge meldet Discord erst gleich, bis dahin würde der Abgleich sie zurückstellen.
