@@ -148,6 +148,7 @@
   "feature.boosters": true,
   "feature.creatorCodes": true,
   "feature.milestones": true,
+  "feature.quests": true,
   "creator.asks": 3,
   "discord.reminderDays": 7,
   "social.sessionMinutes": 240,

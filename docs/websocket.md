@@ -75,6 +75,7 @@ dann aktuellen Datensatz.
 | `globalSchool.removed` | alle | `{ "id" }`: abgerissen oder geschlossen |
 | `events.updated` | persönlich | eigene [Events](api.md#events) (wie `world.events`), nach einem gezählten Einsatz und nach dem Abholen der Belohnung |
 | `rewards.updated` | persönlich | eigene [Belohnungen und Booster](api.md#belohnungen-und-booster) (wie `world.rewards`), nach dem Abholen, wenn ein Booster dazukommt, startet oder beendet wird, bei Verbandsboostern an alle Mitglieder. Das Ablaufen meldet der Server nicht, es ergibt sich aus `endsAt` |
+| `quests.changed` | persönlich | `{}`; Fortschritt oder Abholung bei den [Missionen](api.md#missionen), der Client lädt sie neu |
 | `ticket.updated` | persönlich | `{ "id": 8, "unread": 1 }`; Ticket `id` neu, beantwortet, geändert oder gelesen, `unread` = Tickets mit ungelesener Antwort |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |

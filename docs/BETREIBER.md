@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.56.0
+
+- **Missionen:** Neuer Bereich „Missionen“ mit dem Recht für Booster. Dort stehen je Zeitraum die Zahl der Missionen, der Bonus und die Liste, aus der
+  gezogen wird, mit Ziel, Organisation, Anzahl, Credits, Boostern und eigenem Text. Änderungen gelten ab dem nächsten Zeitraum. Abschalten lassen sie sich
+  unter „System“ → „Funktionen“
+- Einsätze, die Disponenten allein erledigen, zählen nicht. Ausgenommen sind auch die Übungsstadt und temporäre Sitzungen
+- Die Datenbankmigration V84 läuft automatisch
+
 ## 0.55.0
 
 - **Weihnachten:** Deko und Schnee laufen vom 1. Dezember bis zum 6. Januar und enden von selbst. Unter „System“ → „Weihnachten“ schaltest du beides

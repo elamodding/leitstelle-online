@@ -236,6 +236,7 @@ class SettingsService {
             system("Newsletter", "newsletter.events", "Beginn von Events und besonderen Belohnungen verschicken", Kind.BOOLEAN, 0, 1),
             system("Newsletter", "newsletter.news", "Veröffentlichte Neuigkeiten verschicken", Kind.BOOLEAN, 0, 1),
             system("Newsletter", "newsletter.perMinute", "So viele E-Mails je Minute, dein Mailanbieter hat eigene Grenzen", Kind.INTEGER, 1, 200),
+            system("Funktionen", "feature.quests", "Tägliche, wöchentliche und monatliche Missionen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.milestones", "Meilensteine feiern: Danke auf Discord und Belohnung für alle", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.creatorCodes", "Creator-Codes eingeben und Belohnungen dafür", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.onlineList", "Liste, wer gerade im Spiel ist", Kind.BOOLEAN, 0, 1),

@@ -8,6 +8,7 @@ import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
+import de.leitstellelive.core.GameEvents.VehicleBought;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameEvents.VehicleOrdered;
 import de.leitstellelive.core.GameSettings;
@@ -194,6 +195,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         events.publishEvent(new BuildingChanged(userId, buildingId));
         if (source == Source.PURCHASE) {
             economy.book(userId, -prices.vehicle(type.cost()), "Fahrzeugkauf: " + callsign, "vehicle", id);
+            events.publishEvent(new VehicleBought(userId));
         }
         events.publishEvent(new VehicleChanged(userId, id));
         return vehicles.find(id).orElseThrow();

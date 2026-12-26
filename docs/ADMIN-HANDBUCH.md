@@ -492,6 +492,15 @@ ungenutzte unter „Booster eines Spielers“ zurücknehmen.
 **Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
 Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
 
+## Missionen
+
+Jeder Spieler bekommt Ziele für den Tag, die Woche und den Monat. Woraus sie gezogen werden, steht hier in drei Listen: Ziel, Organisation, Anzahl, Credits,
+Booster und auf Wunsch ein eigener Text. Dazu kommen die Zahl je Spieler und der Bonus, wenn alle geschafft sind.
+
+- Unpassendes bekommt niemand: Verbandsziele nur Mitglieder, Ziele einer Organisation nur, wer dort ein Fahrzeug hat
+- Änderungen gelten ab dem nächsten Zeitraum. „Auf Vorgabe zurücksetzen“ stellt die Listen des Spiels wieder her
+- Oben in jeder Liste steht, wie viele der laufenden Missionen geschafft und abgeholt sind
+
 ## Meilensteine
 
 Recht `BOOSTERS`. Oben steht, wie viele Spieler gerade online und wie viele registriert sind. Erreicht eine der beiden Zahlen zum ersten Mal eine Stufe, legt

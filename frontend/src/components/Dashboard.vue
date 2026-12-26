@@ -48,6 +48,7 @@ import SocialDialog from './SocialDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
+import QuestDialog from './QuestDialog.vue'
 import RewardDialog from './RewardDialog.vue'
 import TempoDialog from './TempoDialog.vue'
 import RankUpCard from './RankUpCard.vue'
@@ -273,6 +274,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
+    <QuestDialog v-else-if="game.dialog?.kind === 'quests'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />

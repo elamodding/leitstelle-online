@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.56.0
+
+Jeden Tag etwas zu tun: Im neuen Fenster „Missionen“ warten Ziele für den Tag, die Woche und den Monat.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Missionen:** Du bekommst drei für den Tag, sieben für die Woche und zehn für den Monat, zum Beispiel „Schließe 3 Einsätze der Feuerwehr ab“ oder
+  „Hilf bei einem Einsatz aus deinem Verbund“. Jeder Spieler hat seine eigene Auswahl, passend zu dem, was er schon gebaut hat
+- **Belohnungen:** Für jede Mission gibt es Credits, für schwere auch Booster. Schaffst du alle eines Zeitraums, kommt ein Bonus dazu
+- **Nichts verfällt:** Was du geschafft, aber nicht abgeholt hast, bekommst du am Ende automatisch
+- Neue Missionen gibt es um Mitternacht, montags und am Monatsersten
+
 ## 0.55.0
 
 Weihnachten im Leitstand: Lichterkette, Tannengrün und Schneeflocken. Und an Grafikpacks kannst du jetzt mit anderen zusammen arbeiten.

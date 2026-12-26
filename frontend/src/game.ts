@@ -14,6 +14,7 @@ import { isInReach } from './lib/mission'
 import { playAlert } from './lib/sound'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
+import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import type {
   AaoPreset,
@@ -83,6 +84,7 @@ type Dialog =
   | { kind: 'intro' }
   | { kind: 'events' }
   | { kind: 'rewards' }
+  | { kind: 'quests' }
   /** Gesammelte Booster zum Einlösen. */
   | { kind: 'boosters' }
   /** Eigene Creator-Codes und ihre Stufen. */
@@ -157,7 +159,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [],
   })
   const limits = computed(() => world.value.limits)
@@ -720,6 +722,9 @@ export const useGame = defineStore('game', () => {
       case 'rewards.updated':
         setRewards(event.data)
         renewWorld()
+        break
+      case 'quests.changed':
+        useQuests().renew()
         break
       case 'ticket.updated':
         if (event.data.unread > world.value.unreadTickets) toast('In einem Ticket gibt es etwas Neues')

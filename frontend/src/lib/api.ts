@@ -18,6 +18,8 @@ import type {
   Designs,
   GalleryEntry,
   GraphicsOverview,
+  QuestClaim,
+  QuestOverview,
   ImageKind,
   Inmate,
   PackContent,
@@ -166,6 +168,9 @@ export const api = {
   /** Über den Link aus der E-Mail, ohne Anmeldung. Was das Abbestellen gerade kostet. */
   newsletterLoss: (token: string) => request<{ credits: number }>('GET', `/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token)}`),
   leaveNewsletter: (token: string) => request<{ credits: number }>('POST', `/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token)}`),
+  quests: () => request<QuestOverview>('GET', '/api/v1/quests'),
+  /** Ohne Nummer alles, was bereitliegt. */
+  claimQuests: (id?: number) => request<QuestClaim>('POST', id ? `/api/v1/quests/${id}/claim` : '/api/v1/quests/claim'),
   claimDaily: () => request<RewardClaim>('POST', '/api/v1/rewards/daily/claim'),
   claimSpecial: (id: number) => request<RewardClaim>('POST', `/api/v1/rewards/specials/${id}/claim`),
   useBooster: (id: number) => request<Rewards>('POST', `/api/v1/boosters/${id}/use`),

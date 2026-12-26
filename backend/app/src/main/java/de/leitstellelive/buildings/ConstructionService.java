@@ -14,6 +14,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.ConstructionFinished;
+import de.leitstellelive.core.GameEvents.VehicleBought;
 import de.leitstellelive.core.GameEvents.VehicleOrdered;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
@@ -142,6 +143,7 @@ public class ConstructionService implements JobHandler {
             if (vehicle != null) {
                 economy.book(userId, -prices.vehicle(vehicle.cost()), "Fahrzeugkauf: " + vehicle.shortName() + " für "
                         + name.trim(), "vehicle-order", id);
+                events.publishEvent(new VehicleBought(userId));
             }
             begin(buildings.find(id).orElseThrow(), Work.BUILDING, null, vehicle,
                     plan.type().capacity().buildMinutes());

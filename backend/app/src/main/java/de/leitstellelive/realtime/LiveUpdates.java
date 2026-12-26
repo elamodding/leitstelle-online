@@ -34,6 +34,7 @@ import de.leitstellelive.core.GameEvents.MissionWithdrawn;
 import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RankReached;
+import de.leitstellelive.core.GameEvents.QuestsChanged;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameEvents.GlobalSchoolChanged;
@@ -416,6 +417,12 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(RewardsChanged e) {
         send(e.userId(), "rewards.updated", rewards.of(e.userId()));
+    }
+
+    /** Jeder Client lädt seine Missionen selbst, sie entstehen erst beim Ansehen. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(QuestsChanged e) {
+        send(e.userId(), "quests.changed", Map.of());
     }
 
     @TransactionalEventListener(fallbackExecution = true)

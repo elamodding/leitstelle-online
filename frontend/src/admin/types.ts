@@ -1,5 +1,5 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
-import type { Booster, CreatorPlan, Gift, SpecialReward,
+import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan,
@@ -449,6 +449,19 @@ export interface GlobalSchoolDraft extends Position {
   name: string
   active: boolean
   plans: GlobalPlan[]
+}
+
+export interface QuestTrack {
+  /** So viele bekommt jeder Spieler. */
+  count: number
+  bonus: QuestBonus
+  quests: Quest[]
+}
+export type QuestPlan = Record<'daily' | 'weekly' | 'monthly', QuestTrack>
+export interface QuestAdminOverview {
+  enabled: boolean
+  plan: QuestPlan
+  stats: { period: QuestPeriod; players: number; quests: number; done: number; claimed: number }[]
 }
 
 export interface MilestoneStage {

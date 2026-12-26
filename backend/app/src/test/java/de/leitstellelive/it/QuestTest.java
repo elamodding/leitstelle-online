@@ -1,0 +1,191 @@
+package de.leitstellelive.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.core.GameEvents.CampaignFinished;
+import de.leitstellelive.quests.QuestCounter;
+import de.leitstellelive.users.Role;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+
+/** Missionen: Auswahl, Fortschritt, Abholen und Verwaltung. */
+class QuestTest extends AdminFixtures {
+
+    private static final String PATH = "/api/v1/quests";
+    private static final String PLAN = ADMIN + "/quests";
+
+    @Autowired
+    QuestCounter counter;
+    @Autowired
+    ApplicationEventPublisher events;
+
+    @AfterEach
+    void restore() {
+        db.sql("DELETE FROM quest_plan").update();
+        settings.set("feature.quests", true);
+    }
+
+    private static JsonNode round(JsonNode overview, String period) {
+        for (JsonNode round : overview.get("rounds")) {
+            if (round.get("period").asText().equals(period)) {
+                return round;
+            }
+        }
+        throw new AssertionError(period + " fehlt: " + overview);
+    }
+
+    private JsonNode quests(Client client) {
+        return client.get(PATH).body();
+    }
+
+    /** Ersetzt die gezogenen Missionen eines Zeitraums durch bekannte mit je 1000 Credits. */
+    private void fix(Client client, String period, String metric, String org, int target) {
+        quests(client);
+        db.sql("DELETE FROM player_quests WHERE user_id = :id AND period = :period").param("id", client.id).param("period", period).update();
+        add(client, period, metric, org, target);
+    }
+
+    private void add(Client client, String period, String metric, String org, int target) {
+        db.sql("INSERT INTO player_quests (user_id, period, metric, org, target, quest_json) VALUES (:id, :period, :metric, :org, :target, "
+                        + "jsonb_build_object('metric', :metric::text, 'org', :org::text, 'target', :target::int, 'credits', 1000, 'boosters', '[]'::jsonb))")
+                .param("id", client.id).param("period", period).param("metric", metric).param("org", org, java.sql.Types.VARCHAR).param("target", target)
+                .update();
+    }
+
+    private void finish(Client client, String period) {
+        db.sql("UPDATE player_quests SET progress = target WHERE user_id = :id AND period = :period").param("id", client.id).param("period", period)
+                .update();
+    }
+
+    private int progress(Client client, String period) {
+        counter.flush();
+        return round(quests(client), period).at("/quests/0/progress").asInt();
+    }
+
+    private long lf(Client client) {
+        return vehicle(client, home(client));
+    }
+
+    private Response claim(Client client, Object id) {
+        return client.post(PATH + (id == null ? "" : "/" + id) + "/claim", null);
+    }
+
+    @Test
+    void everyoneGetsAnOwnSelectionThatFits() {
+        Client player = settled();
+        JsonNode overview = quests(player);
+
+        assertThat(round(overview, "DAY").get("quests")).hasSize(3);
+        assertThat(round(overview, "WEEK").get("quests")).hasSize(7);
+        assertThat(round(overview, "MONTH").get("quests")).hasSize(10);
+        List<String> metrics = new ArrayList<>();
+        overview.get("rounds").forEach(r -> r.get("quests").forEach(q -> metrics.add(q.at("/quest/metric").asText())));
+        assertThat(metrics).as("ohne Verbund").doesNotContain("HELPED", "SHARED", "MAJORS");
+        assertThat(quests(player)).isEqualTo(overview);
+
+        settings.set("feature.quests", false);
+        assertThat(quests(player).get("enabled").asBoolean()).isFalse();
+        assertThat(claim(player, null).status()).isEqualTo(409);
+    }
+
+    @Test
+    void missionsCountForEveryoneInvolved() {
+        List<Client> a = alliance(2);
+        Client owner = a.get(0);
+        Client helper = a.get(1);
+        fix(owner, "DAY", "MISSIONS", "fire", 2);
+        fix(owner, "WEEK", "SHARED", null, 1);
+        fix(owner, "MONTH", "DAYS", null, 5);
+        fix(helper, "DAY", "HELPED", null, 1);
+        fix(helper, "WEEK", "ARRIVALS", null, 5);
+        fix(helper, "MONTH", "MISSIONS", "police", 5);
+        long mission = mission(owner, "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":2}]", 1, 1000, List.of(), List.of());
+        ok(share(owner, mission));
+        long own = lf(owner);
+        long helping = lf(helper);
+        travelMillis = 100;
+        owner.alarm(mission, own);
+        helper.alarm(mission, helping);
+        eventually().until(vehicleStatus(own), s -> s == 1 || s == 2);
+        eventually().until(vehicleStatus(helping), s -> s == 1 || s == 2);
+
+        assertThat(progress(owner, "DAY")).isEqualTo(1);
+        assertThat(progress(owner, "WEEK")).isEqualTo(1);
+        assertThat(progress(owner, "MONTH")).isEqualTo(1);
+        assertThat(progress(helper, "DAY")).isEqualTo(1);
+        assertThat(progress(helper, "WEEK")).isEqualTo(1);
+        assertThat(progress(helper, "MONTH")).isZero();
+    }
+
+    @Test
+    void rewardsArePaidOnceAndTheBonusComesWithTheLast() {
+        Client player = player();
+        fix(player, "DAY", "RECRUITED", null, 2);
+        add(player, "DAY", "BUILT", null, 1);
+        fix(player, "WEEK", "DAILIES", null, 2);
+        fix(player, "MONTH", "WEEKLIES", null, 3);
+        events.publishEvent(new CampaignFinished(player.id, 0, "Wache", 5, 0));
+        assertThat(progress(player, "DAY")).as("nie mehr als das Ziel").isEqualTo(2);
+        long before = credits(player);
+        JsonNode day = round(quests(player), "DAY").get("quests");
+
+        assertThat(claim(player, day.get(1).get("id").asLong()).status()).as("noch nicht geschafft").isEqualTo(409);
+        ok(claim(player, day.get(0).get("id").asLong()));
+        assertThat(claim(player, day.get(0).get("id").asLong()).status()).isEqualTo(409);
+        assertThat(credits(player)).isEqualTo(before + 1000);
+        assertThat(progress(player, "WEEK")).isEqualTo(1);
+
+        finish(player, "DAY");
+        Response all = claim(player, null);
+        ok(all);
+        // Der Bonus für den Tag, und die Woche ist dadurch gleich mit fertig.
+        assertThat(all.body().get("credits").asLong()).isEqualTo(1000 + 5000 + 1000 + 30_000);
+        assertThat(all.body().get("boosters")).hasSize(1);
+        assertThat(credits(player)).isEqualTo(before + 38_000);
+        assertThat(progress(player, "MONTH")).isEqualTo(1);
+        assertThat(claim(player, null).status()).isEqualTo(409);
+        assertThat(claim(player(), day.get(0).get("id").asLong()).status()).as("fremde Mission").isEqualTo(409);
+    }
+
+    @Test
+    void finishedQuestsArePaidWhenThePeriodEnds() {
+        Client player = player();
+        fix(player, "DAY", "BUILT", null, 1);
+        add(player, "DAY", "VEHICLES", null, 1);
+        db.sql("UPDATE player_quests SET progress = 1 WHERE user_id = :id AND metric = 'BUILT' AND period = 'DAY'").param("id", player.id).update();
+        fix(player, "WEEK", "DAILIES", null, 5);
+        db.sql("UPDATE quest_rounds SET starts = starts - 1 WHERE user_id = :id AND period = 'DAY'").param("id", player.id).update();
+        long before = credits(player);
+
+        assertThat(round(quests(player), "DAY").get("quests")).hasSize(3).allMatch(q -> q.get("progress").asInt() == 0);
+        assertThat(credits(player)).as("ohne Bonus").isEqualTo(before + 1000);
+        assertThat(progress(player, "WEEK")).isEqualTo(1);
+    }
+
+    @Test
+    void theAdministrationChangesThePlan() {
+        Client admin = admin(Role.ADMIN);
+        ObjectNode plan = admin.get(PLAN).body().get("plan").deepCopy();
+        ((ObjectNode) plan.get("daily")).put("count", 1);
+        ObjectNode only = ((ObjectNode) plan.at("/daily/quests/0")).put("title", "Tu was").put("credits", 42);
+        ((ObjectNode) plan.get("daily")).putArray("quests").add(only);
+        ok(admin.send("PUT", PLAN, plan, true));
+
+        assertThat(round(quests(player()), "DAY").get("quests")).singleElement()
+                .satisfies(q -> assertThat(q.at("/quest/title").asText()).isEqualTo("Tu was"));
+        assertThat(admin.get(PLAN).body().at("/stats/0/players").asInt()).isPositive();
+
+        only.put("credits", 0);
+        assertThat(admin.send("PUT", PLAN, plan, true).status()).isEqualTo(400);
+        only.put("credits", 1).put("org", "quatsch");
+        assertThat(admin.send("PUT", PLAN, plan, true).status()).isEqualTo(400);
+        assertThat(admin.send("DELETE", PLAN, null, true).body().at("/plan/daily/count").asInt()).isEqualTo(3);
+        assertThat(player().get(PLAN).status()).isEqualTo(404);
+    }
+}

@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { AllianceAd, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -135,6 +135,9 @@ export const adminApi = {
   saveGlobalSchool: (id: number | undefined, school: GlobalSchoolDraft) =>
     id === undefined ? post<GlobalSchool>('/global-schools', school) : put<GlobalSchool>(`/global-schools/${id}`, school),
   deleteGlobalSchool: (id: number) => remove<void>(`/global-schools/${id}`),
+  quests: () => get<QuestAdminOverview>('/quests'),
+  saveQuests: (plan: QuestPlan) => put<QuestAdminOverview>('/quests', plan),
+  resetQuests: () => remove<QuestAdminOverview>('/quests'),
   milestones: () => get<MilestoneOverview>('/milestones'),
   saveMilestones: (plan: MilestonePlan) => put<MilestoneOverview>('/milestones', plan),
   resetMilestones: () => remove<MilestoneOverview>('/milestones'),

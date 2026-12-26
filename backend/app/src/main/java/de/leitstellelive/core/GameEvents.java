@@ -98,6 +98,10 @@ public final class GameEvents {
     public record VehicleChanged(long userId, long vehicleId) {
     }
 
+    /** Der Spieler hat ein Fahrzeug bezahlt, einzeln oder zusammen mit einem Neubau. */
+    public record VehicleBought(long userId) {
+    }
+
     public record VehicleArrived(long userId, long vehicleId, long missionId) {
     }
 
@@ -189,6 +193,10 @@ public final class GameEvents {
 
     /** Belohnungen, Bestand oder laufende Booster des Spielers haben sich geändert. */
     public record RewardsChanged(long userId) {
+    }
+
+    /** Fortschritt, Abholung oder neue Missionen. */
+    public record QuestsChanged(long userId) {
     }
 
     /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */

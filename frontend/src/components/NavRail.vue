@@ -5,12 +5,14 @@ import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { readyRewards } from '@/lib/rewards'
+import { useQuests } from '@/quests'
 import UiIcon from './UiIcon.vue'
 
 /** Hauptmenü: am großen Bildschirm eine Leiste am linken Rand, sonst eine Liste unter „Menü“. */
 const open = defineModel<boolean>('open', { required: true })
 const game = useGame()
 const guide = useGuide()
+const quests = useQuests()
 /** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
 const more = ref(false)
 const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
@@ -44,6 +46,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
     >
       <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
+    </button>
+    <button
+      v-if="quests.available" class="item" title="Tägliche, wöchentliche und monatliche Missionen"
+      :aria-label="quests.ready ? `Missionen, ${quests.ready} geschafft` : 'Missionen'" @click="game.dialog = { kind: 'quests' }"
+    >
+      <UiIcon name="target" :size="20" /><span>Missionen</span><b v-if="quests.ready">{{ quests.ready }}</b>
     </button>
     <button
       v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
