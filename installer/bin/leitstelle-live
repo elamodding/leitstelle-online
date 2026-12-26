@@ -518,6 +518,12 @@ run_app() {
   )
 }
 
+# Sagt den Spielern im Spiel, dass gleich ein Update kommt. Nur der Installer ruft das auf.
+cmd_announce_update() {
+  need_root
+  internal POST "update?soon=$([[ ${1:-} == on ]] && echo true || echo false)" > /dev/null
+}
+
 cmd_maintenance() {
   need_root
   case ${1:-} in
@@ -649,6 +655,7 @@ case ${1:-} in
   unlock) cmd_unlock ;;
   ai) cmd_ai "${2:-}" ;;
   maintenance) cmd_maintenance "${2:-}" ;;
+  announce-update) cmd_announce_update "${2:-}" ;;
   update) cmd_update "${2:-}" ;;
   task) cmd_task ;; # intern, von leitstelle-live-task.service genutzt
   info) cmd_info ;; # intern, von leitstelle-live-info.service genutzt

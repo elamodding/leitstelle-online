@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDateTime, formatDuration } from '@/lib/format'
 import UiIcon from './UiIcon.vue'
@@ -11,9 +11,23 @@ const remaining = computed(() => {
   const at = game.world.maintenanceAt
   return at ? (new Date(at).getTime() - game.now) / 1000 : undefined
 })
+/** Ein weggeklickter Hinweis kommt für dasselbe Update nicht wieder. */
+const seenUpdate = ref(localStorage.getItem('updateSeen'))
+function hideUpdate() {
+  seenUpdate.value = game.world.updateAt ?? null
+  localStorage.setItem('updateSeen', seenUpdate.value ?? '')
+}
 </script>
 
 <template>
+  <p v-if="game.updating && !game.connected" class="bar" role="status">
+    <strong>Das Update läuft gerade</strong>
+    <span>Es geht gleich von selbst weiter, dein Spielstand bleibt erhalten.</span>
+  </p>
+  <p v-else-if="game.updating && seenUpdate !== game.world.updateAt" class="bar" role="status">
+    <span class="text">Gleich kommt ein kurzes Update.</span>
+    <button class="btn btn-small" aria-label="Hinweis schließen" @click="hideUpdate"><UiIcon name="close" /></button>
+  </p>
   <!-- Der Countdown ändert sich jede Sekunde, Vorleseprogramme nennen deshalb nur den Beginn. -->
   <p v-if="remaining !== undefined && game.world.maintenanceAt" class="bar warning" role="status">
     <strong>Wartung ab {{ formatDateTime(game.world.maintenanceAt) }} Uhr</strong>

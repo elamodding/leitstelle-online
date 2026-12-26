@@ -15,6 +15,7 @@ const thread = ref<TicketThread>()
 const options = ref<TicketOptions>({ staff: [], answers: [] })
 const text = ref('')
 const note = ref(false)
+const player = ref('')
 const busy = ref(false)
 useUnsaved(() => !!text.value.trim())
 /** Zählt eigene Änderungen, damit eine ältere Antwort sie nicht überdeckt. */
@@ -45,6 +46,9 @@ const update = (values: { state?: TicketState; assigneeId?: number }) => change(
 async function send() {
   if (!text.value.trim()) return
   if (await change(() => adminApi.answerTicket(props.id, text.value.trim(), note.value))) text.value = ''
+}
+async function invite() {
+  if (player.value.trim() && await change(() => adminApi.inviteToTicket(props.id, player.value.trim()))) player.value = ''
 }
 function insert(event: Event) {
   const select = event.target as HTMLSelectElement
@@ -77,6 +81,12 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz' }
             </select>
           </label>
         </div>
+        <form class="actions" @submit.prevent="invite">
+          <label class="field">Weiteren Spieler hinzufügen <input v-model="player" class="input" maxlength="50" placeholder="Name" /></label>
+          <button class="btn" :disabled="busy || !player.trim()">Hinzufügen</button>
+        </form>
+        <p class="muted">Er liest den ganzen Verlauf ohne interne Notizen und kann antworten.</p>
+        <p v-for="p in thread.players" :key="p.id">{{ p.name }} <button type="button" class="btn btn-small" :disabled="busy" @click="change(() => adminApi.removeFromTicket(id, p.id))">Entfernen</button></p>
       </div>
       <article v-for="message in thread.messages" :key="message.id" class="box" :class="message.kind.toLowerCase()">
         <p class="muted"><strong>{{ message.author }}</strong> · {{ AUTHOR[message.kind] }} · {{ formatStamp(message.createdAt) }}</p>

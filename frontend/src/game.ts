@@ -6,6 +6,7 @@ import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { isHome } from '@/lib/courses'
 import { formatNumber } from './lib/format'
+import { isRecent, rememberedUpdate, rememberUpdate } from './lib/update'
 import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { isEmergency, poseAt } from './lib/route'
@@ -120,6 +121,8 @@ const VIEW_MS = 5_000
 /** Nach einer gescheiterten Abfrage, etwa weil das WLAN nach dem Aufwachen noch fehlt. */
 const RETRY_MS = 5_000
 const RETRY_MAX_MS = 40_000
+/** Pause, bis die Startseite nach einem Ausfall wieder nachfragt. */
+const START_RETRY_MS = 10_000
 /** So schnell muss nach einem Alarm die erste Meldung kommen, sonst ist die Verbindung tot. */
 const ANSWER_LIVE_MS = 4_000
 /** Dauert eine Antwort länger, sagt sie nichts über die Uhrzeit: Vielleicht hat das Gerät dazwischen geschlafen. */
@@ -252,6 +255,9 @@ export const useGame = defineStore('game', () => {
     if (config.value && current.version !== config.value.version) outdated.value = true
     config.value = current
   }
+  /** Ein Update steht an oder läuft. Antwortet der Server nicht, zählt, was er zuletzt gesagt hat. */
+  const updating = computed(() => isRecent(phase.value === 'game' ? world.value.updateAt : rememberedUpdate(), now.value))
+  watch(() => world.value.updateAt, (at) => phase.value === 'game' && rememberUpdate(at))
   /** Was beim Neuladen verloren ginge, zum Beispiel ein angefangener Chattext. */
   const unsaved = reactive(new Set<'chat' | 'layout'>())
   /** Neu laden, sobald gerade kein Fenster offen ist, niemand tippt und alles gespeichert ist. */
@@ -415,11 +421,15 @@ export const useGame = defineStore('game', () => {
 
   /** Einstieg: prüft Server und Sitzung. */
   async function start() {
+    clearTimeout(retryTimer)
     try {
       await checkVersion()
       enter(await api.state())
     } catch (e) {
-      if (!handleSessionError(e)) phase.value = 'offline'
+      if (handleSessionError(e)) return
+      phase.value = 'offline'
+      clearTimeout(retryTimer)
+      retryTimer = setTimeout(() => void start(), START_RETRY_MS * (0.8 + Math.random() * 0.6))
     }
   }
 
@@ -498,6 +508,7 @@ export const useGame = defineStore('game', () => {
     trainings.value = s.trainings
     aao.value = s.aao
     world.value = complete(s.world)
+    rememberUpdate(s.world.updateAt)
     renewWorld()
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
@@ -686,7 +697,7 @@ export const useGame = defineStore('game', () => {
         renewWorld()
         break
       case 'ticket.updated':
-        if (event.data.unread > world.value.unreadTickets) toast('Das Team hat auf dein Ticket geantwortet')
+        if (event.data.unread > world.value.unreadTickets) toast('In einem Ticket gibt es etwas Neues')
         world.value = { ...world.value, unreadTickets: event.data.unread }
         renewWorld()
         ticketChange.value = { id: event.data.id, key: Date.now() }
@@ -1093,7 +1104,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,

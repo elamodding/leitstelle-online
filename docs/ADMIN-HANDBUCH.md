@@ -656,7 +656,7 @@ warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an
 
 ## Tickets
 
-Liste mit Filter nach Status, „Nur meine“ und Suche. Im Ticket: antworten, „Antwortvorlage einfügen“, Status
+Liste mit Filter nach Status, „Nur meine“ und Suche. Im Ticket: antworten, weitere Spieler hinzufügen und entfernen, „Antwortvorlage einfügen“, Status
 (offen, in Arbeit, erledigt) und Zuständige setzen. „Interne Notiz“ sieht nur das Team. Spieler sehen als
 Absender „Team“. Eine Antwort ändert den Status nicht, eine Rückfrage des Spielers öffnet ein erledigtes
 Ticket wieder.
@@ -858,7 +858,7 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Übernehmen, Schließen | Knöpfe im Ticket. Schließen darf auch, wer es eröffnet hat |
 | Verlauf | Beim Schließen als Textdatei in „ticket-protokoll“, danach verschwindet der Kanal. Bilder werden nur mit Dateinamen genannt |
 | Konto verknüpfen | Der Spieler drückt im Spiel auf „Mit Discord verknüpfen“ und bestätigt auf der Seite von Discord, sobald unter „Bot und Aufbau“ das Client-Secret hinterlegt ist. Oder er holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht. Für das Verknüpfen gibt es einmalig 15.000 Credits, je Spielkonto und je Discord-Konto nur einmal. Den Betrag änderst du unter „Einstellungen“ im Bereich „Start“, mit 0 schaltest du die Belohnung ab |
-| Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
+| Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team, den verknüpften Spieler und alle verknüpften Spieler, die im Spiel zum Ticket hinzugefügt wurden. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
 | Rollen für Ränge | legt der Bot selbst an und hält Name, Farbe und Reihenfolge aktuell. Sie haben keine Rechte: Wer moderieren soll, braucht weiter „Leitung“, „Moderation“ oder „Support“ |
 | Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |
 | Eigene Sprachkanäle | Wer „Kanal öffnen“ betritt, landet im eigenen Kanal. Knöpfe im Chat des Kanals: umbenennen, Plätze, schließen, übernehmen. Ist er leer, verschwindet er |

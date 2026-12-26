@@ -176,4 +176,52 @@ class CommunicationTest extends AdminFixtures {
         settings.set("feature.tickets", false);
         assertThat(stranger.post("/api/v1/tickets", ticket).status()).isEqualTo(403);
     }
+
+    @Test
+    void addedPlayersReadAndAnswerUntilTheyLeave() {
+        Client player = player();
+        Client friend = player();
+        Client stranger = player();
+        Client support = admin(Role.SUPPORT);
+        long id = player.post("/api/v1/tickets", Map.of("category", "BUG", "subject", "Zu zweit", "text", "Wir sehen nichts.")).body().at("/ticket/id").asLong();
+        String path = "/api/v1/tickets/" + id;
+        ok(support.post(ADMIN + "/tickets/" + id + "/messages", Map.of("text", "Verdacht: Cache", "note", true)));
+
+        assertThat(stranger.post(path + "/players", Map.of("name", stranger.name)).status()).isEqualTo(404);
+        assertThat(player.post(path + "/players", Map.of("name", "niemand-da")).status()).isEqualTo(404);
+        assertThat(player.post(path + "/players", Map.of("name", player.name)).status()).isEqualTo(409);
+        ok(player.post(path + "/players", Map.of("name", friend.name.toUpperCase())));
+        assertThat(player.post(path + "/players", Map.of("name", friend.name)).status()).isEqualTo(409);
+
+        assertThat(unread(friend)).isEqualTo(1);
+        JsonNode seen = friend.get(path).body();
+        assertThat(seen.toString()).contains("Wir sehen nichts", player.name).doesNotContain("Cache", support.name);
+        assertThat(unread(friend)).isZero();
+        assertThat(friend.get("/api/v1/tickets").body()).hasSize(1);
+
+        // Jede Antwort gilt für alle anderen als neu.
+        ok(friend.post(path + "/messages", Map.of("text", "Bei mir auch.")));
+        assertThat(unread(friend)).isZero();
+        assertThat(unread(player)).isEqualTo(1);
+        ok(player.get(path));
+        ok(support.post(ADMIN + "/tickets/" + id + "/messages", Map.of("text", "Wir schauen.", "note", false)));
+        assertThat(unread(friend)).isEqualTo(1);
+        assertThat(unread(player)).isEqualTo(1);
+
+        // Hinzufügen und entfernen darf nur der Ersteller, verlassen jeder selbst.
+        assertThat(friend.post(path + "/players", Map.of("name", stranger.name)).status()).isEqualTo(403);
+        assertThat(friend.send("DELETE", path + "/players/" + player.id, null, true).status()).isEqualTo(403);
+        ok(support.post(ADMIN + "/tickets/" + id + "/players", Map.of("name", stranger.name)));
+        assertThat(friend.send("DELETE", path + "/players/" + stranger.id, null, true).status()).isEqualTo(403);
+        ok(friend.send("DELETE", path + "/players/" + friend.id, null, true));
+        assertThat(friend.get(path).status()).isEqualTo(404);
+        assertThat(unread(friend)).isZero();
+        ok(player.send("DELETE", path + "/players/" + stranger.id, null, true));
+        assertThat(stranger.post(path + "/messages", Map.of("text", "Noch da?")).status()).isEqualTo(404);
+        assertThat(player.get(path).body().get("players")).isEmpty();
+    }
+
+    private static int unread(Client client) {
+        return client.get("/api/v1/world").body().get("unreadTickets").asInt();
+    }
 }

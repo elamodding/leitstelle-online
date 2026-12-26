@@ -36,6 +36,7 @@ public class WorldService {
      * @param features      abschaltbare Funktionen, {@code aiRating}: eine KI bewertet Öffentlichkeitsarbeit
      * @param snippets      Textbausteine für Rückmeldungen
      * @param maintenanceAt geplanter Beginn einer Wartung
+     * @param updateAt      seit wann ein Update ansteht oder läuft
      * @param newsAt        letzte Veröffentlichung einer Neuigkeit
      * @param ranks         Ränge der Spieler, vom niedrigsten zum höchsten
      * @param staffRanks    Namen der Teamränge, leer, wenn sie niemand sehen soll
@@ -46,7 +47,7 @@ public class WorldService {
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
-                        List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
+                        List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt, Instant updateAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
                         List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools) {
@@ -65,10 +66,12 @@ public class WorldService {
     private final RewardService rewards;
     private final PracticeSites practice;
     private final GlobalSchools schools;
+    private final UpdateNotice update;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update) {
+        this.update = update;
         this.schools = schools;
         this.creators = creators;
         this.settings = settings;
@@ -157,7 +160,7 @@ public class WorldService {
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
-                settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId),
+                settings.getInstant("system.maintenanceAt"), update.since(), news.latest().orElse(null), tickets.unread(userId),
                 ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open());
     }
 }

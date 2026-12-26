@@ -1481,10 +1481,12 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /api/v1/tickets` | die 50 zuletzt geänderten eigenen Tickets |
-| `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
+| `GET /api/v1/tickets` | die 50 zuletzt geänderten Tickets, eigene und solche, zu denen der Spieler hinzugefügt wurde |
+| `GET /api/v1/tickets/{id}` | `{ "ticket", "messages", "players" }`; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
+| `POST /api/v1/tickets/{id}/players` | `{ "name": "..." }`: Spieler hinzufügen, nur wer das Ticket eröffnet hat, höchstens zehn. Antwort wie oben |
+| `DELETE /api/v1/tickets/{id}/players/{userId}` | Spieler entfernen oder sich selbst herausnehmen, 204 |
 | `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `name` des verknüpften Discord-Kontos |
 | `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
 | `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
@@ -1565,6 +1567,16 @@ ist kein Token gesetzt, antwortet alles mit 403.
 ```
 
 `overdueJobs` zählt Jobs, die seit mehr als 60 Sekunden fällig sind.
+
+### POST /internal/update?soon=true
+
+Meldet den Spielern ein bevorstehendes Update (`world.updateAt` im Stand, dazu `world.changed`). Der Installer ruft es vor dem Update auf. Gilt
+höchstens 30 Minuten und endet mit dem Neustart.
+
+### POST /internal/update?soon=true
+
+Meldet den Spielern ein bevorstehendes Update (`world.updateAt` im Stand, dazu `world.changed`). Der Installer ruft es vor dem Update auf. Gilt
+höchstens 30 Minuten und endet mit dem Neustart.
 
 ### POST /internal/maintenance?enabled=true
 
@@ -1940,11 +1952,12 @@ Recht `TICKETS`.
 |---|---|
 | `GET /tickets?q=&state=&mine=&page=` | 50 je Seite, zuletzt geänderte zuerst; ohne `state` alle nicht erledigten, `q` sucht in Nummer, Betreff und Spielername |
 | `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "answers": [ ] }` (Antwortvorlagen) |
-| `GET /tickets/{id}` | `{ "ticket", "messages" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
+| `GET /tickets/{id}` | `{ "ticket", "messages", "players" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
 | `POST /tickets/{id}/messages` | `{ "text", "note": false }`, höchstens 4000 Zeichen |
 | `PUT /tickets/{id}` | `{ "state", "assigneeId" }`, was fehlt, bleibt unverändert; `assigneeId` 0 = niemand, sonst nur Teammitglieder (400) |
+| `POST /tickets/{id}/players`, `DELETE /tickets/{id}/players/{userId}` | Spieler hinzufügen (`{ "name" }`) und entfernen, beides im Protokoll |
 
-Die drei letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ändert den Status nicht.
+Die letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ändert den Status nicht.
 
 ### Sicherheit
 

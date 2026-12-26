@@ -31,15 +31,17 @@ class InternalController {
     private final JobService jobs;
     private final GameSettings settings;
     private final MaintenanceService maintenance;
+    private final UpdateNotice update;
     private final String token;
     private final String version;
 
-    InternalController(Presence presence, JobService jobs, GameSettings settings, MaintenanceService maintenance,
+    InternalController(Presence presence, JobService jobs, GameSettings settings, MaintenanceService maintenance, UpdateNotice update,
                        @Value("${app.internal-token}") String token, @Value("${app.version}") String version) {
         this.presence = presence;
         this.jobs = jobs;
         this.settings = settings;
         this.maintenance = maintenance;
+        this.update = update;
         this.token = token;
         this.version = version;
     }
@@ -58,6 +60,13 @@ class InternalController {
         authorize(given);
         maintenance.set(enabled);
         return Map.of("maintenance", enabled);
+    }
+
+    @PostMapping("/update")
+    Map<String, Object> update(@RequestHeader(name = "X-Internal-Token", defaultValue = "") String given, @RequestParam boolean soon) {
+        authorize(given);
+        update.set(soon);
+        return Map.of("soon", soon);
     }
 
     private void authorize(String given) {

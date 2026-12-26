@@ -13,6 +13,8 @@ const thread = ref<TicketThread>()
 const writing = ref(false)
 const busy = ref(false)
 const answer = ref('')
+const name = ref('')
+const own = computed(() => thread.value?.ticket.userId === game.me?.id)
 const form = reactive({ category: 'QUESTION' as TicketCategory, subject: '', text: '' })
 const complete = computed(() => form.subject.trim() !== '' && form.text.trim() !== '')
 
@@ -26,8 +28,11 @@ async function open(id: number) {
   await load()
 }
 watch(() => game.ticketChange, async (change) => {
-  if (change && thread.value?.ticket.id === change.id) await open(change.id)
-  else await load()
+  await load()
+  if (!change || thread.value?.ticket.id !== change.id) return
+  // Aus diesem Ticket wurde der Spieler gerade entfernt.
+  if (tickets.value && !tickets.value.some((t) => t.id === change.id)) thread.value = undefined
+  else await open(change.id)
 })
 
 async function create() {
@@ -54,6 +59,34 @@ async function send() {
   answer.value = ''
   await load()
 }
+
+async function invite() {
+  const id = thread.value?.ticket.id
+  if (id === undefined || !name.value.trim() || busy.value) return
+  busy.value = true
+  const result = await game.attempt(() => api.inviteToTicket(id, name.value.trim()))
+  busy.value = false
+  if (!result) return
+  thread.value = result
+  name.value = ''
+}
+
+/** Entfernt einen Spieler oder nimmt den eigenen Account heraus. */
+async function remove(player: number) {
+  const id = thread.value?.ticket.id
+  if (id === undefined || busy.value) return
+  busy.value = true
+  const done = await game.attempt(async () => {
+    await api.removeFromTicket(id, player)
+    return true
+  })
+  busy.value = false
+  if (!done) return
+  if (player === game.me?.id) {
+    thread.value = undefined
+    await load()
+  } else await open(id)
+}
 </script>
 
 <template>
@@ -63,9 +96,22 @@ async function send() {
       <h3>{{ thread.ticket.subject }}</h3>
       <span class="muted">{{ TICKET_STATE_LABEL[thread.ticket.state] }}</span>
     </div>
+    <section class="players">
+      <p class="muted"><template v-if="!own">Ticket von {{ thread.ticket.player }}. </template>{{ thread.players.length ? 'Lesen mit und können antworten:' : 'Andere Spieler können hier mitlesen und antworten.' }}</p>
+      <ul v-if="thread.players.length">
+        <li v-for="player in thread.players" :key="player.id">{{ player.name }}
+          <button v-if="own" class="btn btn-small" :aria-label="`${player.name} entfernen`" :disabled="busy" @click="remove(player.id)">Entfernen</button>
+          <button v-else-if="player.id === game.me?.id" class="btn btn-small" :disabled="busy" @click="remove(player.id)">Ticket verlassen</button></li>
+      </ul>
+      <form v-if="own" class="row" @submit.prevent="invite">
+        <input v-model="name" class="input" maxlength="50" placeholder="Name des Spielers" aria-label="Name des Spielers" />
+        <button class="btn" :disabled="busy || !name.trim()">Hinzufügen</button>
+      </form>
+      <p v-if="own" class="muted small">Wer dazukommt, sieht den ganzen bisherigen Verlauf.</p>
+    </section>
     <ol>
       <li v-for="message in thread.messages" :key="message.id" :class="{ team: message.kind === 'STAFF' }">
-        <p class="muted"><strong>{{ message.kind === 'STAFF' ? 'Team' : 'Du' }}</strong> · {{ formatDateTime(message.createdAt) }}</p>
+        <p class="muted"><strong>{{ message.kind === 'STAFF' ? 'Team' : message.authorId === game.me?.id ? 'Du' : message.author }}</strong> · {{ formatDateTime(message.createdAt) }}</p>
         <p class="text">{{ message.text }}</p>
       </li>
     </ol>
@@ -93,6 +139,7 @@ async function send() {
     <p v-else class="muted">Neue Tickets sind derzeit nicht möglich. Offene Gespräche kannst du weiterführen.</p>
     <button v-for="ticket in tickets" :key="ticket.id" class="card" :class="{ unread: ticket.unread }" @click="open(ticket.id)">
       <strong>{{ ticket.subject }}</strong>
+      <span v-if="ticket.userId !== game.me?.id" class="muted">von {{ ticket.player }}</span>
       <span class="muted">{{ TICKET_STATE_LABEL[ticket.state] }} · {{ formatDateTime(ticket.updatedAt) }}<template v-if="ticket.unread"> · neue Antwort</template></span>
     </button>
     <p v-if="tickets && !tickets.length" class="muted">Du hast noch kein Ticket geschrieben.</p>
@@ -113,6 +160,11 @@ form > .btn { justify-self: start; }
 .unread { border-left-color: var(--brand-red); }
 ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 li { padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius); }
+.players { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.players ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.players li { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; }
+.players .input { flex: 1 1 160px; min-width: 0; }
+.small { font-size: 12px; }
 .team { background: var(--surface-3); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,6 +45,9 @@ public class TicketAdminController {
     record MessageRequest(@NotBlank(message = "Der Text fehlt.")
                           @Size(max = 4000, message = "Der Text darf höchstens 4000 Zeichen haben.") String text,
                           boolean note) {
+    }
+
+    record PlayerRequest(@NotBlank(message = "Der Name fehlt.") @Size(max = 50, message = "Diesen Spieler gibt es nicht.") String name) {
     }
 
     /** Was fehlt, bleibt unverändert. {@code assigneeId} 0 hebt die Zuweisung auf. */
@@ -79,7 +83,7 @@ public class TicketAdminController {
 
     @GetMapping("/{id}")
     TicketService.Thread thread(@PathVariable long id) {
-        return new TicketService.Thread(ticket(id), tickets.messages(id));
+        return new TicketService.Thread(ticket(id), tickets.messages(id), tickets.players(id));
     }
 
     @PostMapping("/{id}/messages")
@@ -99,6 +103,22 @@ public class TicketAdminController {
         Ticket before = ticket(id);
         tickets.update(id, body.state, body.assigneeId);
         audit.log(admin, "Ticket geändert", new Target("ticket", id, null), null, values(before), values(ticket(id)));
+        return thread(id);
+    }
+
+    @PostMapping("/{id}/players")
+    @Transactional
+    public TicketService.Thread invite(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody PlayerRequest body) {
+        TicketService.Player player = tickets.invite(id, body.name);
+        audit.log(admin, "Ticket: Spieler hinzugefügt", new Target("ticket", id, null), null, null, Map.of("userId", player.id()));
+        return thread(id);
+    }
+
+    @DeleteMapping("/{id}/players/{playerId}")
+    @Transactional
+    public TicketService.Thread remove(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long playerId) {
+        tickets.remove(id, playerId);
+        audit.log(admin, "Ticket: Spieler entfernt", new Target("ticket", id, null), null, Map.of("userId", playerId), null);
         return thread(id);
     }
 

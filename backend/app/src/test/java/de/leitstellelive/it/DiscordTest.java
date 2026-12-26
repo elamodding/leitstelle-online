@@ -1102,6 +1102,29 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
+    void addedPlayersGetIntoTheChannelAndOutAgain() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        Client friend = linked(MOD);
+        String channel = openGameChannel(client, "Zu zweit");
+        long ticket = client.get("/api/v1/tickets").body().get(0).get("id").asLong();
+        assertThat(allowed(channel, MOD)).isFalse();
+        ok(client.post("/api/v1/tickets/" + ticket + "/players", Map.of("name", friend.name)));
+        eventually().until(() -> allowed(channel, MOD) && discord.messages.get(channel).toString().contains("hinzugefügt"));
+
+        discord.write(channel, MOD, "Bei mir ist es auch so");
+        eventually().until(() -> client.get("/api/v1/tickets/" + ticket).body().get("messages").size() == 2);
+        JsonNode message = client.get("/api/v1/tickets/" + ticket).body().at("/messages/1");
+        assertThat(message.get("kind").asText()).isEqualTo("PLAYER");
+        assertThat(message.get("author").asText()).isEqualTo(friend.name);
+
+        ok(client.send("DELETE", "/api/v1/tickets/" + ticket + "/players/" + friend.id, null, true));
+        eventually().until(() -> !allowed(channel, MOD));
+        assertThat(allowed(channel, LENA)).isTrue();
+    }
+
+    @Test
     void messagesWrittenDuringARestartArriveLater() throws Exception {
         connect();
         setup();

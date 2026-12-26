@@ -66,6 +66,9 @@ class DiscordMirror {
     private static final int HISTORY = 100;
     private static final int MAX_TEXT = 4000;
 
+    /** Discord-Konten der hinzugefügten Spieler. Das Konto dessen, der das Ticket eröffnet hat, führt {@code owner_id}. */
+    private static final String WANTED = "SELECT l.discord_id FROM ticket_players p JOIN discord_links l ON l.user_id = p.user_id WHERE p.ticket_id = t.id";
+
     private final JdbcClient db;
     private final DiscordSettings settings;
     private final DiscordTickets discordTickets;
@@ -107,8 +110,10 @@ class DiscordMirror {
                 SELECT t.id FROM tickets t JOIN discord_game_tickets g ON g.ticket_id = t.id
                     LEFT JOIN discord_links l ON l.user_id = t.user_id
                 WHERE g.channel_id IS NOT NULL AND (t.state = 'DONE' OR g.owner_id IS DISTINCT FROM l.discord_id
+                    OR EXISTS (%1$s EXCEPT SELECT discord_id FROM discord_ticket_guests WHERE ticket_id = t.id)
+                    OR EXISTS (SELECT discord_id FROM discord_ticket_guests WHERE ticket_id = t.id EXCEPT %1$s)
                     OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.id > g.last_message AND m.kind <> 'NOTE'))
-                ORDER BY t.updated_at""").query(Long.class).list());
+                ORDER BY t.updated_at""".formatted(WANTED)).query(Long.class).list());
         int free = category == null ? 0 : MAX_CHANNELS - category.getChannels().size();
         if (free > 0) {
             update(guild, category, db.sql("""
@@ -157,6 +162,7 @@ class DiscordMirror {
             db.sql("INSERT INTO discord_game_tickets (ticket_id, guild_id, channel_id) VALUES (:id, :guild, :channel) ON CONFLICT "
                             + "(ticket_id) DO UPDATE SET channel_id = excluded.channel_id, hidden = false, owner_id = NULL, last_message = 0")
                     .param("id", id).param("guild", guild.getIdLong()).param("channel", target.getIdLong()).update();
+            db.sql("DELETE FROM discord_ticket_guests WHERE ticket_id = :id").param("id", id).update();
             shown = 0;
         }
         List<Post> news = posts(id, shown);
@@ -165,11 +171,27 @@ class DiscordMirror {
             introduce(target, ticket);
             news = news.stream().map(p -> new Post(p.id, p.kind, p.author, p.text, p.createdAt, false)).toList();
         }
+        List<Long> guests = db.sql("SELECT discord_id FROM discord_ticket_guests WHERE ticket_id = :id").param("id", id).query(Long.class).list();
+        List<Long> wanted = db.sql(WANTED.replace("t.id", ":id")).param("id", id).query(Long.class).list();
+        // Zuerst wegnehmen: Ein Konto kann vom hinzugefügten Spieler zum Eröffner wechseln und umgekehrt.
+        for (long guest : guests) {
+            if (!wanted.contains(guest)) {
+                admit(target, guest, null, "");
+                db.sql("DELETE FROM discord_ticket_guests WHERE ticket_id = :id AND discord_id = :guest").param("id", id).param("guest", guest).update();
+            }
+        }
         Long now = channel == null ? null : row.map(r -> r.ownerId).orElse(null);
         if (!Objects.equals(owner, now)) {
-            admit(target, now, owner);
+            admit(target, now, owner, "🔗 Dein Ticket aus dem Spiel. Schreib einfach hier weiter.");
             db.sql("UPDATE discord_game_tickets SET owner_id = :owner WHERE ticket_id = :id")
                     .param("owner", owner, java.sql.Types.BIGINT).param("id", id).update();
+        }
+        for (long guest : wanted) {
+            if (!guests.contains(guest)) {
+                admit(target, null, guest, "🔗 Du wurdest im Spiel zu diesem Ticket hinzugefügt. Hier kannst du mitlesen und antworten.");
+                db.sql("INSERT INTO discord_ticket_guests (ticket_id, discord_id) VALUES (:id, :guest) ON CONFLICT DO NOTHING").param("id", id)
+                        .param("guest", guest).update();
+            }
         }
         for (Post post : news) {
             forward(target, id, post);
@@ -234,7 +256,7 @@ class DiscordMirror {
     }
 
     /** Lässt das verknüpfte Discord-Konto des Spielers in den Kanal und ein früheres nicht mehr. */
-    private void admit(TextChannel channel, Long before, Long now) {
+    private void admit(TextChannel channel, Long before, Long now, String welcome) {
         PermissionOverride old = before == null ? null : channel.getPermissionOverrides().stream()
                 .filter(o -> o.getIdLong() == before).findFirst().orElse(null);
         if (old != null) {
@@ -248,7 +270,7 @@ class DiscordMirror {
             channel.upsertPermissionOverride(member).setAllowed(DiscordSetup.TALK).complete();
             channel.sendMessage(member.getAsMention()).setAllowedMentions(Set.of(Message.MentionType.USER))
                     .addEmbeds(new EmbedBuilder().setColor(settings.options().rgb())
-                            .setDescription("🔗 Dein Ticket aus dem Spiel. Schreib einfach hier weiter.").build()).complete();
+                            .setDescription(welcome).build()).complete();
         } catch (ErrorResponseException e) {
             // Nicht auf dem Server, dann sieht den Kanal nur das Team.
             if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {
@@ -262,6 +284,8 @@ class DiscordMirror {
         // Nur eigene: Bei Tickets eines früher verknüpften Kontos muss der Abgleich den Zugang erst wegnehmen.
         db.sql("UPDATE discord_game_tickets g SET owner_id = NULL FROM tickets t, discord_links l WHERE g.owner_id = :id "
                 + "AND t.id = g.ticket_id AND l.user_id = t.user_id AND l.discord_id = :id").param("id", discordId).update();
+        db.sql("DELETE FROM discord_ticket_guests g USING ticket_players p, discord_links l WHERE g.discord_id = :id AND p.ticket_id = g.ticket_id "
+                + "AND l.user_id = p.user_id AND l.discord_id = :id").param("id", discordId).update();
     }
 
     private void close(Guild guild, TextChannel channel, Ticket ticket) {
@@ -312,6 +336,7 @@ class DiscordMirror {
     }
 
     private void detach(long ticket, boolean hidden) {
+        db.sql("DELETE FROM discord_ticket_guests WHERE ticket_id = :id").param("id", ticket).update();
         db.sql("UPDATE discord_game_tickets SET channel_id = NULL, owner_id = NULL, hidden = :hidden, last_message = greatest(last_message, "
                         + "coalesce((SELECT max(id) FROM ticket_messages WHERE ticket_id = :id), 0)) WHERE ticket_id = :id")
                 .param("hidden", hidden).param("id", ticket).update();
@@ -394,7 +419,7 @@ class DiscordMirror {
     }
 
     String reply(Member member, long channelId, String text) {
-        return write(channelId, member, text, null) ? "Gesendet." : "Das können hier nur das Team und der Spieler.";
+        return write(channelId, member, text, null) ? "Gesendet." : "Das können hier nur das Team und die Spieler im Ticket.";
     }
 
     private boolean write(long channelId, Member member, String text, Long message) {
@@ -403,7 +428,7 @@ class DiscordMirror {
             return false;
         }
         Optional<DiscordLinks.Link> link = links.ofMember(member.getIdLong());
-        Kind kind = link.isPresent() && link.get().userId() == ticket.get().userId() ? Kind.PLAYER
+        Kind kind = link.isPresent() && (link.get().userId() == ticket.get().userId() || tickets.takesPart(ticket.get().id(), link.get().userId())) ? Kind.PLAYER
                 : discordTickets.isStaff(member) ? Kind.STAFF : null;
         if (kind == null) {
             return false;

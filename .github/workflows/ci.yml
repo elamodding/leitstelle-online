@@ -10,6 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   backend:
+    # Alle Tests laufen, nur auf mehrere Aufträge verteilt.
+    strategy:
+      matrix: { group: [1, 2, 3, 4, 5, 6, 7, 8] }
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -25,8 +28,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17, cache: maven }
-      - run: mvn -B -ntp package
-        working-directory: backend
+      - run: |
+          tests=$(python3 .github/scripts/testgruppe.py ${{ matrix.group }} 8)
+          cd backend
+          mvn -B -ntp package -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false
   frontend:
     runs-on: ubuntu-24.04
     defaults: { run: { working-directory: frontend } }

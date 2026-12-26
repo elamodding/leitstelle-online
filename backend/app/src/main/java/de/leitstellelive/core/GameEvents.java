@@ -191,7 +191,7 @@ public final class GameEvents {
     public record RewardsChanged(long userId) {
     }
 
-    /** Neue Nachricht oder neuer Stand in einem Ticket des Spielers. */
+    /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */
     public record TicketChanged(long userId, long ticketId) {
     }
 
