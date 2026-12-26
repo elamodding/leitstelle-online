@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.43.0
+
+### Für Betreiber
+
+- Neuer Reiter „Newsletter“ unter „Kommunikation“: Abonnenten, Verlauf, eigene Newsletter mit Probe und die Angaben zum Betreiber unter jeder
+  E-Mail. Trage diese Angaben ein, bevor der erste Newsletter hinausgeht
+- Neue Versionen, der Beginn von Events und besonderen Belohnungen sowie Neuigkeiten werden von selbst verschickt. Voraussetzung ist der
+  Mailversand unter „Server und KI“ → „E-Mail“
+- In den Einstellungen bei „Newsletter“ schaltest du jeden Anlass einzeln ab und legst das Tempo fest, voreingestellt sind 10 E-Mails je Minute.
+  Mailanbieter begrenzen, wie viele E-Mails am Tag oder in der Stunde hinausgehen. Bei „Start“ stehen die Credits und die 48 Stunden
+- Holt das Spiel diese Credits zurück, kann ein Kontostand negativ werden. Einnahmen kommen dann weiter an, kaufen geht erst wieder im Plus
+- Die Datenbankmigration V65 läuft automatisch. Der erste Update-Newsletter kommt mit der nächsten Version
+
 ## 0.42.0
 
 ### Für Betreiber

@@ -55,7 +55,7 @@ import type {
   Vehicle,
   VehicleMission,
   World, RewardClaim, Rewards,
-  ControlKind, DispatchEntry,
+  ControlKind, DispatchEntry, NewsletterState,
 } from './types'
 
 export class ApiError extends Error {
@@ -140,6 +140,11 @@ export const api = {
   me: () => request<Profile>('GET', '/api/v1/me'),
   state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
   world: () => request<World>('GET', '/api/v1/world'),
+  newsletter: () => request<NewsletterState>('GET', '/api/v1/newsletter'),
+  saveNewsletter: (active: boolean) => request<{ newsletter: NewsletterState; credits: number }>('PUT', '/api/v1/newsletter', { active }),
+  /** Über den Link aus der E-Mail, ohne Anmeldung. Was das Abbestellen gerade kostet. */
+  newsletterLoss: (token: string) => request<{ credits: number }>('GET', `/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token)}`),
+  leaveNewsletter: (token: string) => request<{ credits: number }>('POST', `/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token)}`),
   claimDaily: () => request<RewardClaim>('POST', '/api/v1/rewards/daily/claim'),
   claimSpecial: (id: number) => request<RewardClaim>('POST', `/api/v1/rewards/specials/${id}/claim`),
   useBooster: (id: number) => request<Rewards>('POST', `/api/v1/boosters/${id}/use`),

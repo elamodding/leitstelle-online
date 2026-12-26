@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.43.0
+
+Der Newsletter ist da, mit 15.000 Credits für den Einstieg.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Newsletter:** In den Einstellungen aktivierst du ihn mit einem Klick. Du erfährst dann per E-Mail, was sich mit einem Update ändert,
+  wann Events und besondere Belohnungen starten und was es Neues vom Team gibt. Dafür brauchst du eine bestätigte E-Mail-Adresse
+- **Einmalig 15.000 Credits**, wenn du ihn zum ersten Mal aktivierst. Bestellst du ihn in den ersten 48 Stunden wieder ab, werden sie abgezogen,
+  auch wenn dein Konto dadurch ins Minus rutscht. Vorher fragt das Spiel nach
+- Abbestellen kannst du ihn jederzeit in den Einstellungen oder über den Link in jeder E-Mail
+
 ## 0.42.0
 
 Schönere E-Mails, zu Weihnachten mit Lichterkette.

@@ -530,6 +530,38 @@ export interface Communication {
   messages: BulkOverview[]
 }
 
+export interface NewsletterIssue {
+  id: number
+  topic: 'UPDATES' | 'EVENTS' | 'NEWS'
+  subject: string
+  text: string
+  /** Fehlt bei Newslettern, die von selbst entstanden sind. */
+  author?: string
+  createdAt: string
+  expiresAt: string
+  total: number
+  sent: number
+  failed: number
+  open: number
+}
+
+export interface NewsletterAdmin {
+  overview: {
+    /** Der Mailversand ist eingerichtet. */
+    available: boolean
+    /** Adresse des Spiels, wenn sie bekannt ist. */
+    address?: string
+    subscribers: number
+    /** Davon mit bestätigter Adresse und nicht gesperrt. */
+    readers: number
+    version?: string
+    imprint: string
+    issues: NewsletterIssue[]
+  }
+  /** Warum der Versand gerade stockt. */
+  problem?: string
+}
+
 export interface TicketOptions {
   staff: Named[]
   answers: string[]

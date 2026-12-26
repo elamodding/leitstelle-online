@@ -4,17 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.leitstellelive.mail.MailSettings;
 import de.leitstellelive.users.Role;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -30,23 +23,11 @@ class MailTest extends AdminFixtures {
 
     @Autowired
     MailSettings mail;
-    private final List<String> received = new CopyOnWriteArrayList<>();
-    private ServerSocket server;
+    private FakeMail server;
 
     @BeforeEach
     void start() throws IOException {
-        server = new ServerSocket(0);
-        Thread thread = new Thread(() -> {
-            while (!server.isClosed()) {
-                try (Socket socket = server.accept()) {
-                    talk(socket);
-                } catch (IOException e) {
-                    // Der Test ist zu Ende.
-                }
-            }
-        });
-        thread.setDaemon(true);
-        thread.start();
+        server = new FakeMail();
     }
 
     @AfterEach
@@ -55,34 +36,13 @@ class MailTest extends AdminFixtures {
         mail.off();
     }
 
-    private void talk(Socket socket) throws IOException {
-        var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-        var out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
-        out.print("220 test\r\n");
-        out.flush();
-        for (String line = in.readLine(); line != null; line = in.readLine()) {
-            if (line.equals("DATA")) {
-                out.print("354 los\r\n");
-                out.flush();
-                StringBuilder text = new StringBuilder();
-                for (line = in.readLine(); !line.equals("."); line = in.readLine()) {
-                    text.append(line).append('\n');
-                }
-                // Lange Zeilen kommen umbrochen an.
-                received.add(text.toString().replace("=\n", ""));
-            }
-            out.print(line.equals("QUIT") ? "221 ok\r\n" : "250 ok\r\n");
-            out.flush();
-        }
-    }
-
     private Map<String, Object> body(String security, String username, String password) {
-        return new HashMap<>(Map.of("host", "127.0.0.1", "port", server.getLocalPort(), "security", security, "username", username,
+        return new HashMap<>(Map.of("host", "127.0.0.1", "port", server.port(), "security", security, "username", username,
                 "password", password, "sender", "spiel@example.org"));
     }
 
     private List<String> mails(String word) {
-        return received.stream().filter(m -> m.contains(word)).toList();
+        return server.received.stream().filter(m -> m.contains(word)).toList();
     }
 
     /** Nach dem Registrieren geht zusätzlich eine Mail zum Bestätigen der Adresse hinaus. */
@@ -128,18 +88,18 @@ class MailTest extends AdminFixtures {
 
         ok(owner.send("PUT", PATH, body("NONE", "", ""), true));
         ok(owner.post(PATH + "/test", Map.of("to", "a@example.org")));
-        assertThat(received).hasSize(1);
+        assertThat(server.received).hasSize(1);
         ok(owner.post(PATH + "/test", Map.of("to", "a@example.org", "christmas", true)));
         ok(owner.post(PATH + "/test", Map.of("to", "a@example.org", "christmas", false)));
-        assertThat(received.get(1)).contains("text/plain", "text/html", "Frohe Weihnachten");
-        assertThat(received.get(2)).contains("MUSTER24").doesNotContain("Frohe Weihnachten");
+        assertThat(server.received.get(1)).contains("text/plain", "text/html", "Frohe Weihnachten");
+        assertThat(server.received.get(2)).contains("MUSTER24").doesNotContain("Frohe Weihnachten");
         ok(owner.send("DELETE", PATH, null, true));
         assertThat(mail.current()).isEmpty();
     }
 
     @Test
     void forgottenPasswordIsResetByMail() {
-        mail.save(new MailSettings.Config("127.0.0.1", server.getLocalPort(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
+        mail.save(new MailSettings.Config("127.0.0.1", server.port(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
         Client player = player();
         Client other = new Client();
         // Ob es das Konto gibt, verrät die Antwort nicht.
@@ -149,7 +109,7 @@ class MailTest extends AdminFixtures {
         String first = code(1);
         String request = ask(player.name);
         String code = code(2);
-        assertThat(received).allMatch(m -> m.contains("To: " + player.name + "@example.org"));
+        assertThat(server.received).allMatch(m -> m.contains("To: " + player.name + "@example.org"));
 
         assertThat(reset(player.name, request, first).status()).as("Code einer anderen Anforderung").isEqualTo(400);
         assertThat(reset(player().name, request, code).status()).as("fremdes Konto").isEqualTo(400);
@@ -164,7 +124,7 @@ class MailTest extends AdminFixtures {
 
     @Test
     void codesExpireAndTolerateFewTries() {
-        mail.save(new MailSettings.Config("127.0.0.1", server.getLocalPort(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
+        mail.save(new MailSettings.Config("127.0.0.1", server.port(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
         Client player = player();
         String request = ask(player.name);
         String code = code(1);
@@ -182,7 +142,7 @@ class MailTest extends AdminFixtures {
     }
 
     private void on() {
-        mail.save(new MailSettings.Config("127.0.0.1", server.getLocalPort(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
+        mail.save(new MailSettings.Config("127.0.0.1", server.port(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
     }
 
     @Test
@@ -201,8 +161,8 @@ class MailTest extends AdminFixtures {
         String mine = "a-" + player.name + "@example.org";
         assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", mine), true).status()).as("ohne Passwort").isEqualTo(400);
         ok(player.send("PUT", "/api/v1/me/email", Map.of("email", mine, "password", PASSWORD), true));
-        eventually().until(() -> received.stream().anyMatch(m -> m.contains("To: " + mine)));
-        String mail = received.stream().filter(m -> m.contains("To: " + mine)).findFirst().orElseThrow();
+        eventually().until(() -> server.received.stream().anyMatch(m -> m.contains("To: " + mine)));
+        String mail = server.received.stream().filter(m -> m.contains("To: " + mine)).findFirst().orElseThrow();
         Matcher found = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(mail);
         assertThat(found.find()).isTrue();
         String code = found.group(1);
@@ -221,11 +181,11 @@ class MailTest extends AdminFixtures {
         String next = "b-" + player.name + "@example.org";
         assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", next), true).status()).as("ohne Passwort").isEqualTo(400);
         ok(player.send("PUT", "/api/v1/me/email", Map.of("email", next, "password", PASSWORD), true));
-        eventually().until(() -> received.stream().anyMatch(m -> m.contains("To: " + next)));
-        found = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(received.stream().filter(m -> m.contains("To: " + next)).findFirst().orElseThrow());
+        eventually().until(() -> server.received.stream().anyMatch(m -> m.contains("To: " + next)));
+        found = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(server.received.stream().filter(m -> m.contains("To: " + next)).findFirst().orElseThrow());
         assertThat(found.find()).isTrue();
         assertThat(player.post("/api/v1/me/email/confirm", Map.of("code", found.group(1))).body().get("credits").asLong()).isZero();
-        eventually().until(() -> received.stream().filter(m -> m.contains("To: " + mine)).count() == 2);
+        eventually().until(() -> server.received.stream().filter(m -> m.contains("To: " + mine)).count() == 2);
         assertThat(credits(player)).isEqualTo(before + 10_000);
     }
 

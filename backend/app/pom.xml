@@ -43,6 +43,8 @@
         <excludes><exclude>application*.yml</exclude></excludes></resource>
       <!-- Startdaten liegen zentral in seed/ und werden ins JAR übernommen. -->
       <resource><directory>${project.basedir}/../../seed</directory><targetPath>seed</targetPath></resource>
+      <!-- Der Newsletter zitiert daraus, was sich mit einer Version ändert. -->
+      <resource><directory>${project.basedir}/../..</directory><includes><include>CHANGELOG.md</include></includes></resource>
     </resources>
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>

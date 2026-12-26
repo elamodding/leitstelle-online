@@ -115,7 +115,7 @@ public class DoctorPickup {
         long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Long.class).single();
         long others = db.sql("SELECT count(*) FROM vehicles WHERE user_id = :id AND doctor_due IS NOT NULL AND id NOT IN (:ids)")
                 .param("id", userId).param("ids", vehicleIds).query(Long.class).single();
-        return credits >= cost() * (vehicleIds.size() + others);
+        return cost() == 0 || credits >= cost() * (vehicleIds.size() + others);
     }
 
     /** Bezahlt den Notarzt. Wer inzwischen weniger hat, zahlt nur das, denn das Fahrzeug steht schon am Krankenhaus. */

@@ -1,6 +1,7 @@
 package de.leitstellelive.users;
 
 import de.leitstellelive.discord.DiscordGate;
+import de.leitstellelive.newsletter.NewsletterController;
 import de.leitstellelive.system.MaintenanceFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -35,13 +36,16 @@ class SecurityConfig {
                 .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(csrfHandler)
                         // Eigenes Token, nur lokal erreichbar (siehe InternalController).
-                        .ignoringRequestMatchers("/internal/**"))
+                        .ignoringRequestMatchers("/internal/**")
+                        // Mailprogramme melden direkt ab, den Zugang gibt der geheime Schlüssel in der Adresse.
+                        .ignoringRequestMatchers(NewsletterController.UNSUBSCRIBE))
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config", "/api/v1/icons/*", "/api/v1/discord/callback",
-                                GoogleIdentity.CALLBACK, "/api/v1/auth/external").permitAll()
+                                GoogleIdentity.CALLBACK, "/api/v1/auth/external", NewsletterController.UNSUBSCRIBE).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot",
-                                "/api/v1/auth/reset", "/api/v1/auth/external/*", "/api/v1/auth/register/external").permitAll()
+                                "/api/v1/auth/reset", "/api/v1/auth/external/*", "/api/v1/auth/register/external",
+                                NewsletterController.UNSUBSCRIBE).permitAll()
                         .requestMatchers("/internal/**", "/error").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())
