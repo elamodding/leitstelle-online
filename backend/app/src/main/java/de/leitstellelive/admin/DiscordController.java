@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import de.leitstellelive.discord.DiscordRights;
 import de.leitstellelive.discord.DiscordModeration;
 import de.leitstellelive.discord.DiscordLinks;
+import de.leitstellelive.discord.DiscordLogin;
 import de.leitstellelive.core.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.admin.AuditService.Target;
@@ -34,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 class DiscordController {
 
     /** @param rights vergebbare Rechte mit ihren deutschen Namen */
-    record State(DiscordBot.State bot, DiscordSettings.Options options, DiscordSettings.Options defaults,
+    record State(DiscordBot.State bot, DiscordLogin.State login, DiscordSettings.Options options, DiscordSettings.Options defaults,
                  List<DiscordTickets.Ticket> tickets, List<DiscordRights.Right> rights) {
     }
 
@@ -42,6 +43,13 @@ class DiscordController {
         @Override
         public String toString() {
             return "TokenRequest[]";
+        }
+    }
+
+    record SecretRequest(String secret) {
+        @Override
+        public String toString() {
+            return "SecretRequest[]";
         }
     }
 
@@ -72,18 +80,20 @@ class DiscordController {
     private final DiscordLinks links;
     private final DiscordModeration moderation;
     private final DiscordGate gate;
+    private final DiscordLogin login;
     private final DiscordGiveaways giveaways;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
-                      DiscordModeration moderation, DiscordGate gate, DiscordGiveaways giveaways, AuditService audit, TransactionTemplate tx) {
+                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
         this.links = links;
         this.moderation = moderation;
         this.gate = gate;
+        this.login = login;
         this.giveaways = giveaways;
         this.audit = audit;
         this.tx = tx;
@@ -91,7 +101,7 @@ class DiscordController {
 
     @GetMapping
     State state() {
-        return new State(bot.state(), settings.options(), settings.defaults(), tickets.open(), DiscordRights.all());
+        return new State(bot.state(), login.state(), settings.options(), settings.defaults(), tickets.open(), DiscordRights.all());
     }
 
     /** Prüft den Token bei Discord, speichert ihn und verbindet den Bot. */
@@ -103,6 +113,17 @@ class DiscordController {
             audit.log(admin, "Discord-Bot verbunden", TARGET, null, null, Map.of("bot", app.name()));
         });
         bot.restart();
+        return state();
+    }
+
+    /** Client-Secret für das Verknüpfen über Discord, leer schaltet es ab. */
+    @PutMapping("/secret")
+    State secret(@AuthenticationPrincipal SessionUser admin, @RequestBody SecretRequest body) {
+        tx.executeWithoutResult(s -> {
+            settings.saveSecret(body.secret);
+            audit.log(admin, settings.hasSecret() ? "Verknüpfen über Discord eingerichtet" : "Verknüpfen über Discord abgeschaltet",
+                    TARGET, null, null, null);
+        });
         return state();
     }
 

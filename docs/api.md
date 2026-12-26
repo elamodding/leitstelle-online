@@ -1366,7 +1366,9 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
-| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
+| `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
+| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
 | `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
 | `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
@@ -1845,8 +1847,9 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI oder während eines anderen Laufs 409 |
 | `DELETE /ai/radio/{id}` | einen Funkspruch löschen |
 | `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source", "questions" } }` oder `{ "at", "error" }` |
-| `GET /discord` | `bot`, `options`, `defaults`, `rights` (vergebbare Rechte: `key`, `label`, `team`), `tickets` (offene) |
+| `GET /discord` | `bot`, `login` (`secret` hinterlegt, `redirect` für das Entwicklerportal), `options`, `defaults`, `rights` (vergebbare Rechte: `key`, `label`, `team`), `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
+| `PUT /discord/secret` | `{ "secret" }`: Client-Secret für das Verknüpfen mit einem Klick, leer schaltet es ab. Falsche Form: 400, ohne Bot: 409. Es wird nie zurückgegeben |
 | `DELETE /discord` | Bot abschalten und Token löschen, die Einstellungen bleiben |
 | `POST /discord/reconnect` | neu verbinden |
 | `PUT /discord/server` | `{ "server": "…" }`: Server wählen, Kennung aus `bot.servers` |

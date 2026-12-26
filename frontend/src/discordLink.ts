@@ -5,6 +5,16 @@ import type { DiscordAccount, DiscordCode } from './lib/types'
 
 const PAUSE_MS = 4_000
 
+const RESULTS: Record<string, { text: string; kind: 'success' | 'error' }> = {
+  verknuepft: { text: 'Dein Discord-Konto ist verknüpft. Deine Rollen kommen gleich.', kind: 'success' },
+  abgebrochen: { text: 'Du hast auf Discord abgebrochen. Dein Konto ist nicht verknüpft.', kind: 'error' },
+  abgemeldet: { text: 'Melde dich hier an und versuche das Verknüpfen dann noch einmal.', kind: 'error' },
+  server: { text: 'Du bist noch nicht auf unserem Discord-Server. Tritt ihm zuerst bei und verknüpfe dann noch einmal.', kind: 'error' },
+  fehler: { text: 'Das Verknüpfen hat nicht geklappt. Versuche es noch einmal oder nimm den Weg mit dem Code.', kind: 'error' },
+}
+/** Womit Discord den Spieler zurückgeschickt hat, steht in der Adresse. */
+export const discordResult = (search: string) => RESULTS[new URLSearchParams(search).get('discord') ?? '']
+
 /**
  * Verknüpfung des eigenen Kontos mit Discord. Solange ein Code gilt, fragt die Seite nach, ob er schon eingegeben
  * wurde. Mit `always` fragt sie durchgehend, dann fällt auch auf, wenn die Pflicht endet.
@@ -43,6 +53,21 @@ export function useDiscordLink(changed: (account: DiscordAccount) => void, alway
     if (!closed) timer = setTimeout(look, PAUSE_MS)
   }
 
+  /** Zu Discord, von dort geht es nach der Zustimmung von selbst zurück ins Spiel. */
+  async function login() {
+    busy.value = true
+    const page = await game.attempt(api.discordLogin)
+    if (page) location.assign(page.url)
+    else busy.value = false
+  }
+
+  /** Mit „Zurück“ von Discord stellt der Browser die Seite so wieder her, wie sie war. */
+  function back(event: PageTransitionEvent) {
+    if (event.persisted) busy.value = false
+  }
+  onMounted(() => window.addEventListener('pageshow', back))
+  onBeforeUnmount(() => window.removeEventListener('pageshow', back))
+
   async function unlink() {
     busy.value = true
     const now = await game.attempt(api.discordUnlink)
@@ -51,5 +76,5 @@ export function useDiscordLink(changed: (account: DiscordAccount) => void, alway
     return now
   }
 
-  return { account, code, busy, request, unlink }
+  return { account, code, busy, request, login, unlink }
 }

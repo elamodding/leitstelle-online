@@ -390,7 +390,7 @@ class StationTest extends StaffFixtures {
         assertThat(player.alarm(mission, vehicle).body().get("alarmed")).isEmpty();
         assertThat(outOfService(player, vehicle, false).body().get("status").asInt()).as("die Pause bleibt").isEqualTo(6);
 
-        db.sql("UPDATE vehicles SET unavailable_until = now() WHERE id = :id").param("id", vehicle).update();
+        db.sql("UPDATE vehicles SET unavailable_until = now() - interval '1 second' WHERE id = :id").param("id", vehicle).update();
         operations.readyAgain(vehicle);
         assertThat(status(vehicle)).isEqualTo(2);
         assertThat(radio(vehicle, 2, "%")).isEqualTo(1);

@@ -12,6 +12,7 @@ const props = defineProps<{
 }>()
 const STATUS: Record<DiscordStatus, string> = { OFF: 'aus', CONNECTING: 'verbindet', ONLINE: 'verbunden', ERROR: 'Fehler' }
 const token = ref('')
+const secret = ref('')
 const bot = computed(() => props.state.bot)
 /** Fest ab dem Öffnen der Abfrage, auch wenn inzwischen jemand einen anderen Server wählt. */
 const target = ref<string>()
@@ -25,6 +26,9 @@ const resetText = computed(() => {
 
 async function connect() {
   if (await props.act(() => adminApi.discordToken(token.value.trim()), 'Der Token stimmt, der Bot verbindet sich')) token.value = ''
+}
+async function saveSecret() {
+  if (await props.act(() => adminApi.discordSecret(secret.value.trim()), 'Client-Secret gespeichert')) secret.value = ''
 }
 function choose(event: Event) {
   const server = (event.target as HTMLSelectElement).value
@@ -88,6 +92,26 @@ function choose(event: Event) {
       <p class="muted">Der Token wird auf dem Server gespeichert und nie wieder angezeigt. Gib ihn niemandem, wer ihn hat, steuert den Bot.</p>
     </form>
 
+    <form v-if="active" class="box" @submit.prevent="saveSecret">
+      <h2>Verknüpfen mit einem Klick</h2>
+      <p>
+        <span class="tag" :class="{ 'tag-good': state.login.secret && state.login.redirect }">{{ state.login.secret && state.login.redirect ? 'an' : 'aus' }}</span>
+        Spieler drücken im Spiel auf „Mit Discord verknüpfen“ und bestätigen bei Discord. Der Weg mit dem Code bleibt daneben bestehen.
+      </p>
+      <p v-if="!state.login.redirect" class="error">Das Spiel kennt seine Adresse noch nicht. Lade die Seite neu oder trage sie unter „Aussehen“ bei „Adresse des Spiels“ ein.</p>
+      <ol v-else>
+        <li>Öffne im <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Entwicklerportal von Discord</a> die Anwendung des Bots und dort „OAuth2“.</li>
+        <li>Trage unter „Redirects“ genau diese Adresse ein und speichere: <code>{{ state.login.redirect }}</code></li>
+        <li>Erzeuge dort mit „Reset Secret“ ein Client-Secret und füge es hier ein.</li>
+      </ol>
+      <label class="field">Client-Secret <input v-model="secret" class="input" type="password" autocomplete="off" maxlength="200" required :placeholder="state.login.secret ? 'ist gespeichert' : ''" /></label>
+      <div class="actions">
+        <button class="btn btn-primary" :disabled="busy">Speichern</button>
+        <ConfirmButton v-if="state.login.secret" title="Verknüpfen mit einem Klick abschalten" text="Das gespeicherte Client-Secret wird gelöscht. Bestehende Verknüpfungen bleiben, neue gehen nur noch mit dem Code." :disabled="busy" @confirm="act(() => adminApi.discordSecret(''), 'Abgeschaltet')">Abschalten</ConfirmButton>
+      </div>
+      <p class="muted">Das Secret wird auf dem Server gespeichert und nie wieder angezeigt.</p>
+    </form>
+
     <section v-if="active" class="box">
       <h2>Offene Tickets von Discord</h2>
       <p v-if="!state.tickets.length" class="muted">Zurzeit ist kein Ticket offen. Tickets aus dem Spiel stehen unter „Tickets“.</p>
@@ -109,4 +133,7 @@ function choose(event: Event) {
 <style scoped>
 a.btn { text-decoration: none; color: inherit; }
 .progress { max-height: 14rem; overflow: auto; }
+ol { padding-left: 20px; }
+ol code { overflow-wrap: anywhere; user-select: all; }
+ol a { color: inherit; }
 </style>

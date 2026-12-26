@@ -12,14 +12,17 @@ import GuidePicture from './GuidePicture.vue'
 const game = useGame()
 const profile = ref<Profile>()
 void api.me().then((me) => (profile.value = me)).catch(() => undefined)
-const { account, code, busy, request } = useDiscordLink((now) => {
+const { account, code, busy, request, login } = useDiscordLink((now) => {
   if (now.name) game.toast(`Mit Discord verknüpft: ${now.name}`, 'success')
   if (now.name || !now.required) void game.start()
 }, true)
 
 const joined = ref(false)
+/** Wer lieber einen Code eingibt oder keinen Knopf angeboten bekommt. */
+const typing = ref(false)
+const quick = computed(() => !!account.value?.login && !typing.value)
 /** Der Knopf, der als Nächstes dran ist, leuchtet. */
-const step = computed(() => (code.value ? 3 : joined.value ? 2 : 1))
+const step = computed(() => (code.value && !quick.value ? 3 : joined.value || code.value ? 2 : 1))
 const staff = computed(() => !!profile.value && profile.value.role !== 'PLAYER')
 const copied = ref(false)
 
@@ -38,7 +41,7 @@ async function renew() {
     <img class="logo" :src="logo" alt="Leitstelle-Live" />
     <h1>Verknüpfe dein Discord-Konto</h1>
     <p class="lead">Hallo{{ profile ? ` ${profile.name}` : '' }}! Zum Spielen brauchst du ein kostenloses Discord-Konto auf unserem Server. Dort findest du Mitspieler, Neuigkeiten und Hilfe. Das machst du nur einmal, es dauert etwa zwei Minuten.</p>
-    <ol>
+    <ol :class="{ two: quick }">
       <li :class="{ now: step === 1, done: step > 1 }">
         <GuidePicture name="discordJoin" />
         <h2><b>1</b> Server beitreten</h2>
@@ -46,7 +49,14 @@ async function renew() {
         <a v-if="account?.invite" class="btn" :class="{ 'btn-primary glow': step === 1 }" :href="account.invite" target="_blank" rel="noopener noreferrer" @click="joined = true">Discord-Server beitreten</a>
         <button v-if="step === 1" class="link" @click="joined = true">Ich bin schon dabei</button>
       </li>
-      <li :class="{ now: step === 2, done: step > 2 }">
+      <li v-if="quick" :class="{ now: step === 2 }">
+        <GuidePicture name="discordCode" />
+        <h2><b>2</b> Konto verknüpfen</h2>
+        <p>Drücke auf den Knopf und bestätige auf der Seite von Discord. Danach öffnet sich das Spiel von selbst.</p>
+        <button class="btn" :class="{ 'btn-primary glow': step === 2 }" :disabled="busy" @click="login">Mit Discord verknüpfen</button>
+        <button class="link" @click="typing = true">Lieber mit einem Code</button>
+      </li>
+      <li v-if="!quick" :class="{ now: step === 2, done: step > 2 }">
         <GuidePicture name="discordCode" />
         <h2><b>2</b> Code holen</h2>
         <p>Der Code gehört nur zu deinem Spielkonto. Gib ihn niemandem, auch das Team fragt nie danach.</p>
@@ -55,8 +65,9 @@ async function renew() {
           <p class="buttons"><button class="btn btn-small" @click="copy">{{ copied ? 'Kopiert' : 'Kopieren' }}</button><button class="btn btn-small" :disabled="busy" @click="renew">Neuer Code</button></p>
         </template>
         <button v-else class="btn" :class="{ 'btn-primary glow': step === 2 }" :disabled="busy" @click="renew">Code holen</button>
+        <button v-if="account?.login" class="link" @click="typing = false">Doch direkt über Discord</button>
       </li>
-      <li :class="{ now: step === 3 }">
+      <li v-if="!quick" :class="{ now: step === 3 }">
         <GuidePicture name="discordCommand" />
         <h2><b>3</b> Code auf Discord eingeben</h2>
         <p>Öffne auf dem Server den Kanal „konto-verknüpfen“ und drücke „Code eingeben“. Oder schreibe in einen beliebigen Kanal <code>/verknuepfen</code> und dahinter den Code.</p>
@@ -86,6 +97,7 @@ h1 { font-size: 24px; text-align: center; }
 .lead { max-width: 66ch; text-align: center; font-size: 15px; }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: min(1080px, 100%); margin: 8px 0 0; padding: 0; list-style: none; }
 ol > li { display: grid; align-content: start; justify-items: start; gap: 10px; padding: 14px; background: var(--surface-1); border: 2px solid var(--line); border-radius: var(--radius); }
+ol.two { grid-template-columns: repeat(2, 1fr); width: min(720px, 100%); }
 li.now { border-color: var(--guide); }
 li.done { opacity: 0.75; }
 h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; }
@@ -99,5 +111,5 @@ a.btn-primary { color: #fff; }
 details { max-width: 66ch; }
 summary { cursor: pointer; }
 details ul { padding-left: 18px; }
-@media (max-width: 860px) { ol { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { ol, ol.two { grid-template-columns: 1fr; } }
 </style>

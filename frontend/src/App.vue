@@ -5,6 +5,7 @@ import Dashboard from './components/Dashboard.vue'
 import DiscordGate from './components/DiscordGate.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
+import { discordResult } from './discordLink'
 import { useGame } from './game'
 
 /** Der Admin-Bereich wird erst bei Bedarf geladen, Spieler brauchen seinen Code nicht. */
@@ -12,7 +13,15 @@ const AdminApp = defineAsyncComponent(() => import('./admin/AdminApp.vue'))
 const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
 
 const game = useGame()
-onMounted(() => isAdmin || game.start())
+onMounted(() => {
+  if (isAdmin) return
+  const result = discordResult(location.search)
+  if (result) {
+    game.toast(result.text, result.kind)
+    history.replaceState(history.state, '', location.pathname)
+  }
+  void game.start()
+})
 watchEffect(() => {
   if (isAdmin) document.title = 'Leitstelle-Live – Verwaltung'
   else document.title = game.phase === 'game' ? 'Leitstelle-Live – Leitstand' : 'Leitstelle-Live'

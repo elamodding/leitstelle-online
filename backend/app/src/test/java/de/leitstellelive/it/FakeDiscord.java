@@ -34,6 +34,11 @@ final class FakeDiscord implements AutoCloseable {
 
     static final String TOKEN = "MTAwMDAwMDAwMDAwMDAwMDAx" + ".GtEsTx" + ".abcdefghijklmnopqrstuvwxyz0123456789AB";
     static final String BOT = "100000000000000001";
+    static final String SECRET = "nur-fuer-tests-kein-echtes-secret";
+    /** Wer auf der Seite von Discord zugestimmt hat. */
+    static final String OAUTH = "310000000000000009";
+    /** Wer beim Verknüpfen zustimmt. */
+    volatile String account = OAUTH;
     static final String GUILD = "200000000000000001";
     /** Nicht auf dem Server. */
     static final String ABSENT = "390000000000000001";
@@ -92,7 +97,14 @@ final class FakeDiscord implements AutoCloseable {
         }
         String answer;
         int status = 200;
-        if (!("Bot " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))
+        if (path.equals("/oauth2/token")) {
+            calls.add(new Call(method, path, raw));
+            boolean fits = body.contains("client_secret=" + SECRET) && body.contains("code=gut") && body.contains("client_id=" + BOT);
+            status = fits ? 200 : 400;
+            answer = fits ? "{\"access_token\": \"nur-kurz\", \"token_type\": \"Bearer\"}" : "{\"error\": \"invalid_grant\"}";
+        } else if ("Bearer nur-kurz".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+            answer = user(account, "lena.funk", false).toString();
+        } else if (!("Bot " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))
                 && !path.startsWith("/interactions") && !path.startsWith("/webhooks")) {
             status = 401;
             answer = "{\"message\": \"401: Unauthorized\", \"code\": 0}";

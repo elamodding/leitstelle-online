@@ -1,14 +1,24 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.core.ApiException;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import java.net.URI;
 import java.time.Duration;
+import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Verknüpfung des eigenen Spielkontos mit Discord. */
@@ -20,31 +30,41 @@ class DiscordAccountController {
     /**
      * @param available der Bot läuft und das Verknüpfen ist erlaubt
      * @param required  ohne Verknüpfung geht es zurzeit nicht ins Spiel
+     * @param login     geht auch mit einem Klick über Discord
      * @param invite    Link zum Server, leer ohne
      * @param name      Name des verknüpften Discord-Kontos, {@code null} ohne
      */
-    record State(boolean available, boolean required, String invite, String name) {
+    record State(boolean available, boolean required, boolean login, String invite, String name) {
     }
+
+    record Page(String url) {
+    }
+
+    private static final String NONCE = "discordNonce";
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordAccountController.class);
 
     private final DiscordBot bot;
     private final DiscordSettings settings;
     private final DiscordLinks links;
     private final RateLimiter limiter;
     private final DiscordGate gate;
+    private final DiscordLogin login;
 
     DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter,
-                             DiscordGate gate) {
+                             DiscordGate gate, DiscordLogin login) {
         this.bot = bot;
         this.settings = settings;
         this.links = links;
         this.limiter = limiter;
         this.gate = gate;
+        this.login = login;
     }
 
     @GetMapping
     State state(@AuthenticationPrincipal SessionUser user) {
         boolean online = bot.online();
-        return new State(online && settings.options().link().on(), gate.active(), online ? settings.invite() : "",
+        boolean available = online && settings.options().link().on();
+        return new State(available, gate.active(), available && login.ready(), online ? settings.invite() : "",
                 links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null));
     }
 
@@ -53,6 +73,65 @@ class DiscordAccountController {
     DiscordLinks.Code code(@AuthenticationPrincipal SessionUser user) {
         limiter.check("discord-code:" + user.id(), 10, Duration.ofMinutes(10));
         return links.code(user.id());
+    }
+
+    /** Beginnt das Verknüpfen über Discord. Antwort: die Seite, auf der der Spieler zustimmt. */
+    @PostMapping("/login")
+    Page login(@AuthenticationPrincipal SessionUser user, HttpSession session) {
+        limiter.check("discord-login:" + user.id(), 10, Duration.ofMinutes(10));
+        if (!state(user).login) {
+            throw ApiException.conflict("Das geht gerade nicht. Nimm den Weg mit dem Code.");
+        }
+        String nonce = login.nonce();
+        session.setAttribute(NONCE, nonce);
+        return new Page(login.page(nonce));
+    }
+
+    /** Hierher schickt Discord den Browser zurück. Der Zufallswert zeigt, dass der Spieler selbst begonnen hat. */
+    @GetMapping("/callback")
+    ResponseEntity<Void> callback(@AuthenticationPrincipal SessionUser user, HttpServletRequest request, @RequestParam(defaultValue = "") String code,
+                                  @RequestParam(defaultValue = "") String state) {
+        HttpSession session = request.getSession(false);
+        // Zum Beispiel, wenn der Spieler das Spiel unter einer anderen Adresse offen hat als der eingetragenen.
+        if (user == null || session == null) {
+            return back("abgemeldet");
+        }
+        if (code.isEmpty()) {
+            return back("abgebrochen");
+        }
+        // Ein älterer Versuch aus einem zweiten Tab lässt den neueren gelten.
+        if (state.isEmpty() || !state.equals(session.getAttribute(NONCE))) {
+            return back("fehler");
+        }
+        session.removeAttribute(NONCE);
+        try {
+            return back(finish(user, code));
+        } catch (RuntimeException e) {
+            // Der Browser zeigt die Antwort als Seite, deshalb geht es auch hier zurück ins Spiel.
+            LOG.warn("Verknüpfen über Discord fehlgeschlagen", e);
+            return back("fehler");
+        }
+    }
+
+    private String finish(SessionUser user, String code) {
+        if (!state(user).login) {
+            return "fehler";
+        }
+        Optional<DiscordLogin.Account> account = login.account(code);
+        if (account.isEmpty()) {
+            return "fehler";
+        }
+        // Wie beim Code: Verknüpfen kann nur, wer auf dem Server ist.
+        if (!bot.isMember(account.get().id())) {
+            return "server";
+        }
+        links.link(user.id(), account.get().id(), account.get().name());
+        bot.linked(account.get().id());
+        return "verknuepft";
+    }
+
+    private static ResponseEntity<Void> back(String result) {
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/?discord=" + result)).build();
     }
 
     @DeleteMapping

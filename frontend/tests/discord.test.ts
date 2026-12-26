@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { joinRole, LINES, PINGS, ROLE_GROUPS, splitRole, tiktokName } from '@/admin/discord'
 import { gigabytes, memoryAdvice, memoryRows, size } from '@/admin/server'
 import type { ServerFacts } from '@/admin/types'
+import { discordResult } from '@/discordLink'
 import defaults from '../../backend/app/src/main/resources/discord-defaults.json'
 
 describe('Discord-Verwaltung', () => {
@@ -26,6 +27,15 @@ describe('Discord-Verwaltung', () => {
   })
   it('bietet genau die festen Rollen des Servers an', () => {
     expect(ROLE_GROUPS.flatMap((g) => g.roles.map((r) => r.key)).sort()).toEqual(Object.keys(defaults.roleNames).sort())
+  })
+})
+
+describe('Verknüpfen über Discord', () => {
+  it('liest das Ergebnis aus der Adresse', () => {
+    expect(discordResult('?discord=verknuepft')?.kind).toBe('success')
+    expect(discordResult('?discord=fehler')?.text).toContain('Code')
+    expect(discordResult('?discord=<b>')).toBeUndefined()
+    expect(discordResult('')).toBeUndefined()
   })
 })
 

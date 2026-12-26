@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.35.0
+
+### Für Betreiber
+
+- **Discord mit einem Klick verknüpfen:** Einmal einrichten unter „Server“, „Discord“, „Bot und Aufbau“, „Verknüpfen mit einem Klick“. Dort steht die
+  Weiterleitungsadresse, die im Entwicklerportal von Discord unter „OAuth2“, „Redirects“ eingetragen wird, und das Feld für das Client-Secret.
+  Voraussetzung ist die „Adresse des Spiels“ unter „Aussehen“ oder eine Domain des Servers. Ohne Einrichtung bleibt es beim Code
+- Die Datenbankmigration V56 läuft automatisch
+
 ## 0.34.0
 
 ### Für Betreiber
@@ -15,7 +24,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **THW:** Automatisch vergebene Funkrufnamen werden beim Update einmal auf die neue Regelung umgestellt, selbst vergebene bleiben. Das Muster steht unter
   „Texte“, „Funkrufnamen“
 - **Übungsstadt:** Neue Spieler dürfen sie wählen. Bauplätze stehen unter „Texte“, der Schalter unter „System“, „Funktionen“
-- Die Datenbankmigrationen V48 bis V54 laufen automatisch
+- Die Datenbankmigrationen V48 bis V55 laufen automatisch
 
 ## 0.33.0
 

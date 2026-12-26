@@ -98,6 +98,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.RestConfig;
 import net.dv8tion.jda.api.utils.ConcurrentSessionController;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
@@ -204,6 +205,7 @@ public class DiscordBot extends ListenerAdapter {
     /** TikTok antwortet manchmal langsam, das darf den Minutentakt nicht aufhalten. */
     private final ExecutorService clips = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-tiktok"));
     private final ReentrantLock clipLock = new ReentrantLock();
+    private final ReentrantLock postLock = new ReentrantLock();
     /** Zählt hoch, sobald eine laufende Suche veraltet ist. */
     private final AtomicInteger tiktokRound = new AtomicInteger();
     private final ExecutorService events = Executors.newFixedThreadPool(8, r -> daemon(r, "discord-ereignis"));
@@ -320,6 +322,21 @@ public class DiscordBot extends ListenerAdapter {
             LOG.warn("Nachricht nicht gesendet: {}", e.getMessage());
             throw ApiException.conflict("Discord hat die Nachricht nicht angenommen.");
         }
+    }
+
+    /** Kennung der Anwendung, zu der der Bot gehört, {@code null}, solange sie nicht bekannt ist. */
+    String applicationId() {
+        Application app = application;
+        return app == null ? null : app.id;
+    }
+
+    /** Nach dem Verknüpfen: Tickets aus dem Spiel und die Rollen kommen dazu. */
+    void linked(long discordId) {
+        mirror.joined(discordId);
+        worker.execute(() -> {
+            mirror();
+            roles();
+        });
     }
 
     /** Nach dem Lösen im Spiel oder durch das Team: nimmt Rollen und den Zugang zu Tickets weg. */
@@ -456,6 +473,23 @@ public class DiscordBot extends ListenerAdapter {
             return Optional.ofNullable(now.getGuildById(chosen));
         }
         return now.getGuilds().size() == 1 ? Optional.of(now.getGuilds().get(0)) : Optional.empty();
+    }
+
+    /** Ob das Konto auf dem gewählten Server ist. */
+    boolean isMember(long discordId) {
+        Optional<Guild> guild = guild();
+        if (guild.isEmpty()) {
+            return false;
+        }
+        try {
+            guild.get().retrieveMemberById(discordId).useCache(false).complete();
+            return true;
+        } catch (ErrorResponseException e) {
+            if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {
+                throw e;
+            }
+            return false;
+        }
     }
 
     private boolean ours(Guild guild) {
@@ -890,11 +924,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private String link(IReplyCallback event, String code) {
         String text = links.redeem(event.getUser().getIdLong(), event.getUser().getName(), code);
-        mirror.joined(event.getUser().getIdLong());
-        worker.execute(() -> {
-            mirror();
-            roles();
-        });
+        linked(event.getUser().getIdLong());
         return text;
     }
 
@@ -1156,8 +1186,17 @@ public class DiscordBot extends ListenerAdapter {
         return giveaways.cancel(guild().orElse(null), id);
     }
 
-    /** Übernimmt neue Neuigkeiten und meldet eine neue Version des Spiels. */
+    /** Übernimmt neue Neuigkeiten und meldet eine neue Version des Spiels. Nie zweimal zugleich, sonst ginge eine Meldung doppelt hinaus. */
     void post() {
+        postLock.lock();
+        try {
+            postNews();
+        } finally {
+            postLock.unlock();
+        }
+    }
+
+    private void postNews() {
         Optional<Guild> guild = guild();
         if (guild.isEmpty()) {
             return;

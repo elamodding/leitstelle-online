@@ -155,6 +155,8 @@ public class DiscordSettings {
 
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{15,60}\\.[A-Za-z0-9_-]{4,20}\\.[A-Za-z0-9_-]{20,100}");
 
+    private static final Pattern SECRET = Pattern.compile("[A-Za-z0-9_-]{20,100}");
+
     private final JdbcClient db;
     private final Json json;
     private final ObjectMapper mapper;
@@ -244,12 +246,31 @@ public class DiscordSettings {
     public void saveToken(String typed) {
         String token = checkToken(typed);
         db.sql("INSERT INTO discord_settings (token) VALUES (:token) ON CONFLICT (id) DO UPDATE SET token = excluded.token, "
+                + "client_secret = CASE WHEN split_part(discord_settings.token, '.', 1) = split_part(excluded.token, '.', 1) THEN discord_settings.client_secret ELSE '' END, "
                 + "guild_id = NULL, invite = NULL, posts_since = now(), tiktok_since = now(), signups_since = now()").param("token", token).update();
+    }
+
+    /** Client-Secret der Anwendung, leer ohne. Verlässt das Backend nur in Richtung Discord. */
+    String secret() {
+        return db.sql("SELECT client_secret FROM discord_settings").query(String.class).optional().orElse("");
+    }
+
+    public boolean hasSecret() {
+        return !secret().isEmpty();
+    }
+
+    /** @param typed leer schaltet das Verknüpfen über Discord wieder ab */
+    public void saveSecret(String typed) {
+        String secret = typed == null ? "" : typed.strip();
+        require(secret.isEmpty() || SECRET.matcher(secret).matches(), "Das sieht nicht nach einem Client-Secret aus.");
+        if (db.sql("UPDATE discord_settings SET client_secret = :secret WHERE token <> ''").param("secret", secret).update() == 0) {
+            throw ApiException.conflict("Verbinde zuerst den Bot.");
+        }
     }
 
     /** Die Einstellungen bleiben für später stehen. */
     public void off() {
-        db.sql("UPDATE discord_settings SET token = '', guild_id = NULL, invite = NULL").update();
+        db.sql("UPDATE discord_settings SET token = '', client_secret = '', guild_id = NULL, invite = NULL").update();
     }
 
     /** Beim ersten Anlegen des Kanals beginnt die Zählung, nach einem Neuaufbau geht sie weiter. */
