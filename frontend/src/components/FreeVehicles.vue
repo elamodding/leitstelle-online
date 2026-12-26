@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { droneChoice } from '@/lib/drone'
-import { formatDuration } from '@/lib/format'
+import { formatWay } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
 import { contribution, lacking } from '@/lib/needs'
 import { useSorting } from '@/lib/sorting'
@@ -142,7 +142,7 @@ const farthest = computed(() => Math.max(1, ...rows.value.map((v) => props.times
             </span>
           </span>
           <span v-if="times.has(vehicle.id)" class="way">
-            <span class="time">{{ formatDuration(seconds(vehicle)) }}</span>
+            <span class="time">{{ formatWay(seconds(vehicle)) }}</span>
             <span class="road" aria-hidden="true"><i :style="{ width: `${Math.max(3, (seconds(vehicle) / farthest) * 100)}%` }" /></span>
           </span>
           <span v-else class="way none">{{ loading ? '…' : failed ? 'Fahrzeit unbekannt' : 'keine Straßenverbindung' }}</span>
@@ -182,8 +182,8 @@ ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .helps { color: #ffe08a; }
 .drone { margin-top: 4px; }
 .tag { margin-left: 6px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
-.way { display: grid; align-content: center; gap: 5px; padding: 6px 12px 6px 8px; text-align: right; }
-.time { color: #fff; font: 600 19px/1 var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.way { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 5px; padding: 6px 12px 6px 8px; text-align: right; }
+.time { color: #fff; font: 600 19px/1 var(--font-head); font-variant-numeric: tabular-nums; }
 .road { height: 3px; background: var(--track); }
 .road i { display: block; height: 100%; margin-left: auto; background: var(--text-muted); }
 .none { color: var(--text-muted); font-size: 13px; }

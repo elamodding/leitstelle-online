@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.48.1
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Lange Fahrzeiten sind wieder lesbar:** Im Alarmierungsfenster lief die Zeit ab einer Stunde rechts aus der Zeile und war abgeschnitten. Jetzt steht dort
+  zum Beispiel „1 Std. 35 Min.“
+
 ## 0.48.0
 
 Schulen für alle Spieler, und in der Einsatzliste steht nur noch, was du erreichen kannst.

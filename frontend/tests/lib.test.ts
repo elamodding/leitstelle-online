@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatNumber, formatRelative } from '@/lib/format'
+import { formatDuration, formatWay, formatNumber, formatRelative } from '@/lib/format'
 import { missingLines, phaseOf, progressOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
 import type { Mission, RequirementStatus, Route } from '@/lib/types'
@@ -14,6 +14,12 @@ const mission = {
 const need = (required: number, present: number): RequirementStatus => ({ type: 'vehicle', key: 'LF', category: 'Fahrzeuge', label: 'Löschfahrzeug', required, present })
 
 describe('format', () => {
+  it('Lange Fahrzeiten stehen ohne Sekunden in der Liste', () => {
+    expect(formatWay(214)).toBe('03 Min. 34 Sek.')
+    expect(formatWay(5675)).toBe('1 Std. 35 Min.')
+    expect(formatWay(7199)).toBe('2 Std.')
+  })
+
   it('formats numbers and durations in German', () => {
     expect(formatNumber(709425)).toBe('709.425')
     expect(formatDuration(214)).toBe('03 Min. 34 Sek.')
