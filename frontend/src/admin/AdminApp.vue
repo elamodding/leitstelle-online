@@ -23,6 +23,7 @@ const VIEWS: Record<PageKey, Component> = {
   raenge: defineAsyncComponent(() => import('./pages/RanksPage.vue')),
   booster: defineAsyncComponent(() => import('./pages/BoostersPage.vue')),
   missionen: defineAsyncComponent(() => import('./pages/QuestsPage.vue')),
+  feiertage: defineAsyncComponent(() => import('./pages/HolidaysPage.vue')),
   meilensteine: defineAsyncComponent(() => import('./pages/MilestonesPage.vue')),
   creator: defineAsyncComponent(() => import('./pages/CreatorsPage.vue')),
   schulen: defineAsyncComponent(() => import('./pages/SchoolsPage.vue')),

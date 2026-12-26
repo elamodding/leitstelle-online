@@ -66,7 +66,7 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
   <section class="page">
     <div class="page-head"><h1>Meilensteine</h1></div>
     <p v-if="data && !data.enabled" role="alert">Meilensteine sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen.</p>
-    <p class="muted">Erreicht das Spiel zum ersten Mal eine dieser Zahlen, können alle Spieler die Belohnung unter „Boni“ abholen, und der Bot bedankt sich in den Ankündigungen auf Discord. Jede Stufe gilt nur einmal. Sind mehrere auf einmal erreicht, zählt die höchste.</p>
+    <p class="muted">Erreicht das Spiel zum ersten Mal eine dieser Zahlen, können alle Spieler die Belohnung unter „Belohnungen“ → „Boni“ abholen, und der Bot bedankt sich in den Ankündigungen auf Discord. Jede Stufe gilt nur einmal. Sind mehrere auf einmal erreicht, zählt die höchste.</p>
     <p v-if="data"><b>{{ formatNumber(data.online) }}</b> gerade online · <b>{{ formatNumber(data.players) }}</b> registriert</p>
     <form v-if="plan" @submit.prevent="send('Meilensteine gespeichert', () => adminApi.saveMilestones(plan!))">
       <section class="box">

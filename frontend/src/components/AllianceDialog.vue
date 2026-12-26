@@ -13,6 +13,7 @@ import AllianceOverview from './AllianceOverview.vue'
 import AllianceProfileForm from './AllianceProfileForm.vue'
 import AllianceRequests from './AllianceRequests.vue'
 import AllianceSearch from './AllianceSearch.vue'
+import FormattedText from './FormattedText.vue'
 import AllianceTreasury from './AllianceTreasury.vue'
 import BaseDialog from './BaseDialog.vue'
 import UiIcon from './UiIcon.vue'
@@ -73,7 +74,7 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
         <AllianceProfileForm v-else-if="current === 'profile'" @saved="chosen = 'overview'" />
         <div v-else class="pane">
           <h3>Regeln</h3>
-          <p v-if="game.alliance.rules" class="multiline">{{ game.alliance.rules }}</p>
+          <FormattedText v-if="game.alliance.rules" :text="game.alliance.rules" />
           <p v-else class="empty">Dein Verbund hat noch keine Regeln hinterlegt.</p>
         </div>
       </main>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { readyRewards } from '@/lib/rewards'
 import { useQuests } from '@/quests'
+import NavGroup from './NavGroup.vue'
 import UiIcon from './UiIcon.vue'
 
 /** Hauptmenü: am großen Bildschirm eine Leiste am linken Rand, sonst eine Liste unter „Menü“. */
@@ -28,12 +29,25 @@ const pending = computed(() => (game.alliance
   ? game.can('MEMBERS') ? game.alliance.requests.filter((r) => r.kind === 'APPLICATION').length : 0
   : game.allianceRequests.filter((r) => r.kind === 'INVITATION').length))
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
+const hasRewards = computed(() => (own.value && (game.world.events.length > 0 || game.has('dailyRewards') || game.world.rewards.specials.length > 0 || game.world.rewards.boostersEnabled)) || game.world.creator)
+
+/** Aufgeklapptes Menü, immer nur eines. */
+type Group = 'rewards' | 'overview' | 'settings'
+const group = ref<Group>()
+const toggle = (key: Group) => (now: boolean) => (group.value = now ? key : undefined)
+watch(open, (now) => now || (group.value = undefined))
 
 function choose(event: MouseEvent) {
-  if (!(event.target as Element).closest('.more')) open.value = false
+  if ((event.target as Element).closest('.more')) return
+  // Der gewählte Punkt verschwindet gleich. Nach dem Schließen des Fensters geht es beim Menü weiter.
+  ;(event.target as Element).closest('.panel')?.parentElement?.querySelector<HTMLElement>('.more')?.focus()
+  open.value = false
+  group.value = undefined
 }
 function outside(event: MouseEvent) {
-  if (!(event.target as Element).closest('.rail, .menu-toggle')) open.value = false
+  if ((event.target as Element).closest('.rail, .menu-toggle')) return
+  open.value = false
+  group.value = undefined
 }
 onMounted(() => document.addEventListener('click', outside))
 onBeforeUnmount(() => document.removeEventListener('click', outside))
@@ -42,30 +56,32 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 <template>
   <nav id="menu" class="rail" :class="{ open }" aria-label="Hauptmenü" @click="choose" @keydown.esc="open = false">
     <button
-      v-if="own && game.world.events.length && (all || rewards)" class="item" :class="{ event: game.runningEvents.length }"
-      :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
-    >
-      <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
-    </button>
-    <button
       v-if="quests.available" class="item" title="Tägliche, wöchentliche und monatliche Missionen"
       :aria-label="quests.ready ? `Missionen, ${quests.ready} geschafft` : 'Missionen'" @click="game.dialog = { kind: 'quests' }"
     >
       <UiIcon name="target" :size="20" /><span>Missionen</span><b v-if="quests.ready">{{ quests.ready }}</b>
     </button>
-    <button
-      v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
-      :aria-label="ready ? `Belohnungen, ${ready} bereit` : 'Belohnungen'" @click="game.dialog = { kind: 'rewards' }"
-    >
-      <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
-    </button>
-    <button
-      v-if="own && game.world.rewards.boostersEnabled" class="item" title="Gesammelte Booster ansehen und einlösen"
-      :aria-label="stock ? `Booster, ${stock} gesammelt` : 'Booster'" @click="game.dialog = { kind: 'boosters' }"
-    >
-      <UiIcon name="bolt" :size="20" /><span>Booster</span><b v-if="stock" class="stock">{{ stock }}</b>
-    </button>
-    <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
+    <NavGroup v-if="hasRewards" icon="gift" label="Belohnungen" :count="ready + rewards" counted="bereit" :highlight="game.runningEvents.length > 0" :open="group === 'rewards'" @update:open="toggle('rewards')($event)">
+      <button
+        v-if="own && game.world.events.length" class="item" :class="{ event: game.runningEvents.length }"
+        :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
+      >
+        <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
+      </button>
+      <button
+        v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
+        :aria-label="ready ? `Belohnungen, ${ready} bereit` : 'Belohnungen'" @click="game.dialog = { kind: 'rewards' }"
+      >
+        <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
+      </button>
+      <button
+        v-if="own && game.world.rewards.boostersEnabled" class="item" title="Gesammelte Booster ansehen und einlösen"
+        :aria-label="stock ? `Booster, ${stock} gesammelt` : 'Booster'" @click="game.dialog = { kind: 'boosters' }"
+      >
+        <UiIcon name="bolt" :size="20" /><span>Booster</span><b v-if="stock" class="stock">{{ stock }}</b>
+      </button>
+      <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
+    </NavGroup>
     <button v-if="game.me?.social && !viewedPlayer" class="item" title="Mit den Wachen eines anderen Accounts spielen" @click="game.dialog = { kind: 'social' }"><UiIcon name="people" :size="20" /><span>Sitzung</span></button>
     <button
       v-if="!game.me?.social && (all || game.alliance || game.allianceRequests.length)" class="item" data-guide="alliance-open"
@@ -74,10 +90,11 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
     </button>
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
-    <button v-if="all" class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
-    <button v-if="own && all && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
-    <button v-if="all && game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
-    <button v-if="own && all && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
+    <NavGroup v-if="all" icon="chart" label="Übersicht" :open="group === 'overview'" @update:open="toggle('overview')($event)">
+      <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
+      <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
+      <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
+    </NavGroup>
     <button v-if="own && (all || game.inboxUnread)" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
     <button
       class="item" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
@@ -85,12 +102,15 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     >
       <UiIcon name="help" :size="20" /><span>Hilfe</span><b v-if="game.world.unreadTickets || game.newsUnread">{{ game.world.unreadTickets || 'neu' }}</b>
     </button>
-    <button v-if="all" class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
-    <button v-if="game.simple" class="item more" :title="more ? 'Seltenes wieder einklappen' : 'Verbund, Statistik, Gestaltung und mehr'" @click="more = !more"><UiIcon :name="more ? 'up' : 'down'" :size="20" /><span>{{ more ? 'Weniger' : 'Mehr' }}</span></button>
+    <button v-if="game.simple" class="item more" :title="more ? 'Seltenes wieder einklappen' : 'Verbund, AAO und Übersicht'" @click="more = !more"><UiIcon :name="more ? 'up' : 'down'" :size="20" /><span>{{ more ? 'Weniger' : 'Mehr' }}</span></button>
     <i class="space" />
     <a v-if="staff" class="item" href="/admin"><UiIcon name="shield" :size="20" /><span>Admin</span></a>
-    <button class="item" title="Einstellungen" :aria-label="`Einstellungen von ${game.me?.name}`" @click="game.dialog = { kind: 'settings' }"><UiIcon name="person" :size="20" /><span><span class="narrow-only">Einstellungen von </span>{{ game.me?.name }}</span></button>
-    <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
+    <NavGroup icon="sliders" label="Einstellungen" :title="game.me?.name" :open="group === 'settings'" @update:open="toggle('settings')($event)">
+      <button class="item" @click="game.dialog = { kind: 'settings' }"><UiIcon name="person" :size="20" /><span>Spiel und Konto</span></button>
+      <button class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
+      <button v-if="own && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
+      <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
+    </NavGroup>
   </nav>
 </template>
 
@@ -100,13 +120,17 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .rail :deep(.item:hover), .rail :deep(.item[aria-expanded='true']) { background: var(--surface-2); color: #fff; }
 .rail :deep(.item span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rail :deep(.item b) { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; padding: 0 4px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
-.rail .item .stock { background: var(--border); }
-.rail .event { color: #8ce99a; }
+.rail :deep(.item .stock) { background: var(--border); }
+.rail :deep(.event) { color: #8ce99a; }
 .space { flex: 1; }
-@media (min-width: 1200px) { .narrow-only { display: none; } }
+@media (min-width: 1200px) {
+  .rail :deep(.panel .item) { display: flex; align-items: center; gap: 12px; padding: 9px 12px; color: var(--text); font-size: 15px; text-align: left; }
+  .rail :deep(.panel .item:hover) { background: var(--surface-3); }
+  .rail :deep(.panel .item b) { position: static; margin-left: auto; }
+}
 @media (min-width: 1200px) and (max-height: 840px) {
   .rail { gap: 0; padding-block: 4px; }
-  .rail :deep(.item) { padding-block: 5px; gap: 1px; }
+  .rail :deep(> .item), .rail :deep(.group > .item) { padding-block: 5px; gap: 1px; }
 }
 @media (min-width: 1200px) and (max-height: 700px) { .rail { overflow-y: auto; } }
 @media (max-width: 1199px) {
@@ -114,6 +138,8 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
   .rail.open { display: flex; animation: unfold var(--quick) var(--ease); }
   .rail :deep(.item) { display: flex; flex: none; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; color: var(--text); font-size: 15px; text-align: left; }
   .rail :deep(.item b) { position: static; margin-left: auto; }
+  .rail :deep(.item b + .turn) { margin-left: 0; }
+  .rail :deep(.item > .turn) { margin-left: auto; }
   .wide-only, .space { display: none !important; }
 }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }

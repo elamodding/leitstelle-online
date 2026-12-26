@@ -172,6 +172,7 @@ export const api = {
   leaveNewsletter: (token: string) => request<{ credits: number }>('POST', `/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token)}`),
   quests: () => request<QuestOverview>('GET', '/api/v1/quests'),
   /** Ohne Nummer alles, was bereitliegt. */
+  catchFigure: () => request<QuestOverview>('POST', '/api/v1/quests/catch'),
   claimQuests: (id?: number) => request<QuestClaim>('POST', id ? `/api/v1/quests/${id}/claim` : '/api/v1/quests/claim'),
   claimDaily: () => request<RewardClaim>('POST', '/api/v1/rewards/daily/claim'),
   claimSpecial: (id: number) => request<RewardClaim>('POST', `/api/v1/rewards/specials/${id}/claim`),

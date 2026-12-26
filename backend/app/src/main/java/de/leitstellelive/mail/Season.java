@@ -3,7 +3,7 @@ package de.leitstellelive.mail;
 import java.time.LocalDate;
 import java.time.Month;
 
-/** Zeitraum, in dem Bestätigungen und das Spiel weihnachtlich aussehen. */
+/** Zeitraum, in dem Bestätigungen und Newsletter weihnachtlich aussehen. Das Spiel selbst richtet sich nach {@code HolidayCalendar}. */
 public final class Season {
 
     private Season() {

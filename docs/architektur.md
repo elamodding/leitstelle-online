@@ -45,7 +45,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `graphics` | Bilder und Grafikpacks der Spieler (`GraphicsService`, `ImageStore`), Galerie und Freigabe (`GalleryService`) |
 | `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
 | `creators` | Creator-Codes: Registrieren mit Code, Nachtragen, Stufen auszahlen (`CreatorService`) |
-| `quests` | Tägliche, wöchentliche und monatliche Missionen (`QuestService`). `QuestCounter` sammelt Spielereignisse und verbucht sie kurz darauf in eigenen Transaktionen, damit Einsätze nie darauf warten |
+| `quests` | Tägliche, wöchentliche und monatliche Missionen (`QuestService`) sowie Feiertage mit eigenen Missionen (`Holiday`, `HolidayCalendar`). `QuestCounter` sammelt Spielereignisse und verbucht sie kurz darauf in eigenen Transaktionen, damit Einsätze nie darauf warten |
 | `milestones` | Meilensteine der Gemeinschaft (`MilestoneService`): legt beim Erreichen eine besondere Belohnung an, `DiscordBot` bedankt sich dafür |
 | `rewards` | tägliche und besondere Belohnungen (`RewardService`), Booster und ihre Wirkung (`BoosterService`) |
 | `news` | Ankündigungen und Neuigkeiten |

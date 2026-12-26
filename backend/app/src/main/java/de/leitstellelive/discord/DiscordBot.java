@@ -1828,7 +1828,7 @@ public class DiscordBot extends ListenerAdapter {
                     }
                     special.boosters().forEach(b -> gifts.add("⚡ " + b.label()));
                     String text = special.text() + "\n\n### Als Dankeschön für alle Spieler\n" + String.join("\n", gifts)
-                            + "\n\nHol dir deine Belohnung im Spiel unter „Boni“. Sie läuft ab " + stamp(special.endAt());
+                            + "\n\nHol dir deine Belohnung im Spiel unter „Belohnungen“ → „Boni“. Sie läuft ab " + stamp(special.endAt());
                     remember("milestone", String.valueOf(party.id),
                             () -> send(channel, "🎉 Danke! " + special.title(), text, DiscordSetup.PING_NEWS));
                 }));

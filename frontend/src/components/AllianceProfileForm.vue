@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import type { AllianceProfile } from '@/lib/types'
 import AllianceHeader from './AllianceHeader.vue'
 import AlliancePictures from './AlliancePictures.vue'
+import FormatField from './FormatField.vue'
 
 /** Name, Aussehen, Texte und Aufnahme des eigenen Verbunds. */
 const emit = defineEmits<{ saved: [] }>()
@@ -37,7 +38,7 @@ async function save() {
       <label class="field">Motto <input v-model="profile.motto" class="input" maxlength="80" placeholder="Ein kurzer Satz unter dem Namen" /></label>
       <label class="field">Farbe <input v-model="profile.color" class="color" type="color" /></label>
       <label class="field">Beschreibung <textarea v-model="profile.description" class="input" rows="4" maxlength="1000" /></label>
-      <label class="field">Regeln <textarea v-model="profile.rules" class="input" rows="8" maxlength="4000" /></label>
+      <FormatField v-model="profile.rules" class="wide" label="Regeln" :rows="12" :maxlength="4000" />
       <label class="field">Begrüßung, geht neuen Mitgliedern ins Postfach <textarea v-model="profile.welcome" class="input" rows="3" maxlength="1000" /></label>
       <label><input v-model="profile.applications" type="checkbox" /> Spieler können sich bewerben</label>
       <div class="row">
@@ -49,6 +50,6 @@ async function save() {
 
 <style scoped>
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
-.fields > .row { grid-column: 1 / -1; }
+.fields > .row, .wide { grid-column: 1 / -1; }
 .color { width: 64px; height: 32px; padding: 2px; background: var(--surface-3); border: 1px solid var(--line); border-radius: var(--radius); }
 </style>

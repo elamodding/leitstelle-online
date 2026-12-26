@@ -58,6 +58,9 @@ public class QuestAdminController {
     /** Tägliche Missionen können nicht zählen, wie viele tägliche schon geschafft sind, sie selbst wäre ja dabei. */
     private static void require(TrackRequest track, int days, Metric... impossible) {
         for (QuestRequest quest : track.quests) {
+            if (quest.metric == Metric.CATCH) {
+                throw ApiException.badRequest("Figuren zum Anklicken gibt es nur an Feiertagen.");
+            }
             if (List.of(impossible).contains(quest.metric)) {
                 throw ApiException.badRequest("Dieses Ziel passt nicht zu diesem Zeitraum: Es zählt Missionen, die gleich lang oder länger laufen.");
             }
@@ -71,6 +74,9 @@ public class QuestAdminController {
                         @Max(value = 100_000_000, message = "Das sind zu viele Credits.") long credits, boolean random,
                         @NotNull(message = "Die Booster fehlen.") @Size(max = 10, message = "Höchstens 10 Booster sind möglich.")
                         List<@NotNull(message = "Ungültiger Booster.") @Valid GiftRequest> boosters) {
+        Bonus bonus() {
+            return new Bonus(credits, random, boosters.stream().map(GiftRequest::gift).toList());
+        }
     }
 
     record TrackRequest(@Min(value = 1, message = "Jeder Spieler bekommt 1 bis 20 Missionen.")
@@ -79,7 +85,7 @@ public class QuestAdminController {
                         @NotNull(message = "Die Missionen fehlen.") @Size(min = 1, max = 200, message = "Es braucht 1 bis 200 Missionen.")
                         List<@NotNull(message = "Ungültige Mission.") @Valid QuestRequest> quests) {
         Track track() {
-            return new Track(count, new Bonus(bonus.credits, bonus.random, bonus.boosters.stream().map(GiftRequest::gift).toList()),
+            return new Track(count, bonus.bonus(),
                     quests.stream().map(QuestRequest::quest).toList());
         }
     }

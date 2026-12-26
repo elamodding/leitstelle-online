@@ -50,6 +50,7 @@ import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
 import QuestDialog from './QuestDialog.vue'
+import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
 import TempoDialog from './TempoDialog.vue'
 import RankUpCard from './RankUpCard.vue'
@@ -210,6 +211,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       <button class="btn btn-small" @click="game.notice = ''">Schließen</button>
     </p>
     <NoticeBar />
+    <HolidayCatch v-if="game.holiday?.catchSeconds" />
     <SocialBar v-if="game.me?.session && !viewedPlayer" :session="game.me.session" />
     <p v-if="game.outdated" class="banner update" role="status">
       Das Spiel wurde aktualisiert.

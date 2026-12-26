@@ -23,7 +23,8 @@ export const useQuests = defineStore('quests', () => {
     overview.value = next
     if (quiet) return
     const done = next.rounds.flatMap((r) => r.quests).filter((q) => isReady(q) && before.has(q.id) && !isReady(before.get(q.id)!))
-    if (done.length) game.toast(done.length === 1 ? `Mission geschafft: ${questText(done[0]!.quest)}` : `${done.length} Missionen geschafft`, 'success')
+    const of = next.rounds.find((r) => r.quests.includes(done[0]!))
+    if (done.length) game.toast(done.length === 1 ? `Mission geschafft: ${questText(done[0]!.quest, of?.holiday)}` : `${done.length} Missionen geschafft`, 'success')
   }
 
   async function load() {
@@ -61,16 +62,29 @@ export const useQuests = defineStore('quests', () => {
     return result
   }
 
+  /** Eine Figur wurde angeklickt. Ein verlorener Klick ist keine Meldung wert, danach stimmt der Stand wieder. */
+  async function catchFigure() {
+    const id = ++latest
+    try {
+      const result = await api.catchFigure()
+      if (id === latest) show(result)
+    } catch {
+      void load()
+    }
+  }
+
   watch([available, () => game.me?.id], () => {
     overview.value = undefined
     void load()
   }, { immediate: true })
   // Während einer Unterbrechung kann eine Meldung verloren gehen.
   watch(() => game.connected, (connected) => connected && renew())
+  // Beginnt ein Feiertag, kommen seine Missionen dazu, ändert ihn das Team, ändern sie sich mit.
+  watch(() => game.holiday && [game.holiday.key, game.holiday.endsAt, game.holiday.catchSeconds, game.holiday.missions].join(), () => setTimeout(() => void load(), 1000 + Math.random() * 20_000))
   // Ist ein Zeitraum vorbei, gibt es neue. Etwas versetzt, damit nicht alle zugleich fragen.
   watch(() => rounds.value.some((r) => new Date(r.endsAt).getTime() <= game.now), (over) => {
     if (over) setTimeout(() => void load(), 1000 + Math.random() * 20_000)
   })
 
-  return { available, failed, overview, rounds, ready, load, renew, claim }
+  return { available, failed, overview, rounds, ready, load, renew, claim, catchFigure }
 })

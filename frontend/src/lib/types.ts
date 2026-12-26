@@ -1327,8 +1327,20 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type QuestPeriod = 'DAY' | 'WEEK' | 'MONTH'
-export type QuestMetric = 'MISSIONS' | 'ARRIVALS' | 'EARNED' | 'BIG' | 'PERSONS' | 'CALLS' | 'HELPED' | 'SHARED' | 'MAJORS' | 'DAYS' | 'RECRUITED' | 'TRAINED' | 'VEHICLES' | 'BUILT' | 'DAILIES' | 'WEEKLIES'
+export type HolidayKey = 'NEW_YEAR' | 'CHRISTMAS' | 'NICHOLAS' | 'EMERGENCY_DAY' | 'VALENTINE' | 'EASTER' | 'MAY' | 'UNITY' | 'HALLOWEEN' | 'CARNIVAL' | 'WINTER'
+/** Abschnitt, in dem ein Feiertag die Gestaltung bestimmt. `catchSeconds`: so oft taucht eine Figur auf, 0 = nie. */
+export interface HolidayPhase {
+  key: HolidayKey
+  startsAt: string
+  endsAt: string
+  decoration: boolean
+  falling: boolean
+  catchSeconds: number
+  /** Ändert sich mit den Missionen des Teams */
+  missions: number
+}
+export type QuestPeriod = 'DAY' | 'WEEK' | 'MONTH' | 'HOLIDAY'
+export type QuestMetric = 'MISSIONS' | 'ARRIVALS' | 'EARNED' | 'BIG' | 'PERSONS' | 'CALLS' | 'HELPED' | 'SHARED' | 'MAJORS' | 'DAYS' | 'RECRUITED' | 'TRAINED' | 'VEHICLES' | 'BUILT' | 'DAILIES' | 'WEEKLIES' | 'CATCH'
 export interface Quest {
   /** Eigener Text des Teams, sonst beschreibt sich das Ziel selbst. */
   title?: string
@@ -1345,6 +1357,8 @@ export interface QuestBonus {
 }
 export interface QuestRound {
   period: QuestPeriod
+  /** Nur bei `HOLIDAY`. */
+  holiday?: HolidayKey
   endsAt: string
   quests: { id: number; quest: Quest; progress: number; claimed: boolean }[]
   bonus: QuestBonus
@@ -1528,6 +1542,8 @@ export interface World {
   practiceSites: PracticeSite[]
   /** Schulen des Teams für alle Spieler. */
   globalSchools: GlobalSchool[]
+  /** Laufende und bald beginnende Feiertage. */
+  holidays: HolidayPhase[]
   /** Hat einen eigenen Creator-Code. */
   creator?: boolean
 }
@@ -1659,10 +1675,8 @@ export interface PublicConfig {
   logins: LoginProvider[]
   /** Es gibt gültige Creator-Codes. */
   creatorCodes?: boolean
-  /** Weihnachtsdeko oben im Spiel. */
-  christmas?: boolean
-  /** Schneeflocken über der Seite. */
-  snow?: boolean
+  /** Laufende und bald beginnende Feiertage. */
+  holidays?: HolidayPhase[]
   maintenance: boolean
 }
 

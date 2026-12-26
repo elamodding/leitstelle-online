@@ -1,8 +1,10 @@
 import { formatNumber } from './format'
+import { LOOKS } from './holidays'
 import { claimText, giftText } from './rewards'
-import type { Quest, QuestBonus, QuestMetric, QuestPeriod, QuestRound } from './types'
+import type { HolidayKey, Quest, QuestBonus, QuestMetric, QuestPeriod, QuestRound } from './types'
 
-export const PERIOD_NAME: Record<QuestPeriod, string> = { DAY: 'Heute', WEEK: 'Diese Woche', MONTH: 'Dieser Monat' }
+export const PERIOD_NAME: Record<QuestPeriod, string> = { DAY: 'Heute', WEEK: 'Diese Woche', MONTH: 'Dieser Monat', HOLIDAY: 'Feiertag' }
+export const roundName = (r: QuestRound) => (r.holiday ? LOOKS[r.holiday].name : PERIOD_NAME[r.period])
 
 /** Für die Auswahl im Admin-Panel. */
 export const METRIC_NAME: Record<QuestMetric, string> = {
@@ -22,6 +24,7 @@ export const METRIC_NAME: Record<QuestMetric, string> = {
   BUILT: 'Bauarbeiten abschließen',
   DAILIES: 'Tägliche Missionen abholen',
   WEEKLIES: 'Wöchentliche Missionen abholen',
+  CATCH: 'Figuren anklicken',
 }
 
 const ORG_MISSIONS: Record<string, [string, string]> = {
@@ -44,7 +47,7 @@ const ORG_VEHICLES: Record<string, [string, string]> = {
 }
 
 /** „Schließe 3 Einsätze der Feuerwehr ab“ */
-export function questText({ title, metric, org, target }: Quest): string {
+export function questText({ title, metric, org, target }: Quest, holiday?: HolidayKey): string {
   if (title) return title
   const n = formatNumber(target)
   const one = target === 1
@@ -66,6 +69,10 @@ export function questText({ title, metric, org, target }: Quest): string {
     case 'VEHICLES': return one ? 'Kaufe ein Fahrzeug' : `Kaufe ${n} Fahrzeuge`
     case 'BUILT': return one ? 'Schließe eine Bauarbeit ab' : `Schließe ${n} Bauarbeiten ab`
     case 'DAILIES': return one ? 'Hol eine tägliche Mission ab' : `Hol ${n} tägliche Missionen ab`
+    case 'CATCH': {
+      const [figure, figures] = holiday ? LOOKS[holiday].figure : ['eine Figur', 'Figuren']
+      return one ? `Klicke ${figure} an` : `Klicke ${n} ${figures} an`
+    }
     case 'WEEKLIES': return one ? 'Hol eine wöchentliche Mission ab' : `Hol ${n} wöchentliche Missionen ab`
   }
 }

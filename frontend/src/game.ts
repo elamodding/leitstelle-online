@@ -6,6 +6,7 @@ import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { isHome } from '@/lib/courses'
 import { formatClock, formatNumber } from './lib/format'
+import { currentPhase } from './lib/holidays'
 import { isRecent, rememberedUpdate, rememberUpdate } from './lib/update'
 import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
@@ -142,7 +143,7 @@ const NO_REWARDS: Rewards = {
   daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },
   specials: [], boostersEnabled: false, boosters: [], active: [],
 }
-const complete = (world: World): World => ({ ...world, rewards: world.rewards ?? NO_REWARDS, limits: { ...DEFAULT_LIMITS, ...world.limits } })
+const complete = (world: World): World => ({ ...world, rewards: world.rewards ?? NO_REWARDS, holidays: world.holidays ?? [], limits: { ...DEFAULT_LIMITS, ...world.limits } })
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
@@ -161,7 +162,7 @@ export const useGame = defineStore('game', () => {
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
     features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false },
-    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [],
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
   /** Was der Spieler ausgeben kann. Social-Media-Accounts zahlen nie. */
@@ -259,6 +260,8 @@ export const useGame = defineStore('game', () => {
     if (config.value && current.version !== config.value.version) outdated.value = true
     config.value = current
   }
+  /** Feiertag, der gerade die Gestaltung bestimmt. */
+  const holiday = computed(() => currentPhase(phase.value === 'game' ? world.value.holidays : config.value?.holidays, now.value))
   /** Ein Update steht an oder läuft. Antwortet der Server nicht, zählt, was er zuletzt gesagt hat. */
   const updating = computed(() => isRecent(phase.value === 'game' ? world.value.updateAt : rememberedUpdate(), now.value))
   watch(() => world.value.updateAt, (at) => phase.value === 'game' && rememberUpdate(at))
@@ -559,7 +562,7 @@ export const useGame = defineStore('game', () => {
       const known = new Set(before.boosters.map((b) => b.id))
       const fresh = boosters.filter((b) => !known.has(b.id))
       const many = fresh.length > 1
-      const where = world.value.rewards.boostersEnabled ? `. ${many ? 'Sie liegen' : 'Er liegt'} unter „Booster“` : ''
+      const where = world.value.rewards.boostersEnabled ? `. ${many ? 'Sie liegen' : 'Er liegt'} unter „Belohnungen“ → „Booster“` : ''
       if (fresh.length) toast(`${many ? `${fresh.length} neue Booster` : `Neuer Booster: ${giftName(fresh[0]!)}`} (${fresh[0]!.source})${where}`, 'success')
     }
     const running = new Set(before.active.map((b) => b.id))
@@ -1150,7 +1153,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
