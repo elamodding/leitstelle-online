@@ -11,6 +11,8 @@ const data = defineModel<TrainingData>({ required: true })
 const admin = useAdmin()
 const schools = computed(() => (admin.choices?.buildingTypes ?? [])
   .filter((b) => b.org === data.value.org && b.capacity.classrooms + b.extensions.reduce((n, e) => n + e.classrooms, 0) > 0))
+/** Auch Schulen anderer Organisationen, etwa die Feuerwehrschule für den Rettungsdienst auf Feuerwachen. */
+const further = computed(() => (admin.choices?.buildingTypes ?? []).filter((b) => b.capacity.classrooms > 0 && b.key !== data.value.school).map((b) => ({ value: b.key, label: b.name })))
 const others = computed(() => (admin.choices?.trainings ?? []).filter((t) => t.name !== data.value.name).map((t) => ({ value: t.key, label: t.name })))
 </script>
 
@@ -27,6 +29,7 @@ const others = computed(() => (admin.choices?.trainings ?? []).filter((t) => t.n
         <option v-if="data.school && !schools.some((s) => s.key === data.school)" :value="data.school">{{ data.school }}</option>
       </select>
     </label>
+    <KeyPicker v-model="data.alsoAt" class="full" legend="Gibt es auch an diesen Schulen" :options="further" />
     <KeyPicker v-model="data.requires" class="full" legend="Vorher nötige Lehrgänge" :options="others" />
     <label class="field full">Beschreibung <textarea v-model="data.description" class="input" /></label>
   </div>

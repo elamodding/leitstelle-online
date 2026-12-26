@@ -1334,6 +1334,8 @@ class DiscordTest extends AdminFixtures {
 
     @Test
     void rightsAndLooksFollowTheSettings() throws Exception {
+        // Der Minutentakt schreibt sonst mitten im Test die Zahl hinter „Mitglieder“.
+        ReflectionTestUtils.setField(ReflectionTestUtils.getField(bot, "pulse"), "next", java.time.Instant.MAX);
         connect();
         setup();
         assertThat(discord.guildChanges.has("icon")).isFalse();

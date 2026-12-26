@@ -1,5 +1,7 @@
 package de.leitstellelive.core;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -98,6 +100,22 @@ public final class GameEvents {
     public record VehicleChanged(long userId, long vehicleId) {
     }
 
+    /** Der Spieler hat ein Fahrzeug bezahlt, einzeln oder zusammen mit einem Neubau. */
+    public record VehicleBought(long userId) {
+    }
+
+    /** Eine Bauarbeit des Spielers ist fertig, auch wenn die Bauzeit übersprungen wurde. */
+    public record WorkDone(long userId) {
+    }
+
+    /**
+     * Ein Abriss mit voller Erstattung macht Bauarbeiten und Käufe rückgängig.
+     *
+     * @param vehicles wann die Fahrzeuge bezahlt wurden
+     */
+    public record PurchaseRefunded(long userId, int works, List<Instant> vehicles) {
+    }
+
     public record VehicleArrived(long userId, long vehicleId, long missionId) {
     }
 
@@ -189,6 +207,10 @@ public final class GameEvents {
 
     /** Belohnungen, Bestand oder laufende Booster des Spielers haben sich geändert. */
     public record RewardsChanged(long userId) {
+    }
+
+    /** Fortschritt, Abholung oder neue Missionen. */
+    public record QuestsChanged(long userId) {
     }
 
     /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */

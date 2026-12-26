@@ -186,7 +186,7 @@ public class BoosterService {
     }
 
     /** Zufälliger Booster. Einen für den Verbund bekommt nur, wer einem angehört. */
-    Gift random(long userId) {
+    public Gift random(long userId) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         boolean alliance = memberships.of(userId).isPresent()
                 && random.nextDouble() < settings.getDouble("booster.allianceShare");

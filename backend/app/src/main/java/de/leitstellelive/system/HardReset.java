@@ -136,7 +136,7 @@ public class HardReset implements ApplicationRunner {
                     clear("events", "newsletters WHERE source IS NULL OR source LIKE 'event:%' OR source LIKE 'update:%'", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
-                            "discord_giveaway_entries", "discord_giveaways", "creator_plan", "milestone_plan",
+                            "discord_giveaway_entries", "discord_giveaways", "creator_plan", "milestone_plan", "quest_plan",
                             "radio_lines", "staff_ranks");
                     db.sql("UPDATE newsletter_state SET imprint = ''").update();
                     ranks.restore();
@@ -155,7 +155,7 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void missions() {
-        clear("deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "event_progress",
+        clear("deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "event_progress", "quest_rounds",
                 "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
                         + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type = 'radio.talk'");
         List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard OR school_trip ORDER BY id").query(Long.class).list();

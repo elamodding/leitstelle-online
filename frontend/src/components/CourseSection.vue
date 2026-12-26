@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { courseSeconds, isOpen, ownIn, schoolKeys, WAITS } from '@/lib/courses'
+import { courseSeconds, isOpen, ownIn, schoolKeys, taughtAt, WAITS } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
 import { trainingName } from '@/lib/staff'
@@ -17,7 +17,15 @@ const busy = ref(false)
 const picker = useTemplateRef('picker')
 const wait = ref(0)
 const waits = computed(() => WAITS.filter((w) => w.minutes <= game.limits.courseMaxWait))
+/** Offen für den Verbund. Dafür muss die Schule etwas warten, sonst schafft es niemand rechtzeitig. */
 const shared = ref(true)
+const offered = computed({
+  get: () => wait.value > 0 && shared.value,
+  set: (on) => {
+    shared.value = on
+    if (on && !wait.value) wait.value = Math.max(...waits.value.map((w) => w.minutes).filter((m) => m <= 60))
+  },
+})
 
 const allianceId = computed(() => ('allianceId' in props.school ? props.school.allianceId : undefined))
 const mine = computed(() => !allianceId.value && props.school.userId === game.me?.id)
@@ -29,7 +37,7 @@ const taken = computed(() => (guest.value ? props.school.courses.filter((c) => c
 
 const offers = computed(() => {
   const keys = schoolKeys(game.buildingType.get(props.school.typeId), props.school.extensions)
-  return game.trainings.filter((t) => t.active && keys.includes(t.school)).sort((a, b) => keys.indexOf(a.school) - keys.indexOf(b.school))
+  return taughtAt(game.trainings.filter((t) => t.active), keys)
 })
 /** Schickt Leute in diesen offenen Lehrgang, statt einen neuen anzumelden. */
 const joining = ref<number>()
@@ -74,7 +82,7 @@ async function submit(ids: number[], vehicleIds: number[]) {
   if (!key) return
   const target = joined.value
   const done = await run(() => (target ? api.joinCourse(target.id, ids, vehicleIds)
-    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: wait.value > 0 && shared.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined })))
+    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: offered.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined })))
   if (!done) return
   picker.value?.reset()
   joining.value = undefined
@@ -105,6 +113,7 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
         </td>
         <td class="num">
           <button v-if="joinable(course)" class="btn btn-small" :disabled="busy" @click="joining = joining === course.id ? undefined : course.id">{{ joining === course.id ? 'Doch nicht' : 'Leute anmelden' }}</button>
+          <button v-if="inAlliance && isOpen(course, game.now) && organised(course) && !course.shared" class="btn btn-small" :disabled="busy" @click="run(() => api.shareCourse(course.id))">Für den Verbund öffnen</button>
           <button v-if="startable(course)" class="btn btn-small btn-primary" :disabled="busy" @click="run(() => api.beginCourse(course.id))">Jetzt beginnen</button>
           <button v-if="isOpen(course, game.now) && (organised(course) || own(course))" class="btn btn-small" :disabled="busy" @click="run(() => api.leaveCourse(course.id))">{{ organised(course) ? 'Absagen' : 'Abmelden' }}</button>
         </td>
@@ -129,7 +138,7 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
           </select>
         </label>
       </div>
-      <label v-if="!joined && wait && inAlliance" class="text check"><input v-model="shared" type="checkbox" /> Bis zum Beginn dürfen auch andere aus dem Verbund Leute schicken</label>
+      <label v-if="!joined && inAlliance && waits.length > 1" class="text check"><input v-model="offered" type="checkbox" /> Für den Verbund öffnen: Bis zum Beginn können alle Mitglieder Leute schicken</label>
       <div v-if="training" class="text">
         <p>{{ training.description }}</p>
         <p class="muted">

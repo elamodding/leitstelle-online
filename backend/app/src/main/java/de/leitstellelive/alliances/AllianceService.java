@@ -9,6 +9,7 @@ import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.MembershipChanged;
+import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -310,6 +311,7 @@ public class AllianceService {
         changed.add(allianceId);
         changed.forEach(this::touch);
         events.publishEvent(new MembershipChanged(userId));
+        events.publishEvent(new SchoolsChanged(allianceId));
         if (kind != Rank.Kind.LEADER) {
             db.sql("SELECT name, welcome FROM alliances WHERE id = :id AND welcome <> ''").param("id", allianceId)
                     .query((rs, i) -> List.of(rs.getString(1), rs.getString(2))).optional()
@@ -453,6 +455,10 @@ public class AllianceService {
                 .param("alliance", allianceId).param("users", userIds).update();
         events.publishEvent(new AllianceMembersRemoved(allianceId, userIds, dissolved));
         userIds.forEach(id -> events.publishEvent(new MembershipChanged(id)));
+        if (!dissolved) {
+            // Mit ihnen gehen ihre Schulen und offenen Lehrgänge.
+            events.publishEvent(new SchoolsChanged(allianceId));
+        }
     }
 
     private Membership memberIn(long allianceId, long userId) {

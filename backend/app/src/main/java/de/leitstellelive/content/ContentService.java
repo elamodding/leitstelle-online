@@ -91,7 +91,7 @@ public class ContentService {
         TRAININGS("trainings", "trainings", "courses", "training_id",
                 Field.of("name", "name", "text"), Field.of("org", "org", "text"),
                 Field.of("durationMinutes", "duration_minutes", "int"), Field.of("cost", "cost", "bigint"),
-                Field.of("school", "school", "text"), Field.of("description", "description", "text"),
+                Field.of("school", "school", "text"), Field.json("alsoAt", "also_at_json", "[]"), Field.of("description", "description", "text"),
                 Field.json("requires", "requires_json", "[]"));
 
         private final String path;
@@ -436,6 +436,7 @@ public class ContentService {
                 case BUILDING_TYPES -> building(data);
                 case TRAININGS -> {
                     known(Kind.BUILDING_TYPES, data.path("school").asText(), "Das Gebäude");
+                    data.path("alsoAt").forEach(s -> known(Kind.BUILDING_TYPES, s.asText(), "Das Gebäude"));
                     data.path("requires").forEach(r -> known(Kind.TRAININGS, r.asText(), "Den Lehrgang"));
                     require(!builds(key, key, new HashSet<>()), "Die Voraussetzungen führen im Kreis.");
                 }

@@ -38,7 +38,7 @@ function changed() {
 
 <template>
   <h3>Schulen der Mitglieder</h3>
-  <p v-if="!rows.length" class="muted">Gerade hat niemand Lehrsäle für den Verbund freigegeben. In deiner eigenen Schule geht das unter „Lehrgänge“.</p>
+  <p v-if="!rows.length" class="muted">Gerade hat niemand Lehrsäle für den Verbund freigegeben. In deiner eigenen Schule geht das ganz unten bei „Lehrgänge“.</p>
   <section v-for="{ school, type, open } in rows" :key="school.id" class="card">
     <div class="row">
       <span><strong>{{ school.name }}</strong> <span class="muted">{{ type }}<template v-if="school.place">, {{ school.place }}</template> · von {{ school.owner }}</span></span>

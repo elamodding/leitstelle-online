@@ -107,6 +107,17 @@ class PersonnelController {
         return courses.sharedWith(user.id());
     }
 
+    /** Offene Lehrgänge des Verbunds, auch die eigenen. */
+    @GetMapping("/alliance/courses")
+    List<CourseService.OpenCourse> openCourses(@AuthenticationPrincipal SessionUser user) {
+        return courses.openFor(user.id());
+    }
+
+    @PostMapping("/courses/{id}/share")
+    ResponseEntity<Building> openCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return own(user, courses.open(user.id(), id));
+    }
+
     @PostMapping("/courses/{id}/participants")
     ResponseEntity<Building> joinCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                         @Valid @RequestBody JoinRequest body) {

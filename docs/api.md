@@ -360,10 +360,10 @@ Lehrgang (`trainings`):
 
 ```json
 { "id": 3, "key": "gefahrgut", "name": "Gefahrgut", "org": "fire", "durationMinutes": 180, "cost": 3500,
-  "school": "feuerwehrschule", "requires": ["agt"], "description": "..." }
+  "school": "feuerwehrschule", "alsoAt": [], "requires": ["agt"], "description": "..." }
 ```
 
-`school` ist der Gebäudetyp, der den Lehrgang anbietet, dazu kommen Schulen mit einer Erweiterung, deren `teaches` ihn nennt. `cost` gilt je
+`school` ist der Gebäudetyp, der den Lehrgang anbietet, `alsoAt` nennt weitere. Dazu kommen Schulen mit einer Erweiterung, deren `teaches` eine davon nennt. `cost` gilt je
 Teilnehmer. `requires` nennt Lehrgänge, die jeder Teilnehmer schon haben muss.
 
 Gebäude:
@@ -896,6 +896,8 @@ nicht: 409.
 | `POST /api/v1/courses/{id}/start` | Der Veranstalter beginnt sofort statt zu warten. Antwort: Gebäude. 409, solange ein Fahrzeug unterwegs ist oder wenn der Unterricht schon läuft |
 | `DELETE /api/v1/courses/{id}` | vor Beginn: Der Veranstalter sagt ab, andere melden nur ihre Leute ab. Alle Beteiligten bekommen ihr Geld zurück, die Fahrzeuge kehren um |
 | `PUT /api/v1/buildings/{id}/sharing` | `{ "rooms": 2, "fee": 500 }`: Lehrsäle der eigenen Schule für den Verbund freigeben. `limits.courseSharing` sagt, ob das geht, `limits.courseMaxFee` nennt die Höchstgebühr |
+| `POST /api/v1/courses/{id}/share` | Der Veranstalter öffnet einen Lehrgang vor dem Beginn nachträglich für seinen Verbund |
+| `GET /api/v1/alliance/courses` | alle offenen Lehrgänge des Verbunds, auch die eigenen: `id`, `training`, `userId`, `organiser`, `schoolId`, `school`, `place`, `participants`, `seats`, `startsAt`, `endsAt`, `price` je Teilnehmer für den Anfragenden |
 | `GET /api/v1/alliance/schools` | Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen, Felder wie beim Gebäude, dazu `owner` |
 
 ### Globale Schulen
@@ -1457,6 +1459,33 @@ erfolgreich abgeschlossenen Einsätze mit Vergütung während des Events.
 Holt die Belohnung ab, ohne Anfragekörper. Antwort: alle eigenen Events wie in `world.events`. Möglich bis
 7 Tage nach dem Ende. Unbekannt oder vorbei: 404; Ziel nicht erreicht oder schon abgeholt: 409.
 
+## Missionen
+
+Ziele für Tag, Woche und Monat (Zeitzone Berlin), im Code `quests`, weil `missions` die Einsätze sind. Änderungen meldet
+[`quests.changed`](websocket.md).
+
+### GET /api/v1/quests
+
+```json
+{ "enabled": true,
+  "rounds": [ { "period": "DAY", "endsAt": "2026-12-26T23:00:00Z",
+                "quests": [ { "id": 7, "progress": 2, "claimed": false,
+                              "quest": { "metric": "MISSIONS", "org": "fire", "target": 3, "credits": 3000, "boosters": [] } } ],
+                "bonus": { "credits": 5000, "random": false, "boosters": [] }, "bonusPaid": false } ] }
+```
+
+- `period`: `DAY`, `WEEK`, `MONTH`. Die Auswahl entsteht beim ersten Ansehen oder ersten Fortschritt. Geschaffte, nicht abgeholte
+  schreibt der Server beim Wechsel gut. Wer erst spät im Zeitraum dazukommt, bekommt kleinere Ziele und entsprechend weniger Credits.
+- `metric`: `MISSIONS`, `ARRIVALS` (beide wahlweise mit `org`), `EARNED`, `BIG`, `PERSONS`, `CALLS`, `HELPED`, `SHARED`, `MAJORS`,
+  `DAYS`, `RECRUITED`, `TRAINED`, `VEHICLES`, `BUILT`, `DAILIES`, `WEEKLIES`. `title` nur bei eigenem Text des Teams.
+  `ARRIVALS` zählt beim Abschluss des Einsatzes jedes Fahrzeug einmal, das dort ankam.
+- Abgeschaltet, in der Übungsstadt oder in einer temporären Sitzung: `enabled` ist `false`, `rounds` leer.
+
+### POST /api/v1/quests/{id}/claim, POST /api/v1/quests/claim
+
+Holt eine oder alle geschafften ab. Antwort: `{ "credits": 3000, "boosters": [], "quests": { ... } }`, samt Bonus, wenn es die letzte
+war. Nichts bereit, noch nicht geschafft oder schon abgeholt: 409.
+
 ## Belohnungen und Booster
 
 Stehen in `world.rewards`, Änderungen kommen als [`rewards.updated`](websocket.md).
@@ -1874,6 +1903,13 @@ Recht `BOOSTERS`.
 | `DELETE /boosters/{id}` | aus dem Bestand nehmen oder sofort beenden |
 | `PUT /boosters/specials/{id}` | besondere Belohnung anlegen (`id` 0) oder ändern |
 | `DELETE /boosters/specials/{id}` | löschen |
+
+### Missionen
+
+Recht `BOOSTERS`. `GET /api/v1/admin/quests` liefert `enabled`, `plan` und `stats` (laufender Zeitraum: Spieler, Missionen, geschafft,
+abgeholt). `PUT` speichert den ganzen Plan (`daily`, `weekly`, `monthly` mit `count`, `bonus`, `quests`), `DELETE` stellt die Vorgabe
+wieder her. Laufende Missionen ändern sich nicht. Ohne Belohnung oder mit unbekannter Organisation: 400, ebenso `DAILIES` unter den täglichen, `WEEKLIES` unter den täglichen und
+wöchentlichen und mehr `DAYS`, als der Zeitraum hat.
 
 ### Meilensteine
 

@@ -492,6 +492,17 @@ ungenutzte unter „Booster eines Spielers“ zurücknehmen.
 **Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
 Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
 
+## Missionen
+
+Jeder Spieler bekommt Ziele für den Tag, die Woche und den Monat. Woraus sie gezogen werden, steht hier in drei Listen: Ziel, Organisation, Anzahl, Credits,
+Booster und auf Wunsch ein eigener Text. Dazu kommen die Zahl je Spieler und der Bonus, wenn alle geschafft sind.
+
+- Unpassendes bekommt niemand: Verbandsziele nur Mitglieder, Ziele einer Organisation nur, wer dort ein Fahrzeug hat
+- Wer erst spät in der Woche oder im Monat anfängt, bekommt kleinere Ziele und entsprechend weniger Credits, auch beim Bonus. Ist nur noch ein Drittel der Zeit übrig, entfallen die Booster des Bonus. Missionen mit eigenem Text bleiben, wie sie sind
+- Ein Abriss mit voller Erstattung nimmt den Fortschritt fürs Bauen und Kaufen wieder zurück
+- Änderungen gelten ab dem nächsten Zeitraum. „Auf Vorgabe zurücksetzen“ stellt die Listen des Spiels wieder her
+- Oben in jeder Liste steht, wie viele der laufenden Missionen geschafft und abgeholt sind
+
 ## Meilensteine
 
 Recht `BOOSTERS`. Oben steht, wie viele Spieler gerade online und wie viele registriert sind. Erreicht eine der beiden Zahlen zum ersten Mal eine Stufe, legt
@@ -537,6 +548,9 @@ Fahrzeug mit der Funktion ELW 1 oder ELW 2 aus (auch KdoW und MZF), gibt es ab
 `missions.leaderVehicles` Fahrzeugen den Zuschlag `missions.leaderBonus`, beide unter „Wirtschaft“. 0 schaltet den Zuschlag ab.
 
 ## Lehrgänge
+
+Welche Schulen einen Lehrgang anbieten, steht unter „Inhalte“ → „Lehrgänge“ bei „Schule“ und „Gibt es auch an diesen Schulen“. Das gilt auch für
+Globale Schulen: Dort lassen sich alle Lehrgänge einplanen, die eine Schule dieser Art anbietet.
 
 „Schulen warten höchstens“ unter „Wirtschaft“ begrenzt, wie lange eine Anmeldung offen bleibt, 0 bis 24 Stunden.
 

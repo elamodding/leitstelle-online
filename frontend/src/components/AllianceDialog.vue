@@ -4,6 +4,7 @@ import { useGame, type AllianceTab } from '@/game'
 import { PAGES } from '@/lib/alliance'
 import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
+import AllianceCourses from './AllianceCourses.vue'
 import AllianceJoin from './AllianceJoin.vue'
 import AllianceMajors from './AllianceMajors.vue'
 import AllianceMembers from './AllianceMembers.vue'
@@ -64,6 +65,7 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
         <AllianceRequests v-else-if="current === 'requests'" />
         <AllianceTreasury v-else-if="current === 'treasury'" />
         <AllianceBuildings v-else-if="current === 'buildings'" @close="emit('close')" />
+        <AllianceCourses v-else-if="current === 'courses'" />
         <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
         <AllianceAds v-else-if="current === 'ads'" />
         <AllianceProfileForm v-else-if="current === 'profile'" @saved="chosen = 'overview'" />

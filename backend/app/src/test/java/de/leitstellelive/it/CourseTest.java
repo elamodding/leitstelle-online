@@ -196,6 +196,7 @@ class CourseTest extends StaffFixtures {
 
         assertThat(credits(player)).isEqualTo(before);
         assertThat(freeOf(station)).hasSize(12);
+        assertThat(course(player, school, "notfallsanitaeter", one).status()).isEqualTo(200);
     }
 
     @Test

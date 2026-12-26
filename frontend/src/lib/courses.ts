@@ -49,6 +49,12 @@ export function tripText(vehicle: Pick<Vehicle, 'schoolTrip' | 'courseId' | 'arr
 export const schoolKeys = (type: BuildingType | undefined, extensions: string[]) =>
   type ? [type.key, ...type.extensions.filter((e) => e.teaches && extensions.includes(e.key)).map((e) => e.teaches!)] : []
 
+/** Lehrgänge dieser Schulen, zuerst die eigenen der ersten Schule. */
+export function taughtAt<T extends Pick<Training, 'school' | 'alsoAt'>>(trainings: T[], keys: string[]): T[] {
+  const rank = (t: T) => keys.includes(t.school) ? keys.indexOf(t.school) : t.alsoAt.some((s) => keys.includes(s)) ? keys.length : -1
+  return trainings.filter((t) => rank(t) >= 0).sort((a, b) => rank(a) - rank(b))
+}
+
 /** Eine Feuerwehrschule heißt mit der Erweiterung „Feuerwehr- und Katastrophenschutzschule“. */
 export function schoolTitle(type: BuildingType, extensions: string[], types: BuildingType[]): string {
   const names = schoolKeys(type, extensions).map((key) => types.find((t) => t.key === key)?.name).filter((n): n is string => !!n)

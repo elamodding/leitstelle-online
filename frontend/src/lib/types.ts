@@ -265,6 +265,8 @@ export interface Training {
   durationMinutes: number
   cost: number
   school: string
+  /** Weitere Schulen mit diesem Lehrgang. */
+  alsoAt: string[]
   description: string
   /** Ausbildungen, die man vorher haben muss. */
   requires: string[]
@@ -440,6 +442,16 @@ export interface Course {
   shared: boolean
   /** Preis je Teilnehmer aus dem Verbund, die Gebühr der Schule eingerechnet. */
   price: number
+}
+
+/** Offener Lehrgang im Verbund. `price` gilt je Teilnehmer für den, der fragt. */
+export interface OpenCourse extends Pick<Course, 'id' | 'training' | 'participants' | 'startsAt' | 'endsAt' | 'price'> {
+  userId: number
+  organiser: string
+  schoolId: number
+  school: string
+  place: string
+  seats: number
 }
 
 /** Schule eines anderen Mitglieds im Verbund, mit freigegebenen Lehrsälen oder offenen Lehrgängen. */
@@ -1255,7 +1267,40 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList'
+export type QuestPeriod = 'DAY' | 'WEEK' | 'MONTH'
+export type QuestMetric = 'MISSIONS' | 'ARRIVALS' | 'EARNED' | 'BIG' | 'PERSONS' | 'CALLS' | 'HELPED' | 'SHARED' | 'MAJORS' | 'DAYS' | 'RECRUITED' | 'TRAINED' | 'VEHICLES' | 'BUILT' | 'DAILIES' | 'WEEKLIES'
+export interface Quest {
+  /** Eigener Text des Teams, sonst beschreibt sich das Ziel selbst. */
+  title?: string
+  metric: QuestMetric
+  org?: Org
+  target: number
+  credits: number
+  boosters: Gift[]
+}
+export interface QuestBonus {
+  credits: number
+  random: boolean
+  boosters: Gift[]
+}
+export interface QuestRound {
+  period: QuestPeriod
+  endsAt: string
+  quests: { id: number; quest: Quest; progress: number; claimed: boolean }[]
+  bonus: QuestBonus
+  bonusPaid: boolean
+}
+export interface QuestOverview {
+  enabled: boolean
+  rounds: QuestRound[]
+}
+export interface QuestClaim {
+  credits: number
+  boosters: Gift[]
+  quests: QuestOverview
+}
+
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1596,6 +1641,7 @@ export type LiveEvent =
   | { type: 'globalSchool.removed'; at: string; data: { id: number } }
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }
   | { type: 'rewards.updated'; at: string; data: Rewards }
+  | { type: 'quests.changed'; at: string; data: object }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
   | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }
 

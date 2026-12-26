@@ -70,6 +70,21 @@ class SeedLoaderTest extends IntegrationTest {
         }
     }
 
+    /** Zu jeder Wache bildet die Schule ihrer Organisation alles aus, was ihre Fahrzeuge und Anhänger verlangen. */
+    @Test
+    void theOwnSchoolTeachesEverythingAStationNeeds() {
+        java.util.Set<String> missing = new java.util.TreeSet<>();
+        for (var station : catalog.buildingTypes()) {
+            var schools = catalog.buildingTypes().stream().filter(b -> b.org().equals(station.org()) && b.key().endsWith("schule")).toList();
+            for (var training : catalog.trainings()) {
+                if (training.active() && catalog.isUseful(training, station) && schools.stream().noneMatch(s -> training.isTaughtAt(s.key()))) {
+                    missing.add(station.key() + " ohne " + training.key());
+                }
+            }
+        }
+        assertThat(missing).isEmpty();
+    }
+
     private void load() throws Exception {
         loader.run(new DefaultApplicationArguments());
     }
