@@ -55,7 +55,8 @@ async function save() {
       <label class="check"><input v-model="autoTransport" type="checkbox" /> Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus</label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
-      <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Funksprüche mit Stimme vorlesen (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>
+      <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Angenommene Sprechwünsche mit Stimme hören (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>
+      <label v-if="game.has('radioVoice') && game.voice" class="check"><input type="checkbox" :checked="game.ambience" @change="game.toggleAmbience" /><span>Hintergrundgeräusche im Funk (nur auf diesem Gerät) <small class="muted">Feuer, Pumpen, Verkehr oder das Horn eines Fahrzeugs, das gleich eintrifft.</small></span></label>
     </form>
     <DiscordLink />
     <template #footer><button class="btn btn-primary" form="settings" :disabled="busy">Speichern</button></template>

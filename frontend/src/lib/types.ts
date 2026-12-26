@@ -26,8 +26,6 @@ export interface PracticeSite {
 }
 
 export interface Tempo {
-  /** Arbeitstempo am Einsatzort, 1 = normal. */
-  work: number
   /** So viele eigene Einsätze dürfen unbearbeitet warten, bis keine neuen mehr kommen, 0 = unbegrenzt. */
   maxWaiting: number
   /** Keine neuen Einsätze, sobald man das Spiel verlässt. */
@@ -1079,7 +1077,6 @@ export interface Limits {
   freeStations: number
   /** Höchste wählbare Häufigkeit neuer Einsätze und höchstes Arbeitstempo. */
   maxSpeed: number
-  maxWorkSpeed: number
   /** Mittlerer Abstand neuer Einsätze bei normaler Häufigkeit, ohne Nacht und Events. */
   missionSeconds: number
   /** Hilfsfrist. */

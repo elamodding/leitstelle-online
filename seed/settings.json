@@ -111,7 +111,6 @@
   "economy.buildingCostFactor": 1.0,
   "economy.vehicleCostFactor": 1.0,
   "game.maxSpeed": 5,
-  "game.maxWorkSpeed": 2,
   "game.freeStations": 0,
   "map.south": 47.2,
   "map.north": 55.1,

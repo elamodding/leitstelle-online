@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.36.0
+
+Neuer Funk mit echteren Stimmen und Geräuschen, gleiches Arbeitstempo für alle.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Sprechwünsche werden erst gesprochen, wenn du sie annimmst. Bis dahin meldet sich das Fahrzeug nur mit einem kurzen Ton
+- Alle Stimmen im Funk sind neu, vier Besatzungen und die Leitstelle. Je nach Lage klingen sie angespannt, erschöpft oder erleichtert
+- Fahrzeuge klingen jetzt nach Funkgerät, mit Sprechtaste, Quittungston und Rauschen
+- Im Hintergrund hörst du die Einsatzstelle: Feuer, Pumpen, Verkehr, Motorsägen oder den Überwachungsmonitor. Trifft gleich ein weiteres Fahrzeug
+  ein, kommt sein Horn näher, beim Hubschrauber der Rotor. Abschalten lässt sich das in den Einstellungen
+- Auch die Frage nach einem Transportziel hat jetzt eine Stimme
+- Mit ▶ im Funk hörst du eine Meldung noch einmal an. Die Gespräche deiner Leitstelle laufen dort ebenfalls nur noch auf Wunsch
+- Am Einsatzort arbeiten jetzt wieder alle gleich schnell. Die Auswahl dafür im Fenster „Einsatztempo“ entfällt, schneller geht es nur mit einem
+  Booster. Wie oft neue Einsätze kommen, stellst du weiterhin selbst ein
+
 ## 0.35.0
 
 Discord-Konto mit einem Klick verknüpfen.

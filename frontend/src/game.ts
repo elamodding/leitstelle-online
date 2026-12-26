@@ -7,9 +7,10 @@ import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from '.
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
 import { looksOf } from './lib/graphics'
-import { poseAt } from './lib/route'
+import { isEmergency, poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
-import { silence, speak } from './speech'
+import { hornOf } from './lib/siren'
+import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import type {
   AaoPreset,
@@ -95,6 +96,8 @@ type Dialog =
   | null
 
 const RADIO_LIMIT = 50
+/** So lange nach dem Annehmen gilt eine Meldung des Fahrzeugs als Antwort. */
+const ANSWER_MS = 15_000
 const CHAT_LIMIT = 200
 const RESYNC_MS = 120_000
 const OFFLINE_CHECK_MS = 10_000
@@ -106,7 +109,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, maxWorkSpeed: 2, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
+  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
 const NO_REWARDS: Rewards = {
@@ -193,6 +196,8 @@ export const useGame = defineStore('game', () => {
   const voice = ref((localStorage.getItem('voice') ?? localStorage.getItem('sound')) !== 'off')
   /** Serverzeit minus lokale Zeit. */
   const clockOffset = ref(0)
+  /** Geräusche der Einsatzstelle im Funkspruch, nur auf diesem Gerät */
+  const ambience = ref(localStorage.getItem('ambience') !== 'off')
   const now = ref(Date.now())
 
   let disconnect: (() => void) | undefined
@@ -698,7 +703,7 @@ export const useGame = defineStore('game', () => {
           const list = [event.data, ...radio.value].sort((a, b) => b.id - a.id)
           // Offene Sprechwünsche bleiben stehen, auch wenn viele neue Meldungen kommen.
           radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && isMine(r)))
-          if (isMine(event.data)) say(event.data.text, event.data.missionId, event.data.control)
+          if (isMine(event.data)) hearRadio(event.data)
         }
         break
       case 'crew.call':
@@ -806,8 +811,57 @@ export const useGame = defineStore('game', () => {
   }
 
   /** Liest einen Funkspruch vor, soweit es dafür Aufnahmen gibt. */
-  function say(text: string, missionId?: number, control = false, urgent = false) {
-    if (voice.value && has('radioVoice') && !viewedPlayer) void speak(text, { control, mission: missionId ? missions.value.get(missionId) : undefined }, urgent)
+  function say(text: string, { missionId, vehicleId, ...speaker }: Speaker & { missionId?: number; vehicleId?: number }, urgent = false) {
+    if (!voice.value || !has('radioVoice') || viewedPlayer) return
+    const mission = missionId ? missions.value.get(missionId) : undefined
+    void speak(text, { ...speaker, mission, ambience: ambience.value, approach: () => mission && approaching(mission.id, vehicleId) }, urgent)
+  }
+
+  /** Das nächste andere Fahrzeug, das mit Blaulicht auf diese Einsatzstelle zufährt. */
+  function approaching(missionId: number, except?: number) {
+    const next = [...vehicles.value.values(), ...comrades.value.values()]
+      .filter((v) => v.missionId === missionId && v.id !== except && v.status === 3 && v.arriveAt && isEmergency(v))
+      .map((v) => ({ vehicle: v, arrival: (new Date(v.arriveAt!).getTime() - now.value) / 1000 }))
+      .filter((v) => v.arrival > 0)
+      .sort((a, b) => a.arrival - b.arrival)[0]
+    const type = next && vehicleType.value.get(next.vehicle.typeId)
+    const horn = hornOf(type, next?.vehicle.airHorn)
+    return next && (horn || type?.icon === 'helicopter') ? { horn, arrival: next.arrival } : undefined
+  }
+
+  /** Angenommene Sprechwünsche, deren Lagemeldung noch unterwegs ist. */
+  const accepted = new Map<number, { until: number; progress: boolean }>()
+  const heard = new Set<number>()
+  const listenToControl = () => say('Hier Leitstelle, kommen.', { control: true }, true)
+
+  /** Gesprochen wird nur, was der Spieler angenommen hat. Ein neuer Sprechwunsch meldet sich bloß mit einem Ton. */
+  function hearRadio(message: RadioMessage) {
+    if (message.status === 5 && (message.request || vehicles.value.get(message.vehicleId)?.status !== 6)) {
+      if (sound.value && !viewedPlayer) playCall()
+      return
+    }
+    const answer = accepted.get(message.vehicleId)
+    if (!answer || message.control || message.status === 5) return
+    accepted.delete(message.vehicleId)
+    if (answer.until > Date.now()) say(message.text, { missionId: message.missionId, vehicleId: message.vehicleId, progress: answer.progress })
+  }
+
+  /** Antwortet auf eine angekündigte Lagemeldung mit „Kommen“. */
+  async function answerReport(message: RadioMessage) {
+    // Die Meldung kann vor der Antwort des Servers eintreffen.
+    accepted.set(message.vehicleId, { until: Date.now() + ANSWER_MS, progress: message.request === 'PROGRESS' })
+    listenToControl()
+    if (!(await attempt(() => api.answerRadio(message.id).then(() => true)))) accepted.delete(message.vehicleId)
+  }
+
+  /** Eine alte Meldung noch einmal hören. */
+  const canListen = (message: RadioMessage) =>
+    voice.value && has('radioVoice') && !viewedPlayer && isMine(message) && canSpeak(message.text, message.control)
+  const listen = (message: RadioMessage) => say(message.text, { missionId: message.missionId, vehicleId: message.vehicleId, control: message.control }, true)
+
+  function toggleAmbience() {
+    ambience.value = !ambience.value
+    localStorage.setItem('ambience', ambience.value ? 'on' : 'off')
   }
 
   function toggleChatSound() {
@@ -875,6 +929,12 @@ export const useGame = defineStore('game', () => {
 
   /** Öffnet den Sprechwunsch. Aus dem Einsatzfenster heraus geht es danach dorthin zurück. */
   function openTransport(vehicleId: number) {
+    const request = radio.value.find((r) => r.vehicleId === vehicleId && r.status === 5 && !r.handled && !r.request && isMine(r))
+    if (request && !heard.has(request.id)) {
+      heard.add(request.id)
+      listenToControl()
+      say(request.text, { missionId: request.missionId, vehicleId })
+    }
     dialog.value = {
       kind: 'transport',
       id: vehicleId,
@@ -927,7 +987,7 @@ export const useGame = defineStore('game', () => {
       || (before.state === 'ACTIVE' && call.state === 'RINGING'))) return
     if (before?.id === call.id) {
       const reply = call.talk.length > before.talk.length ? call.talk.at(-1)!.reply : before.opening ? undefined : call.opening
-      if (reply) say(reply, call.missionId, false, true)
+      if (reply) say(reply, { missionId: call.missionId, vehicleId: call.vehicleId }, true)
     }
     crewCall.value = ended(call) && dialog.value?.kind !== 'crewCall' ? undefined : call
   }
@@ -940,7 +1000,7 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
     beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
-    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
+    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,

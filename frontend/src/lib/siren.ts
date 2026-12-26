@@ -64,10 +64,18 @@ export function sound(horn: Horn | undefined, volume = 0) {
     nextTone = Math.max(nextTone, context.currentTime + 0.02)
   }
   if (nextTone < context.currentTime) nextTone = context.currentTime + 0.02
-  if (nextTone - context.currentTime < 0.3) nextTone = tone(context, output, SOUNDS[horn], nextTone)
+  if (nextTone - context.currentTime < 0.3) {
+    nextTone = tone(context, output, SOUNDS[horn], nextTone, high)
+    high = !high
+  }
 }
 
-function tone(context: AudioContext, target: AudioNode, horn: (typeof SOUNDS)[Horn], start: number): number {
+/** Das Horn für eine feste Zeit, ohne abgeschnittenen Ton am Ende. */
+export function hornTones(context: BaseAudioContext, target: AudioNode, horn: Horn, start: number, end: number) {
+  for (let at = start, up = false; at < end; up = !up) at = tone(context, target, SOUNDS[horn], at, up)
+}
+
+function tone(context: BaseAudioContext, target: AudioNode, horn: (typeof SOUNDS)[Horn], start: number, up: boolean): number {
   const end = start + horn.length
   const filter = context.createBiquadFilter()
   filter.type = 'lowpass'
@@ -78,7 +86,7 @@ function tone(context: AudioContext, target: AudioNode, horn: (typeof SOUNDS)[Ho
   envelope.gain.setValueAtTime(horn.gain, end - 0.04)
   envelope.gain.linearRampToValueAtTime(0, end)
   filter.connect(envelope).connect(target)
-  for (const frequency of horn.tones[high ? 1 : 0]) {
+  for (const frequency of horn.tones[up ? 1 : 0]) {
     const oscillator = context.createOscillator()
     oscillator.type = horn.wave
     oscillator.frequency.value = frequency
@@ -86,6 +94,5 @@ function tone(context: AudioContext, target: AudioNode, horn: (typeof SOUNDS)[Ho
     oscillator.start(start)
     oscillator.stop(end)
   }
-  high = !high
   return end
 }

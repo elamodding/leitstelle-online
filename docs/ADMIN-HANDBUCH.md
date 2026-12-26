@@ -498,9 +498,10 @@ Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System
 - **Einzelruf:** Fehlen an einem Einsatz Kräfte, ruft selten eine Besatzung an und fragt nach. Mit KI spricht der Spieler frei, ohne KI ordnet das Spiel seine
   Antwort selbst ein. Häufigkeit (Vorgabe 25 % je eintreffendem Fahrzeug), Mindestabstand (20 Minuten), Zahl der Antworten (4) und Credits für die richtige
   Auskunft (250) stehen unter „Wirtschaft“, „Einzelruf“
-- **Funk der Leitstelle:** Wer eine Leitstelle hat, hört einen Teil der Lagemeldungen als Gespräch mit ihr. Den Anteil (50 %) stellst du unter „Wirtschaft“,
-  „Leitstellengebäude“ ein
-- **Stimmen:** „Lagemeldungen und Einzelrufe mit Stimme vorlesen“ unter „System“, „Funktionen“. Spieler schalten sie für sich im Funk oder in den Einstellungen ab
+- **Funk der Leitstelle:** Wer eine Leitstelle hat, sieht einen Teil der Lagemeldungen als Gespräch mit ihr im Funk. Den Anteil (50 %) stellst du unter „Wirtschaft“,
+  „Leitstellengebäude“ ein. Zu hören ist es erst, wenn der Spieler im Funk auf ▶ drückt
+- **Stimmen:** „Lagemeldungen und Einzelrufe mit Stimme vorlesen“ unter „System“, „Funktionen“. Gesprochen wird ein Sprechwunsch erst, wenn der Spieler
+  ihn annimmt. Die Geräusche im Hintergrund schaltet er einzeln ab. Spieler schalten die Stimmen für sich im Funk oder in den Einstellungen ab
 
 ## Leitstelle und Disponenten
 

@@ -118,7 +118,6 @@ public class WorldService {
         limits.put("vehicleFactor", prices.vehicleFactor());
         limits.put("freeStations", settings.getLong("game.freeStations"));
         limits.put("maxSpeed", settings.getDouble("game.maxSpeed"));
-        limits.put("maxWorkSpeed", settings.getDouble("game.maxWorkSpeed"));
         limits.put("missionSeconds", settings.getLong("missions.intervalSeconds"));
         limits.put("responseMinutes", settings.getLong("stats.responseMinutes"));
         double radius = settings.getDouble("missions.radiusMeters");

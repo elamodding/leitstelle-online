@@ -28,3 +28,4 @@ geodata.tsv.gz
 .DS_Store
 *.log
 .claude/settings.local.json
+*.rdb

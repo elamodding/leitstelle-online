@@ -20,7 +20,7 @@ class MeController {
     record SpeedRequest(double speed) {
     }
 
-    record TempoRequest(double speed, double work, @Min(value = 0, message = "Ungültige Grenze.")
+    record TempoRequest(double speed, @Min(value = 0, message = "Ungültige Grenze.")
                         @Max(value = 100, message = "Ungültige Grenze.") int maxWaiting, boolean pauseAway) {
     }
 
@@ -47,7 +47,7 @@ class MeController {
     /** Alles rund um das Einsatztempo auf einmal. */
     @PutMapping("/tempo")
     UserService.Profile tempo(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody TempoRequest body) {
-        users.setTempo(user.id(), body.speed, new UserService.Tempo(body.work, body.maxWaiting, body.pauseAway));
+        users.setTempo(user.id(), body.speed, new UserService.Tempo(body.maxWaiting, body.pauseAway));
         return users.profile(user.id());
     }
 

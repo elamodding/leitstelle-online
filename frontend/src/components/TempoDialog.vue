@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
-import { allowed, factorText, gapText, SPEEDS, WAITING_LIMITS, WORK_TEMPOS } from '@/lib/tempo'
+import { allowed, factorText, gapText, SPEEDS, WAITING_LIMITS } from '@/lib/tempo'
 import BaseDialog from './BaseDialog.vue'
 
 /** Jede Auswahl gilt sofort. */
@@ -15,10 +15,7 @@ const speeds = computed(() => {
   const values = allowed(SPEEDS.map((s) => s.value), game.limits.maxSpeed, speed.value)
   return SPEEDS.filter((s) => values.includes(s.value))
 })
-const works = computed(() => allowed(WORK_TEMPOS, game.limits.maxWorkSpeed, tempo.value?.work ?? 1))
 const gap = computed(() => gapText(game.limits.missionSeconds / Math.min(speed.value || 1, game.limits.maxSpeed)))
-/** Ein Einsatz mit zehn Minuten Arbeit als Beispiel. */
-const example = computed(() => gapText(600 / Math.min(tempo.value?.work ?? 1, game.limits.maxWorkSpeed)))
 
 async function change(values: Parameters<typeof game.setTempo>[0]) {
   busy.value = true
@@ -40,13 +37,6 @@ async function change(values: Parameters<typeof game.setTempo>[0]) {
         </div>
         <p v-if="speed" class="muted">Im Schnitt alle {{ gap }}, solange deine Wachen noch Platz für Einsätze haben. Nachts und bei Events kann es abweichen.</p>
         <p v-else class="muted">Es kommen keine neuen Einsätze. Laufende gehen weiter.</p>
-      </section>
-      <section v-if="tempo">
-        <h3>Wie schnell arbeiten deine Leute am Einsatzort?</h3>
-        <div class="steps" role="group" aria-label="Arbeitstempo am Einsatzort">
-          <button v-for="w in works" :key="w" type="button" class="btn step small" :class="{ on: w === tempo.work }" :aria-pressed="w === tempo.work" @click="change({ work: w })"><strong>{{ factorText(w) }}</strong></button>
-        </div>
-        <p class="muted">Zehn Minuten Arbeit dauern so {{ example }}. Laufende Arbeiten stellen sich gleich um, die Versorgung von Patienten erst bei neuen Einsätzen. Booster wirken zusätzlich.</p>
       </section>
       <section v-if="tempo">
         <h3>Damit es nicht zu viel wird</h3>

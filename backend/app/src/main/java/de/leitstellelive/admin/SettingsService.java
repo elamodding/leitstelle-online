@@ -118,7 +118,6 @@ class SettingsService {
             system("Start", "economy.startCredits", "Startkapital neuer Spieler", Kind.INTEGER, 0, 1_000_000_000),
             system("Start", "game.freeStations", "Kostenlose erste Wachen", Kind.INTEGER, 0, 10),
             system("Einsatztempo", "game.maxSpeed", "Häufigkeit neuer Einsätze: höchste Stufe für Spieler, 1 = normal", Kind.DECIMAL, 1, 10),
-            system("Einsatztempo", "game.maxWorkSpeed", "Arbeitstempo am Einsatzort: höchste Stufe für Spieler, 1 = normal", Kind.DECIMAL, 1, 5),
             system("Einsatztempo", "missions.workFactor", "Arbeitstempo am Einsatzort für alle, gilt ab dem nächsten Arbeitsbeginn", Kind.FACTOR, 0.25, 10),
             system("Einsatztempo", "routing.speedFactor", "Fahrtempo aller Fahrzeuge, gilt für neue Fahrten", Kind.FACTOR, 0.25, 10),
             system("Einsatztempo", "routing.emergencyFactor", "Fahrtempo mit Sonderrechten im Vergleich zur normalen Fahrt", Kind.FACTOR, 1, 3),

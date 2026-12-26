@@ -10,8 +10,6 @@ export const SPEEDS = [
   { value: 5, label: 'Stressig' },
   { value: 10, label: 'Ausnahmezustand' },
 ]
-/** Wählbares Arbeitstempo am Einsatzort. */
-export const WORK_TEMPOS = [0.5, 0.75, 1, 1.5, 2, 3, 5]
 export const WAITING_LIMITS = [0, 3, 5, 10, 20]
 
 /** Stufen bis zur Grenze des Servers. Eine schon gewählte bleibt sichtbar, auch wenn die Grenze inzwischen niedriger liegt. */

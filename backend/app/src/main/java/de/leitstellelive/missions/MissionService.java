@@ -690,8 +690,7 @@ public class MissionService {
         boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
                 .allMatch(s -> s.missing() == 0);
         double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
-                * (mission.global() ? users.serverWorkTempo()
-                        : users.workTempo(mission.userId()) * boosters.factor(mission.userId(), BoosterService.Kind.WORK));
+                * users.workTempo() * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
         if (fulfilled && (mission.workEndsAt() == null || speed != mission.workSpeed())) {
             long remaining = mission.remainingAt(now);
             long millis = Math.round(remaining / speed);
