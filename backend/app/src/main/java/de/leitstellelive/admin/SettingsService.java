@@ -211,6 +211,8 @@ class SettingsService {
             system("Grafikpacks", "graphics.maxMegabytes", "Speicher für Bilder je Spieler in MB, zählt auch im Backup", Kind.INTEGER, 1, 500),
             system("Grafikpacks", "graphics.maxLights", "Leuchten je Bild", Kind.INTEGER, 1, 40),
             system("Funktionen", "feature.dailyRewards", "Tägliche Belohnungen", Kind.BOOLEAN, 0, 1),
+            system("E-Mail", "mail.christmas", "Bestätigungen ab dem 1. Dezember weihnachtlich gestalten", Kind.BOOLEAN, 0, 1),
+            system("E-Mail", "mail.christmasExtraDays", "So viele Tage nach dem 26. Dezember bleiben sie weihnachtlich", Kind.INTEGER, 0, 11),
             system("Funktionen", "feature.boosters", "Booster einsetzen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.dispatchCenter", "Disponenten arbeiten, solange der Spieler nicht da ist", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.callTalk", "Eigene Fragen an den Anrufer", Kind.BOOLEAN, 0, 1),

@@ -1872,7 +1872,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `GET /mail` | `active`, `host`, `port`, `security` (`TLS`, `STARTTLS`, `NONE`), `username`, `hasPassword`, `sender`, `channels` (wie `passwordReset`) |
 | `PUT /mail` | `{ "host", "port", "security", "username", "password", "sender" }`, leeres `password` behält das gespeicherte, solange Server und Benutzername gleich bleiben |
 | `DELETE /mail` | schaltet den Mailversand ab |
-| `POST /mail/test` | `{ "to" }` schickt eine Probe, 409 mit der Ursache, wenn das nicht geht |
+| `POST /mail/test` | `{ "to", "christmas" }` schickt eine Probe, `christmas` (`true`/`false`) wählt die Gestaltung und gilt ohne Angabe wie heute, 409 mit der Ursache, wenn das nicht geht |
 | `GET /ai` | `active`, `hasKey`, `model`, `url`, `today`, `perDay`, `last` (`at`, `rating` oder `error`) |
 | `POST /ai/models` | `{ "key", "url" }`: prüft den Schlüssel, Antwort Liste der Modelle |
 | `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |

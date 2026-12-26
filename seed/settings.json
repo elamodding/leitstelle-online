@@ -125,6 +125,8 @@
   "system.maintenanceAt": null,
   "feature.chat": true,
   "feature.dailyRewards": true,
+  "mail.christmas": true,
+  "mail.christmasExtraDays": 1,
   "feature.boosters": true,
   "feature.dispatchCenter": true,
   "feature.allianceBuildings": true,

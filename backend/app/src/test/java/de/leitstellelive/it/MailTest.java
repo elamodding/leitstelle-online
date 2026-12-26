@@ -129,6 +129,10 @@ class MailTest extends AdminFixtures {
         ok(owner.send("PUT", PATH, body("NONE", "", ""), true));
         ok(owner.post(PATH + "/test", Map.of("to", "a@example.org")));
         assertThat(received).hasSize(1);
+        ok(owner.post(PATH + "/test", Map.of("to", "a@example.org", "christmas", true)));
+        ok(owner.post(PATH + "/test", Map.of("to", "a@example.org", "christmas", false)));
+        assertThat(received.get(1)).contains("text/plain", "text/html", "Frohe Weihnachten");
+        assertThat(received.get(2)).contains("MUSTER24").doesNotContain("Frohe Weihnachten");
         ok(owner.send("DELETE", PATH, null, true));
         assertThat(mail.current()).isEmpty();
     }
@@ -230,6 +234,7 @@ class MailTest extends AdminFixtures {
         on();
         Client player = player();
         String code = code("Einstellungen", 1);
+        assertThat(mails("Einstellungen").get(0)).contains("Willkommen in der Leitstelle", "Hallo " + player.name);
         ok(player.post("/api/v1/me/email/confirm", Map.of("code", code)));
         assertThat(player.get("/api/v1/me/account").body().get("verified").asBoolean()).isTrue();
         assertThat(player.get("/api/v1/me/account").body().get("reward").asLong()).isZero();

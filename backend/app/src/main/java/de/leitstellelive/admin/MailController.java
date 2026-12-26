@@ -45,7 +45,8 @@ class MailController {
         }
     }
 
-    record TestRequest(String to) {
+    /** @param christmas Gestaltung der Probe, leer für die, die heute gilt */
+    record TestRequest(String to, Boolean christmas) {
     }
 
     private final MailSettings settings;
@@ -94,7 +95,7 @@ class MailController {
 
     @PostMapping("/test")
     void test(@RequestBody TestRequest body) {
-        mailer.test(body.to);
+        mailer.test(body.to, body.christmas);
     }
 
     /** Für das Protokoll, ohne Passwort. */

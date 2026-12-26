@@ -672,7 +672,12 @@ Code über Discord nur mit eingerichtetem zweitem Faktor.
 
 1. Beim Mailanbieter ein Postfach anlegen und die Angaben zum Postausgang (SMTP) heraussuchen
 2. Server, Verschlüsselung, Port, Benutzername, Passwort und Absenderadresse eintragen, „Speichern“
-3. Unter „Probe“ eine E-Mail an dich selbst schicken. Geht sie nicht, steht dort der Grund
+3. Unter „Probe“ eine E-Mail an dich selbst schicken. Geht sie nicht, steht dort der Grund. Bei „Gestaltung“ wählst du,
+   ob sie normal oder weihnachtlich aussehen soll
+
+Vom 1. bis zum 27. Dezember sehen Bestätigungen von E-Mail-Adressen weihnachtlich aus, danach von selbst wieder normal. In den Einstellungen bei
+„E-Mail“ schaltest du das ab oder verlängerst es um bis zu elf Tage nach dem 26. Dezember. Codes für neue Passwörter und Hinweise auf eine
+geänderte Adresse bleiben immer sachlich. Den Knopf „Zum Spiel“ gibt es, sobald der Server seine Domain kennt.
 
 Das Passwort des Postfachs wird nie wieder angezeigt. „Abschalten“ löscht es. Ein neues Passwort beendet alle Sitzungen des Kontos, der zweite
 Faktor von Teammitgliedern bleibt.

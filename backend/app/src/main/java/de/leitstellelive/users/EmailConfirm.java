@@ -4,6 +4,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.mail.Letter;
 import de.leitstellelive.mail.MailSettings;
 import de.leitstellelive.mail.Mailer;
 import java.time.Duration;
@@ -72,7 +73,7 @@ public class EmailConfirm {
         }
         CompletableFuture.runAsync(() -> {
             try {
-                request(userId, email);
+                request(userId, email, true);
             } catch (RuntimeException e) {
                 LOG.warn("Bestätigung nicht verschickt: {}", e.getMessage());
             }
@@ -81,6 +82,10 @@ public class EmailConfirm {
 
     /** Schickt einen Code an die Adresse. Sie gilt erst, wenn er eingegeben ist. */
     void request(long userId, String typed) {
+        request(userId, typed, false);
+    }
+
+    private void request(long userId, String typed, boolean first) {
         String email = MailSettings.checkAddress(typed);
         limiter.check("email-user:" + userId, 6, Duration.ofHours(1));
         // Niemand soll über mehrere Konten ein fremdes Postfach füllen.
@@ -94,17 +99,13 @@ public class EmailConfirm {
                         + "DO UPDATE SET email = excluded.email, code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0")
                 .param("user", userId).param("email", email).param("hash", PasswordReset.hash(code))
                 .param("until", Sql.ts(Sql.now().plus(VALID))).update();
-        mailer.deliver(email, "Bestätige deine E-Mail-Adresse", """
-                Hallo %s,
-
-                mit diesem Code bestätigst du deine E-Mail-Adresse bei Leitstelle-Live:
-
-                %s
-
-                Gib ihn im Spiel unter „Einstellungen“ bei „Konto“ ein. Er gilt %d Minuten.
-
-                Kennst du Leitstelle-Live nicht, musst du nichts tun. Ohne den Code wird deine Adresse nicht verwendet.
-                """.formatted(name(userId), code, VALID.toMinutes()));
+        record Owner(String name, boolean bonus) {
+        }
+        Owner owner = db.sql("SELECT name, coalesce(email_bonus = 'OPEN', false) AS bonus FROM users WHERE id = :id").param("id", userId)
+                .query(Owner.class).single();
+        long credits = owner.bonus ? settings.getLong("economy.emailCredits") : 0;
+        mailer.deliver(email, first ? Letter.welcome(owner.name, code, VALID.toMinutes(), credits)
+                : Letter.confirm(owner.name, code, VALID.toMinutes(), credits));
     }
 
     private String name(long userId) {
@@ -159,13 +160,7 @@ public class EmailConfirm {
         String name = name(userId);
         CompletableFuture.runAsync(() -> {
             try {
-                mailer.deliver(old, "Deine E-Mail-Adresse wurde geändert", """
-                        Hallo %s,
-
-                        zu deinem Konto bei Leitstelle-Live gehört ab jetzt eine andere E-Mail-Adresse.
-
-                        Warst du das nicht, melde dich bitte beim Team.
-                        """.formatted(name));
+                mailer.deliver(old, Letter.addressChanged(name));
             } catch (RuntimeException e) {
                 LOG.warn("Hinweis auf die geänderte Adresse nicht verschickt: {}", e.getMessage());
             }

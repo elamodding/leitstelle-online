@@ -221,7 +221,7 @@ export const adminApi = {
   /** `password`: leer behält das gespeicherte. */
   saveMail: (body: Pick<MailState, 'host' | 'port' | 'security' | 'username' | 'sender'> & { password: string }) => put<MailState>('/mail', body),
   mailOff: () => remove<MailState>('/mail'),
-  testMail: (to: string) => post<void>('/mail/test', { to }),
+  testMail: (to: string, christmas?: boolean) => post<void>('/mail/test', { to, christmas }),
   ai: () => get<AiState>('/ai'),
   aiModels: (key: string, url: string) => post<string[]>('/ai/models', { key, url }),
   saveAi: (body: { key: string; url: string; model: string }) => put<AiState>('/ai', body),

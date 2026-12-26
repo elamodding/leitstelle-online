@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.42.0
+
+Schönere E-Mails, zu Weihnachten mit Lichterkette.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- E-Mails vom Spiel sind jetzt übersichtlich gestaltet: Der Code steht groß in der Mitte, und wenn möglich führt ein Knopf direkt zum Spiel
+- Wer sich neu registriert, wird mit der ersten E-Mail richtig begrüßt
+- Rund um Weihnachten kommt der Code zum Bestätigen deiner Adresse in einer Weihnachtspost
+
 ## 0.41.0
 
 Eigenes Menü für deine Booster und ein Rückblick auf die letzten fünf Updates.
