@@ -42,6 +42,7 @@ import org.springframework.stereotype.Component;
 public class MissionGenerator implements JobHandler {
 
     static final String JOB = "mission.generate";
+    private static final int ATTEMPTS = 3;
     private static final long FIRST_MISSION_SECONDS = 15;
     /** So lange nach dem letzten Lebenszeichen gilt jemand als gegangen, kurze Verbindungsabbrüche zählen nicht. */
     private static final long AWAY_SECONDS = 120;
@@ -242,10 +243,22 @@ public class MissionGenerator implements JobHandler {
         List<Building> around = gameEvents.drawArea(positions(own))
                 .map(e -> own.stream().filter(b -> e.covers(b.position())).toList())
                 .filter(l -> l.stream().anyMatch(free::contains)).orElse(own);
-        Pick pick = pick(userId, usable, around, around.size() < own.size(), free);
-        if (pick == null) {
-            return Optional.empty();
+        // Ohne Gewässer in der Nähe gibt es zum Beispiel keinen Bootseinsatz. Dann kommt ein anderer dran.
+        for (int i = 0; i < ATTEMPTS; i++) {
+            Pick pick = pick(userId, usable, around, around.size() < own.size(), free);
+            if (pick == null) {
+                return Optional.empty();
+            }
+            Optional<Long> created = create(userId, pick, around, free, calls);
+            if (created.isPresent()) {
+                return created;
+            }
         }
+        return Optional.empty();
+    }
+
+    /** Leer, wenn es bei der gewählten Wache keinen passenden Ort gibt. */
+    private Optional<Long> create(long userId, Pick pick, List<Building> around, List<Building> free, DoublePredicate calls) {
         MissionTemplate template = pick.template;
         ThreadLocalRandom random = ThreadLocalRandom.current();
         boolean asCall = calls.test(random.nextDouble());

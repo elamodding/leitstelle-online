@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.54.0
+
+- **Ortsverband Rettungsdienst:** Die Erweiterung „Wasserwacht“ kostet 200.000 Credits und dauert acht Stunden. Ändern kannst du das unter „Inhalte“ →
+  „Gebäude“, die neuen Fahrzeuge und Boote unter „Fahrzeuge“ und „Ausrüstung“. Gewässer in der Nähe sind Pflicht, wie bei der Wasserrettung der Feuerwehr
+- Neue Rollen für Einsatzvorlagen: `KRAD` und `GWTUS`. Die neuen Vorlagen beginnen mit `seg-krad-`, `seg-tus-` und `seg-boot-`
+- Die Datenbankmigration V81 läuft automatisch
+
 ## 0.53.0
 
 - **Verbünde auf Discord:** Der Bot legt die Bereiche nach dem Update von selbst nach und nach an. Ein Verbund bekommt einen, sobald ein verknüpftes

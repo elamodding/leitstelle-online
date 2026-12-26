@@ -96,6 +96,34 @@ class OrganisationTest extends StaffFixtures {
     }
 
     @Test
+    void medicalServiceBuysItsVehiclesAndBoats() {
+        Client player = experienced(1);
+        db.sql("UPDATE users SET credits = 5000000 WHERE id = :id").param("id", player.id).update();
+        long base = build(player, "seg-standort", LAKE).body().get("id").asLong();
+        db.sql("UPDATE buildings SET bonus_slots = 30 WHERE id = :id").param("id", base).update();
+        for (String type : List.of("rtw", "ktw", "gw-san", "gw-tus", "kdow-seg", "mzf-seg", "krad-seg")) {
+            Response bought = player.buy(base, type);
+            assertThat(bought.status()).as("%s: %s", type, bought.body()).isEqualTo(200);
+        }
+        for (String type : List.of("anh-rtb-1", "anh-rtb-2")) {
+            assertThat(player.post("/api/v1/buildings/" + base + "/equipment", Map.of("type", type)).status()).isEqualTo(200);
+        }
+        assertThat(db.sql("SELECT count(*) FROM equipment WHERE building_id = :id AND vehicle_id IS NOT NULL").param("id", base)
+                .query(Long.class).single()).isEqualTo(2);
+
+        // Die Fahrzeuge der Wasserrettung kommen erst mit der Wasserwacht.
+        assertThat(player.buy(base, "gw-wasserrettung").status()).isEqualTo(409);
+        assertThat(player.post("/api/v1/buildings/" + base + "/extensions", Map.of("key", "wasserwacht")).status()).isEqualTo(200);
+        db.sql("DELETE FROM constructions WHERE building_id = :id").param("id", base).update();
+        db.sql("UPDATE buildings SET extensions_json = '[\"wasserwacht\"]' WHERE id = :id").param("id", base).update();
+        Response water = player.buy(base, "gw-wasserrettung");
+        assertThat(water.status()).as("%s", water.body()).isEqualTo(200);
+
+        long inland = build(player, "seg-standort", BERLIN).body().get("id").asLong();
+        assertThat(player.post("/api/v1/buildings/" + inland + "/extensions", Map.of("key", "wasserwacht")).status()).isEqualTo(400);
+    }
+
+    @Test
     void terrainMustBeNear() {
         Client player = experienced(3);
         assertThat(build(player, "wasserrettungswache", BERLIN).status()).isEqualTo(400);

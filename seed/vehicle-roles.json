@@ -27,6 +27,8 @@
   {"key": "GWSAN", "label": "Gerätewagen Sanitätsdienst", "labelPlural": "Gerätewagen Sanitätsdienst"},
   {"key": "KTWB", "label": "Krankentransportwagen Katastrophenschutz", "labelPlural": "Krankentransportwagen Katastrophenschutz"},
   {"key": "GWBT", "label": "Gerätewagen Betreuung", "labelPlural": "Gerätewagen Betreuung"},
+  {"key": "GWTUS", "label": "Gerätewagen Technik und Sicherheit", "labelPlural": "Gerätewagen Technik und Sicherheit"},
+  {"key": "KRAD", "label": "Einsatzkrad", "labelPlural": "Einsatzkräder"},
   {"key": "GWW", "label": "Gerätewagen Wasserrettung", "labelPlural": "Gerätewagen Wasserrettung"},
   {"key": "BOOT", "label": "Rettungsboot", "labelPlural": "Rettungsboote"},
   {"key": "MZB", "label": "Mehrzweckboot", "labelPlural": "Mehrzweckboote"},
