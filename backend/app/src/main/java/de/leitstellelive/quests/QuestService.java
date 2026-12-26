@@ -181,9 +181,11 @@ public class QuestService {
             plan = plan == null ? plan() : plan;
             able = able == null ? abilities(userId) : able;
             Track track = plan.track(period);
+            long days = period.end(start).toEpochDay() - today.toEpochDay();
+            Track scaled = scale(track, (double) days / (period.end(start).toEpochDay() - start.toEpochDay()));
             db.sql("INSERT INTO quest_rounds (user_id, period, starts, bonus_json) VALUES (:user, :period, :start, :bonus::jsonb)")
-                    .param("user", userId).param("period", period.name()).param("start", start).param("bonus", json.write(track.bonus())).update();
-            for (Quest quest : draw(track, able, limits(plan, period.end(start).toEpochDay() - today.toEpochDay()))) {
+                    .param("user", userId).param("period", period.name()).param("start", start).param("bonus", json.write(scaled.bonus())).update();
+            for (Quest quest : draw(scaled, able, limits(plan, days))) {
                 db.sql("INSERT INTO player_quests (user_id, period, metric, org, target, quest_json) "
                                 + "VALUES (:user, :period, :metric, :org, :target, :quest::jsonb)")
                         .param("user", userId).param("period", period.name()).param("metric", quest.metric().name())
@@ -192,7 +194,33 @@ public class QuestService {
         }
     }
 
-    /** Wer erst gegen Ende dazukommt, soll nichts bekommen, wofür die Tage nicht mehr reichen. */
+    /**
+     * Wer erst spät im Zeitraum dazukommt, bekommt kleinere Ziele und entsprechend weniger Credits. Missionen mit eigenem Text bleiben,
+     * weil die Anzahl darin stehen kann.
+     */
+    static Track scale(Track track, double share) {
+        if (share > 0.7) {
+            return track;
+        }
+        Bonus full = track.bonus();
+        // Booster lassen sich nicht teilen. Für wenige Tage gibt es deshalb nur die Credits.
+        boolean few = share < 0.35 && full.credits() > 0;
+        Bonus bonus = new Bonus(scaled(full.credits(), share), full.random() && !few, few ? List.of() : full.boosters());
+        return new Track(track.count(), bonus, track.quests().stream().map(q -> q.title() != null || q.target() == 1 ? q
+                : new Quest(null, q.metric(), q.org(), round(q.target() * share, q.target() >= 1000 ? 500 : q.target() * share >= 20 ? 5 : 1),
+                        scaled(q.credits(), share), q.boosters())).toList());
+    }
+
+    /** Durch das Runden wird es nie mehr als vorgesehen. */
+    private static long scaled(long credits, double share) {
+        return credits == 0 ? 0 : Math.min(credits, round(credits * share, 500));
+    }
+
+    private static long round(double value, long step) {
+        return Math.max(1, Math.round(value / step)) * step;
+    }
+
+    /** Was sich an den Tagen bemisst, muss in den übrigen noch zu schaffen sein. */
     private static Map<Metric, Long> limits(QuestPlan plan, long days) {
         return Map.of(Metric.DAYS, days, Metric.DAILIES, days * plan.daily().count(), Metric.WEEKLIES, (days + 6) / 7 * plan.weekly().count());
     }
@@ -222,12 +250,12 @@ public class QuestService {
         return switch (quest.metric()) {
             case HELPED, SHARED, MAJORS -> able.contains("ALLIANCE");
             case CALLS -> able.contains("CALLS");
-            case TRAINED -> able.contains("TRAINED");
+            case TRAINED, BIG -> able.contains("FLEET");
             default -> true;
         };
     }
 
-    /** Organisationen mit eigenen Fahrzeugen, dazu {@code ALLIANCE}, {@code CALLS} und {@code TRAINED}. */
+    /** Organisationen mit eigenen Fahrzeugen, dazu {@code ALLIANCE}, {@code CALLS} und {@code FLEET}. */
     private Set<String> abilities(long userId) {
         Set<String> result = new HashSet<>(db.sql("SELECT DISTINCT t.org FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.user_id = :user")
                 .param("user", userId).query(String.class).list());
@@ -238,15 +266,20 @@ public class QuestService {
                 .param("user", userId).query(Boolean.class).single()) {
             result.add("CALLS");
         }
-        // Lehrgänge lohnen sich erst mit ein paar Fahrzeugen.
+        // Lehrgänge und Einsätze mit vier Fahrzeugen kommen erst, wenn es so viele gibt.
         if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicles WHERE user_id = :user OFFSET 3)").param("user", userId).query(Boolean.class).single()) {
-            result.add("TRAINED");
+            result.add("FLEET");
         }
         return result;
     }
 
-    /** Was seit dem letzten Mal passiert ist. {@code org} {@code null}: keiner Organisation zugeordnet. */
-    record Count(Metric metric, String org, long amount) {
+    /**
+     * Was seit dem letzten Mal passiert ist.
+     *
+     * @param org   {@code null}: keiner Organisation zugeordnet
+     * @param since bei Erstattungen der Kauf, denn er zählt nur in Zeiträumen nicht mehr, in denen er gezählt hat. {@code null}: in allen
+     */
+    record Count(Metric metric, String org, long amount, Instant since) {
     }
 
     /** Verbucht Fortschritt in allen Zeiträumen. Aufgerufen gesammelt aus {@link QuestCounter}. */
@@ -262,6 +295,14 @@ public class QuestService {
     }
 
     private int add(long userId, Count count) {
+        if (count.amount < 0) {
+            // Nach einer Erstattung zählt auch Geschafftes nicht mehr, solange es nicht abgeholt ist.
+            return db.sql("UPDATE player_quests q SET progress = greatest(0, progress + :amount) WHERE user_id = :user AND metric = :metric "
+                            + "AND claimed_at IS NULL AND progress > 0 AND EXISTS (SELECT 1 FROM quest_rounds r "
+                            + "WHERE r.user_id = q.user_id AND r.period = q.period AND (CAST(:since AS date) IS NULL OR r.starts <= :since))")
+                    .param("since", count.since == null ? null : LocalDate.ofInstant(count.since, ZONE), Types.DATE)
+                    .param("user", userId).param("metric", count.metric.name()).param("amount", count.amount).update();
+        }
         return db.sql("UPDATE player_quests SET progress = least(target, progress + :amount) WHERE user_id = :user AND metric = :metric "
                         + "AND (org IS NULL OR org = :org) AND progress < target")
                 .param("user", userId).param("metric", count.metric.name()).param("org", count.org, Types.VARCHAR).param("amount", count.amount).update()
@@ -308,7 +349,7 @@ public class QuestService {
         haul.credits += quest.quest.credits();
         haul.boosters.addAll(quest.quest.boosters());
         if (period != Period.MONTH) {
-            add(userId, new Count(period == Period.DAY ? Metric.DAILIES : Metric.WEEKLIES, null, 1));
+            add(userId, new Count(period == Period.DAY ? Metric.DAILIES : Metric.WEEKLIES, null, 1, null));
         }
     }
 
@@ -329,9 +370,6 @@ public class QuestService {
     }
 
     private void hand(long userId, Period period, Haul haul, String note) {
-        if (!boosters.enabled()) {
-            haul.boosters.clear();
-        }
         haul.boosters.forEach(gift -> boosters.give(userId, gift, period.label));
         if (haul.credits > 0) {
             economy.book(userId, haul.credits, period.label + note, "quest", null);

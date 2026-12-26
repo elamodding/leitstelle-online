@@ -2,7 +2,7 @@
 
 ## 0.56.0
 
-Jeden Tag etwas zu tun: Im neuen Fenster „Missionen“ warten Ziele für den Tag, die Woche und den Monat.
+Jeden Tag etwas zu tun: Im neuen Fenster „Missionen“ warten Ziele für den Tag, die Woche und den Monat. Und Lehrgänge besucht ihr jetzt gemeinsam im Verbund.
 
 Stand 2026-12-26.
 
@@ -13,6 +13,11 @@ Stand 2026-12-26.
 - **Belohnungen:** Für jede Mission gibt es Credits, für schwere auch Booster. Schaffst du alle eines Zeitraums, kommt ein Bonus dazu
 - **Nichts verfällt:** Was du geschafft, aber nicht abgeholt hast, bekommst du am Ende automatisch
 - Neue Missionen gibt es um Mitternacht, montags und am Monatsersten
+- **Lehrgänge im Verbund:** Im Verbandsmenü gibt es die Seite „Lehrgänge“ mit allen offenen Lehrgängen der Mitglieder. Dort meldest du deine Leute direkt
+  an. Beim Starten setzt du dafür den Haken „Für den Verbund öffnen“, auch später geht das noch, solange der Unterricht nicht begonnen hat
+- **Mehr Lehrgänge in den Schulen:** Die Feuerwehrschule bildet jetzt auch für den Rettungsdienst und die Wasserrettung auf deinen Feuerwachen aus:
+  Notfallsanitäter, Notarzt, Leitender Notarzt, Organisatorischer Leiter, Intensivtransport, Bootsführer, Rettungstauchen und Strömungsrettung.
+  Die Rettungsdienstschule bietet zusätzlich Sanitätseinsatz, Bootsführer, Rettungstauchen und Strömungsrettung an
 
 ## 0.55.0
 

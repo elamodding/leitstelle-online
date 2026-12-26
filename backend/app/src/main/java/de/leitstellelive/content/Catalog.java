@@ -110,10 +110,14 @@ public class Catalog {
         }
     }
 
-    /** Lehrgang, der in Gebäuden des Typs {@code school} stattfindet. {@code cost} gilt je Teilnehmer. */
+    /** Lehrgang, der in Gebäuden des Typs {@code school} und der Typen {@code alsoAt} stattfindet. {@code cost} gilt je Teilnehmer. */
     /** @param requires Ausbildungen, die eine Person vorher braucht */
     public record Training(long id, String key, String name, String org, int durationMinutes, long cost,
-                           String school, String description, List<String> requires, boolean active) {
+                           String school, List<String> alsoAt, String description, List<String> requires, boolean active) {
+
+        public boolean isTaughtAt(String buildingType) {
+            return school.equals(buildingType) || alsoAt.contains(buildingType);
+        }
     }
 
     /** So viele Personen der Besatzung müssen diese Ausbildung haben. */
@@ -392,7 +396,7 @@ public class Catalog {
                 rs.getBoolean("active"))).list();
         var trainings = db.sql("SELECT * FROM trainings ORDER BY id").query((rs, i) -> new Training(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
-                rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"),
+                rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"), json.read(rs.getString("also_at_json"), STRINGS),
                 rs.getString("description"), json.read(rs.getString("requires_json"), STRINGS), rs.getBoolean("active"))).list();
         var equipment = db.sql("SELECT * FROM equipment_types ORDER BY id").query((rs, i) -> new EquipmentType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),

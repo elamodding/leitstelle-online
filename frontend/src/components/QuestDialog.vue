@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { bonusText, isReady, ordered, PERIOD_NAME, questReward, questText } from '@/lib/quests'
@@ -19,6 +19,7 @@ const list = computed(() => (round.value ? ordered(round.value) : []))
 const claimed = (r: QuestRound) => r.quests.filter((q) => q.claimed).length
 const left = (r: QuestRound) => formatDuration(Math.max(0, (new Date(r.endsAt).getTime() - game.now) / 1000))
 onMounted(store.load)
+watch(() => store.available, (available) => available || emit('close'))
 
 async function claim(id?: number) {
   busy.value = true
@@ -30,7 +31,8 @@ async function claim(id?: number) {
 
 <template>
   <BaseDialog title="Missionen" @close="emit('close')">
-    <p v-if="!store.rounds.length" class="empty">Missionen werden geladen …</p>
+    <p v-if="!store.rounds.length && store.failed" class="empty">Die Missionen lassen sich gerade nicht laden. <button class="btn btn-small" @click="store.load">Erneut versuchen</button></p>
+    <p v-else-if="!store.rounds.length" class="empty">Missionen werden geladen …</p>
     <template v-else>
       <div class="tabs" role="group" aria-label="Zeitraum">
         <button v-for="r in store.rounds" :key="r.period" :aria-pressed="r.period === period" @click="period = r.period">

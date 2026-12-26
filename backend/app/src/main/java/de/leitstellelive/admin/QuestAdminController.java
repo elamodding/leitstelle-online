@@ -55,6 +55,18 @@ public class QuestAdminController {
         }
     }
 
+    /** Tägliche Missionen können nicht zählen, wie viele tägliche schon geschafft sind, sie selbst wäre ja dabei. */
+    private static void require(TrackRequest track, int days, Metric... impossible) {
+        for (QuestRequest quest : track.quests) {
+            if (List.of(impossible).contains(quest.metric)) {
+                throw ApiException.badRequest("Dieses Ziel passt nicht zu diesem Zeitraum: Es zählt Missionen, die gleich lang oder länger laufen.");
+            }
+            if (quest.metric == Metric.DAYS && quest.target > days) {
+                throw ApiException.badRequest("So viele Tage hat dieser Zeitraum nicht. Möglich sind höchstens " + days + ".");
+            }
+        }
+    }
+
     record BonusRequest(@Min(value = 0, message = "Die Credits dürfen nicht negativ sein.")
                         @Max(value = 100_000_000, message = "Das sind zu viele Credits.") long credits, boolean random,
                         @NotNull(message = "Die Booster fehlen.") @Size(max = 10, message = "Höchstens 10 Booster sind möglich.")
@@ -94,6 +106,9 @@ public class QuestAdminController {
     @PutMapping
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody PlanRequest body) {
+        require(body.daily, 1, Metric.DAILIES, Metric.WEEKLIES);
+        require(body.weekly, 7, Metric.WEEKLIES);
+        require(body.monthly, 28);
         QuestPlan before = quests.plan();
         QuestPlan after = new QuestPlan(body.daily.track(), body.weekly.track(), body.monthly.track());
         quests.save(after);

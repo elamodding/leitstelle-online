@@ -104,6 +104,8 @@ export interface TrainingData extends ContentData {
   durationMinutes?: number
   cost?: number
   school: string
+  /** Weitere Schulen, die den Lehrgang anbieten. */
+  alsoAt?: string[]
   description: string
   /** Schlüssel der Lehrgänge, die man vorher braucht. */
   requires?: string[]

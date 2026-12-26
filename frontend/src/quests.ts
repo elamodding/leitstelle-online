@@ -13,8 +13,10 @@ export const useQuests = defineStore('quests', () => {
   const available = computed(() => game.has('quests') && !!game.me && !viewedPlayer && !game.me.session && !game.me.practice)
   const rounds = computed(() => overview.value?.rounds ?? [])
   const ready = computed(() => rounds.value.reduce((sum, r) => sum + r.quests.filter(isReady).length, 0))
+  const failed = ref(false)
   let latest = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  let again: ReturnType<typeof setTimeout> | undefined
 
   function show(next: QuestOverview, quiet = false) {
     const before = new Map(rounds.value.flatMap((r) => r.quests).map((q) => [q.id, q]))
@@ -26,14 +28,19 @@ export const useQuests = defineStore('quests', () => {
 
   async function load() {
     clearTimeout(timer)
+    clearTimeout(again)
     timer = undefined
     if (!available.value) return
     const id = ++latest
     try {
       const result = await api.quests()
-      if (id === latest) show(result)
+      if (id !== latest) return
+      failed.value = false
+      show(result)
     } catch {
-      // Beim nächsten Fortschritt oder Öffnen kommt der nächste Versuch.
+      if (id !== latest) return
+      failed.value = true
+      again = setTimeout(() => void load(), 60_000)
     }
   }
 
@@ -47,6 +54,9 @@ export const useQuests = defineStore('quests', () => {
     if (result) {
       latest++
       show(result.quests, true)
+    } else {
+      // Kurz nach Mitternacht kann das Abholen scheitern, weil schon neue Missionen da sind.
+      void load()
     }
     return result
   }
@@ -55,10 +65,12 @@ export const useQuests = defineStore('quests', () => {
     overview.value = undefined
     void load()
   }, { immediate: true })
+  // Während einer Unterbrechung kann eine Meldung verloren gehen.
+  watch(() => game.connected, (connected) => connected && renew())
   // Ist ein Zeitraum vorbei, gibt es neue. Etwas versetzt, damit nicht alle zugleich fragen.
   watch(() => rounds.value.some((r) => new Date(r.endsAt).getTime() <= game.now), (over) => {
     if (over) setTimeout(() => void load(), 1000 + Math.random() * 20_000)
   })
 
-  return { available, overview, rounds, ready, load, renew, claim }
+  return { available, failed, overview, rounds, ready, load, renew, claim }
 })

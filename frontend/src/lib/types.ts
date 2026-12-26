@@ -265,6 +265,8 @@ export interface Training {
   durationMinutes: number
   cost: number
   school: string
+  /** Weitere Schulen mit diesem Lehrgang. */
+  alsoAt: string[]
   description: string
   /** Ausbildungen, die man vorher haben muss. */
   requires: string[]
@@ -440,6 +442,16 @@ export interface Course {
   shared: boolean
   /** Preis je Teilnehmer aus dem Verbund, die Gebühr der Schule eingerechnet. */
   price: number
+}
+
+/** Offener Lehrgang im Verbund. `price` gilt je Teilnehmer für den, der fragt. */
+export interface OpenCourse extends Pick<Course, 'id' | 'training' | 'participants' | 'startsAt' | 'endsAt' | 'price'> {
+  userId: number
+  organiser: string
+  schoolId: number
+  school: string
+  place: string
+  seats: number
 }
 
 /** Schule eines anderen Mitglieds im Verbund, mit freigegebenen Lehrsälen oder offenen Lehrgängen. */

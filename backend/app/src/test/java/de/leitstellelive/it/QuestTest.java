@@ -124,9 +124,65 @@ class QuestTest extends AdminFixtures {
     }
 
     @Test
+    void refundedPurchasesNoLongerCount() {
+        Client player = settled();
+        fix(player, "DAY", "VEHICLES", null, 1);
+        fix(player, "WEEK", "BUILT", null, 3);
+        settings.set("construction.timeFactor", 0);
+        long home = home(player);
+        vehicle(player, home);
+        assertThat(progress(player, "DAY")).isEqualTo(1);
+        assertThat(progress(player, "WEEK")).as("ohne Bauzeit ist es sofort fertig").isEqualTo(1);
+        ok(player.send("DELETE", "/api/v1/buildings/" + home + "?fee=0", null, true));
+        assertThat(progress(player, "DAY")).isZero();
+        assertThat(progress(player, "WEEK")).isZero();
+    }
+
+    @Test
+    void aCancelledOrderDoesNotCount() {
+        Client player = settled();
+        fix(player, "DAY", "VEHICLES", null, 3);
+        settings.set("construction.timeFactor", 1);
+        ok(player.post("/api/v1/buildings", java.util.Map.of("type", "feuerwache", "name", "Wache Kurz", "lat", 51.3, "lon", 9.5, "vehicle", "lf-20")));
+        assertThat(progress(player, "DAY")).isEqualTo(1);
+        long station = db.sql("SELECT max(id) FROM buildings WHERE user_id = :id").param("id", player.id).query(Long.class).single();
+        assertThat(db.sql("SELECT count(*) FROM constructions WHERE building_id = :id").param("id", station).query(Integer.class).single()).as("noch im Bau").isEqualTo(1);
+        ok(player.send("DELETE", "/api/v1/buildings/" + station + "?fee=0", null, true));
+        assertThat(progress(player, "DAY")).isZero();
+        settings.set("construction.timeFactor", 0);
+
+        long home = home(player);
+        vehicle(player, home);
+        db.sql("UPDATE transactions SET created_at = created_at - interval '2 days' WHERE user_id = :id AND ref_type = 'vehicle'").param("id", player.id).update();
+        assertThat(progress(player, "DAY")).isEqualTo(1);
+        ok(player.send("DELETE", "/api/v1/buildings/" + home + "?fee=0", null, true));
+        assertThat(progress(player, "DAY")).as("gekauft vor diesem Zeitraum").isEqualTo(1);
+    }
+
+    @Test
+    void recalledVehiclesDoNotCount() {
+        Client player = settled();
+        fix(player, "DAY", "ARRIVALS", "fire", 5);
+        long mission = mission(player, "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":1}]", 1, 1000, List.of(), List.of());
+        long home = home(player);
+        long first = vehicle(player, home);
+        long second = vehicle(player, home);
+        travelMillis = 60_000;
+        player.alarm(mission, second);
+        ok(player.post("/api/v1/missions/" + mission + "/recall", java.util.Map.of("vehicleIds", List.of(second))));
+        travelMillis = 100;
+        player.alarm(mission, first);
+        eventually().until(vehicleStatus(first), s -> s == 1 || s == 2);
+        assertThat(progress(player, "DAY")).isEqualTo(1);
+    }
+
+    @Test
     void rewardsArePaidOnceAndTheBonusComesWithTheLast() {
         Client player = player();
         fix(player, "DAY", "RECRUITED", null, 2);
+        // Wer erst spät in der Woche anfängt, bekäme weniger.
+        db.sql("UPDATE quest_rounds SET bonus_json = bonus_json || '{\"credits\": 30000, \"random\": true}' WHERE user_id = :id AND period = 'WEEK'")
+                .param("id", player.id).update();
         add(player, "DAY", "BUILT", null, 1);
         fix(player, "WEEK", "DAILIES", null, 2);
         fix(player, "MONTH", "WEEKLIES", null, 3);
@@ -184,6 +240,11 @@ class QuestTest extends AdminFixtures {
         only.put("credits", 0);
         assertThat(admin.send("PUT", PLAN, plan, true).status()).isEqualTo(400);
         only.put("credits", 1).put("org", "quatsch");
+        assertThat(admin.send("PUT", PLAN, plan, true).status()).isEqualTo(400);
+        only.remove("org");
+        only.put("metric", "DAILIES");
+        assertThat(admin.send("PUT", PLAN, plan, true).status()).isEqualTo(400);
+        only.put("metric", "DAYS").put("target", 2);
         assertThat(admin.send("PUT", PLAN, plan, true).status()).isEqualTo(400);
         assertThat(admin.send("DELETE", PLAN, null, true).body().at("/plan/daily/count").asInt()).isEqualTo(3);
         assertThat(player().get(PLAN).status()).isEqualTo(404);

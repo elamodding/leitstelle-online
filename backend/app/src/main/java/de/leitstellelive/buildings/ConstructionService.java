@@ -14,8 +14,10 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.ConstructionFinished;
+import de.leitstellelive.core.GameEvents.PurchaseRefunded;
 import de.leitstellelive.core.GameEvents.VehicleBought;
 import de.leitstellelive.core.GameEvents.VehicleOrdered;
+import de.leitstellelive.core.GameEvents.WorkDone;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -415,6 +417,9 @@ public class ConstructionService implements JobHandler {
                 }
             }
         }
+        if (building.allianceId() == null) {
+            events.publishEvent(new WorkDone(building.userId()));
+        }
         buildings.changed(building);
     }
 
@@ -428,6 +433,25 @@ public class ConstructionService implements JobHandler {
         long price = prices.building(catalog.buildingType(building.typeId()).cost());
         int stages = 1 + building.level() + building.extensions().size();
         return new Demolition(0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
+    }
+
+    /** Fertige Bauarbeiten, die der Spieler beauftragt hat. Eine Erweiterung, mit der die Wache begann, gehört nicht dazu. */
+    private int works(Building building) {
+        if (building.constructions().stream().anyMatch(c -> c.kind() == Work.BUILDING)) {
+            return 0;
+        }
+        int ordered = db.sql("SELECT count(*) FROM transactions WHERE user_id = :user AND ref_type = 'building' AND ref_id = :id AND reason LIKE 'Erweiterung: %'")
+                .param("user", building.userId()).param("id", building.id()).query(Integer.class).single();
+        int running = (int) building.constructions().stream().filter(c -> c.kind() == Work.EXTENSION).count();
+        return 1 + building.level() + Math.max(0, ordered - running);
+    }
+
+    /** Wann die Fahrzeuge bezahlt wurden, die hier noch stehen oder bestellt sind. Geschenkte gehören nicht dazu. */
+    private List<Instant> purchases(Building building) {
+        return db.sql("SELECT t.created_at FROM transactions t WHERE t.user_id = :user AND (t.ref_type = 'vehicle-order' AND t.ref_id = :id "
+                        + "OR t.ref_type = 'vehicle' AND t.reason LIKE 'Fahrzeugkauf: %' AND t.ref_id IN "
+                        + "(SELECT v.id FROM vehicles v WHERE v.building_id = :id AND v.bought_in = :id))")
+                .param("user", building.userId()).param("id", building.id()).query((rs, i) -> Sql.instant(rs, "created_at")).list();
     }
 
     /** Fahrzeuge und Ausrüstung zählen nur, wenn sie hier gekauft wurden und noch hier stehen. */
@@ -508,6 +532,10 @@ public class ConstructionService implements JobHandler {
         }
         if (result.fee() > acceptedFee) {
             throw ApiException.conflict("Der Abriss kostet jetzt " + result.fee() + " Credits. Bitte bestätige ihn neu.");
+        }
+        // Auch eine kostenlose Wache zählt nicht mehr, obwohl es für sie nichts zurückgibt.
+        if (result.freeUntil().isAfter(Sql.now()) && building.allianceId() == null) {
+            events.publishEvent(new PurchaseRefunded(building.userId(), works(building), purchases(building)));
         }
         buildings.delete(building.id());
         if (result.refund() > 0) {

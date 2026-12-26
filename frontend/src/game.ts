@@ -52,7 +52,7 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'ads' | 'rules' | 'profile'
+export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'ads' | 'rules' | 'profile'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
@@ -553,7 +553,7 @@ export const useGame = defineStore('game', () => {
   function announce(before: Rewards) {
     const { boosters, active } = world.value.rewards
     // Im geöffneten Fenster sieht man es ohnehin.
-    if (dialog.value?.kind !== 'rewards' && dialog.value?.kind !== 'boosters') {
+    if (dialog.value?.kind !== 'rewards' && dialog.value?.kind !== 'boosters' && dialog.value?.kind !== 'quests') {
       const known = new Set(before.boosters.map((b) => b.id))
       const fresh = boosters.filter((b) => !known.has(b.id))
       const many = fresh.length > 1

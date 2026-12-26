@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carrierProblem, courseSeconds, isAway, isHome, isOpen, missingFor, ownIn, schoolKeys, schoolTitle, tripText } from '@/lib/courses'
+import { carrierProblem, courseSeconds, isAway, isHome, isOpen, missingFor, ownIn, schoolKeys, schoolTitle, taughtAt, tripText } from '@/lib/courses'
 import { dutyDay, secondsText } from '@/lib/duties'
 import { usefulAt } from '@/lib/staff'
 import type { BuildingType, Course, Member, Training, Vehicle, VehicleType } from '@/lib/types'
@@ -67,6 +67,12 @@ describe('Fahrt zur Schule', () => {
     expect(isAway({})).toBe(false)
   })
 
+  it('gibt es auch an weiteren Schulen, die eigenen stehen vorn', () => {
+    const course = (key: string, school: string, alsoAt: string[] = []) => ({ ...training(key), school, alsoAt })
+    const all = [course('notarzt', 'rd', ['fw']), course('raeumen', 'kats'), course('agt', 'fw'), course('see', 'dgzrs')]
+    expect(taughtAt(all, ['fw', 'kats']).map((t) => t.key)).toEqual(['agt', 'raeumen', 'notarzt'])
+    expect(taughtAt(all, ['rd']).map((t) => t.key)).toEqual(['notarzt'])
+  })
   it('macht aus der Feuerwehrschule auch eine Katastrophenschutzschule', () => {
     const fire = { key: 'feuerwehrschule', name: 'Feuerwehrschule', extensions: [{ key: 'kats', teaches: 'katsschule' }] } as unknown as BuildingType
     const all = [fire, { key: 'katsschule', name: 'Katastrophenschutzschule' } as BuildingType]

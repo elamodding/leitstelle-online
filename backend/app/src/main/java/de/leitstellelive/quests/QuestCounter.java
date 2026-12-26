@@ -1,11 +1,11 @@
 package de.leitstellelive.quests;
 
 import de.leitstellelive.core.GameEvents.CampaignFinished;
-import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.MissionFinished;
-import de.leitstellelive.core.GameEvents.VehicleArrived;
+import de.leitstellelive.core.GameEvents.PurchaseRefunded;
 import de.leitstellelive.core.GameEvents.VehicleBought;
+import de.leitstellelive.core.GameEvents.WorkDone;
 import de.leitstellelive.quests.QuestPlan.Metric;
 import de.leitstellelive.quests.QuestService.Count;
 import java.util.ArrayList;
@@ -53,11 +53,6 @@ public class QuestCounter {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
-    void on(VehicleArrived e) {
-        waiting.add(e);
-    }
-
-    @TransactionalEventListener(fallbackExecution = true)
     void on(CourseFinished e) {
         waiting.add(e);
     }
@@ -68,12 +63,17 @@ public class QuestCounter {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
-    void on(ConstructionFinished e) {
+    void on(WorkDone e) {
         waiting.add(e);
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(VehicleBought e) {
+        waiting.add(e);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(PurchaseRefunded e) {
         waiting.add(e);
     }
 
@@ -99,19 +99,17 @@ public class QuestCounter {
     private void collect(Object event, Map<Long, List<Count>> counts) {
         if (event instanceof MissionFinished e) {
             finished(e, counts);
-        } else if (event instanceof VehicleArrived e) {
-            db.sql("SELECT t.org FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id JOIN missions m ON m.id = :mission "
-                            + "WHERE v.id = :vehicle AND (m.dispatcher IS NULL OR m.user_id <> v.user_id)")
-                    .param("vehicle", e.vehicleId()).param("mission", e.missionId()).query(String.class).optional()
-                    .ifPresent(org -> put(counts, e.userId(), Metric.ARRIVALS, org, 1));
         } else if (event instanceof CourseFinished e) {
             put(counts, e.userId(), Metric.TRAINED, null, e.participants());
         } else if (event instanceof CampaignFinished e) {
             put(counts, e.userId(), Metric.RECRUITED, null, e.joined());
-        } else if (event instanceof ConstructionFinished e) {
+        } else if (event instanceof WorkDone e) {
             put(counts, e.userId(), Metric.BUILT, null, 1);
         } else if (event instanceof VehicleBought e) {
             put(counts, e.userId(), Metric.VEHICLES, null, 1);
+        } else if (event instanceof PurchaseRefunded e) {
+            put(counts, e.userId(), Metric.BUILT, null, -e.works());
+            e.vehicles().forEach(at -> counts.computeIfAbsent(e.userId(), id -> new ArrayList<>()).add(new Count(Metric.VEHICLES, null, -1, at)));
         }
     }
 
@@ -124,10 +122,13 @@ public class QuestCounter {
         if (mission == null) {
             return;
         }
-        Map<Long, Integer> vehicles = new TreeMap<>();
-        db.sql("SELECT v.user_id, count(*) FROM mission_vehicles mv JOIN vehicles v ON v.id = mv.vehicle_id WHERE mv.mission_id = :id GROUP BY 1")
+        // Jedes Fahrzeug zählt einmal, und nur, wenn es wirklich dort war. Alarmieren und zurückrufen bringt nichts.
+        Map<Long, Map<String, Integer>> vehicles = new TreeMap<>();
+        db.sql("SELECT v.user_id, t.org, count(DISTINCT v.id) FROM mission_vehicles mv JOIN vehicles v ON v.id = mv.vehicle_id "
+                        + "JOIN vehicle_types t ON t.id = v.type_id WHERE mv.mission_id = :id "
+                        + "AND (mv.state = 'ON_SITE' OR mv.transported OR mv.released_at >= mv.arrive_at) GROUP BY 1, 2")
                 .param("id", e.missionId()).query(rs -> {
-                    vehicles.put(rs.getLong(1), rs.getInt(2));
+                    vehicles.computeIfAbsent(rs.getLong(1), id -> new TreeMap<>()).put(rs.getString(2), rs.getInt(3));
                 });
         e.credits().forEach((userId, credits) -> {
             boolean own = userId == mission.ownerId && !mission.major;
@@ -138,7 +139,9 @@ public class QuestCounter {
             put(counts, userId, Metric.MISSIONS, mission.org, 1);
             put(counts, userId, Metric.EARNED, null, credits);
             put(counts, userId, Metric.PERSONS, null, mission.persons);
-            put(counts, userId, Metric.BIG, null, vehicles.getOrDefault(userId, 0) >= BIG ? 1 : 0);
+            Map<String, Integer> arrived = vehicles.getOrDefault(userId, Map.of());
+            arrived.forEach((org, number) -> put(counts, userId, Metric.ARRIVALS, org, number));
+            put(counts, userId, Metric.BIG, null, arrived.values().stream().mapToInt(n -> n).sum() >= BIG ? 1 : 0);
             put(counts, userId, Metric.MAJORS, null, mission.major ? 1 : 0);
             put(counts, userId, Metric.HELPED, null, own || mission.major ? 0 : 1);
             put(counts, userId, Metric.SHARED, null, own && mission.shared ? 1 : 0);
@@ -147,8 +150,8 @@ public class QuestCounter {
     }
 
     private static void put(Map<Long, List<Count>> counts, long userId, Metric metric, String org, long amount) {
-        if (amount > 0) {
-            counts.computeIfAbsent(userId, id -> new ArrayList<>()).add(new Count(metric, org, amount));
+        if (amount != 0) {
+            counts.computeIfAbsent(userId, id -> new ArrayList<>()).add(new Count(metric, org, amount, null));
         }
     }
 }

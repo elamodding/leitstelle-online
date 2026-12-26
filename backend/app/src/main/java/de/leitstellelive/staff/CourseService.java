@@ -129,6 +129,16 @@ public class CourseService implements JobHandler {
                          int sharedRooms, long courseFee, List<String> extensions, List<BuildingService.Course> courses) {
     }
 
+    /**
+     * Offener Lehrgang, zu dem alle im Verbund Leute schicken können.
+     *
+     * @param organiser Name dessen, der ihn angemeldet hat
+     * @param price     je Teilnehmer für den, der fragt
+     */
+    public record OpenCourse(long id, String training, long userId, String organiser, long schoolId, String school, String place,
+                             int participants, int seats, Instant startsAt, Instant endsAt, long price) {
+    }
+
     /** Ein Fahrzeug mit seinem Weg zur Schule. */
     private record Ride(Vehicle vehicle, Route route) {
     }
@@ -162,8 +172,8 @@ public class CourseService implements JobHandler {
     /** Bietet die Schule diesen Lehrgang an, von sich aus oder mit einer Erweiterung? */
     private boolean teaches(Building school, Training training) {
         Catalog.BuildingType type = catalog.buildingType(school.typeId());
-        return training.school().equals(type.key()) || type.extensions().stream()
-                .anyMatch(e -> training.school().equals(e.teaches()) && school.extensions().contains(e.key()));
+        return training.isTaughtAt(type.key()) || type.extensions().stream()
+                .anyMatch(e -> e.teaches() != null && training.isTaughtAt(e.teaches()) && school.extensions().contains(e.key()));
     }
 
     /**
@@ -285,12 +295,15 @@ public class CourseService implements JobHandler {
                 && !(course.shared() && course.userId() != null && comrades(course.userId(), alliance))) {
             throw unknown();
         }
+        Building school = buildings.find(schoolId).orElseThrow(CourseService::unknown);
+        if (!Objects.equals(course.userId(), userId) && !within(school, course.userId(), alliance)) {
+            throw unknown();
+        }
         requireOpen(course);
         Instant now = Sql.now();
         if (arrival(rides, now).isAfter(course.startsAt())) {
             throw ApiException.conflict("Der Weg ist zu weit, der Unterricht beginnt vor der Ankunft.");
         }
-        Building school = buildings.find(schoolId).orElseThrow(CourseService::unknown);
         enrol(userId, course, school, school.seats(), stations, memberIds, rides, now);
         return buildings.find(schoolId).orElseThrow();
     }
@@ -379,6 +392,41 @@ public class CourseService implements JobHandler {
         return buildings.find(schoolId).orElseThrow();
     }
 
+    /** Der Veranstalter öffnet einen Lehrgang nachträglich für seinen Verbund. */
+    @Transactional
+    public Building open(long userId, long courseId) {
+        long alliance = memberships.hold(userId).orElseThrow(Memberships::noAlliance).allianceId();
+        long schoolId = find(courseId).map(Course::buildingId).orElseThrow(CourseService::unknown);
+        Building school = buildings.lock(schoolId).orElseThrow(CourseService::unknown);
+        Course course = find(courseId).filter(c -> Objects.equals(c.userId(), userId)).orElseThrow(CourseService::unknown);
+        requireOpen(course);
+        if (!within(school, userId, alliance)) {
+            throw ApiException.conflict("Diese Schule gehört nicht zu deinem Verbund.");
+        }
+        db.sql("UPDATE courses SET shared = true WHERE id = :id").param("id", courseId).update();
+        buildingChanged(schoolId);
+        tellAlliance(school, true);
+        return buildings.find(schoolId).orElseThrow();
+    }
+
+    /** Alle offenen Lehrgänge des Verbunds, die eigenen eingeschlossen, der nächste zuerst. */
+    public List<OpenCourse> openFor(long userId) {
+        Long alliance = memberships.of(userId).map(Membership::allianceId).orElse(null);
+        if (alliance == null) {
+            return List.of();
+        }
+        return db.sql("""
+                        SELECT c.id, u.name FROM courses c JOIN users u ON u.id = c.user_id
+                            JOIN alliance_members m ON m.user_id = c.user_id AND m.alliance_id = :alliance
+                        WHERE c.shared AND c.building_id IS NOT NULL AND c.starts_at > now()
+                        ORDER BY c.starts_at, c.id""")
+                .param("alliance", alliance).query((rs, i) -> Map.entry(rs.getLong(1), name(rs))).list().stream()
+                .flatMap(e -> find(e.getKey()).stream().flatMap(c -> buildings.find(c.buildingId()).stream()
+                        .filter(b -> within(b, c.userId(), alliance)).map(b -> new OpenCourse(c.id(),
+                        catalog.training(c.trainingId()).key(), c.userId(), e.getValue(), b.id(), b.name(), b.place(),
+                        personnel.ofCourse(c.id()).size(), b.seats(), c.startsAt(), c.endsAt(), c.price(owner(b), userId))))).toList();
+    }
+
     /** Schulen der anderen Mitglieder, in denen dieser Spieler Lehrgänge starten oder besuchen kann. */
     public List<School> sharedWith(long userId) {
         Long alliance = memberships.of(userId).map(Membership::allianceId).orElse(null);
@@ -423,6 +471,12 @@ public class CourseService implements JobHandler {
 
     private int sharedRooms(Building school) {
         return settings.getBoolean("trainings.sharing") ? Math.min(school.sharedRooms(), school.classrooms()) : 0;
+    }
+
+    /** Wer den Verbund gewechselt hat, bringt fremde Schulen nicht in den neuen mit. */
+    private boolean within(Building school, long host, Long alliance) {
+        return school.allianceId() != null ? school.allianceId().equals(alliance)
+                : school.userId() == host || comrades(school.userId(), alliance);
     }
 
     private boolean comrades(long other, Long alliance) {
@@ -558,9 +612,14 @@ public class CourseService implements JobHandler {
         touched.forEach(this::buildingChanged);
     }
 
-    /** Die Schule eines Spielers sieht der Verbund nur, solange sie freigegeben ist oder einen offenen Lehrgang hat. */
+    /**
+     * Die Schule eines Spielers sieht der Verbund nur, solange sie freigegeben ist oder einen offenen Lehrgang hat. Von einer Schule des
+     * Verbunds erfahren alle schon über das Gebäude, neu ist für sie nur ein offener Lehrgang.
+     */
     private void tellAlliance(Building school, boolean open) {
-        if (school != null && school.allianceId() == null && (open || school.sharedRooms() > 0)) {
+        if (school != null && school.allianceId() != null && open) {
+            events.publishEvent(new SchoolsChanged(school.allianceId()));
+        } else if (school != null && school.allianceId() == null && (open || school.sharedRooms() > 0)) {
             memberships.of(school.userId()).ifPresent(m -> events.publishEvent(new SchoolsChanged(m.allianceId())));
         }
     }

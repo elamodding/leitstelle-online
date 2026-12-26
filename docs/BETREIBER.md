@@ -8,7 +8,9 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
   gezogen wird, mit Ziel, Organisation, Anzahl, Credits, Boostern und eigenem Text. Änderungen gelten ab dem nächsten Zeitraum. Abschalten lassen sie sich
   unter „System“ → „Funktionen“
 - Einsätze, die Disponenten allein erledigen, zählen nicht. Ausgenommen sind auch die Übungsstadt und temporäre Sitzungen
-- Die Datenbankmigration V84 läuft automatisch
+- **Lehrgänge an mehreren Schulen:** Unter „Inhalte“ → „Lehrgänge“ gibt es das Feld „Gibt es auch an diesen Schulen“. In den Globalen Schulen kannst du
+  die neuen Lehrgänge einplanen, bestehende Pläne ändern sich nicht
+- Die Datenbankmigrationen V84 und V85 laufen automatisch
 
 ## 0.55.0
 

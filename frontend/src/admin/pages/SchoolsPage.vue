@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { schoolKeys } from '@/lib/courses'
+import { schoolKeys, taughtAt } from '@/lib/courses'
 import { formatMoment, formatNumber } from '@/lib/format'
 import { trainingName } from '@/lib/staff'
 import type { GlobalPlan, GlobalSchool } from '@/lib/types'
@@ -32,7 +32,7 @@ const trainings = computed(() => [...(admin.choices?.trainings ?? [])].filter((t
 const fitting = computed(() => {
   const type = types.value.find((t) => t.key === form.value?.type)
   const keys = type ? schoolKeys(type, type.extensions.map((e) => e.key)) : []
-  return trainings.value.filter((t) => keys.includes(t.school) && !form.value?.plans.some((p) => p.training === t.key))
+  return taughtAt(trainings.value, keys).filter((t) => !form.value?.plans.some((p) => p.training === t.key))
 })
 const others = computed(() => (schools.value ?? []).filter((s) => s.id !== editing.value))
 const valid = computed(() => !!form.value?.type && !!form.value.name.trim() && !!point.value && form.value.plans.every((p) => p.training))

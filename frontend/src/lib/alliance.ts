@@ -18,6 +18,7 @@ export const PAGES = [
   { key: 'requests', label: 'Bewerbungen', icon: 'mail' },
   { key: 'treasury', label: 'Kasse', icon: 'coins' },
   { key: 'buildings', label: 'Gebäude', icon: 'stations' },
+  { key: 'courses', label: 'Lehrgänge', icon: 'school' },
   { key: 'majors', label: 'Großlagen', icon: 'missions' },
   { key: 'ads', label: 'Werbung', icon: 'radio' },
   { key: 'rules', label: 'Regeln', icon: 'rules' },

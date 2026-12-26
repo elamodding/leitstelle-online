@@ -156,8 +156,24 @@ class CourseSharingTest extends AllianceFixtures {
         long school = school(owner);
         ok(plan(owner, school, people(owner, 0, 1), 30, false));
         assertThat(joinCourse(guest, courseAt(school), people(guest, 0, 1)).status()).as("nicht offen").isEqualTo(404);
+        long first = courseAt(school);
+        assertThat(guest.get("/api/v1/alliance/courses").body()).isEmpty();
+        assertThat(guest.post("/api/v1/courses/" + first + "/share", null).status()).isEqualTo(404);
+        ok(owner.post("/api/v1/courses/" + first + "/share", null));
+        assertThat(guest.get("/api/v1/alliance/courses").body()).hasSize(1);
+        ok(delete(owner, "/api/v1/courses/" + first));
+        awaitBack(owner);
+        ok(share(owner, school, 0, 100));
         ok(plan(owner, school, people(owner, 1, 2), 30, true));
         long course = courseAt(school);
+        JsonNode open = guest.get("/api/v1/alliance/courses").body();
+        assertThat(open).hasSize(1);
+        assertThat(open.get(0).get("id").asLong()).isEqualTo(course);
+        assertThat(open.get(0).get("organiser").asText()).isEqualTo(owner.name);
+        assertThat(open.get(0).get("participants").asInt()).isEqualTo(1);
+        assertThat(open.get(0).get("price").asLong()).as("mit Gebühr").isEqualTo(COST + 100);
+        assertThat(owner.get("/api/v1/alliance/courses").body().get(0).get("price").asLong()).isEqualTo(COST);
+        assertThat(stranger.get("/api/v1/alliance/courses").body()).isEmpty();
         long before = credits(guest);
 
         assertThat(joinCourse(stranger, course, people(stranger, 0, 1)).status()).isEqualTo(404);
@@ -174,5 +190,24 @@ class CourseSharingTest extends AllianceFixtures {
         ok(delete(owner, "/api/v1/courses/" + course));
         assertThat(credits(guest)).isEqualTo(before);
         assertThat(freeOf(home(guest))).hasSize(12);
+    }
+
+    @Test
+    void foreignSchoolsStayBehindWhenSomeoneChangesTheAlliance() {
+        List<Client> members = alliance(2);
+        Client owner = members.get(0);
+        Client host = members.get(1);
+        long school = school(owner);
+        ok(share(owner, school, 1, 0));
+        ok(plan(host, school, people(host, 0, 1), 30, true));
+        long course = courseAt(school);
+        assertThat(owner.get("/api/v1/alliance/courses").body()).hasSize(1);
+        Client other = alliance(1).get(0);
+        db.sql("UPDATE alliance_members SET alliance_id = (SELECT alliance_id FROM alliance_members WHERE user_id = :other), "
+                + "rank_id = (SELECT rank_id FROM alliance_members WHERE user_id = :other) WHERE user_id = :host")
+                .param("other", other.id).param("host", host.id).update();
+        assertThat(other.get("/api/v1/alliance/courses").body()).isEmpty();
+        assertThat(joinCourse(other, course, people(other, 0, 1)).status()).isEqualTo(404);
+        assertThat(host.post("/api/v1/courses/" + course + "/share", null).status()).isEqualTo(409);
     }
 }
