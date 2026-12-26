@@ -17,7 +17,7 @@ export interface TourChapter {
 }
 
 const NEXT: Partial<Record<Org, TourChapter['points']>> = {
-  fire: ['Baue eine Ausbaustufe für den nächsten Stellplatz. Danach passen eine Drehleiter (DLK) und ein Einsatzleitwagen (ELW).', 'Schicke Leute auf den Lehrgang für Atemschutz (AGT), sobald du neues Personal hast.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
+  fire: ['Baue eine Ausbaustufe für den nächsten Stellplatz. Danach passen eine Drehleiter (DLK) und ein Einsatzleitwagen (ELW). Der ELW braucht einen Zugführer, den bildest du an einer Feuerwehrschule aus.', 'Schicke Leute auf den Lehrgang für Atemschutz (AGT), sobald du neues Personal hast.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
   ems: ['Baue eine Ausbaustufe und kaufe einen zweiten Rettungswagen, dann schaffst du mehrere Einsätze zugleich.', 'Ein Notarztstandort mit NEF bringt schwerere und besser bezahlte Fälle.', 'Ein eigenes Krankenhaus kannst du mit Fachabteilungen ausbauen.'],
   police: ['Baue eine Ausbaustufe und kaufe einen zweiten Streifenwagen, viele Einsätze brauchen zwei.', 'Baue den Zellentrakt, wenn deine Zellen oft voll sind.', 'Mit Lehrgängen kommen Diensthunde und Führungsfahrzeuge dazu.'],
   thw: ['Baue Ausbaustufen für neue Stellplätze. GKW und MzGW zusammen öffnen viele weitere Einsätze.', 'Mit Zugtrupp und Notversorgung schaltest du weitere Fachgruppen frei.', 'Eine Feuerwache in der Nähe bringt mehr Abwechslung.'],

@@ -43,13 +43,14 @@ public class VehicleRepository {
      * @param airHorn      Presslufthorn statt E-Horn, nur bei Typen mit dieser Auswahl von Bedeutung
      * @param schoolTrip   bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6
      * @param courseId     dieser Lehrgang, auf dem Heimweg {@code null}
+     * @param drone        mit Drohne an Bord, nur bei Typen mit dieser Wahl von Bedeutung, siehe {@code VehicleType.fitted}
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
                           List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment,
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
-                          boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId) {
+                          boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -59,7 +60,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone);
         }
 
         /**
@@ -70,7 +71,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone);
         }
 
         /**
@@ -82,7 +83,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone);
         }
 
         /** Letzter fester Standort. */
@@ -120,7 +121,7 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
-                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id,
+                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
@@ -303,6 +304,10 @@ public class VehicleRepository {
         db.sql("UPDATE vehicles SET air_horn = true, version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
+    public void setDrone(long id, boolean drone) {
+        db.sql("UPDATE vehicles SET drone = :drone, version = version + 1 WHERE id = :id").param("drone", drone).param("id", id).update();
+    }
+
     public void setDoctorPickup(long id, boolean pickup) {
         db.sql("UPDATE vehicles SET doctor_pickup = :pickup, version = version + 1 WHERE id = :id")
                 .param("pickup", pickup).param("id", id).update();
@@ -366,6 +371,6 @@ public class VehicleRepository {
                 Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
                 duty, duty != null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
-                Sql.nullableLong(rs, "course_id"));
+                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"));
     }
 }

@@ -1,3 +1,4 @@
+import { fittedType } from './drone'
 import { isHome } from './courses'
 import type { Bay, Building, BuildingExtension, BuildingType, EquipmentType, Vehicle, VehicleType } from './types'
 
@@ -55,8 +56,9 @@ export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: s
 export const usable = (type: EquipmentType, vehicle: Vehicle) =>
   vehicle.crew >= type.minCrew && type.requiredTrainings.every((n) => (vehicle.trainings[n.key] ?? 0) >= n.count)
 
-/** Fahrzeugtyp samt den Funktionen der verladenen Ausrüstung, die seine Besatzung bedienen kann. */
-export function equippedType(type: VehicleType | undefined, vehicle: Vehicle, equipment: ReadonlyMap<number, EquipmentType>): VehicleType | undefined {
+/** Fahrzeugtyp, mit oder ohne Drohne, samt den Funktionen der verladenen Ausrüstung, die seine Besatzung bedienen kann. */
+export function equippedType(base: VehicleType | undefined, vehicle: Vehicle, equipment: ReadonlyMap<number, EquipmentType>): VehicleType | undefined {
+  const type = fittedType(base, vehicle)
   if (!type || !vehicle.equipment.length) return type
   const loaded = vehicle.equipment.map((id) => equipment.get(id)).filter((e): e is EquipmentType => !!e && usable(e, vehicle))
   if (!loaded.length) return type

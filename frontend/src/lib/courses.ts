@@ -8,6 +8,10 @@ export const WAITS = [
   { minutes: 30, label: 'in 30 Minuten' },
   { minutes: 60, label: 'in 1 Stunde' },
   { minutes: 120, label: 'in 2 Stunden' },
+  { minutes: 240, label: 'in 4 Stunden' },
+  { minutes: 480, label: 'in 8 Stunden' },
+  { minutes: 720, label: 'in 12 Stunden' },
+  { minutes: 1440, label: 'in 1 Tag' },
 ] as const
 
 const LONGEST_SECONDS = 12 * 3600

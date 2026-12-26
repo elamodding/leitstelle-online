@@ -199,6 +199,11 @@ public class CourseService implements JobHandler {
         if (guest && school.courses().stream().filter(c -> !Objects.equals(c.userId(), school.userId())).count() >= sharedRooms(school)) {
             throw ApiException.conflict("Alle Lehrsäle, die für den Verbund frei sind, sind belegt.");
         }
+        long longest = settings.getLong("trainings.maxWaitHours");
+        if (waitMinutes > 60 * longest) {
+            throw ApiException.badRequest(longest == 0 ? "Lehrgänge beginnen gerade immer sofort." : "Die Schule wartet höchstens " + longest
+                    + (longest == 1 ? " Stunde." : " Stunden."));
+        }
         Instant now = Sql.now();
         Instant arrival = arrival(rides, now);
         Instant wanted = now.plus(Duration.ofMinutes(waitMinutes));
@@ -243,6 +248,29 @@ public class CourseService implements JobHandler {
         }
         enrol(userId, course, buildings.find(schoolId).orElseThrow(CourseService::unknown), stations, memberIds, rides, now);
         return buildings.find(schoolId).orElseThrow();
+    }
+
+    /** Der Veranstalter lässt den Unterricht sofort beginnen, sobald alle Fahrzeuge an der Schule sind. */
+    @Transactional
+    public Building begin(long userId, long courseId) {
+        long schoolId = find(courseId).map(Course::buildingId).orElseThrow(CourseService::unknown);
+        Set<Long> locks = lockIds(courseId);
+        locks.forEach(buildings::lock);
+        Course course = find(courseId).filter(c -> Objects.equals(c.userId(), userId)).orElseThrow(CourseService::unknown);
+        requireOpen(course);
+        if (vehicles.ofCourse(courseId).stream().anyMatch(v -> v.arriveAt() != null)) {
+            throw ApiException.conflict("Es sind noch nicht alle an der Schule angekommen.");
+        }
+        Instant now = Sql.now();
+        Instant endsAt = now.plus(Duration.between(course.startsAt(), course.endsAt()));
+        db.sql("UPDATE courses SET starts_at = :start, ends_at = :end WHERE id = :id")
+                .param("start", Sql.ts(now)).param("end", Sql.ts(endsAt)).param("id", courseId).update();
+        // Der Job für das alte Ende findet den Lehrgang dann nicht mehr.
+        jobs.schedule(FINISH_JOB, courseId, endsAt);
+        locks.forEach(this::buildingChanged);
+        Building school = buildings.find(schoolId).orElseThrow(CourseService::unknown);
+        tellAlliance(school, course.shared());
+        return school;
     }
 
     /** Vor Beginn: Der Veranstalter sagt den Lehrgang ab, alle anderen melden ihre Leute ab. Jeder bekommt sein Geld zurück. */

@@ -50,7 +50,9 @@ import de.leitstellelive.core.GameEvents.UserRegistered;
 import de.leitstellelive.discord.DiscordSettings.Config;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.discord.DiscordSettings.Topic;
+import de.leitstellelive.milestones.MilestoneService;
 import de.leitstellelive.realtime.Presence;
+import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.system.ReleaseCheck;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -191,6 +193,8 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordPulse pulse;
     private final GameAddress address;
     private final AllianceAds ads;
+    private final MilestoneService milestones;
+    private final RewardService rewards;
     private final TikTokFeed tiktok;
     private final JdbcClient db;
     private final Presence presence;
@@ -230,7 +234,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, GameAddress address, AllianceAds ads, TikTokFeed tiktok, JdbcClient db, Presence presence, ReleaseCheck releases,
+               DiscordGiveaways giveaways, DiscordPulse pulse, GameAddress address, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence, ReleaseCheck releases,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -247,6 +251,8 @@ public class DiscordBot extends ListenerAdapter {
         this.pulse = pulse;
         this.address = address;
         this.ads = ads;
+        this.milestones = milestones;
+        this.rewards = rewards;
         this.tiktok = tiktok;
         this.db = db;
         this.presence = presence;
@@ -1211,6 +1217,7 @@ public class DiscordBot extends ListenerAdapter {
         Config config = settings.current();
         Options options = config.options();
         post(options.news(), guild.get(), DiscordSetup.NEWS, channel -> news(channel, config));
+        post(true, guild.get(), DiscordSetup.NEWS, this::milestones);
         post(options.releases(), guild.get(), DiscordSetup.UPDATES, this::release);
         // Wer nach dem Update noch keinen eigenen Kanal hat, liest es bei den Ankündigungen.
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
@@ -1604,6 +1611,28 @@ public class DiscordBot extends ListenerAdapter {
                     send(channel, "📢 " + a.title, a.text, DiscordSetup.PING_NEWS);
                     posted("news", String.valueOf(a.id));
                 });
+    }
+
+    /** Dank für einen erreichten Meilenstein, solange sich die Belohnung noch abholen lässt. */
+    private void milestones(StandardGuildMessageChannel channel) {
+        if (!milestones.enabled() || !milestones.plan().discord()) {
+            return;
+        }
+        record Party(long id, long reward) {
+        }
+        db.sql("SELECT m.id, m.reward_id FROM milestones m JOIN special_rewards s ON s.id = m.reward_id WHERE NOT m.skipped AND s.end_at > now() "
+                        + "AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'milestone' AND p.ref = m.id::text) ORDER BY m.id LIMIT 5")
+                .query((rs, i) -> new Party(rs.getLong(1), rs.getLong(2))).list().forEach(party -> rewards.find(party.reward).ifPresent(special -> {
+                    List<String> gifts = new ArrayList<>();
+                    if (special.credits() > 0) {
+                        gifts.add("💰 " + number(special.credits()) + " Credits");
+                    }
+                    special.boosters().forEach(b -> gifts.add("⚡ " + b.label()));
+                    String text = special.text() + "\n\n### Als Dankeschön für alle Spieler\n" + String.join("\n", gifts)
+                            + "\n\nHol dir deine Belohnung im Spiel unter „Boni“. Sie läuft ab " + stamp(special.endAt());
+                    remember("milestone", String.valueOf(party.id),
+                            () -> send(channel, "🎉 Danke! " + special.title(), text, DiscordSetup.PING_NEWS));
+                }));
     }
 
     /** Die Meldung kommt sofort, der Minutentakt holt nach, was der Bot verpasst hat. */

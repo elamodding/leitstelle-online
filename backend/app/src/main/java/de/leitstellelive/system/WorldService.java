@@ -100,6 +100,7 @@ public class WorldService {
         limits.put("dutyMin", settings.getLong("volunteer.dutyMinSeconds"));
         limits.put("dutyMax", settings.getLong("volunteer.dutyMaxSeconds"));
         limits.put("courseSharing", settings.getBoolean("trainings.sharing") ? 1 : 0);
+        limits.put("courseMaxWait", 60 * settings.getLong("trainings.maxWaitHours"));
         limits.put("courseMaxFee", settings.getLong("trainings.maxFee"));
         for (String org : List.of("fire", "ems", "police", "other")) {
             limits.put(org + "TurnoutMin", settings.getLong("turnout." + org + "MinSeconds"));
@@ -128,6 +129,8 @@ public class WorldService {
         limits.put("missionRadius", radius);
         limits.put("terrainRadius", PlaceService.terrainReach(radius));
         limits.put("callBonus", settings.getDouble("calls.bonus"));
+        limits.put("leaderBonus", settings.getDouble("missions.leaderBonus"));
+        limits.put("leaderVehicles", settings.getLong("missions.leaderVehicles"));
         limits.put("graphicPacks", settings.getLong("graphics.maxPacks"));
         limits.put("graphicImages", settings.getLong("graphics.maxImages"));
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));

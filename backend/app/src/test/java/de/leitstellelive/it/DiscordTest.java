@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.discord.DiscordBot;
 import de.leitstellelive.discord.DiscordLinks;
 import de.leitstellelive.it.FakeDiscord.Call;
+import de.leitstellelive.milestones.MilestoneService;
 import de.leitstellelive.users.Role;
 import java.net.URI;
 import java.time.Duration;
@@ -37,6 +38,8 @@ class DiscordTest extends AdminFixtures {
     DiscordLinks links;
     @Autowired
     DiscordBot bot;
+    @Autowired
+    MilestoneService milestones;
     private FakeDiscord discord;
     private Client owner;
 
@@ -287,6 +290,22 @@ class DiscordTest extends AdminFixtures {
 
     private void round() {
         ReflectionTestUtils.invokeMethod(bot, "post");
+    }
+
+    @Test
+    void theBotThanksForAMilestoneOnce() {
+        connect();
+        setup();
+        milestones.reach(MilestoneService.Type.ONLINE, 10);
+        try {
+            round();
+            round();
+            assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString())
+                    .contains("Danke! 10 Spieler gleichzeitig", "10.000 Credits", "<@&"));
+        } finally {
+            db.sql("DELETE FROM special_rewards WHERE id IN (SELECT reward_id FROM milestones)").update();
+            db.sql("DELETE FROM milestones").update();
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useGame } from '@/game'
+import { fittedType } from '@/lib/drone'
 import { useGuide } from '@/guide'
 import { isUnfinished, remaining } from '@/lib/construction'
 import { api, viewedPlayer } from '@/lib/api'
@@ -130,7 +131,7 @@ onBeforeUnmount(() => {
           <button class="link" title="Auf der Karte zeigen" @click="game.locate(vehicle)">{{ vehicle.callsign }}</button>
           <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
           <button class="btn btn-small btn-quiet more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
-          <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, game.vehicleType.get(vehicle.typeId), game.trainings, building.volunteer ? game.limits.minBreathing : 0) }}</small>
+          <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, fittedType(game.vehicleType.get(vehicle.typeId), vehicle), game.trainings, building.volunteer ? game.limits.minBreathing : 0) }}</small>
         </li>
         <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
       </ul></div>

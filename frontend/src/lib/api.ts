@@ -247,6 +247,7 @@ export const api = {
   startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number }) =>
     request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),
   joinCourse: (id: number, ids: number[], vehicleIds: number[]) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds }),
+  beginCourse: (id: number) => request<Building>('POST', `/api/v1/courses/${id}/start`),
   leaveCourse: (id: number) => request<Building | undefined>('DELETE', `/api/v1/courses/${id}`),
   shareSchool: (id: number, rooms: number, fee: number) => request<Building>('PUT', `/api/v1/buildings/${id}/sharing`, { rooms, fee }),
   allianceSchools: () => request<School[]>('GET', '/api/v1/alliance/schools'),
@@ -258,6 +259,8 @@ export const api = {
     request<Vehicle[]>('PUT', `/api/v1/vehicles/${vehicleId}/duty`, { ...duty, scope }),
   setDoctorPickup: (vehicleId: number, pickup: boolean) =>
     request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/doctor`, { pickup }),
+  setDrone: (vehicleId: number, drone: boolean) =>
+    request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/drone`, { drone }),
   setOutOfService: (vehicleId: number, outOfService: boolean) =>
     request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/service`, { outOfService }),
   relocate: (vehicleId: number, buildingId: number) =>

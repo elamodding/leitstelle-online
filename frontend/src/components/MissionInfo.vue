@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { PROTOCOL_FIELDS } from '@/lib/call'
 import { formatDateTime, formatFactor, formatNumber } from '@/lib/format'
+import { isLed } from '@/lib/staff'
 import type { Mission } from '@/lib/types'
 import CallTranscript from './CallTranscript.vue'
 import UiIcon from './UiIcon.vue'
@@ -14,6 +15,10 @@ const game = useGame()
 const open = ref(true)
 const notes = computed(() => PROTOCOL_FIELDS.map((f) => ({ ...f, text: props.mission.protocol[f.key] })).filter((n) => n.text))
 
+/** Zugführer: ab so vielen Fahrzeugen vor Ort gibt es dafür mehr Credits. */
+const onSite = computed(() => game.vehiclesAt(props.mission).filter((v) => v.status === 4 || v.status === 5))
+const led = computed(() => onSite.value.length >= game.limits.leaderVehicles && onSite.value.some((v) => isLed(v, game.vehicleType.get(v.typeId))))
+const large = computed(() => !props.mission.global && game.limits.leaderBonus > 0 && props.mission.vehiclesOnSite + props.mission.vehiclesEnroute >= game.limits.leaderVehicles)
 const pumping = computed(() => props.mission.requirements.some((r) => r.label.includes('Pumpenleistung')))
 </script>
 
@@ -40,6 +45,8 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
       </details>
       <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
+      <p v-if="large && led" class="split">Ein Zugführer führt vom Einsatzleitwagen aus. Dafür gibt es {{ Math.round(game.limits.leaderBonus * 100) }} % mehr Credits.</p>
+      <p v-else-if="large" class="split">Steht hier am Ende ein Einsatzleitwagen der Feuerwehr mit Zugführer, gibt es {{ Math.round(game.limits.leaderBonus * 100) }} % mehr Credits, ab {{ game.limits.leaderVehicles }} Fahrzeugen vor Ort.</p>
       <p v-if="mission.global" class="split">Globale Großschadenslage: Alle Spieler arbeiten hier gemeinsam. Wer Fahrzeuge schickt, bekommt seinen Anteil der Credits.<template v-if="mission.expiresAt"> Sie endet spätestens {{ formatDateTime(mission.expiresAt) }}.</template></p>
       <p v-else-if="mission.major" class="split">Die Vergütung teilen sich alle Beteiligten nach eingesetzten Fahrzeugen.</p>
       <p v-else-if="mission.allianceId" class="split">{{ Math.round(game.limits.ownerShare * 100) }} % gehen an {{ mission.ownerName }}, der Rest an alle Beteiligten nach eingesetzten Fahrzeugen.</p>

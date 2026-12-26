@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.mail.MailSettings;
+import de.leitstellelive.milestones.MilestoneService;
 import de.leitstellelive.newsletter.NewsletterSender;
 import de.leitstellelive.users.Role;
 import java.io.IOException;
@@ -35,6 +36,8 @@ class NewsletterTest extends AdminFixtures {
     TreasuryService treasury;
     @Autowired
     TransactionTemplate tx;
+    @Autowired
+    MilestoneService milestones;
     private FakeMail server;
 
     @BeforeEach
@@ -206,9 +209,13 @@ class NewsletterTest extends AdminFixtures {
                 + "('Bald', '', now() + interval '1 hour', now() + interval '1 day', 25)").update();
         db.sql("INSERT INTO news (title, text, author, published_at) VALUES ('Frisch', 'Gerade erst', 'Ole', now()), "
                 + "('Teamtreffen', 'Kommt alle', 'Ole', now() - interval '10 minutes'), ('Alt', 'Lange her', 'Ole', now() - interval '9 days')").update();
+        // Davon erzählt nur das Spiel und Discord.
+        milestones.reach(MilestoneService.Type.ONLINE, 10);
         events.forget();
         sender.run();
         sender.run();
+        db.sql("DELETE FROM special_rewards WHERE id IN (SELECT reward_id FROM milestones)").update();
+        db.sql("DELETE FROM milestones").update();
         assertThat(mailsTo(reader)).hasSize(2).anyMatch(m -> m.contains("Sturmwoche") && m.contains("+25 % Credits"))
                 .anyMatch(m -> m.contains("Teamtreffen"));
         assertThat(mailsTo(other)).isEmpty();

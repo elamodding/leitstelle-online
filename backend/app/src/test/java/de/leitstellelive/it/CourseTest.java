@@ -3,8 +3,10 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -85,6 +87,50 @@ class CourseTest extends StaffFixtures {
         awaitBack(player);
         assertThat(value("SELECT count(*) FROM personnel WHERE building_id = :id AND course_id IS NOT NULL",
                 station, Long.class)).isZero();
+    }
+
+    private Response waiting(Client client, long school, List<Long> ids, int minutes) {
+        return client.post("/api/v1/buildings/" + school + "/courses", Map.of("training", "gefahrgut", "ids", ids, "vehicleIds", carriers(ids),
+                "waitMinutes", minutes));
+    }
+
+    @Test
+    void theSchoolWaitsUpToADayUnlessTheOrganiserBeginsEarlier() {
+        Client player = rich();
+        long station = station(player);
+        long school = school(player);
+        long vehicle = bought(player, station, "lf-20");
+        assertThat(waiting(player, school, crewOf(vehicle), 1441).status()).isEqualTo(400);
+
+        JsonNode open = waiting(player, school, crewOf(vehicle), 1440).body().get("courses").get(0);
+        Instant start = Instant.parse(open.get("startsAt").asText());
+        Instant end = Instant.parse(open.get("endsAt").asText());
+        assertThat(start).isAfter(Instant.now().plus(Duration.ofHours(23)));
+
+        String begin = "/api/v1/courses/" + open.get("id").asLong() + "/start";
+        assertThat(player().post(begin, null).status()).isEqualTo(404);
+        eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE course_id = :id AND arrive_at IS NOT NULL",
+                open.get("id").asLong(), Long.class) == 0);
+        Response begun = player.post(begin, null);
+        assertThat(begun.status()).as("%s", begun.body()).isEqualTo(200);
+        JsonNode running = begun.body().get("courses").get(0);
+        assertThat(Instant.parse(running.get("startsAt").asText())).isBefore(Instant.now().plusSeconds(1));
+        assertThat(Duration.between(Instant.parse(running.get("startsAt").asText()), Instant.parse(running.get("endsAt").asText())))
+                .isEqualTo(Duration.between(start, end));
+        assertThat(player.post(begin, null).status()).isEqualTo(409);
+    }
+
+    @Test
+    void theLongestWaitIsASetting() {
+        Client player = rich();
+        long vehicle = bought(player, station(player), "lf-20");
+        long school = school(player);
+        settings.set("trainings.maxWaitHours", 2);
+        try {
+            assertThat(waiting(player, school, crewOf(vehicle), 240).body().toString()).contains("höchstens 2 Stunden");
+        } finally {
+            settings.set("trainings.maxWaitHours", 24);
+        }
     }
 
     @Test

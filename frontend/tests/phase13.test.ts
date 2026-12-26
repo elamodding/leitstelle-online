@@ -14,6 +14,7 @@ describe('Freiwillige Feuerwehr', () => {
     expect(breathingNeed(engine, 2)).toBe(2)
     expect(breathingNeed({ ...engine, maxCrew: 1 }, 2)).toBe(1)
     expect(breathingNeed({ ...engine, org: 'ems' }, 2)).toBe(0)
+    expect(breathingNeed({ ...engine, maxCrew: 2, requiredTrainings: [{ key: 'drohne', count: 2 }] }, 2)).toBe(0)
   })
 
   it('explains why a vehicle is not ready', () => {

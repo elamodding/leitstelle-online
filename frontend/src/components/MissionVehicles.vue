@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
-import { BREATHING } from '@/lib/staff'
+import { BREATHING, isLed } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { isWaiting } from '@/lib/volunteers'
 import FmsBadge from './FmsBadge.vue'
@@ -15,6 +15,7 @@ const emit = defineEmits<{ recall: [vehicles: Vehicle[]] }>()
 const game = useGame()
 
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
+const leader = (v: Vehicle) => (isLed(v, game.vehicleType.get(v.typeId)) ? 'mit Zugführer' : '')
 const crew = (v: Vehicle) => `${v.crew} ${v.crew === 1 ? 'Kraft' : 'Kräfte'}${v.trainings[BREATHING] ? `, davon ${v.trainings[BREATHING]} AGT` : ''}`
 const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.missions.get(props.missionId)?.helpers[v.userId] ?? game.memberName(v.userId))
 const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer Einsatz'
@@ -48,7 +49,7 @@ const { sorted, sortBy, ariaSort } = useSorting(
         <FmsBadge :status="game.statusOf(vehicle)" />
         <div class="main">
           <p class="name"><b>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</b> {{ vehicle.callsign }}</p>
-          <p class="muted">{{ [station(vehicle), crew(vehicle), owner(vehicle)].filter(Boolean).join(' · ') }}</p>
+          <p class="muted">{{ [station(vehicle), crew(vehicle), leader(vehicle), owner(vehicle)].filter(Boolean).join(' · ') }}</p>
           <p v-if="queued" class="muted">kommt nach: {{ before(vehicle) }}<template v-if="vehicle.nextMissionIds.length > 1"> ({{ vehicle.nextMissionIds.indexOf(missionId) + 1 }}. von {{ vehicle.nextMissionIds.length }} Folgeeinsätzen)</template></p>
           <p v-else-if="vehicle.nextMissionIds.length" class="muted">danach: {{ vehicle.nextMissionIds.map(keyword).join(', ') }}</p>
           <p v-if="enroute && isWaiting(vehicle, game.now)" class="muted">rückt aus in {{ formatDuration((new Date(vehicle.departAt!).getTime() - game.now) / 1000) }}</p>

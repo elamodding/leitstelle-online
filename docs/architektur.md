@@ -45,6 +45,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `graphics` | Bilder und Grafikpacks der Spieler (`GraphicsService`, `ImageStore`), Galerie und Freigabe (`GalleryService`) |
 | `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
 | `creators` | Creator-Codes: Registrieren mit Code, Nachtragen, Stufen auszahlen (`CreatorService`) |
+| `milestones` | Meilensteine der Gemeinschaft (`MilestoneService`): legt beim Erreichen eine besondere Belohnung an, `DiscordBot` bedankt sich dafür |
 | `rewards` | tägliche und besondere Belohnungen (`RewardService`), Booster und ihre Wirkung (`BoosterService`) |
 | `news` | Ankündigungen und Neuigkeiten |
 | `support` | Tickets |
@@ -854,6 +855,8 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `demolition.refundHours` | 24 | Frist für kostenlosen Abriss mit voller Erstattung |
 | `demolition.feePercent` | 10 | Gebühr danach in Prozent des Baupreises, je Ausbau |
 | `trainings.durationFactor` | 1.0 | Faktor auf die Dauer der Lehrgänge |
+| `trainings.maxWaitHours` | 24 | So lange wartet eine Schule höchstens auf weitere Teilnehmer |
+| `missions.leaderBonus`, `.leaderVehicles` | 0.1, 3 | Zuschlag mit Zugführer auf einem Einsatzleitwagen, ab so vielen Fahrzeugen vor Ort |
 | `trainings.sharing`, `trainings.maxFee` | an, siehe `SettingsService` | Lehrsäle eigener Schulen für den Verbund, höchste Gebühr je Teilnehmer |
 | `crewCalls.share`, `.pauseMinutes`, `.maxTurns`, `.bonus` | 0.25, 20, 4, 250 | Einzelruf: Wahrscheinlichkeit, Mindestabstand, Antworten, Credits |
 | `radio.controlShare` | 0.5 | Anteil der Lagemeldungen an das Leitstellengebäude |

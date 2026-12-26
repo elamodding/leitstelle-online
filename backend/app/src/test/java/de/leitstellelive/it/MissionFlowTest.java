@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +36,34 @@ class MissionFlowTest extends PersonFixtures {
         // Der Funk hält die Statusfolge 3 -> 4 -> 1 fest.
         assertThat(db.sql("SELECT status FROM radio_messages WHERE vehicle_id = :id ORDER BY id")
                 .param("id", vehicle).query(Integer.class).list()).containsExactly(3, 4, 1);
+    }
+
+    /** Nur mit einem Zugführer auf dem Einsatzleitwagen und erst ab drei Fahrzeugen gibt es den Zuschlag von 10 %. */
+    @Test
+    void aPlatoonLeaderEarnsMoreOnLargerMissions() {
+        assertThat(earned(true, "lf-20")).isEqualTo(1100);
+        assertThat(earned(false, "lf-20")).isEqualTo(1000);
+        assertThat(earned(true)).as("nur zwei Fahrzeuge").isEqualTo(1000);
+    }
+
+    private long earned(boolean led, String... more) {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        long engine = vehicle(player, station, "lf-20");
+        long command = vehicle(player, station, "elw-1");
+        db.sql("UPDATE personnel SET trainings_json = CASE WHEN :led THEN trainings_json || '[\"zugfuehrer\"]'::jsonb ELSE trainings_json - 'zugfuehrer' END "
+                + "WHERE vehicle_id = :id").param("led", led).param("id", command).update();
+        db.sql("UPDATE vehicles SET status = 2, crew = 2, crew_trainings_json = CASE WHEN :led THEN '{\"zugfuehrer\": 1}'::jsonb ELSE '{}'::jsonb END WHERE id = :id")
+                .param("led", led).param("id", command).update();
+        List<Long> all = new ArrayList<>(List.of(command, engine));
+        for (String type : more) {
+            all.add(vehicle(player, station, type));
+        }
+        long mission = mission(player, "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":1}]", 2, 1000, List.of(), List.of());
+        long before = credits(player);
+        player.alarm(mission, all.toArray(Long[]::new));
+        eventually().until(() -> missionState(mission).equals("DONE"));
+        return credits(player) - before;
     }
 
     /** Zwei LF 20 pumpen zusammen 4.000 l/min, nötig sind 1.000. Höchstens geht es dreimal so schnell. */

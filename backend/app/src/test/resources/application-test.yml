@@ -11,6 +11,8 @@ spring:
       port: ${REDIS_PORT:6390}
       database: ${REDIS_TEST_DB:5}
 app:
+  # Die Tests legen viele Konten an, das wären lauter Meilensteine.
+  milestones-pause: 86400000
   # Kein Test fragt GitHub.
   release-url: http://127.0.0.1:9/latest
   discord-url: http://127.0.0.1:${TEST_PORTS:1899}3/api

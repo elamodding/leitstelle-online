@@ -256,6 +256,32 @@ public class Catalog {
             return Math.max(1, capabilities.path("persons").asInt(1));
         }
 
+        /** Fährt der Spieler dieses Fahrzeug wahlweise mit oder ohne Drohne? */
+        public boolean droneChoice() {
+            return capabilities.path("droneSeats").asInt() > 0;
+        }
+
+        /**
+         * Das Fahrzeug in dieser Zusammenstellung. {@code capabilities.droneSeats} nennt die Plätze neben der Drohne, mit ihr ist es
+         * kein Mannschaftstransporter. Ohne sie braucht es keine Drohnensteuerer. Andere Typen bleiben, wie sie sind.
+         */
+        public VehicleType fitted(boolean drone) {
+            if (!droneChoice()) {
+                return this;
+            }
+            ObjectNode changed = capabilities.deepCopy();
+            ArrayNode roles = changed.putArray("roles");
+            capabilities.path("roles").forEach(r -> {
+                if (!r.asText().equals(drone ? "MTF" : "DROHNE")) {
+                    roles.add(r);
+                }
+            });
+            int seats = drone ? Math.min(maxCrew, capabilities.path("droneSeats").asInt()) : maxCrew;
+            return new VehicleType(id, key, name, shortName, org, Math.min(minCrew, seats), seats, radioCode, changed, speedFactor, cost,
+                    allowedBuildings, icon, drone ? requiredTrainings : requiredTrainings.stream().filter(n -> !n.key().equals(DRONE)).toList(),
+                    active);
+        }
+
         /** Ladefläche für Rollcontainer. */
         public int load() {
             return capabilities.path("load").asInt();
@@ -280,6 +306,10 @@ public class Catalog {
         }
     }
 
+    /** Ausbildung zum Zugführer, führt von einem Einsatzleitwagen aus. */
+    public static final String PLATOON_LEADER = "zugfuehrer";
+    /** Ausbildung zum Drohnensteuerer. */
+    private static final String DRONE = "drohne";
     /** Ausbildung zum Atemschutzgeräteträger. */
     public static final String BREATHING_APPARATUS = "agt";
 
@@ -288,7 +318,7 @@ public class Catalog {
             "thw", "GKW");
     private static final double DEFAULT_AIR_SPEED = 220;
     /** Zahlen, die nichts über die Leistung aussagen und sich deshalb nicht addieren. */
-    private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons");
+    private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons", "droneSeats");
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
@@ -478,6 +508,11 @@ public class Catalog {
         return data().vehicles.get(id);
     }
 
+    /** Mit der Wahl des Spielers, siehe {@link VehicleType#fitted}. */
+    public VehicleType vehicleType(long id, boolean drone) {
+        return vehicleType(id).fitted(drone);
+    }
+
     public List<EquipmentType> equipmentTypes() {
         return List.copyOf(data().equipment.values());
     }
@@ -490,8 +525,8 @@ public class Catalog {
      * Fahrzeugtyp samt der Ausrüstung, die dieses Fahrzeug dabei hat und die seine Besatzung bedienen kann: Funktionen
      * kommen dazu, Wasser und Pumpenleistung werden zusammengezählt.
      */
-    public VehicleType equipped(long typeId, List<Long> equipment, int crew, Map<String, Integer> trainings) {
-        VehicleType type = vehicleType(typeId);
+    public VehicleType equipped(long typeId, boolean drone, List<Long> equipment, int crew, Map<String, Integer> trainings) {
+        VehicleType type = vehicleType(typeId, drone);
         List<EquipmentType> usable = equipment.stream().map(this::equipmentType)
                 .filter(e -> e.usableBy(crew, trainings)).toList();
         return usable.isEmpty() ? type : merge(type, usable);
@@ -516,9 +551,9 @@ public class Catalog {
     }
 
     /** Pflichtausbildungen eines Fahrzeugs samt denen für die verladene Ausrüstung, je Lehrgang die höchste Zahl. */
-    public List<TrainingNeed> trainingNeeds(long typeId, List<Long> equipment) {
+    public List<TrainingNeed> trainingNeeds(long typeId, boolean drone, List<Long> equipment) {
         Map<String, Integer> result = new LinkedHashMap<>();
-        Stream.concat(vehicleType(typeId).requiredTrainings().stream(),
+        Stream.concat(vehicleType(typeId, drone).requiredTrainings().stream(),
                         equipment.stream().flatMap(id -> equipmentType(id).requiredTrainings().stream()))
                 .forEach(n -> result.merge(n.key(), n.count(), Math::max));
         return result.entrySet().stream().map(e -> new TrainingNeed(e.getKey(), e.getValue())).toList();

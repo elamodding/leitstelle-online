@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { AllianceAd, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -133,6 +133,9 @@ export const adminApi = {
   grantBoosters: (grant: BoosterGrant) => post<{ players: number }>('/boosters', grant),
   withdrawBooster: (id: number) => remove(`/boosters/${id}`),
   saveSpecial: (id: number, reward: Omit<SpecialReward, 'id'>) => put<SpecialReward>(`/boosters/specials/${id}`, reward),
+  milestones: () => get<MilestoneOverview>('/milestones'),
+  saveMilestones: (plan: MilestonePlan) => put<MilestoneOverview>('/milestones', plan),
+  resetMilestones: () => remove<MilestoneOverview>('/milestones'),
   creators: () => get<CreatorOverview>('/creators'),
   saveCreator: (id: number, code: Pick<CreatorAdminCode, 'code' | 'userId' | 'active' | 'note' | 'plan'>) => put<CreatorAdminCode>(`/creators/${id}`, code),
   activateCreator: (id: number, active: boolean) => put<CreatorAdminCode>(`/creators/${id}/active`, { active }),

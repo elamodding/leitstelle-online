@@ -484,6 +484,17 @@ ungenutzte unter „Booster eines Spielers“ zurücknehmen.
 **Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
 Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
 
+## Meilensteine
+
+Recht `BOOSTERS`. Oben steht, wie viele Spieler gerade online und wie viele registriert sind. Erreicht eine der beiden Zahlen zum ersten Mal eine Stufe, legt
+das Spiel eine besondere Belohnung an, die jeder Spieler unter „Boni“ abholt, und der Bot bedankt sich im Ankündigungskanal.
+
+- **Stufen:** Anzahl, Credits und Booster, höchstens 40 je Liste. Eine Stufe ohne Belohnung nimmt das Spiel nicht an
+- **Texte:** `{anzahl}` wird durch die Zahl ersetzt. Die Überschrift erscheint im Spiel und auf Discord
+- **Abholbar** 1 bis 60 Tage, danach verfällt die Belohnung
+- Werden mehrere Stufen auf einmal erreicht, zählt nur die höchste, die übrigen stehen als übersprungen in der Liste. Eine erreichte Zahl zählt nie wieder
+- „Auf Vorgabe zurücksetzen“ stellt Stufen und Texte des Spiels wieder her. Abschalten lässt sich alles unter „System“
+
 ## Creator-Codes
 
 Recht `CREATORS`. Ein Creator-Code gehört einem Spieler. Wer ihn bei der Registrierung eingibt, bekommt eine Belohnung. Der Creator bekommt seine, sobald er
@@ -511,7 +522,15 @@ nur die Anzahl, keine Namen.
 **Bestehende Spieler:** Wer sich vor Version 0.45.0 registriert hat, wird beim Öffnen der Seite gefragt, ob er einen Code nachtragen möchte. Wie oft, steht unter
 „System“ bei „Start“, 0 schaltet die Frage ab. Alle anderen können den Code nur bei der Registrierung eingeben.
 
+## Zugführer
+
+Jeder Einsatzleitwagen der Feuerwehr braucht einen Zugführer, einstellbar unter „Inhalte“, „Fahrzeuge“, Ausbildungen. Führt ein Zugführer von einem
+Fahrzeug mit der Funktion ELW 1 oder ELW 2 aus (auch KdoW und MZF), gibt es ab
+`missions.leaderVehicles` Fahrzeugen den Zuschlag `missions.leaderBonus`, beide unter „Wirtschaft“. 0 schaltet den Zuschlag ab.
+
 ## Lehrgänge
+
+„Schulen warten höchstens“ unter „Wirtschaft“ begrenzt, wie lange eine Anmeldung offen bleibt, 0 bis 24 Stunden.
 
 Ein Fahrzeug bringt die Teilnehmer zur Schule, wartet dort im Status 6 und fährt sie heim. Hängt eines fest, holt „Status zurücksetzen“ im Leitstand oder
 beim Spieler es samt seinen Leuten sofort zurück. „Laufende Lehrgänge sofort beenden“ schickt alle auf den Heimweg.

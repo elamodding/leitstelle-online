@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.46.0
+
+### Für Betreiber
+
+- Neuer Bereich „Meilensteine“ mit dem Recht für Booster: Stufen, Credits, Booster und Texte für „gleichzeitig online“ und „registriert“, Laufzeit
+  der Belohnung und ob der Bot sich im Ankündigungskanal bedankt. Der Schalter dazu steht unter „System“
+- Gleich nach dem Update feiert das Spiel die höchste Stufe, die ihr schon erreicht habt. Niedrigere gelten als übersprungen, damit keine Flut von
+  Nachrichten kommt
+- Unter „Wirtschaft“ stehen der Zuschlag für Zugführer, ab wie vielen Fahrzeugen er gilt und wie lange Schulen höchstens warten
+- Beim Update bekommt in jedem Einsatzleitwagen der Feuerwehr jemand aus der Besatzung die Ausbildung zum Zugführer, bei Freiwilligen mehrere je Wache
+- Fahrzeuge mit der neuen Fähigkeit `droneSeats` (unter „Inhalte“, „Fahrzeuge“) rücken wahlweise ohne Drohne aus. Der Wert nennt die Plätze neben ihr
+- Die Datenbankmigrationen V68 bis V71 laufen automatisch. V71 stellt das MTF Drohne darauf um: 2 Plätze mit Drohne, 11 ohne. V70 stellt bei allen HLF die Funktion „Rüstfahrzeug“ sicher
+
 ## 0.45.0
 
 ### Für Betreiber

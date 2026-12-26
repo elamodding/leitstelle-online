@@ -72,6 +72,10 @@ class StationTest extends StaffFixtures {
         throw new AssertionError("Gebäude fehlt");
     }
 
+    private static void ok(Response response) {
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+    }
+
     private long only(long station) {
         return value("SELECT id FROM vehicles WHERE building_id = :id", station, Long.class);
     }
@@ -135,6 +139,38 @@ class StationTest extends StaffFixtures {
         // Eine Berufswache ist immer besetzt, und fremde Pläne gehen niemanden etwas an.
         assertThat(player.get("/api/v1/buildings/" + career + "/duties").status()).isEqualTo(404);
         assertThat(player().get("/api/v1/buildings/" + volunteers + "/duties").status()).isEqualTo(404);
+    }
+
+    /** Mit Drohne reichen zwei Piloten, auch ohne Atemschutz. Ohne sie braucht niemand die Ausbildung. */
+    @Test
+    void volunteersTakeTheDroneCarrierEitherWay() {
+        settings.set("volunteer.available", 1);
+        settings.set("volunteer.turnoutMinSeconds", 0);
+        settings.set("volunteer.turnoutMaxSeconds", 0);
+        Client player = rich();
+        long station = volunteers(player, "lf-20");
+        db.sql("UPDATE buildings SET extensions_json = '[\"drohneneinheit\"]' WHERE id = :id").param("id", station).update();
+        long vehicle = bought(player, station, "mtf-drohne");
+        db.sql("UPDATE personnel SET vehicle_id = NULL, trainings_json = '[]' WHERE building_id = :id").param("id", station).update();
+        List<Long> people = staffOf(station);
+        train(people.subList(0, 4), "agt");
+
+        ok(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", false), true));
+        assertThat(status(vehicle)).isEqualTo(2);
+        long transport = mission(player, "[{\"type\":\"vehicle\",\"role\":\"MTF\",\"count\":1}]", 1, 100, List.of(), List.of());
+        travelMillis = 100;
+        ok(player.alarm(transport, vehicle));
+        eventually().until(() -> missionState(transport).equals("DONE"));
+        awaitStatus(vehicle, 2);
+
+        ok(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", true), true));
+        assertThat(status(vehicle)).isEqualTo(6);
+        train(people.subList(4, 6), "drohne");
+        ok(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", true), true));
+        assertThat(status(vehicle)).isEqualTo(2);
+        long search = mission(player, "[{\"type\":\"vehicle\",\"role\":\"DROHNE\",\"count\":1}]", 1, 100, List.of(), List.of());
+        ok(player.alarm(search, vehicle));
+        eventually().until(() -> missionState(search).equals("DONE"));
     }
 
     @Test

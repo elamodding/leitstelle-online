@@ -426,7 +426,7 @@ public class MissionService {
     }
 
     private boolean canLeave(Vehicle vehicle) {
-        return crews.canLeave(catalog.vehicleType(vehicle.typeId()), vehicle.crew(), vehicle.trainings())
+        return crews.canLeave(catalog.vehicleType(vehicle.typeId(), vehicle.drone()), vehicle.crew(), vehicle.trainings())
                 || doctors.needed(vehicle);
     }
 
@@ -746,10 +746,36 @@ public class MissionService {
         return mission.workRemainingMs() == 0 && mission.workEndsAt() == null;
     }
 
+    /** Fahrzeuge am Einsatzort und solche, die von dort gerade jemanden wegbringen. */
+    private List<Vehicle> present(long missionId) {
+        List<Vehicle> result = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList());
+        result.addAll(without(vehicles.transportedFrom(missionId), result));
+        return result;
+    }
+
+    /**
+     * Mehr Credits, wenn ein Zugführer größere Einsätze von einem Einsatzleitwagen aus führt. Globale Großschadenslagen haben feste
+     * Beträge.
+     */
+    private long leadership(Mission mission) {
+        double bonus = settings.getDouble("missions.leaderBonus");
+        if (mission.global() || bonus == 0) {
+            return 0;
+        }
+        List<Unit> units = units(present(mission.id()));
+        boolean led = units.size() >= settings.getLong("missions.leaderVehicles") && units.stream().anyMatch(MissionService::isCommand);
+        return led ? Math.round(mission.credits() * bonus) : 0;
+    }
+
+    static boolean isCommand(Unit unit) {
+        return (unit.type().hasRole("ELW1") || unit.type().hasRole("ELW2")) && unit.trainings().getOrDefault(Catalog.PLATOON_LEADER, 0) > 0;
+    }
+
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
         long missionId = mission.id();
-        Map<Long, Long> shares = boosters.boosted(shares(mission));
+        long bonus = leadership(mission);
+        Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, bonus > 0));
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             vehicleService.release(vehicle, now);
@@ -766,27 +792,29 @@ public class MissionService {
      * Teilt die Vergütung auf. Der Besitzer eines freigegebenen Einsatzes behält einen festen Anteil, der Rest geht
      * nach Zahl der Fahrzeuge an alle Beteiligten, ihn eingeschlossen. Bei Großlagen gibt es keinen festen Anteil.
      * In der Reihenfolge ihrer Ankunft zählen nur Fahrzeuge, die noch etwas zu den Anforderungen oder zur Versorgung
-     * der Personen beitrugen. Sonst lohnte es sich, überzählige mitzuschicken.
+     * der Personen beitrugen. Sonst lohnte es sich, überzählige mitzuschicken. Bringt ein Zugführer mehr Credits ({@code led}),
+     * zählt auch das erste Fahrzeug, von dem aus einer führt.
      */
-    private Map<Long, Long> shares(Mission mission) {
+    private Map<Long, Long> shares(Mission mission, long credits, boolean led) {
         if (mission.allianceId() == null && !mission.global()) {
-            return Map.of(mission.userId(), mission.credits());
+            return Map.of(mission.userId(), credits);
         }
-        List<Vehicle> present = new ArrayList<>(vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene)
-                .toList());
-        present.addAll(without(vehicles.transportedFrom(mission.id()), present));
+        List<Vehicle> present = present(mission.id());
         List<Long> order = missions.arrivalOrder(mission.id());
         present.sort(Comparator.comparingInt(v -> order.indexOf(v.id())));
         Map<String, Integer> needs = PersonCare.allNeeds(persons.ofMission(mission.id()));
         Map<Long, Integer> counts = new TreeMap<>();
         List<Unit> used = new ArrayList<>();
         long before = 0;
+        boolean leaderOpen = led;
         for (Vehicle vehicle : present) {
             used.addAll(units(List.of(vehicle)));
             long after = rules.evaluate(mission.requirements(), used).stream()
                     .mapToLong(s -> Math.min(s.present(), s.required())).sum()
                     + PersonCare.covered(needs, used.stream().map(Unit::type).toList());
-            if (after > before) {
+            boolean leads = leaderOpen && isCommand(used.get(used.size() - 1));
+            leaderOpen &= !leads;
+            if (after > before || leads) {
                 counts.merge(vehicle.userId(), 1, Integer::sum);
                 before = after;
             } else {
@@ -797,7 +825,7 @@ public class MissionService {
             // Wer sie gestartet hat, bekommt nichts, wenn niemand geholfen hat.
             return Map.of();
         }
-        return split(mission.credits(), mission.major() ? 0 : settings.getDouble("alliance.ownerShare"),
+        return split(credits, mission.major() ? 0 : settings.getDouble("alliance.ownerShare"),
                 mission.userId(), counts);
     }
 
@@ -1072,7 +1100,7 @@ public class MissionService {
     }
 
     private Catalog.VehicleType equipped(Vehicle v) {
-        return catalog.equipped(v.typeId(), v.equipment(), v.crew(), v.trainings());
+        return catalog.equipped(v.typeId(), v.drone(), v.equipment(), v.crew(), v.trainings());
     }
 
     /** Zugriff haben der Besitzer, bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds, bei globalen alle. */

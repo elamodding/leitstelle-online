@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { fittedType } from '@/lib/drone'
 import { api, viewedPlayer } from '@/lib/api'
 import { isUnfinished } from '@/lib/construction'
 import { isHome, schoolTitle } from '@/lib/courses'
@@ -89,7 +90,7 @@ async function switchStaffing() {
 
 const banner = computed(() => building.value && game.looks.banner(building.value.userId, props.id, type.value?.key))
 const pictureOf = (vehicle: Vehicle) => packPicture(game.looks.vehicle(vehicle.userId, props.id, typeOf(vehicle)?.key))
-const typeOf = (vehicle: Vehicle) => game.vehicleType.get(vehicle.typeId)
+const typeOf = (vehicle: Vehicle) => fittedType(game.vehicleType.get(vehicle.typeId), vehicle)
 const reason = (vehicle: Vehicle) => notReadyReason(vehicle, typeOf(vehicle), game.trainings, building.value?.volunteer ? game.limits.minBreathing : 0)
   || (wantsCrew(vehicle, typeOf(vehicle)) && understaffed(vehicle.crew, typeOf(vehicle)!)) || ''
 

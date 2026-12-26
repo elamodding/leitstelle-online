@@ -213,8 +213,8 @@ public class PersonnelService implements ApplicationRunner {
             buildings.changed(building);
         } else if (joined > 0) {
             vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
-                            && (v.status() == 6 && !v.offDuty() || v.crew() < catalog.vehicleType(v.typeId()).minCrew()
-                            || !catalog.vehicleType(v.typeId()).canRespond(v.crew(), v.trainings())))
+                            && (v.status() == 6 && !v.offDuty() || v.crew() < catalog.vehicleType(v.typeId(), v.drone()).minCrew()
+                            || !catalog.vehicleType(v.typeId(), v.drone()).canRespond(v.crew(), v.trainings())))
                     .forEach(v -> crewNew(v.id()));
             buildings.changed(building);
         }
@@ -342,7 +342,7 @@ public class PersonnelService implements ApplicationRunner {
         requireProfessional(vehicle);
         fill(vehicle);
         Vehicle after = changed(vehicle);
-        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         if (!type.canRespond(after.crew(), after.trainings()) && !DoctorPickup.ready(after, type, after.crew(), after.trainings())) {
             throw ApiException.conflict("Auf der Wache fehlen freie Kräfte." + (type.requiredTrainings().isEmpty() ? ""
                     : type.requiredTrainings().stream().map(n -> n.count() + " mit " + catalog.trainingName(n.key()))
@@ -402,6 +402,25 @@ public class PersonnelService implements ApplicationRunner {
         return after;
     }
 
+    /** Nimmt die Drohne mit oder lässt sie auf der Wache, dann ist Platz für die ganze Mannschaft. */
+    @Transactional
+    public Vehicle setDrone(long userId, long vehicleId, boolean drone) {
+        Vehicle vehicle = lockVehicle(userId, vehicleId);
+        if (!catalog.vehicleType(vehicle.typeId()).droneChoice()) {
+            throw ApiException.badRequest("Dieses Fahrzeug fährt nicht wahlweise mit Drohne.");
+        }
+        vehicles.setDrone(vehicleId, drone);
+        Vehicle after = changed(vehicle);
+        VehicleType type = catalog.vehicleType(vehicle.typeId(), drone);
+        // Mehr Plätze füllen freie Kräfte. Mit Drohne bleibt die Einteilung stehen, wenn sie dafür reicht.
+        if (!volunteers.isVolunteer(vehicle.buildingId()) && (!drone || !type.canRespond(after.crew(), after.trainings()))) {
+            fill(after);
+            after = changed(after);
+        }
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return after;
+    }
+
     /**
      * Leitet Besatzung und Status aus dem Personal ab. Unterwegs bleibt alles, wie es ist, der nächste Aufruf folgt
      * dann bei der Rückkehr. Die Fahrzeugsperre sorgt dafür, dass dabei keine Änderung verloren geht.
@@ -416,7 +435,7 @@ public class PersonnelService implements ApplicationRunner {
         if (volunteers.isVolunteer(vehicle.buildingId())) {
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             Vehicle potential = volunteers.potential(vehicle);
-            VehicleType type = catalog.vehicleType(vehicle.typeId());
+            VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
             setCrew(vehicle, potential.crew(), potential.trainings(), (volunteers.canLeave(type, potential.crew(), potential.trainings())
                     || DoctorPickup.ready(vehicle, type, potential.crew(), potential.trainings()))
                     && (vehicle.unavailableUntil() == null || !vehicle.unavailableUntil().isAfter(Sql.now())));
@@ -426,11 +445,20 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void setCrew(Vehicle vehicle, List<Member> assigned) {
-        List<Member> crew = assigned.stream().filter(m -> !m.isAway()).toList();
+        VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
+        List<Member> crew = riders(type, assigned.stream().filter(m -> !m.isAway()).toList());
         Map<String, Integer> trainings = countTrainings(crew);
-        VehicleType type = catalog.vehicleType(vehicle.typeId());
         setCrew(vehicle, crew.size(), trainings,
                 type.canRespond(crew.size(), trainings) || DoctorPickup.ready(vehicle, type, crew.size(), trainings));
+    }
+
+    /** Neben der Drohne ist nur für einen Teil der Besatzung Platz, zuerst für die Drohnensteuerer. Die übrigen bleiben auf der Wache. */
+    private static List<Member> riders(VehicleType type, List<Member> crew) {
+        if (!type.droneChoice() || crew.size() <= type.maxCrew()) {
+            return crew;
+        }
+        List<String> wanted = type.requiredTrainings().stream().map(TrainingNeed::key).toList();
+        return crew.stream().sorted(Comparator.comparing(m -> !m.trainings().containsAll(wanted))).limit(type.maxCrew()).toList();
     }
 
     private void setCrew(Vehicle vehicle, int crew, Map<String, Integer> trainings, boolean canLeave) {
@@ -448,7 +476,7 @@ public class PersonnelService implements ApplicationRunner {
      * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
      */
     private void fill(Vehicle vehicle) {
-        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         List<Member> assigned = personnel.ofVehicle(vehicle.id());
         List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.isAway()).toList());
         personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.isAway())
@@ -459,7 +487,7 @@ public class PersonnelService implements ApplicationRunner {
         boolean pickup = vehicle.doctorPickup() && DoctorPickup.suits(type)
                 && pool.stream().noneMatch(m -> m.trainings().contains(DoctorPickup.DOCTOR));
         int seats = type.maxCrew() - (pickup ? 1 : 0);
-        for (TrainingNeed listed : catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment())) {
+        for (TrainingNeed listed : catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment())) {
             TrainingNeed need = pickup && listed.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : listed;
             long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
             crew.addAll(pool.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
