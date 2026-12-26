@@ -138,8 +138,10 @@ public class NewsletterSender {
                 newsletter.publish(Topic.EVENTS, "event:" + event.id(), "Event gestartet: " + event.name(), describe(event), null, event.endAt());
             }
             Instant now = Sql.now();
+            // Meilensteine kommen dicht hintereinander, davon erzählen das Spiel und Discord.
+            Set<Long> milestones = new HashSet<>(db.sql("SELECT reward_id FROM milestones WHERE reward_id IS NOT NULL").query(Long.class).list());
             for (RewardService.Special special : rewards.all()) {
-                if (!special.startAt().isAfter(now) && special.endAt().isAfter(now)) {
+                if (!milestones.contains(special.id()) && !special.startAt().isAfter(now) && special.endAt().isAfter(now)) {
                     newsletter.publish(Topic.EVENTS, "special:" + special.id(), "Belohnung für dich: " + special.title(), describe(special), null, special.endAt());
                 }
             }

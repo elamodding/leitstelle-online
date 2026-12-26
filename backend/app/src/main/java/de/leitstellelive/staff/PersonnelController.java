@@ -56,7 +56,7 @@ class PersonnelController {
                          @Size(max = 20, message = "Das sind zu viele Fahrzeuge auf einmal.")
                          Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds,
                          @Min(value = 0, message = "Die Anmeldung kann nicht in der Vergangenheit enden.")
-                         @Max(value = 120, message = "Die Anmeldung bleibt höchstens 2 Stunden offen.") int waitMinutes,
+                         @Max(value = 1440, message = "Die Anmeldung bleibt höchstens 1 Tag offen.") int waitMinutes,
                          boolean shared, @Min(0) Long fee) {
     }
 
@@ -113,6 +113,12 @@ class PersonnelController {
         return own(user, courses.join(user.id(), id, body.ids, body.vehicleIds));
     }
 
+    /** Der Veranstalter wartet nicht länger auf weitere Teilnehmer. */
+    @PostMapping("/courses/{id}/start")
+    ResponseEntity<Building> beginCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return own(user, courses.begin(user.id(), id));
+    }
+
     /** Vor Beginn: Der Veranstalter sagt ab, alle anderen melden nur ihre eigenen Leute ab. */
     @DeleteMapping("/courses/{id}")
     ResponseEntity<Building> withdraw(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
@@ -146,6 +152,15 @@ class PersonnelController {
     @PutMapping("/vehicles/{id}/doctor")
     Vehicle doctor(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DoctorRequest body) {
         return personnel.setDoctorPickup(user.id(), id, body.pickup);
+    }
+
+    record DroneRequest(boolean drone) {
+    }
+
+    /** Beim Alarmieren und in den Fahrzeugdetails: mit oder ohne Drohne ausrücken. */
+    @PutMapping("/vehicles/{id}/drone")
+    Vehicle drone(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DroneRequest body) {
+        return personnel.setDrone(user.id(), id, body.drone);
     }
 
     @PutMapping("/vehicles/{id}/service")

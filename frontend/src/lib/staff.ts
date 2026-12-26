@@ -34,6 +34,11 @@ export const understaffed = (crew: number, type: VehicleType) =>
 
 /** Ausbildung zum Atemschutzgeräteträger. */
 export const BREATHING = 'agt'
+const LEADER = 'zugfuehrer'
+
+/** Sitzt auf diesem Einsatzleitwagen ein Zugführer, der den Einsatz führen kann? */
+export const isLed = (vehicle: Pick<Vehicle, 'trainings'>, type: Pick<VehicleType, 'capabilities'> | undefined) =>
+  !!vehicle.trainings[LEADER] && !!type?.capabilities.roles?.some((r) => r === 'ELW1' || r === 'ELW2')
 export const crewText = (vehicle: Vehicle) =>
   vehicle.trainings[BREATHING] ? `${vehicle.crew}, ${vehicle.trainings[BREATHING]} AGT` : String(vehicle.crew)
 
@@ -42,9 +47,11 @@ export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
   isHome(vehicle) && !vehicle.outOfService && ((vehicle.status === 6 && !vehicle.offDuty)
     || ((vehicle.status === 2 || vehicle.status === 6) && vehicle.crew < (type?.minCrew ?? 0)))
 
-/** Mindestzahl an AGT bei einer Freiwilligen Feuerwehr. Fahrzeuge mit weniger Plätzen brauchen entsprechend weniger. */
-export const breathingNeed = (type: VehicleType, minimum: number) =>
-  type.org === 'fire' ? Math.min(minimum, type.maxCrew) : 0
+/** Mindestzahl an AGT bei einer Freiwilligen Feuerwehr. Neben den Pflichtausbildungen muss dafür Platz sein. */
+export const breathingNeed = (type: VehicleType, minimum: number) => {
+  const others = type.requiredTrainings.reduce((sum, n) => sum + (n.key === BREATHING ? 0 : n.count), 0)
+  return type.org === 'fire' ? Math.min(minimum, Math.max(0, type.maxCrew - others)) : 0
+}
 
 /** @param minimum nötige AGT, nur bei Fahrzeugen einer Freiwilligen Feuerwehr */
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[], minimum = 0): string {

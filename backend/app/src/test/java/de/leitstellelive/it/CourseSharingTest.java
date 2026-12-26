@@ -100,7 +100,7 @@ class CourseSharingTest extends AllianceFixtures {
         assertThat(delete(player, "/api/v1/courses/" + course).body().get("courses")).isEmpty();
         assertThat(credits(player)).isEqualTo(before);
         assertThat(freeOf(home(player))).hasSize(12);
-        assertThat(plan(player, school, people(player, 0, 1), 121, false).status()).isEqualTo(400);
+        assertThat(plan(player, school, people(player, 0, 1), 24 * 60 + 1, false).status()).isEqualTo(400);
 
         awaitBack(player);
         travelMillis = 0;

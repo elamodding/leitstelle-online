@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.46.0
+
+Zugführer auf jedem Einsatzleitwagen, Schulen warten bis zu einem Tag, Meilensteine belohnen alle, und beim MTF Drohne hast du die Wahl.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Zugführer:** Auf jedem Einsatzleitwagen der Feuerwehr sitzt jetzt mindestens ein Zugführer. Deine vorhandenen Einsatzleitwagen haben schon einen, für
+  neue bildest du ihn an der Feuerwehrschule aus
+- Führt er ab drei Fahrzeugen vor Ort den Einsatz, gibt es 10 % mehr Credits. Das klappt auch vom KdoW oder MZF aus. Im Einsatzfenster siehst du, ob das gerade so ist
+- **Schulen warten bis zu 1 Tag:** Beim Anmelden eines Lehrgangs wählst du bis zu 24 Stunden Wartezeit. Sind alle da, beginnst du mit „Jetzt beginnen“ früher
+- **Meilensteine:** Sind zum ersten Mal 10, 15, 20 oder mehr Spieler gleichzeitig online oder haben sich 25, 50, 75 und mehr registriert, bekommt jeder
+  Spieler eine Belohnung. Sie wird mit jeder Stufe größer und liegt sieben Tage unter „Boni“. Der Bot bedankt sich in den Ankündigungen auf Discord
+- **MTF Drohne mit oder ohne Drohne:** Beim Alarmieren oder in den Fahrzeugdetails wählst du, was mitkommt. Mit Drohne fahren bis zu 2 Leute, ohne sie bis
+  zu 11 wie im normalen MTF. Umstellen geht auf der Wache
+- Jedes HLF zählt als Löschfahrzeug und als Rüstfahrzeug
+
 ## 0.45.0
 
 Creator-Codes: Neue Spieler bekommen etwas zum Start, Creator für jede Stufe eine größere Belohnung.

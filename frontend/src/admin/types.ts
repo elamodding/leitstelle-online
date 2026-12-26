@@ -435,6 +435,36 @@ export interface BoosterOverview {
   specials: { reward: SpecialReward; claims: number }[]
 }
 
+export interface MilestoneStage {
+  count: number
+  credits: number
+  boosters: Gift[]
+}
+
+export interface MilestoneTrack {
+  /** Platzhalter in beiden Texten: {anzahl} */
+  title: string
+  text: string
+  stages: MilestoneStage[]
+}
+
+export interface MilestonePlan {
+  /** So viele Tage lässt sich die Belohnung abholen. */
+  days: number
+  discord: boolean
+  online: MilestoneTrack
+  players: MilestoneTrack
+}
+
+export interface MilestoneOverview {
+  enabled: boolean
+  online: number
+  players: number
+  plan: MilestonePlan
+  /** `skipped`: zusammen mit einem höheren erreicht, deshalb ohne Belohnung. */
+  reached: { id: number; kind: 'ONLINE' | 'PLAYERS'; count: number; reachedAt: string; skipped: boolean; rewardId?: number; claims: number }[]
+}
+
 export interface CreatorAdminCode {
   id: number
   code: string

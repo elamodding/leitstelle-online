@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { droneChoice } from '@/lib/drone'
 import { formatDuration } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
 import { contribution, lacking } from '@/lib/needs'
 import { useSorting } from '@/lib/sorting'
 import type { Mission, TravelTime, Vehicle } from '@/lib/types'
 import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
+import DroneSwitch from './DroneSwitch.vue'
 import FmsBadge from './FmsBadge.vue'
 import SortBar from './SortBar.vue'
 import VehicleDrawing from './VehicleDrawing.vue'
@@ -66,7 +68,9 @@ const hidden = computed(() => props.candidates.length - near.value.length)
 const types = computed(() => neededTypes(props.mission))
 const equipment = computed(() => neededTypes(props.mission, props.mission.helpfulEquipment))
 const missingTrainings = computed(() => neededTrainings(props.mission, game.trainings))
-const needed = (v: Vehicle) => types.value.has(v.typeId) || v.equipment.some((id) => equipment.value.has(id)) || missingTrainings.value.some((t) => v.trainings[t.key])
+/** Beim MTF Drohne zählt, was gerade mitkommt. */
+const suits = (v: Vehicle) => types.value.has(v.typeId) && (!droneChoice(typeOf(v)) || !!helps(v))
+const needed = (v: Vehicle) => suits(v) || v.equipment.some((id) => equipment.value.has(id)) || missingTrainings.value.some((t) => v.trainings[t.key])
 const open = computed(() => lacking(props.mission))
 /** Was es vom Fehlenden mitbringt. */
 const helps = (v: Vehicle) => open.value.filter((r) => contribution(r, v, game) > 0).map((r) => r.label).join(', ')
@@ -130,6 +134,7 @@ const farthest = computed(() => Math.max(1, ...rows.value.map((v) => props.times
             <span class="station">{{ station(vehicle) }}</span>
             <span v-if="helps(vehicle)" class="helps">bringt mit: {{ helps(vehicle) }}</span>
             <span v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</span>
+            <DroneSwitch v-if="droneChoice(typeOf(vehicle)) && tab !== BUSY_TAB" class="drone" :vehicle="vehicle" />
             <span v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
               <template v-if="vehicle.nextMissionIds.length">, danach {{ vehicle.nextMissionIds.map(keywordOf).join(', ') }}</template>
@@ -175,6 +180,7 @@ ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .name b { color: #fff; font: 700 17px/1.2 var(--font-head); }
 .station { color: var(--text-muted); }
 .helps { color: #ffe08a; }
+.drone { margin-top: 4px; }
 .tag { margin-left: 6px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
 .way { display: grid; align-content: center; gap: 5px; padding: 6px 12px 6px 8px; text-align: right; }
 .time { color: #fff; font: 600 19px/1 var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }

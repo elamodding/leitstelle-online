@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Personal: Grundausstattung, Einstellen, Entlassen, Einteilen, Verlegen und Einsatzhistorie. */
 class PersonnelTest extends StaffFixtures {
+
+    private static void ok(Response response) {
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+    }
 
     @Test
     void newStationGetsBaseStaff() {
@@ -425,5 +430,63 @@ class PersonnelTest extends StaffFixtures {
         Response foreign = player().get("/api/v1/vehicles/" + vehicle + "/missions");
         assertThat(foreign.status()).isEqualTo(200);
         assertThat(foreign.body()).isEmpty();
+    }
+
+    private long droneStation(Client player) {
+        long station = station(player);
+        db.sql("UPDATE buildings SET extensions_json = '[\"drohneneinheit\"]' WHERE id = :id").param("id", station).update();
+        // Zuerst verlangt das Spiel ein Löschfahrzeug. Danach sind wieder zwölf frei.
+        bought(player, station, "lf-20");
+        staff(station, 9);
+        return station;
+    }
+
+    /** Das MTF Drohne: mit Drohne zu zweit und mit Ausbildung, ohne sie als Mannschaftstransporter zu elft. */
+    @Test
+    void theDroneCarrierRidesWithOrWithoutItsDrone() {
+        Client player = rich();
+        long station = droneStation(player);
+        train(freeOf(station).subList(5, 7), "drohne");
+        long vehicle = bought(player, station, "mtf-drohne");
+        assertThat(crew(vehicle)).isEqualTo(2);
+        assertThat(trained(vehicle, "drohne")).isEqualTo(2);
+        assertThat(status(vehicle)).isEqualTo(2);
+
+        JsonNode without = player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", false), true).body();
+        assertThat(without.get("drone").asBoolean()).isFalse();
+        assertThat(without.get("crew").asInt()).isEqualTo(11);
+        assertThat(freeOf(station)).hasSize(1);
+
+        // Die Einteilung bleibt, neben der Drohne fahren aber nur die beiden mit der Ausbildung mit.
+        JsonNode with = player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", true), true).body();
+        assertThat(with.get("crew").asInt()).isEqualTo(2);
+        assertThat(with.at("/trainings/drohne").asInt()).isEqualTo(2);
+        assertThat(crewOf(vehicle)).hasSize(11);
+
+        long engine = value("SELECT min(id) FROM vehicles WHERE building_id = :id", station, Long.class);
+        assertThat(player.send("PUT", "/api/v1/vehicles/" + engine + "/drone", Map.of("drone", false), true).status()).isEqualTo(400);
+    }
+
+    @Test
+    void withoutTheDroneNobodyNeedsTheTraining() {
+        Client player = rich();
+        long station = droneStation(player);
+        long vehicle = bought(player, station, "mtf-drohne");
+        assertThat(status(vehicle)).isEqualTo(6);
+
+        ok(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", false), true));
+
+        assertThat(status(vehicle)).isEqualTo(2);
+        long search = mission(player, "[{\"type\":\"vehicle\",\"role\":\"DROHNE\",\"count\":1}]", 1, 100, List.of(), List.of());
+        long transport = mission(player, "[{\"type\":\"vehicle\",\"role\":\"MTF\",\"count\":1}]", 1, 100, List.of(), List.of());
+        travelMillis = 100;
+        ok(player.alarm(search, vehicle));
+        awaitStatus(vehicle, 4);
+        assertThat(player.send("PUT", "/api/v1/vehicles/" + vehicle + "/drone", Map.of("drone", true), true).status()).isEqualTo(409);
+        assertThat(missionState(search)).isEqualTo("OPEN");
+        assertThat(player.recall(search, vehicle).status()).isEqualTo(204);
+        ok(player.alarm(transport, vehicle));
+        eventually().until(() -> missionState(transport).equals("DONE"));
+        awaitStatus(vehicle, 2);
     }
 }

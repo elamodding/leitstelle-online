@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isAway, isHome } from '@/lib/courses'
 import { dutyText, offDutyText } from '@/lib/duty'
+import { droneChoice, fittedType } from '@/lib/drone'
 import { lockedBy } from '@/lib/equipment'
 import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
@@ -12,6 +13,7 @@ import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/li
 import { useStaff } from '@/staff'
 import { hornChoice } from '@/lib/siren'
 import BaseDialog from './BaseDialog.vue'
+import DroneSwitch from './DroneSwitch.vue'
 import DutyFields from './DutyFields.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
@@ -30,14 +32,16 @@ const draft = ref<Set<number>>()
 const vehicle = computed(() => game.vehicles.get(props.id))
 const callsign = ref(vehicle.value?.callsign ?? '')
 const type = computed(() => game.vehicleType.get(vehicle.value?.typeId ?? 0))
+/** Mit Drohne braucht es Drohnensteuerer und hat weniger Plätze. */
+const fitted = computed(() => type.value && vehicle.value && fittedType(type.value, vehicle.value))
 const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0))
 const picture = computed(() => vehicle.value && packPicture(game.looks.vehicle(vehicle.value.userId, vehicle.value.buildingId, type.value?.key)))
 const home = computed(() => isHome(vehicle.value))
-const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
+const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, fitted.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
 
 /** Ehrenamtliche haben keine feste Besatzung, solange das Fahrzeug auf der Wache steht. */
 const volunteers = computed(() => !!station.value?.volunteer)
-const breathing = computed(() => (type.value ? breathingNeed(type.value, game.limits.minBreathing) : 0))
+const breathing = computed(() => (type.value ? breathingNeed(fitted.value ?? type.value, game.limits.minBreathing) : 0))
 
 const assigned = computed(() => members.value.filter((m) => m.vehicleId === props.id))
 const crew = computed(() => draft.value ?? new Set(assigned.value.map((m) => m.id)))
@@ -50,10 +54,10 @@ const shown = computed(() => (home.value ? pool.value : assigned.value))
 const problem = computed(() => {
   if (!type.value) return ''
   const ready = pool.value.filter((m) => crew.value.has(m.id) && !isAway(m))
-  return crewProblem(ready.length, countTrainings(ready), type.value, game.trainings, vehicle.value?.doctorPickup)
+  return crewProblem(ready.length, countTrainings(ready), fitted.value ?? type.value, game.trainings, vehicle.value?.doctorPickup)
 })
 /** Einsatzbereit, aber mit weniger Leuten als vorgesehen. */
-const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !isAway(m)).length, type.value) : ''))
+const thin = computed(() => (type.value ? understaffed(pool.value.filter((m) => crew.value.has(m.id) && !isAway(m)).length, fitted.value ?? type.value) : ''))
 const targets = computed(() => [...game.buildings.values()].filter((b) =>
   b.id !== vehicle.value?.buildingId && type.value?.allowedBuildings.includes(game.buildingType.get(b.typeId)?.key ?? '')
   && !lockedBy(type.value.key, b, game.buildingType.get(b.typeId)).length))
@@ -183,6 +187,14 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </div>
     </template>
 
+    <template v-if="droneChoice(type)">
+      <h3>Drohne</h3>
+      <div class="text drone">
+        <DroneSwitch :vehicle="vehicle" @changed="draft = undefined; reload()" />
+        <span class="muted">{{ vehicle.drone === false ? 'Zählt als normales MTF, die Drohne bleibt auf der Wache.' : 'Zählt als Drohneneinheit. Die Drohnensteuerer fahren zuerst mit, wer keinen Platz hat, bleibt auf der Wache.' }}</span>
+      </div>
+    </template>
+
     <template v-if="canPickUpDoctor(type)">
       <h3>Notarzt</h3>
       <label v-if="canPickUpDoctor(type)" class="text doctor">
@@ -193,15 +205,15 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     </template>
 
     <template v-if="volunteers && home">
-      <h3>Besatzung <span class="muted">bis zu {{ vehicle.crew }} von {{ type.maxCrew }} Plätzen</span></h3>
+      <h3>Besatzung <span class="muted">bis zu {{ vehicle.crew }} von {{ fitted?.maxCrew ?? type.maxCrew }} Plätzen</span></h3>
       <p class="text">
         Auf einer ehrenamtlichen Wache entscheidet sich bei jedem Alarm neu, wer kommt und mitfährt.
-        <template v-if="breathing">Zum Ausrücken braucht das Fahrzeug mindestens {{ breathing }} AGT<template v-if="type.requiredTrainings.length"> und {{ requiredText(type, game.trainings) }}</template>.</template>
+        <template v-if="breathing">Zum Ausrücken braucht das Fahrzeug mindestens {{ breathing }} AGT<template v-if="fitted?.requiredTrainings.length"> und {{ requiredText(fitted, game.trainings) }}</template>.</template>
         Finden sich nicht genug Leute, meldet es sich über Funk ab und ist {{ game.limits.pauseMinutes }} Minuten nicht einsatzbereit.
       </p>
     </template>
     <template v-else>
-    <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, vorgesehen mindestens {{ type.minCrew }}<template v-if="type.requiredTrainings.length">, nötig {{ requiredText(type, game.trainings) }}</template></span></h3>
+    <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, vorgesehen mindestens {{ type.minCrew }}<template v-if="fitted?.requiredTrainings.length">, nötig {{ requiredText(fitted, game.trainings) }}</template></span></h3>
     <p v-if="!home" class="text muted">Unterwegs lässt sich die Besatzung nicht ändern.</p>
     <p v-else-if="loaded && (problem || thin)" class="text note" role="status">{{ problem || `${thin}. Das Fahrzeug rückt trotzdem aus.` }}</p>
     <ul>
@@ -253,6 +265,7 @@ ul { margin: 0; padding: 0 10px 6px; max-height: 34vh; overflow: auto; list-styl
 .next li { padding: 3px 0; }
 .next div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 li label { display: flex; gap: 6px; padding: 2px 0; }
+.drone { display: grid; gap: 6px; }
 .doctor { display: block; }
 .doctor .muted { display: block; margin: 4px 0 0 24px; }
 </style>

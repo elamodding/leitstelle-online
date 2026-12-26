@@ -9,7 +9,7 @@ const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn'
 /** Fähigkeiten mit fester Bedeutung im Spiel. */
 const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)',
   foam: 'Sonderlöschmittel in Litern (foam)', waterBonus: 'Mehr Löschwasser in Prozent (waterBonus)', load: 'Ladefläche für Rollcontainer (load)',
-  persons: 'Patienten oder Gefangene gleichzeitig (persons)', order: 'Platz in der Kaufübersicht (order), kleine Zahlen zuerst' }
+  persons: 'Patienten oder Gefangene gleichzeitig (persons)', droneSeats: 'Plätze neben der Drohne, dann ist sie beim Alarmieren abwählbar (droneSeats)', order: 'Platz in der Kaufübersicht (order), kleine Zahlen zuerst' }
 /** `equipment`: ohne Angaben, die es nur bei Fahrzeugen gibt. */
 defineProps<{ equipment?: boolean }>()
 const data = defineModel<Capabilities>({ required: true })

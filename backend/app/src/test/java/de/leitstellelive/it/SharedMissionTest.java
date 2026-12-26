@@ -174,6 +174,34 @@ class SharedMissionTest extends AllianceFixtures {
         awaitHome(own, first, second, useless);
     }
 
+    /** Der Einsatzleitwagen erfüllt hier nichts, bringt mit seinem Zugführer aber 10 % mehr und zählt deshalb mit. */
+    @Test
+    void whoSendsThePlatoonLeaderGetsAShare() {
+        List<Client> a = alliance(2);
+        Client owner = a.get(0);
+        Client helper = a.get(1);
+        long first = lf(owner);
+        long second = lf(owner);
+        long base = building(helper, "feuerwache", "Führung");
+        vehicle(helper, base, "lf-20");
+        long command = vehicle(helper, base, "elw-1");
+        db.sql("UPDATE vehicles SET status = 2, crew = 2, crew_trainings_json = '{\"zugfuehrer\": 1}' WHERE id = :id").param("id", command).update();
+        long mission = shared(owner, "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":2}]", 2, 1000);
+        long ownerBefore = credits(owner);
+        long helperBefore = credits(helper);
+        travelMillis = 300;
+
+        ok(helper.alarm(mission, command));
+        awaitStatus(command, 4);
+        ok(owner.alarm(mission, first, second));
+        eventually().until(() -> missionState(mission).equals("DONE"));
+
+        // 1100 insgesamt: 550 fest, der Rest nach Fahrzeugen 1 zu 2.
+        assertThat(credits(helper) - helperBefore).isEqualTo(183);
+        assertThat(credits(owner) - ownerBefore).isEqualTo(917);
+        awaitHome(first, second, command);
+    }
+
     /** Wer überzählige Fahrzeuge nachschickt, verkleinert damit nicht den Anteil der anderen. */
     @Test
     void surplusVehiclesDoNotDiluteTheReward() {

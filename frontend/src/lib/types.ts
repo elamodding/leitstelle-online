@@ -229,6 +229,8 @@ export interface Capabilities {
   load?: number
   /** So viele Patienten oder Gefangene versorgt das Fahrzeug gleichzeitig. */
   persons?: number
+  /** Plätze neben der Drohne. Gesetzt heißt: Der Spieler rückt wahlweise ohne sie und mit voller Besatzung aus. */
+  droneSeats?: number
   speedKmh?: number
   category?: string
   /** Platz in der Kaufübersicht, kleine Zahlen zuerst. */
@@ -531,6 +533,8 @@ export interface Vehicle {
   doctorAboard: boolean
   /** Presslufthorn statt E-Horn, beim THW wählbar. */
   airHorn?: boolean
+  /** Mit Drohne an Bord, nur bei Typen mit `droneSeats` von Bedeutung. */
+  drone?: boolean
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
@@ -1074,6 +1078,11 @@ export interface Limits {
   /** 0 = Lehrsäle eigener Schulen lassen sich nicht für den Verbund freigeben. */
   courseSharing: number
   courseMaxFee: number
+  /** So viele Minuten warten Schulen höchstens auf weitere Teilnehmer. */
+  courseMaxWait: number
+  /** Zuschlag, wenn ein Zugführer größere Einsätze vom Einsatzleitwagen aus führt, ab `leaderVehicles` Fahrzeugen vor Ort. */
+  leaderBonus: number
+  leaderVehicles: number
   foundingCost: number
   maxMembers: number
   /** So viele Mitglieder braucht ein Verbund für eine Großlage. */

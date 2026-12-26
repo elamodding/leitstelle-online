@@ -59,16 +59,17 @@ public class VolunteerCrews {
                         .query(Long.class).list());
     }
 
-    /** So viele Atemschutzgeräteträger müssen mindestens mitfahren. */
+    /** So viele Atemschutzgeräteträger müssen mindestens mitfahren, neben den Pflichtausbildungen muss dafür Platz sein. */
     private int breathing(VehicleType type) {
-        return type.org().equals("fire") ? (int) Math.min(settings.getLong("volunteer.minBreathing"), type.maxCrew()) : 0;
+        int others = type.requiredTrainings().stream().filter(n -> !n.key().equals(Catalog.BREATHING_APPARATUS)).mapToInt(TrainingNeed::count).sum();
+        return type.org().equals("fire") ? (int) Math.min(settings.getLong("volunteer.minBreathing"), Math.max(0, type.maxCrew() - others)) : 0;
     }
 
     /** Pflichtausbildungen, auch die für verladene Ausrüstung, samt Mindestzahl an AGT. */
     private List<TrainingNeed> needs(Vehicle vehicle) {
         VehicleType type = type(vehicle);
         boolean pickup = fetchesDoctor(vehicle);
-        List<TrainingNeed> result = new ArrayList<>(catalog.trainingNeeds(vehicle.typeId(), vehicle.equipment()).stream()
+        List<TrainingNeed> result = new ArrayList<>(catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment()).stream()
                 .map(n -> pickup && n.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : n).toList());
         if (breathing(type) > 0) {
             result.add(new TrainingNeed(Catalog.BREATHING_APPARATUS, breathing(type)));
@@ -224,6 +225,6 @@ public class VolunteerCrews {
     }
 
     private VehicleType type(Vehicle vehicle) {
-        return catalog.vehicleType(vehicle.typeId());
+        return catalog.vehicleType(vehicle.typeId(), vehicle.drone());
     }
 }

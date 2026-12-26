@@ -510,7 +510,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 
 ```json
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
-              "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0,
+              "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0, "courseMaxWait": 1440, "leaderBonus": 0.1, "leaderVehicles": 3,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
               "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "dispatchers": 5, "dispatchPerDay": 5, "dispatchTrainingMinutes": 360.0, "dispatchCredits": 0.5, "dispatcherCost": 5000, "pumpMaxFactor": 3.0, "refundHours": 24,
@@ -818,6 +818,13 @@ Leere Liste, doppelte Tage oder fehlende Zeiten: 400. Geht auch unterwegs.
 Rüstet ein Presslufthorn nach, ohne Anfragekörper, zum selben Preis wie beim Kauf. Antwort: Fahrzeug mit `airHorn: true`. Andere
 Fahrzeugtypen: 400, schon eingebaut oder zu wenig Credits: 409.
 
+### PUT /api/v1/vehicles/{id}/drone
+
+`{"drone": false}` lässt die Drohne auf der Wache. Das geht bei Fahrzeugtypen mit der Fähigkeit `droneSeats`, etwa dem MTF Drohne. Mit Drohne fahren
+höchstens `droneSeats` Leute mit, zuerst die mit der Pflichtausbildung, und das Fahrzeug zählt nicht als `MTF`. Ohne sie gilt `maxCrew`, es zählt nicht
+als `DROHNE` und braucht keine Drohnensteuerer. Freie Kräfte der Wache füllen die Plätze auf. Antwort: Fahrzeug mit `drone`, `crew` und `trainings`.
+Andere Fahrzeugtypen: 400, unterwegs: 409.
+
 ### PUT /api/v1/vehicles/{id}/doctor
 
 Legt fest, ob das Fahrzeug ohne eigenen Notarzt bei Alarm einen im nächsten Krankenhaus abholt. Es braucht dann einen
@@ -851,7 +858,7 @@ Spielers 204.
 
 `vehicleIds` sind ein bis zwanzig eigene Fahrzeuge, die auf den Wachen der Teilnehmer stehen und nicht außer Dienst sind. Jedes nimmt nur Leute
 seiner Wache mit, höchstens `maxCrew`. Jeder braucht einen Platz, keines fährt leer. Die Entfernung ist unbegrenzt. Der Unterricht beginnt nach
-`waitMinutes` (0 bis 120), frühestens bei der letzten Ankunft. Fahrzeuge und Teilnehmer sind gesperrt, bis sie wieder auf der Wache sind.
+`waitMinutes` (0 bis 1440, höchstens `limits.courseMaxWait`, sonst 400), frühestens bei der letzten Ankunft. Fahrzeuge und Teilnehmer sind gesperrt, bis sie wieder auf der Wache sind.
 Mit `shared` dürfen sich Mitglieder des Verbunds bis zum Beginn dazusetzen.
 
 Die Schule ist eine eigene, eine des Verbunds oder eine mit freigegebenen Lehrsälen eines Mitglieds, dann kommt dessen `courseFee` je
@@ -868,6 +875,7 @@ nicht: 409.
 | Aufruf | Wirkung |
 |---|---|
 | `POST /api/v1/courses/{id}/participants` | `{ "ids": [33], "vehicleIds": [12] }`: eigene Leute dazusetzen, solange der Lehrgang nicht begonnen hat. 409, wenn der Weg länger dauert |
+| `POST /api/v1/courses/{id}/start` | Der Veranstalter beginnt sofort statt zu warten. Antwort: Gebäude. 409, solange ein Fahrzeug unterwegs ist oder wenn der Unterricht schon läuft |
 | `DELETE /api/v1/courses/{id}` | vor Beginn: Der Veranstalter sagt ab, andere melden nur ihre Leute ab. Alle Beteiligten bekommen ihr Geld zurück, die Fahrzeuge kehren um |
 | `PUT /api/v1/buildings/{id}/sharing` | `{ "rooms": 2, "fee": 500 }`: Lehrsäle der eigenen Schule für den Verbund freigeben. `limits.courseSharing` sagt, ob das geht, `limits.courseMaxFee` nennt die Höchstgebühr |
 | `GET /api/v1/alliance/schools` | Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen, Felder wie beim Gebäude, dazu `owner` |
@@ -1759,6 +1767,16 @@ Recht `BOOSTERS`.
 | `DELETE /boosters/{id}` | aus dem Bestand nehmen oder sofort beenden |
 | `PUT /boosters/specials/{id}` | besondere Belohnung anlegen (`id` 0) oder ändern |
 | `DELETE /boosters/specials/{id}` | löschen |
+
+### Meilensteine
+
+Recht `BOOSTERS`. Alle drei Aufrufe antworten mit `{ "enabled", "online", "players", "plan", "reached" }`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /milestones` | Stand, Stufen und schon Erreichtes: `id`, `kind` (`ONLINE`, `PLAYERS`), `count`, `reachedAt`, `skipped`, `rewardId`, `claims` |
+| `PUT /milestones` | `{ "days", "discord", "online", "players" }`, die letzten beiden als `{ "title", "text", "stages": [{ "count", "credits", "boosters" }] }`. Doppelte Anzahl oder Stufe ohne Belohnung: 400 |
+| `DELETE /milestones` | Auslieferungszustand |
 
 ### Creator-Codes
 

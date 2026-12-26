@@ -16,6 +16,7 @@ const busy = ref(false)
 const text = ref('')
 const selected = ref(new Set<number>())
 const wait = ref(0)
+const waits = computed(() => WAITS.filter((w) => w.minutes <= game.limits.courseMaxWait))
 const shared = ref(true)
 
 const allianceId = computed(() => ('allianceId' in props.school ? props.school.allianceId : undefined))
@@ -104,6 +105,8 @@ const price = computed(() => perPerson.value * chosen.value.length)
 const secondsTo = (iso: string) => (new Date(iso).getTime() - game.now) / 1000
 const organised = (c: Course) => c.userId === game.me?.id
 const own = (c: Course) => ownIn(c, props.members).length
+/** Vorzeitig beginnt der Veranstalter erst, wenn seine Leute an der Schule sind. Fremde Anfahrten prüft der Server. */
+const startable = (c: Course) => isOpen(c, game.now) && organised(c) && ![...game.vehicles.values()].some((v) => v.courseId === c.id && v.arriveAt)
 const joinable = (c: Course) => isOpen(c, game.now) && (organised(c) || c.shared) && c.participants < props.school.seats
 
 function toggle(member: Member) {
@@ -163,6 +166,7 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
         </td>
         <td class="num">
           <button v-if="joinable(course)" class="btn btn-small" :disabled="busy" @click="joining = joining === course.id ? undefined : course.id">{{ joining === course.id ? 'Doch nicht' : 'Leute anmelden' }}</button>
+          <button v-if="startable(course)" class="btn btn-small btn-primary" :disabled="busy" @click="run(() => api.beginCourse(course.id))">Jetzt beginnen</button>
           <button v-if="isOpen(course, game.now) && (organised(course) || own(course))" class="btn btn-small" :disabled="busy" @click="run(() => api.leaveCourse(course.id))">{{ organised(course) ? 'Absagen' : 'Abmelden' }}</button>
         </td>
       </tr>
@@ -182,7 +186,7 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
         </label>
         <label v-if="!joined">Beginn
           <select v-model.number="wait" class="input">
-            <option v-for="w in WAITS" :key="w.minutes" :value="w.minutes">{{ w.label }}</option>
+            <option v-for="w in waits" :key="w.minutes" :value="w.minutes">{{ w.label }}</option>
           </select>
         </label>
         <label>Teilnehmer suchen <input v-model="text" class="input" type="search" placeholder="Name oder Wache" /></label>
@@ -217,7 +221,7 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
         <p v-if="!groups.length" class="empty">{{ loaded ? 'Niemand kann gerade an diesem Lehrgang teilnehmen.' : 'Personal wird geladen …' }}</p>
       </div>
       <p v-if="waiting" class="text note">{{ waiting }} {{ waiting === 1 ? 'weiterer Person fehlt' : 'weiteren Personen fehlt' }} dafür noch: {{ requirements }}.</p>
-      <p class="text muted">Das Fahrzeug bringt alle zur Schule, egal wie weit sie weg ist, wartet dort im Status 6 und fährt sie danach heim. Bis dahin sind Fahrzeug und Teilnehmer für Einsätze gesperrt. Der Unterricht beginnt, sobald alle da sind, bis dahin kannst du kostenlos absagen.</p>
+      <p class="text muted">Das Fahrzeug bringt alle zur Schule, egal wie weit sie weg ist, wartet dort im Status 6 und fährt sie danach heim. Bis dahin sind Fahrzeug und Teilnehmer für Einsätze gesperrt. Der Unterricht beginnt, sobald alle da sind, bis dahin kannst du kostenlos absagen. Soll die Schule länger auf weitere Teilnehmer warten, stell das bei „Beginn“ ein. Mit „Jetzt beginnen“ geht es früher los.</p>
       <div class="bar">
         <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || (game.me?.credits ?? 0) < price" @click="submit">
           {{ chosen.length }} {{ chosen.length === 1 ? 'Person' : 'Personen' }} {{ joined || wait ? 'anmelden' : 'zur Schule schicken' }} ({{ formatNumber(price) }} Credits)
