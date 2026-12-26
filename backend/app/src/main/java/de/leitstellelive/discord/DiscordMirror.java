@@ -176,21 +176,22 @@ class DiscordMirror {
         // Zuerst wegnehmen: Ein Konto kann vom hinzugefügten Spieler zum Eröffner wechseln und umgekehrt.
         for (long guest : guests) {
             if (!wanted.contains(guest)) {
-                admit(target, guest, null, "");
+                admit(target, guest, null, "", () -> {
+                });
                 db.sql("DELETE FROM discord_ticket_guests WHERE ticket_id = :id AND discord_id = :guest").param("id", id).param("guest", guest).update();
             }
         }
         Long now = channel == null ? null : row.map(r -> r.ownerId).orElse(null);
         if (!Objects.equals(owner, now)) {
-            admit(target, now, owner, "🔗 Dein Ticket aus dem Spiel. Schreib einfach hier weiter.");
-            db.sql("UPDATE discord_game_tickets SET owner_id = :owner WHERE ticket_id = :id")
-                    .param("owner", owner, java.sql.Types.BIGINT).param("id", id).update();
+            admit(target, now, owner, "🔗 Dein Ticket aus dem Spiel. Schreib einfach hier weiter.",
+                    () -> db.sql("UPDATE discord_game_tickets SET owner_id = :owner WHERE ticket_id = :id")
+                            .param("owner", owner, java.sql.Types.BIGINT).param("id", id).update());
         }
         for (long guest : wanted) {
             if (!guests.contains(guest)) {
-                admit(target, null, guest, "🔗 Du wurdest im Spiel zu diesem Ticket hinzugefügt. Hier kannst du mitlesen und antworten.");
-                db.sql("INSERT INTO discord_ticket_guests (ticket_id, discord_id) VALUES (:id, :guest) ON CONFLICT DO NOTHING").param("id", id)
-                        .param("guest", guest).update();
+                admit(target, null, guest, "🔗 Du wurdest im Spiel zu diesem Ticket hinzugefügt. Hier kannst du mitlesen und antworten.",
+                        () -> db.sql("INSERT INTO discord_ticket_guests (ticket_id, discord_id) VALUES (:id, :guest) ON CONFLICT DO NOTHING")
+                                .param("id", id).param("guest", guest).update());
             }
         }
         for (Post post : news) {
@@ -256,18 +257,21 @@ class DiscordMirror {
     }
 
     /** Lässt das verknüpfte Discord-Konto des Spielers in den Kanal und ein früheres nicht mehr. */
-    private void admit(TextChannel channel, Long before, Long now, String welcome) {
+    private void admit(TextChannel channel, Long before, Long now, String welcome, Runnable remember) {
         PermissionOverride old = before == null ? null : channel.getPermissionOverrides().stream()
                 .filter(o -> o.getIdLong() == before).findFirst().orElse(null);
         if (old != null) {
             old.delete().complete();
         }
         if (now == null) {
+            remember.run();
             return;
         }
         try {
             Member member = channel.getGuild().retrieveMemberById(now).complete();
             channel.upsertPermissionOverride(member).setAllowed(DiscordSetup.TALK).complete();
+            // Vor der Begrüßung: Scheitert sie, ließe sich der Zugang sonst später nicht mehr wegnehmen.
+            remember.run();
             channel.sendMessage(member.getAsMention()).setAllowedMentions(Set.of(Message.MentionType.USER))
                     .addEmbeds(new EmbedBuilder().setColor(settings.options().rgb())
                             .setDescription(welcome).build()).complete();
@@ -276,6 +280,7 @@ class DiscordMirror {
             if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {
                 throw e;
             }
+            remember.run();
         }
     }
 
@@ -428,8 +433,10 @@ class DiscordMirror {
             return false;
         }
         Optional<DiscordLinks.Link> link = links.ofMember(member.getIdLong());
-        Kind kind = link.isPresent() && (link.get().userId() == ticket.get().userId() || tickets.takesPart(ticket.get().id(), link.get().userId())) ? Kind.PLAYER
-                : discordTickets.isStaff(member) ? Kind.STAFF : null;
+        // Das Team antwortet als Team, auch wenn ein Spieler es zu seinem Ticket hinzugefügt hat.
+        Kind kind = link.isPresent() && link.get().userId() == ticket.get().userId() ? Kind.PLAYER
+                : discordTickets.isStaff(member) ? Kind.STAFF
+                : link.isPresent() && tickets.takesPart(ticket.get().id(), link.get().userId()) ? Kind.PLAYER : null;
         if (kind == null) {
             return false;
         }

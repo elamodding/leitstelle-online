@@ -1573,11 +1573,6 @@ ist kein Token gesetzt, antwortet alles mit 403.
 Meldet den Spielern ein bevorstehendes Update (`world.updateAt` im Stand, dazu `world.changed`). Der Installer ruft es vor dem Update auf. Gilt
 höchstens 30 Minuten und endet mit dem Neustart.
 
-### POST /internal/update?soon=true
-
-Meldet den Spielern ein bevorstehendes Update (`world.updateAt` im Stand, dazu `world.changed`). Der Installer ruft es vor dem Update auf. Gilt
-höchstens 30 Minuten und endet mit dem Neustart.
-
 ### POST /internal/maintenance?enabled=true
 
 Schaltet den Wartungsmodus.

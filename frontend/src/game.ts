@@ -121,8 +121,6 @@ const VIEW_MS = 5_000
 /** Nach einer gescheiterten Abfrage, etwa weil das WLAN nach dem Aufwachen noch fehlt. */
 const RETRY_MS = 5_000
 const RETRY_MAX_MS = 40_000
-/** Pause, bis die Startseite nach einem Ausfall wieder nachfragt. */
-const START_RETRY_MS = 10_000
 /** So schnell muss nach einem Alarm die erste Meldung kommen, sonst ist die Verbindung tot. */
 const ANSWER_LIVE_MS = 4_000
 /** Dauert eine Antwort länger, sagt sie nichts über die Uhrzeit: Vielleicht hat das Gerät dazwischen geschlafen. */
@@ -231,6 +229,7 @@ export const useGame = defineStore('game', () => {
   let unwatch: (() => void) | undefined
   /** Gescheiterte Abfragen in Folge. */
   let failed = 0
+  let startId = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   /** Zeitpunkt der letzten Meldung über den Live-Kanal. */
   let lastEvent = 0
@@ -422,15 +421,29 @@ export const useGame = defineStore('game', () => {
   /** Einstieg: prüft Server und Sitzung. */
   async function start() {
     clearTimeout(retryTimer)
+    const id = ++startId
     try {
       await checkVersion()
-      enter(await api.state())
+      const snapshot = await api.state()
+      // Ein neuerer Versuch läuft schon, etwa über „Erneut versuchen“.
+      if (id !== startId) return
+      failed = 0
+      enter(snapshot)
     } catch (e) {
-      if (handleSessionError(e)) return
+      if (id !== startId || handleSessionError(e)) return
       phase.value = 'offline'
-      clearTimeout(retryTimer)
-      retryTimer = setTimeout(() => void start(), START_RETRY_MS * (0.8 + Math.random() * 0.6))
+      retryStart()
     }
+  }
+
+  /** Versucht es nach einer wachsenden Pause wieder, solange die Seite zu sehen ist. */
+  function retryStart() {
+    clearTimeout(retryTimer)
+    const pause = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failed++)
+    retryTimer = setTimeout(() => {
+      if (document.hidden) retryStart()
+      else if (phase.value === 'offline') void start()
+    }, pause * (0.8 + Math.random() * 0.6))
   }
 
   function enter(snapshot: Snapshot) {
