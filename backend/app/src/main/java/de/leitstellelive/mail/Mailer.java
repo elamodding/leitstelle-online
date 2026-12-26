@@ -8,6 +8,8 @@ import jakarta.mail.MessagingException;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class Mailer implements ResetChannel {
 
+    private static final Logger LOG = LoggerFactory.getLogger(Mailer.class);
     private static final String NAME = "Leitstelle-Live";
     private static final String TIMEOUT_MS = "10000";
 
@@ -40,6 +43,9 @@ public class Mailer implements ResetChannel {
 
     @Override
     public void send(Message message) {
+        if (message.email() == null) {
+            return;
+        }
         settings.current().ifPresent(config -> send(config, message.email(), "Dein Code für ein neues Passwort", """
                 Hallo %s,
 
@@ -51,6 +57,17 @@ public class Mailer implements ResetChannel {
 
                 Warst du das nicht, musst du nichts tun. Dein Passwort bleibt, wie es ist. Gib den Code niemandem weiter, auch nicht dem Team.
                 """.formatted(message.name(), message.code(), message.minutes())));
+    }
+
+    /** Schickt eine Nachricht. Geht das nicht, steht der Grund nur im Protokoll, denn ändern kann ihn nur das Team. */
+    public void deliver(String to, String subject, String text) {
+        Config config = settings.current().orElseThrow(() -> ApiException.conflict("Das Spiel kann zurzeit keine E-Mails verschicken."));
+        try {
+            send(config, to, subject, text);
+        } catch (MailException e) {
+            LOG.warn("E-Mail nicht verschickt: {}", explain(e));
+            throw ApiException.conflict("Die E-Mail ließ sich nicht verschicken. Prüfe die Adresse oder versuche es später noch einmal.");
+        }
     }
 
     /** Schickt eine Probenachricht und nennt die Ursache, wenn das nicht geht. */

@@ -2,6 +2,24 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.38.0
+
+### Für Betreiber
+
+- Spieler können sich mit Discord und Google registrieren und anmelden. Einrichten unter „Server und KI“ → „Anmeldung“. Ein Anbieter ohne
+  Zugangsdaten erscheint nicht auf der Anmeldeseite
+- **Discord** geht sofort, wenn das Client-Secret deines Bots schon für das Verknüpfen eingetragen ist. Willst du das nicht, nimm den Haken heraus
+- **Google** braucht eine Domain mit HTTPS und einen kostenlosen OAuth-Client. Die Schritte stehen auf der Seite. Der Server muss dafür
+  `oauth2.googleapis.com` und `openidconnect.googleapis.com` erreichen
+- Ist der Mailversand eingerichtet, bekommt jedes neue Konto einen Code zum Bestätigen seiner E-Mail-Adresse. Unbestätigte Adressen bleiben nutzbar,
+  gesperrt wird deshalb niemand
+- Wer sich mit Discord registriert, bekommt für die erste bestätigte Adresse 10.000 Credits. Betrag und Abschalten: Einstellung „Credits für die
+  bestätigte E-Mail-Adresse nach dem Registrieren mit Discord“ unter „Start“
+- In der Spielerakte steht, womit sich ein Spieler anmeldet und ob seine Adresse bestätigt ist
+- Ein ersetztes Passwort trennt Discord und Google von der Anmeldung des Kontos
+- Codes für ein neues Passwort kommen bei Konten ohne Passwort nur dann über Discord, wenn sich der Spieler auch mit diesem Discord anmeldet
+- Die Datenbankmigration V63 läuft automatisch
+
 ## 0.37.0
 
 ### Für Betreiber

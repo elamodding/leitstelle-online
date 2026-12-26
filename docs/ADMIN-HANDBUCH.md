@@ -118,7 +118,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Tickets | Tickets | Anfragen der Spieler |
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
-| Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
+| Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Anmeldung, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Teamkonten, Teamränge, Rechte, zweiter Faktor |
 
@@ -671,6 +671,22 @@ Code über Discord nur mit eingerichtetem zweitem Faktor.
 
 Das Passwort des Postfachs wird nie wieder angezeigt. „Abschalten“ löscht es. Ein neues Passwort beendet alle Sitzungen des Kontos, der zweite
 Faktor von Teammitgliedern bleibt.
+
+### Anmelden mit Discord und Google
+
+Unter „Server und KI“ → „Anmeldung“ legst du fest, welche Anbieter auf der Anmeldeseite stehen. Ein Anbieter ohne Zugangsdaten erscheint dort nicht.
+
+- **Discord** nutzt deinen Bot. Trage unter „Discord“ das Client-Secret ein, dieselbe Weiterleitung wie beim Verknüpfen genügt
+- **Google** braucht eine eigene Domain mit HTTPS und einen kostenlosen OAuth-Client. Die Schritte stehen auf der Seite, auch die Adresse, die du
+  bei Google einträgst. Vergiss „App veröffentlichen“ nicht, sonst kommen nur Testpersonen hinein
+
+Solche Konten haben kein Passwort. Wer eins möchte, nimmt „Passwort vergessen?“. Wer sich mit Discord registriert, bekommt für die erste bestätigte
+E-Mail-Adresse Credits, einstellbar unter den Einstellungen bei „Start“. Dafür muss der Mailversand eingerichtet sein. Beim Spieler siehst du unter
+„Fakten“, ob seine Adresse bestätigt ist und womit er sich anmeldet. Wer schon ein Konto hat, fügt Discord oder Google
+in den Einstellungen hinzu, die Verknüpfung mit Discord allein reicht dafür nicht. Ein neues Passwort trennt die Anbieter wieder.
+
+Setzt du mit dem Hard-Reset die Einstellungen zurück, sind auch Google, Bot und Mailserver weg. Bis du sie neu eingerichtet hast, kommen Konten
+ohne Passwort nicht hinein.
 
 ### KI einrichten
 

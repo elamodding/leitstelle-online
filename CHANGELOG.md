@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.38.0
+
+Registrieren und Anmelden mit Discord oder Google.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Auf der Anmeldeseite kannst du dich mit Discord oder Google registrieren und anmelden. Du suchst dir nur noch einen Spielernamen aus, ein
+  Passwort brauchst du nicht
+- Wer sich mit Discord registriert, bekommt einmalig 10.000 Credits, sobald er in den Einstellungen eine E-Mail-Adresse einträgt und bestätigt
+- In den Einstellungen gibt es den neuen Bereich „Konto“: E-Mail-Adresse bestätigen oder ändern und Discord oder Google mit einem vorhandenen
+  Konto verbinden. Zum Bestätigen kommt ein Code per E-Mail
+- Du bist schon mit Discord verknüpft? Füge Discord dort einmal für die Anmeldung hinzu, danach brauchst du kein Passwort mehr
+- Setzt du ein neues Passwort, werden Discord und Google zur Sicherheit von der Anmeldung getrennt. Du kannst sie danach wieder hinzufügen
+
 ## 0.37.0
 
 Klare Einsatzübersicht, Gebäude verschieben, Passwort zurücksetzen und ein aufgeräumter Discord.

@@ -10,6 +10,8 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
+import jakarta.servlet.http.HttpSession;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -108,6 +110,9 @@ public class UserService {
     /** Ende einer Sperre ohne Ablauf. */
     public static final Instant FOREVER = Instant.parse("9999-01-01T00:00:00Z");
 
+    private static final Duration FRESH = Duration.ofMinutes(30);
+    private static final String LOGIN = "SELECT id, role, session_version, password_hash, banned_until, ban_reason FROM users ";
+
     private final JdbcClient db;
     private final PasswordEncoder passwords;
     private final EconomyService economy;
@@ -127,13 +132,17 @@ public class UserService {
 
     @Transactional
     public SessionUser register(String name, String email, String password, Role role) {
+        return insert(name, email.trim(), passwords.encode(password), role);
+    }
+
+    private SessionUser insert(String name, String email, String hash, Role role) {
         long id;
         try {
             id = db.sql("INSERT INTO users (name, email, password_hash, role, settings_json) "
                             + "VALUES (:name, :email, :hash, :role, '{\"tutorial\": true, \"setup\": true, \"learning\": true, "
                             + "\"simple\": true}') RETURNING id")
-                    .param("name", name.trim()).param("email", email.trim())
-                    .param("hash", passwords.encode(password)).param("role", role.name())
+                    .param("name", name.trim()).param("email", email, java.sql.Types.VARCHAR)
+                    .param("hash", hash).param("role", role.name())
                     .query(Long.class).single();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("Name oder E-Mail-Adresse ist bereits vergeben.");
@@ -141,6 +150,25 @@ public class UserService {
         economy.book(id, settings.getLong("economy.startCredits"), "Startkapital", null, null);
         events.publishEvent(new UserRegistered(id));
         return new SessionUser(id, role, 0);
+    }
+
+    /**
+     * Neues Konto ohne Passwort für jemanden, den ein Anbieter ausgewiesen hat.
+     *
+     * @param email bestätigte Adresse, {@code null} ohne
+     * @param bonus für die erste bestätigte Adresse gibt es später Credits
+     */
+    @Transactional
+    public SessionUser registerExternal(String name, String email, boolean bonus) {
+        if (email != null && db.sql("SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(:email))").param("email", email)
+                .query(Boolean.class).single()) {
+            throw ApiException.conflict("Für diese E-Mail-Adresse gibt es schon ein Konto. Melde dich dort mit deinem Passwort an und verbinde es "
+                    + "in den Einstellungen.");
+        }
+        SessionUser user = insert(name, email, "", Role.PLAYER);
+        db.sql("UPDATE users SET email_verified_at = CASE WHEN email IS NOT NULL THEN now() END, email_bonus = :bonus WHERE id = :id")
+                .param("bonus", bonus ? "OPEN" : null, java.sql.Types.VARCHAR).param("id", user.id()).update();
+        return user;
     }
 
     /** Setzt für ein vorhandenes Konto Rolle und Passwort (nur Kommandozeile). */
@@ -174,8 +202,25 @@ public class UserService {
     }
 
     public boolean isPassword(long id, String password) {
-        return passwords.matches(password, db.sql("SELECT password_hash FROM users WHERE id = :id").param("id", id)
-                .query(String.class).single());
+        String hash = db.sql("SELECT password_hash FROM users WHERE id = :id").param("id", id).query(String.class).single();
+        return !hash.isEmpty() && passwords.matches(password, hash);
+    }
+
+    /**
+     * Vor Änderungen am Zugang, damit eine offen gelassene Sitzung nicht reicht, um ein Konto dauerhaft zu übernehmen. Ohne Passwort zählt
+     * eine frische Anmeldung beim Anbieter: Jede Anmeldung beginnt eine neue Sitzung.
+     */
+    void requireOwner(long id, String password, HttpSession session) {
+        String hash = db.sql("SELECT password_hash FROM users WHERE id = :id").param("id", id).query(String.class).single();
+        if (hash.isEmpty()) {
+            if (System.currentTimeMillis() - session.getCreationTime() > FRESH.toMillis()) {
+                throw ApiException.conflict("Zu deinem Schutz geht das nur kurz nach der Anmeldung. Melde dich ab, wieder an und versuche es noch einmal.");
+            }
+            return;
+        }
+        if (!passwords.matches(password == null || password.length() > 72 ? "" : password, hash)) {
+            throw ApiException.badRequest("Das Passwort stimmt nicht.");
+        }
     }
 
     public SecondFactor secondFactor(long id) {
@@ -212,11 +257,16 @@ public class UserService {
     }
 
     public Optional<Login> findLogin(String nameOrEmail) {
-        return db.sql("SELECT id, role, session_version, password_hash, banned_until, ban_reason FROM users "
-                        + "WHERE lower(name) = lower(:login) OR lower(email) = lower(:login)")
-                .param("login", nameOrEmail.trim())
-                .query((rs, i) -> new Login(rs.getLong(1), Role.valueOf(rs.getString(2)), rs.getInt(3),
-                        rs.getString(4), Sql.instant(rs, "banned_until"), rs.getString(6))).optional();
+        return db.sql(LOGIN + "WHERE lower(name) = lower(:login) OR lower(email) = lower(:login)")
+                .param("login", nameOrEmail.trim()).query(UserService::login).optional();
+    }
+
+    Login login(long id) {
+        return db.sql(LOGIN + "WHERE id = :id").param("id", id).query(UserService::login).single();
+    }
+
+    private static Login login(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new Login(rs.getLong(1), Role.valueOf(rs.getString(2)), rs.getInt(3), rs.getString(4), Sql.instant(rs, "banned_until"), rs.getString(6));
     }
 
     public Profile profile(long id) {

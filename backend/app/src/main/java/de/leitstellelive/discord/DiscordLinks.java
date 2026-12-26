@@ -176,6 +176,10 @@ public class DiscordLinks {
         return reward(userId, discordId);
     }
 
+    boolean on() {
+        return settings.options().link().on();
+    }
+
     /** So viele Credits bringt dem Konto das Verknüpfen noch. */
     long open(long userId) {
         return db.sql("SELECT EXISTS (SELECT 1 FROM discord_link_rewards WHERE user_id = :id)").param("id", userId)

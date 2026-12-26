@@ -68,7 +68,8 @@ class MailTest extends AdminFixtures {
                 for (line = in.readLine(); !line.equals("."); line = in.readLine()) {
                     text.append(line).append('\n');
                 }
-                received.add(text.toString());
+                // Lange Zeilen kommen umbrochen an.
+                received.add(text.toString().replace("=\n", ""));
             }
             out.print(line.equals("QUIT") ? "221 ok\r\n" : "250 ok\r\n");
             out.flush();
@@ -80,10 +81,20 @@ class MailTest extends AdminFixtures {
                 "password", password, "sender", "spiel@example.org"));
     }
 
+    private List<String> mails(String word) {
+        return received.stream().filter(m -> m.contains(word)).toList();
+    }
+
+    /** Nach dem Registrieren geht zusätzlich eine Mail zum Bestätigen der Adresse hinaus. */
     private String code(int count) {
-        eventually().until(() -> received.size() == count);
-        Matcher code = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(received.get(count - 1));
-        assertThat(code.find()).as(received.get(count - 1)).isTrue();
+        return code("angefordert", count);
+    }
+
+    private String code(String word, int count) {
+        eventually().until(() -> mails(word).size() == count);
+        String mail = mails(word).get(count - 1);
+        Matcher code = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(mail);
+        assertThat(code.find()).as(mail).isTrue();
         return code.group(1);
     }
 
@@ -164,5 +175,63 @@ class MailTest extends AdminFixtures {
         db.sql("UPDATE password_resets SET expires_at = now() + interval '1 minute' WHERE user_id = :id").param("id", player.id).update();
         // Wer nur den Namen kennt, stört die Anforderung des Spielers nicht.
         ok(reset(player.name, request, code));
+    }
+
+    private void on() {
+        mail.save(new MailSettings.Config("127.0.0.1", server.getLocalPort(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
+    }
+
+    @Test
+    void anAddressCountsOnlyAfterItsCodeAndPaysOnce() {
+        Client player = player();
+        String account = "/api/v1/me/account";
+        assertThat(player.get(account).body().get("available").asBoolean()).isFalse();
+        assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", player.name + "@example.org"), true).status()).as("ohne Mailversand").isEqualTo(409);
+        on();
+        // Wie nach dem Registrieren über Discord: keine Adresse, kein Passwort, Credits stehen aus.
+        db.sql("UPDATE users SET email = NULL, email_bonus = 'OPEN' WHERE id = :id").param("id", player.id).update();
+        assertThat(player.get(account).body().get("reward").asLong()).isEqualTo(10_000);
+        assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", "keine adresse", "password", PASSWORD), true).status()).isEqualTo(400);
+        Client other = player();
+        assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", other.name + "@EXAMPLE.org", "password", PASSWORD), true).status()).as("vergeben").isEqualTo(409);
+        String mine = "a-" + player.name + "@example.org";
+        assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", mine), true).status()).as("ohne Passwort").isEqualTo(400);
+        ok(player.send("PUT", "/api/v1/me/email", Map.of("email", mine, "password", PASSWORD), true));
+        eventually().until(() -> received.stream().anyMatch(m -> m.contains("To: " + mine)));
+        String mail = received.stream().filter(m -> m.contains("To: " + mine)).findFirst().orElseThrow();
+        Matcher found = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(mail);
+        assertThat(found.find()).isTrue();
+        String code = found.group(1);
+        assertThat(player.get(account).body().has("email")).as("noch nicht bestätigt").isFalse();
+        assertThat(player.post("/api/v1/me/email/confirm", Map.of("code", "AAAAAAAA")).status()).isEqualTo(400);
+        assertThat(other.post("/api/v1/me/email/confirm", Map.of("code", code)).status()).as("fremdes Konto").isEqualTo(400);
+        long before = credits(player);
+        Response done = player.post("/api/v1/me/email/confirm", Map.of("code", code.toLowerCase()));
+        ok(done);
+        assertThat(done.body().get("credits").asLong()).isEqualTo(10_000);
+        assertThat(credits(player)).isEqualTo(before + 10_000);
+        assertThat(done.body().at("/account/verified").asBoolean()).isTrue();
+        assertThat(player.post("/api/v1/me/email/confirm", Map.of("code", code)).status()).as("nur einmal").isEqualTo(400);
+
+        // Eine andere Adresse braucht das Passwort, bringt nichts mehr ein, und die alte erfährt davon.
+        String next = "b-" + player.name + "@example.org";
+        assertThat(player.send("PUT", "/api/v1/me/email", Map.of("email", next), true).status()).as("ohne Passwort").isEqualTo(400);
+        ok(player.send("PUT", "/api/v1/me/email", Map.of("email", next, "password", PASSWORD), true));
+        eventually().until(() -> received.stream().anyMatch(m -> m.contains("To: " + next)));
+        found = Pattern.compile("(?m)^([A-Z0-9]{8})$").matcher(received.stream().filter(m -> m.contains("To: " + next)).findFirst().orElseThrow());
+        assertThat(found.find()).isTrue();
+        assertThat(player.post("/api/v1/me/email/confirm", Map.of("code", found.group(1))).body().get("credits").asLong()).isZero();
+        eventually().until(() -> received.stream().filter(m -> m.contains("To: " + mine)).count() == 2);
+        assertThat(credits(player)).isEqualTo(before + 10_000);
+    }
+
+    @Test
+    void registeringSendsACodeForTheAddress() {
+        on();
+        Client player = player();
+        String code = code("Einstellungen", 1);
+        ok(player.post("/api/v1/me/email/confirm", Map.of("code", code)));
+        assertThat(player.get("/api/v1/me/account").body().get("verified").asBoolean()).isTrue();
+        assertThat(player.get("/api/v1/me/account").body().get("reward").asLong()).isZero();
     }
 }

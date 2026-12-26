@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { motionOn, setMotion } from '@/lib/motion'
 import BaseDialog from './BaseDialog.vue'
+import AccountBox from './AccountBox.vue'
 import DiscordLink from './DiscordLink.vue'
 import PlayStyleFields from './PlayStyleFields.vue'
 
@@ -58,6 +59,7 @@ async function save() {
       <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Angenommene Sprechwünsche mit Stimme hören (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>
       <label v-if="game.has('radioVoice') && game.voice" class="check"><input type="checkbox" :checked="game.ambience" @change="game.toggleAmbience" /><span>Hintergrundgeräusche im Funk (nur auf diesem Gerät) <small class="muted">Feuer, Pumpen, Verkehr oder das Horn eines Fahrzeugs, das gleich eintrifft.</small></span></label>
     </form>
+    <AccountBox />
     <DiscordLink />
     <template #footer><button class="btn btn-primary" form="settings" :disabled="busy">Speichern</button></template>
   </BaseDialog>

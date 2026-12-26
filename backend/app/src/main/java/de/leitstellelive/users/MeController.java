@@ -1,12 +1,17 @@
 package de.leitstellelive.users;
 
 import de.leitstellelive.economy.EconomyService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,10 +29,28 @@ class MeController {
                         @Max(value = 100, message = "Ungültige Grenze.") int maxWaiting, boolean pauseAway) {
     }
 
+    /** @param password für eine andere Adresse als bisher, wenn das Konto eins hat */
+    record EmailRequest(String email, String password) {
+        @Override
+        public String toString() {
+            return "EmailRequest";
+        }
+    }
+
+    record ConfirmRequest(@NotBlank(message = "Bitte gib den Code ein.") @Size(max = 40, message = "Eingabe zu lang.") String code) {
+    }
+
+    record Confirmed(EmailConfirm.State account, long credits) {
+    }
+
+    private final EmailConfirm confirm;
+    private final RateLimiter limiter;
     private final UserService users;
     private final EconomyService economy;
 
-    MeController(UserService users, EconomyService economy) {
+    MeController(UserService users, EconomyService economy, EmailConfirm confirm, RateLimiter limiter) {
+        this.confirm = confirm;
+        this.limiter = limiter;
         this.users = users;
         this.economy = economy;
     }
@@ -35,6 +58,30 @@ class MeController {
     @GetMapping
     UserService.Profile me(@AuthenticationPrincipal SessionUser user) {
         return users.profile(user.id());
+    }
+
+    /** Adresse, Passwort und Anbieter des eigenen Kontos. */
+    @GetMapping("/account")
+    EmailConfirm.State account(@AuthenticationPrincipal SessionUser user) {
+        return confirm.state(user.id());
+    }
+
+    /** Schickt einen Code an diese Adresse. Bis er eingegeben ist, bleibt die alte gültig. */
+    @PutMapping("/email")
+    EmailConfirm.State email(@AuthenticationPrincipal SessionUser user, @RequestBody EmailRequest body, HttpSession session) {
+        String before = confirm.state(user.id()).email();
+        if (before == null || !before.equalsIgnoreCase(body.email == null ? "" : body.email.strip())) {
+            limiter.check("email-password:" + user.id(), 10, Duration.ofMinutes(15));
+            users.requireOwner(user.id(), body.password, session);
+        }
+        confirm.request(user.id(), body.email);
+        return confirm.state(user.id());
+    }
+
+    @PostMapping("/email/confirm")
+    Confirmed confirm(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody ConfirmRequest body) {
+        long credits = confirm.confirm(user.id(), body.code);
+        return new Confirmed(confirm.state(user.id()), credits);
     }
 
     /** Spielgeschwindigkeit: 0 = Pause, 1 = normal, 2 = doppelt so viele neue Einsätze. */

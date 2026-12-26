@@ -114,6 +114,9 @@ class TeamController {
         if (body.role == Role.PLAYER) {
             throw ApiException.badRequest("Spieler registrieren sich selbst.");
         }
+        if (body.login.email() == null || body.login.email().isBlank()) {
+            throw ApiException.badRequest("Die E-Mail-Adresse fehlt.");
+        }
         String password = Passwords.create();
         long id = users.register(body.login.name(), body.login.email(), password, body.role).id();
         audit.log(admin, "Teamkonto angelegt", new Target("player", id, body.login.name()), null, null, body.role);

@@ -1,5 +1,6 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.users.SiteAddress;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.system.ServerInfo;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 /** Unter welcher Adresse Spieler das Spiel erreichen, für Links in Nachrichten. */
 @Component
-class GameAddress {
+class GameAddress implements SiteAddress {
 
     private static final Duration KEEP = Duration.ofHours(1);
 
@@ -44,7 +45,8 @@ class GameAddress {
     }
 
     /** Wie {@link #url()}, wartet aber nie: Ist die Domain noch nicht bekannt, fragt es im Hintergrund danach. */
-    Optional<String> known() {
+    @Override
+    public Optional<String> known() {
         String typed = settings.options().gameUrl();
         if (!typed.isEmpty()) {
             return Optional.of(typed);

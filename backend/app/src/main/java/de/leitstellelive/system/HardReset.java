@@ -124,13 +124,13 @@ public class HardReset implements ApplicationRunner {
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
                 case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
-                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
+                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "discord_link_rewards WHERE user_id IS NULL");
                 case TEAM -> clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
                 case CONTENT -> clear("aao_presets", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
-                    clear("events", "ip_blocks", "game_settings", "mail_settings", "discord_settings", "discord_objects", "discord_tickets",
+                    clear("events", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
                             "discord_giveaway_entries", "discord_giveaways",

@@ -17,6 +17,7 @@ import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.staff.PersonnelService;
+import de.leitstellelive.users.ExternalLogins;
 import de.leitstellelive.users.LoginLog;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.rewards.BoosterService;
@@ -40,10 +41,15 @@ public class PlayerService {
                       int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil) {
     }
 
-    /** @param secondFactor eine Authenticator-App ist eingerichtet */
+    /**
+     * @param secondFactor eine Authenticator-App ist eingerichtet
+     * @param password     das Konto hat ein Passwort
+     * @param logins       Anbieter, mit denen es sich anmelden kann
+     */
     public record Account(long id, String name, String email, Role role, long credits, long rankPoints,
                           Instant createdAt, Instant lastSeen, Instant bannedUntil,
-                          String banReason, Instant mutedUntil, String notes, boolean secondFactor) {
+                          String banReason, Instant mutedUntil, String notes, boolean secondFactor,
+                          boolean emailVerified, boolean password, List<String> logins) {
     }
 
     public record AllianceRef(long id, String name, String tag, Rank rank) {
@@ -69,13 +75,15 @@ public class PlayerService {
     private final GlobalMissions globals;
     private final EconomyService economy;
     private final LoginLog logins;
+    private final ExternalLogins external;
     private final Memberships memberships;
     private final AllianceAdminService alliances;
     private final BoosterService boosters;
     private final ApplicationEventPublisher events;
 
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
-                  MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins, Memberships memberships,
+                  MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins,
+                  ExternalLogins external, Memberships memberships,
                   AllianceAdminService alliances, BoosterService boosters, ApplicationEventPublisher events) {
         this.db = db;
         this.buildings = buildings;
@@ -85,6 +93,7 @@ public class PlayerService {
         this.globals = globals;
         this.economy = economy;
         this.logins = logins;
+        this.external = external;
         this.memberships = memberships;
         this.alliances = alliances;
         this.boosters = boosters;
@@ -115,7 +124,8 @@ public class PlayerService {
                 rs.getLong("credits"), rs.getLong("rank_points"),
                 Sql.instant(rs, "created_at"), Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"),
                 rs.getString("ban_reason"), Sql.instant(rs, "muted_until"), rs.getString("admin_notes"),
-                rs.getString("totp_secret") != null)).optional()
+                rs.getString("totp_secret") != null, rs.getTimestamp("email_verified_at") != null,
+                !rs.getString("password_hash").isEmpty(), external.of(id))).optional()
                 .orElseThrow(() -> ApiException.notFound("Spieler nicht gefunden."));
     }
 
@@ -165,10 +175,15 @@ public class PlayerService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void rename(long id, String name, String email) {
+    public void rename(long id, String name, String typed) {
+        String email = typed == null || typed.isBlank() ? null : typed.trim();
+        if (email == null && account(id).email() != null) {
+            throw ApiException.badRequest("Die E-Mail-Adresse fehlt.");
+        }
         try {
-            db.sql("UPDATE users SET name = :name, email = :email WHERE id = :id").param("name", name.trim())
-                    .param("email", email.trim()).param("id", id).update();
+            db.sql("UPDATE users SET name = :name, email = :email, email_verified_at = CASE WHEN lower(email) = lower(:email) "
+                            + "THEN email_verified_at END WHERE id = :id").param("name", name.trim())
+                    .param("email", email, java.sql.Types.VARCHAR).param("id", id).update();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("Name oder E-Mail-Adresse ist bereits vergeben.");
         }

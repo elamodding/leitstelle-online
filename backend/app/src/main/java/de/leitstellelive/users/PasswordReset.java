@@ -26,6 +26,7 @@ public class PasswordReset {
     private static final Logger LOG = LoggerFactory.getLogger(PasswordReset.class);
     /** Ohne Zeichen, die sich leicht verwechseln lassen. */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
     private static final int LENGTH = 8;
     private static final Duration VALID = Duration.ofMinutes(15);
     private static final int MAX_TRIES = 5;
@@ -34,7 +35,6 @@ public class PasswordReset {
     private final UserService users;
     private final RateLimiter limiter;
     private final List<ResetChannel> channels;
-    private final SecureRandom random = new SecureRandom();
 
     PasswordReset(JdbcClient db, UserService users, RateLimiter limiter, List<ResetChannel> channels) {
         this.db = db;
@@ -108,15 +108,15 @@ public class PasswordReset {
         return login.get().id();
     }
 
-    private String create() {
+    static String create() {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < LENGTH; i++) {
-            text.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
+            text.append(LETTERS.charAt(RANDOM.nextInt(LETTERS.length())));
         }
         return text.toString();
     }
 
-    private static String hash(String code) {
+    static String hash(String code) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

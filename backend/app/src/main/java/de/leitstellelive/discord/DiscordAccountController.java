@@ -1,9 +1,11 @@
 package de.leitstellelive.discord;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.users.ExternalAuthController;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.net.URI;
 import java.time.Duration;
@@ -50,15 +52,17 @@ class DiscordAccountController {
     private final RateLimiter limiter;
     private final DiscordGate gate;
     private final DiscordLogin login;
+    private final ExternalAuthController external;
 
     DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter,
-                             DiscordGate gate, DiscordLogin login) {
+                             DiscordGate gate, DiscordLogin login, ExternalAuthController external) {
         this.bot = bot;
         this.settings = settings;
         this.links = links;
         this.limiter = limiter;
         this.gate = gate;
         this.login = login;
+        this.external = external;
     }
 
     @GetMapping
@@ -90,8 +94,13 @@ class DiscordAccountController {
 
     /** Hierher schickt Discord den Browser zurück. Der Zufallswert zeigt, dass der Spieler selbst begonnen hat. */
     @GetMapping("/callback")
-    ResponseEntity<Void> callback(@AuthenticationPrincipal SessionUser user, HttpServletRequest request, @RequestParam(defaultValue = "") String code,
+    ResponseEntity<Void> callback(@AuthenticationPrincipal SessionUser user, HttpServletRequest request, HttpServletResponse response,
+                                  @RequestParam(defaultValue = "") String code,
                                   @RequestParam(defaultValue = "") String state) {
+        // Anmelden und Verknüpfen teilen sich diese Adresse, damit im Entwicklerportal eine genügt.
+        if (external.expects("DISCORD", request, state)) {
+            return external.finish("DISCORD", user, request, response, code, state);
+        }
         HttpSession session = request.getSession(false);
         // Zum Beispiel, wenn der Spieler das Spiel unter einer anderen Adresse offen hat als der eingetragenen.
         if (user == null || session == null) {
