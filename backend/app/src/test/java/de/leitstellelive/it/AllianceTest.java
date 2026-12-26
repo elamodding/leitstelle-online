@@ -550,7 +550,7 @@ class AllianceTest extends AllianceFixtures {
         assertThat(state.at("/alliance/rights")).isEmpty();
         assertThat(state.get("allianceVehicles")).isEmpty();
         assertThat(state.get("chat")).hasSize(1);
-        assertThat(state.at("/world/majorTemplates")).hasSize(7);
+        assertThat(state.at("/world/majorTemplates")).hasSize(57);
         assertThat(state.at("/world/majorTemplates/0/requirements")).isNotEmpty();
         assertThat(state.at("/world/limits/foundingCost").asLong()).isEqualTo(25_000);
         assertThat(state.at("/world/limits/maxMembers").asInt()).isEqualTo(50);

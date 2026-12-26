@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration, formatNumber } from '@/lib/format'
-import type { MajorTemplate } from '@/lib/types'
+import { ORG_NAMES } from '@/lib/orgs'
+import type { MajorTemplate, Org } from '@/lib/types'
 import OrgIcon from './OrgIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -24,6 +25,21 @@ const blocked = computed(() => {
   return wait.value > 0 ? `Nächste Großlage möglich in ${formatDuration(wait.value)}` : ''
 })
 
+const text = ref('')
+const org = ref<Org | ''>('')
+/** Alle Organisationen, die eine Lage braucht, nicht nur die federführende. */
+const involved = (t: MajorTemplate) => [...new Set([t.org, ...t.requirements.filter((r) => r.type === 'personnel').map((r) => r.key as Org)])]
+const orgs = computed(() => [...new Set(game.majorTemplates.flatMap(involved))].filter((o) => ORG_NAMES[o]))
+/** Gesucht wird auch in den Anforderungen und beteiligten Organisationen, „THW“ findet so jede Lage, die das THW braucht. */
+const words = (o: Org) => (o === 'thw' ? `${ORG_NAMES[o]} THW Technisches Hilfswerk` : ORG_NAMES[o] ?? '')
+const found = computed(() => {
+  const query = text.value.trim().toLowerCase()
+  return game.majorTemplates
+    .filter((t) => (!org.value || involved(t).includes(org.value))
+      && [t.keyword, t.description, ...t.requirements.map((r) => r.label), ...involved(t).map(words)].some((s) => s.toLowerCase().includes(query)))
+    .sort((a, b) => a.credits - b.credits)
+})
+
 function start(template: MajorTemplate) {
   game.placing = { kind: 'major', name: template.keyword, template }
   emit('close')
@@ -42,7 +58,15 @@ function start(template: MajorTemplate) {
 
     <h3>Großlagen starten</h3>
     <p v-if="blocked" class="wait">{{ blocked }}</p>
-    <div v-for="template in game.majorTemplates" :key="template.key" class="card">
+    <div v-if="game.majorTemplates.length" class="tools">
+      <input v-model="text" class="input" type="search" placeholder="Lage, Fahrzeug oder THW" aria-label="Großlagen durchsuchen" />
+      <select v-model="org" class="input" aria-label="Federführung">
+        <option value="">Alle Organisationen</option>
+        <option v-for="o in orgs" :key="o" :value="o">{{ ORG_NAMES[o] }}</option>
+      </select>
+      <span class="muted">{{ found.length }} von {{ game.majorTemplates.length }}, die kleinsten zuerst</span>
+    </div>
+    <div v-for="template in found" :key="template.key" class="card">
       <div class="row">
         <OrgIcon :org="template.org" :size="18" />
         <strong>{{ template.keyword }}</strong>
@@ -58,10 +82,14 @@ function start(template: MajorTemplate) {
       <p class="muted">Reine Arbeitszeit {{ formatDuration(template.durationSeconds) }} · etwa {{ formatNumber(template.credits) }} Credits</p>
     </div>
     <p v-if="!game.majorTemplates.length" class="empty">Derzeit gibt es keine Großlagen.</p>
+    <p v-else-if="!found.length" class="empty">Keine Großlage passt zu deiner Suche.</p>
   </div>
 </template>
 
 <style scoped>
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.tools input { flex: 1 1 200px; min-width: 0; }
+.tools select { width: auto; }
 .push { margin-left: auto; }
 .running { width: 100%; text-align: left; border-color: var(--brand-red); }
 .wait { color: var(--fms-3); font-variant-numeric: tabular-nums; }
