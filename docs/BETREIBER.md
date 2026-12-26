@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.50.0
+
+- **Personalwerbung:** Die Laufzeit steht unter „Wirtschaft“ → „Personalwerbung“ (Vorgabe 12 Stunden je Schritt, Spieler wählen einen bis drei). Preis und
+  Zahl der Leute gelten jetzt je Schritt statt je Tag, die Werte selbst ändern sich nicht
+- **Booster „Personalgewinnung“** vergibst du wie die anderen unter „Booster“. Er kommt auch als zufälliger Booster in der täglichen Belohnung vor
+- Die Datenbankmigration V77 läuft automatisch
+
 ## 0.49.0
 
 - **Social-Media-Accounts:** Unter „Spieler“ → Spieler → „Übersicht“ gibst du einem Account den Status (Recht `PLAYERS_MONEY`). Er verlässt dabei seinen

@@ -42,7 +42,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Lagemeldungen per Sprechwunsch von jedem Einsatz (wählbar)
 - Freiwillige oder Berufsfeuerwehr: Freiwillige fahren nach dem Alarm sichtbar erst zur Wache und haben an manchen Tagen
   Dienst. Ihre Besatzung ergibt sich bei jedem Alarm neu, ohne zwei AGT rückt nichts aus. Berufsfeuerwehren rücken sofort aus und bekommen Gehalt
-- Personal durch Werbung über bis zu drei Tage; Freiwillige Feuerwehren planen Öffentlichkeitsarbeit, die eine KI oder
+- Personal durch Werbung über bis zu 36 Stunden; Freiwillige Feuerwehren planen Öffentlichkeitsarbeit, die eine KI oder
   feste Regeln bewerten
 - Statistik mit Einsätzen, Verdienst, Hilfsfrist, Auslastung und Rangliste; Liste, wer gerade online ist; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze

@@ -97,6 +97,7 @@ public class WorldService {
         limits.put("allianceMissionKm", settings.getLong("alliance.missionKm"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
+        limits.put("campaignHours", settings.getLong("campaigns.stepHours"));
         limits.put("doctorCost", settings.getLong("economy.doctorCost"));
         limits.put("airHornCost", settings.getLong("economy.airHornCost"));
         limits.put("campaignMembers", settings.getDouble("campaigns.membersPerDay"));

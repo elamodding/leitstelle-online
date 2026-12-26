@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatDuration, formatNumber } from '@/lib/format'
+import { formatDuration, formatNumber, formatSpan } from '@/lib/format'
+import { factorOf } from '@/lib/rewards'
 import type { Building, CampaignOutcome } from '@/lib/types'
 
 /** Neues Personal: bezahlte Werbung oder, bei ehrenamtlichen Wachen, selbst erdachte Öffentlichkeitsarbeit. */
@@ -20,7 +21,10 @@ const answers = ref<string[]>([])
 const campaign = computed(() => props.building.campaign)
 const full = computed(() => props.building.personnel >= props.building.personnelCapacity)
 const cost = computed(() => strength.value * days.value * game.limits.campaignCost)
-const expected = computed(() => Math.max(1, Math.round(strength.value * days.value * game.limits.campaignMembers)))
+const expected = computed(() => Math.max(1, Math.round(strength.value * days.value * game.limits.campaignMembers * boost.value)))
+/** Mit Booster ist die Aktion schneller fertig und bringt mehr Leute. */
+const boost = computed(() => factorOf(game.world.rewards, 'STAFF', game.now))
+const step = computed(() => Math.round(game.limits.campaignHours * 60 / boost.value) * 60)
 const remaining = computed(() => (new Date(campaign.value?.endsAt ?? 0).getTime() - game.now) / 1000)
 const raterName = (by?: string) => (by === 'AI' ? 'KI-Bewertung' : 'Bewertung nach festen Regeln')
 
@@ -74,11 +78,11 @@ async function rate(call: () => Promise<CampaignOutcome>) {
       <textarea :id="`pr-${building.id}`" v-model="text" class="input" rows="4" :minlength="MIN_LENGTH" maxlength="800" required placeholder="Beschreibe deine Aktion: Was macht ihr, wo, wann und für wen? Zum Beispiel ein Tag der offenen Tür, Besuche in Schulen oder ein Infostand." />
       <p v-if="outcome && !outcome.started" class="rejected" role="status">Daraus wird leider nichts. {{ raterName(outcome.ratedBy) }}: {{ outcome.reason }}</p>
       <div class="bar">
-        <label>Dauer <select v-model="days" class="input"><option v-for="n in 3" :key="n" :value="n">{{ n }} {{ n === 1 ? 'Tag' : 'Tage' }}</option></select></label>
+        <label>Dauer <select v-model="days" class="input"><option v-for="n in 3" :key="n" :value="n">{{ formatSpan(n * step) }}</option></select></label>
         <button class="btn btn-primary" :disabled="busy || text.trim().length < MIN_LENGTH">{{ busy ? 'Wird bewertet …' : 'Aktion starten' }}</button>
       </div>
       <p class="muted">
-        Kostet nichts. Je sinnvoller die Idee, desto mehr Leute kommen.
+        Kostet nichts. Je sinnvoller die Idee, desto mehr Leute kommen.{{ boost > 1 ? ' Mit deinem Booster geht es schneller und es kommen mehr.' : '' }}
         <template v-if="game.has('aiRating')">Eine KI bewertet sie, dafür geht nur dieser Text an einen KI-Dienst. Schreib keine persönlichen Daten hinein.</template>
         <template v-else>Bewertet wird nach festen Regeln auf diesem Server.</template>
       </p>
@@ -86,10 +90,10 @@ async function rate(call: () => Promise<CampaignOutcome>) {
     <form v-else @submit.prevent="advertise">
       <div class="bar">
         <label>Werbung <select v-model="strength" class="input"><option v-for="(name, i) in STRENGTHS" :key="name" :value="i + 1">{{ i + 1 }}: {{ name }}</option></select></label>
-        <label>Dauer <select v-model="days" class="input"><option v-for="n in 3" :key="n" :value="n">{{ n }} {{ n === 1 ? 'Tag' : 'Tage' }}</option></select></label>
+        <label>Dauer <select v-model="days" class="input"><option v-for="n in 3" :key="n" :value="n">{{ formatSpan(n * step) }}</option></select></label>
         <button class="btn btn-primary" :disabled="busy || game.funds < cost">Für {{ formatNumber(cost) }} Credits werben</button>
       </div>
-      <p class="muted">Bringt etwa {{ expected }} {{ expected === 1 ? 'Person' : 'Personen' }}, verteilt über die Laufzeit.</p>
+      <p class="muted">Bringt etwa {{ expected }} {{ expected === 1 ? 'Person' : 'Personen' }}, verteilt über die Laufzeit.<template v-if="boost > 1"> Dein Booster ist schon eingerechnet.</template></p>
     </form>
   </div>
 </template>

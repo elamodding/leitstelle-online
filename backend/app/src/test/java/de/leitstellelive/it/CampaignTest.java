@@ -45,6 +45,24 @@ class CampaignTest extends StaffFixtures {
     }
 
     @Test
+    void aStaffBoosterMakesItFasterAndBringsMorePeople() {
+        settings.set("campaigns.membersPerDay", 5);
+        try {
+            Client player = rich();
+            long station = station(player);
+            db.sql("INSERT INTO boosters (user_id, kind, scope, factor, minutes, source, starts_at, ends_at) "
+                    + "VALUES (:id, 'STAFF', 'PLAYER', 3, 60, 'Test', now(), now() + interval '1 hour')").param("id", player.id).update();
+            assertThat(advertise(player, station, 1, 2).status()).isEqualTo(200);
+            assertThat(value("SELECT extract(epoch FROM ends_at - started_at) FROM campaigns WHERE id = :id", campaign(station), Double.class))
+                    .isEqualTo(2 * 12 * 3600 / 3.0);
+            // 1 × 2 × 5 × 3, ohne Booster wären es höchstens 13.
+            assertThat(value("SELECT planned FROM campaigns WHERE id = :id", campaign(station), Integer.class)).isBetween(21, 39);
+        } finally {
+            settings.set("campaigns.membersPerDay", 1);
+        }
+    }
+
+    @Test
     void advertisingCostsByStrengthAndDaysAndBringsPeopleOverTime() {
         Client player = rich();
         long station = station(player);
@@ -62,7 +80,7 @@ class CampaignTest extends StaffFixtures {
 
         assertThat(campaigns.run(campaign)).isAfter(Instant.now());
         assertThat(staffOf(station)).hasSize(12);
-        elapse(campaign, "24 hours");
+        elapse(campaign, "12 hours");
         assertThat(campaigns.run(campaign)).isAfter(Instant.now());
         assertThat(staffOf(station).size()).isBetween(12 + planned / 2, 12 + planned / 2 + 1);
         // Ein doppelt laufender Job ändert nichts.
@@ -70,7 +88,7 @@ class CampaignTest extends StaffFixtures {
         campaigns.run(campaign);
         assertThat(staffOf(station)).hasSize(people);
 
-        elapse(campaign, "24 hours");
+        elapse(campaign, "12 hours");
         assertThat(campaigns.run(campaign)).isNull();
         assertThat(staffOf(station)).hasSize(12 + planned);
         assertThat(value("SELECT state FROM campaigns WHERE id = :id", campaign, String.class)).isEqualTo("DONE");

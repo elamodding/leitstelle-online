@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.50.0
+
+Neue Leute kommen schneller, und es gibt einen Booster dafür.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Personalgewinnung dauert nur noch halb so lang:** Werbung und Öffentlichkeitsarbeit laufen 12, 24 oder 36 Stunden statt 1, 2 oder 3 Tage. Preis und Zahl
+  der Leute bleiben gleich. Schon laufende Aktionen enden wie angekündigt
+- **Neuer Booster „Personalgewinnung“:** Startest du eine Aktion, während er läuft, ist sie schneller fertig und bringt mehr Leute. Ein doppelter Booster
+  halbiert die Zeit und verdoppelt die Leute. Du bekommst ihn wie die anderen als zufälligen Booster am siebten Tag der täglichen Belohnung
+
 ## 0.49.0
 
 Ein eigener Status für die Accounts, mit denen Videos und Bilder vom Spiel entstehen.

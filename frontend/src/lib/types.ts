@@ -1073,8 +1073,10 @@ export interface Limits {
   vehiclesPerExtra: number
   /** Gehalt je Person und Stunde bei Wachen, die hauptamtlich besetzt sind, obwohl sie es nicht müssten. */
   salaryPerHour: number
-  /** Preis der Werbung je Tag und Stärke. */
+  /** Preis der Werbung je Laufzeitschritt und Stärke. */
   campaignCost: number
+  /** Stunden je Laufzeitschritt der Personalwerbung. */
+  campaignHours: number
   /** Preis für einen Notarzt vom Krankenhaus. */
   doctorCost: number
   /** Bodenfahrzeuge lassen sich höchstens so weit alarmieren (Luftlinie), Luftfahrzeuge unbegrenzt. */
@@ -1083,7 +1085,7 @@ export interface Limits {
   globalMaxRoadKm: number
   /** So lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf. */
   containerSeconds: number
-  /** Neue Leute je Tag und Stärke im Mittel. */
+  /** Neue Leute je Laufzeitschritt und Stärke im Mittel. */
   campaignMembers: number
   /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */
   turnoutMin: number
@@ -1169,7 +1171,7 @@ export interface Limits {
 /** Abschaltbare Funktionen. */
 export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList'
 
-export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING'
+export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
 /** Ein Booster, wie er verschenkt wird. */
 export interface Gift {

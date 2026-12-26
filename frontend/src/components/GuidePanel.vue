@@ -59,7 +59,7 @@ async function start() {
       </details>
       <details>
         <summary>Wie bekomme ich neues Personal?</summary>
-        <p>Mit einer Aktion von bis zu drei Tagen in den Details der Wache. Hauptamtliche Wachen bezahlen Werbung. Eine Freiwillige Feuerwehr oder ein ehrenamtlicher Ortsverband plant Öffentlichkeitsarbeit: Du beschreibst deine Idee, und je sinnvoller sie ist, desto mehr Leute kommen.</p>
+        <p>Mit einer Aktion in den Details der Wache. Hauptamtliche Wachen bezahlen Werbung. Eine Freiwillige Feuerwehr oder ein ehrenamtlicher Ortsverband plant Öffentlichkeitsarbeit: Du beschreibst deine Idee, und je sinnvoller sie ist, desto mehr Leute kommen.</p>
       </details>
       <details>
         <summary>Warum rückt mein Fahrzeug nicht sofort aus?</summary>

@@ -11,6 +11,8 @@ import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.recruiting.Rating.Source;
+import de.leitstellelive.rewards.BoosterService;
+import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.staff.PersonnelService;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,12 +75,13 @@ public class CampaignService implements JobHandler {
     private final AiRater ai;
     private final RuleRater rules;
     private final GameSettings settings;
+    private final BoosterService boosters;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     CampaignService(JdbcClient db, BuildingService buildings, PersonnelService personnel, EconomyService economy,
-                    AiRater ai, RuleRater rules, GameSettings settings, JobService jobs,
+                    AiRater ai, RuleRater rules, GameSettings settings, BoosterService boosters, JobService jobs,
                     ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.buildings = buildings;
@@ -87,6 +90,7 @@ public class CampaignService implements JobHandler {
         this.ai = ai;
         this.rules = rules;
         this.settings = settings;
+        this.boosters = boosters;
         this.jobs = jobs;
         this.events = events;
         this.tx = tx;
@@ -101,7 +105,7 @@ public class CampaignService implements JobHandler {
         // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
         events.publishEvent(new BuildingChanged(userId, buildingId));
         economy.book(userId, -settings.getLong("campaigns.costPerDay") * strength * days,
-                "Personalwerbung: " + building.name() + ", Tage: " + days, "campaign", buildingId);
+                "Personalwerbung: " + building.name(), "campaign", buildingId);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();
     }
@@ -232,12 +236,18 @@ public class CampaignService implements JobHandler {
         return text.toLowerCase(Locale.GERMAN).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
 
+    /** @param days Laufzeit 1 bis 3, in Schritten einer einstellbaren Zahl von Stunden */
+    private long hours(int days) {
+        return days * settings.getLong("campaigns.stepHours");
+    }
+
     private long insert(long userId, long buildingId, String kind, String state, int strength, int days, String text,
                         String reason, Source source) {
         Instant now = Sql.now();
-        Instant endsAt = now.plus(Duration.ofDays(days));
+        double boost = boosters.factor(userId, Kind.STAFF);
+        Instant endsAt = now.plusMillis(Math.round(Duration.ofHours(hours(days)).toMillis() / boost));
         int planned = strength == 0 ? 0 : (int) Math.max(1, Math.round(strength * days
-                * settings.getDouble("campaigns.membersPerDay") * ThreadLocalRandom.current().nextDouble(0.7, 1.3)));
+                * settings.getDouble("campaigns.membersPerDay") * boost * ThreadLocalRandom.current().nextDouble(0.7, 1.3)));
         long id = db.sql("""
                         INSERT INTO campaigns (user_id, building_id, kind, state, strength, days, description, reason,
                             rated_by, planned, started_at, ends_at)

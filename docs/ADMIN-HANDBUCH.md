@@ -418,7 +418,7 @@ Weiteralarmieren.
 Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
-Personal gewinnen Spieler nur über Werbung. Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
+Personal gewinnen Spieler nur über Werbung. Laufzeit (Vorgabe 12 Stunden je Schritt), Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
 Notarzt vom Krankenhaus: Ohne eigenen Notarzt holt ein Fahrzeug auf Wunsch des Spielers unterwegs einen ab. Der Preis (Vorgabe
 500 Credits) steht unter „Wirtschaft“, die Dauer des Halts unter „System“, „Transport“. Dort schaltest du auch ab, dass ein NEF
 schwer Verletzte ins Krankenhaus begleitet, und stellst Übergabe- und Liegezeiten ein. Die Krankenhäuser stammen aus den
@@ -480,6 +480,7 @@ Verbandsbooster für alle Mitglieder seines Verbunds.
 | Einsatzgeschwindigkeit | Abarbeitung, auch laufender Einsätze. Nicht bei globalen Großschadenslagen |
 | Credits | Einsätze, Transporte und versorgte Patienten |
 | Baugeschwindigkeit, Lehrgangsgeschwindigkeit | Bauarbeiten und Lehrgänge, die währenddessen beginnen |
+| Personalgewinnung | Werbung und Öffentlichkeitsarbeit, die währenddessen beginnen: kürzere Laufzeit und mehr Leute |
 
 Gleiche Booster laufen nacheinander. Wirken der eigene und einer des Verbunds zugleich, zählt der stärkere. Laufende kannst du beenden,
 ungenutzte unter „Booster eines Spielers“ zurücknehmen.
