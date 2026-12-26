@@ -64,7 +64,7 @@ li button { display: flex; align-items: center; justify-content: space-between; 
 li button:hover { background: var(--surface-1); }
 .count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; text-align: center; }
 /* Die Leiste scrollt dann und würde die Liste abschneiden. */
-@media (min-width: 1200px) and (max-height: 620px) { ul { position: fixed; top: 60px; left: 98px; right: auto; max-height: calc(100vh - 70px); overflow: auto; } }
+@media (min-width: 1200px) and (max-height: 700px) { ul { position: fixed; top: 60px; left: 98px; right: auto; max-height: calc(100vh - 70px); overflow: auto; } }
 /* Auf schmalen Bildschirmen klappt die Liste im Hauptmenü auf. */
 @media (max-width: 1199px) {
   .alliance { flex: none; }

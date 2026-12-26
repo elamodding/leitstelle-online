@@ -18,6 +18,8 @@ const all = computed(() => !game.simple || more.value || guide.lesson?.key === '
 const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.role !== 'PLAYER')
 /** Belohnungen, die bereitliegen. */
 const ready = computed(() => readyRewards(game.world.rewards, game.now))
+/** Booster, die sich angesammelt haben. */
+const stock = computed(() => game.world.rewards.boosters.length)
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 
 /** Das Untermenü des Verbunds hält das Menü offen, alles andere öffnet ein Fenster. */
@@ -40,10 +42,16 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
     </button>
     <button
-      v-if="game.has('dailyRewards') || game.has('boosters') || game.world.rewards.specials.length" class="item" title="Tägliche Belohnungen und Booster"
+      v-if="game.has('dailyRewards') || game.world.rewards.specials.length" class="item" title="Tägliche und besondere Belohnungen"
       :aria-label="ready ? `Belohnungen, ${ready} bereit` : 'Belohnungen'" @click="game.dialog = { kind: 'rewards' }"
     >
-      <UiIcon name="bolt" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
+      <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
+    </button>
+    <button
+      v-if="game.world.rewards.boostersEnabled" class="item" title="Gesammelte Booster ansehen und einlösen"
+      :aria-label="stock ? `Booster, ${stock} gesammelt` : 'Booster'" @click="game.dialog = { kind: 'boosters' }"
+    >
+      <UiIcon name="bolt" :size="20" /><span>Booster</span><b v-if="stock" class="stock">{{ stock }}</b>
     </button>
     <AllianceMenu v-if="all || game.alliance || game.allianceRequests.length" />
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
@@ -71,14 +79,15 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .rail :deep(.item:hover), .rail :deep(.item[aria-expanded='true']) { background: var(--surface-2); color: #fff; }
 .rail :deep(.item span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rail :deep(.item b) { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; padding: 0 4px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
+.rail .item .stock { background: var(--border); }
 .rail .event { color: #8ce99a; }
 .space { flex: 1; }
 @media (min-width: 1200px) { .narrow-only { display: none; } }
-@media (min-width: 1200px) and (max-height: 760px) {
+@media (min-width: 1200px) and (max-height: 840px) {
   .rail { gap: 0; padding-block: 4px; }
   .rail :deep(.item) { padding-block: 5px; gap: 1px; }
 }
-@media (min-width: 1200px) and (max-height: 620px) { .rail { overflow-y: auto; } }
+@media (min-width: 1200px) and (max-height: 700px) { .rail { overflow-y: auto; } }
 @media (max-width: 1199px) {
   .rail { display: none; position: absolute; z-index: 1300; top: 6px; right: 10px; width: min(290px, calc(100vw - 20px)); max-height: calc(100% - 12px); overflow: auto; padding: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-large); box-shadow: var(--shadow); }
   .rail.open { display: flex; animation: unfold var(--quick) var(--ease); }

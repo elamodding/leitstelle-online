@@ -95,7 +95,7 @@ async function start() {
       </details>
       <details>
         <summary>Wie funktionieren Booster?</summary>
-        <p>Unter „Boni“ holst du jeden Tag eine Belohnung ab, am siebten Tag in Folge mit einem zufälligen Booster. Du entscheidest, wann du ihn einsetzt. Verbandsbooster wirken für alle Mitglieder deines Verbunds.</p>
+        <p>Unter „Boni“ holst du jeden Tag eine Belohnung ab, am siebten Tag in Folge mit einem zufälligen Booster. Alle Booster sammeln sich im Menü unter „Booster“ und verfallen nicht. Dort löst du sie ein, wann du willst. Verbandsbooster wirken für alle Mitglieder deines Verbunds.</p>
       </details>
       <details>
         <summary>Was machen Disponenten?</summary>

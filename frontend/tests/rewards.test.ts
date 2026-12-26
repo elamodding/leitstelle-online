@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimText, factorOf, giftName, giftText, minutesText, readyRewards, stacks } from '@/lib/rewards'
+import { claimText, factorOf, giftName, giftText, minutesText, readyRewards, redeemState, stacks } from '@/lib/rewards'
 import { driveAt } from '@/lib/route'
 import { hornChoice, hornOf } from '@/lib/siren'
 import type { Booster, Rewards, Route, VehicleType } from '@/lib/types'
@@ -39,6 +39,27 @@ describe('Booster', () => {
   it('fasst gleiche zusammen und setzt den ältesten zuerst ein', () => {
     const result = stacks([booster({ id: 4 }), booster({ id: 7 }), booster({ id: 8, minutes: 30 })])
     expect(result.map((s) => [s.first.id, s.count])).toEqual([[4, 2], [8, 1]])
+  })
+})
+
+describe('Booster einlösen', () => {
+  const running = (change: Partial<Booster>) => booster({ id: 9, startsAt: at(-10), endsAt: at(50), ...change })
+
+  it('beginnt sofort oder nach dem letzten gleichen', () => {
+    expect(redeemState(rewards({}), booster({}), NOW, false)).toEqual({})
+    expect(redeemState(rewards({ active: [running({ kind: 'SPEED' })] }), booster({}), NOW, false)).toEqual({})
+    const active = [running({}), running({ id: 10, startsAt: at(50), endsAt: at(110) })]
+    expect(redeemState(rewards({ active }), booster({}), NOW, false)).toEqual({ after: at(110) })
+    const week = [running({ endsAt: at(8 * 24 * 60) })]
+    expect(redeemState(rewards({ active: week }), booster({}), NOW, false).blocked).toContain('genug')
+  })
+
+  it('schützt vor nutzlosem Einlösen', () => {
+    const shared = rewards({ active: [running({ scope: 'ALLIANCE' })] })
+    expect(redeemState(shared, booster({}), NOW, true).blocked).toContain('Verbund')
+    expect(redeemState(shared, booster({ factor: 3 }), NOW, true)).toEqual({})
+    expect(redeemState(rewards({}), booster({ scope: 'ALLIANCE' }), NOW, false).blocked).toBeDefined()
+    expect(redeemState(shared, booster({ scope: 'ALLIANCE' }), NOW, true)).toEqual({ after: at(50) })
   })
 })
 

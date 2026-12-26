@@ -44,14 +44,37 @@ export const isOpen = (special: SpecialReward, now: number) =>
 export const readyRewards = (rewards: Rewards, now: number) =>
   Number(rewards.daily.enabled && !rewards.daily.claimed) + rewards.specials.filter((s) => !s.claimed && isOpen(s.reward, now)).length
 
+/** Weiter im Voraus reiht der Server keine gleichen Booster ein. */
+const MAX_AHEAD = 7 * 24 * 3_600_000
+
+/**
+ * Lässt sich dieser Booster jetzt einlösen? Wie der Server in `BoosterService.use`.
+ *
+ * @returns `after`: läuft schon ein gleicher, beginnt er erst dann. `blocked`: warum es gerade nicht geht.
+ */
+export function redeemState(rewards: Rewards, booster: Booster, now: number, member: boolean): { after?: string; blocked?: string } {
+  if (booster.scope === 'ALLIANCE' && !member) return { blocked: 'Dafür brauchst du einen Verbund.' }
+  const same = rewards.active.filter((b) => b.kind === booster.kind && new Date(b.endsAt!).getTime() > now)
+  if (booster.scope === 'PLAYER' && same.some((b) => b.scope === 'ALLIANCE' && b.factor >= booster.factor && isRunning(b, now))) {
+    return { blocked: 'Dein Verbund hat gerade schon einen gleichen laufen. Heb dir deinen für später auf.' }
+  }
+  const ends = same.filter((b) => b.scope === booster.scope).map((b) => b.endsAt!)
+  if (!ends.length) return {}
+  const after = ends.reduce((a, b) => (new Date(a) > new Date(b) ? a : b))
+  return new Date(after).getTime() > now + MAX_AHEAD ? { blocked: 'Davon sind schon genug eingereiht.' } : { after }
+}
+
 /** Gleiche Booster als ein Eintrag mit Anzahl, eingesetzt wird davon der älteste. */
-export function stacks(boosters: Booster[]): { first: Booster; count: number }[] {
-  const result = new Map<string, { first: Booster; count: number }>()
+export function stacks(boosters: Booster[]): { first: Booster; count: number; sources: string[] }[] {
+  const result = new Map<string, { first: Booster; count: number; sources: string[] }>()
   for (const b of boosters) {
     const key = [b.kind, b.scope, b.factor, b.minutes].join()
     const known = result.get(key)
-    if (known) known.count++
-    else result.set(key, { first: b, count: 1 })
+    if (!known) result.set(key, { first: b, count: 1, sources: [b.source] })
+    else {
+      known.count++
+      if (!known.sources.includes(b.source)) known.sources.push(b.source)
+    }
   }
   return [...result.values()]
 }
