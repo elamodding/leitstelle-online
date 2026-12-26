@@ -105,9 +105,12 @@ export function looksOf(designs: Designs, me: number | undefined, foreign: boole
   }
 }
 
+/** Bild für Listen und Fenster. Hat das Pack keine Seitenansicht, dann das von oben. */
+export const pictureOf = (look?: VehicleLook) => look?.side ?? look?.top
+
 /** Eine Handvoll Bilder, damit man ein Pack wiedererkennt. */
 export const previewOf = (content: PackContent) =>
-  Object.values(content.vehicles).map((v) => v.side ?? v.top).filter((p) => !!p).slice(0, 4)
+  Object.values(content.vehicles).map(pictureOf).filter((p) => !!p).slice(0, 4)
 
 export function summaryOf(content: PackContent): string {
   const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : [])

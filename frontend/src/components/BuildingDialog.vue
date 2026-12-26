@@ -7,7 +7,7 @@ import { isHome, schoolTitle } from '@/lib/courses'
 import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { dutyText } from '@/lib/duty'
-import { imageUrl } from '@/lib/graphics'
+import { imageUrl, pictureOf as packPicture } from '@/lib/graphics'
 import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
@@ -88,7 +88,7 @@ async function switchStaffing() {
 }
 
 const banner = computed(() => building.value && game.looks.banner(building.value.userId, props.id, type.value?.key))
-const pictureOf = (vehicle: Vehicle) => game.looks.vehicle(vehicle.userId, props.id, typeOf(vehicle)?.key)?.side
+const pictureOf = (vehicle: Vehicle) => packPicture(game.looks.vehicle(vehicle.userId, props.id, typeOf(vehicle)?.key))
 const typeOf = (vehicle: Vehicle) => game.vehicleType.get(vehicle.typeId)
 const reason = (vehicle: Vehicle) => notReadyReason(vehicle, typeOf(vehicle), game.trainings, building.value?.volunteer ? game.limits.minBreathing : 0)
   || (wantsCrew(vehicle, typeOf(vehicle)) && understaffed(vehicle.crew, typeOf(vehicle)!)) || ''

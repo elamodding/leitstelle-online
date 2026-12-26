@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fieldsOf } from '@/lib/call'
-import { looksOf, mapWidth, mirrored, opposite, packHitch, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
+import { looksOf, mapWidth, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
 import { boundsOf, erase } from '@/lib/imaging'
 import type { Designs, PackContent, Picture } from '@/lib/types'
 
@@ -28,6 +28,11 @@ describe('Gestaltung', () => {
     // Was im Pack der Wache fehlt, kommt aus dem des Kontos.
     expect(looks.vehicle(1, 5, 'lf')?.side?.image).toBe('konto-lf')
     expect(looks.vehicle(1, 5, 'elw')).toBeUndefined()
+  })
+
+  it('zeigt in Listen ohne Seitenansicht das Bild von oben', () => {
+    expect(pictureOf(looks.vehicle(2, 9, 'rtw'))?.image).toBe('fremd')
+    expect(pictureOf(looks.vehicle(1, 5, 'elw'))).toBeUndefined()
   })
 
   it('nimmt das eigene Symbol der Wache zuerst', () => {

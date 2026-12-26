@@ -14,6 +14,9 @@ Stand 2026-12-26.
   auch wenn dein Konto dadurch ins Minus rutscht. Vorher fragt das Spiel nach
 - Abbestellen kannst du ihn jederzeit in den Einstellungen oder über den Link in jeder E-Mail
 - Fahrzeugbilder aus Grafikpacks stehen in Safari beim Alarmieren und in der Fahrzeugliste der Wache wieder in der richtigen Zeile
+- Hat ein Grafikpack für ein Fahrzeug nur ein Bild von oben, erscheint es jetzt auch in Listen und Fenstern
+- Verwenden einzelne Wachen ein anderes Grafikpack als dein Konto, siehst du das unter „Grafikpacks“ und stellst sie mit einem Klick um. In der
+  Wache steht unter „Gestaltung“, welche Fahrzeuge im Pack kein Bild haben
 
 ## 0.42.0
 

@@ -145,7 +145,7 @@ class NewsletterTest extends AdminFixtures {
         server.unknown.add("@");
         for (int i = 0; i < 4; i++) {
             ReflectionTestUtils.setField(sender, "pausedUntil", Instant.EPOCH);
-            db.sql("UPDATE newsletter_deliveries SET next_at = now()").update();
+            db.sql("UPDATE newsletter_deliveries SET next_at = next_at - interval '1 hour'").update();
             sender.run();
         }
         JsonNode state = admin.get(TEAM).body();
@@ -157,6 +157,23 @@ class NewsletterTest extends AdminFixtures {
         sender.run();
         assertThat(readers).allSatisfy(r -> assertThat(mailsTo(r)).hasSize(1));
         assertThat(admin.get(TEAM).body().hasNonNull("problem")).isFalse();
+    }
+
+    @Test
+    void deadAddressesDoNotHoldUpTheOthers() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> dead = List.of(reader(), reader(), reader());
+        Client alive = reader();
+        dead.forEach(d -> server.unknown.add(d.name.toLowerCase()));
+        write(admin, "Erster");
+        write(admin, "Zweiter");
+        for (int i = 0; i < 12; i++) {
+            ReflectionTestUtils.setField(sender, "pausedUntil", Instant.EPOCH);
+            db.sql("UPDATE newsletter_deliveries SET next_at = next_at - interval '1 hour'").update();
+            sender.run();
+        }
+        assertThat(mailsTo(alive)).hasSize(2);
+        assertThat(value("SELECT count(*) FROM newsletter_deliveries WHERE state = 'FAILED' AND :id = 0", 0, Long.class)).isEqualTo(6);
     }
 
     @Test

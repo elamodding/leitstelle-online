@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
 import { formatFactor, formatNumber } from '@/lib/format'
+import { pictureOf as packPicture } from '@/lib/graphics'
 import { isStill } from '@/lib/motion'
 import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { hornChoice } from '@/lib/siren'
@@ -54,7 +55,7 @@ const max = computed(() => ({
 /** Das Horn lässt sich nur beim THW wählen. */
 const choosesHorn = (offer: Offer) => !isEquipment(offer) && hornChoice(offer)
 const priceOf = (offer: Offer) => game.vehiclePrice(offer) + (airHorn.value && choosesHorn(offer) ? game.limits.airHornCost : 0)
-const pictureOf = (offer: Offer) => game.looks.vehicle(building.value?.userId ?? 0, props.id, offer.key)?.side
+const pictureOf = (offer: Offer) => packPicture(game.looks.vehicle(building.value?.userId ?? 0, props.id, offer.key))
 const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
 const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map((key) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key).join(', ')
 const carriers = (offer: Offer) => (isEquipment(offer) ? nameList(offer.carriers, [...game.vehicleTypes.filter((t) => t.active), ...game.equipmentTypes], 12) : '')

@@ -249,7 +249,7 @@ public class NewsletterSender {
                         + "SELECT d.newsletter_id, d.user_id FROM newsletter_deliveries d JOIN newsletters n ON n.id = d.newsletter_id "
                         + "JOIN newsletter_subscribers s ON s.user_id = d.user_id JOIN users u ON u.id = d.user_id "
                         + "WHERE d.state = 'OPEN' AND d.next_at <= now() AND n.expires_at > now() AND " + NewsletterService.READER
-                        + " ORDER BY n.id, d.user_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED) RETURNING newsletter_id, user_id, tries) "
+                        + " ORDER BY d.next_at, n.id, d.user_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED) RETURNING newsletter_id, user_id, tries) "
                         + "SELECT d.newsletter_id AS newsletter, d.user_id AS \"user\", d.tries, u.email, u.name, s.token, "
                         + "s.paid > 0 AND s.keep_until > now() AS early, n.subject, n.text FROM d "
                         + "JOIN newsletters n ON n.id = d.newsletter_id JOIN users u ON u.id = d.user_id JOIN newsletter_subscribers s ON s.user_id = d.user_id")
@@ -281,6 +281,8 @@ public class NewsletterSender {
                 problem = limit ? "Der Mailserver nimmt gerade keine Nachricht an. Vielleicht ist das Limit deines Mailanbieters erreicht, sonst stimmt die "
                         + "Absenderadresse nicht." : Mailer.explain(e);
                 pausedUntil = Instant.now().plus(limit ? LONG_PAUSE : PAUSE);
+                // Danach kommen andere zuerst dran, und jeder Abgelehnte verbraucht nach und nach seine Versuche.
+                refused.clear();
             }
             return !stop;
         }

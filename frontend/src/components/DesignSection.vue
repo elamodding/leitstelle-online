@@ -24,6 +24,10 @@ const shown = computed(() => ({
   icon: game.looks.icon(props.building.userId, props.building.id, props.type?.key),
   banner: game.looks.banner(props.building.userId, props.building.id, props.type?.key),
 }))
+/** Fahrzeuge dieser Wache, für die weder ihr Pack noch das des Kontos ein Bild hat. */
+const plain = computed(() => [...new Set([...game.vehicles.values()].filter((v) => v.buildingId === props.building.id).map((v) => game.typeOf(v)))]
+  .filter((t) => t && !game.looks.vehicle(props.building.userId, props.building.id, t.key)).map((t) => t!.shortName))
+const hasPack = computed(() => !!(design.value.packId ?? overview.value?.packId))
 const FIELDS = [
   { key: 'icon', label: 'Symbol auf der Karte', hint: 'Ersetzt das Zeichen dieser Wache auf der Karte.' },
   { key: 'banner', label: 'Banner', hint: 'Steht oben in diesem Fenster.' },
@@ -51,6 +55,7 @@ const FIELDS = [
             <option v-for="p in usable" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
         </label>
+        <p v-if="hasPack && plain.length" class="muted">Ohne Bild im Pack, deshalb mit der mitgelieferten Grafik: {{ plain.join(', ') }}</p>
         <button class="btn" @click="game.dialog = { kind: 'graphics' }">Grafikpacks öffnen</button>
       </section>
     </template>
