@@ -65,4 +65,25 @@ class FleetMissionTest extends StaffFixtures {
             assertThat(possible(player)).as(type.key()).hasSizeGreaterThanOrEqualTo(5);
         }
     }
+
+    /** Der Technische Zug bekommt eigene Einsätze, auch mit Freiwilligen, und rückt mit anderen Organisationen aus. */
+    @Test
+    void technicalPlatoonGetsItsOwnMissionsAndHelpsOthers() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "OV");
+        db.sql("UPDATE buildings SET volunteer = true, extensions_json = '[\"tz1-notversorgung\", \"tz1-zugtrupp\"]' WHERE id = :id")
+                .param("id", station).update();
+        bought(player, station, "gkw");
+        bought(player, station, "mzgw");
+        assertThat(possible(player)).contains("thw-bg-torbogen", "thw-nv-wahllokal").doesNotContain("tz-scheune", "tz-fachberater");
+
+        long command = bought(player, station, "mtw-tz");
+        assertThat(possible(player)).as("Ohne Führungskraft bleibt der MTW TZ in Status 6").doesNotContain("tz-fachberater");
+        personnel.grant(station, 1, List.of("thw-zugfuehrung"));
+        db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", command).update();
+        assertThat(possible(player)).contains("tz-scheune", "tz-fachberater", "thw-unt-deich").doesNotContain("h2-tiefgarage-thw", "tz2-tornado");
+
+        bought(player, station(player), "lf-20");
+        assertThat(possible(player)).contains("h2-tiefgarage-thw");
+    }
 }

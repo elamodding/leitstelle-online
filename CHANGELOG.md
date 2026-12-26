@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.40.0
+
+Viel mehr Arbeit für das THW.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- 83 neue Einsätze für das THW: fünf bis sechs für jede Fachgruppe, vier für die Bergungsgruppe und viele für den Technischen Zug
+- Der Mannschaftstransportwagen Technischer Zug (MTW TZ) wird jetzt regelmäßig gebraucht. Auch der 2. Technische Zug hat eigene Einsätze
+- Fremde Ortsverbände rufen deinen Technischen Zug: Diese Einsätze heißen „Unterstützung“, zum Beispiel für eine Deichwache oder nach einem Sturm
+- Feuerwehr, Polizei und Rettungsdienst arbeiten mit dem THW zusammen: Bei acht neuen Einsätzen rücken beide aus, und bei zwölf vorhandenen
+  kann das THW nachgefordert werden
+- Du bekommst nur Einsätze, die dein Fuhrpark schafft. Der MTW TZ braucht dafür jemanden mit dem Lehrgang „Führung im Technischen Zug“
+
 ## 0.39.0
 
 Alle offenen Einsätze auf einmal beenden.

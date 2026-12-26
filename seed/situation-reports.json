@@ -173,6 +173,48 @@
       ]
     },
     {
+      "key": "thwsupport",
+      "orgs": [
+        "thw"
+      ],
+      "words": [
+        "unterstützung"
+      ],
+      "first": [
+        "Der örtliche OV hat uns eingewiesen, wir übernehmen unseren Teil.",
+        "Gut angekommen, die Kollegen hier sind sichtlich froh. Wir lösen die ersten Trupps ab.",
+        "Übergabe ist gelaufen. Wir richten uns neben dem anderen Ortsverband ein."
+      ],
+      "progress": [
+        "Die Zusammenarbeit klappt, als wären wir ein Zug.",
+        "Die Kollegen vom anderen OV können endlich durchatmen, wir halten die Stellung.",
+        "Unser Abschnitt ist zum größten Teil geschafft."
+      ]
+    },
+    {
+      "key": "thwdrone",
+      "orgs": [
+        "thw"
+      ],
+      "words": [
+        "aus der luft",
+        "hangrutsch",
+        "halde",
+        "kirchendach",
+        "eisstau"
+      ],
+      "first": [
+        "Startplatz ist abgesperrt, die Drohne steigt gleich auf.",
+        "Wind passt, Akkus sind voll. Wir beginnen mit dem ersten Überflug.",
+        "Der Luftraum ist abgestimmt, wir fliegen das Gebiet in Bahnen ab."
+      ],
+      "progress": [
+        "Die ersten Bilder sind da und gestochen scharf.",
+        "Akkuwechsel, dann kommt der letzte Abschnitt dran.",
+        "Wir haben die auffälligen Stellen markiert und geben sie weiter."
+      ]
+    },
+    {
       "key": "flood",
       "orgs": [
         "fire",

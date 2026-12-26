@@ -7,6 +7,8 @@
     {"orgs": ["fire", "police"], "words": ["unfall", "karambolage"], "voice": "b", "scene": {"first": ["traffic", "engine"], "progress": ["traffic"]}, "clips": {"first": ["b033", "b034", "b035"], "progress": ["b036", "b037", "b038"]}},
     {"orgs": ["fire", "thw"], "words": ["ölspur", "ölfilm", "fass"], "voice": "e", "scene": {"first": ["traffic"], "progress": ["traffic"]}, "clips": {"first": ["e027", "e028", "e029"], "progress": ["e030", "e031", "e032"]}},
     {"orgs": ["fire"], "words": ["gefahr", "gasgeruch", "gasleitung"], "voice": "a", "scene": {"first": ["engine", "wind"], "progress": ["pump"]}, "clips": {"first": ["a042", "a043", "a044"], "progress": ["a045", "a046", "a047"]}},
+    {"orgs": ["thw"], "words": ["unterstützung"], "voice": "d", "scene": {"first": ["engine"], "progress": ["pump"]}, "clips": {"first": ["d051", "d052", "d053"], "progress": ["d054", "d055", "d056"]}},
+    {"orgs": ["thw"], "words": ["aus der luft", "hangrutsch", "halde", "kirchendach", "eisstau"], "voice": "a", "scene": {"first": ["wind"], "progress": ["wind"]}, "clips": {"first": ["a072", "a073", "a074"], "progress": ["a075", "a076", "a077"]}},
     {"orgs": ["fire", "thw"], "words": ["keller unter", "wasser im", "tiefgarage", "hochwasser", "gullys", "deich"], "voice": "e", "scene": {"first": ["pump"], "progress": ["pump"]}, "clips": {"first": ["e033", "e034", "e035"], "progress": ["e036", "e037", "e038"]}},
     {"orgs": ["fire", "water"], "words": ["katze", "tier", "vogel", "schwan", "hund steckt", "kuh", "reh im", "schlange", "bienen"], "voice": "d", "scene": {"first": ["wind"], "progress": ["wind"]}, "clips": {"first": ["d033", "d034", "d035"], "progress": ["d036", "d037", "d038"]}},
     {"orgs": ["fire"], "words": ["verschlossener"], "voice": "a", "scene": {"first": ["engine"], "progress": ["engine"]}, "clips": {"first": ["a054", "a055", "a056"], "progress": ["a057", "a058", "a059"]}},
@@ -199,6 +201,18 @@
     "Erkundung ist durch, wir wissen, wo wir anpacken müssen.": {"e": "e053"},
     "Es läuft wie am Schnürchen, die Handgriffe sitzen.": {"e": "e054"},
     "Mehr als die Hälfte ist geschafft, die Truppe ist gut gelaunt.": {"e": "e055"},
-    "Alles steht, wir halten es am Laufen.": {"e": "e056"}
+    "Alles steht, wir halten es am Laufen.": {"e": "e056"},
+    "Der örtliche OV hat uns eingewiesen, wir übernehmen unseren Teil.": {"d": "d051"},
+    "Gut angekommen, die Kollegen hier sind sichtlich froh. Wir lösen die ersten Trupps ab.": {"d": "d052"},
+    "Übergabe ist gelaufen. Wir richten uns neben dem anderen Ortsverband ein.": {"d": "d053"},
+    "Die Zusammenarbeit klappt, als wären wir ein Zug.": {"d": "d054"},
+    "Die Kollegen vom anderen OV können endlich durchatmen, wir halten die Stellung.": {"d": "d055"},
+    "Unser Abschnitt ist zum größten Teil geschafft.": {"d": "d056"},
+    "Startplatz ist abgesperrt, die Drohne steigt gleich auf.": {"a": "a072"},
+    "Wind passt, Akkus sind voll. Wir beginnen mit dem ersten Überflug.": {"a": "a073"},
+    "Der Luftraum ist abgestimmt, wir fliegen das Gebiet in Bahnen ab.": {"a": "a074"},
+    "Die ersten Bilder sind da und gestochen scharf.": {"a": "a075"},
+    "Akkuwechsel, dann kommt der letzte Abschnitt dran.": {"a": "a076"},
+    "Wir haben die auffälligen Stellen markiert und geben sie weiter.": {"a": "a077"}
   }
 }
