@@ -446,6 +446,29 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V64 lässt vorhandene Einsätze das THW nachfordern, nur nicht, wo das Team die Vorlage selbst gestaltet hat. */
+    @Test
+    void migrationLetsMissionsCallTheThw() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("63").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "mission_templates");
+            old.sql("UPDATE mission_templates SET reinforcements_json = '[]'").update();
+            old.sql("INSERT INTO content_versions (kind, key, data_json, admin_name) VALUES ('mission-templates', 'h2-graben', '{}', 'x')").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            // Dasselbe wie in den Vorlagen für neue Datenbanken.
+            assertThat(old.sql("SELECT m.key FROM mission_templates m JOIN public.mission_templates p ON p.key = m.key "
+                    + "WHERE m.reinforcements_json <> '[]' AND m.reinforcements_json = p.reinforcements_json").query(String.class).list())
+                    .hasSize(11).contains("gg-gasexplosion", "gl-hochwasser-ortschaft").doesNotContain("h2-graben");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V22 entfernt die Preise in der zweiten Währung und begrenzt Bauzeiten auf zwölf Stunden, auch laufende. */
     @Test
     void migrationRemovesTheSecondCurrencyAndShortensConstruction() {

@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.40.0
+
+### Für Betreiber
+
+- 91 neue Einsatzvorlagen, davon 83 für das THW. Du findest sie unter „Einsätze“ im Inhaltseditor und kannst sie dort ändern oder abschalten
+- Zwölf vorhandene Vorlagen fordern mit einer gewissen Wahrscheinlichkeit das THW nach. Vorlagen, die du selbst geändert oder schon mit
+  Nachforderungen versehen hast, bleiben unverändert. Die Datenbankmigration V64 läuft automatisch
+
 ## 0.39.0
 
 ### Für Betreiber
