@@ -13,6 +13,7 @@ Stand 2026-12-26.
 - **Einmalig 15.000 Credits**, wenn du ihn zum ersten Mal aktivierst. Bestellst du ihn in den ersten 48 Stunden wieder ab, werden sie abgezogen,
   auch wenn dein Konto dadurch ins Minus rutscht. Vorher fragt das Spiel nach
 - Abbestellen kannst du ihn jederzeit in den Einstellungen oder über den Link in jeder E-Mail
+- Fahrzeugbilder aus Grafikpacks stehen in Safari beim Alarmieren und in der Fahrzeugliste der Wache wieder in der richtigen Zeile
 
 ## 0.42.0
 

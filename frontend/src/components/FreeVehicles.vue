@@ -182,7 +182,7 @@ small { display: block; }
 .helps { color: var(--text); }
 /* Feste Breite, sonst drückt die Tabelle die Bilder zusammen. */
 .table .look { width: 100px; min-width: 100px; padding-block: 3px; }
-.look :deep(.pack-picture) { margin: 0 auto; }
+.look :deep(.pack-image) { margin: 0 auto; }
 /* Die Wache steckt meist schon im Funkrufnamen. */
 tbody input { width: 20px; height: 20px; }
 @media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(6) { display: none; } .table .look { width: 64px; min-width: 64px; } }

@@ -147,7 +147,7 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
 .scene { display: grid; gap: 8px; align-content: start; }
 .stage { position: relative; justify-self: center; width: min(100%, 560px); touch-action: none; cursor: copy; background: repeating-conic-gradient(#333 0 25%, #2a2a2a 0 50%) 0 0 / 22px 22px; }
 .stage.top { width: min(100%, 200px); }
-.stage > .pack-picture { pointer-events: none; }
+.stage > .pack-picture, .stage > .pack-image { pointer-events: none; }
 .handle { position: absolute; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border: 1px dashed #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 45%); cursor: grab; touch-action: none; }
 .handle[aria-pressed='true'] { border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
 .road { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 14px; background: linear-gradient(#5b5f63 0 0) center / 100% 26px no-repeat, #d9d4c8; border-radius: var(--radius); overflow: hidden; }
