@@ -32,6 +32,9 @@ export function formatDuration(seconds: number): string {
   return hours > 0 ? `${hours} Std. ${rest}` : rest
 }
 
+/** Fahrzeit in Listen. Ab einer Stunde kommt es auf Sekunden nicht mehr an: 5675 → „1 Std. 35 Min.“ */
+export const formatWay = (seconds: number) => (seconds < 3600 ? formatDuration(seconds) : formatSpan(Math.round(seconds / 60) * 60))
+
 /** Feste Dauer ohne überflüssige Nullen, z. B. „1 Std. 30 Min.“ oder „sofort“. */
 export function formatSpan(seconds: number): string {
   const total = Math.max(0, Math.round(seconds))
