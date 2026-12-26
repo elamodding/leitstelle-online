@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import logo from '@branding/logo.png'
 import { computed, ref } from 'vue'
-import { useDiscordLink } from '@/discordLink'
+import { linkedText, useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatClock } from '@/lib/format'
+import { formatClock, formatNumber } from '@/lib/format'
 import type { Profile } from '@/lib/types'
 import GuidePicture from './GuidePicture.vue'
 
@@ -12,8 +12,8 @@ import GuidePicture from './GuidePicture.vue'
 const game = useGame()
 const profile = ref<Profile>()
 void api.me().then((me) => (profile.value = me)).catch(() => undefined)
-const { account, code, busy, request, login } = useDiscordLink((now) => {
-  if (now.name) game.toast(`Mit Discord verknüpft: ${now.name}`, 'success')
+const { account, code, busy, request, login } = useDiscordLink((now, before) => {
+  if (now.name) game.toast(linkedText(now, before), 'success')
   if (now.name || !now.required) void game.start()
 }, true)
 
@@ -41,6 +41,7 @@ async function renew() {
     <img class="logo" :src="logo" alt="Leitstelle-Live" />
     <h1>Verknüpfe dein Discord-Konto</h1>
     <p class="lead">Hallo{{ profile ? ` ${profile.name}` : '' }}! Zum Spielen brauchst du ein kostenloses Discord-Konto auf unserem Server. Dort findest du Mitspieler, Neuigkeiten und Hilfe. Das machst du nur einmal, es dauert etwa zwei Minuten.</p>
+    <p v-if="account?.reward" class="gift">Als Dankeschön bekommst du einmalig {{ formatNumber(account.reward) }} Credits.</p>
     <ol :class="{ two: quick }">
       <li :class="{ now: step === 1, done: step > 1 }">
         <GuidePicture name="discordJoin" />
@@ -95,6 +96,7 @@ async function renew() {
 .logo { mix-blend-mode: lighten; width: min(300px, 70vw); }
 h1 { font-size: 24px; text-align: center; }
 .lead { max-width: 66ch; text-align: center; font-size: 15px; }
+.gift { font-size: 17px; font-weight: 600; text-align: center; color: var(--credits, #7ddc8a); }
 ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: min(1080px, 100%); margin: 8px 0 0; padding: 0; list-style: none; }
 ol > li { display: grid; align-content: start; justify-items: start; gap: 10px; padding: 14px; background: var(--surface-1); border: 2px solid var(--line); border-radius: var(--radius); }
 ol.two { grid-template-columns: repeat(2, 1fr); width: min(720px, 100%); }

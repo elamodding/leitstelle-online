@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { isRinging } from './lib/call'
 import { arrangeMissions, MISSION_SORTS, phaseOf, scopesOf, type MissionPhase, type MissionScope, type MissionSort } from './lib/mission'
+import { lacking } from './lib/needs'
 import { personsAtScene } from './lib/persons'
 import type { PersonKind } from './lib/types'
 
@@ -19,12 +20,12 @@ export const useMissionList = defineStore('missionList', () => {
   const persons = ref(new Set<PersonKind>())
   const search = ref('')
   const saved = localStorage.getItem(SORT_KEY)
-  const sort = ref<MissionSort>(MISSION_SORTS.find((s) => s === saved) ?? 'oldest')
+  const sort = ref<MissionSort>(MISSION_SORTS.find((s) => s === saved) ?? 'urgent')
   watch(sort, (value) => localStorage.setItem(SORT_KEY, value))
 
   const all = computed(() => [...game.missions.values()])
   const counts = computed(() => {
-    const result = { open: 0, enroute: 0, working: 0 }
+    const result = { open: 0, short: 0, enroute: 0, working: 0 }
     all.value.forEach((m) => result[phaseOf(m)]++)
     return result
   })
@@ -75,7 +76,7 @@ export const useMissionList = defineStore('missionList', () => {
     const list = visible.value
     const start = list.findIndex((m) => m.id === id) + 1
     return [...list.slice(start), ...list.slice(0, start)].find(
-      (m) => m.id !== id && (isRinging(m) || m.withEnroute.some((r) => r.present < r.required)),
+      (m) => m.id !== id && (isRinging(m) || lacking(m).length > 0),
     )?.id
   }
 

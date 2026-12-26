@@ -2,6 +2,27 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.37.0
+
+### Für Betreiber
+
+- „Passwort vergessen?“ verschickt Codes über den Discord-Bot (Direktnachricht an Konten, die seit mindestens sieben Tagen verknüpft sind) und per E-Mail. Der Bot reicht, wenn er schon
+  verbunden ist. Für E-Mails trägst du unter „Server und KI“ → „E-Mail“ den Postausgang deines Mailanbieters ein und schickst dir eine Probe
+- Der Server braucht dafür ausgehend den Port des Mailanbieters, meist 587 oder 465
+- Ohne beide Wege nennt die Anmeldeseite das Team. Ein neues Passwort erzeugst du wie bisher in der Spielerakte
+- Für das Verknüpfen mit Discord gibt es einmalig 15.000 Credits. Wer schon verknüpft ist, bekommt sie beim ersten Start nach dem Update. Betrag und
+  Abschalten: Einstellung „Einmalige Credits für das Verknüpfen mit Discord“ unter „Start“
+- Neue Einstellungen unter „Bauen“: Stunden, in denen das Verschieben von Gebäuden kostenlos ist, Preis danach und Abstand zwischen zwei Umzügen
+- Der Lkw NEA 50 ist abgeschaltet. Vorhandene werden beim Update zu MzGW mit Anhänger, die Alarmvorlagen passen sich an. Hast du die beiden THW-Einsätze
+  für Pflegeheim und Kühlhaus selbst geändert, prüfe ihre Freischaltung: Die NEA 50 gibt es nur mit der Fachgruppe Notversorgung
+- **Discord:** Die Kanäle sind neu geordnet. Ganz oben steht „Auf einen Blick“ mit der Adresse des Spiels und den Zahlen, darunter „Leitstelle“ mit
+  Begrüßung, Regeln, Rollen, Verknüpfen und Tickets, dann „Neuigkeiten“. Die eigenen Sprachkanäle stehen bei den übrigen Funkkreisen. Einen schon
+  eingerichteten Server ordnest du unter „Server und KI“, „Discord“ mit „Gestaltung und Rechte anwenden“ um. Dabei ziehen die Kanäle samt
+  Nachrichten um, gelöscht wird nichts. Namen und Rechte, die du in Discord von Hand geändert hast, setzt der Knopf zurück
+- Neue Einstellung unter „Ehrenamtliche Wachen“: Anteil der Kreuzungen, an denen Ehrenamtliche auf dem Weg zur Wache Rot haben. Vorgabe 0,3, mit 0 fahren sie durch
+- Behoben: Seit 0.35.0 ließ sich das Spiel nicht neu installieren, und Befehle wie `create-admin`, `reset-password`, `reset-2fa` und `hardreset` brachen ab
+- Die Datenbankmigrationen V58 bis V62 laufen automatisch
+
 ## 0.36.0
 
 ### Für Betreiber

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.discord.DiscordBot;
+import de.leitstellelive.discord.DiscordLinks;
 import de.leitstellelive.it.FakeDiscord.Call;
 import de.leitstellelive.users.Role;
 import java.net.URI;
@@ -32,6 +33,8 @@ class DiscordTest extends AdminFixtures {
     String gateway;
     @Value("${app.tiktok-url}")
     String tiktokUrl;
+    @Autowired
+    DiscordLinks links;
     @Autowired
     DiscordBot bot;
     private FakeDiscord discord;
@@ -60,7 +63,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
-                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways")) {
+                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff_ranks").update();
@@ -463,6 +466,20 @@ class DiscordTest extends AdminFixtures {
         assertThat(state().get("bot").get("progress").toString()).contains("Kanal ❓┃fragen ist jetzt nur für das Team sichtbar");
     }
 
+    @Test
+    void aRenamedAreaKeepsItsChannels() {
+        connect();
+        setup();
+        int channels = discord.channels.size();
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("layout", options.get("layout").asText().replace("# 💡 Hilfe", "# 💡 hilfe ──"));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+
+        setup();
+
+        assertThat(discord.channels).hasSize(channels);
+    }
+
     private ObjectNode foreignChannel(String id, String name) {
         ObjectNode channel = mapper.createObjectNode().put("id", id).put("type", 0).put("name", name).put("position", 0)
                 .put("guild_id", FakeDiscord.GUILD);
@@ -692,7 +709,11 @@ class DiscordTest extends AdminFixtures {
         discord.account = FakeDiscord.OAUTH;
         nonce = client.post("/api/v1/discord/login", null).body().get("url").asText().replaceAll(".*[?&]state=([^&]+).*", "$1");
         assertThat(location(client, path + "veraltet")).as("älterer Tab").isEqualTo("/?discord=fehler");
-        assertThat(location(client, path + nonce)).isEqualTo("/?discord=verknuepft");
+        long before = credits(client);
+        assertThat(client.get("/api/v1/discord").body().get("reward").asLong()).isEqualTo(15_000);
+        assertThat(location(client, path + nonce)).isEqualTo("/?discord=belohnt");
+        assertThat(credits(client)).isEqualTo(before + 15_000);
+        assertThat(client.get("/api/v1/discord").body().get("reward").asLong()).isZero();
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("lena.funk");
         assertThat(location(client, path + nonce)).as("nur einmal").isEqualTo("/?discord=fehler");
 
@@ -707,12 +728,65 @@ class DiscordTest extends AdminFixtures {
         assertThat(client.post("/api/v1/discord/code", Map.of()).body().get("code").asText()).hasSize(8);
     }
 
+    /** Der Code kommt als Direktnachricht und setzt das Passwort genau einmal. */
+    @Test
+    void forgottenPasswordIsResetByDirectMessage() throws Exception {
+        connect();
+        setup();
+        Client player = linked(LENA);
+        assertThat(new Client().get("/api/v1/config").body().get("passwordReset").toString()).contains("DISCORD");
+        Client other = new Client();
+        // Eine frische Verknüpfung reicht nicht, sie könnte aus einer fremden Hand stammen.
+        ok(other.post("/api/v1/auth/forgot", Map.of("login", player.name)));
+        eventually().until(() -> db.sql("SELECT count(*) FROM password_resets WHERE user_id = :id").param("id", player.id).query(Long.class).single() == 1);
+        Thread.sleep(500);
+        assertThat(discord.messages.values().stream().flatMap(List::stream).map(Object::toString)).noneMatch(m -> m.matches("(?s).*`[A-Z0-9]{8}`.*"));
+        db.sql("UPDATE discord_links SET linked_at = now() - interval '8 days'").update();
+        String request = other.post("/api/v1/auth/forgot", Map.of("login", player.name)).body().get("request").asText();
+        String[] code = new String[1];
+        eventually().until(() -> discord.messages.values().stream().flatMap(List::stream)
+                .map(m -> java.util.regex.Pattern.compile("`([A-Z0-9]{8})`").matcher(m.toString())).filter(java.util.regex.Matcher::find)
+                .peek(m -> code[0] = m.group(1)).findFirst().isPresent());
+
+        ok(other.post("/api/v1/auth/reset", Map.of("login", player.name, "request", request, "code", code[0], "password", "ganz-neues-passwort")));
+
+        assertThat(player.get("/api/v1/me").status()).as("alte Sitzung").isEqualTo(401);
+        ok(other.post("/api/v1/auth/login", Map.of("login", player.name, "password", "ganz-neues-passwort")));
+        assertThat(other.post("/api/v1/auth/reset", Map.of("login", player.name, "request", request, "code", code[0], "password", "noch-ein-passwort"))
+                .status()).as("nur einmal").isEqualTo(400);
+    }
+
     private Client linked(String discordId) throws Exception {
         Client client = player();
         JsonNode code = client.post("/api/v1/discord/code", Map.of()).body();
         command(discordId, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"" + code.get("code").asText().toLowerCase() + "\"}");
         expectReply("Verknüpft mit dem Spielkonto **" + client.name);
         return client;
+    }
+
+    /** Jedes Spielkonto und jedes Discord-Konto zählt nur einmal, auch nach dem Lösen. */
+    @Test
+    void linkingIsRewardedOnce() throws Exception {
+        connect();
+        setup();
+        Client first = linked(LENA);
+        long rich = credits(first);
+        assertThat(db.sql("SELECT amount FROM transactions WHERE user_id = :id AND reason = 'Discord verknüpft'").param("id", first.id)
+                .query(Long.class).list()).containsExactly(15_000L);
+        first.send("DELETE", "/api/v1/discord", null, true);
+        Client second = player();
+        long before = credits(second);
+        links.link(second.id, Long.parseLong(LENA), "lena");
+        assertThat(credits(second)).as("Discord-Konto schon belohnt").isEqualTo(before);
+        links.link(first.id, Long.parseLong(MOD), "mod");
+        assertThat(credits(first)).as("Spielkonto schon belohnt").isEqualTo(rich);
+
+        // Wer vor der Belohnung verknüpft war, bekommt sie beim Start, und nur einmal.
+        db.sql("DELETE FROM discord_link_rewards").update();
+        links.rewardEarlier();
+        links.rewardEarlier();
+        assertThat(credits(second)).isEqualTo(before + 15_000);
+        assertThat(credits(first)).isEqualTo(rich + 15_000);
     }
 
     private void command(String user, List<String> roles, String name, String... options) throws Exception {
@@ -1095,6 +1169,13 @@ class DiscordTest extends AdminFixtures {
         assertThat(posts("neu-dabei").get(0).toString()).contains("Willkommen, Lena!", "<@" + LENA + ">").doesNotContain("{name}", "{server}");
     }
 
+    /** Namen aller Kanäle dieser Art, von oben nach unten. */
+    private List<String> places(int type) {
+        return discord.channels.values().stream().filter(c -> c.path("type").asInt() == type)
+                .sorted(java.util.Comparator.comparingInt((ObjectNode c) -> c.get("position").asInt()).thenComparing(c -> c.get("id").asLong()))
+                .map(FakeDiscord::plain).toList();
+    }
+
     @Test
     void rightsAndLooksFollowTheSettings() throws Exception {
         connect();
@@ -1108,6 +1189,13 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/options", options, true));
         String old = roleId("Moderation");
         discord.role("Verknüpft").put("position", 80);
+        // So stand es vor 0.37.0: alles in einem Bereich, die Zahlen weiter unten und ohne Adresse.
+        String news = id("ankündigungen");
+        discord.channel("ankündigungen").set("parent_id", discord.channel("Leitstelle").get("id"));
+        discord.channel("Auf einen Blick").put("position", 700);
+        discord.channel("Mitglieder").put("position", 800);
+        discord.channel("willkommen").put("position", 900);
+        options.put("gameUrl", "https://spiel.example.org");
         ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
         ok(owner.send("PUT", PATH + "/options", options, true));
         reconnect();
@@ -1124,6 +1212,14 @@ class DiscordTest extends AdminFixtures {
         assertThat(discord.guildChanges.get("afk_channel_id").asText()).isEqualTo(id("Abwesend"));
         assertThat(discord.channel("off-topic").get("permission_overwrites")).hasSize(5);
         assertThat(discord.channel("off-topic").get("topic").asText()).isEqualTo("Pause");
+        assertThat(progress).contains("Bereiche sortiert", "Kanäle sortiert", "Sprachkanäle sortiert");
+        assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
+                .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Tickets", "Protokolle");
+        assertThat(places(2)).startsWith("spiel.example.org", "Im Spiel", "Einsätze", "Mitglieder");
+        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "ankündigungen", "updates");
+        assertThat(discord.channel("ankündigungen").get("id").asText()).as("umgezogen, nicht neu").isEqualTo(news);
+        assertThat(discord.channel("ankündigungen").get("parent_id").asText()).isEqualTo(id("Neuigkeiten"));
+        assertThat(discord.channel("spiel.example.org").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);
         // Oben steht das Team, darunter alles andere.
         Call order = discord.calls.stream().filter(c -> c.method().equals("PATCH") && c.path().equals("/guilds/" + FakeDiscord.GUILD + "/roles"))
                 .reduce((a, b) -> b).orElseThrow();

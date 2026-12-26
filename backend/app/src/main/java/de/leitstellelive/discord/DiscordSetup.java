@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Objects;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.discord.DiscordLayout.Access;
 import de.leitstellelive.discord.DiscordLayout.Section;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -41,6 +43,7 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.restaction.AuditableRestAction;
 import net.dv8tion.jda.api.requests.restaction.ChannelAction;
+import net.dv8tion.jda.api.requests.restaction.order.ChannelOrderAction;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import net.dv8tion.jda.api.utils.messages.MessageEditBuilder;
@@ -127,12 +130,17 @@ final class DiscordSetup {
     private final List<Role> staff = new ArrayList<>();
     private final List<Role> roles = new ArrayList<>();
     private final List<Category> categories = new ArrayList<>();
+    /** Alle eingerichteten Kanäle, in jedem Bereich von oben nach unten. */
+    private final List<GuildChannel> channels = new ArrayList<>();
+    /** Adresse des Spiels, leer ohne Domain. */
+    private final Optional<String> url;
     /** Rechte, die der Bot nicht vergeben kann, weil sie ihm selbst fehlen. */
     private final Set<Permission> skipped = EnumSet.noneOf(Permission.class);
     /** Nach dem Leeren kennt die Bibliothek gelöschte Rollen des Bots noch kurz, deshalb zählen die vorher bestimmten Rechte. */
     private Set<Permission> own;
 
-    DiscordSetup(Guild guild, DiscordSettings settings, Options options, Mode mode, DiscordLook look, DiscordRanks ranks, Consumer<String> log) {
+    DiscordSetup(Guild guild, DiscordSettings settings, Options options, Mode mode, DiscordLook look, DiscordRanks ranks, Optional<String> url, Consumer<String> log) {
+        this.url = url;
         this.ranks = ranks;
         this.guild = guild;
         this.settings = settings;
@@ -169,28 +177,16 @@ final class DiscordSetup {
         roles();
         crown();
 
+        glance();
+        // Beim bloßen Ergänzen ziehen vorhandene Kanäle nicht um, ein neuer Bereich bliebe leer.
+        boolean split = style || known("category:news") || !known("category:start");
         Category start = category("category:start", "🚨 Leitstelle", Access.READ, true);
         StandardGuildMessageChannel welcome = channel("channel:welcome", start, "👋┃willkommen", "Start hier", Access.READ, true);
         StandardGuildMessageChannel rules = channel("channel:rules", start, "📜┃regeln", "Was hier gilt", Access.READ, true);
         message("text:rules", rules, "regeln", embed(options.rules()), List.of());
-        List<Button> links = new ArrayList<>(List.of(link("📜", "Regeln", rules)));
-        channel(NEWS, start, "📢┃ankündigungen", "Neuigkeiten und Wartungen", Access.READ, true);
-        channel(UPDATES, start, "🚀┃updates", "Neue Versionen und Änderungen", Access.READ, true);
-        if (options.events()) {
-            channel(EVENTS, start, "🎉┃events", "Wann im Spiel ein Event beginnt und endet", Access.READ, true);
-        }
-        if (options.globals()) {
-            channel(GLOBALS, start, "🌍┃großschadenslagen", "Lagen, die alle Spieler gemeinsam abarbeiten", Access.READ, true);
-        }
-        if (options.ads()) {
-            channel(ADS, start, "📣┃verbandswerbung", "Verbünde stellen sich vor und suchen Mitglieder", Access.READ, true);
-        }
-        if (options.tiktok().on() && options.tiktok().channel().isEmpty()) {
-            channel(TIKTOK, start, "🎵┃tiktok", "Neue Videos, sobald sie online sind", Access.READ, true);
-        }
-        if (options.join().on()) {
-            channel(JOINS, start, "🛬┃neu-dabei", "Wer gerade dazugekommen ist", Access.READ, true);
-        }
+        List<Button> links = new ArrayList<>();
+        url.ifPresent(address -> links.add(Button.link(address, "Zum Spiel").withEmoji(Emoji.fromUnicode("🌐"))));
+        links.add(link("📜", "Regeln", rules));
         links.add(link("🎭", "Rollen", picks(start)));
         if (options.link().on()) {
             StandardGuildMessageChannel link =
@@ -209,7 +205,8 @@ final class DiscordSetup {
                     .map(t -> Button.primary("ticket:open:" + DiscordLayout.plain(t.label()), t.label())).toList()));
             links.add(link("🎫", "Ticket", tickets));
         }
-        lively();
+        news(split ? category("category:news", "📰 Neuigkeiten", Access.READ, true) : start);
+        fun();
         Optional<VoiceChannel> afk = areas();
         teamOnly();
         // Zuletzt, denn die Knöpfe führen in die anderen Kanäle.
@@ -268,17 +265,47 @@ final class DiscordSetup {
         roles.add(role);
     }
 
-    /** Kanäle, in denen der Bot selbst etwas veranstaltet. */
-    private void lively() {
-        DiscordLife life = options.life();
-        if (life.counters()) {
-            Category pulse = category("category:pulse", "📊 Auf einen Blick", Access.OPEN, false);
-            DiscordPulse.COUNTERS.entrySet().stream().sorted(Map.Entry.<String, String>comparingByKey().reversed()).forEach(e -> {
-                OptionalLong known = settings.object(guild.getIdLong(), e.getKey());
-                VoiceChannel now = known.isPresent() ? guild.getVoiceChannelById(known.getAsLong()) : null;
-                voice(e.getKey(), pulse, now == null ? e.getValue() : now.getName(), Access.SHOW);
-            });
+    private boolean known(String key) {
+        return settings.object(guild.getIdLong(), key).isPresent();
+    }
+
+    /** Ganz oben: Adresse und Zahlen als Sprachkanäle, die niemand betreten kann. */
+    private void glance() {
+        if (!options.life().counters()) {
+            return;
         }
+        Category pulse = category("category:pulse", "📊 Auf einen Blick", Access.OPEN, false);
+        url.ifPresent(address -> voice(DiscordPulse.DOMAIN, pulse, DiscordPulse.domain(address), Access.SHOW));
+        DiscordPulse.COUNTERS.forEach(c -> {
+            OptionalLong known = settings.object(guild.getIdLong(), c.key());
+            VoiceChannel now = known.isPresent() ? guild.getVoiceChannelById(known.getAsLong()) : null;
+            voice(c.key(), pulse, now == null ? c.label() : now.getName(), Access.SHOW);
+        });
+    }
+
+    private void news(Category news) {
+        channel(NEWS, news, "📢┃ankündigungen", "Neuigkeiten und Wartungen", Access.READ, true);
+        channel(UPDATES, news, "🚀┃updates", "Neue Versionen und Änderungen", Access.READ, true);
+        if (options.events()) {
+            channel(EVENTS, news, "🎉┃events", "Wann im Spiel ein Event beginnt und endet", Access.READ, true);
+        }
+        if (options.globals()) {
+            channel(GLOBALS, news, "🌍┃großschadenslagen", "Lagen, die alle Spieler gemeinsam abarbeiten", Access.READ, true);
+        }
+        if (options.ads()) {
+            channel(ADS, news, "📣┃verbandswerbung", "Verbünde stellen sich vor und suchen Mitglieder", Access.READ, true);
+        }
+        if (options.tiktok().on() && options.tiktok().channel().isEmpty()) {
+            channel(TIKTOK, news, "🎵┃tiktok", "Neue Videos, sobald sie online sind", Access.READ, true);
+        }
+        if (options.join().on()) {
+            channel(JOINS, news, "🛬┃neu-dabei", "Wer gerade dazugekommen ist", Access.READ, true);
+        }
+    }
+
+    /** Kanäle, in denen der Bot selbst etwas veranstaltet. */
+    private void fun() {
+        DiscordLife life = options.life();
         // Gewinnspiele startet das Team jederzeit, deshalb gibt es ihren Kanal immer.
         Category fun = category("category:fun", "🎮 Mitmachen", Access.READ, true);
         channel(GIVEAWAYS, fun, "🎁┃gewinnspiele", "Credits und Booster für dein Spielkonto", Access.READ, true);
@@ -288,7 +315,10 @@ final class DiscordSetup {
         if (life.quiz().on()) {
             channel(QUIZ, fun, "🧠┃quiz", "Jeden Tag eine Frage", Access.READ, true);
         }
-        if (life.rooms().on()) {
+    }
+
+    private void rooms() {
+        if (options.life().rooms().on()) {
             voice(ROOM_DOOR, category("category:rooms", "🎙️ Eigene Funkkreise", Access.OPEN, true), "➕ Kanal öffnen", Access.OPEN);
         }
     }
@@ -309,7 +339,13 @@ final class DiscordSetup {
     /** @return der Sprachkanal für Abwesende */
     private Optional<VoiceChannel> areas() {
         Category talk = null;
-        for (Section section : DiscordLayout.parse(options.layout()).sections()) {
+        List<Section> sections = DiscordLayout.parse(options.layout()).sections();
+        // Die eigenen Sprachkanäle stehen unter den Bereichen für alle und über denen des Teams.
+        int open = (int) sections.stream().filter(s -> s.access() != Access.TEAM).count();
+        if (open == 0) {
+            rooms();
+        }
+        for (Section section : sections) {
             String area = DiscordLayout.plain(section.name());
             Category category = category("section:" + area, section.name(), section.access(), section.access() != Access.TEAM);
             for (DiscordLayout.Channel c : section.channels()) {
@@ -320,6 +356,9 @@ final class DiscordSetup {
                 } else {
                     channel(key, category, c.name(), c.topic(), c.access(), c.access() != Access.TEAM);
                 }
+            }
+            if (section.access() != Access.TEAM && --open == 0) {
+                rooms();
             }
         }
         return talk == null || !options.look().on() || options.look().afkMinutes() == 0 ? Optional.empty()
@@ -408,8 +447,22 @@ final class DiscordSetup {
                 guild.modifyCategoryPositions().sortOrder(Comparator.comparingInt(order::indexOf)).complete();
                 log.accept("Bereiche sortiert");
             }
+            sort(guild.modifyTextChannelPositions(), "Kanäle sortiert");
+            sort(guild.modifyVoiceChannelPositions(), "Sprachkanäle sortiert");
         } catch (RuntimeException e) {
             log.accept("Die Reihenfolge ließ sich nicht ändern: " + e.getMessage());
+        }
+    }
+
+    /** Die Positionen gelten serverweit, zeigen sich aber nur innerhalb eines Bereichs. Fremde Kanäle behalten ihre Folge und stehen darunter. */
+    private void sort(ChannelOrderAction action, String done) {
+        List<GuildChannel> now = List.copyOf(action.getCurrentOrder());
+        Map<Long, Integer> places = new HashMap<>();
+        channels.forEach(c -> places.putIfAbsent(c.getIdLong(), places.size()));
+        Comparator<GuildChannel> order = Comparator.comparingInt(c -> places.getOrDefault(c.getIdLong(), places.size() + now.indexOf(c)));
+        if (!now.stream().sorted(order).toList().equals(now)) {
+            action.sortOrder(order).complete();
+            log.accept(done);
         }
     }
 
@@ -635,7 +688,13 @@ final class DiscordSetup {
         OptionalLong known = settings.object(guild.getIdLong(), key);
         Category category = known.isPresent() ? guild.getCategoryById(known.getAsLong()) : null;
         if (category == null && adopt && !reset) {
-            category = guild.getCategories().stream().filter(c -> DiscordLayout.alike(c.getName(), plain)).findFirst().orElse(null);
+            // Was zu einem anderen Bereich der Anordnung gehört oder in diesem Lauf schon vergeben ist, bleibt dort.
+            Set<Long> taken = categories.stream().map(Category::getIdLong).collect(Collectors.toSet());
+            Map<String, Long> sections = settings.objects(guild.getIdLong(), "section:");
+            DiscordLayout.parse(options.layout()).sections().stream().map(s -> sections.get("section:" + DiscordLayout.plain(s.name())))
+                    .filter(Objects::nonNull).forEach(taken::add);
+            category = guild.getCategories().stream().filter(c -> DiscordLayout.alike(c.getName(), plain))
+                    .filter(c -> !taken.contains(c.getIdLong())).findFirst().orElse(null);
         }
         if (category == null) {
             category = restrict(guild.createCategory(name), access).complete();
@@ -668,6 +727,7 @@ final class DiscordSetup {
             }
             protect(channel, "Kanal " + name, access);
         }
+        channels.add(channel);
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
         return channel;
     }
@@ -697,6 +757,7 @@ final class DiscordSetup {
             }
             protect(channel, "Sprachkanal " + name, access);
         }
+        channels.add(channel);
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
         return channel;
     }

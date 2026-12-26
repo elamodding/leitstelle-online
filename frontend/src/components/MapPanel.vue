@@ -12,7 +12,7 @@ import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
 import { imageUrl, mirrored, packHitch, packVehicleIcon } from '@/lib/graphics'
 import { buildingIcon, carIcon, containerIcon, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
-import { phaseOf } from '@/lib/mission'
+import { PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -58,7 +58,8 @@ const layers = {
 type LookMarker = L.Marker & { look?: string }
 const buildingMarkers = new Map<number, LookMarker>()
 const memberMarkers = new Map<number, LookMarker>()
-const missionMarkers = new Map<number, L.Marker & { look?: string }>()
+type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
+const missionMarkers = new Map<number, MissionMarker>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
 type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; hitch?: number; loading?: Loading }
 let vehicleScale = 1
@@ -79,7 +80,12 @@ function missionCluster() {
   return L.markerClusterGroup({
     maxClusterRadius: 34,
     showCoverageOnHover: false,
-    iconCreateFunction: (cluster) => icon(`<div class="marker-cluster-count">${cluster.getChildCount()}</div>`, '', 34),
+    // Die Farbe zeigt den dringendsten Einsatz darunter.
+    iconCreateFunction: (cluster) => {
+      const phases = new Set(cluster.getAllChildMarkers().map((m) => (m as MissionMarker).phase))
+      const phase = (['open', 'short', 'enroute', 'working'] as const).find((p) => phases.has(p))
+      return icon(`<div class="marker-cluster-count phase-${phase}">${cluster.getChildCount()}</div>`, '', 34)
+    },
   })
 }
 
@@ -273,7 +279,7 @@ function syncMissions() {
     // Beim Abfragen und Klären eines Notrufs ändern sich auch Organisation, Stichwort und Ort.
     const look = [phase, mission.org, mission.keyword, mission.address, mission.lat, mission.lon].join('|')
     if (marker?.look === look) continue
-    const text = mission.address ? `${mission.keyword}, ${mission.address}` : mission.keyword
+    const text = `${mission.keyword}${mission.address ? `, ${mission.address}` : ''}${mission.call?.state === 'RINGING' ? '' : `: ${PHASE_LABEL[phase]}`}`
     const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}${mission.call?.state === 'RINGING' ? ' marker-call org-call' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
     if (marker) {
       marker.options.title = mission.keyword
@@ -617,7 +623,7 @@ const spot = ref<{ lat: number; lon: number }>()
 /** @param building ein Gebäude, das erst durch Erweiterungen Stellplätze hat, etwa ein Krankenhaus mit Rettungswache, zählt mit */
 const radiusOf = (type?: BuildingType, building?: Building) => (!type || !type.baseSlots && !(building?.slots && !building.allianceId) ? 0 : type.capacity.terrain ? game.limits.terrainRadius : game.limits.missionRadius)
 /** Einsatzradius des Gebäudes, das gerade platziert wird. 0 bei Gebäuden ohne eigene Einsätze. */
-const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : 0))
+const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : game.placing?.kind === 'move' ? radiusOf(game.placing.type, game.placing.building) : 0))
 const reachLayer = L.layerGroup()
 let reach: L.Circle | undefined
 
@@ -633,10 +639,10 @@ watch([() => game.placing, placeRadius], () => {
   reach = undefined
   spot.value = undefined
   const placing = game.placing
-  if (placing?.kind !== 'building' || !placeRadius.value) return void reachLayer.remove()
+  if (!placing || placing.kind === 'major' || !placeRadius.value) return void reachLayer.remove()
   for (const building of game.buildings.values()) {
     const type = game.buildingType.get(building.typeId)
-    if (type?.org !== placing.type.org || !radiusOf(type, building)) continue
+    if (type?.org !== placing.type.org || !radiusOf(type, building) || placing.kind === 'move' && placing.building.id === building.id) continue
     L.circle([building.lat, building.lon], { radius: radiusOf(type, building), color: '#fff', weight: 1, dashArray: '5 6', fillColor: '#fff', fillOpacity: 0.07, interactive: false }).addTo(reachLayer)
   }
   reachLayer.addTo(map)
@@ -762,9 +768,9 @@ watch(visible, () => {
     <!-- In der Einführung steht dasselbe schon in der Leiste darüber. -->
     <Transition name="hint"><div v-if="game.placing && (spot || !guide.running)" class="hint" role="status">
       <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
-        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">Hier bauen</button></template>
+        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : 'Hier bauen' }}</button></template>
       <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ zu platzieren, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>

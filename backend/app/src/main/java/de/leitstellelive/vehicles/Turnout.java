@@ -75,6 +75,10 @@ public class Turnout {
     private static final double METERS_PER_DEGREE = 111_320;
     /** Umziehen und Einsteigen, nachdem die letzte Kraft eingetroffen ist. */
     private static final long DRESSING_MS = 5000;
+    /** So oft steht jemand auf dem Weg höchstens an einer roten Ampel. */
+    private static final int MAX_RED = 2;
+    private static final long RED_MIN_MS = 5000;
+    private static final long RED_MAX_MS = 18_000;
 
     private final BuildingService buildings;
     private final RoutingClient routing;
@@ -101,7 +105,7 @@ public class Turnout {
                 continue;
             }
             try {
-                buildings.setHomes(station.id(), findHomes(station.position()));
+                buildings.setHomes(station.id(), station.position(), findHomes(station.position()));
             } catch (ApiException e) {
                 log.warn("Anfahrtswege der Wache {} sind gerade nicht berechenbar: {}", station.id(), e.getMessage());
             }
@@ -121,7 +125,7 @@ public class Turnout {
                     .flatMap(s -> routing.route(new LatLon(s.lat(), s.lon()), station))
                     // Große Umwege, etwa über einen Fluss, nimmt niemand für den Dienst in Kauf.
                     .filter(r -> r.timeMs() > 0 && r.distance() <= 3 * HOME_MAX_METERS)
-                    .ifPresent(r -> homes.add(r.thinned(MAX_POINTS)));
+                    .ifPresent(r -> homes.add(r.outline(MAX_POINTS)));
         }
         return homes;
     }
@@ -167,14 +171,15 @@ public class Turnout {
         Muster running = station.muster();
         Instant ready = now.plus(delay.time);
         List<Responder> coming = new ArrayList<>(running == null ? List.of() : running.responders());
-        coming.addAll(responders(buildings.homes(stationId), people, now, delay.time.toMillis() - DRESSING_MS));
+        coming.addAll(responders(buildings.homes(stationId), people, now, delay.time.toMillis() - DRESSING_MS,
+                settings.getDouble("volunteer.redLights")));
         buildings.setMuster(station, new Muster(running == null ? now : running.alarmedAt(),
                 running == null || ready.isAfter(running.readyAt()) ? ready : running.readyAt(),
                 coming.subList(Math.max(0, coming.size() - MAX_RESPONDERS), coming.size())));
     }
 
     /** Verteilt die Ankünfte über die Wartezeit, die letzte Kraft trifft kurz vor dem Ausrücken ein. */
-    static List<Responder> responders(List<Route> homes, int people, Instant alarm, long windowMs) {
+    static List<Responder> responders(List<Route> homes, int people, Instant alarm, long windowMs, double redLights) {
         if (homes == null || homes.isEmpty() || windowMs <= 0) {
             return List.of();
         }
@@ -186,10 +191,33 @@ public class Turnout {
             long arrive = (long) (windowMs * (0.5 + 0.5 * (i + 1) / people));
             long earliest = (long) (windowMs * random.nextDouble(0.05, 0.25));
             Route route = order.get(i % order.size());
-            // Wer weit weg wohnt, fährt zügiger, damit die Ankunft zur Ausrückzeit passt.
-            Route drive = route.faster(Math.max(1, (double) route.timeMs() / (arrive - earliest)));
+            // Niemand rast: Wer es von zu Hause nicht rechtzeitig schaffen würde, war beim Alarm schon näher an der Wache.
+            Route drive = lights(route, (arrive - earliest) / 2, redLights).last(arrive - earliest);
             Instant arriveAt = alarm.plusMillis(arrive);
             result.add(new Responder(drive, arriveAt.minusMillis(drive.timeMs()), arriveAt));
+        }
+        return result;
+    }
+
+    /**
+     * Lässt eine Privatfahrt ab und zu an Kreuzungen warten. Gewürfelt wird von der Wache aus, denn vom Anfang fällt bei
+     * knapper Zeit ein Stück weg.
+     *
+     * @param budgetMs so lange steht jemand insgesamt höchstens
+     * @param share    Anteil der Kreuzungen, an denen es rot ist
+     */
+    static Route lights(Route route, long budgetMs, double share) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        Route result = route;
+        int[] junctions = route.junctions();
+        int red = 0;
+        for (int i = junctions.length - 1; i >= 0 && red < MAX_RED && budgetMs >= RED_MIN_MS; i--) {
+            if (random.nextDouble() < share) {
+                long halt = random.nextLong(RED_MIN_MS, Math.min(RED_MAX_MS, budgetMs) + 1);
+                result = result.haltAt(junctions[i], halt);
+                budgetMs -= halt;
+                red++;
+            }
         }
         return result;
     }

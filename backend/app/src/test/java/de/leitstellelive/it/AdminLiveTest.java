@@ -209,6 +209,8 @@ class AdminLiveTest extends AdminFixtures {
         JsonNode live = admin.get(ADMIN + "/live").body();
         assertThat(live.get("vehicles")).anyMatch(v -> v.get("id").asLong() == vehicle && v.has("route"));
         assertThat(live.get("missions")).anyMatch(m -> m.get("id").asLong() == id && m.get("enroute").asInt() == 1);
+        db.sql("UPDATE missions SET work_remaining_ms = 0 WHERE id = :id").param("id", id).update();
+        assertThat(admin.get(ADMIN + "/live").body().get("missions")).anyMatch(m -> m.get("id").asLong() == id && m.get("done").asBoolean());
         ok(delete(admin, ADMIN + "/missions/" + id));
         assertThat(state(player).get("missions")).isEmpty();
         assertThat(status(vehicle)).isEqualTo(1);

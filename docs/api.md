@@ -55,6 +55,7 @@ Statustext als `message`.
 | Registrierung | 10 je Stunde und IP |
 | Login | 30 je 15 Minuten und IP |
 | Login | 8 je 15 Minuten je IP und Anmeldename |
+| Code für ein neues Passwort | 5 je 15 Minuten je IP und 5 je Stunde je Konto, einlösen 20 je 15 Minuten je IP |
 | Rückmeldungen | 20 je Minute und Spieler |
 | Bewerbungen und Einladungen zusammen | 20 je Minute und Spieler |
 | Chatnachrichten | 20 je Minute und Spieler |
@@ -87,8 +88,10 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.3", "registrationOpen": true, "maintenance": false }
+{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "maintenance": false }
 ```
+
+`passwordReset`: Wege, auf denen ein Code für ein neues Passwort kommt. Leer: Das kann nur das Team.
 
 ## Konto
 
@@ -105,6 +108,12 @@ Legt ein Konto an, bucht das Startkapital und meldet an. Antwort: Profil.
 
 Name: 3 bis 24 Zeichen (Buchstaben, Ziffern, `_ . -`), ohne Wörter aus dem [Wortfilter](#moderation) (400).
 Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
+
+### POST /api/v1/auth/forgot und /reset
+
+`forgot` mit `{ "login": "Name oder E-Mail" }` schickt einen Code über die Wege aus `passwordReset` und antwortet immer mit 200, ob es das Konto
+gibt oder nicht, mit `{ "request" }`. Der Code gilt nur zusammen mit dieser Kennung. `reset` mit `{ "login", "request", "code", "password" }` setzt das Passwort und beendet alle Sitzungen des Kontos, sonst 400. Der Code gilt
+15 Minuten, einmal und für höchstens fünf Versuche. Der zweite Faktor des Teams bleibt bestehen.
 
 ### POST /api/v1/auth/login
 
@@ -402,8 +411,8 @@ Einsatz:
   "address": "Hauptstraße, Bremen", "lat": 53.09, "lon": 8.81, "credits": 800, "durationSeconds": 150,
   "workRemainingMs": 150000, "createdAt": "2026-01-10T11:59:00Z",
   "vehiclesEnroute": 1, "vehiclesOnSite": 0, "personnelOnSite": {},
-  "requirements": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 0 } ],
-  "withEnroute": [ { "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 1 } ],
+  "requirements": [ { "type": "vehicle", "key": "LF", "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 0 } ],
+  "withEnroute": [ { "type": "vehicle", "key": "LF", "category": "Fahrzeuge", "label": "Löschfahrzeug", "required": 1, "present": 1 } ],
   "helpfulTypes": [ [ 1, 2, 3 ] ], "helpfulEquipment": [ [] ],
   "persons": [ { "id": 8, "userId": 7, "missionId": 21, "kind": "PATIENT", "name": "Anna Becker",
                  "department": "Chirurgie", "needsDoctor": false, "needsTransport": true, "role": "RTW",
@@ -420,7 +429,8 @@ Einsatz:
 abtransportiert haben; `withEnroute` zusätzlich die anfahrenden und
 die weiteralarmierten aus `queued`. Brauchen die Personen vor Ort Fahrzeuge, die
 die Vorlage nicht nennt (z. B. RTW oder NEF), stehen diese mit in der Liste. Anforderungen an Ausbildungen
-haben die `category` `"Ausbildungen"`; `present` zählt die Personen mit dieser Ausbildung in den Besatzungen. `vehiclesOnSite` zählt Status 4
+haben die `category` `"Ausbildungen"`. `type` ist `vehicle`, `personnel`, `training` oder `capability`, `key` die Fahrzeugfunktion,
+Organisation, Ausbildung oder Eigenschaft dazu; `present` zählt die Personen mit dieser Ausbildung in den Besatzungen. `vehiclesOnSite` zählt Status 4
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
@@ -614,6 +624,8 @@ passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbeka
 | `POST /api/v1/buildings/{id}/level` | Beginnt die nächste Ausbaustufe. Antwort: Gebäude. Höchste Stufe, schon eine Stufe oder zwei Arbeiten im Bau: 409 |
 | `POST /api/v1/buildings/{id}/constructions/{construction}/skip` | Stellt sofort fertig: `limits.skipPerMinute` je angefangener Minute Restzeit, der Bau des ersten eigenen Gebäudes ist frei. Antwort: Gebäude |
 | `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "fee", "freeUntil" }`, beide Beträge in Credits |
+| `GET /api/v1/buildings/{id}/relocation` | `{ "fee", "freeUntil", "nextAt" }`. `nextAt` nur, wenn das Gebäude erst dann wieder verschoben werden kann |
+| `PUT /api/v1/buildings/{id}/position` | `{ "lat", "lon", "fee" }` verschiebt das Gebäude samt Fahrzeugen. `fee` ist der bestätigte Preis, ist er inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind oder ein Lehrgang läuft |
 | `DELETE /api/v1/buildings/{id}?fee=0` | Reißt ab. `fee` ist die bestätigte Gebühr, ist sie inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind, Transporte dorthin laufen, ein Lehrgang läuft oder (vor `freeUntil`) Grundpersonal auf eine andere Wache verlegt ist |
 
 Bis `freeUntil` (`limits.refundHours`) ist der Abriss frei, alle Ausgaben für das Gebäude und dort gekaufte, noch dort stehende Fahrzeuge kommen zurück. Danach kostet er
@@ -1210,7 +1222,7 @@ und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. `member` fehlt, wenn e
 |---|---|
 | `POST /api/v1/alliance/buildings` | `{ "type", "name", "lat", "lon" }`; Antwort: Gebäude |
 | `POST /api/v1/alliance/buildings/{id}/extensions` | `{ "key" }`; Antwort: Gebäude |
-| `/level`, `/constructions/{construction}/skip`, `/demolition`, `DELETE` | wie bei [eigenen Gebäuden](#ausbaustufen-überspringen-und-abriss), es zahlt die Kasse |
+| `/level`, `/constructions/{construction}/skip`, `/demolition`, `/relocation`, `/position`, `DELETE` | wie bei [eigenen Gebäuden](#ausbaustufen-überspringen-und-abriss), es zahlt die Kasse |
 
 Baubar sind Typen mit `owner` `ALLIANCE` oder `BOTH`: `krankenhaus`, `feuerwehrschule`, `rettungsschule`,
 `polizeischule` und `zentralgewahrsam` (85.000 Credits, 12 Zellen, Erweiterungen `gewahrsamstrakt` und
@@ -1365,9 +1377,9 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
-| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `name` des verknüpften Discord-Kontos |
 | `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
-| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
+| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
 | `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
 | `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
@@ -1806,7 +1818,7 @@ Recht `SECURITY`.
 | `POST /security/blocks` | `{ "network": "203.0.113.0/24", "reason": "...", "untilAt": null }`, Antwort: Liste |
 | `DELETE /security/blocks/{id}` | Sperre aufheben, Antwort: Liste |
 
-`kind` bei Anmeldungen: `REGISTER`, `LOGIN`, `FAILED`, `ADMIN`. `userId` und `player` fehlen bei Fehlversuchen
+`kind` bei Anmeldungen: `REGISTER`, `LOGIN`, `FAILED`, `ADMIN`, `RESET` (neues Passwort per Code). `userId` und `player` fehlen bei Fehlversuchen
 mit unbekanntem Namen. `network` ist eine Adresse oder ein Netz in CIDR-Schreibweise, höchstens `/16` (IPv4)
 bzw. `/32` (IPv6); `reason` höchstens 200 Zeichen; ohne `untilAt` dauerhaft. Ungültig, zu groß oder Ende in
 der Vergangenheit: 400. Eigene Adresse darin oder schon auf der Liste: 409; eine
@@ -1838,6 +1850,10 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /server/update` | Auftrag: neueste Version installieren. Läuft sie schon: 409 |
 | `POST /server/setup` | `{ "domain": "spiel.example.de", "email": "...", "port": 80 }`: Auftrag, Server neu einrichten. Leere Domain: nur IP-Adresse |
 | `POST /server/memory` | `{ "app": 4, "routing": 6 }` in GB |
+| `GET /mail` | `active`, `host`, `port`, `security` (`TLS`, `STARTTLS`, `NONE`), `username`, `hasPassword`, `sender`, `channels` (wie `passwordReset`) |
+| `PUT /mail` | `{ "host", "port", "security", "username", "password", "sender" }`, leeres `password` behält das gespeicherte, solange Server und Benutzername gleich bleiben |
+| `DELETE /mail` | schaltet den Mailversand ab |
+| `POST /mail/test` | `{ "to" }` schickt eine Probe, 409 mit der Ursache, wenn das nicht geht |
 | `GET /ai` | `active`, `hasKey`, `model`, `url`, `today`, `perDay`, `last` (`at`, `rating` oder `error`) |
 | `POST /ai/models` | `{ "key", "url" }`: prüft den Schlüssel, Antwort Liste der Modelle |
 | `PUT /ai` | `{ "key", "url", "model" }`, Antwort wie `GET /ai` |
@@ -1906,6 +1922,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 |---|---|
 | `system.registrationOpen` | `true`, `false` |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
+| `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
 | `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
@@ -1927,7 +1944,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `night.speedFactor` / `night.missionsFactor` | 0,5 bis 2 / 0,1 bis 3 |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds`, `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 0 bis 900 |
 | `turnout.fireMinSeconds`, `turnout.fireMaxSeconds`, ebenso `ems`, `police`, `other` | 0 bis 900 |
-| `volunteer.available` | 0 bis 1 |
+| `volunteer.available`, `volunteer.redLights` | 0 bis 1 |
 | `volunteer.minBreathing` | 0 bis 9 |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |

@@ -15,17 +15,6 @@ const open = ref(true)
 const notes = computed(() => PROTOCOL_FIELDS.map((f) => ({ ...f, text: props.mission.protocol[f.key] })).filter((n) => n.text))
 
 const pumping = computed(() => props.mission.requirements.some((r) => r.label.includes('Pumpenleistung')))
-
-/** Anforderungen je Kategorie, jeweils mit dem Stand vor Ort und einschließlich Anfahrt. */
-const groups = computed(() => {
-  const result = new Map<string, { label: string; required: number; present: number; coming: number }[]>()
-  props.mission.requirements.forEach((r, i) => {
-    const list = result.get(r.category) ?? []
-    list.push({ ...r, coming: props.mission.withEnroute[i]?.present ?? 0 })
-    result.set(r.category, list)
-  })
-  return result
-})
 </script>
 
 <template>
@@ -49,17 +38,6 @@ const groups = computed(() => {
         <summary>Einsatzprotokoll</summary>
         <dl class="protocol"><template v-for="note in notes" :key="note.key"><dt>{{ note.label }}</dt><dd>{{ note.text }}</dd></template></dl>
       </details>
-      <div class="groups">
-        <div v-for="[category, items] in groups" :key="category">
-          <h4>{{ category }}</h4>
-          <ul>
-            <li v-for="item in items" :key="item.label" :class="{ done: item.present >= item.required }">
-              {{ formatNumber(item.required) }} {{ item.label }}
-              <small>{{ formatNumber(item.present) }} vor Ort, {{ formatNumber(item.coming) }} mit Anfahrt</small>
-            </li>
-          </ul>
-        </div>
-      </div>
       <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>
       <p v-if="mission.global" class="split">Globale Großschadenslage: Alle Spieler arbeiten hier gemeinsam. Wer Fahrzeuge schickt, bekommt seinen Anteil der Credits.<template v-if="mission.expiresAt"> Sie endet spätestens {{ formatDateTime(mission.expiresAt) }}.</template></p>
@@ -74,12 +52,7 @@ const groups = computed(() => {
 /* Der Kopf trägt die Farbe der Organisation. */
 header { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 6px 12px; background: color-mix(in srgb, var(--org) 70%, #000); color: #fff; }
 h3 { font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
-h4 { margin: 6px 0 0; }
 .tools { display: flex; gap: 4px; margin-left: auto; }
-.groups { display: flex; flex-wrap: wrap; gap: 0 28px; }
-ul { margin: 2px 0; padding-left: 18px; }
-small { display: block; opacity: 0.8; }
-.done { list-style: '✓ '; }
 .split { margin-top: 6px; opacity: 0.85; }
 details { margin: 6px 0; }
 summary { cursor: pointer; }

@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import { isRinging, isUnanswered } from '@/lib/call'
-import { SPECIAL_LABEL, missingLines, phaseOf, progressOf, waitsForTransport } from '@/lib/mission'
+import { PHASE_LABEL, phaseOf, progressOf, SPECIAL_LABEL, waitsForTransport } from '@/lib/mission'
+import { lacking, lackText } from '@/lib/needs'
 import type { Mission } from '@/lib/types'
 import MissionOwner from './MissionOwner.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -11,16 +12,21 @@ import PersonRows from './PersonRows.vue'
 
 const props = defineProps<{ mission: Mission }>()
 const game = useGame()
-const PHASE_LABEL = { open: 'Wartet', enroute: 'Anfahrt', working: 'In Arbeit' }
 const phase = computed(() => phaseOf(props.mission))
 const ringing = computed(() => isRinging(props.mission))
-const missing = computed(() => missingLines(props.mission.requirements))
-/** Vor Ort fehlt noch etwas, mit den anfahrenden Fahrzeugen reicht es aber. */
-const covered = computed(() => props.mission.withEnroute.every((r) => r.present >= r.required))
+/** Was auch mit den anfahrenden Fahrzeugen noch fehlt. */
+const missing = computed(() => lackText(lacking(props.mission)))
+const urgent = computed(() => phase.value === 'open' || phase.value === 'short')
+const label = computed(() => {
+  if (ringing.value) return 'Notruf'
+  if (waitsForTransport(props.mission) && phase.value === 'working') return 'Arbeit fertig'
+  if (phase.value === 'enroute' && !props.mission.vehiclesEnroute) return 'Vorgemerkt'
+  return PHASE_LABEL[phase.value]
+})
 const progress = computed(() => progressOf(props.mission, game.now))
 /** Wie weit das erste Fahrzeug auf seinem Weg ist, 0 bis 1. */
 const drive = computed(() => {
-  if (phase.value !== 'enroute') return undefined
+  if (props.mission.workEndsAt || !props.mission.vehiclesEnroute) return undefined
   const first = game.vehiclesAt(props.mission).filter((v) => v.status === 3 && v.departAt && v.arriveAt)
     .sort((a, b) => a.arriveAt!.localeCompare(b.arriveAt!))[0]
   if (!first) return undefined
@@ -39,12 +45,12 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
         <strong>{{ mission.keyword }}</strong>
         <span v-if="mission.address" class="address">{{ mission.address }}</span>
       </button>
-      <button class="btn alarm" :class="{ 'btn-alarm': phase === 'open' }" data-guide="mission-open" :aria-label="ringing ? (isUnanswered(mission) ? 'Notruf öffnen' : 'Notrufabfrage fortsetzen') : `Alarm: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
-        {{ ringing ? 'Notruf' : 'Alarm' }}
+      <button class="btn alarm" :class="{ 'btn-alarm': urgent }" data-guide="mission-open" :aria-label="ringing ? (isUnanswered(mission) ? 'Notruf öffnen' : 'Notrufabfrage fortsetzen') : `${phase === 'open' ? 'Alarm' : phase === 'short' ? 'Nachalarmieren' : 'Ansehen'}: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
+        {{ ringing ? 'Notruf' : phase === 'open' ? 'Alarm' : phase === 'short' ? 'Nachalarmieren' : 'Ansehen' }}
       </button>
     </header>
     <div class="state">
-      <span class="phase">{{ PHASE_LABEL[phase] }}<template v-if="drive">, {{ formatDuration(drive.left) }}</template></span>
+      <span class="phase">{{ label }}<template v-if="drive">, {{ formatDuration(drive.left) }}</template></span>
       <MissionOwner :mission="mission" />
       <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
       <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es ${Math.round(game.limits.dispatchCredits * 100)} % der Credits`">Automatisch</span>
@@ -52,18 +58,13 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
       <div v-else-if="drive" class="road" role="img" :aria-label="`Erstes Fahrzeug in ${formatDuration(drive.left)} da`">
         <svg :class="`org-${drive.org}`" :style="{ left: `calc(${drive.share} * (100% - 26px))` }" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path class="body" d="M0 2h17v9H0zM18 4h4l4 4v3h-8z" /><path class="lamp" d="M18 1h4v2h-4z" /><circle cx="5" cy="11.5" r="2.2" /><circle cx="20.5" cy="11.5" r="2.2" /></svg>
       </div>
-      <div v-else-if="phase !== 'open' || progress > 0" class="bar" :class="{ busy: mission.workEndsAt }" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
+      <div v-else-if="phase === 'working' || progress > 0" class="bar" :class="{ busy: mission.workEndsAt }" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
         <div :style="{ width: `${progress * 100}%` }" />
       </div>
     </div>
     <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>
-    <p v-if="waitsForTransport(mission)" class="interrupted">Arbeit beendet, es warten noch Personen</p>
-    <template v-if="missing.length">
-      <p v-if="covered" class="box covered">{{ phase === 'open' ? 'Alle nötigen Kräfte sind vorgemerkt' : 'Alle nötigen Kräfte unterwegs' }}</p>
-      <ul v-else class="box missing">
-        <li v-for="line in missing" :key="line">{{ line }}</li>
-      </ul>
-    </template>
+    <p v-if="waitsForTransport(mission) && phase !== 'short'" class="interrupted">Die Personen werden noch versorgt oder abtransportiert</p>
+    <p v-if="missing" class="missing"><b>{{ phase === 'open' ? 'Gebraucht:' : 'Es fehlen noch:' }}</b> {{ missing }}</p>
     <PersonRows :mission="mission" />
   </article>
 </template>
@@ -99,7 +100,8 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .lamp { fill: #6ab7ff; animation: flash 0.7s steps(1) infinite; }
 @keyframes flash { 50% { opacity: 0.15; } }
 .interrupted { color: var(--text-muted); }
-.box { margin: 0; padding: 0; overflow-wrap: anywhere; }
-.missing { list-style: none; color: #ff9a9d; }
-.covered { color: var(--mission-enroute); }
+.missing { margin: 0; padding: 5px 9px; border-left: 3px solid var(--phase); background: var(--surface-3); overflow-wrap: anywhere; }
+/* Zweites Zeichen neben der Farbe. */
+.org { position: relative; }
+.phase-short .org::after { content: '!'; position: absolute; top: -6px; right: -6px; width: 17px; height: 17px; border-radius: 50%; background: #fff; color: #111; font: 800 13px/17px var(--font-body); text-align: center; }
 </style>

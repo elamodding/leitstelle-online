@@ -120,7 +120,7 @@ class PersonCareTest {
         when(catalog.role("RTW")).thenReturn(new VehicleRole("RTW", "Rettungswagen", "Rettungswagen"));
         JsonNode requirements = json("[{\"type\":\"vehicle\",\"role\":\"RTW\",\"count\":1}]");
         // Erfüllt durch ein Fahrzeug, das schon unterwegs ins Krankenhaus ist.
-        List<Status> fulfilled = List.of(new Status("Fahrzeuge", "Rettungswagen", 1, 1));
+        List<Status> fulfilled = List.of(new Status("vehicle", "RTW", "Fahrzeuge", "Rettungswagen", 1, 1));
 
         Status none = PersonCare.addNeeds(1, requirements, fulfilled, Map.of("RTW", 2), List.of(), catalog).get(0);
         assertThat(none.required()).isEqualTo(3);

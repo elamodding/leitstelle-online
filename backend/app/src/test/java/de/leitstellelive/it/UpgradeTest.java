@@ -99,6 +99,9 @@ class UpgradeTest extends StaffFixtures {
                         + "WHERE table_schema = :schema AND table_name = :table").param("schema", schema)
                 .param("table", table).query(String.class).single();
         old.sql("INSERT INTO " + table + " (" + columns + ") SELECT " + columns + " FROM public." + table).update();
+        // Der Zähler zieht nicht von selbst mit, sonst stößt eine Migration mit neuen Zeilen an die kopierten Kennungen.
+        old.sql("SELECT setval(pg_get_serial_sequence(:table, 'id'), (SELECT max(id) FROM " + table + "))")
+                .param("table", schema + "." + table).query(Long.class).single();
     }
 
     /** V15 überschreibt ein bearbeitetes Krankenhaus nicht, ergänzt aber die neuen Abteilungen. */
@@ -389,6 +392,55 @@ class UpgradeTest extends StaffFixtures {
             assertThat(old.sql("SELECT string_agg(concat_ws(' ', i ->> 'kind', i ->> 'key', i ->> 'count'), ', ') "
                     + "FROM aao_presets, jsonb_array_elements(requirements_json) i").query(String.class).single())
                     .isEqualTo("role SRBS 3, type lf-10 1");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V60 macht aus dem Lkw NEA 50 einen MzGW mit Anhänger. */
+    @Test
+    void migrationTurnsTheGeneratorTruckIntoATrailer() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("59").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            for (String table : List.of("building_types", "vehicle_types", "equipment_types", "mission_templates")) {
+                copyFromPublic(old, schema, table);
+            }
+            old.sql("UPDATE mission_templates SET unlock_json = '{\"buildings\": {\"thw-ortsverband\": 1}, \"vehicles\": 2}' "
+                    + "WHERE key = 'thw-kuehlhaus-strom'").update();
+            old.sql("DELETE FROM vehicle_types WHERE key = 'nea-50'").update();
+            // So alt, dass es den Anhänger noch nicht gibt.
+            old.sql("DELETE FROM equipment_types WHERE key = 'thw-anh-nea-50'").update();
+            old.sql("INSERT INTO vehicle_types (id, key, name, short_name, org, min_crew, max_crew, radio_code, cost, "
+                    + "allowed_building_types_json, icon) VALUES (900000, 'nea-50', 'Lkw', 'Lkw NEA 50', 'thw', 2, 3, '24/43', 1, "
+                    + "'[\"thw-ortsverband\"]', 'truck')").update();
+            old.sql("INSERT INTO users (name, email, password_hash) VALUES ('x', 'x@example.org', 'x')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, staffed) SELECT u.id, t.id, 'OV', "
+                    + "ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, true FROM users u, building_types t "
+                    + "WHERE t.key = 'thw-ortsverband'").update();
+            old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) "
+                    + "SELECT b.user_id, b.id, 900000, c, n, s, b.geom FROM buildings b, (VALUES ('Heros Bremen 1 24/43', 2, 2), "
+                    + "('Heros Bremen 1 28/43', 3, 6), ('Unser Strom', 3, 4), ('Heros leer 1 24/43', 0, 6)) AS v (c, n, s)").update();
+            old.sql("INSERT INTO personnel (user_id, building_id, vehicle_id, name) SELECT v.user_id, v.building_id, v.id, 'p' "
+                    + "FROM vehicles v, generate_series(1, v.crew)").update();
+            old.sql("INSERT INTO aao_presets (user_id, name, color, requirements_json, sort) SELECT id, 'Strom', 'red', "
+                    + "'[{\"kind\": \"type\", \"key\": \"nea-50\", \"count\": 1}]', 1 FROM users").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT concat_ws(', ', v.callsign, v.crew, (SELECT count(*) FROM personnel p WHERE p.vehicle_id = v.id), "
+                    + "v.status, vt.key, et.key) FROM vehicles v JOIN vehicle_types vt ON vt.id = v.type_id "
+                    + "JOIN equipment e ON e.vehicle_id = v.id JOIN equipment_types et ON et.id = e.type_id").query(String.class).list())
+                    .containsExactlyInAnyOrder("Heros Bremen 1 24/55, 3, 3, 2, mzgw, thw-anh-nea-50",
+                            "Heros Bremen 1 28/55, 3, 3, 2, mzgw, thw-anh-nea-50",
+                            "Unser Strom, 3, 3, 4, mzgw, thw-anh-nea-50",
+                            "Heros leer 1 24/55, 0, 0, 6, mzgw, thw-anh-nea-50");
+            assertThat(old.sql("SELECT active FROM vehicle_types WHERE key = 'nea-50'").query(Boolean.class).single()).isFalse();
+            assertThat(old.sql("SELECT requirements_json -> 0 ->> 'key' FROM aao_presets").query(String.class).single()).isEqualTo("NEA");
+            assertThat(old.sql("SELECT unlock_json -> 'extensions' ->> 0 FROM mission_templates WHERE key = 'thw-kuehlhaus-strom'")
+                    .query(String.class).single()).isEqualTo("tz1-notversorgung");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

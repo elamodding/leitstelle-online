@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useDiscordLink } from '@/discordLink'
+import { linkedText, useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
-import { formatClock } from '@/lib/format'
+import { formatClock, formatNumber } from '@/lib/format'
 
 /** Verknüpft das Spielkonto mit Discord. Ohne eingerichteten Bot erscheint hier nichts. */
 const game = useGame()
 let waiting = false
-const { account, code, busy, request, login, unlink } = useDiscordLink((now) => {
+const { account, code, busy, request, login, unlink } = useDiscordLink((now, before) => {
   if (!now.name || !waiting) return
-  game.toast(`Mit Discord verknüpft: ${now.name}`, 'success')
+  game.toast(linkedText(now, before), 'success')
   waiting = false
 })
 const asking = ref(false)
@@ -41,6 +41,7 @@ async function release() {
       </div>
     </template>
     <template v-else>
+      <p v-if="account.reward" class="gift">Einmalig {{ formatNumber(account.reward) }} Credits für dich</p>
       <p class="muted">Mit der Verknüpfung bekommst du auf Discord die Rolle deiner Stufe und kannst deine Tickets auch dort beantworten.</p>
       <div v-if="account.login" class="buttons">
         <button type="button" class="btn btn-small btn-primary" :disabled="busy" @click="login">Mit Discord verknüpfen</button>
@@ -59,6 +60,7 @@ async function release() {
 <style scoped>
 .discord { display: grid; gap: 8px; border-top: 1px solid var(--line, #333); margin: 0 16px; padding: 14px 0 16px; }
 .discord h3, .discord p { margin: 0; }
+.gift { font-weight: 600; color: var(--credits, #7ddc8a); }
 a.btn { text-decoration: none; color: inherit; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .code { display: block; margin-top: 6px; font: 700 1.5rem ui-monospace, monospace; letter-spacing: 0.15em; user-select: all; }

@@ -1,19 +1,34 @@
 import { isRinging } from './call'
 import { formatNumber } from './format'
+import { lacking } from './needs'
 import { personsAtScene } from './persons'
 import type { Mission, PersonKind, RequirementStatus } from './types'
 
-export type MissionPhase = 'open' | 'enroute' | 'working'
+export type MissionPhase = 'open' | 'short' | 'enroute' | 'working'
 
 /** Kennzeichnung der vom Team erzeugten Einsätze. */
 export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz' }
 
-/** Rot = nichts alarmiert, Gelb = Anfahrt, Grün = Fahrzeuge vor Ort. */
+/**
+ * Rot = nichts alarmiert, Orange = es fehlt noch etwas, Gelb = alles Nötige ist unterwegs oder vorgemerkt,
+ * Grün = alles vor Ort. Bei Rot und Orange ist der Spieler gefragt.
+ */
 export function phaseOf(mission: Mission): MissionPhase {
-  // Läuft die Arbeit, kann das letzte Fahrzeug schon mit einem Patienten unterwegs sein.
-  if (mission.vehiclesOnSite > 0 || mission.workEndsAt) return 'working'
-  return mission.vehiclesEnroute > 0 ? 'enroute' : 'open'
+  const alarmed = mission.vehiclesOnSite + mission.vehiclesEnroute + mission.queued.length > 0
+  // Das letzte Fahrzeug kann schon mit einem Patienten unterwegs sein.
+  const begun = !!mission.workEndsAt || mission.workRemainingMs < mission.durationSeconds * 1000
+  if (lacking(mission).length) return alarmed || begun ? 'short' : 'open'
+  if (mission.workEndsAt || waitsForTransport(mission)) return 'working'
+  if (mission.vehiclesOnSite > 0 && mission.requirements.every((r) => r.present >= r.required)) return 'working'
+  return alarmed ? 'enroute' : 'open'
 }
+
+export const PHASE_LABEL: Record<MissionPhase, string> = {
+  open: 'Niemand alarmiert', short: 'Verstärkung nötig', enroute: 'Alles unterwegs', working: 'Alles vor Ort',
+}
+
+/** Womit der Spieler am besten weitermacht: Notrufe, Unversorgtes, Lücken, dann alles, was von allein läuft. */
+const urgency = (mission: Mission) => (isRinging(mission) ? 0 : { open: 1, short: 2, enroute: 3, working: 4 }[phaseOf(mission)])
 
 /** Fortschritt der Abarbeitung von 0 bis 1. */
 export function progressOf(mission: Mission, now: number): number {
@@ -45,7 +60,7 @@ export function missingLines(requirements: RequirementStatus[]): string[] {
   return [...groups].map(([category, items]) => `${PREFIX[category] ?? 'Fehlt:'} ${category}: ${items.join(', ')}`)
 }
 
-export const MISSION_SORTS = ['oldest', 'newest', 'distance', 'credits', 'shared'] as const
+export const MISSION_SORTS = ['urgent', 'oldest', 'newest', 'distance', 'credits', 'shared'] as const
 export type MissionSort = (typeof MISSION_SORTS)[number]
 
 export type MissionScope = 'own' | 'alliance' | 'major'
@@ -87,7 +102,9 @@ export function arrangeMissions(
       ? shown.map((m) => [m.id, Math.min(...options.stations.map((s) => airDistance(s, m)))])
       : [],
   )
+  const rank = new Map(options.sort === 'urgent' ? shown.map((m) => [m.id, urgency(m)]) : [])
   const compare: Record<MissionSort, (a: Mission, b: Mission) => number> = {
+    urgent: (a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) || a.id - b.id,
     oldest: (a, b) => a.id - b.id,
     newest: (a, b) => b.id - a.id,
     distance: (a, b) => (nearest.get(a.id) ?? 0) - (nearest.get(b.id) ?? 0) || a.id - b.id,

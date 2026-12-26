@@ -39,7 +39,8 @@ class SecurityConfig {
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config", "/api/v1/icons/*", "/api/v1/discord/callback").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot",
+                                "/api/v1/auth/reset").permitAll()
                         .requestMatchers("/internal/**", "/error").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())

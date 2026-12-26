@@ -55,7 +55,9 @@ function label(text: string): HTMLElement {
 const pick = (e: L.LeafletMouseEvent) => emit('click', { lat: e.latlng.lat, lon: e.latlng.lng })
 
 function phaseOf(mission: LiveMission) {
-  if (mission.working || mission.onSite) return 'working'
+  if (mission.working || mission.done) return 'working'
+  // Vor Ort, aber die Arbeit ruht: Dort fehlt noch etwas.
+  if (mission.onSite && !mission.enroute) return 'short'
   return mission.enroute ? 'enroute' : 'open'
 }
 

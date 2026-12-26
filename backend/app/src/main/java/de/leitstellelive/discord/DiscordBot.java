@@ -324,6 +324,13 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Direktnachricht. Scheitert, wenn das Mitglied keine annimmt. */
+    void tell(long discordId, String title, String text) {
+        JDA now = connected().getJDA();
+        now.openPrivateChannelById(discordId).complete().sendMessageEmbeds(DiscordEmbeds.of(now.getSelfUser(), settings.options().rgb())
+                .setTitle(title).setDescription(text).build()).setAllowedMentions(java.util.Set.of()).complete();
+    }
+
     /** Kennung der Anwendung, zu der der Bot gehört, {@code null}, solange sie nicht bekannt ist. */
     String applicationId() {
         Application app = application;
@@ -535,7 +542,7 @@ public class DiscordBot extends ListenerAdapter {
         settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
-                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, progress::add).run();
+                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, address.url(), progress::add).run();
                 if (reset) {
                     links.refresh();
                 }

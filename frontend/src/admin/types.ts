@@ -91,6 +91,8 @@ export interface LiveMission {
   lon: number
   credits: number
   working: boolean
+  /** Arbeit fertig, es warten noch Personen. */
+  done: boolean
   enroute: number
   onSite: number
   createdAt: string
@@ -267,7 +269,7 @@ export interface PlayerDetail {
   personnel: Member[]
   missions: Mission[]
   transactions: Transaction[]
-  logins: { kind: 'REGISTER' | 'LOGIN' | 'FAILED' | 'ADMIN'; ip: string; userAgent: string; createdAt: string }[]
+  logins: { kind: LoginKind; ip: string; userAgent: string; createdAt: string }[]
   related: { id: number; name: string; bannedUntil?: string; ips: string[] }[]
   warnings: Warning[]
 }
@@ -567,7 +569,7 @@ export interface Address {
   lastSeen: string
 }
 
-export type LoginKind = 'REGISTER' | 'LOGIN' | 'FAILED' | 'ADMIN'
+export type LoginKind = 'REGISTER' | 'LOGIN' | 'FAILED' | 'ADMIN' | 'RESET'
 
 export interface Login {
   id: number
@@ -685,6 +687,18 @@ export interface AiAttempt {
   at: string
   rating?: { strength: number; reason: string }
   error?: string
+}
+
+export interface MailState {
+  active: boolean
+  host: string
+  port: number
+  security: 'TLS' | 'STARTTLS' | 'NONE'
+  username: string
+  hasPassword: boolean
+  sender: string
+  /** Wege, auf denen Spieler zurzeit einen Code für ein neues Passwort bekommen. */
+  channels: ('DISCORD' | 'MAIL')[]
 }
 
 export interface AiState {

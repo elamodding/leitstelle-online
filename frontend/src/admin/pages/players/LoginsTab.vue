@@ -6,7 +6,7 @@ import type { PlayerDetail } from '../../types'
 defineProps<{ logins: PlayerDetail['logins']; related: PlayerDetail['related'] }>()
 const admin = useAdmin()
 const KINDS: Record<PlayerDetail['logins'][number]['kind'], string> = {
-  REGISTER: 'Registrierung', LOGIN: 'Anmeldung', FAILED: 'Fehlversuch', ADMIN: 'Admin-Anmeldung',
+  REGISTER: 'Registrierung', LOGIN: 'Anmeldung', FAILED: 'Fehlversuch', ADMIN: 'Admin-Anmeldung', RESET: 'Neues Passwort',
 }
 </script>
 

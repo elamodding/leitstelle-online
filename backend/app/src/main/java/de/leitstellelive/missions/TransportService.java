@@ -304,6 +304,9 @@ public class TransportService {
             if (places(userId, person).stream().noneMatch(b -> b.id() == buildingId)) {
                 throw ApiException.notFound("Gebäude nicht gefunden.");
             }
+            if (!building.position().equals(target.position())) {
+                throw ApiException.conflict("Das Gebäude ist gerade umgezogen. Bitte wähle das Ziel noch einmal.");
+            }
             if (isFull(building, person.kind())) {
                 throw ApiException.conflict(person.kind() == Kind.PATIENT ? "Dort ist kein Bett mehr frei."
                         : "Dort ist keine Zelle mehr frei.");

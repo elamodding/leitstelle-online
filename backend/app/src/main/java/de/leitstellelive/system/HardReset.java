@@ -40,7 +40,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI und Discord"),
+        SETTINGS("Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI, Discord und Mailserver"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;
@@ -124,13 +124,13 @@ public class HardReset implements ApplicationRunner {
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
                 case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
-                case PLAYERS -> clear("users WHERE role = 'PLAYER'");
-                case TEAM -> clear("users WHERE role <> 'PLAYER'");
+                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
+                case TEAM -> clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
                 case CONTENT -> clear("aao_presets", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
-                    clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
+                    clear("events", "ip_blocks", "game_settings", "mail_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
                             "discord_giveaway_entries", "discord_giveaways",
@@ -181,7 +181,8 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void credits(long startCredits) {
-        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims");
+        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims",
+                "discord_link_rewards");
         db.sql("UPDATE alliances SET treasury = 0").update();
         db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0, practice_json = CASE WHEN practice_json IS NULL THEN NULL ELSE "
                 + "jsonb_build_object('credits', :start, 'rankPoints', 0, 'rankRewarded', 0, 'transaction', 0) END").param("start", startCredits).update();

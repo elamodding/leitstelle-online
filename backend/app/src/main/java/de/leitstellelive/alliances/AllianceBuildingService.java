@@ -7,6 +7,7 @@ import de.leitstellelive.buildings.BuildingService.Plan;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.ConstructionService.Account;
 import de.leitstellelive.buildings.ConstructionService.Demolition;
+import de.leitstellelive.buildings.ConstructionService.Relocation;
 import de.leitstellelive.buildings.ConstructionService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
@@ -79,6 +80,18 @@ public class AllianceBuildingService {
 
     public void demolish(long userId, long buildingId, long acceptedFee) {
         change(userId, buildingId, (building, account) -> constructions.demolish(building, acceptedFee, account));
+    }
+
+    public Relocation relocation(long userId, long buildingId) {
+        return tx.execute(status -> constructions.relocation(locked(memberships.hold(userId)
+                .orElseThrow(Memberships::noAlliance), buildingId)));
+    }
+
+    public Building relocate(long userId, long buildingId, LatLon position, long acceptedFee) {
+        // Der Bauplatz wird vor der Transaktion geprüft, denn das fragt den Routing-Dienst.
+        Building before = tx.execute(status -> locked(memberships.hold(userId).orElseThrow(Memberships::noAlliance), buildingId));
+        Plan plan = buildings.planMove(before, position);
+        return change(userId, buildingId, (building, account) -> constructions.relocate(building, plan, acceptedFee, account));
     }
 
     private Building change(long userId, long buildingId, BiConsumer<Building, Account> action) {
