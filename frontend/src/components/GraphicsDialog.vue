@@ -30,8 +30,7 @@ const rights = ref(false)
 /** Wachen mit eigenem Pack behalten es, auch wenn das Konto ein anderes bekommt. */
 const apart = computed(() => (overview.value?.stations ?? []).filter((s) => s.packId && s.packId !== overview.value?.packId))
 async function alignStations() {
-  for (const station of apart.value) if (!await run(() => api.designStation({ ...station, packId: null }))) return
-  game.toast('Alle Wachen verwenden jetzt das Pack des Kontos.', 'success')
+  if (await run(api.alignStations)) game.toast('Alle Wachen verwenden jetzt das Pack des Kontos.', 'success')
 }
 const used = computed(() => (overview.value?.images ?? []).reduce((sum, i) => sum + i.bytes, 0) / 1_000_000)
 onMounted(async () => {
@@ -92,7 +91,7 @@ const stateOf = (pack: OwnPack) => [
         </label>
         <div v-if="apart.length" class="ask">
           <p>{{ apart.length === 1 ? 'Eine Wache verwendet' : `${apart.length} Wachen verwenden` }} ein eigenes Pack statt dem des Kontos: {{ apart.map((s) => game.buildings.get(s.buildingId)?.name).filter(Boolean).join(', ') }}</p>
-          <div class="row"><button class="btn" :disabled="busy || overview.blocked" @click="alignStations">Überall das Pack des Kontos verwenden</button></div>
+          <div class="row"><button class="btn" :disabled="busy" @click="alignStations">Überall das Pack des Kontos verwenden</button></div>
         </div>
         <form v-if="!overview.blocked" class="row" @submit.prevent="create">
           <input v-model="name" class="input" maxlength="40" required placeholder="Name für ein neues Pack" aria-label="Name für ein neues Pack" />

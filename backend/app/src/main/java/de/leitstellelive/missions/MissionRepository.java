@@ -133,9 +133,13 @@ class MissionRepository {
                 AND NOT EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.mission_id = m.id)
             """;
 
-    /** Der älteste zuerst. */
-    List<Long> unattended(long userId) {
-        return db.sql("SELECT m.id " + UNATTENDED + " ORDER BY m.id LIMIT 20").param("user", userId).query(Long.class).list();
+    /** Offene Einsätze, die ein Disponent übernehmen darf. Erst die, an denen schon Fahrzeuge gebunden sind, dann der älteste. */
+    List<Long> dispatchable(long userId) {
+        return db.sql("""
+                        SELECT m.id FROM missions m WHERE m.user_id = :user AND m.state = 'OPEN' AND NOT m.major
+                            AND m.alliance_id IS NULL AND m.special IS NULL AND m.dispatched_at IS NULL
+                        ORDER BY NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.current_mission_id = m.id), m.id LIMIT 200""")
+                .param("user", userId).query(Long.class).list();
     }
 
     long unattendedSince(long userId, Instant since) {

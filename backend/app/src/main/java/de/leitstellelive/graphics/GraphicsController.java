@@ -164,6 +164,13 @@ class GraphicsController {
         return graphics.of(user.id());
     }
 
+    /** Alle Wachen verwenden wieder das Pack des Kontos. */
+    @DeleteMapping("/stations/packs")
+    Overview align(@AuthenticationPrincipal SessionUser user) {
+        graphics.align(user.id());
+        return graphics.of(user.id());
+    }
+
     @GetMapping("/gallery")
     List<GalleryService.Entry> gallery(@AuthenticationPrincipal SessionUser user, @RequestParam(defaultValue = "") String q,
                                        @RequestParam(defaultValue = "0") int page) {

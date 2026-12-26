@@ -306,4 +306,20 @@ class EquipmentTest extends StaffFixtures {
         return db.sql("SELECT text FROM radio_messages WHERE vehicle_id = :id ORDER BY id").param("id", vehicle)
                 .query(String.class).list();
     }
+
+    @Test
+    void aFireEngineTowsTheBoatAndMissionsForItNeedNoDivers() {
+        Client player = rich();
+        long station = fireStation(player, "wasserrettung", "anhaenger-stellplatz-1");
+        long engine = bought(player, station, "hlf-20");
+        assertThat(generator.possible(player.id)).noneMatch(t -> t.key().startsWith("mzb-"));
+
+        long boat = equipped(player, station, "anh-mzb");
+        assertThat(carrier(boat)).isEqualTo(engine);
+        train(crewOf(engine).subList(0, 1), "bootsfuehrer");
+        assertThat(auto(player, engine).status()).isEqualTo(200);
+
+        assertThat(generator.possible(player.id)).anyMatch(t -> t.key().equals("mzb-insel"))
+                .noneMatch(t -> t.key().equals("wr-person-wasser"));
+    }
 }

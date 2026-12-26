@@ -361,6 +361,7 @@ export const api = {
   submitPack: (id: number) => request<GraphicsOverview>('POST', `/api/v1/graphics/packs/${id}/submission`, { rights: true }),
   withdrawPack: (id: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/packs/${id}/submission`),
   choosePack: (packId: number | null) => request<GraphicsOverview>('PUT', '/api/v1/graphics/choice', { packId }),
+  alignStations: () => request<GraphicsOverview>('DELETE', '/api/v1/graphics/stations/packs'),
   designStation: ({ buildingId, ...design }: StationDesign) =>
     request<GraphicsOverview>('PUT', `/api/v1/graphics/stations/${buildingId}`, design),
   gallery: (q: string, page: number) =>

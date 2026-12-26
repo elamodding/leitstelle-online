@@ -3,13 +3,24 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.staff.VolunteerCrews;
+import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Personal: Grundausstattung, Einstellen, Entlassen, Einteilen, Verlegen und Einsatzhistorie. */
 class PersonnelTest extends StaffFixtures {
+
+    @Autowired
+    VolunteerCrews crews;
+    @Autowired
+    VehicleRepository vehicles;
+    @Autowired
+    TransactionTemplate tx;
 
     private static void ok(Response response) {
         assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
@@ -488,5 +499,98 @@ class PersonnelTest extends StaffFixtures {
         ok(player.alarm(transport, vehicle));
         eventually().until(() -> missionState(transport).equals("DONE"));
         awaitStatus(vehicle, 2);
+    }
+
+    @Test
+    void theOnlyPlatoonLeaderMovesFromTheFireEngineToTheCommandCar() {
+        Client player = rich();
+        long station = station(player);
+        long engine = bought(player, station, "lf-20");
+        long leader = crewOf(engine).get(0);
+        train(List.of(leader), "zugfuehrer");
+
+        long command = bought(player, station, "elw-1");
+
+        assertThat(status(command)).isEqualTo(2);
+        assertThat(crewOf(command)).contains(leader);
+        assertThat(status(engine)).isEqualTo(2);
+        assertThat(crew(engine)).as("freie Kräfte rücken nach").isEqualTo(9);
+    }
+
+    @Test
+    void aNewEngineLeavesSpecialistsToTheVehiclesThatWaitForThem() {
+        Client player = rich();
+        long station = station(player);
+        bought(player, station, "tsf-w");
+        long special = bought(player, station, "gw-gefahrgut");
+        assertThat(status(special)).isEqualTo(6);
+        staff(station, 5);
+        List<Long> one = freeOf(station).subList(0, 1);
+        train(one, "gefahrgut");
+
+        long engine = bought(player, station, "lf-20");
+
+        assertThat(crew(engine)).isEqualTo(9);
+        assertThat(crewOf(engine)).doesNotContainAnyElementsOf(one);
+    }
+
+    @Test
+    void aReturningLeaderTakesTheWaitingCommandCar() {
+        Client player = rich();
+        long station = station(player);
+        long engine = bought(player, station, "lf-20");
+        train(crewOf(engine).subList(0, 1), "zugfuehrer");
+        player.alarm(mission(player, 1, 100), engine);
+        assertThat(status(engine)).isEqualTo(3);
+        long command = bought(player, station, "elw-1");
+        assertThat(status(command)).as("der Zugführer ist unterwegs").isEqualTo(6);
+
+        eventually().until(() -> status(command) == 2);
+
+        assertThat(status(engine)).isEqualTo(2);
+    }
+
+    @Test
+    void volunteersLeaveTheLeaderToTheCommandCar() {
+        Client player = rich();
+        long station = station(player);
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        staff(station, 8);
+        train(freeOf(station), "agt");
+        long engine = bought(player, station, "lf-20");
+        long command = bought(player, station, "elw-1");
+        List<Long> leader = staffOf(station).subList(0, 1);
+        train(leader, "zugfuehrer");
+        personnel.settleVolunteers();
+        travelMillis = 50;
+        for (int i = 0; i < 6; i++) {
+            db.sql("UPDATE vehicles SET status = 2, crew = 9, current_mission_id = NULL WHERE id = :id").param("id", engine).update();
+            db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+            tx.executeWithoutResult(s -> crews.draw(station, List.of(vehicles.find(engine).orElseThrow()), false));
+            assertThat(crewOf(engine)).isNotEmpty().doesNotContainAnyElementsOf(leader);
+            db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+            tx.executeWithoutResult(s -> crews.draw(station, List.of(vehicles.find(engine).orElseThrow(), vehicles.find(command).orElseThrow()), false));
+            assertThat(crewOf(command)).containsAll(leader);
+        }
+    }
+
+    @Test
+    void specialVehiclesDoNotTakeTheVolunteersFromTheEngine() {
+        Client player = rich();
+        long station = station(player);
+        db.sql("UPDATE buildings SET volunteer = true, level = 5 WHERE id = :id").param("id", station).update();
+        staff(station, 12);
+        train(freeOf(station), "agt");
+        long engine = bought(player, station, "lf-20");
+        List<Long> commands = List.of(bought(player, station, "elw-1"), bought(player, station, "elw-1"), bought(player, station, "elw-1"));
+        train(staffOf(station).subList(0, 3), "zugfuehrer");
+        personnel.settleVolunteers();
+        List<Long> all = new java.util.ArrayList<>(commands);
+        all.add(engine);
+        db.sql("UPDATE vehicles SET status = 2 WHERE id IN (:ids)").param("ids", all).update();
+        assertThat(crews.dependable(vehicles.ofBuilding(station))).anySatisfy(v -> {
+            assertThat(v.id()).isEqualTo(engine);
+            assertThat(v.crew()).isGreaterThanOrEqualTo(6);
+        });
     }
 }

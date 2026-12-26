@@ -274,6 +274,7 @@ class DispatcherTest extends StaffFixtures {
 
     @Test
     void callsAreClassifiedCorrectlyButOnlyIfSomeoneSetsOut() {
+        settings.set("dispatch.intervalMinutes", 0);
         Client player = rich();
         vehicle(player, station(player));
         hire(player, center(player));
@@ -327,5 +328,54 @@ class DispatcherTest extends StaffFixtures {
         readyAndAway(player);
         assertThat(dispatchers.run(player.id)).isAfter(Instant.now().plusSeconds(100));
         assertThat(value("SELECT count(*) FROM missions WHERE user_id = :id", player.id, Integer.class)).as("pausiert").isZero();
+    }
+
+    @Test
+    void theyFinishWhatThePlayerBegan() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        long first = vehicle(player, station);
+        long second = vehicle(player, station);
+        hire(player, center(player));
+        long begun = mission(player, "[{\"type\": \"vehicle\", \"role\": \"LF\", \"count\": 2}]", 600, 1000, List.of(), List.of());
+        long enough = mission(player, 600, 1000);
+        player.alarm(begun, first);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(begun)).isNotEmpty();
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", second, Long.class)).isEqualTo(begun);
+        assertThat(dispatcherOf(enough)).as("niemand mehr frei").isEmpty();
+    }
+
+    @Test
+    void requestsOfThePlayersOwnMissionsAreAnsweredForFullCredits() {
+        Client player = rich();
+        long rtw = vehicle(player, building(player, "rettungswache", "Rettungswache"), "rtw");
+        building(player, "krankenhaus", "Klinik");
+        hire(player, center(player));
+        long mission = mission(player, NONE_REQUIRED, 1, 1000, patient("Chirurgie", 0, 1, 1), PersonGroup.NONE);
+        player.alarm(mission, rtw);
+        awaitStatus(rtw, 5);
+        readyAndAway(player);
+        db.sql("UPDATE users SET game_speed = 0 WHERE id = :id").param("id", player.id).update();
+        long before = credits(player);
+        dispatchers.run(player.id);
+        eventually().until(() -> missionState(mission).equals("DONE") && state(mission).equals("ADMITTED"));
+        assertThat(dispatcherOf(mission)).isEmpty();
+        assertThat(credits(player)).isGreaterThanOrEqualTo(before + 1000);
+    }
+
+    @Test
+    void manyHopelessMissionsDoNotStopThem() {
+        Client player = rich();
+        vehicle(player, station(player));
+        hire(player, center(player));
+        for (int i = 0; i < 25; i++) {
+            mission(player, "[{\"type\": \"vehicle\", \"role\": \"DLK\", \"count\": 3}]", 600, 1000, List.of(), List.of());
+        }
+        long fits = mission(player, 600, 1000);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(fits)).isNotEmpty();
     }
 }

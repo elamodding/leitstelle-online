@@ -80,6 +80,9 @@ public class PersonnelService implements ApplicationRunner {
                 .forEach(id -> tx.executeWithoutResult(status -> equip(id)));
         // Bis 0.13 hatten auch Freiwillige feste Besatzungen.
         settleVolunteers();
+        // Bis 0.50.0 konnte der einzige Zugführer auf einem HLF sitzen, und der ELW blieb stehen.
+        db.sql("SELECT DISTINCT building_id FROM vehicles WHERE status = 6 AND NOT out_of_service ORDER BY building_id").query(Long.class).list()
+                .forEach(id -> tx.executeWithoutResult(status -> crewWaiting(id)));
     }
 
     /** Auf der Wache gehört bei Freiwilligen niemand zu einem Fahrzeug, etwa nach einem Update oder Hard-Reset. */
@@ -234,6 +237,7 @@ public class PersonnelService implements ApplicationRunner {
             hireOne(building, null, trainings);
         }
         refreshVolunteers(buildingId);
+        crewWaiting(buildingId);
         buildings.changed(building);
     }
 
@@ -265,6 +269,7 @@ public class PersonnelService implements ApplicationRunner {
             // Unterwegs bleibt die Besatzung, wie sie ist, der Abgleich folgt dann bei der Rückkehr.
             members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
             refreshVolunteers(listed.id());
+            crewWaiting(listed.id());
             events.publishEvent(new BuildingChanged(userId, listed.id()));
             count += members.size();
         }
@@ -338,7 +343,8 @@ public class PersonnelService implements ApplicationRunner {
     /** Füllt die Besatzung mit freien Kräften der Wache auf. */
     @Transactional
     public Vehicle autoAssign(long userId, long vehicleId) {
-        Vehicle vehicle = lockVehicle(userId, vehicleId);
+        lockVehicle(userId, vehicleId);
+        Vehicle vehicle = vehicles.find(vehicleId).orElseThrow();
         requireProfessional(vehicle);
         fill(vehicle);
         Vehicle after = changed(vehicle);
@@ -472,35 +478,117 @@ public class PersonnelService implements ApplicationRunner {
     /**
      * Erst die Pflichtausbildungen, auch die für verladene Ausrüstung, dann bis zur Höchstbesatzung, jeweils zuerst aus der bisherigen Besatzung.
      * Wer wenig Ausbildungen hat, kommt zuerst dran, damit Spezialisten für andere Fahrzeuge frei bleiben. Atemschutz
-     * zählt dabei nicht als Spezialisierung, sondern wird bevorzugt. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
+     * zählt dabei nicht als Spezialisierung, sondern wird bevorzugt. Fehlt eine Pflichtausbildung, wechselt jemand von einem Fahrzeug
+     * der Wache, das sie nicht braucht, und freie Kräfte rücken dort nach. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
      * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
+     * Gebäude und Fahrzeug müssen gesperrt sein. Andere Fahrzeuge zählen nur, wenn gerade niemand mit ihnen arbeitet.
      */
     private void fill(Vehicle vehicle) {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
-        List<Member> assigned = personnel.ofVehicle(vehicle.id());
+        List<Vehicle> others = vehicles.ofBuilding(vehicle.buildingId()).stream().filter(v -> v.id() != vehicle.id() && v.atStation())
+                .flatMap(v -> vehicles.tryLock(v.id()).stream()).filter(Vehicle::atStation).toList();
+        List<Member> staff = personnel.ofBuilding(vehicle.buildingId());
+        List<Member> assigned = staff.stream().filter(m -> Objects.equals(m.vehicleId(), vehicle.id())).toList();
         List<Member> pool = new ArrayList<>(assigned.stream().filter(m -> !m.isAway()).toList());
-        personnel.ofBuilding(vehicle.buildingId()).stream().filter(m -> m.vehicleId() == null && !m.isAway())
+        List<Member> free = staff.stream().filter(m -> m.vehicleId() == null && !m.isAway())
                 .sorted(Comparator.comparingInt((Member m) -> m.trainings().size() - (hasBreathing(m) ? 1 : 0))
-                        .thenComparing(m -> !hasBreathing(m))).forEach(pool::add);
+                        .thenComparing(m -> !hasBreathing(m))).toList();
+        pool.addAll(free);
         List<Member> crew = new ArrayList<>();
         // Ohne eigenen Notarzt fährt ein Notfallsanitäter, und ein Platz bleibt frei.
         boolean pickup = vehicle.doctorPickup() && DoctorPickup.suits(type)
                 && pool.stream().noneMatch(m -> m.trainings().contains(DoctorPickup.DOCTOR));
         int seats = type.maxCrew() - (pickup ? 1 : 0);
+        Map<Long, Integer> moved = new HashMap<>();
         for (TrainingNeed listed : catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment())) {
             TrainingNeed need = pickup && listed.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : listed;
-            long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
-            crew.addAll(pool.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
-                    .limit(Math.max(0, Math.min(missing, seats - crew.size()))).toList());
+            take(pool, crew, need, seats);
+            if (type.requiredTrainings().contains(listed) && Specialists.isRare(need)) {
+                for (Vehicle other : others) {
+                    List<Member> spare = spare(other, need, staff.stream().filter(m -> Objects.equals(m.vehicleId(), other.id()) && !m.isAway()
+                            && !crew.contains(m)).toList());
+                    int before = crew.size();
+                    take(spare, crew, need, seats);
+                    moved.merge(other.id(), crew.size() - before, Integer::sum);
+                }
+            }
         }
-        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, seats - crew.size())).toList()
+        // Wen ein anderes Fahrzeug zum Ausrücken braucht, der bleibt frei, solange es ohne ihn geht.
+        Set<Long> reserved = Specialists.reserve(free.stream().filter(m -> !crew.contains(m)).toList(), others.stream()
+                .filter(v -> v.status() == 6 && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
+        pool.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).limit(Math.max(0, seats - crew.size())).toList()
                 .forEach(crew::add);
+        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, Math.min(type.minCrew(), seats) - crew.size())).toList().forEach(crew::add);
         if (crew.size() <= seats && (type.canRespond(crew.size(), countTrainings(crew))
                 || DoctorPickup.ready(vehicle, type, crew.size(), countTrainings(crew)))) {
             assigned.stream().filter(Member::isAway).limit(seats - crew.size()).forEach(crew::add);
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
+            List<Long> left = new ArrayList<>(free.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).map(Member::id).toList());
+            moved.forEach((id, count) -> {
+                List<Long> successors = List.copyOf(left.subList(0, Math.min(count, left.size())));
+                left.removeAll(successors);
+                personnel.assign(successors, id);
+                if (count > 0) {
+                    refresh(id);
+                    events.publishEvent(new VehicleChanged(vehicle.userId(), id));
+                }
+            });
         }
+    }
+
+    private static void take(List<Member> from, List<Member> crew, TrainingNeed need, int seats) {
+        long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
+        crew.addAll(from.stream().filter(m -> !crew.contains(m) && m.trainings().contains(need.key()))
+                .limit(Math.max(0, Math.min(missing, seats - crew.size()))).toList());
+    }
+
+    /** Wen dieses Fahrzeug abgeben kann und trotzdem noch ausrückt. */
+    private List<Member> spare(Vehicle vehicle, TrainingNeed need, List<Member> crew) {
+        VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
+        // Auch verladene Ausrüstung verlangt Fachkräfte.
+        Map<String, Integer> all = countTrainings(crew);
+        List<TrainingNeed> met = catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment()).stream()
+                .filter(n -> all.getOrDefault(n.key(), 0) >= n.count()).toList();
+        List<Member> rest = new ArrayList<>(crew);
+        List<Member> result = new ArrayList<>();
+        for (Member member : crew) {
+            if (member.trainings().contains(need.key())) {
+                rest.remove(member);
+                Map<String, Integer> left = countTrainings(rest);
+                if (vehicle.status() == 2 && (!type.canRespond(rest.size(), left) && !DoctorPickup.ready(vehicle, type, rest.size(), left)
+                        || met.stream().anyMatch(n -> left.getOrDefault(n.key(), 0) < n.count()))) {
+                    rest.add(member);
+                } else {
+                    result.add(member);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Besetzt Spezialfahrzeuge einer Berufsfeuerwehr oder anderen hauptamtlichen Wache, denen zum Ausrücken jemand fehlt. Aufgerufen, sobald
+     * Personal oder ein Fahrzeug zurück ist oder jemand eine Ausbildung dazubekommen hat.
+     */
+    @Transactional
+    public void crewWaiting(long buildingId) {
+        if (volunteers.isVolunteer(buildingId) || vehicles.ofBuilding(buildingId).stream().noneMatch(this::lacksCrew)) {
+            return;
+        }
+        buildings.lock(buildingId);
+        vehicles.ofBuilding(buildingId).stream().filter(this::lacksCrew).sorted(Comparator.comparing(Vehicle::id)).forEach(v -> {
+            crewNew(v.id());
+            if (vehicles.find(v.id()).orElseThrow().status() == 2) {
+                events.publishEvent(new VehicleChanged(v.userId(), v.id()));
+                events.publishEvent(new BuildingChanged(v.userId(), buildingId));
+            }
+        });
+    }
+
+    private boolean lacksCrew(Vehicle vehicle) {
+        return vehicle.atStation() && vehicle.status() == 6 && !vehicle.outOfService() && !vehicle.offDuty()
+                && !Specialists.rare(catalog.vehicleType(vehicle.typeId(), vehicle.drone()).requiredTrainings()).isEmpty();
     }
 
     private static boolean hasBreathing(Member member) {
@@ -536,6 +624,7 @@ public class PersonnelService implements ApplicationRunner {
         affected.add(vehicleId);
         affected.forEach(this::refresh);
         refreshVolunteers(vehicle.buildingId());
+        crewWaiting(vehicle.buildingId());
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         events.publishEvent(new BuildingChanged(vehicle.userId(), vehicle.buildingId()));
     }
