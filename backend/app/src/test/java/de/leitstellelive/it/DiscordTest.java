@@ -1841,6 +1841,7 @@ class DiscordTest extends AdminFixtures {
         setup();
         // Wie auf einem Server, der vor dem Update eingerichtet wurde.
         db.sql("DELETE FROM discord_objects WHERE key LIKE '%:creators%'").update();
+        discord.channels.remove(discord.channel("creator").get("id").asText());
         ReflectionTestUtils.setField(list, "next", java.time.Instant.MIN);
         minute();
         assertThat(posts("creator")).singleElement().satisfies(m -> assertThat(m.toString()).contains(creator.name, "BLAULICHT", "Noch keine Spieler")
