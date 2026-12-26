@@ -31,13 +31,19 @@ public class TicketService {
                          Long assigneeId, String assignee, boolean unread, Instant createdAt, Instant updatedAt) {
     }
 
-    public record Message(long id, Kind kind, String author, String text, Instant createdAt) {
+    /** @param authorId fehlt bei Antworten des Teams, wenn ein Spieler liest */
+    public record Message(long id, Kind kind, Long authorId, String author, String text, Instant createdAt) {
     }
 
-    public record Thread(Ticket ticket, List<Message> messages) {
+    public record Player(long id, String name) {
+    }
+
+    /** @param players weitere Spieler, die mitlesen und antworten */
+    public record Thread(Ticket ticket, List<Message> messages, List<Player> players) {
     }
 
     private static final int MAX_OPEN = 5;
+    private static final int MAX_PLAYERS = 10;
     private static final int PAGE = 50;
     private static final String SELECT = """
             SELECT t.*, u.name AS player, a.name AS assignee
@@ -55,29 +61,37 @@ public class TicketService {
     }
 
     public List<Ticket> ofUser(long userId) {
-        return db.sql(SELECT + "WHERE t.user_id = :user ORDER BY t.updated_at DESC, t.id DESC LIMIT 50")
+        return db.sql("""
+                SELECT t.id, t.user_id, t.subject, t.category, t.state, t.assignee_id, t.created_at, t.updated_at, u.name AS player,
+                    NULL AS assignee, CASE WHEN t.user_id = :user THEN t.player_unread ELSE p.unread END AS player_unread
+                FROM tickets t JOIN users u ON u.id = t.user_id LEFT JOIN ticket_players p ON p.ticket_id = t.id AND p.user_id = :user
+                WHERE t.user_id = :user OR p.user_id IS NOT NULL ORDER BY t.updated_at DESC, t.id DESC LIMIT 50""")
                 .param("user", userId).query(TicketService::ticket).list();
     }
 
     public long unread(long userId) {
-        return db.sql("SELECT count(*) FROM tickets WHERE user_id = :user AND player_unread").param("user", userId)
+        return db.sql("SELECT (SELECT count(*) FROM tickets WHERE user_id = :user AND player_unread) "
+                + "+ (SELECT count(*) FROM ticket_players WHERE user_id = :user AND unread)").param("user", userId)
                 .query(Long.class).single();
     }
 
     /** Sicht des Spielers ohne interne Notizen. Damit gilt die Antwort als gelesen. */
     @Transactional
     public Thread open(long userId, long id) {
-        Ticket ticket = own(userId, id);
-        if (db.sql("UPDATE tickets SET player_unread = false WHERE id = :id AND player_unread").param("id", id)
-                .update() > 0) {
+        Ticket ticket = joined(userId, id);
+        int read = ticket.userId == userId
+                ? db.sql("UPDATE tickets SET player_unread = false WHERE id = :id AND player_unread").param("id", id).update()
+                : db.sql("UPDATE ticket_players SET unread = false WHERE ticket_id = :id AND user_id = :user AND unread").param("id", id)
+                        .param("user", userId).update();
+        if (read > 0) {
             events.publishEvent(new TicketChanged(userId, id));
         }
         // Namen des Teams gehen den Spieler nichts an.
         return new Thread(new Ticket(ticket.id, ticket.userId, ticket.player, ticket.subject, ticket.category,
                 ticket.state, null, null, false, ticket.createdAt, ticket.updatedAt),
                 messages(id).stream().filter(m -> m.kind != Kind.NOTE)
-                        .map(m -> m.kind == Kind.STAFF ? new Message(m.id, m.kind, "Team", m.text, m.createdAt) : m)
-                        .toList());
+                        .map(m -> m.kind == Kind.STAFF ? new Message(m.id, m.kind, null, "Team", m.text, m.createdAt) : m)
+                        .toList(), players(id));
     }
 
     @Transactional
@@ -103,16 +117,98 @@ public class TicketService {
     /** Eine Antwort des Spielers öffnet ein erledigtes Ticket wieder. */
     @Transactional
     public void reply(long userId, long id, String text) {
-        own(userId, id);
+        joined(userId, id);
         add(id, userId, Kind.PLAYER, text);
         db.sql("UPDATE tickets SET state = CASE state WHEN 'DONE' THEN 'OPEN' ELSE state END, updated_at = now() "
                 + "WHERE id = :id").param("id", id).update();
-        events.publishEvent(new TicketChanged(userId, id));
+        spread(id, userId);
     }
 
-    private Ticket own(long userId, long id) {
-        return find(id).filter(t -> t.userId == userId)
+    private Ticket joined(long userId, long id) {
+        return find(id).filter(t -> t.userId == userId || takesPart(id, userId))
                 .orElseThrow(() -> ApiException.notFound("Dieses Ticket gibt es nicht."));
+    }
+
+    /** Der Spieler wurde zu dem Ticket hinzugefügt. */
+    public boolean takesPart(long id, long userId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM ticket_players WHERE ticket_id = :id AND user_id = :user)").param("id", id)
+                .param("user", userId).query(Boolean.class).single();
+    }
+
+    public List<Player> players(long id) {
+        return db.sql("SELECT u.id, u.name FROM ticket_players p JOIN users u ON u.id = p.user_id WHERE p.ticket_id = :id ORDER BY p.added_at, u.id")
+                .param("id", id).query((rs, i) -> new Player(rs.getLong("id"), rs.getString("name"))).list();
+    }
+
+    /** Wer das Ticket eröffnet hat, lässt einen weiteren Spieler mitlesen und antworten. */
+    @Transactional
+    public void invite(long userId, long id, String name) {
+        owned(userId, id);
+        invite(id, name);
+    }
+
+    /** Ohne Prüfung, wer es darf: für das Team. */
+    @Transactional
+    public Player invite(long id, String name) {
+        lock(id);
+        Ticket ticket = require(id);
+        Player player = db.sql("SELECT id, name FROM users WHERE lower(name) = lower(:name) AND session_owner_id IS NULL").param("name", name.trim())
+                .query((rs, i) -> new Player(rs.getLong("id"), rs.getString("name"))).optional()
+                .orElseThrow(() -> ApiException.notFound("Diesen Spieler gibt es nicht."));
+        List<Player> players = players(id);
+        if (player.id == ticket.userId || players.contains(player)) {
+            throw ApiException.conflict(player.name + " ist schon in diesem Ticket.");
+        }
+        if (players.size() >= MAX_PLAYERS) {
+            throw ApiException.conflict("Mehr als " + MAX_PLAYERS + " weitere Spieler passen nicht in ein Ticket.");
+        }
+        db.sql("INSERT INTO ticket_players (ticket_id, user_id) VALUES (:id, :user)").param("id", id).param("user", player.id).update();
+        announce(id);
+        return player;
+    }
+
+    /** Entfernen kann, wer das Ticket eröffnet hat. Sich selbst nimmt jeder heraus. */
+    @Transactional
+    public void remove(long userId, long id, long playerId) {
+        if (userId != playerId) {
+            owned(userId, id);
+        }
+        remove(id, playerId);
+    }
+
+    /** Ohne Prüfung, wer es darf: für das Team. */
+    @Transactional
+    public void remove(long id, long playerId) {
+        lock(id);
+        if (db.sql("DELETE FROM ticket_players WHERE ticket_id = :id AND user_id = :user").param("id", id).param("user", playerId).update() == 0) {
+            throw ApiException.notFound("Dieser Spieler ist nicht mehr in dem Ticket.");
+        }
+        events.publishEvent(new TicketChanged(playerId, id));
+        announce(id);
+    }
+
+    private void owned(long userId, long id) {
+        if (joined(userId, id).userId != userId) {
+            throw ApiException.forbidden("Das kann nur, wer das Ticket eröffnet hat.");
+        }
+    }
+
+    /**
+     * Für alle anderen im Ticket gibt es etwas Neues.
+     *
+     * @param authorId Spieler, der geschrieben hat, {@code null} beim Team
+     */
+    private void spread(long id, Long authorId) {
+        db.sql("UPDATE tickets SET player_unread = true WHERE id = :id AND user_id IS DISTINCT FROM :author").param("id", id)
+                .param("author", authorId, Types.BIGINT).update();
+        db.sql("UPDATE ticket_players SET unread = true WHERE ticket_id = :id AND user_id IS DISTINCT FROM :author").param("id", id)
+                .param("author", authorId, Types.BIGINT).update();
+        announce(id);
+    }
+
+    private void announce(long id) {
+        db.sql("SELECT user_id FROM tickets WHERE id = :id UNION SELECT user_id FROM ticket_players WHERE ticket_id = :id").param("id", id)
+                .query(Long.class).list().forEach(user -> events.publishEvent(new TicketChanged(user, id)));
     }
 
     public Optional<Ticket> find(long id) {
@@ -121,7 +217,7 @@ public class TicketService {
 
     public List<Message> messages(long id) {
         return db.sql("SELECT * FROM ticket_messages WHERE ticket_id = :id ORDER BY id").param("id", id)
-                .query((rs, i) -> new Message(rs.getLong("id"), Kind.valueOf(rs.getString("kind")),
+                .query((rs, i) -> new Message(rs.getLong("id"), Kind.valueOf(rs.getString("kind")), Sql.nullableLong(rs, "author_id"),
                         rs.getString("author"), rs.getString("text"), Sql.instant(rs, "created_at"))).list();
     }
 
@@ -140,12 +236,11 @@ public class TicketService {
     /** Antwort an den Spieler oder interne Notiz. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void answer(long adminId, long id, String text, boolean note) {
-        Ticket ticket = require(id);
+        require(id);
         add(id, adminId, note ? Kind.NOTE : Kind.STAFF, text);
-        db.sql("UPDATE tickets SET updated_at = now(), player_unread = player_unread OR :answer WHERE id = :id")
-                .param("answer", !note).param("id", id).update();
+        db.sql("UPDATE tickets SET updated_at = now() WHERE id = :id").param("id", id).update();
         if (!note) {
-            events.publishEvent(new TicketChanged(ticket.userId, id));
+            spread(id, null);
         }
     }
 
@@ -157,7 +252,7 @@ public class TicketService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void update(long id, State state, Long assigneeId) {
-        Ticket ticket = require(id);
+        require(id);
         if (assigneeId != null && assigneeId != 0 && !db.sql("SELECT role <> 'PLAYER' FROM users WHERE id = :id").param("id", assigneeId)
                 .query(Boolean.class).optional().orElse(false)) {
             throw ApiException.badRequest("Zuweisen geht nur an Teammitglieder.");
@@ -165,7 +260,7 @@ public class TicketService {
         db.sql("UPDATE tickets SET state = coalesce(:state, state), assignee_id = CASE WHEN CAST(:assignee AS bigint) "
                         + "IS NULL THEN assignee_id ELSE nullif(:assignee, 0) END, updated_at = now() WHERE id = :id")
                 .param("state", state == null ? null : state.name(), Types.VARCHAR).param("assignee", assigneeId, Types.BIGINT).param("id", id).update();
-        events.publishEvent(new TicketChanged(ticket.userId, id));
+        announce(id);
     }
 
     /**
@@ -178,7 +273,7 @@ public class TicketService {
     @Transactional
     public boolean fromDiscord(long id, Long authorId, String author, Kind kind, String text, Long message) {
         lock(id);
-        Ticket ticket = require(id);
+        require(id);
         if (db.sql("INSERT INTO ticket_messages (ticket_id, author_id, author, kind, text, discord_message) VALUES (:ticket, :authorId, "
                         + ":author, :kind, :text, :message) ON CONFLICT DO NOTHING").param("ticket", id)
                 .param("authorId", authorId, Types.BIGINT).param("author", author).param("kind", kind.name()).param("text", text.trim())
@@ -186,9 +281,9 @@ public class TicketService {
             return false;
         }
         boolean player = kind == Kind.PLAYER;
-        db.sql("UPDATE tickets SET state = CASE WHEN :player AND state = 'DONE' THEN 'OPEN' ELSE state END, updated_at = now(), "
-                + "player_unread = player_unread OR NOT :player WHERE id = :id").param("player", player).param("id", id).update();
-        events.publishEvent(new TicketChanged(ticket.userId, id));
+        db.sql("UPDATE tickets SET state = CASE WHEN :player AND state = 'DONE' THEN 'OPEN' ELSE state END, updated_at = now() "
+                + "WHERE id = :id").param("player", player).param("id", id).update();
+        spread(id, player ? authorId : null);
         return true;
     }
 

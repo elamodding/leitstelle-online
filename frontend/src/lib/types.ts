@@ -1324,6 +1324,8 @@ export interface World {
   banners: Banner[]
   /** Geplanter Beginn einer Wartung. */
   maintenanceAt?: string
+  /** Seit wann ein Update ansteht oder läuft. */
+  updateAt?: string
   /** Letzte Veröffentlichung einer Neuigkeit. */
   newsAt?: string
   unreadTickets: number
@@ -1388,7 +1390,9 @@ export interface Ticket {
 
 export interface TicketThread {
   ticket: Ticket
-  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE'; author: string; text: string; createdAt: string }[]
+  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE'; authorId?: number; author: string; text: string; createdAt: string }[]
+  /** Weitere Spieler, die mitlesen und antworten. */
+  players: { id: number; name: string }[]
 }
 
 export interface TravelTime {

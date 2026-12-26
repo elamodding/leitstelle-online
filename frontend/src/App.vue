@@ -52,8 +52,11 @@ watchEffect(() => {
   <MessagePage v-else-if="game.phase === 'maintenance'" title="Wartungsarbeiten" retry>
     Leitstelle-Live wird gerade gewartet. Dein Spielstand bleibt erhalten.
   </MessagePage>
+  <MessagePage v-else-if="game.phase === 'offline' && game.updating" title="Das Update läuft gerade" retry>
+    Es geht gleich von selbst weiter, dein Spielstand bleibt erhalten.
+  </MessagePage>
   <MessagePage v-else-if="game.phase === 'offline'" title="Keine Verbindung" retry>
-    Der Server ist gerade nicht erreichbar.
+    Der Server ist gerade nicht erreichbar. Das Spiel versucht es von selbst weiter.
   </MessagePage>
   <MessagePage v-else title="Verbindung wird aufgebaut" />
   <ToastList />

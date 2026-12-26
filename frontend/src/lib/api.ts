@@ -178,6 +178,8 @@ export const api = {
     request<TicketThread>('POST', '/api/v1/tickets', { category, subject, text }),
   answerTicket: (id: number, text: string) =>
     request<TicketThread>('POST', `/api/v1/tickets/${id}/messages`, { text }),
+  inviteToTicket: (id: number, name: string) => request<TicketThread>('POST', `/api/v1/tickets/${id}/players`, { name }),
+  removeFromTicket: (id: number, player: number) => request<void>('DELETE', `/api/v1/tickets/${id}/players/${player}`),
   reportPlayer: (id: number, reason: string) => request<void>('POST', `/api/v1/players/${id}/report`, { reason }),
   inbox: () => request<InboxMessage[]>('GET', '/api/v1/inbox'),
   readInbox: () => request<void>('POST', '/api/v1/inbox/read'),

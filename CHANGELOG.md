@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.50.1
+
+Zu zweit im Ticket, und vor Updates gibt es einen kurzen Hinweis.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Andere Spieler im Ticket:** Unter „Hilfe“ → „Fragen an das Team“ fügst du deinem Ticket weitere Spieler hinzu. Sie lesen den ganzen Verlauf und können
+  antworten. Du kannst sie wieder entfernen, und jeder kann das Ticket selbst verlassen. Wer mit Discord verknüpft ist, kommt auch dort in den Kanal
+- **Hinweis vor Updates:** Kurz vor einem Update erscheint ein kleiner Hinweis, den du wegklicken kannst. Bricht die Verbindung dabei ab, steht dort, dass
+  gerade ein Update läuft, und danach geht es von selbst weiter. Das gilt ab dem nächsten Update
+
 ## 0.50.0
 
 Neue Leute kommen schneller, und es gibt einen Booster dafür.

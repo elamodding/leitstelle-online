@@ -9,12 +9,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Tickets aus dem Hilfe-Menü. */
@@ -31,6 +34,9 @@ class TicketController {
 
     record ReplyRequest(@NotBlank(message = "Der Text fehlt.")
                         @Size(max = 4000, message = "Der Text darf höchstens 4000 Zeichen haben.") String text) {
+    }
+
+    record PlayerRequest(@NotBlank(message = "Der Name fehlt.") @Size(max = 50, message = "Diesen Spieler gibt es nicht.") String name) {
     }
 
     private final TicketService tickets;
@@ -65,6 +71,20 @@ class TicketController {
         limit(user);
         tickets.reply(user.id(), id, body.text);
         return tickets.open(user.id(), id);
+    }
+
+    @PostMapping("/{id}/players")
+    TicketService.Thread invite(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody PlayerRequest body) {
+        limiter.check("ticketplayer:" + user.id(), 20, Duration.ofMinutes(10));
+        tickets.invite(user.id(), id, body.name);
+        return tickets.open(user.id(), id);
+    }
+
+    /** Wer sich selbst herausnimmt, sieht das Ticket danach nicht mehr. */
+    @DeleteMapping("/{id}/players/{playerId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void remove(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable long playerId) {
+        tickets.remove(user.id(), id, playerId);
     }
 
     private void limit(SessionUser user) {

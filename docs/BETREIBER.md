@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.50.1
+
+- **Weitere Spieler im Ticket:** Auch das Team fügt im Ticket Spieler hinzu und entfernt sie, beides steht im Protokoll. Höchstens zehn je Ticket. Interne
+  Notizen sehen sie nicht
+- **Hinweis vor Updates:** Der Installer sagt den Spielern beim Start eines Updates Bescheid, vom Admin-Bereich wie von der Konsole aus. Das klappt ab dem
+  Update nach 0.50.1, denn die laufende Version muss den Hinweis schon kennen
+- Die Datenbankmigration V77.1 läuft automatisch
+
 ## 0.50.0
 
 - **Personalwerbung:** Die Laufzeit steht unter „Wirtschaft“ → „Personalwerbung“ (Vorgabe 12 Stunden je Schritt, Spieler wählen einen bis drei). Preis und

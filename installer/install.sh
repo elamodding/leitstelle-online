@@ -894,9 +894,14 @@ run_update() {
     die "Installiert ist die neuere Version $(cat "$previous/VERSION"). Ein Wechsel auf $VERSION ist nicht möglich."
   fi
   info "Update von $(cat "$previous/VERSION") auf $VERSION"
+  # Versionen vor 0.50.1 kennen den Hinweis nicht, und ohne ihn läuft das Update genauso.
+  bash "$TOOL" announce-update on 2> /dev/null || true
   step "Datenbank sichern"
-  backup=$(bash "$TOOL" backup | sed -n 's/^Backup erstellt: //p')
-  [[ -s $backup ]] || die "Das Backup ist fehlgeschlagen, das Update wurde nicht begonnen."
+  backup=$(bash "$TOOL" backup | sed -n 's/^Backup erstellt: //p') || true
+  if [[ ! -s $backup ]]; then
+    bash "$TOOL" announce-update off 2> /dev/null || true
+    die "Das Backup ist fehlgeschlagen, das Update wurde nicht begonnen."
+  fi
   ok "$backup"
   old_rank=$(migration_rank)
   # Überlebt auch Absturz und Stromausfall: Der nächste Lauf stellt dann zuerst die alte Version wieder her.

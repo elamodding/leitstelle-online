@@ -6,6 +6,7 @@ import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { isHome } from '@/lib/courses'
 import { formatNumber } from './lib/format'
+import { isRecent, rememberedUpdate, rememberUpdate } from './lib/update'
 import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { isEmergency, poseAt } from './lib/route'
@@ -228,6 +229,7 @@ export const useGame = defineStore('game', () => {
   let unwatch: (() => void) | undefined
   /** Gescheiterte Abfragen in Folge. */
   let failed = 0
+  let startId = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   /** Zeitpunkt der letzten Meldung über den Live-Kanal. */
   let lastEvent = 0
@@ -252,6 +254,9 @@ export const useGame = defineStore('game', () => {
     if (config.value && current.version !== config.value.version) outdated.value = true
     config.value = current
   }
+  /** Ein Update steht an oder läuft. Antwortet der Server nicht, zählt, was er zuletzt gesagt hat. */
+  const updating = computed(() => isRecent(phase.value === 'game' ? world.value.updateAt : rememberedUpdate(), now.value))
+  watch(() => world.value.updateAt, (at) => phase.value === 'game' && rememberUpdate(at))
   /** Was beim Neuladen verloren ginge, zum Beispiel ein angefangener Chattext. */
   const unsaved = reactive(new Set<'chat' | 'layout'>())
   /** Neu laden, sobald gerade kein Fenster offen ist, niemand tippt und alles gespeichert ist. */
@@ -415,12 +420,30 @@ export const useGame = defineStore('game', () => {
 
   /** Einstieg: prüft Server und Sitzung. */
   async function start() {
+    clearTimeout(retryTimer)
+    const id = ++startId
     try {
       await checkVersion()
-      enter(await api.state())
+      const snapshot = await api.state()
+      // Ein neuerer Versuch läuft schon, etwa über „Erneut versuchen“.
+      if (id !== startId) return
+      failed = 0
+      enter(snapshot)
     } catch (e) {
-      if (!handleSessionError(e)) phase.value = 'offline'
+      if (id !== startId || handleSessionError(e)) return
+      phase.value = 'offline'
+      retryStart()
     }
+  }
+
+  /** Versucht es nach einer wachsenden Pause wieder, solange die Seite zu sehen ist. */
+  function retryStart() {
+    clearTimeout(retryTimer)
+    const pause = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failed++)
+    retryTimer = setTimeout(() => {
+      if (document.hidden) retryStart()
+      else if (phase.value === 'offline') void start()
+    }, pause * (0.8 + Math.random() * 0.6))
   }
 
   function enter(snapshot: Snapshot) {
@@ -498,6 +521,7 @@ export const useGame = defineStore('game', () => {
     trainings.value = s.trainings
     aao.value = s.aao
     world.value = complete(s.world)
+    rememberUpdate(s.world.updateAt)
     renewWorld()
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
@@ -686,7 +710,7 @@ export const useGame = defineStore('game', () => {
         renewWorld()
         break
       case 'ticket.updated':
-        if (event.data.unread > world.value.unreadTickets) toast('Das Team hat auf dein Ticket geantwortet')
+        if (event.data.unread > world.value.unreadTickets) toast('In einem Ticket gibt es etwas Neues')
         world.value = { ...world.value, unreadTickets: event.data.unread }
         renewWorld()
         ticketChange.value = { id: event.data.id, key: Date.now() }
@@ -1093,7 +1117,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
