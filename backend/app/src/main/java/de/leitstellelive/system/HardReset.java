@@ -119,7 +119,7 @@ public class HardReset implements ApplicationRunner {
             switch (part) {
                 case MISSIONS -> missions();
                 case BUILDINGS -> buildings(startCredits);
-                case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliances");
+                case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliance_events", "alliances");
                 case CREDITS -> credits(startCredits);
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news",
@@ -155,9 +155,9 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void missions() {
-        clear("deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "event_progress", "quest_rounds",
+        clear("deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "alliance_events", "event_progress", "quest_rounds",
                 "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
-                        + "OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type = 'radio.talk'");
+                        + "OR type = 'alliance.event' OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type = 'radio.talk'");
         List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard OR school_trip ORDER BY id").query(Long.class).list();
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
         db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 AND v.unavailable_until IS NULL "

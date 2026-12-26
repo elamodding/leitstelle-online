@@ -9,8 +9,12 @@ import de.leitstellelive.alliances.AllianceRanks;
 import de.leitstellelive.alliances.AllianceService.Profile;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.missions.AllianceEvents;
+import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -77,6 +81,14 @@ public class AllianceController {
     record MemberRequest(@NotNull(message = "Der Spieler fehlt.") Long userId) {
     }
 
+    /** @param radius in Metern */
+    record EventRequest(@NotBlank(message = "Gib dem Event einen Namen.") @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
+                        @Pattern(regexp = LINE, message = CONTROL) String name,
+                        @DecimalMin(value = "-90", message = "Ungültige Position.") @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
+                        @DecimalMin(value = "-180", message = "Ungültige Position.") @DecimalMax(value = "180", message = "Ungültige Position.") double lon,
+                        int radius, int minutes) {
+    }
+
     record RankRequest(@NotNull(message = "Der Rang fehlt.") Long rankId) {
     }
 
@@ -98,15 +110,17 @@ public class AllianceController {
     private final AllianceAdminService alliances;
     private final AllianceImages images;
     private final AllianceAds ads;
+    private final AllianceEvents events;
     private final Memberships memberships;
     private final PlayerService players;
     private final AuditService audit;
 
-    AllianceController(AllianceAdminService alliances, AllianceImages images, AllianceAds ads, Memberships memberships, PlayerService players,
+    AllianceController(AllianceAdminService alliances, AllianceImages images, AllianceAds ads, AllianceEvents events, Memberships memberships, PlayerService players,
                        AuditService audit) {
         this.alliances = alliances;
         this.images = images;
         this.ads = ads;
+        this.events = events;
         this.memberships = memberships;
         this.players = players;
         this.audit = audit;
@@ -236,6 +250,29 @@ public class AllianceController {
         AllianceAds.Ad ad = ads.stopByTeam(id, body.refund);
         audit.log(admin, "Verbandswerbung beendet", new Target("alliance", ad.allianceId(), ad.alliance()),
                 body.reason, Map.of("sent", ad.sent(), "total", ad.total(), "text", ad.text()), Map.of("refund", body.refund));
+    }
+
+    @GetMapping("/alliances/{id}/events")
+    public AllianceEvents.Overview events(@PathVariable long id) {
+        detail(id);
+        return events.ofAlliance(id);
+    }
+
+    @PostMapping("/alliances/{id}/events")
+    public AllianceEvents.Overview startEvent(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody EventRequest body) {
+        Detail alliance = detail(id);
+        events.startByTeam(id, admin.id(), new AllianceEvents.Plan(body.name, new LatLon(body.lat, body.lon), body.radius, body.minutes));
+        audit.log(admin, "Verbandsevent gestartet", target(alliance), Map.of("name", body.name, "lat", body.lat, "lon", body.lon, "radius", body.radius,
+                "minutes", body.minutes));
+        return events.ofAlliance(id);
+    }
+
+    @DeleteMapping("/alliances/{id}/events/running")
+    @Transactional
+    public AllianceEvents.Overview stopEvent(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        Detail alliance = detail(id);
+        audit.log(admin, "Verbandsevent beendet", target(alliance), Map.of("name", events.stopFor(id).name()));
+        return events.ofAlliance(id);
     }
 
     @PutMapping("/alliances/{id}/tax")

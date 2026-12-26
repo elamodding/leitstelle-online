@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatMoment } from '@/lib/format'
-import { SPECIAL_LABEL } from '@/lib/mission'
+import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
 import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
@@ -239,7 +239,7 @@ async function unshare() {
 }
 
 async function abortMajor() {
-  if (!confirm('Großlage beenden? Alle Fahrzeuge rücken ein, niemand bekommt eine Vergütung.')) return
+  if (!confirm(`${mission.value && isMajor(mission.value) ? 'Großlage' : 'Einsatz'} beenden? Alle Fahrzeuge rücken ein, niemand bekommt eine Vergütung.`)) return
   busy.value = true
   await game.attempt(() => api.abortMajor(props.id))
   busy.value = false
@@ -372,7 +372,7 @@ function onClick(event: MouseEvent) {
       <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button v-if="several" class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
-      <button v-if="mission.major && !mission.global && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
+      <button v-if="mission.major && !mission.global && game.can(isMajor(mission) ? 'MAJOR' : 'EVENTS')" class="btn" :disabled="busy" @click="abortMajor">{{ isMajor(mission) ? 'Großlage' : 'Einsatz' }} beenden</button>
       <button v-else-if="withdrawable" class="btn" :class="{ share: !game.simple }" :disabled="busy" title="Nur noch du siehst den Einsatz, Fahrzeuge anderer rücken ein" @click="unshare">Wieder privat stellen</button>
       <button v-else-if="!mission.major && (!game.simple || game.alliance)" class="btn" :class="{ share: !game.simple }" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
       <span v-if="!game.simple" class="keys muted">1–9: AAO-Vorlage · 0: Passende auswählen · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>

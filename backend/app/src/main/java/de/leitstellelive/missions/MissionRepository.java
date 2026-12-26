@@ -57,6 +57,11 @@ class MissionRepository {
         }
 
         /** Als Notruf eingegangen und noch von niemandem vor Ort geprüft. */
+        /** Aus einem Verbandsevent, sonst ist ein Einsatz mit {@code major} eine Großlage. */
+        boolean isAllianceEvent() {
+            return "ALLIANCE_EVENT".equals(special);
+        }
+
         boolean isUnclear() {
             return state == State.OPEN && (callState == CallState.RINGING || callState == CallState.CLASSIFIED);
         }
@@ -289,6 +294,23 @@ class MissionRepository {
         db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
                         + "credits = CASE WHEN :special = 'TEST' THEN 0 ELSE credits + :bonus END WHERE id = :id")
                 .param("special", special).param("bonus", bonus).param("id", id).update();
+    }
+
+    /** Kennzeichnet einen Einsatz eines Verbandsevents und erhöht seine Vergütung. */
+    void markEvent(long id, long eventId, long bonus) {
+        markSpecial(id, "ALLIANCE_EVENT", bonus);
+        db.sql("UPDATE missions SET alliance_event_id = :event WHERE id = :id").param("event", eventId).param("id", id).update();
+    }
+
+    /** Offene Einsätze eines Verbandsevents, aufsteigend. */
+    List<Long> openOfEvent(long eventId) {
+        return db.sql("SELECT id FROM missions WHERE alliance_event_id = :id AND state = 'OPEN' ORDER BY id").param("id", eventId).query(Long.class).list();
+    }
+
+    /** Vorlagen der letzten Einsätze eines Verbandsevents. */
+    List<Long> recentTemplates(long eventId, int limit) {
+        return db.sql("SELECT template_id FROM missions WHERE alliance_event_id = :id AND template_id IS NOT NULL ORDER BY id DESC LIMIT :limit")
+                .param("id", eventId).param("limit", limit).query(Long.class).list();
     }
 
     /** @param correct Ergebnis der Einstufung, vorher {@code null} */

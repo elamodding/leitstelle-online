@@ -67,6 +67,12 @@ public class Memberships {
         return ApiException.conflict("Du gehörst keinem Verbund an.");
     }
 
+    /** Wem ein Einsatz des ganzen Verbunds zugeordnet wird: {@code preferred}, wenn er noch Mitglied ist, sonst der Leitung. */
+    public Optional<Long> owner(long allianceId, Long preferred) {
+        return db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id AND (leader OR user_id = :user) ORDER BY user_id = :user DESC LIMIT 1")
+                .param("id", allianceId).param("user", preferred == null ? 0 : preferred).query(Long.class).optional();
+    }
+
     public List<Long> memberIds(long allianceId) {
         return db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id ORDER BY user_id")
                 .param("id", allianceId).query(Long.class).list();

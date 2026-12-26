@@ -181,15 +181,16 @@ public class SharedMissions {
         });
     }
 
-    /** Beendet eine festgefahrene Großlage ohne Vergütung. */
+    /** Beendet eine festgefahrene Großlage oder einen Einsatz eines Verbandsevents ohne Vergütung. */
     @Transactional
     public void abortMajor(long userId, long missionId) {
-        long allianceId = memberships.holdWith(userId, Right.MAJOR).allianceId();
+        boolean event = missions.find(missionId).filter(Mission::isAllianceEvent).isPresent();
+        long allianceId = memberships.holdWith(userId, event ? Right.EVENTS : Right.MAJOR).allianceId();
         Mission mission = missions.lock(missionId)
                 .filter(m -> m.major() && Long.valueOf(allianceId).equals(m.allianceId()))
-                .orElseThrow(() -> ApiException.notFound("Großlage nicht gefunden."));
+                .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
         if (mission.state() != State.OPEN) {
-            throw ApiException.conflict("Diese Großlage ist bereits beendet.");
+            throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");
         }
         service.abort(mission, Sql.now());
     }

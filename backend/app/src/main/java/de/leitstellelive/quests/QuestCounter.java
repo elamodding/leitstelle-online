@@ -33,7 +33,7 @@ public class QuestCounter {
     private static final Logger log = LoggerFactory.getLogger(QuestCounter.class);
     private static final int BIG = 4;
 
-    private record Finished(long ownerId, String org, boolean shared, boolean major, boolean automatic, boolean callCorrect, int persons) {
+    private record Finished(long ownerId, String org, boolean shared, boolean major, boolean event, boolean automatic, boolean callCorrect, int persons) {
     }
 
     private final Queue<Object> waiting = new ConcurrentLinkedQueue<>();
@@ -114,10 +114,10 @@ public class QuestCounter {
     }
 
     private void finished(MissionFinished e, Map<Long, List<Count>> counts) {
-        Finished mission = db.sql("SELECT user_id, org, alliance_id IS NOT NULL AS shared, major, dispatcher IS NOT NULL AS automatic, "
+        Finished mission = db.sql("SELECT user_id, org, alliance_id IS NOT NULL AS shared, major, alliance_event_id IS NOT NULL AS event, dispatcher IS NOT NULL AS automatic, "
                         + "coalesce(call_correct, false) AS correct, (SELECT count(*) FROM mission_persons p WHERE p.mission_id = m.id) AS persons "
                         + "FROM missions m WHERE id = :id").param("id", e.missionId())
-                .query((rs, i) -> new Finished(rs.getLong("user_id"), rs.getString("org"), rs.getBoolean("shared"), rs.getBoolean("major"),
+                .query((rs, i) -> new Finished(rs.getLong("user_id"), rs.getString("org"), rs.getBoolean("shared"), rs.getBoolean("major"), rs.getBoolean("event"),
                         rs.getBoolean("automatic"), rs.getBoolean("correct"), rs.getInt("persons"))).optional().orElse(null);
         if (mission == null) {
             return;
@@ -142,8 +142,8 @@ public class QuestCounter {
             Map<String, Integer> arrived = vehicles.getOrDefault(userId, Map.of());
             arrived.forEach((org, number) -> put(counts, userId, Metric.ARRIVALS, org, number));
             put(counts, userId, Metric.BIG, null, arrived.values().stream().mapToInt(n -> n).sum() >= BIG ? 1 : 0);
-            put(counts, userId, Metric.MAJORS, null, mission.major ? 1 : 0);
-            put(counts, userId, Metric.HELPED, null, own || mission.major ? 0 : 1);
+            put(counts, userId, Metric.MAJORS, null, mission.major && !mission.event ? 1 : 0);
+            put(counts, userId, Metric.HELPED, null, own || mission.major && !mission.event ? 0 : 1);
             put(counts, userId, Metric.SHARED, null, own && mission.shared ? 1 : 0);
             put(counts, userId, Metric.CALLS, null, own && mission.callCorrect ? 1 : 0);
         });

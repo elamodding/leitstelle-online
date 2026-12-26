@@ -97,7 +97,16 @@ public class WorldService {
                 "missionsPerStation", settings.getLong("missions.perStation"),
                 "vehiclesPerExtra", settings.getLong("missions.vehiclesPerExtra"),
                 "courseFactor", settings.getDouble("trainings.durationFactor")));
+        limits.put("eventMaxMinutes", settings.getLong("alliance.eventMaxMinutes"));
+        limits.put("eventInterval", settings.getLong("alliance.eventIntervalSeconds"));
+        limits.put("eventMaxOpen", settings.getLong("alliance.eventMaxOpen"));
+        limits.put("eventMaxKm", settings.getLong("alliance.eventMaxRadiusKm"));
+        limits.put("eventMinMembers", settings.getLong("alliance.eventMinMembers"));
+        limits.put("eventCostPerMinute", settings.getLong("alliance.eventCostPerMinute"));
+        limits.put("eventBonus", settings.getLong("alliance.eventBonusPercent"));
+        limits.put("eventLeftover", settings.getLong("alliance.eventLeftoverMinutes"));
         limits.put("allianceMissionKm", settings.getLong("alliance.missionKm"));
+        limits.put("thwMissionKm", settings.getLong("alliance.thwMissionKm"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
         limits.put("campaignPlanCost", settings.getLong("campaigns.planCostPerDay"));
@@ -152,7 +161,7 @@ public class WorldService {
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
-        for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
+        for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
                 "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests")) {
             features.put(key, settings.getBoolean("feature." + key));
         }

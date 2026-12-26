@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import FmsBadge from '@/components/FmsBadge.vue'
 import { formatDateTime, formatNumber } from '@/lib/format'
-import { missingLines, SPECIAL_LABEL } from '@/lib/mission'
+import { isMajor, missingLines, SPECIAL_LABEL } from '@/lib/mission'
 import type { PersonKind } from '@/lib/types'
 import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
@@ -43,7 +43,7 @@ watch(() => props.revision, () => {
 })
 
 const mission = computed(() => detail.value?.mission)
-const templates = computed(() => admin.choices?.templates.filter((t) => t.major === mission.value?.major) ?? [])
+const templates = computed(() => admin.choices?.templates.filter((t) => t.major === (!!mission.value && isMajor(mission.value))) ?? [])
 
 const act = async (success: string, action: () => Promise<unknown>) => {
   const done = await admin.run(success, action)

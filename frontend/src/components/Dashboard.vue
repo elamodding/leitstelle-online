@@ -10,6 +10,7 @@ import { WINDOWS, type Splitter } from '@/lib/layout'
 import { useRinging } from '@/ringing'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
+import AllianceEventDialog from './AllianceEventDialog.vue'
 import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
@@ -197,7 +198,7 @@ const list = useMissionList()
 const badges = computed<Partial<Record<string, number>>>(() => ({
   chat: chatHidden.value ? chatNew.value : 0,
   radio: calling.value,
-  missions: [...game.missions.values()].filter((m) => game.isMine({ userId: m.ownerId }) && !m.vehicleIds.length && !list.hidden.has(m.id)).length,
+  missions: [...game.missions.values()].filter((m) => !m.major && game.isMine({ userId: m.ownerId }) && !m.vehicleIds.length && !list.hidden.has(m.id)).length,
 }))
 </script>
 
@@ -249,6 +250,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CheerCard />
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
+    <AllianceEventDialog v-else-if="game.placing?.kind === 'event' && buildAt" :plan="game.placing" :position="buildAt" @close="buildAt = undefined" />
     <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->

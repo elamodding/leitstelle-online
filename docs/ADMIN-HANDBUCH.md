@@ -289,8 +289,10 @@ Verbundsakte:
 - Kasse: gutschreiben, abziehen oder Stand setzen mit Begründung, Abgabe 0 bis 50 %
 - Verbundsgebäude: anlegen und ändern wie bei Spielern
 - Zusammenlegen: Mitglieder, Kasse und Gebäude eines zweiten Verbunds gehen über, dieser wird aufgelöst,
-  seine Großlagen enden, noch nicht gesendete Werbung wird erstattet. Die Höchstzahl der Mitglieder gilt
+  seine Großlagen und ein laufendes Verbandsevent enden (das Event ohne Erstattung), noch nicht gesendete Werbung wird erstattet. Die Höchstzahl der Mitglieder gilt
 - Auflösen: endgültig, Bestätigung durch Eingabe des Kürzels, eine laufende Werbung endet
+- Verbandsevents: In den Verbundsdetails startest du ein Event mit Name, Dauer, Umkreis und Stelle auf der Karte. Für den Verbund ist es kostenlos, die Pause
+  gilt nicht. Darunter stehen die letzten Events mit Zahl der Einsätze, Vergütung und Kosten
 - Werbung auf Discord: Liste unter den Verbünden. „Beenden“ verlangt eine Begründung und bucht auf Wunsch den Anteil für noch nicht
   gesendete Nachrichten in die Kasse zurück
 

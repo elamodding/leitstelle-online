@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowReactive } from 'vue'
 import { formatMoment } from '@/lib/format'
-import { arrangeMissions, isInReach, type MissionPhase, type MissionSort } from '@/lib/mission'
+import { arrangeMissions, isInReach, sharedReach, type MissionPhase, type MissionSort } from '@/lib/mission'
 import { useSorting } from '@/lib/sorting'
 import type { Building, Mission, RequirementStatus, Vehicle, VehicleType } from '@/lib/types'
 import {
@@ -315,5 +315,14 @@ describe('isInReach', () => {
     expect(shown(shared({ queued: [{ id: 3, userId: 1, typeId: 1, callsign: 'x' }] }))).toBe(true)
     expect(shown(shared(), 0)).toBe(true)
     expect(shown(shared(), 250, [])).toBe(true)
+  })
+
+  it('has its own limit for THW missions if the player owns a THW station', () => {
+    const limits = { allianceMissionKm: 250, thwMissionKm: 0 }
+    expect(sharedReach({ org: 'thw' }, limits, true)).toBe(0)
+    expect(sharedReach({ org: 'thw' }, limits, false)).toBe(250)
+    expect(sharedReach({ org: 'fire' }, limits, true)).toBe(250)
+    expect(sharedReach({ org: 'thw' }, { ...limits, thwMissionKm: 600 }, true)).toBe(600)
+    expect(sharedReach({ org: 'thw' }, { allianceMissionKm: 0, thwMissionKm: 600 }, true)).toBe(0)
   })
 })

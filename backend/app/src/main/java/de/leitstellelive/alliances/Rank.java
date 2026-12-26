@@ -35,6 +35,8 @@ public record Rank(long id, String name, String color, int position, Kind kind, 
         SCHOOLS,
         /** Großlagen starten und beenden. */
         MAJOR,
+        /** Verbandsevents starten und beenden. */
+        EVENTS,
         /** Fremde Chatnachrichten löschen. */
         CHAT
     }

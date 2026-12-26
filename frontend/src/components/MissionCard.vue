@@ -39,9 +39,9 @@ const drive = computed(() => {
 })
 /** Woran man Einsätze erkennt, bei denen der Verbund oder alle mithelfen. Eigene ohne Freigabe bleiben schlicht. */
 const tag = computed(() => {
-  const { global, major, allianceId, ownerId, ownerName } = props.mission
+  const { global, major, special, allianceId, ownerId, ownerName } = props.mission
   if (global) return { kind: 'foreign', text: 'Für alle Spieler' }
-  if (major) return { kind: 'foreign', text: 'Großlage des Verbunds' }
+  if (major) return { kind: 'foreign', text: special === 'ALLIANCE_EVENT' ? 'Für den ganzen Verbund' : 'Großlage des Verbunds' }
   if (ownerId !== game.me?.id) return { kind: 'foreign', text: `Verbund: ${ownerName}` }
   return allianceId ? { kind: 'given', text: 'Von dir freigegeben' } : undefined
 })

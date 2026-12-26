@@ -4,7 +4,7 @@ import { useGame, type AllianceTab } from '@/game'
 import { useAllianceAction } from '@/composables/alliance'
 import { api } from '@/lib/api'
 import { formatDate, formatNumber, formatRelative } from '@/lib/format'
-import { PHASE_LABEL, phaseOf } from '@/lib/mission'
+import { isMajor, PHASE_LABEL, phaseOf } from '@/lib/mission'
 import type { AllianceNews, AllianceOverviewData } from '@/lib/types'
 import AllianceHeader from './AllianceHeader.vue'
 import AllianceRank from './AllianceRank.vue'
@@ -45,7 +45,7 @@ onBeforeUnmount(() => clearInterval(timer))
 const online = computed(() => alliance.value?.members.filter((m) => data.value?.online.includes(m.id) || game.isMine({ userId: m.id })) ?? [])
 const applications = computed(() => alliance.value?.requests.filter((r) => r.kind === 'APPLICATION').length ?? 0)
 /** Freigegebene Einsätze und Großlagen, die gerade laufen, Großlagen zuerst. */
-const running = computed(() => [...game.missions.values()].filter((m) => m.allianceId && !m.global).sort((a, b) => Number(b.major) - Number(a.major) || b.id - a.id))
+const running = computed(() => [...game.missions.values()].filter((m) => m.allianceId && !m.global).sort((a, b) => Number(isMajor(b)) - Number(isMajor(a)) || b.id - a.id))
 const everything = ref(false)
 const shown = computed(() => (everything.value ? running.value : running.value.slice(0, SHOWN)))
 
@@ -117,9 +117,9 @@ async function saveNotice() {
           <header><h3>Laufende Einsätze <span class="muted">{{ running.length || '' }}</span></h3><button v-if="game.can('MAJOR')" class="btn btn-small" @click="emit('open', 'majors')">Großlage starten</button></header>
           <ul v-if="running.length" class="list">
             <li v-for="m in shown" :key="m.id">
-              <button class="mission" :class="{ major: m.major }" @click="game.dialog = { kind: 'mission', id: m.id }">
+              <button class="mission" :class="{ major: isMajor(m) }" @click="game.dialog = { kind: 'mission', id: m.id }">
                 <OrgIcon :org="m.org" :size="20" />
-                <span class="what"><strong>{{ m.keyword }}</strong><small class="muted">{{ m.major ? 'Großlage, gestartet' : 'freigegeben' }} von {{ m.ownerName }}{{ m.address ? `, ${m.address}` : '' }}</small></span>
+                <span class="what"><strong>{{ m.keyword }}</strong><small class="muted">{{ isMajor(m) ? `Großlage, gestartet von ${m.ownerName}` : m.major ? 'Verbandsevent' : `freigegeben von ${m.ownerName}` }}{{ m.address ? `, ${m.address}` : '' }}</small></span>
                 <span class="state">{{ PHASE_LABEL[phaseOf(m)] }}</span>
               </button>
             </li>

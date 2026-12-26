@@ -120,6 +120,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
 | `mission.dispatch` | Disponenten eines Spielers, der nicht da ist: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
+| `alliance.event` | nächster Einsatz eines Verbandsevents, sein Ende und danach das Aufräumen liegen gebliebener Einsätze (`AllianceEvents`) |
 | `mission.pace` | dasselbe für einen Spieler, etwa nach einem Verbundwechsel |
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab, wenn seit der letzten Alarmierung, Abfahrt oder Änderung der Freigabe die Frist um ist (`missions.expireHours`, freigegeben `missions.sharedExpireHours`, Großlage `alliance.majorExpireHours`). Danach stündlich neu geprüft |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
@@ -385,8 +386,9 @@ oder Kasse; der Client verwirft damit überholte Ereignisse.
 Besitzer und alle Mitglieder. Die Freigabe endet, wenn der Besitzer sie zurücknimmt oder den
 Verbund verlässt; Fahrzeuge anderer rücken dann ein. Für Personen, Eskalationen und Nachforderungen eines freigegebenen Einsatzes zählen weiter die
 Möglichkeiten des Besitzers. Bei Großlagen zählen für Eskalationen und Nachforderungen die Fahrzeuge aller
-Mitglieder; Patiententransporte und Gefangene setzen Betten bzw. Zellen in Verbundsgebäuden voraus. Großlagen
-zählen nicht zur Höchstzahl gleichzeitiger Einsätze und entstehen nie durch den Generator. Damit ein abwesender
+Mitglieder; Patiententransporte und Gefangene setzen Betten bzw. Zellen in Verbundsgebäuden voraus. Einsätze eines Verbandsevents tragen `major` und
+`special = 'ALLIANCE_EVENT'` (`Mission.isAllianceEvent`): Sie gehören wie Großlagen dem Verbund, zählen aber nicht zu deren Pause und
+Höchstzahl. Großlagen zählen nicht zur Höchstzahl gleichzeitiger Einsätze und entstehen nie durch den Generator. Damit ein abwesender
 Helfer nichts blockiert, darf der Besitzer eines freigegebenen Einsatzes auch fremde Fahrzeuge entlassen.
 
 `MissionService.shares` teilt die Vergütung beim Abschluss:
@@ -878,6 +880,8 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `alliance.majorMinMembers` | 2 | Mindestzahl Mitglieder für eine Großlage |
 | `alliance.majorCooldownMinutes` | 240 | Abstand zwischen zwei Großlagen |
 | `alliance.majorExpireHours` | 24 | Ablauf einer unbearbeiteten Großlage |
+| `alliance.event…` | siehe `SettingsService` | Verbandsevents: Dauer, Takt, Umkreis, Höchstzahl, Preis je Minute, Pause, Zuschlag, Frist für Reste |
+| `alliance.thwMissionKm` | 0 | Sichtweite freigegebener THW-Einsätze für alle mit THW, 0 = ohne Grenze |
 | `alliance.adPricePerDay` | 10000 | Preis der Werbung auf Discord je Tag |
 | `alliance.adPerDay` | 4 | Nachrichten der Werbung je Tag |
 | `alliance.adMaxDays` | 3 | höchste Laufzeit der Werbung |

@@ -33,7 +33,7 @@ async function dissolve() {
       <div class="actions">
         <ConfirmButton
           title="Zusammenlegen" :disabled="!source || source.id === alliance.id"
-          :text="`Mitglieder, Kasse und Gebäude von „${source?.name}“ gehen an „${alliance.name}“. „${source?.name}“ wird aufgelöst, seine Großlagen enden.`"
+          :text="`Mitglieder, Kasse und Gebäude von „${source?.name}“ gehen an „${alliance.name}“. „${source?.name}“ wird aufgelöst, seine Großlagen und ein laufendes Event enden, ohne Erstattung.`"
           @confirm="merge"
         >Zusammenlegen</ConfirmButton>
       </div>

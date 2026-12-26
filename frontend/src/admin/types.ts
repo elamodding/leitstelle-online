@@ -84,7 +84,7 @@ export interface LiveMission {
   allianceTag?: string
   major: boolean
   global: boolean
-  special?: 'ADMIN' | 'EVENT' | 'TEST'
+  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT'
   org: Org
   keyword: string
   address: string

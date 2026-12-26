@@ -802,7 +802,7 @@ export interface Mission {
   /** Namen der Beteiligten einer globalen Großlage nach Nummer des Spielers. */
   helpers: Record<string, string>
   /** Vom Team erzeugt. */
-  special?: 'ADMIN' | 'EVENT' | 'TEST'
+  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT'
   /** Notruf, solange die Lage nicht vor Ort bestätigt ist. */
   call?: EmergencyCall
   /** Einsatzprotokoll aus der Notrufabfrage, sonst leer. */
@@ -850,7 +850,7 @@ export interface CrewCall {
   createdAt: string
 }
 
-export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'CHAT'
+export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT'
 
 /** Rang im Verbund, jeder Verbund legt seine selbst fest. */
 export interface Rank {
@@ -929,6 +929,33 @@ export interface Alliance extends AllianceLook {
   requests: AllianceRequest[]
   /** Frühester Zeitpunkt für die nächste Großlage, fehlt ohne Wartezeit. */
   majorAvailableAt?: string
+  /** Laufendes Verbandsevent. */
+  event?: AllianceEvent
+}
+
+/** Verbandsevent, `radius` in Metern. */
+export interface AllianceEvent {
+  id: number
+  name: string
+  lat: number
+  lon: number
+  radius: number
+  cost: number
+  startedAt: string
+  endsAt: string
+  endedAt?: string
+  starter?: string
+  byTeam: boolean
+}
+export interface AllianceEventEntry {
+  event: AllianceEvent
+  counts: { missions: number; open: number; done: number; credits: number }
+}
+export interface AllianceEvents {
+  running?: AllianceEventEntry
+  /** Neueste zuerst. */
+  past: AllianceEventEntry[]
+  availableAt?: string
 }
 
 export type AllianceProfile = Pick<Alliance, 'name' | 'tag' | 'description' | 'rules' | 'color' | 'motto' | 'welcome' | 'applications'>
@@ -1250,6 +1277,8 @@ export interface Limits {
   courseMaxFee: number
   /** So weit weg darf ein freigegebener Einsatz anderer liegen, 0 = egal. */
   allianceMissionKm: number
+  /** Dasselbe für THW-Einsätze bei allen mit einem THW-Gebäude, 0 = ohne Grenze. */
+  thwMissionKm: number
   /** So viele Minuten warten Schulen höchstens auf weitere Teilnehmer. */
   courseMaxWait: number
   /** Zuschlag, wenn ein Zugführer größere Einsätze vom Einsatzleitwagen aus führt, ab `leaderVehicles` Fahrzeugen vor Ort. */
@@ -1259,6 +1288,15 @@ export interface Limits {
   maxMembers: number
   /** So viele Mitglieder braucht ein Verbund für eine Großlage. */
   majorMinMembers: number
+  /** Verbandsevents: Minuten, Sekunden, Anzahl, km, Mitglieder, Credits, Prozent, Minuten. */
+  eventMaxMinutes: number
+  eventInterval: number
+  eventMaxOpen: number
+  eventMaxKm: number
+  eventMinMembers: number
+  eventCostPerMinute: number
+  eventBonus: number
+  eventLeftover: number
   /** So viele Großlagen dürfen gleichzeitig laufen. */
   maxMajors: number
   /** Fester Anteil des Besitzers an einem freigegebenen Einsatz, 0 bis 1. */
@@ -1322,7 +1360,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

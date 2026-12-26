@@ -99,7 +99,7 @@ public class AllianceDashboard {
                                (SELECT count(*) FROM buildings b JOIN building_types t ON t.id = b.type_id JOIN alliance_members a ON a.user_id = b.user_id
                                 WHERE a.alliance_id = :id AND t.base_slots > 0) AS stations,
                                (SELECT count(*) FROM vehicles v JOIN alliance_members a ON a.user_id = v.user_id WHERE a.alliance_id = :id) AS vehicles
-                        FROM own, (SELECT count(*) FILTER (WHERE NOT major) AS missions, count(*) FILTER (WHERE major) AS majors
+                        FROM own, (SELECT count(*) FILTER (WHERE NOT major OR alliance_event_id IS NOT NULL) AS missions, count(*) FILTER (WHERE major AND alliance_event_id IS NULL) AS majors
                                    FROM missions WHERE alliance_id = :id AND state = 'DONE') m""")
                 .param("id", id).query((rs, i) -> new Totals(now, rs.getInt("place"), rs.getInt("alliances"), rs.getLong("points"), rs.getLong("missions"),
                         rs.getLong("majors"), rs.getLong("stations"), rs.getLong("vehicles"))).single();
@@ -148,7 +148,7 @@ public class AllianceDashboard {
                          FROM alliance_members m JOIN users u ON u.id = m.user_id WHERE m.alliance_id = :id ORDER BY m.joined_at DESC LIMIT 10)
                         UNION ALL
                         (SELECT 'MAJOR', m.finished_at, u.name, m.keyword, NULL FROM missions m JOIN users u ON u.id = m.user_id
-                         WHERE m.alliance_id = :id AND m.major AND m.state = 'DONE' ORDER BY m.finished_at DESC LIMIT 10)
+                         WHERE m.alliance_id = :id AND m.major AND m.alliance_event_id IS NULL AND m.state = 'DONE' ORDER BY m.finished_at DESC LIMIT 10)
                         UNION ALL
                         (SELECT 'BOOKING', t.created_at, u.name, t.reason, t.amount FROM alliance_transactions t LEFT JOIN users u ON u.id = t.user_id
                          WHERE t.alliance_id = :id AND t.tax_day IS NULL ORDER BY t.id DESC LIMIT 10)

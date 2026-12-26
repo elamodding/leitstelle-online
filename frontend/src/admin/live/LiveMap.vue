@@ -5,6 +5,7 @@ import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { orgIcon } from '@/lib/icons'
 import { poseAt } from '@/lib/route'
 import type { Org } from '@/lib/types'
+import { isMajor } from '@/lib/mission'
 import { useAdmin } from '../store'
 import type { LiveMission, LiveVehicle, Position } from '../types'
 import type { Drawing, Shapes } from './shapes'
@@ -68,7 +69,7 @@ function syncMissions() {
   gone.forEach(([id]) => missionMarkers.delete(id))
   const added: L.Marker[] = []
   for (const mission of props.missions) {
-    const look = `phase-${phaseOf(mission)}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}`
+    const look = `phase-${phaseOf(mission)}${isMajor(mission) ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}`
     const text = `${mission.keyword}, ${mission.address} (${mission.global ? 'alle Spieler' : mission.owner})`
     let marker = missionMarkers.get(mission.id)
     if (marker?.look === look + text) continue

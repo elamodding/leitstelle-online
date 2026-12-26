@@ -69,11 +69,12 @@ public class AllianceService {
      * @param ranks            alle Ränge des Verbunds, von oben nach unten
      * @param welcome          geht neuen Mitgliedern ins Postfach
      * @param applications     ob sich Spieler bewerben können
+     * @param event            laufendes Verbandsevent, fehlt ohne
      */
     public record View(long id, long version, String name, String tag, String description, String rules, String notice,
                        long treasury, int taxPercent, Instant createdAt, Rank rank, List<Right> rights,
                        List<Member> members, List<Request> requests, Instant majorAvailableAt, List<Rank> ranks,
-                       String color, String motto, String welcome, boolean applications, UUID logo, UUID banner) {
+                       String color, String motto, String welcome, boolean applications, UUID logo, UUID banner, AllianceEventStore.Event event) {
     }
 
     /** Nummern von Logo und Banner, {@code null} ohne. */
@@ -99,9 +100,11 @@ public class AllianceService {
     private final BuildingService buildings;
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
+    private final AllianceEventStore alliedEvents;
 
     AllianceService(JdbcClient db, Memberships memberships, AllianceRanks ranks, InboxService inbox, EconomyService economy, BuildingService buildings,
-                    GameSettings settings, ApplicationEventPublisher events) {
+                    GameSettings settings, ApplicationEventPublisher events, AllianceEventStore alliedEvents) {
+        this.alliedEvents = alliedEvents;
         this.db = db;
         this.memberships = memberships;
         this.ranks = ranks;
@@ -137,7 +140,7 @@ public class AllianceService {
                         Sql.instant(rs, "created_at"), me.rank(), me.rank().rights(), members, requests,
                         majorAvailableAt(me.allianceId()).orElse(null), ranks.of(me.allianceId()), rs.getString("color"),
                         rs.getString("motto"), rs.getString("welcome"), rs.getBoolean("applications"), rs.getObject("logo", UUID.class),
-                        rs.getObject("banner", UUID.class))).optional();
+                        rs.getObject("banner", UUID.class), alliedEvents.running(me.allianceId()).map(AllianceEventStore.Event::forMembers).orElse(null))).optional();
     }
 
     /** Leer, wenn sofort eine Großlage gestartet werden darf. */
@@ -444,6 +447,8 @@ public class AllianceService {
                 + "AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = c.id)")
                 .param("id", allianceId).update();
         removeMembers(allianceId, Set.copyOf(memberships.memberIds(allianceId)), true);
+        // Vor dem Verbund, denn die Einsätze verweisen auf beide.
+        db.sql("DELETE FROM alliance_events WHERE alliance_id = :id").param("id", allianceId).update();
         long treasury = db.sql("DELETE FROM alliances WHERE id = :id RETURNING treasury").param("id", allianceId)
                 .query(Long.class).single();
         applicants.forEach(id -> events.publishEvent(new AllianceRequestsChanged(id)));

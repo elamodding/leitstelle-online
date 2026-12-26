@@ -2,12 +2,15 @@ import { isRinging } from './call'
 import { formatNumber } from './format'
 import { lacking } from './needs'
 import { personsAtScene } from './persons'
-import type { Mission, PersonKind, RequirementStatus } from './types'
+import type { Mission, MissionOrg, PersonKind, RequirementStatus } from './types'
 
 export type MissionPhase = 'open' | 'short' | 'enroute' | 'working'
 
 /** Kennzeichnung der vom Team erzeugten Einsätze. */
-export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz' }
+export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz', ALLIANCE_EVENT: 'Verbandsevent' }
+
+/** Einsätze eines Verbandsevents gehören wie Großlagen dem ganzen Verbund, sind aber gewöhnliche Einsätze. */
+export const isMajor = (mission: { major: boolean; special?: string }) => mission.major && mission.special !== 'ALLIANCE_EVENT'
 
 /**
  * Rot = nichts alarmiert, Orange = es fehlt noch etwas, Gelb = alles Nötige ist unterwegs oder vorgemerkt,
@@ -67,7 +70,7 @@ export type MissionScope = 'own' | 'alliance' | 'major'
 
 /** Ein eigener, freigegebener Einsatz zählt zu beiden Gruppen. Großlagen gehören keinem Einzelnen. */
 export function scopesOf(mission: Mission, me: number | undefined): MissionScope[] {
-  if (mission.major) return ['major']
+  if (mission.major) return [isMajor(mission) ? 'major' : 'alliance']
   const scopes: MissionScope[] = mission.ownerId === me ? ['own'] : []
   return mission.allianceId ? [...scopes, 'alliance'] : scopes
 }
@@ -82,6 +85,12 @@ export function airDistance(a: Point, b: Point): number {
   const rad = Math.PI / 180
   const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad)
   return Math.hypot(x, (b.lat - a.lat) * rad) * 6_371_000
+}
+
+/** Grenze in km für einen freigegebenen Einsatz, 0 = keine. Das THW hilft bundesweit, wer eines hat, sieht dessen Einsätze also weiter. */
+export function sharedReach(mission: { org: MissionOrg }, limits: { allianceMissionKm: number; thwMissionKm: number }, hasThw: boolean): number {
+  const { allianceMissionKm: usual, thwMissionKm: thw } = limits
+  return hasThw && mission.org === 'thw' ? usual && thw && Math.max(usual, thw) : usual
 }
 
 /**

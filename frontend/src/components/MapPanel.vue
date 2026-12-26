@@ -12,7 +12,7 @@ import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
 import { imageUrl, mirrored, packHitch, packVehicleIcon } from '@/lib/graphics'
 import { buildingIcon, carIcon, containerIcon, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
-import { PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
+import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -118,6 +118,7 @@ onMounted(async () => {
   }).addTo(map)
   map.attributionControl.setPrefix('Leaflet')
   L.control.scale({ imperial: false }).addTo(map)
+  eventLayer.addTo(map)
   showLayers()
   map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
@@ -307,7 +308,7 @@ function syncMissions() {
     const look = [phase, mission.org, mission.keyword, mission.address, mission.lat, mission.lon].join('|')
     if (marker?.look === look) continue
     const text = `${mission.keyword}${mission.address ? `, ${mission.address}` : ''}${mission.call?.state === 'RINGING' ? '' : `: ${PHASE_LABEL[phase]}`}`
-    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${mission.major ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}${mission.call?.state === 'RINGING' ? ' marker-call org-call' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
+    const pin = icon(`<div class="marker-pin marker-mission phase-${phase}${isMajor(mission) ? ' marker-major' : ''}${mission.special ? ' marker-special' : ''}${mission.call?.state === 'RINGING' ? ' marker-call org-call' : ''}">${orgIcon(mission.org)}</div>`, '', 30)
     if (marker) {
       marker.options.title = mission.keyword
       marker.setIcon(pin).setTooltipContent(label(text))
@@ -691,7 +692,7 @@ const touch = window.matchMedia('(hover: none)').matches
 const spot = ref<{ lat: number; lon: number }>()
 const radiusOf = (type?: BuildingType, building?: Building) => missionRadius(type, building, game.limits)
 /** Einsatzradius des Gebäudes, das gerade platziert wird. 0 bei Gebäuden ohne eigene Einsätze. */
-const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : game.placing?.kind === 'move' ? radiusOf(game.placing.type, game.placing.building) : 0))
+const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : game.placing?.kind === 'move' ? radiusOf(game.placing.type, game.placing.building) : game.placing?.kind === 'event' ? game.placing.radius : 0))
 const reachLayer = L.layerGroup()
 let reach: L.Circle | undefined
 
@@ -708,6 +709,7 @@ watch([() => game.placing, placeRadius], () => {
   spot.value = undefined
   const placing = game.placing
   if (!placing || placing.kind === 'major' || !placeRadius.value) return void reachLayer.remove()
+  if (placing.kind === 'event') return void reachLayer.addTo(map)
   for (const building of game.buildings.values()) {
     const type = game.buildingType.get(building.typeId)
     if (type?.org !== placing.type.org || !radiusOf(type, building) || placing.kind === 'move' && placing.building.id === building.id) continue
@@ -715,6 +717,14 @@ watch([() => game.placing, placeRadius], () => {
   }
   reachLayer.addTo(map)
 })
+
+/** Gebiet des laufenden Verbandsevents. */
+const eventLayer = L.layerGroup()
+watch(() => game.alliance?.event, (event) => {
+  eventLayer.clearLayers()
+  if (!event) return
+  L.circle([event.lat, event.lon], { radius: event.radius, color: '#e3121b', weight: 2, dashArray: '10 6', fillColor: '#e3121b', fillOpacity: 0.05, interactive: false }).addTo(eventLayer)
+}, { immediate: true })
 
 /** In der Übungsstadt baut man nur auf den vorgegebenen Plätzen. */
 const practicing = computed(() => !!game.me?.practice && game.placing?.kind === 'building')
@@ -836,10 +846,10 @@ watch(visible, () => {
     </div></Transition>
     <!-- In der Einführung steht dasselbe schon in der Leiste darüber. -->
     <Transition name="hint"><div v-if="game.placing && (spot || !guide.running)" class="hint" role="status">
-      <template v-if="spot"><template v-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
-        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : 'Hier bauen' }}</button></template>
+      <template v-if="spot"><template v-if="game.placing.kind === 'event'">In diesem Kreis entstehen die Einsätze des Events. </template><template v-else-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
+        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : 'Hier bauen' }}</button></template>
       <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt den Einsatzradius von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>

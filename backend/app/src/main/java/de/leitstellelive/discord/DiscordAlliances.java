@@ -1,5 +1,6 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.alliances.AllianceEventStore;
 import de.leitstellelive.alliances.AllianceImages;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.alliances.Memberships;
@@ -91,6 +92,7 @@ class DiscordAlliances {
     private static final String NEWS = "news";
     private static final String OVERVIEW = "overview";
     private static final String MISSIONS = "missions";
+    private static final String EVENTS = "event";
     private static final String REQUESTS = "requests";
     private static final String VOICE = "voice";
     private static final String VOICE_ROOM = "🔊 Funkraum";
@@ -134,11 +136,13 @@ class DiscordAlliances {
     private final Set<Long> moved = ConcurrentHashMap.newKeySet();
     /** Rollen und Bereiche, deren neuer Name noch bei Discord wartet. */
     private final Set<Long> renaming = ConcurrentHashMap.newKeySet();
+    private final AllianceEventStore allianceEvents;
     private int budget;
     private boolean progress;
 
     DiscordAlliances(JdbcClient db, DiscordSettings settings, DiscordLinks links, AllianceImages images, AllianceService alliances,
-                     Memberships memberships, GameAddress address) {
+                     Memberships memberships, GameAddress address, AllianceEventStore allianceEvents) {
+        this.allianceEvents = allianceEvents;
         this.db = db;
         this.settings = settings;
         this.links = links;
@@ -437,7 +441,7 @@ class DiscordAlliances {
         // Einzeln, damit ein Text, den Discord ablehnt, die übrigen nicht aufhält.
         List.<Runnable>of(() -> rules(rooms.get(RULES), info), () -> news(rooms.get(NEWS), info, role), () -> chat(rooms.get(CHAT), info),
                 () -> roster(rooms.get(OVERVIEW), info), () -> treasury(rooms.get(OVERVIEW), info), () -> buildings(rooms.get(OVERVIEW), info),
-                () -> missions(rooms.get(MISSIONS), info), () -> requests(rooms.get(REQUESTS), info)).forEach(part -> attempt(alliance, () -> {
+                () -> events(rooms.get(MISSIONS), info), () -> missions(rooms.get(MISSIONS), info), () -> requests(rooms.get(REQUESTS), info)).forEach(part -> attempt(alliance, () -> {
             int left = budget;
             try {
                 part.run();
@@ -575,10 +579,32 @@ class DiscordAlliances {
                 .setDescription(DiscordTickets.cut(text, 4000)), null));
     }
 
+    /** Je Verbandsevent eine Nachricht, die mit dem Ende das Ergebnis zeigt. */
+    private void events(TextChannel channel, Info info) {
+        Set<String> known = parts(info.id, EVENTS + ":").keySet();
+        List<AllianceEventStore.Event> shown = new ArrayList<>(allianceEvents.running(info.id).stream().toList());
+        // Auch die Zahlen der zuletzt beendeten ändern sich noch, solange Einsätze offen sind.
+        allianceEvents.past(info.id, 3).stream().filter(e -> known.contains(EVENTS + ":" + e.id())).forEach(shown::add);
+        for (AllianceEventStore.Event event : shown) {
+            AllianceEventStore.Counts counts = allianceEvents.counts(event.id());
+            boolean over = event.endedAt() != null;
+            String numbers = counts.done() + " von " + counts.missions() + " geschafft, " + number(counts.credits()) + " Credits verdient";
+            show(channel, info.id, EVENTS + ":" + event.id(), over + numbers, over ? Duration.ZERO : Duration.ofMinutes(5), () -> message(embed(channel, info,
+                    DiscordTickets.cut("⚡ Verbandsevent: " + plain(event.name()), 250))
+                    .setDescription(over ? "Das Event ist zu Ende. Danke an alle, die mitgeholfen haben!"
+                            : "In einem Umkreis von " + Math.round(event.radius() / 1000.0) + " km entstehen laufend Einsätze für euch alle, bis <t:"
+                            + event.endsAt().getEpochSecond() + ":t> (<t:" + event.endsAt().getEpochSecond() + ":R>).")
+                    .addField("Einsätze", numbers, true)
+                    .addField("Gestartet von", event.byTeam() || event.starter() == null ? "Team" : plain(event.starter()), true)
+                    .setTimestamp(event.startedAt()), null, over ? null : play()));
+        }
+    }
+
     private void missions(TextChannel channel, Info info) {
         String select = "SELECT m.id, m.keyword, m.description, m.address, m.major, coalesce(m.call_state IN ('RINGING', 'CLASSIFIED'), false) AS unclear, "
                 + "u.name, m.created_at FROM missions m JOIN users u ON u.id = m.user_id WHERE m.alliance_id = :id AND m.state = 'OPEN' ";
-        List<Shared> open = db.sql(select + "ORDER BY m.id DESC LIMIT :limit").param("id", info.id).param("limit", OPEN_MISSIONS)
+        // Während eines Events käme jede Minute eine Nachricht dazu, dafür gibt es eine einzige zum Event.
+        List<Shared> open = db.sql(select + "AND m.alliance_event_id IS NULL ORDER BY m.id DESC LIMIT :limit").param("id", info.id).param("limit", OPEN_MISSIONS)
                 .query((rs, i) -> new Shared(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5), rs.getBoolean(6),
                         rs.getString(7), Sql.instant(rs, "created_at"))).list();
         for (Map.Entry<String, Part> e : parts(info.id, MISSIONS + ":").entrySet()) {
