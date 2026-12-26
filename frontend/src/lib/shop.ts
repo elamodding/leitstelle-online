@@ -69,6 +69,25 @@ export function shopOffers<T extends Offer>(offers: T[], filter: ShopFilter, sor
   return list.sort((a, b) => value[sort](b) - value[sort](a) || byPrice(a, b))
 }
 
+/** Nur Buchstaben und Ziffern, damit „lf20“ auch „LF 20“ findet. */
+const bare = (text: string) => text.toLocaleLowerCase('de').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '')
+
+/** Treffer enthalten jedes Wort der Suche in Name, Kategorie oder dem, als was sie zählen. */
+export function searchOffers<T extends Offer>(offers: T[], text: string, roleLabel: (key: string) => string): T[] {
+  const words = text.split(/\s+/).map(bare).filter(Boolean)
+  if (!words.length) return offers
+  return offers.filter((o) => {
+    const fields = [o.shortName, o.name, categoryOf(o), ...(o.capabilities.roles ?? []).map(roleLabel)].map(bare)
+    return words.every((w) => fields.some((f) => f.includes(w)))
+  })
+}
+
+/** Der Treffer, der am ehesten gemeint ist: Bei „LF 20“ das LF 20 und nicht das HLF 20. */
+export function bestOffer<T extends Offer>(hits: T[], text: string): T | undefined {
+  const wanted = bare(text)
+  return hits.find((o) => bare(o.shortName) === wanted) ?? hits.find((o) => bare(o.shortName).startsWith(wanted)) ?? hits[0]
+}
+
 /** Übliche Abpump-Einsätze zum Vergleich, in Litern pro Minute. */
 export const PUMP_EXAMPLES = [
   { label: 'Keller', amount: 1000 },

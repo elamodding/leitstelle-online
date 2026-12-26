@@ -1503,7 +1503,7 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
 | `POST /api/v1/tickets/{id}/players` | `{ "name": "..." }`: Spieler hinzufügen, nur wer das Ticket eröffnet hat, höchstens zehn. Antwort wie oben |
 | `DELETE /api/v1/tickets/{id}/players/{userId}` | Spieler entfernen oder sich selbst herausnehmen, 204 |
-| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `name` des verknüpften Discord-Kontos |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `alliance` (Link in den Bereich des eigenen Verbunds auf Discord oder leer), `name` des verknüpften Discord-Kontos |
 | `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
 | `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
 | `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |

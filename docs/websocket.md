@@ -64,7 +64,7 @@ dann aktuellen Datensatz.
 | `alliance.membership` | persönlich | `{}`; man ist beigetreten oder gehört keinem Verbund mehr an, Snapshot neu laden |
 | `alliance.requests` | persönlich | eigene Bewerbungen und Einladungen |
 | `alliance.radio` | persönlich | Funkmeldung eines anderen Mitglieds, nur bei eingeschaltetem Verbundsfunk |
-| `chat.message` | persönlich | Chatnachricht; `deleted: true` mit leerem `text`, wenn sie gelöscht wurde |
+| `chat.message` | persönlich | Chatnachricht; `deleted: true` mit leerem `text`, wenn sie gelöscht wurde; `fromDiscord: true`, wenn sie auf Discord geschrieben wurde |
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `mission.deleted` | persönlich | `{ "id": 21 }`; vom Team gelöscht |
 | `state.reset` | persönlich | `{}`; Snapshot neu laden (Gebäude verlegt oder gelöscht, Fahrzeug gelöscht) |

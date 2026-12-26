@@ -40,11 +40,13 @@ const alarms = list(() => life.value.alarm.texts, (lines) => { life.value.alarm.
     <section class="box">
       <h2>Tagesquiz</h2>
       <label class="check"><input v-model="life.quiz.on" type="checkbox" /> Jeden Tag eine Frage im Kanal „quiz“</label>
+      <label class="check"><input v-model="life.quiz.ai" type="checkbox" /> Die KI schreibt jeden Tag eine neue Frage</label>
+      <p class="muted">Jeden Tag eine Frage, die es noch nicht gab. Dafür braucht es einen Schlüssel unter „KI“. Ohne ihn oder wenn die KI nicht antwortet, kommt die Frage aus der Liste.</p>
       <label class="field">Ab … Uhr <input v-model.number="life.quiz.hour" class="input" type="number" min="0" max="23" required /></label>
       <label class="field">Punkte für die richtige Antwort <input v-model.number="life.quiz.points" class="input" type="number" min="0" max="10000" required /></label>
       <label class="field">Credits für Verknüpfte, 0 = keine <input v-model.number="life.quiz.credits" class="input" type="number" min="0" max="1000000" required /></label>
       <label class="field">Fragen, je Zeile: Frage | richtige Antwort | falsche | falsche <textarea v-model.lazy="questions" class="input" rows="12" /></label>
-      <p class="muted">Zurzeit {{ life.quiz.questions.length }} Fragen. Die richtige Antwort steht immer zuerst, der Bot mischt sie. Erst wenn alle dran waren, wiederholt er sich.</p>
+      <p class="muted">Zurzeit {{ life.quiz.questions.length }} Fragen. Die richtige Antwort steht immer zuerst, der Bot mischt sie. Erst wenn aus der Liste alle dran waren, wiederholt er sich.</p>
     </section>
 
     <section class="box">

@@ -151,7 +151,7 @@ onBeforeUnmount(() => observer?.disconnect())
               <span class="muted"> flüstert an </span>
               <button v-if="isMember(message.recipientId)" class="link name" :title="`${message.recipient} flüstern`" @click="whisper(message.recipientId)">{{ message.recipient }}</button>
               <strong v-else class="name">{{ message.recipient }}</strong>
-            </template>:
+            </template><span v-if="message.fromDiscord" class="muted"> auf Discord</span>:
             <template v-for="(part, index) in parts" :key="index">
               <mark v-if="part.mention">{{ part.text }}</mark>
               <template v-else>{{ part.text }}</template>

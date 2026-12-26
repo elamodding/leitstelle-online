@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.53.0
+
+Dein Verbund zieht auf Discord ein, das Tagesquiz bekommt immer neue Fragen und das Kaufmenü eine Suche.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Euer Verbund auf Discord:** Jeder Verbund bekommt auf unserem Discord-Server einen eigenen Bereich und eine eigene Rolle. Sehen können ihn nur seine
+  Mitglieder, die ihr Spielkonto verknüpft haben. Regeln und Mitteilungen erscheinen dort mit eurem Logo, dazu Mitglieder und Ränge, Kasse, Gebäude,
+  Lehrgänge, freigegebene Einsätze und Großlagen. Es gibt auch einen Sprachkanal. Ist auf dem Server gerade kein Platz mehr, kommen zuerst die Verbünde
+  mit den meisten verknüpften Mitgliedern
+- **Verbandschat auf beiden Seiten:** Was ihr im Verbandschat schreibt, steht auch in eurem Bereich auf Discord, und umgekehrt. Löscht ihr eine Nachricht,
+  verschwindet sie überall. Geflüstertes bleibt im Spiel
+- **Bewerbungen auf Discord:** Wer im Verbund Bewerbungen bearbeiten darf, nimmt sie dort mit einem Knopf an oder lehnt sie ab
+- **Tickets von Discord auch im Spiel:** Ist dein Konto verknüpft und du öffnest auf Discord ein Ticket, steht es auch im Spiel unter „Hilfe“. Antworten
+  kannst du auf beiden Seiten, und mit „Erledigt“ schließt du es selbst
+- **Suche im Kaufmenü:** Finde Fahrzeuge, Anhänger und Ausrüstung nach Name, Kategorie oder danach, als was sie zählen. „lf20“ findet auch „LF 20“
+- **Tagesquiz:** Eine KI schreibt jeden Tag eine neue Frage, die es noch nicht gab
+
 ## 0.52.0
 
 50 neue Großlagen und mehr Arbeit für jede Fachgruppe des THW.

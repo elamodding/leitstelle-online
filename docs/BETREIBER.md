@@ -2,6 +2,27 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.53.0
+
+- **Verbünde auf Discord:** Der Bot legt die Bereiche nach dem Update von selbst nach und nach an. Ein Verbund bekommt einen, sobald ein verknüpftes
+  Mitglied auf dem Server ist. Einstellen unter „Server und KI“ → „Discord“ → „Kanäle und Texte“, der Stand steht im „Überblick“. Die Mindestzahl an
+  Mitgliedern gilt nur beim Anlegen
+- **Grenzen von Discord:** Ein Server fasst 500 Kanäle und 250 Rollen. Ein Bereich braucht acht Kanäle und eine Rolle, deshalb gehen je nach deinen übrigen
+  Kanälen etwa 45 bis 55 Verbünde. Weitere warten, bis Platz frei wird
+- Der Verbandschat und die Verbandsdaten gehen damit an Discord, auch Namen und Nachrichten von Mitgliedern ohne Verknüpfung. Nenne das in deiner
+  Datenschutzerklärung oder schalte die Bereiche ab. Beim Abschalten löscht der Bot sie samt Nachrichten.
+  Nachrichten eines gelöschten Spielkontos bleiben auf Discord stehen, bis jemand sie dort löscht
+- Was jemand auf Discord löscht, während der Bot nicht verbunden ist, bleibt im Spiel stehen. Wechselst du den Discord-Server, löschst du die Bereiche auf
+  dem alten selbst
+- Teammitglieder sehen die Bereiche nicht, außer sie haben auf Discord das Recht „Administrator“. Gemeldete Nachrichten stehen wie bisher unter „Moderation“
+- Damit der Chat von Discord ins Spiel kommt, braucht der Bot den „Message Content Intent“. Ohne ihn bleibt der Knopf „Schreiben“
+- **Tickets von Discord im Spiel:** Öffnet jemand mit verknüpftem Konto auf Discord ein Ticket, führt es das Spiel wie jedes andere, auch im
+  Admin-Bereich unter „Tickets“. Ohne Verknüpfung, bei gesperrten Konten oder wenn der Abgleich unter „Verknüpfen und Begrüßen“ aus ist, gibt es das
+  Ticket wie bisher nur auf Discord. Schon offene Tickets bleiben, wie sie sind
+- **Tagesquiz mit KI:** Nutzt den Schlüssel unter „KI“ und braucht dafür meist zwei Anfragen am Tag, höchstens zehn. Ohne Schlüssel oder ohne Antwort kommt
+  die Frage aus deiner Liste. Abschalten unter „Leben und Spiele“
+- Die Datenbankmigration V80 läuft automatisch
+
 ## 0.51.0
 
 - **Verbünde gestalten sich selbst:** Logo, Banner, Farbe, Motto und Begrüßung. Neue Bilder sind sofort sichtbar. Das Team bekommt einen Hinweis und

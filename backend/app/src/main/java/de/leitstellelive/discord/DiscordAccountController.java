@@ -35,9 +35,10 @@ class DiscordAccountController {
      * @param login     geht auch mit einem Klick über Discord
      * @param invite    Link zum Server, leer ohne
      * @param reward    Credits, die das Verknüpfen diesem Konto noch bringt
+     * @param alliance  Link in den Bereich des eigenen Verbunds, leer ohne
      * @param name      Name des verknüpften Discord-Kontos, {@code null} ohne
      */
-    record State(boolean available, boolean required, boolean login, String invite, long reward, String name) {
+    record State(boolean available, boolean required, boolean login, String invite, long reward, String alliance, String name) {
     }
 
     record Page(String url) {
@@ -69,7 +70,7 @@ class DiscordAccountController {
     State state(@AuthenticationPrincipal SessionUser user) {
         boolean online = bot.online();
         boolean available = online && settings.options().link().on();
-        return new State(available, gate.active(), available && login.ready(), online ? settings.invite() : "", links.open(user.id()),
+        return new State(available, gate.active(), available && login.ready(), online ? settings.invite() : "", links.open(user.id()), bot.allianceUrl(user.id()),
                 links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null));
     }
 

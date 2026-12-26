@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { progressOf } from '@/lib/mission'
 import { brakeAtJunctions, driveAt } from '@/lib/route'
 import { hornOf, hornVolume } from '@/lib/siren'
-import { pumpEffect, shopOffers } from '@/lib/shop'
+import { bestOffer, pumpEffect, searchOffers, shopOffers } from '@/lib/shop'
 import type { Mission, Route, VehicleType } from '@/lib/types'
 
 const vehicle = (id: number, cost: number, capabilities = {}, requiredTrainings: object[] = []) =>
@@ -21,6 +21,23 @@ describe('Fahrzeugkauf', () => {
     expect(ids('affordable', 'price')).toEqual([2, 1])
     expect(ids('water', 'water')).toEqual([4, 1])
     expect(ids('untrained', 'price')).toEqual([2, 1, 4])
+  })
+
+  it('findet Fahrzeuge nach Name, Kategorie und Aufgabe', () => {
+    const offer = (id: number, shortName: string, name: string, category: string, roles: string[] = []) =>
+      ({ id, shortName, name, capabilities: { category, roles } }) as unknown as VehicleType
+    const offers = [offer(1, 'LF 20', 'Löschgruppenfahrzeug', 'Löschfahrzeuge'), offer(2, 'DLK 23/12', 'Drehleiter mit Korb', 'Hubrettung', ['DL']), offer(3, 'RW', 'Rüstwagen', 'Technik')]
+    const find = (text: string) => searchOffers(offers, text, (key) => (key === 'DL' ? 'Hubrettungsfahrzeug' : key)).map((o) => o.id)
+    expect(find('lf20')).toEqual([1])
+    expect(find('korb leiter')).toEqual([2])
+    expect(find('hubrettungsf')).toEqual([2])
+    expect(find('RUST')).toEqual([3])
+    expect(find(' ')).toEqual([1, 2, 3])
+    expect(find('boot')).toEqual([])
+    const hlf = offer(4, 'HLF 20', 'Hilfeleistungslöschgruppenfahrzeug', 'Löschfahrzeuge')
+    expect(bestOffer([hlf, ...offers], 'lf 20')?.id).toBe(1)
+    expect(bestOffer([hlf, ...offers], 'fahrzeug')?.id).toBe(4)
+    expect(bestOffer([], 'x')).toBeUndefined()
   })
 
   it('explains what one vehicle does when pumping', () => {

@@ -961,6 +961,8 @@ export interface ChatMessage {
   text: string
   createdAt: string
   deleted: boolean
+  /** Auf Discord geschrieben. */
+  fromDiscord?: boolean
 }
 
 export interface MajorTemplate {
@@ -1680,6 +1682,8 @@ export interface DiscordAccount {
   invite: string
   /** Credits, die das Verknüpfen noch bringt, 0 ohne. */
   reward: number
+  /** Link in den Bereich des eigenen Verbunds, leer ohne. */
+  alliance: string
   /** Name des verknüpften Discord-Kontos. */
   name?: string
 }

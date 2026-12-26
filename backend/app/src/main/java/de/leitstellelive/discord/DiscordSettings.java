@@ -88,6 +88,15 @@ public class DiscordSettings {
     }
 
     /**
+     * Eigene Bereiche der Verbünde, siehe {@link DiscordAlliances}.
+     *
+     * @param minMembers so viele Mitglieder müssen verknüpft und auf dem Server sein
+     * @param max        so viele Bereiche höchstens, jeder braucht acht Kanäle und eine Rolle
+     */
+    public record Alliances(boolean on, int minMembers, int max) {
+    }
+
+    /**
      * @param maxOpen offene Tickets je Mitglied
      * @param news    Neuigkeiten des Spiels in den Kanal für Ankündigungen übernehmen
      * @param events  Beginn und Ende von Events melden
@@ -106,7 +115,7 @@ public class DiscordSettings {
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
-                          TikTok tiktok, DiscordLife life, String gameUrl) {
+                          TikTok tiktok, DiscordLife life, Alliances alliances, String gameUrl) {
 
         int rgb() {
             return Integer.parseInt(color.substring(1), 16);
@@ -346,6 +355,7 @@ public class DiscordSettings {
         checkGuard(o.guard);
         checkTikTok(o.tiktok);
         DiscordLife.check(o.life);
+        require(between(o.alliances.minMembers, 1, 50) && between(o.alliances.max, 1, 55), "Bereiche für Verbünde gibt es ab 1 bis 50 Mitgliedern, höchstens 55 Stück.");
         for (Pick step : DiscordBase.steps(o).values()) {
             require(o.roleNames.keySet().stream().noneMatch(key -> DiscordLayout.alike(o.role(key).name, step.name))
                     && o.picks().stream().noneMatch(p -> DiscordLayout.alike(p.name, step.name)), "Die Rolle " + step.name + " gibt es schon.");
@@ -438,6 +448,7 @@ public class DiscordSettings {
     /** Nach dem Leeren eines Servers. */
     @Transactional
     public void forget(long guild) {
+        db.sql("DELETE FROM discord_alliances WHERE guild_id = :guild").param("guild", guild).update();
         db.sql("DELETE FROM discord_objects WHERE guild_id = :guild").param("guild", guild).update();
         db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE guild_id = :guild "
                 + "AND closed_at IS NULL").param("guild", guild).update();
