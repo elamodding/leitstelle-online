@@ -160,6 +160,41 @@ class AaoTest extends IntegrationTest {
     }
 
     @Test
+    void presetsKnowAlternativesStationsAndWhenTheyFit() throws Exception {
+        Client player = player();
+        long station = station(player);
+        Map<String, Object> either = new HashMap<>(LF);
+        either.put("or", List.of(Map.of("kind", "type", "key", "dlk-23")));
+        either.put("buildingId", station);
+        Map<String, Object> body = preset("Feuer", 1, "#ff0000", List.of(either, LF));
+        body.putAll(Map.of("folder", " Brand ", "words", List.of("brand", " Rauch "), "orgs", List.of("fire"), "fillUp", true, "direct", true));
+
+        Response created = create(player, body);
+
+        assertThat(created.status()).as("%s", created.body()).isEqualTo(200);
+        JsonNode saved = aao(player).get(0);
+        assertThat(saved.get("folder").asText()).isEqualTo("Brand");
+        assertThat(saved.get("words")).extracting(JsonNode::asText).containsExactly("brand", "Rauch");
+        assertThat(saved.get("orgs")).extracting(JsonNode::asText).containsExactly("fire");
+        assertThat(saved.get("fillUp").asBoolean()).isTrue();
+        assertThat(saved.get("direct").asBoolean()).isTrue();
+        assertThat(saved.get("items").get(0)).isEqualTo(mapper.readTree(mapper.writeValueAsString(either)));
+        assertThat(saved.get("items").get(1)).isEqualTo(mapper.valueToTree(LF));
+
+        long foreign = station(player());
+        for (Map<String, Object> wrong : List.<Map<String, Object>>of(Map.of("buildingId", foreign), Map.of("or", List.of(Map.of("kind", "role", "key", "XYZ"))),
+                Map.of("or", List.of(Map.of("kind", "role", "key", "LF"))))) {
+            Map<String, Object> bad = new HashMap<>(LF);
+            bad.putAll(wrong);
+            assertThat(create(player, preset("X", null, "#ff0000", List.of(bad))).status()).as("%s", wrong).isEqualTo(400);
+        }
+        Map<String, Object> org = preset("X", null);
+        org.put("orgs", List.of("army"));
+        assertThat(create(player, org).status()).isEqualTo(400);
+        assertThat(aao(player)).hasSize(1);
+    }
+
+    @Test
     void numberOfPresetsIsLimited() {
         Client player = player();
         // 49 direkt, sonst greift vorher die Anfragebegrenzung je Spieler.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
-import { isCenter, isUnfinished } from '@/lib/construction'
+import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { BuildingType, Org } from '@/lib/types'
@@ -22,9 +22,7 @@ const own = computed(() => [...game.buildings.values()].filter((b) => !b.allianc
 /** Von manchen Gebäuden reicht eines. */
 const enough = (type: BuildingType) => {
   const mine = [...game.buildings.values()].filter((b) => !b.allianceId)
-  return (type.capacity.maxPerPlayer > 0 && mine.filter((b) => b.typeId === type.id).length >= type.capacity.maxPerPlayer)
-    // Eine Leitstelle in der Wache ersetzt das eigene Gebäude.
-    || (type.capacity.controlCenter && mine.some((b) => b.typeId !== type.id && isCenter(b, game.buildingType.get(b.typeId))))
+  return type.capacity.maxPerPlayer > 0 && mine.filter((b) => b.typeId === type.id).length >= type.capacity.maxPerPlayer
 }
 const locked = (type: BuildingType, alliance: boolean) => !alliance && (own.value < type.capacity.minBuildings || enough(type))
 

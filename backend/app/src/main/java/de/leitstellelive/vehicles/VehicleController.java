@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -60,10 +63,25 @@ class VehicleController {
         return equipment.load(user.id(), id, body.vehicleId);
     }
 
-    /** Ohne Erstattung. */
+    @GetMapping("/api/v1/equipment/{id}/resale")
+    Resale.Offer equipmentResale(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return equipment.resale(user.id(), id);
+    }
+
     @DeleteMapping("/api/v1/equipment/{id}")
-    Building scrap(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
-        return equipment.remove(user.id(), id);
+    Building sellEquipment(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam(required = false) Long price) {
+        return equipment.sell(user.id(), id, price);
+    }
+
+    @GetMapping("/api/v1/vehicles/{id}/resale")
+    Resale.Offer resale(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return vehicles.resale(user.id(), id);
+    }
+
+    @DeleteMapping("/api/v1/vehicles/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void sell(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam long price) {
+        vehicles.sell(user.id(), id, price);
     }
 
     @GetMapping("/api/v1/vehicles/{id}/missions")

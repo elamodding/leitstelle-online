@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.57.0
+
+Die AAO denkt jetzt mit und schlägt dir das Passende vor. Dazu verkaufst du Fahrzeuge, die du nicht mehr brauchst, und baust so viele Leitstellen, wie du willst.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Neue AAO:** Vorlagen, die zum Einsatz passen, stehen ganz oben. Dafür gibst du ihnen Stichworte oder Organisationen mit. „Alle“ und deine eigenen
+  Gruppen erreichst du über die Reiter daneben
+- **Ersatzfahrzeuge:** Nenne Alternativen, zum Beispiel „HLF oder LF“. Ein Eintrag kann auch fest zu einer Wache gehören
+- **Nur auffüllen:** Solche Vorlagen ergänzen, was dem Einsatz noch fehlt, statt alles neu auszuwählen
+- **Sofort alarmieren:** Auf Wunsch genügt ein Klick, dann rücken die Fahrzeuge direkt aus
+- **Schneller zur eigenen Vorlage:** Speichere deine aktuelle Auswahl als Vorlage, kopiere eine vorhandene oder übernimm Vorschläge, die zu deinem Fuhrpark passen
+- Jede Vorlage zeigt, ob alle Fahrzeuge frei sind oder wie viele fehlen. Mit der Taste 0 wählst du die passenden Fahrzeuge aus, „Alle abwählen“ leert die Auswahl
+- **Fahrzeuge verkaufen:** In den Fahrzeugdetails verkaufst du ein Fahrzeug, das auf der Wache steht, und bekommst einen Teil des Kaufpreises zurück. Die
+  Besatzung und die Ausrüstung bleiben auf der Wache. Auch Anhänger, Abrollbehälter und Rollcontainer lassen sich verkaufen
+- **Beliebig viele Leitstellen:** Baue so viele, wie du willst, als eigenes Gebäude oder in deinen Berufsfeuerwehren. Mit jeder besetzten Leitstelle
+  übernehmen deine Disponenten mehr Einsätze am Tag und in kürzeren Abständen
+- **MTW OV ohne Ausbau:** Den Mannschaftstransportwagen des Ortsverbands kaufst du beim THW jetzt direkt. Hattest du den Ausbau schon, behältst du seine
+  zwei Stellplätze, dort steht nun jedes Fahrzeug
+- **Creator auf Discord:** Ein neuer Kanal zeigt alle Creator mit ihrem Code und wie viele Spieler darüber gekommen sind
+
 ## 0.56.0
 
 Jeden Tag etwas zu tun: Im neuen Fenster „Missionen“ warten Ziele für den Tag, die Woche und den Monat. Und Lehrgänge besucht ihr jetzt gemeinsam im Verbund.

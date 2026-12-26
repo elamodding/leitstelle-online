@@ -9,7 +9,7 @@ import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
-import AaoBar from './AaoBar.vue'
+import AaoBar, { type AaoPreview } from './AaoBar.vue'
 import AlarmTray from './AlarmTray.vue'
 import BaseDialog from './BaseDialog.vue'
 import DistanceFilter from './DistanceFilter.vue'
@@ -125,20 +125,39 @@ function toggle(vehicle: Vehicle) {
   }
 }
 
-/** Ergänzt die Auswahl um die nächsten freien Fahrzeuge. Zweimal ausgelöst heißt doppelte Stärke. */
+/** Was für diesen Einsatz schon eingeplant ist. */
+const planned = computed(() => [...chosen.value, ...onSite.value, ...enroute.value, ...queued.value, ...queuedOthers.value])
+const freeOnes = computed(() => candidates.value.filter((v) => game.me && availability(v, props.id) === 'free' && !selected.value.has(v.id)
+  && inRange(game.typeOf(v), times.value.get(v.id), game.me.settings)))
+const pickFor = (preset: AaoPreset) => chooseVehicles(preset, freeOnes.value, times.value, game.typeOf, preset.fillUp ? planned.value : [])
+
+function preview(preset: AaoPreset): AaoPreview | undefined {
+  if (loadingTimes.value || timesFailed.value) return undefined
+  const { vehicles: found, missing } = pickFor(preset)
+  return {
+    found: found.length,
+    missing: missing.reduce((sum, i) => sum + i.count, 0),
+    last: found.length ? Math.max(...found.map((v) => times.value.get(v.id)?.seconds ?? 0)) : undefined,
+  }
+}
+
+/** Ergänzt die Auswahl um die nächsten freien Fahrzeuge. Ohne Auffüllen heißt zweimal ausgelöst doppelte Stärke. */
 function choosePreset(preset: AaoPreset) {
   if (busy.value || !game.me) return
   if (loadingTimes.value) {
     queue.push(() => choosePreset(preset))
     return
   }
-  const { settings } = game.me
-  const free = candidates.value.filter((v) =>
-    availability(v, props.id) === 'free' && !selected.value.has(v.id) && inRange(game.typeOf(v), times.value.get(v.id), settings))
-  const { vehicles: found, missing: short } = chooseVehicles(preset, free, times.value, game.typeOf)
+  const untouched = !selected.value.size
+  const { vehicles: found, missing: short } = pickFor(preset)
   found.forEach(toggle)
   if (short.length) {
-    game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes)}`, 'error')
+    game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes, (id) => game.buildings.get(id)?.name)}`, 'error')
+  } else if (!found.length) {
+    game.toast(`${preset.name}: Dafür ist schon alles eingeplant.`)
+  } else if (preset.direct && untouched) {
+    // Fehlt etwas oder war schon etwas ausgewählt, entscheidet der Spieler selbst.
+    void alarm()
   }
 }
 
@@ -255,6 +274,8 @@ function onKey(event: KeyboardEvent) {
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault()
     show(list.neighbour(props.id, event.key === 'ArrowLeft' ? -1 : 1))
+  } else if (event.key === '0') {
+    if (!event.repeat) chooseSuitable()
   } else if (/^[1-9]$/.test(event.key)) {
     const preset = game.aao.find((p) => p.hotkey === Number(event.key))
     if (preset && !event.repeat) choosePreset(preset)
@@ -302,7 +323,7 @@ function onClick(event: MouseEvent) {
 
       <section class="fleet">
         <h3 data-guide="mission-free">{{ game.simple ? 'Wen schickst du hin?' : 'Freie Fahrzeuge' }}</h3>
-        <AaoBar :disabled="busy" @choose="choosePreset" />
+        <AaoBar :mission="mission" :chosen="chosen" :disabled="busy" :preview="preview" @choose="choosePreset" />
         <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
         <DistanceFilter v-if="game.me && (!game.simple || tooFar)" label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge und THW kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
       </section>
@@ -345,7 +366,7 @@ function onClick(event: MouseEvent) {
     </div>
 
     <template #footer>
-      <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" />
+      <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
       <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
       <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>
@@ -354,7 +375,7 @@ function onClick(event: MouseEvent) {
       <button v-if="mission.major && !mission.global && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
       <button v-else-if="withdrawable" class="btn" :class="{ share: !game.simple }" :disabled="busy" title="Nur noch du siehst den Einsatz, Fahrzeuge anderer rücken ein" @click="unshare">Wieder privat stellen</button>
       <button v-else-if="!mission.major && (!game.simple || game.alliance)" class="btn" :class="{ share: !game.simple }" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
-      <span v-if="!game.simple" class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
+      <span v-if="!game.simple" class="keys muted">1–9: AAO-Vorlage · 0: Passende auswählen · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>
   </BaseDialog>
 </template>

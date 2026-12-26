@@ -60,6 +60,68 @@ class EquipmentTest extends StaffFixtures {
                 .optional().orElse(null);
     }
 
+    private long price(Client player, String path) {
+        Response offer = player.get(path + "/resale");
+        assertThat(offer.status()).as("%s", offer.body()).isEqualTo(200);
+        return offer.body().get("price").asLong();
+    }
+
+    @Test
+    void vehiclesAndEquipmentCanBeSold() {
+        Client player = rich();
+        Client stranger = rich();
+        long station = fireStation(player);
+        long truck = bought(player, station, "lf-20");
+        long first = value("SELECT min(id) FROM vehicles WHERE building_id = :id", station, Long.class);
+        String path = "/api/v1/vehicles/" + truck;
+        long price = price(player, path);
+        long paid = value("SELECT -sum(amount)::bigint FROM transactions WHERE ref_type = 'vehicle' AND ref_id = :id", truck, Long.class);
+        assertThat(price).isEqualTo(paid / 2).isPositive();
+
+        assertThat(stranger.get(path + "/resale").status()).isEqualTo(404);
+        assertThat(stranger.send("DELETE", path + "?price=" + price, null, true).status()).isEqualTo(404);
+        assertThat(player.send("DELETE", path + "?price=" + (price + 1), null, true).status()).as("anderer Preis").isEqualTo(409);
+        db.sql("UPDATE vehicles SET status = 3 WHERE id = :id").param("id", truck).update();
+        assertThat(player.send("DELETE", path + "?price=" + price, null, true).status()).as("unterwegs").isEqualTo(409);
+        db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", truck).update();
+
+        long mission = db.sql("INSERT INTO missions (user_id, org, keyword, description, requirements_json, credits, duration_seconds, geom, address, "
+                        + "work_remaining_ms, created_at) VALUES (:user, 'FIRE', 'Test', '', '[]', 1, 60, ST_SetSRID(ST_MakePoint(13, 52), 4326), '', 60000, now()) "
+                        + "RETURNING id").param("user", player.id).query(Long.class).single();
+        db.sql("INSERT INTO mission_vehicles (mission_id, vehicle_id, state, alarmed_at, arrive_at, transported) VALUES (:m, :v, 'RELEASED', now(), now(), true)")
+                .param("m", mission).param("v", truck).update();
+        assertThat(player.send("DELETE", path + "?price=" + price, null, true).status()).as("zählt noch im Einsatz").isEqualTo(409);
+        db.sql("DELETE FROM missions WHERE id = :id").param("id", mission).update();
+
+        long crew = value("SELECT count(*) FROM personnel WHERE building_id = :id", station, Long.class);
+        long before = credits(player);
+        assertThat(player.send("DELETE", path + "?price=" + price, null, true).status()).isEqualTo(204);
+        assertThat(credits(player)).isEqualTo(before + price);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE id = :id", truck, Long.class)).isZero();
+        assertThat(value("SELECT count(*) FROM personnel WHERE building_id = :id", station, Long.class)).as("die Besatzung bleibt").isEqualTo(crew);
+        assertThat(player.send("DELETE", path + "?price=" + price, null, true).status()).isEqualTo(404);
+
+        db.sql("DELETE FROM transactions WHERE ref_type = 'vehicle' AND ref_id = :id").param("id", first).update();
+        assertThat(price(player, "/api/v1/vehicles/" + first)).as("geschenkt").isZero();
+        db.sql("UPDATE users SET credits = 0 WHERE id = :id").param("id", player.id).update();
+        assertThat(player.send("DELETE", "/api/v1/vehicles/" + first + "?price=0", null, true).status()).as("das letzte Löschfahrzeug ohne Geld für ein neues")
+                .isEqualTo(409);
+    }
+
+    @Test
+    void equipmentPaysPartOfItsPriceBack() {
+        Client player = rich();
+        long station = fireStation(player, "abroll-stellplatz-1");
+        long item = equipped(player, station, "ab-ruest");
+        String path = "/api/v1/equipment/" + item;
+        long price = price(player, path);
+        long before = credits(player);
+        assertThat(price).isPositive();
+        assertThat(player.send("DELETE", path + "?price=" + (price - 1), null, true).status()).isEqualTo(409);
+        assertThat(player.send("DELETE", path + "?price=" + price, null, true).status()).isEqualTo(200);
+        assertThat(credits(player)).isEqualTo(before + price);
+    }
+
     @Test
     void extensionsUnlockVehiclesAndBringTheirOwnBays() {
         Client player = rich();

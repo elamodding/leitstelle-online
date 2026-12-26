@@ -20,9 +20,10 @@ import java.util.stream.Stream;
  * @param counters    Kanäle, deren Namen Zahlen zeigen
  * @param weekly      montags die Besten der letzten Woche
  * @param polls       Befehl für Umfragen
+ * @param creators    Kanal mit allen Creator-Codes und kurzen Zahlen
  */
 public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, boolean suggestions, boolean counters, boolean weekly,
-                          boolean polls) {
+                          boolean polls, boolean creators) {
 
     /**
      * Eigene Sprachkanäle.

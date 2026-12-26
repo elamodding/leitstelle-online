@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.57.0
+
+- **Fahrzeuge verkaufen:** Unter „Wirtschaft“ → „Kosten“ steht, wie viel Prozent des bezahlten Preises es zurückgibt (Vorgabe 50). Es zählt höchstens der
+  heutige Preis, für geschenkte Fahrzeuge gibt es nichts
+- **Leitstellen:** Die Grenze von einer je Spieler ist aufgehoben. Hattest du beim Gebäude „Leitstelle“ eine andere Zahl eingestellt, bleibt sie. Die Pause
+  zwischen zwei Einsätzen der Disponenten teilt sich durch die Zahl der besetzten Leitstellen, das Tagespensum gilt je Disponent
+- **Creator auf Discord:** Der Kanal „creator“ entsteht auch auf schon eingerichteten Servern von selbst und wird alle zehn Minuten aktualisiert. Abschalten
+  lässt er sich unter „Discord“ → „Leben und Spiele“. Einen gelöschten Kanal legt der Bot erst mit „Nur ergänzen“ wieder an
+- **Social-Media-Accounts** holen sich in den Wachendetails unter „Personal“ selbst Leute mit frei gewählten Ausbildungen und geben ausgewählten eine Ausbildung
+- **MTW OV:** Die Erweiterung „Ortsverbands-Mannschaftstransportwagen“ entfällt. Wer sie hatte oder gerade baute, bekommt zwei allgemeine Stellplätze
+- Die Datenbankmigrationen V86 bis V88 laufen automatisch
+
 ## 0.56.0
 
 - **Missionen:** Neuer Bereich „Missionen“ mit dem Recht für Booster. Dort stehen je Zeitraum die Zahl der Missionen, der Bonus und die Liste, aus der

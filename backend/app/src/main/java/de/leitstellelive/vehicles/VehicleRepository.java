@@ -226,6 +226,13 @@ public class VehicleRepository {
                 .param("mission", missionId).query(this::map).list();
     }
 
+    /** Hat es jemanden aus einem Einsatz weggebracht, der noch läuft? Dann erfüllt es dort weiter seine Anforderung. */
+    boolean countsElsewhere(long vehicleId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id "
+                        + "WHERE mv.vehicle_id = :id AND mv.transported AND m.state = 'OPEN')")
+                .param("id", vehicleId).query(Boolean.class).single();
+    }
+
     public long insert(long userId, long buildingId, long typeId, String callsign, LatLon position) {
         return db.sql("""
                         INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, geom)

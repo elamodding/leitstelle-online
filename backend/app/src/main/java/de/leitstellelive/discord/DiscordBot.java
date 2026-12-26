@@ -209,6 +209,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordGames games;
     private final DiscordGiveaways giveaways;
     private final DiscordPulse pulse;
+    private final DiscordCreators creatorList;
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
     private final GameAddress address;
@@ -261,7 +262,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -276,6 +277,7 @@ public class DiscordBot extends ListenerAdapter {
         this.games = games;
         this.giveaways = giveaways;
         this.pulse = pulse;
+        this.creatorList = creatorList;
         this.alliances = alliances;
         this.allianceChat = allianceChat;
         this.address = address;
@@ -1347,7 +1349,7 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {

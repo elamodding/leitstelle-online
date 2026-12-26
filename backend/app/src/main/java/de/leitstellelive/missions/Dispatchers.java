@@ -196,12 +196,14 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         }
         long perDay = settings.getLong("dispatch.perDay");
         Worker worker = staff.stream().filter(w -> !w.trainedAt.isAfter(now) && w.handled < perDay).findFirst().orElse(null);
-        if (worker == null || dispatchedToday(userId) >= perDay * settings.getLong("dispatch.maxPerCenter")) {
+        if (worker == null || dispatchedToday(userId) >= perDay * settings.getLong("dispatch.maxPerCenter") * centers(userId)) {
             Instant next = worker != null ? tomorrow() : staff.stream().map(Worker::trainedAt).filter(t -> t.isAfter(now)).min(Instant::compareTo)
                     .filter(t -> t.isBefore(tomorrow())).orElseGet(Dispatchers::tomorrow);
             return earliest(watch, next);
         }
-        Duration interval = Duration.ofMinutes(settings.getLong("dispatch.intervalMinutes"));
+        // Jede besetzte Leitstelle arbeitet für sich, mit zweien geht es also doppelt so schnell.
+        long manned = staff.stream().filter(w -> !w.trainedAt.isAfter(now)).map(Worker::buildingId).distinct().count();
+        Duration interval = Duration.ofMinutes(settings.getLong("dispatch.intervalMinutes")).dividedBy(manned);
         Instant due = db.sql("SELECT max(dispatched_at) AS at FROM missions WHERE user_id = :user").param("user", userId)
                 .query((rs, i) -> new Instant[] {Sql.instant(rs, "at")}).single()[0];
         if (due != null && due.plus(interval).isAfter(now)) {
@@ -237,10 +239,14 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
                         rs.getInt("handled"), rs.getString("kind"))).list();
     }
 
-    /** Entlassen und neu Einstellen bringt so höchstens das Pensum einer voll besetzten Leitstelle. */
+    /** Entlassen und neu Einstellen bringt so höchstens das Pensum der voll besetzten Leitstellen. */
     private long dispatchedToday(long userId) {
         return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND dispatched_at >= :start").param("user", userId)
                 .param("start", Sql.ts(LocalDate.now(ZONE).atStartOfDay(ZONE).toInstant())).query(Long.class).single();
+    }
+
+    private long centers(long userId) {
+        return buildings.ofUser(userId).stream().filter(b -> b.control() != null && !b.unfinished()).count();
     }
 
     private List<Long> running(long userId) {

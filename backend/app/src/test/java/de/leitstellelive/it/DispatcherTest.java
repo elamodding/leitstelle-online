@@ -68,12 +68,9 @@ class DispatcherTest extends StaffFixtures {
     }
 
     @Test
-    void centerIsBuiltOnceAndTrainsUpToFive() {
+    void eachCenterTrainsUpToFive() {
         Client player = rich();
         long center = center(player);
-        Response second = post(player, "leitstelle", "Noch eine");
-        assertThat(second.status()).isEqualTo(409);
-        assertThat(second.body().toString()).contains("höchstens 1");
 
         long before = credits(player);
         Response hired = hire(player, center);
@@ -123,11 +120,10 @@ class DispatcherTest extends StaffFixtures {
         long second = building(player, "feuerwache", "Zweite");
         building(player, "rettungswache", "Dritte");
         Response again = player.post("/api/v1/buildings/" + second + "/extensions", ils);
-        assertThat(again.status()).isEqualTo(409);
-        assertThat(again.body().toString()).contains("schon eine Leitstelle");
-        long credits = credits(player);
-        assertThat(post(player, "leitstelle", "Eigene").status()).isEqualTo(409);
-        assertThat(credits(player)).as("nichts bezahlt").isEqualTo(credits);
+        assertThat(again.status()).as("so viele Leitstellen, wie man will").isEqualTo(200);
+        for (int i = 0; i < 3; i++) {
+            assertThat(post(player, "leitstelle", "Eigene " + i).status()).isEqualTo(200);
+        }
 
         vehicle(player, station);
         assertThat(hire(player, station).status()).isEqualTo(200);
@@ -135,14 +131,6 @@ class DispatcherTest extends StaffFixtures {
         readyAndAway(player);
         dispatchers.run(player.id);
         assertThat(dispatcherOf(mission)).isNotEmpty();
-    }
-
-    @Test
-    void withACenterOfItsOwnNoStationGetsOne() {
-        Client player = rich();
-        long station = station(player);
-        center(player);
-        assertThat(player.post("/api/v1/buildings/" + station + "/extensions", Map.of("key", "ils")).status()).isEqualTo(409);
     }
 
     @Test

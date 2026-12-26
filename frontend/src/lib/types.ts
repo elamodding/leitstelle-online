@@ -390,6 +390,12 @@ export interface Relocation {
   nextAt?: string
 }
 
+/** Was es für ein Fahrzeug oder Ausrüstung noch gibt. Für Geschenktes gibt es nichts. */
+export interface Resale {
+  price: number
+  paid: number
+}
+
 export interface Demolition {
   refund: number
   fee: number
@@ -509,10 +515,17 @@ export interface Member {
 }
 
 /** `role`: beliebiges Fahrzeug mit dieser Funktion, `type`: genau dieser Fahrzeugtyp. */
-export interface AaoItem {
+export interface AaoKind {
   kind: 'role' | 'type'
   key: string
+}
+
+export interface AaoItem extends AaoKind {
   count: number
+  /** Gleichwertige Fahrzeuge. */
+  or?: AaoKind[]
+  /** Nur Fahrzeuge dieser Wache. */
+  buildingId?: number
 }
 
 export interface AaoPreset {
@@ -522,6 +535,15 @@ export interface AaoPreset {
   hotkey?: number
   color: string
   items: AaoItem[]
+  /** Gruppe im Einsatzfenster, leer für keine. */
+  folder: string
+  /** Teile des Stichworts, zu denen die Vorlage passt. */
+  words: string[]
+  orgs: Org[]
+  /** Zieht ab, was schon ausgewählt, unterwegs oder vor Ort ist. */
+  fillUp: boolean
+  /** Alarmiert sofort, wenn alle Fahrzeuge frei sind. */
+  direct: boolean
 }
 
 export interface VehicleMission {

@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isHome as home } from '@/lib/courses'
 import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
+import { formatNumber } from '@/lib/format'
 import { requiredText } from '@/lib/staff'
 import type { Building, BuildingType, Equipment, EquipmentType, Vehicle } from '@/lib/types'
 
@@ -11,7 +12,7 @@ import type { Building, BuildingType, Equipment, EquipmentType, Vehicle } from '
 const props = defineProps<{ building: Building; type?: BuildingType; vehicle?: Vehicle }>()
 const game = useGame()
 const busy = ref(false)
-const scrapping = ref<number>()
+const selling = ref<{ id: number; price: number }>()
 
 const typeOf = (item: Equipment) => game.equipmentType.get(item.typeId)
 const loadedOn = (vehicle: Vehicle, except?: Equipment) => props.building.equipment
@@ -43,13 +44,16 @@ async function run(action: () => Promise<Building>) {
   busy.value = false
 }
 const load = (item: Equipment, vehicle?: number) => run(() => api.loadEquipment(item.id, vehicle))
-async function scrap(item: Equipment) {
-  if (scrapping.value !== item.id) {
-    scrapping.value = item.id
+/** Erst nachsehen, was es dafür gibt, dann verkaufen. */
+async function sell(item: Equipment) {
+  if (selling.value?.id !== item.id) {
+    const offer = await game.attempt(() => api.equipmentResale(item.id))
+    selling.value = offer ? { id: item.id, price: offer.price } : undefined
     return
   }
-  scrapping.value = undefined
-  await run(() => api.scrapEquipment(item.id))
+  const { price } = selling.value
+  selling.value = undefined
+  await run(() => api.sellEquipment(item.id, price))
 }
 const select = (item: Equipment, event: Event) => load(item, Number((event.target as HTMLSelectElement).value) || undefined)
 </script>
@@ -71,8 +75,8 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
             <option value="">steht auf der Wache</option>
             <option v-for="v in choices(item)" :key="v.id" :value="v.id" :disabled="!!problem(item, v)">{{ v.callsign }} · {{ game.vehicleType.get(v.typeId)?.shortName }}{{ problem(item, v) ? ` (${problem(item, v)})` : '' }}</option>
           </select>
-          <button class="btn btn-small" :disabled="busy || away(item)" :aria-label="`${typeOf(item)!.shortName} ausmustern`" @click="scrap(item)" @blur="scrapping = undefined">
-            {{ scrapping === item.id ? 'Ohne Erstattung ausmustern?' : 'Ausmustern' }}
+          <button class="btn btn-small" :disabled="busy || away(item)" :aria-label="`${typeOf(item)!.shortName} verkaufen`" @click="sell(item)" @blur="selling = undefined">
+            {{ selling?.id === item.id ? `Für ${formatNumber(selling.price)} Credits verkaufen?` : 'Verkaufen' }}
           </button>
         </template>
       </li>

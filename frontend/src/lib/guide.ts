@@ -91,7 +91,7 @@ export const LESSONS: Lesson[] = [
     steps: [
       [info('aao-list', 'Deine Alarmvorlagen', 'AAO heißt Alarm- und Ausrückeordnung. Eine Vorlage merkt sich, welche Fahrzeuge zusammen losfahren. Im Einsatzfenster genügt dann ein Druck auf die Vorlage oder ihre Taste, und die nächsten freien Fahrzeuge sind ausgewählt.', 'aao'),
         act('aao-open', 'Öffne die AAO', 'Drücke auf „AAO“, dort liegen deine Alarmvorlagen.'), MENU],
-      [info('aao-new', 'Eigene Vorlage anlegen', 'Gib ihr einen Namen, eine Taste und die Fahrzeuge. Ein guter Anfang: ein Löschfahrzeug auf Taste 1, ein Rettungswagen auf Taste 2.'),
+      [info('aao-new', 'Eigene Vorlage anlegen', 'Gib ihr einen Namen, eine Taste und die Fahrzeuge. Noch schneller geht es mit den Vorschlägen für deinen Fuhrpark. Mit Stichworten erscheint die Vorlage bei passenden Einsätzen von selbst vorn.'),
         act('aao-open', 'Öffne die AAO', 'Drücke auf „AAO“, dort liegen deine Alarmvorlagen.'), MENU],
     ],
   },

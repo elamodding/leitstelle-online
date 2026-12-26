@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { isAway, isHome } from '@/lib/courses'
 import { dutyText, offDutyText } from '@/lib/duty'
 import { droneChoice, fittedType } from '@/lib/drone'
@@ -18,6 +18,7 @@ import DutyFields from './DutyFields.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
+import ResaleSection from './ResaleSection.vue'
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
@@ -246,6 +247,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </tbody>
     </table>
     <p v-else class="empty">{{ history ? 'Noch keine Einsätze.' : 'Einsätze werden geladen …' }}</p>
+
+    <ResaleSection v-if="!viewedPlayer" :vehicle="vehicle" :home="home" @sold="emit('close')" />
   </BaseDialog>
 </template>
 

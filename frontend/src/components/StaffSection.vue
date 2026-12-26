@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { isAway, isHome } from '@/lib/courses'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
@@ -9,6 +9,7 @@ import { trainingName } from '@/lib/staff'
 import type { Building, Member } from '@/lib/types'
 import CampaignSection from './CampaignSection.vue'
 import SortHeader from './SortHeader.vue'
+import StaffGrant from './StaffGrant.vue'
 
 /** Personal einer Wache: werben, entlassen, Ausbildungen und Einteilung sehen. */
 const props = defineProps<{ building: Building; members: Member[]; loaded: boolean }>()
@@ -58,6 +59,7 @@ async function dismiss() {
 <template>
   <h3>Personal <span class="muted">{{ building.personnel }} von {{ building.personnelCapacity }} Plätzen belegt</span></h3>
   <CampaignSection v-if="!building.allianceId" :building="building" />
+  <StaffGrant v-if="game.me?.social && !building.allianceId && !viewedPlayer" :building="building" :selected="[...selected]" @changed="emit('changed')" />
   <div class="bar">
     <button type="button" class="btn dismiss" :disabled="busy || !chosen.length" @click="dismiss" @blur="confirming = false">{{ confirming ? `${chosen.length} wirklich entlassen?` : `Ausgewählte entlassen (${chosen.length})` }}</button>
   </div>
