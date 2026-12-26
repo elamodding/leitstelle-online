@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.58.0
+
+Startet mit eurem Verbund ein eigenes Event: Ihr sucht euch eine Region aus, und dort kommt bis zu zwei Stunden lang jede Minute ein neuer Einsatz.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Verbandsevents:** Im Verbandsmenü gibt es die neue Seite „Events“. Gib deinem Event einen Namen, bestimme Dauer und Umkreis und wähle die Region auf der
+  Karte. Bezahlt wird aus der Verbundskasse
+- Während des Events entsteht dort jede Minute ein Einsatz, der zu euren Fahrzeugen passt. Alle Einsätze sind für den ganzen Verbund freigegeben und bringen
+  mehr Credits als sonst
+- Die Region ist auf der Karte eingezeichnet, und die Einsatzliste zeigt oben, wie lange das Event noch läuft. Auf der Seite „Events“ siehst du, wie viele
+  Einsätze ihr geschafft und wie viele Credits ihr verdient habt
+- Starten darf, wer das neue Recht „Events“ hat. Alle Ränge, die bisher Großlagen starten durften, haben es schon
+- Hat euer Verbund einen Bereich auf Discord, steht das Event auch dort bei den Einsätzen
+- **THW ohne Grenzen:** Hast du ein THW, siehst du freigegebene THW-Einsätze deines Verbunds jetzt in ganz Deutschland, egal wie weit sie weg sind
+
 ## 0.57.0
 
 Die AAO denkt jetzt mit und schlägt dir das Passende vor. Dazu verkaufst du Fahrzeuge, die du nicht mehr brauchst, und baust so viele Leitstellen, wie du willst.

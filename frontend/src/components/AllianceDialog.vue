@@ -5,6 +5,7 @@ import { PAGES } from '@/lib/alliance'
 import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
 import AllianceCourses from './AllianceCourses.vue'
+import AllianceEvents from './AllianceEvents.vue'
 import AllianceJoin from './AllianceJoin.vue'
 import AllianceMajors from './AllianceMajors.vue'
 import AllianceMembers from './AllianceMembers.vue'
@@ -67,6 +68,7 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
         <AllianceBuildings v-else-if="current === 'buildings'" @close="emit('close')" />
         <AllianceCourses v-else-if="current === 'courses'" />
         <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
+        <AllianceEvents v-else-if="current === 'events'" @close="emit('close')" />
         <AllianceAds v-else-if="current === 'ads'" />
         <AllianceProfileForm v-else-if="current === 'profile'" @saved="chosen = 'overview'" />
         <div v-else class="pane">

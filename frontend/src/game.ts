@@ -5,12 +5,12 @@ import { api, ApiError, viewedPlayer } from './lib/api'
 import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { isHome } from '@/lib/courses'
-import { formatNumber } from './lib/format'
+import { formatClock, formatNumber } from './lib/format'
 import { isRecent, rememberedUpdate, rememberUpdate } from './lib/update'
 import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { isEmergency, poseAt } from './lib/route'
-import { isInReach } from './lib/mission'
+import { isInReach, isMajor, sharedReach } from './lib/mission'
 import { playAlert } from './lib/sound'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
@@ -52,7 +52,7 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'ads' | 'rules' | 'profile'
+export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'ads' | 'rules' | 'profile'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
@@ -60,6 +60,7 @@ export type HelpTab = 'news' | 'guide' | 'tickets'
 export type Placing =
   | { kind: 'building'; name: string; type: BuildingType; alliance: boolean }
   | { kind: 'major'; name: string; template: MajorTemplate }
+  | { kind: 'event'; name: string; radius: number; minutes: number; price: number }
   | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
 type Dialog =
@@ -133,8 +134,8 @@ const DEFAULT_LIMITS: World['limits'] = {
   missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
-  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-  majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
+  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+  majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
 const NO_REWARDS: Rewards = {
@@ -159,7 +160,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [],
   })
   const limits = computed(() => world.value.limits)
@@ -363,7 +364,8 @@ export const useGame = defineStore('game', () => {
   /** Als Text, damit nicht jede Fahrzeugmeldung Karte und Liste neu rechnen lässt. */
   const ownTargets = computed(() => [...new Set([...vehicles.value.values()].map((v) => v.missionId).filter((id) => id !== undefined && id !== null))].sort().join())
   const involved = computed(() => new Set(ownTargets.value.split(',').filter(Boolean).map(Number)))
-  const reaches = (mission: Mission) => isInReach(mission, me.value?.id, limits.value.allianceMissionKm, ownStations.value, (id) => involved.value.has(id))
+  const hasThw = computed(() => ownStations.value.some((b) => buildingType.value.get(b.typeId)?.org === 'thw'))
+  const reaches = (mission: Mission) => isInReach(mission, me.value?.id, sharedReach(mission, limits.value, hasThw.value), ownStations.value, (id) => involved.value.has(id))
   /** Was Liste und Karte zeigen: ohne freigegebene Einsätze am anderen Ende des Landes. */
   const shownMissions = computed(() => new Map([...missions.value].filter(([, m]) => reaches(m))))
   const vehiclesAt = (mission: Mission) => {
@@ -543,7 +545,7 @@ export const useGame = defineStore('game', () => {
     memberBuildings.value = new Map(s.allianceBuildings.map((b) => [b.id, b]))
     mapId++
     void loadDesigns()
-    if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.alliance)) placing.value = null
+    if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.kind === 'event' || placing.value?.alliance)) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
   }
 
@@ -655,6 +657,8 @@ export const useGame = defineStore('game', () => {
       case 'mission.created':
         if (!finished.has(event.data.id) && putNewer(missions, event.data)) {
           if (event.data.global) toast(`Globale Großschadenslage für alle: ${event.data.keyword}, ${event.data.address}`)
+          // Während eines Events kommt jede Minute einer dazu, die Meldung steht beim Beginn.
+          else if (event.data.special === 'ALLIANCE_EVENT') break
           else if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
           else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
           // Ein Notruf klingelt, bis jemand abhebt, siehe ringing.ts.
@@ -678,7 +682,7 @@ export const useGame = defineStore('game', () => {
         if (!finished.has(event.data.id) && !withdrawn.has(event.data.id)) {
           const old = missions.value.get(event.data.id)
           const before = old?.keyword
-          const concerned = event.data.major || event.data.ownerId === me.value?.id
+          const concerned = isMajor(event.data) || !event.data.major && event.data.ownerId === me.value?.id
           // Das eigene Einstufen eines Notrufs ändert das Stichwort auch, ist aber keine Neuigkeit.
           const news = before !== event.data.keyword && event.data.call?.state !== 'CLASSIFIED'
           if (putNewer(missions, event.data) && concerned && before && news) {
@@ -748,7 +752,7 @@ export const useGame = defineStore('game', () => {
           if (success && credits > 0) reward.value = { id, credits, lat: mission.lat, lon: mission.lon }
           if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success')
           // Fremde Einsätze ohne eigene Beteiligung verschwinden still.
-          else if (mission.major || mission.ownerId === me.value?.id) {
+          else if (isMajor(mission) || mission.special !== 'ALLIANCE_EVENT' && mission.ownerId === me.value?.id) {
             toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
           }
           if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
@@ -792,6 +796,13 @@ export const useGame = defineStore('game', () => {
           const treasury = event.data.version < treasuryVersion ? alliance.value?.treasury : undefined
           const members = (a?: Alliance) => a?.members.map((m) => m.id).sort().join()
           const changed = members(alliance.value) !== members(event.data)
+          const same = alliance.value?.id === event.data.id
+          const running = same ? alliance.value?.event : undefined
+          const started = same ? event.data.event : undefined
+          if (started && started.id !== running?.id) {
+            toast(`Verbandsevent „${started.name}“ hat begonnen. Bis ${formatClock(started.endsAt)} Uhr gibt es laufend Einsätze für euch alle.`, 'success')
+            if (sound.value) playAlert()
+          } else if (running && !started) toast(`Verbandsevent „${running.name}“ ist zu Ende. Offene Einsätze könnt ihr noch abarbeiten.`)
           alliance.value = treasury === undefined ? event.data : { ...event.data, treasury }
           if (changed) {
             void loadAllianceMap()

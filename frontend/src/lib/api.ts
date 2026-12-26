@@ -1,4 +1,5 @@
 import type {
+  AllianceEvents,
   CreatorCode,
   CreatorReward,
   Duty,
@@ -356,6 +357,9 @@ export const api = {
     request<Building>('POST', `/api/v1/alliance/buildings/${id}/extensions`, { key }),
   startMajor: (template: string, lat: number, lon: number) =>
     request<{ id: number }>('POST', '/api/v1/alliance/major-missions', { template, lat, lon }),
+  allianceEvents: () => request<AllianceEvents>('GET', '/api/v1/alliance/events'),
+  startAllianceEvent: (plan: { name: string; lat: number; lon: number; radius: number; minutes: number; price: number }) => request<AllianceEvents>('POST', '/api/v1/alliance/events', plan),
+  stopAllianceEvent: () => request<AllianceEvents>('DELETE', '/api/v1/alliance/events/running'),
   abortMajor: (id: number) => request<void>('DELETE', `/api/v1/alliance/major-missions/${id}`),
   chat: (text: string, recipientId?: number) => request<void>('POST', '/api/v1/chat', { text, recipientId }),
   deleteChat: (id: number) => request<void>('DELETE', `/api/v1/chat/${id}`),

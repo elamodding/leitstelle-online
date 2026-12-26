@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration, formatNumber } from '@/lib/format'
+import { isMajor } from '@/lib/mission'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { MajorTemplate, Org } from '@/lib/types'
 import OrgIcon from './OrgIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const running = computed(() => [...game.missions.values()].filter((m) => m.major && !m.global))
+const running = computed(() => [...game.missions.values()].filter((m) => isMajor(m) && !m.global))
 /** Sekunden bis zur nächsten erlaubten Großlage. */
 const wait = computed(() => {
   const at = game.alliance?.majorAvailableAt

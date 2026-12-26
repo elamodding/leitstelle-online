@@ -15,7 +15,7 @@ const matches = (filter: SituationFilter, item: { userId: number; allianceId?: n
   text.toLowerCase().includes(filter.text.trim().toLowerCase())
 
 export const filterMissions = (list: Iterable<LiveMission>, filter: SituationFilter) =>
-  [...list].filter((m) => (!filter.special || m.special) && matches(filter, m, `${m.keyword} ${m.address} ${m.owner}`))
+  [...list].filter((m) => (!filter.special || m.special && m.special !== 'ALLIANCE_EVENT') && matches(filter, m, `${m.keyword} ${m.address} ${m.owner}`))
 
 /** Bei einer Einsatzauswahl bleiben auch alle Fahrzeuge auf dem Weg zu einem gezeigten Einsatz sichtbar. */
 export function filterVehicles(list: Iterable<LiveVehicle>, filter: SituationFilter, missions: Set<number>) {

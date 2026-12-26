@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { formatDuration } from '@/lib/format'
 import type { MissionPhase, MissionScope } from '@/lib/mission'
 import { speedText } from '@/lib/tempo'
 import type { PersonKind } from '@/lib/types'
@@ -36,6 +37,10 @@ const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }
 
 const game = useGame()
 const list = useMissionList()
+const eventLeft = computed(() => {
+  const end = game.alliance?.event?.endsAt
+  return end ? formatDuration(Math.max(0, (Date.parse(end) - game.now) / 1000)) : ''
+})
 
 /** Weitere Filter sind erst auf Wunsch zu sehen. Der Knopf zeigt, wie viele davon gerade wirken. */
 const more = ref(false)
@@ -104,6 +109,10 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
         </div>
       </div>
     </template>
+    <button v-if="game.alliance?.event" class="event" @click="game.dialog = { kind: 'alliance', tab: 'events' }">
+      <UiIcon name="bolt" :size="16" /><span>Verbandsevent „{{ game.alliance.event.name }}“</span>
+      <b>{{ eventLeft }}</b>
+    </button>
     <div v-if="list.hiddenMissions.length" class="hidden">
       <span>{{ list.showsHidden ? 'Du siehst nur ausgeblendete Einsätze.' : `${list.hiddenMissions.length} ${list.hiddenMissions.length === 1 ? 'Einsatz' : 'Einsätze'} ausgeblendet` }}</span>
       <button class="btn btn-small" :aria-pressed="list.showsHidden" @click="list.showsHidden = !list.showsHidden">{{ list.showsHidden ? 'Zurück zur Liste' : 'Anzeigen' }}</button>
@@ -143,6 +152,10 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 .controls .input { padding: 5px 8px; }
 .sort { flex: 0 1 auto; width: auto; }
 .search { flex: 1 1 130px; min-width: 0; }
+.event { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; background: var(--surface-2); border: 0; border-left: 3px solid var(--brand-red); border-bottom: 1px solid var(--line); text-align: left; }
+.event span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event b { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+.event:hover { background: var(--hover); }
 .hidden { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 13px; }
 .reset { margin-top: 8px; }
 .list { position: relative; display: grid; }

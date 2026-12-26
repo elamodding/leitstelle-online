@@ -1,5 +1,5 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
   Account, Address, AdminSession, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
@@ -102,6 +102,9 @@ export const adminApi = {
   removeMember: (userId: number) => remove(`/players/${userId}/alliance`),
   bookTreasury: (id: number, amount: number, set: boolean, reason: string) =>
     post(`/alliances/${id}/treasury`, { amount, set, reason }),
+  allianceEvents: (id: number) => get<AllianceEvents>(`/alliances/${id}/events`),
+  startAllianceEvent: (id: number, plan: { name: string; lat: number; lon: number; radius: number; minutes: number }) => post<AllianceEvents>(`/alliances/${id}/events`, plan),
+  stopAllianceEvent: (id: number) => remove(`/alliances/${id}/events/running`),
   setTax: (id: number, percent: number) => put(`/alliances/${id}/tax`, { percent }),
   dissolveAlliance: (id: number) => remove(`/alliances/${id}`),
   mergeAlliance: (id: number, sourceId: number) => post(`/alliances/${id}/merge`, { sourceId }),

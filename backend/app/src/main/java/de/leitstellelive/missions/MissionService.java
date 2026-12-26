@@ -796,7 +796,7 @@ public class MissionService {
         }
         dropFollowers(missionId, v -> true);
         missions.close(missionId, State.DONE, now);
-        treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
+        treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.isAllianceEvent() ? "Verbandsevent: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
                 missionId);
         events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, true, shares));
     }
@@ -880,8 +880,7 @@ public class MissionService {
             }
             return null;
         }
-        if (!vehicles.ofMission(missionId).isEmpty() || !vehicles.followersOf(missionId).isEmpty()
-                || mission.workEndsAt() != null || isWorkDone(mission) && care.anyAtScene(missionId)) {
+        if (isWorkedOn(mission)) {
             return now.plus(EXPIRE_CHECK);
         }
         Instant due = missions.lastActivity(missionId).plus(Duration.ofHours(settings.getLong(mission.major()
@@ -894,6 +893,29 @@ public class MissionService {
         missions.close(missionId, State.EXPIRED, now);
         events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, false, Map.of()));
         return null;
+    }
+
+    private boolean isWorkedOn(Mission mission) {
+        return !vehicles.ofMission(mission.id()).isEmpty() || !vehicles.followersOf(mission.id()).isEmpty()
+                || mission.workEndsAt() != null || isWorkDone(mission) && care.anyAtScene(mission.id());
+    }
+
+    /**
+     * Beendet einen Einsatz, um den sich niemand kümmert.
+     *
+     * @return ob er offen bleibt, weil noch jemand daran arbeitet
+     */
+    @Transactional
+    public boolean dropIdle(long missionId) {
+        Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN).orElse(null);
+        if (mission == null) {
+            return false;
+        }
+        if (isWorkedOn(mission)) {
+            return true;
+        }
+        abort(mission, Sql.now());
+        return false;
     }
 
     /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */

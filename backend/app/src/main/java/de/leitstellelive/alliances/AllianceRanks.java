@@ -56,7 +56,7 @@ public class AllianceRanks {
     private static final List<Rank> DEFAULTS = List.of(
             new Rank(0, "Leitung", "#e3121b", 0, Kind.LEADER, List.of()),
             new Rank(0, "Co-Leitung", "#f76707", 1, Kind.CUSTOM, List.of(Right.values())),
-            new Rank(0, "Ausbildung", "#fab005", 2, Kind.CUSTOM, List.of(Right.SCHOOLS, Right.MAJOR)),
+            new Rank(0, "Ausbildung", "#fab005", 2, Kind.CUSTOM, List.of(Right.SCHOOLS, Right.MAJOR, Right.EVENTS)),
             new Rank(0, "Finanzen", "#40c057", 3, Kind.CUSTOM, List.of(Right.FINANCE, Right.SCHOOLS)),
             new Rank(0, "Moderation", "#cc5de8", 4, Kind.CUSTOM, List.of(Right.NOTICE, Right.MEMBERS, Right.CHAT)),
             new Rank(0, "Mitglied", "#adb5bd", 5, Kind.MEMBER, List.of()));

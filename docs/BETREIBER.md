@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.58.0
+
+- **Verbandsevents:** Unter „System“ → „Verbünde“ stehen Höchstdauer, Abstand der Einsätze, Höchstzahl offener Einsätze, größter Umkreis, Mindestzahl der
+  Mitglieder, Pause zwischen zwei Events, Aufschlag und die Frist für liegen gebliebene Einsätze. Der Preis je Minute steht unter „Wirtschaft“ → „Kosten“,
+  abschalten lassen sie sich unter „System“ → „Funktionen“
+- **Events durch das Team:** Unter „Verbünde“ → Verbund → „Verbandsevents“ startest und beendest du Events für einen Verbund. Das kostet ihn nichts und geht auch
+  während der Pause. Es steht im Protokoll
+- Ein beendetes Event gibt kein Geld zurück. Einsätze daraus, an denen niemand arbeitet, verschwinden eine Stunde nach dem Ende
+- **THW-Einsätze:** Für Spieler mit einem THW-Gebäude gilt die Entfernungsgrenze freigegebener Einsätze bei THW-Einsätzen nicht mehr. Unter „System“ → „Verbünde“ kannst
+  du dafür eine eigene Grenze setzen
+- Das neue Recht „Events“ bekommen alle Ränge mit dem Recht für Großlagen. Die Datenbankmigration V89 läuft automatisch
+
 ## 0.57.0
 
 - **Fahrzeuge verkaufen:** Unter „Wirtschaft“ → „Kosten“ steht, wie viel Prozent des bezahlten Preises es zurückgibt (Vorgabe 50). Es zählt höchstens der

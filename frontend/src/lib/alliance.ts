@@ -9,6 +9,7 @@ export const RIGHTS: { key: Right; label: string; hint: string }[] = [
   { key: 'FINANCE', label: 'Kasse', hint: 'Abgabe festlegen und alle Verbundsgebäude bauen' },
   { key: 'SCHOOLS', label: 'Schulen', hint: 'Schulen des Verbunds bauen und erweitern' },
   { key: 'MAJOR', label: 'Großlagen', hint: 'Großlagen starten und beenden' },
+  { key: 'EVENTS', label: 'Events', hint: 'Verbandsevents starten und beenden' },
   { key: 'CHAT', label: 'Chat', hint: 'Nachrichten anderer im Verbundschat löschen' },
 ]
 /** Seiten des Verbundfensters. */
@@ -20,6 +21,7 @@ export const PAGES = [
   { key: 'buildings', label: 'Gebäude', icon: 'stations' },
   { key: 'courses', label: 'Lehrgänge', icon: 'school' },
   { key: 'majors', label: 'Großlagen', icon: 'missions' },
+  { key: 'events', label: 'Events', icon: 'bolt' },
   { key: 'ads', label: 'Werbung', icon: 'radio' },
   { key: 'rules', label: 'Regeln', icon: 'rules' },
   { key: 'profile', label: 'Gestalten', icon: 'palette' },

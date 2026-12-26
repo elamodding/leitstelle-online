@@ -467,7 +467,8 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
 - `protocol`: das Einsatzprotokoll aus der Notrufabfrage, ohne eines leer.
 - `call`: nur bei einem [Notruf](#notruf), dessen Lage noch nicht vor Ort bestätigt ist.
-- `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, sonst fehlt das Feld. Solche Einsätze
+- `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, `"ALLIANCE_EVENT"` bei
+  [Verbandsevents](#verbandsevents) (dann auch `major`), sonst fehlt das Feld. Solche Einsätze
   zählen nicht zur Höchstzahl und nicht als laufende Großlage.
 - `ownerId`, `ownerName`: Besitzer, bei Großlagen wer sie gestartet hat. `allianceId` ist gesetzt, wenn der
   Einsatz für den Verbund freigegeben ist oder eine Großlage ist (`major`). `vehicleIds` nennt die zugeordneten
@@ -1260,7 +1261,7 @@ Jeder Verbund hat eigene Ränge: `{ "id", "name", "color", "position", "kind", "
 
 `PROFILE` (Name, Aussehen, Texte und Aufnahme), `NOTICE` (Mitteilung), `MEMBERS` (Bewerbungen, Einladungen,
 Entfernen), `RANKS` (Ränge vergeben), `FINANCE` (Abgabe, Gebäude ohne Lehrsäle), `SCHOOLS` (Schulen),
-`MAJOR` (Großlagen), `CHAT` (fremde Nachrichten löschen).
+`MAJOR` (Großlagen), `EVENTS` ([Verbandsevents](#verbandsevents)), `CHAT` (fremde Nachrichten löschen).
 
 ### Suchen, gründen und beitreten
 
@@ -1418,6 +1419,24 @@ schon `alliance.maxMajors` (1) offene Großlagen oder seit dem Start der letzten
 `alliance.majorCooldownMinutes` (240) Minuten: 409. Eine Großlage ohne Fahrzeuge und laufende Abarbeitung läuft
 nach `alliance.majorExpireHours` (24) Stunden ab. Die Vergütung wird ganz nach zählenden Fahrzeugen geteilt;
 Rundungsreste gehen an den Beteiligten mit der kleinsten ID. Bei abgeschalteten Großlagen: 403.
+
+### Verbandsevents
+
+In einem Umkreis entsteht alle `alliance.eventIntervalSeconds` (60) ein Einsatz für den ganzen Verbund, passend zu dessen Fahrzeugen. Die
+Einsätze verhalten sich wie Großlagen, haben `special: "ALLIANCE_EVENT"` und bringen `alliance.eventBonusPercent` (25) mehr. Das laufende
+Event steht als `event` in `alliance`, Beginn und Ende melden sich über `alliance.updated`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/alliance/events` | `{ "running", "past", "availableAt" }`. `running` und die letzten zehn in `past` sind `{ "event", "counts" }`, `counts` ist `{ "missions", "open", "done", "credits" }` |
+| `POST /api/v1/alliance/events` | `{ "name": "Sturmnacht", "lat": 53.08, "lon": 8.80, "radius": 10000, "minutes": 60, "price": 30000 }` (Recht `EVENTS`), `radius` in Metern. Antwort wie oben |
+| `DELETE /api/v1/alliance/events/running` | beendet das laufende (Recht `EVENTS`), Antwort wie oben |
+
+`price` ist der angezeigte Preis (`minutes` × `alliance.eventCostPerMinute`, 500), er geht von der Verbundskasse ab. Weicht er ab, reicht die Kasse
+nicht, läuft schon eines, fehlen Mitglieder (`alliance.eventMinMembers`, 2) oder ist seit dem letzten Ende weniger als
+`alliance.eventCooldownHours` (12) vergangen: 409. Weniger als 10 oder mehr als `alliance.eventMaxMinutes` (120) Minuten, ein Umkreis unter 1 km
+oder über `alliance.eventMaxRadiusKm` (50) oder eine ungeeignete Stelle: 400. Höchstens `alliance.eventMaxOpen` (60) Einsätze sind gleichzeitig
+offen. Was `alliance.eventLeftoverMinutes` (60) nach dem Ende niemand bearbeitet, verschwindet.
 
 ## Chat
 
@@ -1808,6 +1827,8 @@ Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) ge
 | `PUT /players/{userId}/rank` | `{ "rankId" }`; mit dem Rang der Leitung bekommt die bisherige den zweithöchsten |
 | `DELETE /players/{userId}/alliance` | entfernen; Leitung: 409 |
 | `POST /alliances/{id}/treasury` | `{ "amount", "set": false, "reason" }` |
+| `GET /alliances/{id}/events` | Verbandsevents, Antwort wie für Spieler |
+| `POST /alliances/{id}/events`, `DELETE /alliances/{id}/events/running` | Event starten (wie für Spieler, ohne `price`, kostenlos und ohne Pause) und beenden |
 | `PUT /alliances/{id}/tax` | `{ "percent": 10 }` (0 bis 50) |
 | `POST /alliances/{id}/merge` | `{ "sourceId" }` geht in `{id}` auf |
 | `DELETE /alliances/{id}` | auflösen |
@@ -2168,8 +2189,10 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |
 | `alliance.missionKm` | 0 bis 2.000 km, 0 = alle. Freigegebene Einsätze anderer blendet die Oberfläche darüber aus |
+| `alliance.thwMissionKm` | 0 bis 2.000 km, 0 = alle. Dasselbe für THW-Einsätze bei Spielern mit einem THW-Gebäude |
 | `alliance.maxMajors` / `alliance.majorMinMembers` | 1 bis 10 / 1 bis 50 |
 | `alliance.majorCooldownMinutes` | 0 bis 10.080 |
+| `alliance.event…` | [Verbandsevents](#verbandsevents), Preis `alliance.eventCostPerMinute` |
 | `map.south`, `map.north` / `map.west`, `map.east` | 47 bis 56 / 5 bis 16; Süden unter Norden, Westen unter Osten |
 | `stats.responseMinutes` | 1 bis 60 |
 | `night.from`, `night.to` | 0 bis 23, gleiche Werte = keine Nacht |
@@ -2180,7 +2203,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `volunteer.minBreathing` | 0 bis 9 |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
-| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.tickets`, `feature.emergencyCalls`, `feature.crewCalls`, `feature.radioVoice`, `feature.practice` | `true`, `false` |
+| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.allianceEvents`, `feature.tickets`, `feature.emergencyCalls`, `feature.crewCalls`, `feature.radioVoice`, `feature.practice` | `true`, `false` |
 
 ### Texte, Funkrufnamen und Symbole
 
