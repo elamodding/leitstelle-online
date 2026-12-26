@@ -35,6 +35,7 @@ import LayoutDialog from './LayoutDialog.vue'
 import MapPanel from './MapPanel.vue'
 import MissionDialog from './MissionDialog.vue'
 import MoveDialog from './MoveDialog.vue'
+import { useMissionList } from '@/missionList'
 import MissionList from './MissionList.vue'
 import NavRail from './NavRail.vue'
 import NoticeBar from './NoticeBar.vue'
@@ -191,10 +192,11 @@ watch([chatHidden, lastChat], ([hidden, last], [wasHidden]) => {
 const chatNew = computed(() => game.chat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
 /** Offene Sprechwünsche, damit sie auch bei eingeklapptem Funk auffallen. */
 const calling = computed(() => game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)).length)
+const list = useMissionList()
 const badges = computed<Partial<Record<string, number>>>(() => ({
   chat: chatHidden.value ? chatNew.value : 0,
   radio: calling.value,
-  missions: [...game.missions.values()].filter((m) => game.isMine({ userId: m.ownerId }) && !m.vehicleIds.length).length,
+  missions: [...game.missions.values()].filter((m) => game.isMine({ userId: m.ownerId }) && !m.vehicleIds.length && !list.hidden.has(m.id)).length,
 }))
 </script>
 

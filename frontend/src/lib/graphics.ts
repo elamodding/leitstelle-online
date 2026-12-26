@@ -9,6 +9,41 @@ const SIDE_WIDTH = 44
 export const imageUrl = (id: string) => `/api/v1/graphics/images/${id}`
 export const emptyContent = (): PackContent => ({ vehicles: {}, icons: {}, banners: {} })
 
+/** Was in einem Pack auf einmal bearbeitet wird. */
+export interface PackState { name: string; description: string; content: PackContent }
+
+/**
+ * Führt eigene Änderungen mit denen anderer zusammen. Haben beide dasselbe geändert, gilt die eigene.
+ * `usable`: Bilder, die der Server noch annimmt. Eine eigene Änderung mit einem anderen Bild fällt weg.
+ */
+export function mergePacks(base: PackState, mine: PackState, theirs: PackState, usable: (image: string) => boolean = () => true): PackState {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  const part = <T,>(b: Record<string, T>, m: Record<string, T>, t: Record<string, T>, pick: (mine: T, their: T | undefined) => T | undefined) => {
+    const result: Record<string, T | undefined> = { ...t }
+    for (const key of new Set([...Object.keys(b), ...Object.keys(m)])) {
+      if (same(b[key], m[key])) continue
+      if (key in m) result[key] = pick(m[key]!, t[key])
+      else delete result[key]
+    }
+    return Object.fromEntries(Object.entries(result).filter(([, value]) => value)) as Record<string, T>
+  }
+  const image = (mine: string, their: string | undefined) => (usable(mine) ? mine : their)
+  const view = (mine: Picture | undefined, their: Picture | undefined) => (!mine || usable(mine.image) ? mine : their)
+  return {
+    name: mine.name === base.name ? theirs.name : mine.name,
+    description: mine.description === base.description ? theirs.description : mine.description,
+    content: {
+      // Bei Fahrzeugen zählen beide Ansichten für sich.
+      vehicles: Object.fromEntries([...new Set([base, mine, theirs].flatMap((p) => Object.keys(p.content.vehicles)))].map((key) => {
+        const [b, m, t] = [base.content.vehicles[key], mine.content.vehicles[key], theirs.content.vehicles[key]]
+        return [key, { side: same(b?.side, m?.side) ? t?.side : view(m?.side, t?.side), top: same(b?.top, m?.top) ? t?.top : view(m?.top, t?.top) }] as const
+      }).filter(([, look]) => look.side || look.top)),
+      icons: part(base.content.icons, mine.content.icons, theirs.content.icons, image),
+      banners: part(base.content.banners, mine.content.banners, theirs.content.banners, image),
+    },
+  }
+}
+
 /** Blitzmuster zum Auswählen. */
 export const PRESETS: { name: string; pattern: string }[] = [
   { name: 'Doppelblitz links', pattern: '1101100000000000' },

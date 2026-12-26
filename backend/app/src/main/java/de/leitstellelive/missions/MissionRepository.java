@@ -177,8 +177,20 @@ class MissionRepository {
     }
 
     void setAlliance(long id, Long allianceId) {
-        db.sql("UPDATE missions SET alliance_id = :alliance, version = version + 1 WHERE id = :id")
-                .param("alliance", allianceId, Types.BIGINT).param("id", id).update();
+        db.sql("UPDATE missions SET alliance_id = :alliance, shared_changed_at = :now, version = version + 1 WHERE id = :id")
+                .param("alliance", allianceId, Types.BIGINT).param("now", ts(Sql.now())).param("id", id).update();
+    }
+
+    /** Wann zuletzt jemand etwas für den Einsatz getan hat: entstanden, alarmiert, abgerückt, freigegeben oder zurückgezogen. */
+    Instant lastActivity(long id) {
+        return db.sql("SELECT greatest(m.created_at, m.shared_changed_at, (SELECT max(greatest(v.alarmed_at, v.released_at)) "
+                        + "FROM mission_vehicles v WHERE v.mission_id = m.id)) FROM missions m WHERE m.id = :id")
+                .param("id", id).query((rs, i) -> rs.getTimestamp(1).toInstant()).single();
+    }
+
+    Optional<Instant> sharedChangedAt(long id) {
+        return db.sql("SELECT shared_changed_at FROM missions WHERE id = :id AND shared_changed_at IS NOT NULL")
+                .param("id", id).query((rs, i) -> rs.getTimestamp(1).toInstant()).optional();
     }
 
     /**

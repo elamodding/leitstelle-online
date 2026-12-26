@@ -3,6 +3,7 @@ import { defineAsyncComponent, onMounted, ref, watchEffect } from 'vue'
 import AuthPage from './components/AuthPage.vue'
 import Dashboard from './components/Dashboard.vue'
 import DiscordGate from './components/DiscordGate.vue'
+import SnowFall from './components/SnowFall.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
 import UnsubscribePage from './components/UnsubscribePage.vue'
@@ -10,6 +11,8 @@ import { rememberInvite } from './creator'
 import { discordResult } from './discordLink'
 import { externalResult } from './externalLogin'
 import { useGame } from './game'
+import { motionShown } from './lib/motion'
+import { snow } from './lib/season'
 
 /** Der Admin-Bereich wird erst bei Bedarf geladen, Spieler brauchen seinen Code nicht. */
 const AdminApp = defineAsyncComponent(() => import('./admin/AdminApp.vue'))
@@ -59,5 +62,6 @@ watchEffect(() => {
     Der Server ist gerade nicht erreichbar. Das Spiel versucht es von selbst weiter.
   </MessagePage>
   <MessagePage v-else title="Verbindung wird aufgebaut" />
+  <SnowFall v-if="!isAdmin && game.config?.snow && snow.on.value && motionShown" />
   <ToastList />
 </template>

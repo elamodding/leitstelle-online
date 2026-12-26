@@ -208,6 +208,17 @@ async function share() {
   busy.value = false
 }
 
+const withdrawable = computed(() => !!mission.value?.allianceId && !mission.value.major && mission.value.ownerId === game.me?.id)
+
+async function unshare() {
+  if (!mission.value) return
+  const helped = [...game.vehiclesAt(mission.value), ...mission.value.queued].some((v) => v.userId !== game.me?.id)
+  if (helped && !confirm('Einsatz wieder privat stellen? Fahrzeuge anderer Mitglieder rücken dann ein.')) return
+  busy.value = true
+  await game.attempt(() => api.unshare(props.id))
+  busy.value = false
+}
+
 async function abortMajor() {
   if (!confirm('Großlage beenden? Alle Fahrzeuge rücken ein, niemand bekommt eine Vergütung.')) return
   busy.value = true
@@ -341,6 +352,7 @@ function onClick(event: MouseEvent) {
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button v-if="several" class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
       <button v-if="mission.major && !mission.global && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
+      <button v-else-if="withdrawable" class="btn" :class="{ share: !game.simple }" :disabled="busy" title="Nur noch du siehst den Einsatz, Fahrzeuge anderer rücken ein" @click="unshare">Wieder privat stellen</button>
       <button v-else-if="!mission.major && (!game.simple || game.alliance)" class="btn" :class="{ share: !game.simple }" :disabled="!shareable || busy" :title="game.alliance ? 'Der ganze Verbund kann dann mithelfen' : 'Dafür brauchst du einen Verbund'" @click="share">{{ mission.allianceId ? 'Freigegeben' : 'Freigeben' }}</button>
       <span v-if="!game.simple" class="keys muted">1–9: AAO-Vorlage · Enter: alarmieren · Leertaste: alarmieren + weiter · ←/→: Einsatz wechseln · Esc: schließen</span>
     </template>

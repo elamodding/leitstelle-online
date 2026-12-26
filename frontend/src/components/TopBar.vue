@@ -5,6 +5,8 @@ import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { formatFactor, formatMinutes, formatNumber } from '@/lib/format'
 import { isRunning, KIND_SHORT, readyRewards } from '@/lib/rewards'
+import { decoration } from '@/lib/season'
+import ChristmasTrim from './ChristmasTrim.vue'
 import PlaceSearch from './PlaceSearch.vue'
 import RankChip from './RankChip.vue'
 
@@ -16,6 +18,7 @@ const theme = computed(() => {
   const active = game.runningEvents.find((e) => e.event.theme !== 'NONE')
   return active && `theme-${active.event.theme.toLowerCase().replace('_', '-')}`
 })
+const decorated = computed(() => game.config?.christmas && decoration.on.value)
 /** Laufende Booster, je Art der stärkste. */
 const boosts = computed(() => {
   const running = game.world.rewards.active.filter((b) => isRunning(b, game.now)).sort((a, b) => b.factor - a.factor)
@@ -54,7 +57,8 @@ watch(() => game.me?.credits ?? 0, (target) => {
 </script>
 
 <template>
-  <header class="topbar" :class="theme">
+  <header class="topbar" :class="[theme, { decorated }]">
+    <ChristmasTrim v-if="decorated" />
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
     <span v-if="game.me?.social" class="social">Social-Media-Account</span>
     <PlaceSearch class="search" data-guide="place-search" />
@@ -76,7 +80,12 @@ watch(() => game.me?.credits ?? 0, (target) => {
 </template>
 
 <style scoped>
-.topbar { display: flex; align-items: center; gap: 18px; padding: 7px 14px 7px 18px; background: #0b0b0b; border-bottom: 2px solid var(--brand-red); }
+.topbar { position: relative; display: flex; align-items: center; gap: 18px; padding: 7px 14px 7px 18px; background: #0b0b0b; border-bottom: 2px solid var(--brand-red); }
+/* Platz für die Lichterkette, damit sie nichts verdeckt. Das Löschfahrzeug fährt hinter allem durch. */
+.decorated { margin-bottom: 24px; }
+.decorated > :not(.trim) { z-index: 1200; }
+/* Die Vorschläge der Suche klappen über alles andere. */
+.decorated > .search { z-index: 1201; }
 .wordmark { font: italic 800 21px var(--font-logo); color: #fff; white-space: nowrap; }
 .wordmark b { color: var(--accent); font-weight: inherit; }
 .social { padding: 3px 9px; border: 1px solid var(--brand-red); border-radius: var(--radius); color: #fff; font: 600 14px/1.2 var(--font-head); white-space: nowrap; }

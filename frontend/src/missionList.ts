@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
+import { viewedPlayer } from './lib/api'
 import { isRinging } from './lib/call'
 import { arrangeMissions, MISSION_SORTS, phaseOf, scopesOf, type MissionPhase, type MissionScope, type MissionSort } from './lib/mission'
 import { lacking } from './lib/needs'
@@ -8,6 +9,17 @@ import { personsAtScene } from './lib/persons'
 import type { PersonKind } from './lib/types'
 
 const SORT_KEY = 'missionSort'
+const HIDDEN_KEY = 'hiddenMissions'
+
+/** Jedes Konto in diesem Browser merkt sich seine eigenen. */
+function savedIds(user?: number): number[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(`${HIDDEN_KEY}.${user}`) ?? '[]')
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'number') : []
+  } catch {
+    return []
+  }
+}
 
 /** Filter, Sortierung und Reihenfolge der Einsatzliste. Das Einsatzfenster blättert in derselben Reihenfolge. */
 export const useMissionList = defineStore('missionList', () => {
@@ -23,7 +35,32 @@ export const useMissionList = defineStore('missionList', () => {
   const sort = ref<MissionSort>(MISSION_SORTS.find((s) => s === saved) ?? 'urgent')
   watch(sort, (value) => localStorage.setItem(SORT_KEY, value))
 
-  const all = computed(() => [...game.shownMissions.values()])
+  /** Vom Spieler ausgeblendet, gemerkt auf diesem Gerät. Die Karte zeigt sie weiter. */
+  const hidden = ref(new Set<number>())
+  watch(() => game.me?.id, (id) => (hidden.value = new Set(savedIds(id))), { immediate: true, flush: 'sync' })
+  const hiddenMissions = computed(() => [...game.shownMissions.values()].filter((m) => hidden.value.has(m.id)))
+  /** Die Liste zeigt gerade die ausgeblendeten statt der übrigen Einsätze. */
+  const showsHidden = ref(false)
+  watch(hiddenMissions, (missions) => {
+    if (!missions.length) showsHidden.value = false
+  })
+
+  function toggleHidden(id: number) {
+    // Ein zweiter Tab kann inzwischen andere gemerkt haben.
+    const show = hidden.value.has(id)
+    if (!viewedPlayer) hidden.value = new Set(savedIds(game.me?.id))
+    if (show) hidden.value.delete(id)
+    else hidden.value.add(id)
+    // Beendete Einsätze braucht sich niemand zu merken.
+    hidden.value.forEach((old) => {
+      if (!game.missions.has(old)) hidden.value.delete(old)
+    })
+    if (!viewedPlayer) localStorage.setItem(`${HIDDEN_KEY}.${game.me?.id}`, JSON.stringify([...hidden.value]))
+  }
+
+  const all = computed(() => showsHidden.value ? hiddenMissions.value : [...game.shownMissions.values()].filter((m) => !hidden.value.has(m.id)))
+  /** Eigene Einsätze zählen auch ausgeblendet zur Höchstzahl. */
+  const ownCount = computed(() => [...game.shownMissions.values()].filter((m) => !m.major && m.ownerId === game.me?.id).length)
   const counts = computed(() => {
     const result = { open: 0, short: 0, enroute: 0, working: 0 }
     all.value.forEach((m) => result[phaseOf(m)]++)
@@ -81,6 +118,6 @@ export const useMissionList = defineStore('missionList', () => {
   }
 
   return {
-    phases, scopes, scopeCounts, toggleScope, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen,
+    phases, scopes, scopeCounts, toggleScope, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen, hidden, hiddenMissions, showsHidden, toggleHidden, ownCount,
   }
 })

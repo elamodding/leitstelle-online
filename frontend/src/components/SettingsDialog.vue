@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { motionOn, setMotion } from '@/lib/motion'
+import { decoration, snow } from '@/lib/season'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
 import DiscordLink from './DiscordLink.vue'
@@ -47,6 +48,8 @@ async function save() {
     <form id="settings" class="form" @submit.prevent="save">
       <label class="check"><input v-model="simple" type="checkbox" /><span>Einfache Ansicht <small class="muted">Zeigt nur, was du für den Alltag brauchst. Der Rest steckt im Menü unter „Mehr“.</small></span></label>
       <label class="check"><input v-model="motion" type="checkbox" /> Animationen zeigen (nur auf diesem Gerät)</label>
+      <label v-if="game.config?.christmas" class="check"><input type="checkbox" :checked="decoration.on.value" @change="decoration.set(!decoration.on.value)" /> Weihnachtsdeko oben zeigen (nur auf diesem Gerät)</label>
+      <label v-if="game.config?.snow" class="check"><input type="checkbox" :checked="snow.on.value" @change="snow.set(!snow.on.value)" /><span>Schneeflocken zeigen (nur auf diesem Gerät) <small v-if="!motion" class="muted">Schneit nur, wenn auch Animationen an sind.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /><span>Alarmierungsfenster nach dem Alarmieren schließen (nur auf diesem Gerät) <small class="muted">Sonst bleibt es offen und du siehst gleich, wer unterwegs ist.</small></span></label>
       <label>Funkrufnamen für neue Fahrzeuge
         <select v-model="scheme" class="input">

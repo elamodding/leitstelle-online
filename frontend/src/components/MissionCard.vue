@@ -6,12 +6,16 @@ import { isRinging, isUnanswered } from '@/lib/call'
 import { PHASE_LABEL, phaseOf, progressOf, SPECIAL_LABEL, waitsForTransport } from '@/lib/mission'
 import { lacking, lackText } from '@/lib/needs'
 import type { Mission } from '@/lib/types'
+import { useMissionList } from '@/missionList'
 import MissionOwner from './MissionOwner.vue'
 import OrgIcon from './OrgIcon.vue'
 import PersonRows from './PersonRows.vue'
+import UiIcon from './UiIcon.vue'
 
 const props = defineProps<{ mission: Mission }>()
 const game = useGame()
+const list = useMissionList()
+const hidden = computed(() => list.hidden.has(props.mission.id))
 const phase = computed(() => phaseOf(props.mission))
 const ringing = computed(() => isRinging(props.mission))
 /** Was auch mit den anfahrenden Fahrzeugen noch fehlt. */
@@ -54,6 +58,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
         <strong>{{ mission.keyword }}</strong>
         <span v-if="mission.address" class="address">{{ mission.address }}</span>
       </button>
+      <button v-if="hidden || !ringing && !game.me?.settings.tutorial" class="btn btn-small hide" :title="hidden ? 'Wieder in der Einsatzliste zeigen' : 'Aus der Einsatzliste ausblenden'" :aria-label="`${hidden ? 'Einblenden' : 'Ausblenden'}: ${mission.keyword}, ${mission.address}`" @click="list.toggleHidden(mission.id)"><UiIcon :name="hidden ? 'show' : 'hide'" /></button>
       <button class="btn alarm" :class="{ 'btn-alarm': urgent }" data-guide="mission-open" :aria-label="ringing ? (isUnanswered(mission) ? 'Notruf öffnen' : 'Notrufabfrage fortsetzen') : `${phase === 'open' ? 'Alarm' : phase === 'short' ? 'Nachalarmieren' : 'Ansehen'}: ${mission.keyword}, ${mission.address}`" @click="game.dialog = { kind: 'mission', id: mission.id }">
         {{ ringing ? 'Notruf' : phase === 'open' ? 'Alarm' : phase === 'short' ? 'Nachalarmieren' : 'Ansehen' }}
       </button>
@@ -104,7 +109,9 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .title strong { color: #fff; font: 700 18px/1.2 var(--font-head); }
 .title s { margin-right: 6px; color: var(--text-muted); }
 .address { display: block; color: var(--text-muted); font-size: 13px; }
-.alarm { flex: none; }
+.alarm, .hide { flex: none; }
+.hide { padding-block: 8px; color: var(--text-muted); }
+.hide:hover { color: #fff; }
 .state { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-muted); }
 .state p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .phase { flex: none; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }

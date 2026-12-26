@@ -3,14 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { packDrafts, useGraphics } from '@/graphics'
 import { api } from '@/lib/api'
-import { imageUrl } from '@/lib/graphics'
+import { imageUrl, mergePacks, type PackState } from '@/lib/graphics'
 import { ORG_NAMES } from '@/lib/orgs'
-import type { ImageKind, OwnPack, PackContent, Picture, VehicleLook } from '@/lib/types'
+import type { ImageKind, OwnPack, SharedPack, PackContent, Picture, VehicleLook } from '@/lib/types'
 import ImagePicker from './ImagePicker.vue'
 import LightEditor from './LightEditor.vue'
 
-/** Bearbeitet ein eigenes Grafikpack: Fahrzeuge mit Blaulicht, Symbole und Banner. */
-const props = defineProps<{ pack: OwnPack }>()
+/** Bearbeitet ein Grafikpack, das eigene oder das eines anderen, an dem man mitarbeitet: Fahrzeuge mit Blaulicht, Symbole und Banner. */
+const props = defineProps<{ pack: OwnPack | SharedPack }>()
 const emit = defineEmits<{ back: [] }>()
 const dirty = defineModel<boolean>('dirty', { required: true })
 type Area = 'vehicles' | 'icons' | 'banners'
@@ -24,16 +24,21 @@ const VIEWS: { key: View; label: string; hint: string }[] = [
 ]
 
 const game = useGame()
-const { overview, busy, run } = useGraphics()
+const { overview, busy, imagesFor, run } = useGraphics()
+const shared = computed(() => 'authorId' in props.pack)
+const copy = <T,>(value: T) => JSON.parse(JSON.stringify(value)) as T
+const stand = (pack: OwnPack | SharedPack) => copy({ name: pack.name, description: pack.description, content: pack.content, updatedAt: pack.updatedAt })
 const draft = packDrafts.get(props.pack.id)
+/** Stand auf dem Server, auf dem die Änderungen hier beruhen. */
+let base: PackState & { updatedAt: string } = draft?.base ?? stand(props.pack)
 const name = ref(draft?.name ?? props.pack.name)
 const description = ref(draft?.description ?? props.pack.description)
-const content = ref<PackContent>(draft?.content ?? (JSON.parse(JSON.stringify(props.pack.content)) as PackContent))
+const content = ref<PackContent>(draft?.content ?? copy(props.pack.content))
 const state = () => ({ name: name.value, description: description.value, content: content.value })
 if (draft) dirty.value = true
 watch([name, description, content], () => {
   dirty.value = true
-  packDrafts.set(props.pack.id, state())
+  packDrafts.set(props.pack.id, { ...state(), base })
 }, { deep: true, flush: 'sync' })
 const area = ref<Area>('vehicles')
 const query = ref('')
@@ -66,7 +71,7 @@ function pickVehicle() {
   picking.value = {
     kind: 'VEHICLE', title: `${vehicle.value?.shortName}: ${view.value === 'side' ? 'von der Seite' : 'von oben'}`,
     use: (id) => {
-      const image = overview.value?.images.find((i) => i.id === id)
+      const image = imagesFor(props.pack.id).find((i) => i.id === id)
       const ratio = image ? Math.round((image.height / image.width) * 10_000) / 10_000 : 0.5
       setPicture({ right: false, size: 1, cycle: 1200, lights: [], ...picture.value, image: id, ratio })
     },
@@ -82,13 +87,41 @@ function picked(id: string) {
   picking.value?.use(id)
   picking.value = undefined
 }
+const latest = () => [...overview.value?.packs ?? [], ...overview.value?.shared ?? []].find((p) => p.id === props.pack.id)
+function adopt(next: PackState, server: OwnPack | SharedPack) {
+  base = stand(server)
+  name.value = next.name
+  description.value = next.description
+  content.value = copy(next.content)
+}
+/** Hat inzwischen jemand anderes gespeichert, kommen dessen Änderungen dazu. */
+async function refresh() {
+  if (!await run(api.graphics)) return false
+  const newest = latest()
+  if (!newest) {
+    game.toast('Dieses Pack gibt es nicht mehr, oder du arbeitest nicht mehr daran mit.', 'error')
+    return false
+  }
+  if (newest.updatedAt !== base.updatedAt) {
+    const usable = new Set(imagesFor(props.pack.id).map((i) => i.id))
+    adopt(mergePacks(base, copy(state()), newest, (image) => usable.has(image)), newest)
+  }
+  return true
+}
 async function save() {
-  const sent = JSON.stringify(state())
-  if (!await run(() => api.savePack(props.pack.id, { name: name.value.trim(), description: description.value.trim(), content: content.value }))) return
+  if (!await refresh()) return
+  const sent = copy(state())
+  if (!await run(() => api.savePack(props.pack.id, { name: name.value.trim(), description: description.value.trim(), content: content.value, base: base.updatedAt }))) return
   // Was während des Speicherns dazukam, bleibt offen.
-  if (JSON.stringify(state()) === sent) {
+  const done = JSON.stringify(state()) === JSON.stringify(sent)
+  const saved = latest()
+  // Der Server rundet Werte. Ohne seine Fassung sähe später alles nach einer eigenen Änderung aus.
+  if (saved) adopt(mergePacks(sent, copy(state()), saved), saved)
+  if (done) {
     dirty.value = false
     packDrafts.delete(props.pack.id)
+  } else {
+    packDrafts.set(props.pack.id, { ...state(), base })
   }
   game.toast('Grafikpack gespeichert', 'success')
 }
@@ -150,7 +183,7 @@ async function save() {
         </li>
       </ul>
     </div>
-    <ImagePicker v-if="picking" :kind="picking.kind" :title="picking.title" @close="picking = undefined" @pick="picked" />
+    <ImagePicker v-if="picking" :kind="picking.kind" :title="picking.title" :pack="pack.id" :shared="shared" @close="picking = undefined" @pick="picked" />
   </div>
 </template>
 

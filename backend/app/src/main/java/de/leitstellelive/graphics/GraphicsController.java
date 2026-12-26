@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
@@ -43,12 +44,16 @@ class GraphicsController {
                        @Pattern(regexp = LINE, message = "Steuerzeichen sind nicht erlaubt.") String name) {
     }
 
+    /** @param base {@code updatedAt} des Stands, auf dem die Änderung beruht */
     record PackRequest(@NotBlank(message = "Bitte gib dem Pack einen Namen.")
                        @Size(max = 40, message = "Der Name darf höchstens 40 Zeichen haben.")
                        @Pattern(regexp = LINE, message = "Steuerzeichen sind nicht erlaubt.") String name,
                        @NotNull(message = "Die Beschreibung fehlt.")
                        @Size(max = 300, message = "Die Beschreibung darf höchstens 300 Zeichen haben.") String description,
-                       @NotNull(message = "Der Inhalt fehlt.") PackContent content) {
+                       @NotNull(message = "Der Inhalt fehlt.") PackContent content, Instant base) {
+    }
+
+    record MemberRequest(@NotBlank(message = "Der Name fehlt.") @Size(max = 50, message = "Diesen Spieler gibt es nicht.") String name) {
     }
 
     record SubmitRequest(@AssertTrue(message = "Bestätige, dass du die Rechte an allen Bildern hast.") boolean rights) {
@@ -103,6 +108,7 @@ class GraphicsController {
 
     @PostMapping(value = "/images", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
     Created upload(@AuthenticationPrincipal SessionUser user, @RequestParam Kind kind, @RequestParam String name,
+                   @RequestParam(required = false) Long pack,
                    @RequestBody byte[] body) {
         limiter.check("graphics:" + user.id(), 120, Duration.ofHours(1));
         String title = name.replaceAll("\\p{Cntrl}", " ").trim();
@@ -111,7 +117,7 @@ class GraphicsController {
         }
         graphics.requireActive();
         Images.Encoded encoded = ImageStore.encode(kind, body);
-        UUID id = graphics.upload(user.id(), kind, title, encoded);
+        UUID id = graphics.upload(user.id(), pack, kind, title, encoded);
         return new Created(id, graphics.of(user.id()));
     }
 
@@ -129,13 +135,27 @@ class GraphicsController {
 
     @PutMapping("/packs/{id}")
     Overview save(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody PackRequest body) {
-        graphics.save(user.id(), id, body.name.trim(), body.description.trim(), body.content);
+        graphics.save(user.id(), id, body.name.trim(), body.description.trim(), body.content, body.base);
         return graphics.of(user.id());
     }
 
     @DeleteMapping("/packs/{id}")
     Overview delete(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         graphics.delete(user.id(), id);
+        return graphics.of(user.id());
+    }
+
+    @PostMapping("/packs/{id}/members")
+    Overview invite(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody MemberRequest body) {
+        limiter.check("graphicmember:" + user.id(), 20, Duration.ofMinutes(10));
+        graphics.invite(user.id(), id, body.name.trim());
+        return graphics.of(user.id());
+    }
+
+    /** Der Besitzer entfernt andere, jeder andere nur sich selbst. */
+    @DeleteMapping("/packs/{id}/members/{member}")
+    Overview removeMember(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable long member) {
+        graphics.removeMember(user.id(), id, member);
         return graphics.of(user.id());
     }
 

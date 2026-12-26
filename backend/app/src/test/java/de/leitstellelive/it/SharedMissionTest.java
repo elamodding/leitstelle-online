@@ -53,6 +53,58 @@ class SharedMissionTest extends AllianceFixtures {
     }
 
     @Test
+    void theOwnerMakesAMissionPrivateAgain() {
+        List<Client> a = alliance(2);
+        Client owner = a.get(0);
+        Client helper = a.get(1);
+        long mission = shared(owner, THREE_LF, 600, 1000);
+        long helping = lf(helper);
+        travelMillis = 100;
+        helper.alarm(mission, helping);
+        awaitStatus(helping, 4);
+        db.sql("UPDATE mission_vehicles SET transported = true WHERE mission_id = :id").param("id", mission).update();
+        assertThat(delete(owner, "/api/v1/missions/" + mission + "/share").status()).as("Anteil des Helfers").isEqualTo(409);
+        db.sql("UPDATE mission_vehicles SET transported = false WHERE mission_id = :id").param("id", mission).update();
+        assertThat(delete(helper, "/api/v1/missions/" + mission + "/share").status()).isEqualTo(404);
+
+        ok(delete(owner, "/api/v1/missions/" + mission + "/share"));
+        ok(delete(owner, "/api/v1/missions/" + mission + "/share"));
+
+        assertThat(missionView(owner, mission).hasNonNull("allianceId")).isFalse();
+        assertThat(stateIds(helper, "missions")).doesNotContain(mission);
+        awaitHome(helping);
+        assertThat(share(owner, mission).status()).as("gleich wieder freigeben").isEqualTo(409);
+        db.sql("UPDATE missions SET shared_changed_at = now() - interval '2 minutes' WHERE id = :id").param("id", mission).update();
+        ok(share(owner, mission));
+        assertThat(stateIds(helper, "missions")).contains(mission);
+    }
+
+    @Test
+    void untouchedMissionsDisappearSharedOnesLater() {
+        Client owner = alliance(1).get(0);
+        long own = mission(owner, THREE_LF, 600, 1000, List.of(), List.of());
+        long given = shared(owner, THREE_LF, 600, 1000);
+        long worked = mission(owner, THREE_LF, 600, 1000, List.of(), List.of());
+        long car = lf(owner);
+        travelMillis = 100;
+        owner.alarm(worked, car);
+        awaitStatus(car, 4);
+        ok(owner.post("/api/v1/missions/" + worked + "/recall", Map.of("vehicleIds", List.of(car))));
+        awaitHome(car);
+
+        assertThat(missions.expire(own)).as("noch frisch").isNotNull();
+        db.sql("UPDATE missions SET created_at = now() - interval '13 hours', shared_changed_at = shared_changed_at - interval '13 hours' "
+                + "WHERE id IN (:ids)").param("ids", List.of(own, given, worked)).update();
+        assertThat(missions.expire(own)).isNull();
+        assertThat(missions.expire(worked)).as("gerade noch bearbeitet").isNotNull();
+        assertThat(missions.expire(given)).as("freigegeben").isNotNull();
+        assertThat(stateIds(owner, "missions")).contains(given, worked).doesNotContain(own);
+        db.sql("UPDATE missions SET created_at = now() - interval '49 hours', shared_changed_at = now() - interval '49 hours' WHERE id = :id")
+                .param("id", given).update();
+        assertThat(missions.expire(given)).isNull();
+    }
+
+    @Test
     void ownerSeesAndDismissesFollowUpsOfOthers() {
         List<Client> a = alliance(2);
         Client owner = a.get(0);

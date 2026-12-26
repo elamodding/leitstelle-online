@@ -2,9 +2,12 @@ package de.leitstellelive.system;
 
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.creators.CreatorService;
+import de.leitstellelive.mail.Season;
 import de.leitstellelive.users.IdentityProvider;
 import de.leitstellelive.users.PasswordReset;
 import de.leitstellelive.users.SessionUser;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class StateController {
+
+    private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
     private final SnapshotService snapshots;
     private final WorldService worlds;
@@ -38,11 +43,14 @@ class StateController {
     /** Öffentliche Angaben für die Anmeldeseite. */
     @GetMapping("/api/v1/config")
     Map<String, Object> config() {
+        boolean christmas = Season.christmas(LocalDate.now(ZONE), settings.getLong("web.christmasExtraDays"));
         return Map.of("version", version,
                 "registrationOpen", settings.getBoolean("system.registrationOpen"),
                 "passwordReset", resets.channels(),
                 "logins", providers.stream().filter(IdentityProvider::ready).map(IdentityProvider::key).sorted().toList(),
                 "creatorCodes", creators.open(),
+                "christmas", christmas && settings.getBoolean("web.christmas"),
+                "snow", christmas && settings.getBoolean("web.snow"),
                 "maintenance", settings.getBoolean("system.maintenance"));
     }
 

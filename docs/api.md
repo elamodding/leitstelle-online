@@ -66,6 +66,7 @@ Statustext als `message`.
 | [Notruf](#notruf): eigene Worte | 20 je Minute und Spieler |
 | [Grafikpacks](#grafikpacks): Bilder hochladen | 120 je Stunde und Spieler |
 | Grafikpacks: einreichen / melden | je 10 je Stunde und Spieler |
+| Grafikpacks: Mitarbeiter hinzufügen | 20 je 10 Minuten und Spieler |
 | [Statistik](#statistik-und-abdeckung) / Abdeckung | 60 / 40 je Minute und Spieler |
 | zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
@@ -88,7 +89,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "creatorCodes": true, "maintenance": false }
+{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "creatorCodes": true, "christmas": true, "snow": true, "maintenance": false }
 ```
 
 `logins`: Anbieter, mit denen man sich gerade registrieren und anmelden kann.
@@ -1369,8 +1370,13 @@ wenn schon eine Werbung läuft, die Kasse nicht reicht oder der Bot nicht bereit
 
 ### POST /api/v1/missions/{id}/share
 
-Gibt einen eigenen offenen Einsatz für den Verbund frei (204, auch wenn er schon freigegeben ist). Das lässt sich
-nicht zurücknehmen. Ohne Verbund oder bei beendetem Einsatz: 409; fremder Einsatz oder Großlage: 404.
+Gibt einen eigenen offenen Einsatz für den Verbund frei (204, auch wenn er schon freigegeben ist). Ohne Verbund, bei
+beendetem Einsatz oder weniger als eine Minute nach dem Zurücknehmen: 409; fremder Einsatz oder Großlage: 404.
+
+### DELETE /api/v1/missions/{id}/share
+
+Stellt den Einsatz wieder privat (204, auch wenn er nicht freigegeben ist). Fahrzeuge anderer rücken ein, die übrigen
+Mitglieder bekommen `mission.withdrawn`. Beendeter Einsatz: 409; fremder Einsatz oder Großlage: 404.
 
 Die Vergütung eines freigegebenen Einsatzes: Der Besitzer behält den Anteil `alliance.ownerShare` (0,5). Der Rest
 wird nach Fahrzeugen auf alle Beteiligten verteilt, den Besitzer eingeschlossen. Es zählen Fahrzeuge, die beim
@@ -1534,13 +1540,15 @@ antworten mit der Übersicht.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /` | Übersicht: `packs` (eigene), `adopted` (aus der Galerie), `images`, `packId` (für das ganze Konto), `stations`, `blocked` |
+| `GET /` | Übersicht: `packs` (eigene, mit `members`), `shared` (Packs anderer, an denen man mitarbeitet, mit `author`, `members` und den verwendbaren `images`), `adopted` (aus der Galerie), `images`, `packId` (für das ganze Konto), `stations`, `blocked` |
 | `GET /designs` | `{ "players", "packs" }`: angewendete Gestaltung von sich und dem Verbund, für die Karte |
 | `GET /images/{id}` | Bild, dauerhaft im Cache |
-| `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG, höchstens zehnmal so lang wie breit. `kind`: `VEHICLE`, `ICON`, `BANNER`. Antwort: `{ "id", "overview" }` |
+| `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG, höchstens zehnmal so lang wie breit. `kind`: `VEHICLE`, `ICON`, `BANNER`. `pack`: Pack eines anderen, für das ein Mitarbeiter hochlädt. Das Bild gehört dann dessen Besitzer. Antwort: `{ "id", "overview" }` |
 | `DELETE /images/{id}` | eigenes Bild löschen, verwendet: 409 |
 | `POST /packs` | `{ "name" }`, Antwort: `{ "id", "overview" }` |
-| `PUT /packs/{id}` | `{ "name", "description", "content" }` |
+| `PUT /packs/{id}` | `{ "name", "description", "content", "base" }`, auch für Mitarbeiter. `base` ist `updatedAt` des Stands, auf dem die Änderung beruht: Hat inzwischen jemand gespeichert, 409. Fehlt es, wird überschrieben |
+| `POST /packs/{id}/members` | `{ "name" }`: Mitarbeiter hinzufügen, höchstens zehn je Pack. Nur für den Besitzer |
+| `DELETE /packs/{id}/members/{userId}` | Mitarbeiter entfernen, sich selbst nimmt jeder heraus. Das Pack verschwindet aus dessen Konto und Wachen |
 | `DELETE /packs/{id}` | löschen, auch aus der Galerie |
 | `POST /packs/{id}/submission` | `{ "rights": true }`: für die Galerie einreichen. `DELETE` zieht Einreichung und Veröffentlichung zurück |
 | `PUT /choice` | `{ "packId": 3 }`, `null` = mitgelieferte Grafiken |
@@ -1911,7 +1919,7 @@ Recht `MODERATION`.
 | `GET /moderation/graphics/packs?q=&page=` | Galerie, 24 je Seite |
 | `POST /moderation/graphics/packs/{id}/approve` | freigeben |
 | `POST /moderation/graphics/packs/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
-| `GET /moderation/graphics/images?q=&user=&page=` | Bilder der Spieler, 60 je Seite |
+| `GET /moderation/graphics/images?q=&user=&page=` | Bilder der Spieler, 60 je Seite. `user` ist der Besitzer, `uploader` hat hochgeladen, `blocked` gilt für ihn |
 | `POST /moderation/graphics/images/{id}/delete` | `{ "reason" }`: Bild überall löschen |
 | `GET /moderation/graphics/alliance-images?q=&page=` | Logos und Banner der Verbünde, 60 je Seite |
 | `POST /moderation/graphics/alliance-images/{id}/delete` | `{ "reason" }`: entfernen, wer es hochgeladen hat, bekommt die Begründung ins Postfach |
@@ -2102,7 +2110,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
 | `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
-| `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |
+| `missions.expireHours` / `missions.sharedExpireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 336 / 1 bis 1440 |
 | `missions.maxRoadKm` | 10 bis 250 |
 | `turnout.containerSeconds` | 0 bis 300 |
 | `transport.doctorSeconds` / `transport.handoverSeconds` | 0 bis 600 / 1 bis 3600 |

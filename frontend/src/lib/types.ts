@@ -1083,6 +1083,28 @@ export interface OwnPack {
   published: boolean
   /** So viele Spieler haben es übernommen. */
   users: number
+  /** Dürfen es mit bearbeiten und verwenden. */
+  members: PackMember[]
+}
+
+export interface PackMember {
+  id: number
+  name: string
+}
+
+/** Pack eines anderen Spielers, an dem man mitarbeitet. */
+export interface SharedPack {
+  id: number
+  name: string
+  description: string
+  content: PackContent
+  updatedAt: string
+  authorId: number
+  author: string
+  published: boolean
+  members: PackMember[]
+  /** Alle Bilder, die sich in diesem Pack verwenden lassen. */
+  images: GraphicImage[]
 }
 
 /** Gestaltung einer Wache, leere Felder heißen „wie im Konto“. */
@@ -1095,6 +1117,7 @@ export interface StationDesign {
 
 export interface GraphicsOverview {
   packs: OwnPack[]
+  shared: SharedPack[]
   adopted: { id: number; name: string; author: string; content: PackContent }[]
   images: GraphicImage[]
   /** Pack für das ganze Konto. */
@@ -1531,6 +1554,10 @@ export interface PublicConfig {
   logins: LoginProvider[]
   /** Es gibt gültige Creator-Codes. */
   creatorCodes?: boolean
+  /** Weihnachtsdeko oben im Spiel. */
+  christmas?: boolean
+  /** Schneeflocken über der Seite. */
+  snow?: boolean
   maintenance: boolean
 }
 

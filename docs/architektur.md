@@ -120,7 +120,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
 | `mission.dispatch` | Disponenten eines Spielers, der nicht da ist: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
 | `mission.pace` | dasselbe für einen Spieler, etwa nach einem Verbundwechsel |
-| `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab |
+| `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab, wenn seit der letzten Alarmierung, Abfahrt oder Änderung der Freigabe die Frist um ist (`missions.expireHours`, freigegeben `missions.sharedExpireHours`, Großlage `alliance.majorExpireHours`). Danach stündlich neu geprüft |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
 | `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
@@ -379,8 +379,8 @@ oder Kasse; der Client verwirft damit überholte Ereignisse.
 ### Gemeinsame Einsätze und Vergütung
 
 `missions.alliance_id` kennzeichnet freigegebene Einsätze, `major` zusätzlich Großlagen. Zugriff haben der
-Besitzer und alle Mitglieder. Die Freigabe lässt sich nicht zurücknehmen; sie endet nur, wenn der Besitzer den
-Verbund verlässt. Für Personen, Eskalationen und Nachforderungen eines freigegebenen Einsatzes zählen weiter die
+Besitzer und alle Mitglieder. Die Freigabe endet, wenn der Besitzer sie zurücknimmt oder den
+Verbund verlässt; Fahrzeuge anderer rücken dann ein. Für Personen, Eskalationen und Nachforderungen eines freigegebenen Einsatzes zählen weiter die
 Möglichkeiten des Besitzers. Bei Großlagen zählen für Eskalationen und Nachforderungen die Fahrzeuge aller
 Mitglieder; Patiententransporte und Gefangene setzen Betten bzw. Zellen in Verbundsgebäuden voraus. Großlagen
 zählen nicht zur Höchstzahl gleichzeitiger Einsätze und entstehen nie durch den Generator. Damit ein abwesender
@@ -607,6 +607,10 @@ ist es Teil jedes Datenbank-Backups. Verwendete Symbole lassen sich nicht lösch
 Bilder der Spieler liegen neu berechnet in `graphic_images`, ein Pack als JSON in `graphic_packs`. `PackContent` prüft und begrenzt jeden Wert,
 denn Farbe, Muster und Bildnummer landen im Browser in einer Stilangabe. Die Galerie zeigt eine Kopie der freigegebenen Fassung. Änderungen
 am eigenen Pack wirken dort erst nach neuer Freigabe.
+
+Mitarbeiter (`graphic_pack_members`) bearbeiten ein fremdes Pack unter der Sperre des Besitzers. Ihre Bilder gehören dem Besitzer, `uploader_id` hält
+fest, von wem sie kommen. So bleibt das Pack vollständig, wenn jemand geht. Speichern mehrere, führt `mergePacks` im Browser die Änderungen zusammen,
+`base` schützt den Rest.
 
 Der Snapshot enthält keine Gestaltung. Der Client lädt `graphics/designs` getrennt und nach jedem `graphics.changed`. `looksOf` in
 `frontend/src/lib/graphics.ts` löst auf, welches Bild gilt. Zuschneiden und Freistellen (`lib/imaging.ts`) laufen im Browser. Jedes Blitzmuster

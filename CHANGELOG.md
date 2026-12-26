@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.55.0
+
+Weihnachten im Leitstand: Lichterkette, Tannengrün und Schneeflocken. Und an Grafikpacks kannst du jetzt mit anderen zusammen arbeiten.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Weihnachtsdeko:** Oben hängt eine Lichterkette im Tannengrün, und ab und zu fährt ein geschmücktes Löschfahrzeug vorbei
+- **Schneeflocken** fallen über die ganze Seite. Deko und Schnee schaltest du in den Einstellungen einzeln aus
+- **Mitarbeiter für Grafikpacks:** Füge bis zu zehn Spieler zu deinem Pack hinzu. Sie bearbeiten es mit, laden eigene Bilder dafür hoch und können es
+  selbst verwenden. Einreichen und löschen kannst weiterhin nur du
+- **Gleichzeitig arbeiten:** Speichern mehrere, werden die Änderungen zusammengeführt
+- **Einsätze ausblenden:** Mit dem Auge an der Karte nimmst du Einsätze aus der Liste, die du nicht schaffst. Oben in der Liste holst du sie zurück. Sie
+  zählen weiter zu deiner Höchstzahl
+- **Liegen gebliebene Einsätze räumen sich selbst weg:** Kümmert sich zwölf Stunden niemand darum, verschwinden sie, für den Verbund freigegebene nach
+  48 Stunden. Jede Alarmierung lässt die Zeit neu laufen
+- **Freigabe zurücknehmen:** Stell einen freigegebenen Einsatz im Einsatzfenster wieder privat. Fahrzeuge anderer rücken dann ein
+
 ## 0.54.0
 
 Der Ortsverband Rettungsdienst bekommt neue Fahrzeuge, Rettungsboote und eine eigene Wasserwacht.

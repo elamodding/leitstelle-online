@@ -247,6 +247,21 @@ describe('missionList store', () => {
     expect(list.nextOpen(1)).toBeUndefined()
   })
 
+  it('hides missions on demand, remembers them and shows them again', () => {
+    const list = useMissionList()
+    list.toggleHidden(2)
+    expect(list.visible.map((m) => m.id)).toEqual([1, 3])
+    expect(list.neighbour(1, 1)).toBe(3)
+    expect(list.hiddenMissions.map((m) => m.id)).toEqual([2])
+    setActivePinia(createPinia())
+    const again = useMissionList()
+    again.showsHidden = true
+    expect(again.visible.map((m) => m.id)).toEqual([2])
+    again.toggleHidden(2)
+    expect(again.hiddenMissions).toEqual([])
+    expect(JSON.parse(stored.get('hiddenMissions.undefined')!)).toEqual([])
+  })
+
   it('jumps to the next mission that still lacks something', () => {
     game.missions = new Map([
       [1, mission(1)],

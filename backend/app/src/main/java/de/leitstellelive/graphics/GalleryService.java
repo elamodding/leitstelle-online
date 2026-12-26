@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,8 +42,13 @@ public class GalleryService {
     public record ReportCase(Long userId, Long packId, String name, List<Reporter> reporters) {
     }
 
-    /** @param used steckt in einem Pack oder in der Gestaltung einer Wache */
-    public record UploadedImage(UUID id, String kind, String name, long userId, String user, int bytes, boolean used, boolean blocked,
+    /**
+     * @param user     ihm gehört das Bild
+     * @param uploader hat es hochgeladen, das kann auch ein Mitarbeiter an einem Pack sein. {@code blocked} gilt für ihn. Fehlt, wenn es
+     *                 das Konto nicht mehr gibt
+     * @param used     steckt in einem Pack oder in der Gestaltung einer Wache
+     */
+    public record UploadedImage(UUID id, String kind, String name, long userId, String user, Long uploaderId, String uploader, int bytes, boolean used, boolean blocked,
                                 Instant createdAt) {
     }
 
@@ -292,17 +298,25 @@ public class GalleryService {
         }
     }
 
-    /** Neueste zuerst. @param query Teil des Spielernamens @param user nur dieser Spieler, 0 = alle */
+    /**
+     * Neueste zuerst.
+     *
+     * @param query Teil des Spielernamens
+     * @param user  nur Bilder dieses Spielers und aus Packs, an denen er mitarbeitet, 0 = nach dem Namen
+     */
     @Transactional(readOnly = true)
     public List<UploadedImage> images(String query, long user, int page) {
-        return db.sql("SELECT i.*, u.name AS owner, coalesce(g.blocked, false) AS blocked, " + ImageStore.USED + " AS used "
-                        + "FROM graphic_images i JOIN users u ON u.id = i.user_id LEFT JOIN user_graphics g ON g.user_id = i.user_id "
-                        + "WHERE strpos(lower(u.name), :query) > 0 AND (:user = 0 OR i.user_id = :user) "
+        return db.sql("SELECT i.*, u.name AS owner, x.id AS uploader, x.name AS uploader_name, coalesce(g.blocked, false) AS blocked, " + ImageStore.USED + " AS used "
+                        + "FROM graphic_images i JOIN users u ON u.id = i.user_id "
+                        + "LEFT JOIN users x ON x.id = i.uploader_id LEFT JOIN user_graphics g ON g.user_id = x.id "
+                        + "WHERE CASE WHEN :user = 0 THEN strpos(lower(u.name), :query) > 0 OR strpos(lower(x.name), :query) > 0 "
+                        + "ELSE :user IN (u.id, x.id) OR EXISTS (SELECT 1 FROM graphic_pack_members m JOIN graphic_packs p ON p.id = m.pack_id "
+                        + "WHERE m.user_id = :user AND p.user_id = i.user_id AND strpos(p.content_json::text, i.id::text) > 0) END "
                         + "ORDER BY i.created_at DESC, i.id LIMIT :limit OFFSET :offset")
                 .param("query", query.trim().toLowerCase()).param("user", user).param("limit", IMAGE_PAGE)
                 .param("offset", (long) IMAGE_PAGE * page)
                 .query((rs, i) -> new UploadedImage(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("name"),
-                        rs.getLong("user_id"), rs.getString("owner"), rs.getInt("bytes"), rs.getBoolean("used"), rs.getBoolean("blocked"),
+                        rs.getLong("user_id"), rs.getString("owner"), Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), rs.getBoolean("used"), rs.getBoolean("blocked"),
                         Sql.instant(rs, "created_at"))).list();
     }
 
@@ -315,9 +329,15 @@ public class GalleryService {
                 .query((rs, i) -> new Usage(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
     }
 
-    public long ownerOf(UUID image) {
+    private long ownerOf(UUID image) {
         return db.sql("SELECT user_id FROM graphic_images WHERE id = :id").param("id", image).query(Long.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
+    }
+
+    /** Alle, die mit dem Bild zu tun haben: Besitzer und wer es hochgeladen hat. */
+    public Set<Long> peopleOf(UUID image) {
+        return Set.copyOf(db.sql("SELECT DISTINCT unnest(ARRAY[user_id, coalesce(uploader_id, user_id)]) FROM graphic_images WHERE id = :id")
+                .param("id", image).query(Long.class).list());
     }
 
     /** @return Besitzer und Name des Bildes */
@@ -325,14 +345,18 @@ public class GalleryService {
     public UploadedImage deleteImage(UUID id, String reason) {
         long owner = ownerOf(id);
         graphics.lock(owner);
-        UploadedImage image = db.sql("SELECT i.kind, i.name, i.bytes, i.created_at, u.name AS owner FROM graphic_images i "
-                        + "JOIN users u ON u.id = i.user_id WHERE i.id = :id").param("id", id)
+        UploadedImage image = db.sql("SELECT i.kind, i.name, i.bytes, i.created_at, u.name AS owner, x.id AS uploader, x.name AS uploader_name "
+                        + "FROM graphic_images i JOIN users u ON u.id = i.user_id LEFT JOIN users x ON x.id = i.uploader_id WHERE i.id = :id").param("id", id)
                 .query((rs, i) -> new UploadedImage(id, rs.getString("kind"), rs.getString("name"), owner, rs.getString("owner"),
-                        rs.getInt("bytes"), false, false, Sql.instant(rs, "created_at"))).optional()
+                        Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), false, false, Sql.instant(rs, "created_at"))).optional()
                 .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
         images.purge(owner, id);
         inbox.send(owner, "Bild gelöscht", "Das Team hat dein Bild „" + image.name + "“ gelöscht, auch aus deinen Grafikpacks. Begründung: "
                 + reason);
+        if (image.uploaderId != null && image.uploaderId != owner) {
+            inbox.send(image.uploaderId, "Bild gelöscht", "Das Team hat das Bild „" + image.name + "“ gelöscht, das du für ein Grafikpack von "
+                    + image.user + " hochgeladen hast. Begründung: " + reason);
+        }
         // In einem Pack der Galerie kann es auch andere betreffen.
         events.publishEvent(new DesignChanged(null));
         return image;

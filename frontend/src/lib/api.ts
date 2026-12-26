@@ -297,6 +297,7 @@ export const api = {
   /** `toChat`: auch im Verbundschat posten. */
   report: (missionId: number, text: string, toChat = false) =>
     request<void>('POST', `/api/v1/missions/${missionId}/reports`, { text, toChat }),
+  unshare: (missionId: number) => request<void>('DELETE', `/api/v1/missions/${missionId}/share`),
   share: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/share`),
   alliance: (id: number) => request<AllianceSummary>('GET', `/api/v1/alliances/${id}`),
   searchAlliances: (query: string) =>
@@ -361,13 +362,16 @@ export const api = {
   tellCaller: (missionId: number, text: string) => request<void>('POST', `/api/v1/missions/${missionId}/call/talk`, { text }),
   graphics: () => request<GraphicsOverview>('GET', '/api/v1/graphics'),
   designs: () => request<Designs>('GET', '/api/v1/graphics/designs'),
-  uploadGraphic: (kind: ImageKind, name: string, file: File) =>
-    upload<{ id: string; overview: GraphicsOverview }>(`/api/v1/graphics/images?${new URLSearchParams({ kind, name })}`, file),
+  /** @param pack Pack eines anderen, an dem man mitarbeitet */
+  uploadGraphic: (kind: ImageKind, name: string, file: File, pack?: number) =>
+    upload<{ id: string; overview: GraphicsOverview }>(`/api/v1/graphics/images?${new URLSearchParams({ kind, name, ...(pack ? { pack: String(pack) } : {}) })}`, file),
   deleteGraphic: (id: string) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/images/${id}`),
   createPack: (name: string) => request<{ id: number; overview: GraphicsOverview }>('POST', '/api/v1/graphics/packs', { name }),
-  savePack: (id: number, pack: { name: string; description: string; content: PackContent }) =>
+  savePack: (id: number, pack: { name: string; description: string; content: PackContent; base?: string }) =>
     request<GraphicsOverview>('PUT', `/api/v1/graphics/packs/${id}`, pack),
   deletePack: (id: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/packs/${id}`),
+  inviteToPack: (id: number, name: string) => request<GraphicsOverview>('POST', `/api/v1/graphics/packs/${id}/members`, { name }),
+  removeFromPack: (id: number, member: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/packs/${id}/members/${member}`),
   submitPack: (id: number) => request<GraphicsOverview>('POST', `/api/v1/graphics/packs/${id}/submission`, { rights: true }),
   withdrawPack: (id: number) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/packs/${id}/submission`),
   choosePack: (packId: number | null) => request<GraphicsOverview>('PUT', '/api/v1/graphics/choice', { packId }),

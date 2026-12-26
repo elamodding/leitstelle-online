@@ -70,6 +70,7 @@ public class MissionService {
     static final String DOCTOR_JOB = "vehicle.doctor";
     static final String READY_AGAIN_JOB = "vehicle.readyAgain";
     static final String EXPIRE_JOB = "mission.expire";
+    private static final Duration EXPIRE_CHECK = Duration.ofHours(1);
     private static final int MAX_VEHICLES_PER_ALARM = 50;
 
     /**
@@ -167,7 +168,7 @@ public class MissionService {
     @Transactional
     public long create(long userId, MissionTemplate template, LatLon position, String address,
                        List<MissionTemplate> callOptions) {
-        return create(userId, null, template, position, address, "missions.expireHours", callOptions);
+        return create(userId, null, template, position, address, Sql.now().plus(EXPIRE_CHECK), callOptions);
     }
 
     /** Wie {@link #create}, der Einsatz zählt aber für die Wache, in deren Umkreis er liegt. */
@@ -182,7 +183,7 @@ public class MissionService {
     /** Großlage für den ganzen Verbund. Rechte und Wartezeit prüft {@link SharedMissions}. */
     @Transactional
     public long createMajor(long userId, long allianceId, MissionTemplate template, LatLon position, String address) {
-        return create(userId, MajorScope.of(allianceId), template, position, address, "alliance.majorExpireHours", List.of());
+        return create(userId, MajorScope.of(allianceId), template, position, address, Sql.now().plus(EXPIRE_CHECK), List.of());
     }
 
     /** Großlage für alle Spieler. Die Voraussetzungen prüft {@link GlobalMissions}. */
@@ -190,11 +191,11 @@ public class MissionService {
     public long createGlobal(long userId, int scale, MissionTemplate template, LatLon position, String address) {
         Instant end = Sql.now().plus(Duration.ofHours(settings.getLong("global.expireHours")));
         return create(userId, MajorScope.global(scale, end), GlobalMissions.scaled(template, scale), position, address,
-                "global.expireHours", List.of());
+                end, List.of());
     }
 
     private long create(long userId, MajorScope major, MissionTemplate template, LatLon position, String address,
-                        String expireHours, List<MissionTemplate> callOptions) {
+                        Instant firstCheck, List<MissionTemplate> callOptions) {
         if (major == null) {
             // Wer gerade austritt, wartet: Die Verbundsgebäude entscheiden mit, ob Patienten transportiert werden.
             memberships.hold(userId);
@@ -209,7 +210,8 @@ public class MissionService {
         } else {
             calls.open(id, template, callOptions, address, escalation, this::reward);
         }
-        jobs.schedule(EXPIRE_JOB, id, now.plus(Duration.ofHours(settings.getLong(expireHours))));
+        // Danach stündlich, damit eine kürzere Frist auch für ältere Einsätze gilt.
+        jobs.schedule(EXPIRE_JOB, id, firstCheck);
         events.publishEvent(new MissionCreated(userId, id));
         return id;
     }
@@ -758,6 +760,12 @@ public class MissionService {
         return result;
     }
 
+    /** Haben fremde Fahrzeuge die Arbeit miterledigt oder schon jemanden weggebracht? Dann steht ihnen ein Anteil zu. */
+    boolean isOwedToOthers(Mission mission) {
+        return (isWorkDone(mission) ? present(mission.id()) : vehicles.transportedFrom(mission.id())).stream()
+                .anyMatch(v -> v.userId() != mission.userId());
+    }
+
     /**
      * Mehr Credits, wenn ein Zugführer größere Einsätze von einem Einsatzleitwagen aus führt. Globale Großschadenslagen haben feste
      * Beträge.
@@ -874,7 +882,14 @@ public class MissionService {
         }
         if (!vehicles.ofMission(missionId).isEmpty() || !vehicles.followersOf(missionId).isEmpty()
                 || mission.workEndsAt() != null || isWorkDone(mission) && care.anyAtScene(missionId)) {
-            return now.plus(Duration.ofHours(1));
+            return now.plus(EXPIRE_CHECK);
+        }
+        Instant due = missions.lastActivity(missionId).plus(Duration.ofHours(settings.getLong(mission.major()
+                ? "alliance.majorExpireHours" : mission.allianceId() != null ? "missions.sharedExpireHours" : "missions.expireHours")));
+        if (due.isAfter(now)) {
+            // Freigeben, Zurückziehen und die Einstellungen verschieben die Frist, darum spätestens stündlich nachsehen.
+            Instant next = now.plus(EXPIRE_CHECK);
+            return due.isBefore(next) ? due : next;
         }
         missions.close(missionId, State.EXPIRED, now);
         events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, false, Map.of()));
