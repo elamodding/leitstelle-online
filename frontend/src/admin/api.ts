@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { AllianceAd, Article, Booster, Building, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -165,6 +165,11 @@ export const adminApi = {
   deleteAnnouncement: (id: number) => remove(`/communication/announcements/${id}`),
   saveNews: (id: number, body: { title: string; text: string; published: boolean }) =>
     put<Article>(`/communication/news/${id}`, body),
+  newsletter: () => get<NewsletterAdmin>('/communication/newsletter'),
+  testNewsletter: (body: { subject: string; text: string }) => post<void>('/communication/newsletter/test', body),
+  sendNewsletter: (body: { subject: string; text: string }) => post<{ count: number }>('/communication/newsletter', body),
+  stopNewsletter: (id: number) => post<void>(`/communication/newsletter/${id}/stop`),
+  saveImprint: (imprint: string) => put<void>('/communication/newsletter/imprint', { imprint }),
   deleteNews: (id: number) => remove(`/communication/news/${id}`),
   sendMessage: (body: { allianceId?: number; rankFrom?: number; rankTo?: number; names?: string[]; title: string; text: string }) =>
     post<{ count: number }>('/communication/messages', body),

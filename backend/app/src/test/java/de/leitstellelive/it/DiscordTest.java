@@ -602,7 +602,8 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(discord.channel("willkommen").get("name").asText()).isEqualTo("👋┃willkommen");
         assertThat(discord.role("Feuerwehr").toString()).contains("🚒 Feuerwehr", String.valueOf(0xE53935));
-        discord.messages.values().stream().flatMap(List::stream).forEach(m -> {
+        // Das Tagesquiz kann schon dazwischen erscheinen, es hat keinen Banner.
+        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz")).forEach(m -> {
             assertThat(m.get("content").asText()).isEmpty();
             assertThat(m.get("embeds")).hasSize(2);
         });

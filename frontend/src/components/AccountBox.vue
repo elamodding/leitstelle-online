@@ -7,6 +7,7 @@ import { formatNumber } from '@/lib/format'
 import type { EmailState, LoginProvider } from '@/lib/types'
 
 /** E-Mail-Adresse und Anmeldewege des eigenen Kontos. */
+const emit = defineEmits<{ confirmed: [] }>()
 const game = useGame()
 const state = ref<EmailState>()
 const email = ref('')
@@ -48,6 +49,7 @@ async function confirm() {
   show(done.account)
   code.value = ''
   game.toast(confirmedText(done.credits), 'success')
+  emit('confirmed')
 }
 async function connect(provider: LoginProvider) {
   if (state.value?.password && connecting.value !== provider) {

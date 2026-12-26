@@ -74,7 +74,8 @@ public class TreasuryService {
                     .query((rs, i) -> new Tax(rs.getLong(1), rs.getInt(2))).optional().orElse(null);
             long due = tax == null ? 0 : amount * tax.percent / 100;
             if (due > 0) {
-                economy.book(userId, -due, "Verbundsabgabe (" + tax.percent + " %)", "alliance", tax.allianceId);
+                // Die Einnahme deckt sie immer. Ein Konto im Minus darf den Abschluss eines Einsatzes nicht verhindern.
+                economy.takeBack(userId, due, "Verbundsabgabe (" + tax.percent + " %)", "alliance", tax.allianceId);
                 dues.add(new Due(tax.allianceId, userId, due));
             }
         });

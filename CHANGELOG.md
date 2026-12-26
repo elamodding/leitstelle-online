@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.43.0
+
+Der Newsletter ist da, mit 15.000 Credits für den Einstieg.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Newsletter:** In den Einstellungen aktivierst du ihn mit einem Klick. Du erfährst dann per E-Mail, was sich mit einem Update ändert,
+  wann Events und besondere Belohnungen starten und was es Neues vom Team gibt. Dafür brauchst du eine bestätigte E-Mail-Adresse
+- **Einmalig 15.000 Credits**, wenn du ihn zum ersten Mal aktivierst. Bestellst du ihn in den ersten 48 Stunden wieder ab, werden sie abgezogen,
+  auch wenn dein Konto dadurch ins Minus rutscht. Vorher fragt das Spiel nach
+- Abbestellen kannst du ihn jederzeit in den Einstellungen oder über den Link in jeder E-Mail
+- Fahrzeugbilder aus Grafikpacks stehen in Safari beim Alarmieren und in der Fahrzeugliste der Wache wieder in der richtigen Zeile
+- Hat ein Grafikpack für ein Fahrzeug nur ein Bild von oben, erscheint es jetzt auch in Listen und Fenstern
+- Verwenden einzelne Wachen ein anderes Grafikpack als dein Konto, siehst du das unter „Grafikpacks“ und stellst sie mit einem Klick um. In der
+  Wache steht unter „Gestaltung“, welche Fahrzeuge im Pack kein Bild haben
+
 ## 0.42.0
 
 Schönere E-Mails, zu Weihnachten mit Lichterkette.

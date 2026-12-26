@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, watchEffect } from 'vue'
+import { defineAsyncComponent, onMounted, ref, watchEffect } from 'vue'
 import AuthPage from './components/AuthPage.vue'
 import Dashboard from './components/Dashboard.vue'
 import DiscordGate from './components/DiscordGate.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
+import UnsubscribePage from './components/UnsubscribePage.vue'
 import { discordResult } from './discordLink'
 import { externalResult } from './externalLogin'
 import { useGame } from './game'
@@ -12,10 +13,17 @@ import { useGame } from './game'
 /** Der Admin-Bereich wird erst bei Bedarf geladen, Spieler brauchen seinen Code nicht. */
 const AdminApp = defineAsyncComponent(() => import('./admin/AdminApp.vue'))
 const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+/** Aus dem Link „Newsletter abbestellen“ in einer E-Mail. */
+const leaving = ref(isAdmin ? null : new URLSearchParams(location.search).get('newsletter'))
 
 const game = useGame()
+function toGame() {
+  leaving.value = null
+  history.replaceState(history.state, '', location.pathname)
+  void game.start()
+}
 onMounted(() => {
-  if (isAdmin) return
+  if (isAdmin || leaving.value !== null) return
   const result = discordResult(location.search) ?? externalResult(location.search)
   if (result) {
     game.toast(result.text, result.kind)
@@ -31,6 +39,7 @@ watchEffect(() => {
 
 <template>
   <AdminApp v-if="isAdmin" />
+  <UnsubscribePage v-else-if="leaving !== null" :token="leaving" @done="toGame" />
   <Dashboard v-else-if="game.phase === 'game'" />
   <AuthPage v-else-if="game.phase === 'login'" @done="game.start" />
   <DiscordGate v-else-if="game.phase === 'discord'" />

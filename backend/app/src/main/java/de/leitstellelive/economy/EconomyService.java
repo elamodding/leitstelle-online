@@ -34,12 +34,23 @@ public class EconomyService {
         this.events = events;
     }
 
+    /** Eine Ausgabe braucht genug Credits. Einnahmen gehen immer, auch auf ein Konto im Minus. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void book(long userId, long amount, String reason, String refType, Long refId) {
+        book(userId, amount, reason, refType, refId, false);
+    }
+
+    /** Zieht einen Teil einer Gutschrift wieder ab. Das Konto darf dabei im Minus sein oder hineinrutschen. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void takeBack(long userId, long amount, String reason, String refType, Long refId) {
+        book(userId, -amount, reason, refType, refId, true);
+    }
+
+    private void book(long userId, long amount, String reason, String refType, Long refId, boolean overdraw) {
         long points = RankService.points(amount, refType);
         Balance balance = db.sql("UPDATE users SET credits = credits + :amount, rank_points = rank_points + :points "
-                        + "WHERE id = :id AND credits + :amount >= 0 RETURNING credits, rank_points")
-                .param("amount", amount).param("points", points).param("id", userId).query(Balance.class).optional()
+                        + "WHERE id = :id AND (credits + :amount >= 0 OR :free) RETURNING credits, rank_points")
+                .param("amount", amount).param("points", points).param("free", overdraw || amount >= 0).param("id", userId).query(Balance.class).optional()
                 .orElseThrow(() -> ApiException.conflict("Dafür reichen deine Credits nicht aus."));
         long transactionId = db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) "
                         + "VALUES (:user, :amount, :balance, :reason, :refType, :refId) RETURNING id")

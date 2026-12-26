@@ -7,9 +7,10 @@ import { useAdmin } from '../store'
 import type { Communication } from '../types'
 import AnnouncementList from './communication/AnnouncementList.vue'
 import MessageForm from './communication/MessageForm.vue'
+import NewsletterPanel from './communication/NewsletterPanel.vue'
 import NewsList from './communication/NewsList.vue'
 
-const TABS = [{ key: 'announcements', label: 'Ankündigungen' }, { key: 'news', label: 'Neuigkeiten' }, { key: 'messages', label: 'Nachrichten' }] as const
+const TABS = [{ key: 'announcements', label: 'Ankündigungen' }, { key: 'news', label: 'Neuigkeiten' }, { key: 'messages', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' }] as const
 const admin = useAdmin()
 const data = ref<Communication>()
 const tab = ref<(typeof TABS)[number]['key']>('announcements')
@@ -29,6 +30,7 @@ onMounted(load)
     <template v-if="data">
       <AnnouncementList v-if="tab === 'announcements'" :items="data.announcements" @changed="load" />
       <NewsList v-else-if="tab === 'news'" :items="data.news" @changed="load" />
+      <NewsletterPanel v-else-if="tab === 'newsletter'" />
       <template v-else>
         <MessageForm @sent="load" />
         <h2>Zuletzt gesendet</h2>

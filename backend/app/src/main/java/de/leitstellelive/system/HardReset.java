@@ -121,7 +121,8 @@ public class HardReset implements ApplicationRunner {
                 case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliances");
                 case CREDITS -> credits(startCredits);
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
-                case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
+                case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news",
+                        "newsletters WHERE source LIKE 'news:%'");
                 case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
                 case PLAYERS -> clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "discord_link_rewards WHERE user_id IS NULL");
@@ -130,11 +131,12 @@ public class HardReset implements ApplicationRunner {
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
-                    clear("events", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
+                    clear("events", "newsletters WHERE source IS NULL OR source LIKE 'event:%' OR source LIKE 'update:%'", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
                             "discord_giveaway_entries", "discord_giveaways",
                             "radio_lines", "staff_ranks");
+                    db.sql("UPDATE newsletter_state SET imprint = ''").update();
                     ranks.restore();
                     rewards.restore();
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
@@ -183,6 +185,8 @@ public class HardReset implements ApplicationRunner {
     private void credits(long startCredits) {
         clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims",
                 "discord_link_rewards");
+        // Diese Credits sind schon weg, beim Abbestellen gibt es nichts mehr zurückzuholen.
+        db.sql("UPDATE newsletter_subscribers SET paid = 0").update();
         db.sql("UPDATE alliances SET treasury = 0").update();
         db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0, practice_json = CASE WHEN practice_json IS NULL THEN NULL ELSE "
                 + "jsonb_build_object('credits', :start, 'rankPoints', 0, 'rankRewarded', 0, 'transaction', 0) END").param("start", startCredits).update();

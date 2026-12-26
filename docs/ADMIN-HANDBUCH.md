@@ -576,8 +576,28 @@ Liste ist nach der Installation leer.
 | Ankündigungen | Leiste im Spiel von Beginn bis Ende, „Info“ oder „Warnung“, für alle, einen Verbund oder von einem Rang bis zu einem anderen |
 | Neuigkeiten | Artikel unter „Hilfe“, als Entwurf speichern oder veröffentlichen |
 | Nachrichten | ins Postfach: alle, ein Verbund, nach Rang oder einzelne Namen (einer je Zeile) |
+| Newsletter | E-Mails an alle, die den Newsletter aktiviert haben |
 
 Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
+
+### Newsletter
+
+Spieler aktivieren ihn in ihren Einstellungen, sobald ihre E-Mail-Adresse bestätigt ist. Sie bekommen dann alle Newsletter. Beim ersten Mal gibt es
+einmalig Credits. Wer ihn in den ersten 48 Stunden abbestellt, gibt sie zurück, notfalls bis ins Minus.
+
+Von selbst gehen hinaus:
+
+- **Updates** mit der Änderungsliste. Höchstens einer am Tag, der nächste fasst alle Versionen seit dem letzten zusammen
+- **Events und besondere Belohnungen**, sobald sie beginnen. Löschst oder beendest du sie vorher, bleibt der Rest liegen
+- **Neuigkeiten** fünf Minuten nach dem Veröffentlichen. So lange kannst du Fehler noch ausbessern
+
+„Eigener Newsletter“ geht sofort an alle Abonnenten. „Probe an mich“ schickt ihn vorher an die bestätigte Adresse deines eigenen Kontos. Die Angaben
+zum Betreiber stehen unter jeder E-Mail. „Verlauf“ zeigt, wie viele verschickt, offen oder nach drei Versuchen gescheitert sind, „Anhalten“ stoppt den Rest.
+Antwortet der Mailserver nicht oder ist das Limit deines Anbieters erreicht, macht das Spiel eine Pause, versucht es weiter und nennt oben den Grund.
+
+Jeden Anlass, das Tempo und den Abstand zwischen Update-Newslettern stellst du in den Einstellungen bei „Newsletter“ ein, die Credits und die Frist bei „Start“.
+Gesperrte Konten und nicht bestätigte Adressen bekommen nichts. In den ersten 48 Stunden führt der Abmeldelink auf eine Seite, die vor dem Abzug
+warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an (nur mit HTTPS).
 
 ## Tickets
 
@@ -675,7 +695,7 @@ Code über Discord nur mit eingerichtetem zweitem Faktor.
 3. Unter „Probe“ eine E-Mail an dich selbst schicken. Geht sie nicht, steht dort der Grund. Bei „Gestaltung“ wählst du,
    ob sie normal oder weihnachtlich aussehen soll
 
-Vom 1. bis zum 27. Dezember sehen Bestätigungen von E-Mail-Adressen weihnachtlich aus, danach von selbst wieder normal. In den Einstellungen bei
+Vom 1. bis zum 27. Dezember sehen Bestätigungen von E-Mail-Adressen und Newsletter weihnachtlich aus, danach von selbst wieder normal. In den Einstellungen bei
 „E-Mail“ schaltest du das ab oder verlängerst es um bis zu elf Tage nach dem 26. Dezember. Codes für neue Passwörter und Hinweise auf eine
 geänderte Adresse bleiben immer sachlich. Den Knopf „Zum Spiel“ gibt es, sobald der Server seine Domain kennt.
 

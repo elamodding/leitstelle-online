@@ -1,6 +1,7 @@
 package de.leitstellelive.discord;
 
 import de.leitstellelive.core.ShortCache;
+import de.leitstellelive.newsletter.NewsletterController;
 import de.leitstellelive.users.SessionUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -87,6 +88,7 @@ public class DiscordGate extends OncePerRequestFilter {
             return false;
         }
         return path.startsWith("/api/v1/") && !path.equals("/api/v1/config") && !path.equals("/api/v1/me")
+                && !path.equals(NewsletterController.UNSUBSCRIBE)
                 && !path.equals("/api/v1/discord") && !path.startsWith("/api/v1/discord/")
                 && !path.startsWith("/api/v1/auth/") && !path.startsWith("/api/v1/icons/")
                 && !path.startsWith("/api/v1/admin/");

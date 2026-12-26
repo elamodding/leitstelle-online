@@ -6,6 +6,7 @@ import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
 import { claimText, giftText, isOpen } from '@/lib/rewards'
 import type { RewardClaim } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import NewsletterBox from './NewsletterBox.vue'
 
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
@@ -65,6 +66,8 @@ async function claim(action: () => Promise<RewardClaim>) {
         <span v-if="!claimed" class="muted">Nur von {{ formatDateTime(reward.startAt) }} bis {{ formatDateTime(reward.endAt) }} Uhr.</span>
       </div>
     </section>
+
+    <NewsletterBox offer />
 
     <section v-if="rewards.boostersEnabled" class="row">
       <span>{{ rewards.boosters.length ? `Du hast ${rewards.boosters.length} Booster gesammelt.` : 'Booster, die du bekommst, sammeln sich unter „Booster“.' }}</span>

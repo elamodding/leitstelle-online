@@ -1331,6 +1331,22 @@ export interface Place {
 
 export type LoginProvider = 'DISCORD' | 'GOOGLE'
 
+/** Newsletter des eigenen Kontos. */
+export interface NewsletterState {
+  active: boolean
+  /** Die E-Mail-Adresse ist bestätigt. */
+  verified: boolean
+  /** Das Spiel kann zurzeit E-Mails verschicken. */
+  available: boolean
+  /** Credits, die das Abonnieren diesem Konto noch bringt. */
+  reward: number
+  /** So viele Stunden muss man danach dabeibleiben, um sie zu behalten, 0 = ohne Bedingung. */
+  keepHours: number
+  /** So viele Credits kostet das Abbestellen gerade. */
+  loss: number
+  lossUntil?: string
+}
+
 /** Adresse, Passwort und Anbieter des eigenen Kontos. */
 export interface EmailState {
   email?: string

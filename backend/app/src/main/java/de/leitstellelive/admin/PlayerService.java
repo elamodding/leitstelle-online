@@ -166,7 +166,7 @@ public class PlayerService {
     public void bookCredits(long id, long amount, String reason) {
         long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", id)
                 .query(Long.class).optional().orElseThrow(() -> ApiException.notFound("Spieler nicht gefunden."));
-        if (credits + amount < 0) {
+        if (amount < 0 && credits + amount < 0) {
             throw ApiException.conflict("So viele Credits hat der Spieler nicht (Kontostand " + credits + ").");
         }
         if (amount != 0) {

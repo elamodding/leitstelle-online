@@ -9,6 +9,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 ### Was geht
 
 - Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), neues Passwort per Code (E-Mail oder Discord), Abmeldung
+- Newsletter per E-Mail zu Updates, Events und Neuigkeiten, mit einmaliger Belohnung
 - Karte auf Deutschland begrenzt (Grenzen zum Bauen und für Einsätze einstellbar), Ortssuche, Ebenen für
   Wachen, Krankenhäuser, Einsätze und Fahrzeuge, Vollbild
 - Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei, Krankenhaus,

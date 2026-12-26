@@ -122,6 +122,10 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `GET /api/v1/me/account` | `email`, `verified`, `waiting` (dorthin ist ein Code unterwegs), `available` (Mailversand eingerichtet), `reward` (Credits für das Bestätigen), `password` (Konto hat eins), `logins` |
 | `PUT /api/v1/me/email` | `{ "email", "password" }` schickt einen Code, 30 Minuten gültig. Für eine andere Adresse als bisher braucht es das Passwort (400) oder bei Konten ohne Passwort eine höchstens 30 Minuten alte Anmeldung (409). Antwort wie `account` |
 | `POST /api/v1/me/email/confirm` | `{ "code" }`, Antwort `{ "account", "credits" }`. Erst jetzt gilt die Adresse. Falsch oder abgelaufen: 400 |
+| `GET /api/v1/newsletter` | `active`, `verified` (Adresse bestätigt), `available` (Mailversand eingerichtet), `reward` (Credits fürs erste Aktivieren), `keepHours`, `loss` und `lossUntil` (so viel kostet das Abbestellen bis dahin) |
+| `PUT /api/v1/newsletter` | `{ "active" }`, Antwort `{ "newsletter", "credits" }`, `credits` negativ, wenn sie zurückgehen. Aktivieren ohne bestätigte Adresse oder Mailversand: 409 |
+| `GET /api/v1/newsletter/unsubscribe?token=` | ohne Anmeldung: `{ "credits" }`, die das Abbestellen kosten würde. Unbekannter Schlüssel: 404 |
+| `POST /api/v1/newsletter/unsubscribe?token=` | ohne Anmeldung und ohne CSRF-Token abbestellen, Antwort wie eben. Geht auch bei Wartungsarbeiten |
 | `POST /api/v1/me/logins/{discord,google}` | `{ "password" }` verbindet den Anbieter mit dem eigenen Konto (Passwort oder frische Anmeldung wie bei `/me/email`), Antwort `{ "url" }` |
 | `DELETE /api/v1/me/logins/{discord,google}` | Trennen. Ohne Passwort muss ein anderer Weg bleiben, sonst 409 |
 
@@ -1798,6 +1802,11 @@ Recht `COMMUNICATION`.
 | `DELETE /communication/announcements/{id}` | löschen |
 | `PUT /communication/news/{id}` | `{ "title", "text", "published" }`, `id` 0 = neu |
 | `DELETE /communication/news/{id}` | löschen |
+| `GET /communication/newsletter` | `overview` (`available`, `address`, `subscribers`, `readers`, `version`, `imprint`, `issues`) und `problem`, wenn der Versand stockt |
+| `POST /communication/newsletter` | `{ "subject", "text" }` an alle Abonnenten, Antwort `{ "count" }`. Ohne Mailversand oder Abonnenten: 409 |
+| `POST /communication/newsletter/test` | wie eben, nur an die eigene bestätigte Adresse |
+| `POST /communication/newsletter/{id}/stop` | nicht Verschicktes bleibt liegen |
+| `PUT /communication/newsletter/imprint` | `{ "imprint" }`, Angaben zum Betreiber |
 | `POST /communication/messages` | Nachricht ins Postfach vieler Spieler, Antwort `{ "count" }` |
 
 - Ankündigung: `{ "text", "level", "audience", "allianceId", "rankFrom", "rankTo", "startAt", "endAt" }`, `text`
@@ -1942,6 +1951,9 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `system.registrationOpen` | `true`, `false` |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
 | `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
+| `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |
+| `newsletter.updates`, `newsletter.events`, `newsletter.news` | `true`, `false` |
+| `newsletter.updateHours` / `newsletter.perMinute` | 0 bis 720 / 1 bis 200 |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
 | `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |

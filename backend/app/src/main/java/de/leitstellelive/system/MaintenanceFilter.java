@@ -2,6 +2,7 @@ package de.leitstellelive.system;
 
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.discord.DiscordLogin;
+import de.leitstellelive.newsletter.NewsletterController;
 import de.leitstellelive.users.SessionUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -41,13 +42,13 @@ public class MaintenanceFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** Anmeldung und Konfiguration bleiben erreichbar, damit sich das Team anmelden kann. */
+    /** Anmeldung und Konfiguration bleiben erreichbar, damit sich das Team anmelden kann, und wer den Newsletter abbestellt, soll nie warten. */
     private static boolean isPlayerRequest(HttpServletRequest request) {
         String path = request.getServletPath();
         if (path.startsWith("/api/v1/auth/register")) {
             return true;
         }
-        if (!path.startsWith("/api/v1/") || path.equals("/api/v1/config") || path.startsWith("/api/v1/auth/")) {
+        if (!path.startsWith("/api/v1/") || path.equals("/api/v1/config") || path.equals(NewsletterController.UNSUBSCRIBE) || path.startsWith("/api/v1/auth/")) {
             return false;
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

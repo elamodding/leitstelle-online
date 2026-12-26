@@ -69,7 +69,7 @@ public class ReleaseCheck {
     }
 
     /** Vergleicht Versionen der Form 1.2.3. Eine Vorabversion (1.2.3-SNAPSHOT) liegt vor der fertigen. */
-    static int compare(String a, String b) {
+    public static int compare(String a, String b) {
         Matcher left = VERSION.matcher(a);
         Matcher right = VERSION.matcher(b);
         if (!left.matches() || !right.matches()) {

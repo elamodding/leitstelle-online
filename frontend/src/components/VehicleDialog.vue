@@ -6,6 +6,7 @@ import { isAway, isHome } from '@/lib/courses'
 import { dutyText, offDutyText } from '@/lib/duty'
 import { lockedBy } from '@/lib/equipment'
 import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
+import { pictureOf as packPicture } from '@/lib/graphics'
 import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
@@ -30,7 +31,7 @@ const vehicle = computed(() => game.vehicles.get(props.id))
 const callsign = ref(vehicle.value?.callsign ?? '')
 const type = computed(() => game.vehicleType.get(vehicle.value?.typeId ?? 0))
 const station = computed(() => game.buildings.get(vehicle.value?.buildingId ?? 0))
-const picture = computed(() => vehicle.value && game.looks.vehicle(vehicle.value.userId, vehicle.value.buildingId, type.value?.key)?.side)
+const picture = computed(() => vehicle.value && packPicture(game.looks.vehicle(vehicle.value.userId, vehicle.value.buildingId, type.value?.key)))
 const home = computed(() => isHome(vehicle.value))
 const reason = computed(() => (vehicle.value ? notReadyReason(vehicle.value, type.value, game.trainings, station.value?.volunteer ? game.limits.minBreathing : 0) : ''))
 

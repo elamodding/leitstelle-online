@@ -641,7 +641,9 @@ Einsatzes braucht. Nicht jeder Weg braucht alle Stufen.
   verfügbar sind, landen in `rejected`, die übrigen rücken aus.
 - Beim Fahrzeugkauf und bei Erweiterungen sperrt die Gebäudezeile parallele Käufe, beim Transport verhindert
   sie, dass das letzte Bett doppelt vergeben wird.
-- Credits ändert nur `EconomyService.book` mit einem bedingten `UPDATE`, der negative Stände verhindert.
+- Credits ändert nur `EconomyService.book` mit einem bedingten `UPDATE`: Ausgaben brauchen genug Credits, Einnahmen gehen immer.
+  Nur `takeBack` darf ins Minus buchen, für zurückgeholte Newsletter-Credits und die Verbundsabgabe auf eine Einnahme.
+  Eine Prüfung in der Datenbank gibt es dafür nicht mehr.
 
 ## Routing und Zeitstempel
 

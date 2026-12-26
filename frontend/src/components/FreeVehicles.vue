@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
+import { pictureOf as packPicture } from '@/lib/graphics'
 import { contribution, lacking } from '@/lib/needs'
 import { useSorting } from '@/lib/sorting'
 import type { Mission, TravelTime, Vehicle } from '@/lib/types'
@@ -75,7 +76,7 @@ const helps = (v: Vehicle) => open.value.filter((r) => contribution(r, v, game) 
 /** Anhänger, Abrollbehälter und Rollcontainer, die mit ausrücken. */
 const loaded = (v: Vehicle) => v.equipment.map((id) => game.equipmentType.get(id)?.shortName).filter(Boolean).join(', ')
 /** Bild aus dem Grafikpack, sonst die Zeichnung der Fahrzeugart. */
-const pictureOf = (v: Vehicle) => game.looks.vehicle(v.userId, v.buildingId, typeOf(v)?.key)?.side
+const pictureOf = (v: Vehicle) => packPicture(game.looks.vehicle(v.userId, v.buildingId, typeOf(v)?.key))
 const { sorted, sortBy, ariaSort } = useSorting(
   rows,
   // Zuerst, was hier gebraucht wird, darin das nächste oben.
@@ -182,7 +183,7 @@ small { display: block; }
 .helps { color: var(--text); }
 /* Feste Breite, sonst drückt die Tabelle die Bilder zusammen. */
 .table .look { width: 100px; min-width: 100px; padding-block: 3px; }
-.look :deep(.pack-picture) { margin: 0 auto; }
+.look :deep(.pack-image) { margin: 0 auto; }
 /* Die Wache steckt meist schon im Funkrufnamen. */
 tbody input { width: 20px; height: 20px; }
 @media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(6) { display: none; } .table .look { width: 64px; min-width: 64px; } }

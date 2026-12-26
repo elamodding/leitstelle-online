@@ -12,10 +12,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Properties;
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -28,6 +31,8 @@ public class Mailer implements ResetChannel {
     private static final Logger LOG = LoggerFactory.getLogger(Mailer.class);
     private static final String NAME = "Leitstelle-Live";
     private static final String TIMEOUT_MS = "10000";
+    /** Beim Newsletter wartet niemand. Käme die Bestätigung zu spät, ginge dieselbe E-Mail noch einmal hinaus. */
+    private static final String PATIENT_MS = "120000";
 
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
@@ -60,6 +65,36 @@ public class Mailer implements ResetChannel {
                 Letter.newPassword(message.name(), message.code(), message.minutes()), false));
     }
 
+    /** Für viele Empfänger: Der Aufrufer entscheidet, was nach einem Fehler passiert. */
+    public void deliver(String to, Bulletin bulletin) throws MailException {
+        Config config = settings.current().orElseThrow(() -> new MailSendException("Kein Mailserver eingerichtet"));
+        String url = site.known().orElse(null);
+        boolean christmas = christmas();
+        send(config, to, bulletin.subject(), LetterDesign.text(bulletin, url, christmas), LetterDesign.html(bulletin, url, christmas), bulletin.oneClick(), PATIENT_MS);
+    }
+
+    /** Liegt es am Mailserver oder den Zugangsdaten, scheitert jede weitere Nachricht genauso. */
+    public static boolean unreachable(MailException e) {
+        // Erreicht Spring den Server nicht, steht die Ursache an der Ausnahme selbst, sonst nur bei der einzelnen Nachricht.
+        return !(e instanceof MailPreparationException) && (!(e instanceof MailSendException failed) || failed.getCause() != null || failed.getFailedMessages().isEmpty());
+    }
+
+    /** Hat der Mailserver diese Nachricht nur vorläufig abgelehnt (Antwort 4xx), etwa weil gerade zu viele hinausgehen? */
+    public static boolean temporary(MailException e) {
+        if (!(e instanceof MailSendException failed)) {
+            return false;
+        }
+        for (Exception cause : failed.getMessageExceptions()) {
+            for (Exception x = cause; x instanceof MessagingException m; x = m.getNextException()) {
+                int code = x instanceof SMTPSendFailedException s ? s.getReturnCode() : x instanceof SMTPAddressFailedException a ? a.getReturnCode() : 0;
+                if (code >= 400 && code < 500) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Schickt eine Nachricht. Geht das nicht, steht der Grund nur im Protokoll, denn ändern kann ihn nur das Team. */
     public void deliver(String to, Letter letter) {
         Config config = settings.current().orElseThrow(() -> ApiException.conflict("Das Spiel kann zurzeit keine E-Mails verschicken."));
@@ -90,6 +125,12 @@ public class Mailer implements ResetChannel {
     }
 
     private void send(Config config, String to, Letter letter, boolean christmas) {
+        String url = site.known().orElse(null);
+        send(config, to, letter.subject(), LetterDesign.text(letter, url, christmas), LetterDesign.html(letter, url, christmas), null, TIMEOUT_MS);
+    }
+
+    /** @param oneClick Adresse zum Abmelden mit einem Klick aus dem Mailprogramm, {@code null} ohne */
+    private static void send(Config config, String to, String subject, String text, String html, String oneClick, String timeout) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(config.host());
         sender.setPort(config.port());
@@ -104,28 +145,38 @@ public class Mailer implements ResetChannel {
         options.put("mail.smtp.starttls.required", String.valueOf(config.security() == Security.STARTTLS));
         options.put("mail.smtp.ssl.checkserveridentity", "true");
         options.put("mail.smtp.connectiontimeout", TIMEOUT_MS);
-        options.put("mail.smtp.timeout", TIMEOUT_MS);
+        options.put("mail.smtp.timeout", timeout);
         options.put("mail.smtp.writetimeout", TIMEOUT_MS);
         var message = sender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
             helper.setFrom(config.sender(), NAME);
             helper.setTo(to);
-            helper.setSubject(letter.subject());
-            String url = site.known().orElse(null);
-            helper.setText(LetterDesign.text(letter, url, christmas), LetterDesign.html(letter, url, christmas));
+            helper.setSubject(subject);
+            helper.setText(text, html);
+            if (oneClick != null) {
+                message.setHeader("List-Unsubscribe", "<" + oneClick + ">");
+                message.setHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+            }
         } catch (MessagingException | UnsupportedEncodingException e) {
-            throw new MailSendException("Nachricht nicht aufgebaut", e);
+            throw new MailPreparationException("Nachricht nicht aufgebaut", e);
         }
-        sender.send(message);
+        try {
+            sender.send(message);
+        } catch (MailSendException e) {
+            // Ohne gescheiterte Nachricht ist sie angekommen, nur das Trennen der Verbindung ging schief.
+            if (e.getCause() == null || !e.getFailedMessages().isEmpty()) {
+                throw e;
+            }
+        }
     }
 
     /** Ursache in Worten, ohne Zugangsdaten. */
-    private static String explain(MailException e) {
+    public static String explain(MailException e) {
         if (e instanceof MailAuthenticationException) {
             return "Der Mailserver lehnt Benutzername oder Passwort ab. Manche Anbieter verlangen ein eigenes App-Passwort.";
         }
-        if (e instanceof MailSendException failed && !failed.getFailedMessages().isEmpty()) {
+        if (!unreachable(e)) {
             return "Der Mailserver nimmt die Nachricht nicht an. Stimmt die Absenderadresse?";
         }
         return "Der Mailserver ist so nicht erreichbar. Prüfe Adresse, Port und Verschlüsselung.";
