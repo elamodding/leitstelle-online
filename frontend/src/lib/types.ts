@@ -76,7 +76,7 @@ export interface PlayerSettings {
   /** Leichtverletzte bringt die Besatzung selbst ins nächste passende Krankenhaus. */
   autoTransport: boolean
   /** Steht namentlich in der Liste, wer gerade spielt. */
-  showOnline: boolean
+  showOnline?: boolean
   /** Die Einführung für neue Spieler läuft. */
   tutorial: boolean
   /** Die Fragen zur Spielweise stehen noch aus. */

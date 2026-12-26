@@ -107,10 +107,10 @@ public class ActivityStatistics {
 
     private List<Money> money(Map<String, Object> params) {
         return db.sql("""
-                        SELECT CASE WHEN ref_type IN ('mission', 'person') THEN ref_type
-                                    WHEN ref_type IN ('daily', 'special', 'event', 'creator', 'discord', 'email', 'crewcall') THEN 'reward'
-                                    WHEN ref_type IN ('salary', 'course', 'dispatcher', 'doctor') THEN 'staff'
-                                    WHEN ref_type IN ('building', 'vehicle', 'equipment', 'vehicle-order') THEN 'build'
+                        SELECT CASE WHEN ref_type = 'person' AND amount < 0 THEN 'staff' WHEN ref_type IN ('mission', 'person') THEN ref_type
+                                    WHEN ref_type IN ('daily', 'special', 'event', 'creator', 'discord', 'email', 'crewcall', 'rank') THEN 'reward'
+                                    WHEN ref_type IN ('salary', 'course', 'dispatcher', 'doctor', 'campaign') THEN 'staff'
+                                    WHEN ref_type IN ('building', 'vehicle', 'equipment', 'vehicle-order', 'relocation', 'refund', 'demolition') THEN 'build'
                                     ELSE 'other' END AS source,
                                coalesce(sum(amount) FILTER (WHERE amount > 0), 0), coalesce(-sum(amount) FILTER (WHERE amount < 0), 0)
                         FROM transactions WHERE user_id = :user AND created_at >= :since AND created_at < :until

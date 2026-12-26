@@ -151,14 +151,15 @@ class StationTest extends StaffFixtures {
 
         assertThat(limit(player, station)).isEqualTo(before + 4);
         long fire = station(player);
-        double base = settings.getDouble("missions.radiusMeters");
-        List<Double> reach = java.util.stream.DoubleStream.generate(() -> radius(player, station)).limit(200).boxed().toList();
-        assertThat(reach).allMatch(r -> r >= base && r <= base + 17_000).anyMatch(r -> r > base + 10_000);
-        assertThat(radius(player, fire)).isEqualTo(base);
+        List<Double> reach = java.util.stream.DoubleStream.generate(() -> extraRadius(player, station, "thw")).limit(200).boxed().toList();
+        assertThat(reach).allMatch(r -> r >= 0 && r <= 17_000).anyMatch(r -> r > 10_000);
+        assertThat(extraRadius(player, station, "fire")).as("Brand mit dem THW").isZero();
+        assertThat(extraRadius(player, fire, "fire")).isZero();
     }
 
-    private double radius(Client client, long station) {
-        return generator.radius(generator.generating(client.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow());
+    private double extraRadius(Client client, long station, String org) {
+        return generator.extraRadius(generator.generating(client.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow(),
+                catalog.missionTemplates().stream().filter(t -> t.org().equals(org)).findFirst().orElseThrow());
     }
 
     private long limit(Client client, long station) {

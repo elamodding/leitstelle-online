@@ -42,8 +42,14 @@ class LocationFinder {
 
     /** Leer, wenn nach mehreren Versuchen kein passender Ort gefunden wurde (z. B. Wache auf einer Insel). */
     Optional<Location> find(LatLon station, double radius, String locationType) {
+        return find(station, radius, 0, locationType);
+    }
+
+    /** @param extra Zuschlag in Metern aus Erweiterungen der Wache, er zählt im Gelände nicht mehrfach */
+    Optional<Location> find(LatLon station, double base, double extra, String locationType) {
+        double radius = base + extra;
         if (TERRAIN.containsKey(locationType)) {
-            double reach = PlaceService.terrainReach(radius);
+            double reach = PlaceService.terrainReach(base) + extra;
             Optional<Location> found = places.terrainNear(locationType, station, reach, TERRAIN_CANDIDATES).stream()
                     .filter(t -> germany.isNear(t.position()))
                     .filter(t -> routing.snap(t.position())

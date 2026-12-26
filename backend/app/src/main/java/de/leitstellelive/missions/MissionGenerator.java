@@ -164,10 +164,13 @@ public class MissionGenerator implements JobHandler {
         return catalog.buildingType(station.typeId()).extensions().stream().filter(e -> station.extensions().contains(e.key()));
     }
 
-    /** Wie weit der nächste Einsatz höchstens weg ist. Mit größerem Gebiet mal näher, mal weiter, sonst lägen fast alle am Rand. */
-    public double radius(Building station) {
-        int extra = built(station).mapToInt(Extension::extraRadius).sum();
-        return settings.getDouble("missions.radiusMeters") + extra * ThreadLocalRandom.current().nextDouble();
+    /**
+     * Um so viel weiter weg darf der nächste Einsatz höchstens liegen, mal mehr, mal weniger, sonst lägen fast alle am Rand. Nur für
+     * Einsätze der eigenen Organisation: Zu einem Brand mit dem THW müssten sonst auch die Löschfahrzeuge so weit fahren.
+     */
+    public double extraRadius(Building station, MissionTemplate template) {
+        return template.org().equals(catalog.buildingType(station.typeId()).org())
+                ? built(station).mapToInt(Extension::extraRadius).sum() * ThreadLocalRandom.current().nextDouble() : 0;
     }
 
     /** Offene Einsätze je Wache, bei der sie entstanden sind. */
@@ -253,7 +256,7 @@ public class MissionGenerator implements JobHandler {
         List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
         String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
-        return locations.find(station.position(), radius(station), locationType)
+        return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), extraRadius(station, template), locationType)
                 .map(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }

@@ -88,7 +88,6 @@ public class UserService {
             setup = setup != null && setup;
             foreignDesigns = foreignDesigns == null || foreignDesigns;
             autoTransport = autoTransport != null && autoTransport;
-            showOnline = showOnline == null || showOnline;
             simple = simple != null && simple;
             tutorial = tutorial != null && tutorial;
             learning = learning != null && learning;

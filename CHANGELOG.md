@@ -12,6 +12,8 @@ Stand 2026-12-26.
   2 Einsätze mehr zugleich
 - **Gebäude umbenennen:** Den Namen deiner Wachen, Schulen und Krankenhäuser änderst du jederzeit im Gebäude unter „Übersicht“. Für Gebäude des Verbunds geht
   das mit dem passenden Recht genauso
+- **Verbundseinsätze auf einen Blick:** In der Einsatzliste tragen freigegebene Einsätze anderer ein helles Schild mit dem Namen, dazu einen hellen Rand. Deine
+  eigenen Einsätze zeigen „Von dir freigegeben“, sobald der Verbund mithelfen kann. Auch Großlagen erkennst du so sofort
 - **Online:** Der neue Knopf im Menü zeigt, wer gerade spielt, mit Rang und Verbund. Leute aus deinem Verbund stehen oben. Dazu siehst du, wie viele in den
   letzten 24 Stunden zugleich im Spiel waren
 - Möchtest du nicht namentlich in der Liste stehen, schalte es unter „Einstellungen“ ab
