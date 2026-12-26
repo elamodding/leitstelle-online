@@ -73,6 +73,16 @@ class DiscordAccountController {
                 links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null));
     }
 
+    record Reminder(boolean ask) {
+    }
+
+    /** Ob das Spiel jetzt an das Verknüpfen erinnert. Bis zur nächsten Erinnerung vergehen einige Tage, auf allen Geräten zusammen. */
+    @PostMapping("/reminder")
+    Reminder remind(@AuthenticationPrincipal SessionUser user) {
+        State state = state(user);
+        return new Reminder(state.available && !state.required && state.name == null && links.remind(user.id()));
+    }
+
     /** Neuer Code, den der Spieler auf Discord eingibt. */
     @PostMapping("/code")
     DiscordLinks.Code code(@AuthenticationPrincipal SessionUser user) {

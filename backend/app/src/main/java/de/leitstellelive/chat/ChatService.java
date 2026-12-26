@@ -2,6 +2,7 @@ package de.leitstellelive.chat;
 
 import static de.leitstellelive.core.Sql.ts;
 
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.Rank.Right;
@@ -53,13 +54,15 @@ public class ChatService {
             """;
 
     private final JdbcClient db;
+    private final ModerationNews news;
     private final Memberships memberships;
     private final GameSettings settings;
     private final TextFilter filter;
     private final ApplicationEventPublisher events;
 
     ChatService(JdbcClient db, Memberships memberships, GameSettings settings, TextFilter filter,
-                ApplicationEventPublisher events) {
+                ApplicationEventPublisher events, ModerationNews news) {
+        this.news = news;
         this.db = db;
         this.memberships = memberships;
         this.settings = settings;
@@ -136,12 +139,17 @@ public class ChatService {
 
     @Transactional
     public void report(long userId, long messageId) {
-        visible(memberships.require(userId), messageId);
+        ChatMessage message = visible(memberships.require(userId), messageId);
+        boolean known = db.sql("SELECT EXISTS (SELECT 1 FROM chat_reports WHERE message_id = :id AND resolved_at IS NULL)").param("id", messageId)
+                .query(Boolean.class).single();
         db.sql("INSERT INTO chat_reports (message_id, user_id) VALUES (:message, :user) ON CONFLICT DO NOTHING")
                 .param("message", messageId).param("user", userId).update();
         if (db.sql("SELECT resolved_at IS NOT NULL FROM chat_reports WHERE message_id = :message AND user_id = :user")
                 .param("message", messageId).param("user", userId).query(Boolean.class).single()) {
             throw ApiException.conflict("Das Team hat diese Nachricht schon geprüft.");
+        }
+        if (!known) {
+            news.add(ModerationNews.Kind.MESSAGE_REPORT, message.userId(), null);
         }
     }
 

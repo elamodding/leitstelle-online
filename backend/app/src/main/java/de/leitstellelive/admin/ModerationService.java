@@ -4,12 +4,12 @@ import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -81,8 +81,7 @@ public class ModerationService {
 
     /** Rollen, über die jemand mit dieser Rolle entscheiden darf. */
     static List<String> below(Role viewer) {
-        return Arrays.stream(Role.values()).filter(r -> viewer == Role.OWNER || r.ordinal() < viewer.ordinal())
-                .map(Role::name).toList();
+        return ModerationNews.below(viewer).stream().map(Role::name).toList();
     }
 
     /** Offene Fälle, die ältesten zuerst. Fälle zu gleichem oder höherem Rang sieht nur der Owner. */

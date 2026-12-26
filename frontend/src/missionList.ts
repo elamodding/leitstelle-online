@@ -23,7 +23,7 @@ export const useMissionList = defineStore('missionList', () => {
   const sort = ref<MissionSort>(MISSION_SORTS.find((s) => s === saved) ?? 'urgent')
   watch(sort, (value) => localStorage.setItem(SORT_KEY, value))
 
-  const all = computed(() => [...game.missions.values()])
+  const all = computed(() => [...game.shownMissions.values()])
   const counts = computed(() => {
     const result = { open: 0, short: 0, enroute: 0, working: 0 }
     all.value.forEach((m) => result[phaseOf(m)]++)

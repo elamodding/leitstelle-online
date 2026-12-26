@@ -435,6 +435,35 @@ export interface School extends Pick<Building, 'id' | 'userId' | 'typeId' | 'nam
   owner: string
 }
 
+/** Lehrgang im Plan einer globalen Schule. Minuten des Tages nach deutscher Zeit, `id` fehlt bei einem neuen. */
+export interface GlobalPlan {
+  id?: number
+  training: string
+  seats: number
+  price: number
+  firstMinute: number
+  everyMinutes: number
+  durationMinutes: number
+}
+
+/** Termin eines globalen Lehrgangs. */
+export interface GlobalSession extends Pick<Course, 'id' | 'training' | 'startsAt' | 'endsAt' | 'participants' | 'price'> {
+  seats: number
+}
+
+/** Schule des Teams. Sie steht allen offen, solange sie `active` ist. */
+export interface GlobalSchool {
+  id: number
+  typeId: number
+  name: string
+  place: string
+  lat: number
+  lon: number
+  active: boolean
+  plans: GlobalPlan[]
+  courses: GlobalSession[]
+}
+
 /** Dienst einer Wache mit Ehrenamtlichen. */
 export interface Duty {
   from: string
@@ -450,6 +479,7 @@ export interface Member {
   trainings: string[]
   course?: string
   courseEndsAt?: string
+  courseId?: number
   /** Fahrzeug, das die Person zur Schule bringt und wieder heim. */
   tripVehicleId?: number
 }
@@ -1084,6 +1114,8 @@ export interface Limits {
   /** 0 = Lehrsäle eigener Schulen lassen sich nicht für den Verbund freigeben. */
   courseSharing: number
   courseMaxFee: number
+  /** So weit weg darf ein freigegebener Einsatz anderer liegen, 0 = egal. */
+  allianceMissionKm: number
   /** So viele Minuten warten Schulen höchstens auf weitere Teilnehmer. */
   courseMaxWait: number
   /** Zuschlag, wenn ein Zugführer größere Einsätze vom Einsatzleitwagen aus führt, ab `leaderVehicles` Fahrzeugen vor Ort. */
@@ -1287,6 +1319,8 @@ export interface World {
   staffRanks: StaffRank[]
   rewards: Rewards
   practiceSites: PracticeSite[]
+  /** Schulen des Teams für alle Spieler. */
+  globalSchools: GlobalSchool[]
   /** Hat einen eigenen Creator-Code. */
   creator?: boolean
 }
@@ -1447,8 +1481,11 @@ export type LiveEvent =
   | { type: 'me.updated'; at: string; data: Profile }
   | { type: 'maintenance'; at: string; data: { enabled: boolean } }
   | { type: 'mission.deleted'; at: string; data: { id: number } }
+  | { type: 'moderation.waiting'; at: string; data: { text: string } }
   | { type: 'admin.notice'; at: string; data: { text: string } }
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
+  | { type: 'globalSchool.updated'; at: string; data: GlobalSchool }
+  | { type: 'globalSchool.removed'; at: string; data: { id: number } }
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }
   | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }

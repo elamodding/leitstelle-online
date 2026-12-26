@@ -68,8 +68,11 @@ dann aktuellen Datensatz.
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `mission.deleted` | persönlich | `{ "id": 21 }`; vom Team gelöscht |
 | `state.reset` | persönlich | `{}`; Snapshot neu laden (Gebäude verlegt oder gelöscht, Fahrzeug gelöscht) |
+| `moderation.waiting` | persönlich, nur Team mit dem Recht `MODERATION` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
 | `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
+| `globalSchool.updated` | alle | eine [globale Schule](api.md#globale-schulen) nach einer Änderung, An- oder Abmeldung oder einem neuen Termin |
+| `globalSchool.removed` | alle | `{ "id" }`: abgerissen oder geschlossen |
 | `events.updated` | persönlich | eigene [Events](api.md#events) (wie `world.events`), nach einem gezählten Einsatz und nach dem Abholen der Belohnung |
 | `rewards.updated` | persönlich | eigene [Belohnungen und Booster](api.md#belohnungen-und-booster) (wie `world.rewards`), nach dem Abholen, wenn ein Booster dazukommt, startet oder beendet wird, bei Verbandsboostern an alle Mitglieder. Das Ablaufen meldet der Server nicht, es ergibt sich aus `endsAt` |
 | `ticket.updated` | persönlich | `{ "id": 8, "unread": 1 }`; Ticket `id` neu, beantwortet, geändert oder gelesen, `unread` = Tickets mit ungelesener Antwort |

@@ -1,5 +1,6 @@
 package de.leitstellelive.graphics;
 
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.DesignChanged;
@@ -55,6 +56,7 @@ public class GalleryService {
             FROM graphic_packs p JOIN users u ON u.id = p.user_id""";
 
     private final JdbcClient db;
+    private final ModerationNews news;
     private final GraphicsService graphics;
     private final ImageStore images;
     private final GameSettings settings;
@@ -63,7 +65,8 @@ public class GalleryService {
     private final ApplicationEventPublisher events;
 
     GalleryService(JdbcClient db, GraphicsService graphics, ImageStore images, GameSettings settings, InboxService inbox,
-                   Memberships memberships, ApplicationEventPublisher events) {
+                   Memberships memberships, ApplicationEventPublisher events, ModerationNews news) {
+        this.news = news;
         this.db = db;
         this.graphics = graphics;
         this.images = images;
@@ -111,10 +114,15 @@ public class GalleryService {
                 + "FROM graphic_packs WHERE id = :id").param("id", packId).query(Boolean.class).single()) {
             throw ApiException.conflict("Das Pack ist noch leer.");
         }
-        db.sql("DELETE FROM graphic_packs WHERE origin_id = :id AND state IN ('PENDING', 'REJECTED')").param("id", packId).update();
+        boolean waiting = db.sql("DELETE FROM graphic_packs WHERE origin_id = :id AND state IN ('PENDING', 'REJECTED') RETURNING state")
+                .param("id", packId).query(String.class).list().contains("PENDING");
         db.sql("INSERT INTO graphic_packs (user_id, origin_id, state, name, description, content_json) "
                 + "SELECT user_id, id, 'PENDING', name, description, content_json FROM graphic_packs WHERE id = :id")
                 .param("id", packId).update();
+        // Eine neue Fassung einer Einreichung, die noch wartet, ist für das Team nichts Neues.
+        if (!waiting) {
+            news.add(ModerationNews.Kind.PACK, userId, db.sql("SELECT name FROM graphic_packs WHERE id = :id").param("id", packId).query(String.class).single());
+        }
     }
 
     /** Zieht die Einreichung und die freigegebene Fassung zurück. */
@@ -169,8 +177,19 @@ public class GalleryService {
             throw ApiException.notFound("Dieses Pack steht nicht mehr in der Galerie.");
         }
         String target = userId != null ? "user_id" : "pack_id";
+        boolean known = db.sql("SELECT EXISTS (SELECT 1 FROM graphic_reports WHERE " + target + " = :target)")
+                .param("target", userId != null ? userId : packId).query(Boolean.class).single();
         db.sql("INSERT INTO graphic_reports (reporter_id, " + target + ", reason) VALUES (:reporter, :target, :reason) ON CONFLICT DO NOTHING")
                 .param("reporter", reporter).param("target", userId != null ? userId : packId).param("reason", reason).update();
+        if (known) {
+            return;
+        }
+        if (userId != null) {
+            news.add(ModerationNews.Kind.DESIGN_REPORT, userId, null);
+        } else {
+            Entry pack = find(packId);
+            news.add(ModerationNews.Kind.PACK_REPORT, pack.authorId(), pack.name());
+        }
     }
 
     // Ab hier für das Team.

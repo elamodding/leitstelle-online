@@ -1,5 +1,7 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.core.GameEvents.ModerationWaiting;
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -53,6 +55,7 @@ import de.leitstellelive.discord.DiscordSettings.Topic;
 import de.leitstellelive.milestones.MilestoneService;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.rewards.RewardService;
+import de.leitstellelive.system.Changelog;
 import de.leitstellelive.system.ReleaseCheck;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -192,13 +195,15 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordGiveaways giveaways;
     private final DiscordPulse pulse;
     private final GameAddress address;
+    private final ModerationNews moderationNews;
     private final AllianceAds ads;
     private final MilestoneService milestones;
     private final RewardService rewards;
     private final TikTokFeed tiktok;
     private final JdbcClient db;
     private final Presence presence;
-    private final ReleaseCheck releases;
+    /** So viele Nachrichten füllt eine Änderungsliste höchstens. */
+    private static final int RELEASE_PARTS = 5;
     private final ObjectMapper mapper;
     private final String url;
     private final String gateway;
@@ -234,7 +239,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, GameAddress address, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence, ReleaseCheck releases,
+               DiscordGiveaways giveaways, DiscordPulse pulse, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -250,13 +255,13 @@ public class DiscordBot extends ListenerAdapter {
         this.giveaways = giveaways;
         this.pulse = pulse;
         this.address = address;
+        this.moderationNews = moderationNews;
         this.ads = ads;
         this.milestones = milestones;
         this.rewards = rewards;
         this.tiktok = tiktok;
         this.db = db;
         this.presence = presence;
-        this.releases = releases;
         this.mapper = mapper;
         this.url = url;
         this.gateway = gateway;
@@ -1228,6 +1233,7 @@ public class DiscordBot extends ListenerAdapter {
         });
         // Ohne eigenen Kanal bleibt es still: Namen neuer Konten gehören nicht in die öffentlichen Ankündigungen.
         post(options.signups(), guild.get(), DiscordSetup.SIGNUPS, channel -> signups(channel, config));
+        post(options.moderation(), guild.get(), DiscordSetup.MOD_LOG, this::waiting);
         if (options.tiktok().on() && !Instant.now().isBefore(tiktokNext)) {
             // Bis zum Ergebnis soll der nächste Takt nicht noch einmal nachsehen.
             tiktokNext = Instant.now().plus(Duration.ofMinutes(options.tiktok().minutes()));
@@ -1646,6 +1652,25 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    @TransactionalEventListener
+    void waiting(ModerationWaiting event) {
+        if (online()) {
+            worker.execute(() -> guild().ifPresent(g -> post(settings.options().moderation(), g, DiscordSetup.MOD_LOG, this::waiting)));
+        }
+    }
+
+    /** Den Kanal liest das ganze Team. Um wen es bei Meldungen zu Teammitgliedern geht und was gemeldet wurde, steht nur im Admin-Bereich. */
+    private void waiting(StandardGuildMessageChannel channel) {
+        moderationNews.unposted().forEach(item -> {
+            boolean open = item.kind() == ModerationNews.Kind.PACK || item.role() == de.leitstellelive.users.Role.PLAYER;
+            String text = (!open ? "Es geht um ein Teammitglied." : item.pack() == null ? "Spieler: **" + MarkdownSanitizer.escape(item.subject()) + "**"
+                    : "**" + MarkdownSanitizer.escape(item.pack()) + "** von **" + MarkdownSanitizer.escape(item.subject()) + "**")
+                    + "\n\n🕒 " + stamp(item.at());
+            Button button = address.known().map(url -> Button.link(url.replaceAll("/+$", "") + "/admin/moderation", "Zur Moderation")).orElse(null);
+            remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "staff:mod", button));
+        });
+    }
+
     private void signups(StandardGuildMessageChannel channel, Config config) {
         record Signup(long id, String name, Instant at, long number) {
         }
@@ -1666,22 +1691,18 @@ public class DiscordBot extends ListenerAdapter {
         if (known.contains(version)) {
             return;
         }
-        if (!known.isEmpty()) {
-            send(channel, "🚀 Version " + version + " ist da", notes(), DiscordSetup.PING_UPDATES);
-        }
-        posted("release", version);
-    }
-
-    private String notes() {
-        try {
-            ReleaseCheck.Release release = releases.latest(false);
-            if (release.latest().equals(version) && !release.notes().isBlank()) {
-                return forPlayers(release.notes());
+        // Übersprungene Versionen stehen mit in der Meldung, denn für sie gab es keine eigene.
+        known.stream().max(ReleaseCheck::compare).ifPresent(last -> {
+            List<String> parts = Changelog.split(forPlayers(Changelog.join(Changelog.between(Changelog.read(), last, version))), 4000);
+            remember("release", version, () -> send(channel, "🚀 Version " + version + " ist da", parts.get(0), DiscordSetup.PING_UPDATES));
+            for (int i = 1; i < Math.min(parts.size(), RELEASE_PARTS); i++) {
+                send(channel, "Version " + version + ", Teil " + (i + 1), parts.get(i), null);
             }
-        } catch (ApiException e) {
-            LOG.debug("Keine Änderungsliste", e);
-        }
-        return "Der Server wurde aktualisiert.";
+            if (parts.size() > RELEASE_PARTS) {
+                send(channel, "Und noch mehr", "Seit der letzten Meldung hat sich so viel geändert, dass hier nur die neuesten Versionen stehen.", null);
+            }
+        });
+        posted("release", version);
     }
 
     /** Lässt Abschnitte weg, die sich an Betreiber oder das Team richten. */

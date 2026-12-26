@@ -223,6 +223,18 @@ public class BuildingService {
         return plan(catalog.buildingType(building.typeId()), position);
     }
 
+    /** Bauplatz für eine globale Schule des Teams, ebenfalls vor der Transaktion. */
+    public Plan planSchool(String typeKey, LatLon position) {
+        return plan(catalog.buildingTypes().stream().filter(t -> t.key().equals(typeKey) && t.capacity().classrooms() > 0).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Bitte wähle eine Schule als Gebäudetyp.")), position);
+    }
+
+    /** Eine stehende Schule derselben Art am selben Platz braucht keine neue Prüfung. */
+    public Optional<Plan> keepSchool(String typeKey, long typeId, LatLon position, String place) {
+        Catalog.BuildingType type = catalog.buildingType(typeId);
+        return type.key().equals(typeKey) ? Optional.of(new Plan(type, position, place)) : Optional.empty();
+    }
+
     private Plan plan(Catalog.BuildingType type, LatLon position) {
         if (!area.contains(position)) {
             throw ApiException.badRequest("Hier liegt kein Baugebiet. Gebäude gehen nur innerhalb der Spielkarte.");

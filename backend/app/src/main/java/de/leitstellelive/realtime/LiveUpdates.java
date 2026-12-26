@@ -36,6 +36,7 @@ import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RankReached;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
+import de.leitstellelive.core.GameEvents.GlobalSchoolChanged;
 import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
@@ -49,9 +50,15 @@ import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.missions.CrewCalls;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.rewards.RewardService;
+import de.leitstellelive.staff.GlobalSchools;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.system.AllianceMap;
+import de.leitstellelive.admin.AdminAccess;
+import de.leitstellelive.admin.Permission;
+import de.leitstellelive.core.GameEvents.ModerationWaiting;
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
+import de.leitstellelive.users.Role;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
@@ -61,8 +68,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -95,12 +106,21 @@ class LiveUpdates {
     private final TicketService tickets;
     private final AllianceMap allianceMap;
     private final RewardService rewards;
+    private final GlobalSchools schools;
+    private final Set<Long> changedSchools = ConcurrentHashMap.newKeySet();
+    private final ModerationNews news;
+    private final AdminAccess access;
+    private final JdbcClient db;
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap, RewardService rewards) {
+                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, ModerationNews news, AdminAccess access, JdbcClient db) {
+        this.news = news;
+        this.access = access;
+        this.db = db;
+        this.schools = schools;
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -245,6 +265,26 @@ class LiveUpdates {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
+    void on(GlobalSchoolChanged e) {
+        changedSchools.add(e.schoolId());
+    }
+
+    /** Alle Lehrgänge einer Schule beginnen oft zur selben Zeit. Statt einer Nachricht je Lehrgang geht jede Schule einmal raus. */
+    @Scheduled(fixedDelay = 500)
+    void sendSchools() {
+        for (long id : List.copyOf(changedSchools)) {
+            changedSchools.remove(id);
+            try {
+                schools.find(id).filter(GlobalSchools::visible).ifPresentOrElse(s -> sendGlobal("globalSchool.updated", s),
+                        () -> sendGlobal("globalSchool.removed", Map.of("id", id)));
+            } catch (DataAccessException e) {
+                changedSchools.add(id);
+                throw e;
+            }
+        }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
     void on(CourseFinished e) {
         send(e.userId(), "course.finished", Map.of("id", e.courseId(), "training", e.training(),
                 "participants", e.participants()));
@@ -334,6 +374,15 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(NoticeSent e) {
         send(e.userId(), "admin.notice", Map.of("text", e.text()));
+    }
+
+    /** Auch wer aus dem Team gerade spielt, soll es mitbekommen. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ModerationWaiting e) {
+        news.find(e.newsId()).forEach(item -> db.sql("SELECT id, role FROM users WHERE role <> 'PLAYER'")
+                .query((rs, i) -> Map.entry(rs.getLong("id"), Role.valueOf(rs.getString("role")))).list().stream()
+                .filter(u -> access.may(u.getValue(), Permission.MODERATION) && ModerationNews.concerns(item, u.getKey(), u.getValue()))
+                .forEach(u -> send(u.getKey(), "moderation.waiting", Map.of("text", item.text()))));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

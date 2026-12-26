@@ -71,6 +71,14 @@ public final class GameEvents {
     public record SchoolsChanged(long allianceId) {
     }
 
+    /** In der Moderation gibt es etwas Neues zu prüfen. */
+    public record ModerationWaiting(long newsId) {
+    }
+
+    /** Eine globale Schule ist neu, geändert oder abgerissen, oder jemand hat sich an- oder abgemeldet. */
+    public record GlobalSchoolChanged(long schoolId) {
+    }
+
     public record CourseFinished(long userId, long courseId, String training, int participants) {
     }
 

@@ -139,6 +139,7 @@ export const api = {
   /** Wem ein Creator-Code gehört und was er bringt, vor der Registrierung. */
   creatorOffer: (code: string) => request<{ code: string; creator: string; reward: CreatorReward }>('GET', `/api/v1/auth/creator?code=${encodeURIComponent(code)}`),
   creatorCodes: () => request<CreatorCode[]>('GET', '/api/v1/creator'),
+  askDiscord: () => request<{ ask: boolean }>('POST', '/api/v1/discord/reminder'),
   askCreator: () => request<{ ask: boolean }>('POST', '/api/v1/creator/ask'),
   declineCreator: () => request<void>('DELETE', '/api/v1/creator/ask'),
   redeemCreator: (code: string) => request<CreatorReward>('POST', '/api/v1/creator/redeem', { code }),

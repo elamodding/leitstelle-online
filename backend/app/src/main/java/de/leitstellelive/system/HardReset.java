@@ -127,7 +127,7 @@ public class HardReset implements ApplicationRunner {
                         "graphic_images");
                 case PLAYERS -> clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "creator_claims", "special_rewards WHERE id IN (SELECT reward_id FROM milestones)", "milestones", "discord_link_rewards WHERE user_id IS NULL");
                 case TEAM -> clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
-                case CONTENT -> clear("aao_presets", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
+                case CONTENT -> clear("aao_presets", "global_schools", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
@@ -174,6 +174,8 @@ public class HardReset implements ApplicationRunner {
     private void buildings(long startCredits) {
         clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'mission.dispatch', 'building.construction', 'campaign.step', "
                 + "'course.finish', 'staff.salary', 'station.duty')");
+        // Globale Schulen bleiben und setzen gleich neue Termine an.
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'course.open'").update();
         db.sql("""
                 WITH poor AS (UPDATE users u SET credits = :start FROM (SELECT id, credits FROM users) old
                     WHERE old.id = u.id AND u.credits < :start RETURNING u.id, :start - old.credits AS amount)

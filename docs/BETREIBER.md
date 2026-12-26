@@ -2,6 +2,27 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.48.0
+
+- **Globale Schulen** baust du im Admin-Bereich unter „Globale Schulen“ (Recht „Inhalte bearbeiten“). Du wählst Art, Name und Bauplatz und legst je Lehrgang
+  Plätze, Preis (Vorgabe 25.000 Credits je Person), ersten Beginn, Abstand und Dauer fest. „Alle passenden Lehrgänge hinzufügen“ füllt den Plan mit einem Klick
+- Die Lehrgänge beginnen von selbst, Termine ohne Teilnehmer fallen aus. Wer angemeldet ist, behält Termin und Preis, auch wenn du den Plan änderst.
+  Abreißen geht erst, wenn niemand mehr angemeldet ist, vorher schließt du die Schule
+- Nach dem Update gibt es noch keine globale Schule. Ohne Schule erscheint der Menüpunkt bei den Spielern nicht
+- **Übersprungene Versionen:** „Server“ → „Updates“ zeigt jetzt die Änderungen aller Versionen, die dir noch fehlen. Nach dem Update listet auch die
+  Discord-Meldung alles seit der letzten gemeldeten Version auf, lange Listen auf bis zu fünf Nachrichten verteilt. Der Newsletter macht das schon länger so
+- Bei globalen Schulen fängt jeder Tag mit dem ersten Beginn von vorn an. „Lehrgänge abschließen“ beim Spieler beendet auch seine Plätze dort, nicht die
+  der anderen
+- Unter „System“ → „Verbünde“ stellst du ein, bis zu welcher Entfernung Spieler freigegebene Einsätze anderer sehen (Vorgabe 250 km, 0 = alle)
+- Unter „System“ → „Start“ stellst du ein, alle wie viele Tage das Spiel an das Verknüpfen mit Discord erinnert (Vorgabe 7, 0 = nie). Das Fenster kommt nur,
+  wenn der Bot läuft und das Verknüpfen erlaubt ist
+- **Neues in der Moderation** meldet sich jetzt von selbst: eingereichte Grafikpacks, gemeldete Packs, Gestaltungen, Chatnachrichten und Profile, einmal je
+  offenem Fall. Im Admin-Bereich steht die Zahl der offenen Fälle neben „Moderation“ und im Titel des Browsertabs, dazu kommen ein Hinweis und ein Ton. Wer aus
+  dem Team gerade spielt, sieht den Hinweis im Spiel. Auf Discord schreibt der Bot in den Teamkanal „moderation“ und erwähnt die Moderatoren. Das schaltest du
+  unter „Server und KI“ → „Discord“ → Aufbau bei „Tickets und Meldungen“ aus
+- Meldungen zu Teammitgliedern sehen nur höhere Ränge. Auf Discord steht dann kein Name, und der Grund einer Meldung steht nur im Admin-Bereich
+- Die Datenbankmigrationen V73 bis V75 laufen automatisch
+
 ## 0.47.0
 
 ### Für Betreiber

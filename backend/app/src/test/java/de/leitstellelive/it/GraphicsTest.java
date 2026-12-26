@@ -320,6 +320,41 @@ class GraphicsTest extends AdminFixtures {
         assertThat(artist.get(TEAM).status()).isEqualTo(404);
     }
 
+    /** Neues meldet sich einmal je Fall und nur bei denen, die darüber entscheiden dürfen. */
+    @Test
+    void theTeamHearsWhatIsNewInTheModeration() throws Exception {
+        String path = ADMIN + "/moderation/waiting";
+        Client moderator = admin(Role.MODERATOR);
+        Client above = admin(Role.ADMIN);
+        List<Client> alliance = alliance(3);
+        Client artist = alliance.get(0);
+        JsonNode start = moderator.get(path).body();
+        assertThat(start.get("fresh")).isEmpty();
+        String after = path + "?after=" + start.get("latest").asLong();
+
+        long pack = filled(artist);
+        ok(submit(artist, pack));
+        JsonNode now = moderator.get(after).body();
+        assertThat(now.get("fresh")).singleElement().satisfies(f -> assertThat(f.get("text").asText())
+                .startsWith("Neues Grafikpack zur Freigabe").endsWith(" von " + artist.name));
+        assertThat(now.get("open").asLong()).isEqualTo(start.get("open").asLong() + 1);
+        after = path + "?after=" + now.get("latest").asLong();
+        assertThat(moderator.get(after).body().get("fresh")).isEmpty();
+
+        for (Client reporter : alliance.subList(1, 3)) {
+            ok(reporter.post(API + "/reports", Map.of("userId", artist.id, "reason", "Unpassend")));
+        }
+        assertThat(moderator.get(after).body().get("fresh")).singleElement()
+                .satisfies(f -> assertThat(f.get("text").asText()).isEqualTo("Gestaltung gemeldet: " + artist.name));
+
+        ok(player().post("/api/v1/players/" + moderator.id + "/report", Map.of("reason", "Vertraulich")));
+        assertThat(moderator.get(after).body().get("fresh")).hasSize(1);
+        assertThat(above.get(after).body().get("fresh").toString()).contains("Profil gemeldet: " + moderator.name).doesNotContain("Vertraulich");
+        assertThat(artist.get(path).status()).isEqualTo(404);
+        ok(delete(above, TEAM + "/reports?user=" + artist.id));
+        ok(delete(artist, API + "/packs/" + pack + "/submission"));
+    }
+
     @Test
     void moderatorsDoNotApproveTheirOwnPacks() throws Exception {
         Client admin = admin(Role.MODERATOR);

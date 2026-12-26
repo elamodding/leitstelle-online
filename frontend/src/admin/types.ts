@@ -2,6 +2,7 @@
 import type { Booster, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
+  GlobalPlan,
 } from '@/lib/types'
 
 /** Von unten nach oben wie in Role.java. */
@@ -435,6 +436,14 @@ export interface BoosterOverview {
   specials: { reward: SpecialReward; claims: number }[]
 }
 
+/** Was die Verwaltung an einer globalen Schule festlegt. `type`: Schlüssel des Gebäudetyps. */
+export interface GlobalSchoolDraft extends Position {
+  type: string
+  name: string
+  active: boolean
+  plans: GlobalPlan[]
+}
+
 export interface MilestoneStage {
   count: number
   credits: number
@@ -846,6 +855,7 @@ export interface DiscordOptions {
   ads: boolean
   /** Neue Registrierungen im Kanal „registrierungen“ melden, den nur das Team sieht. */
   signups: boolean
+  moderation: boolean
   roles: string[]
   layout: string
   welcome: string
@@ -984,4 +994,11 @@ export interface UploadedImage {
   /** Der Spieler darf gerade nichts gestalten. */
   blocked: boolean
   createdAt: string
+}
+
+/** Was in der Moderation wartet, `fresh` ist seit der letzten Frage neu. */
+export interface ModerationWaiting {
+  open: number
+  latest: number
+  fresh: { id: number; kind: string; text: string }[]
 }

@@ -11,6 +11,7 @@ import de.leitstellelive.news.NewsService;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
 import de.leitstellelive.rewards.RewardService;
+import de.leitstellelive.staff.GlobalSchools;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.vehicles.CallsignService;
@@ -41,13 +42,14 @@ public class WorldService {
      * @param rewards       tägliche und besondere Belohnungen, Booster
      * @param practiceSites Bauplätze der Übungsstadt
      * @param creator       der Spieler hat einen eigenen Creator-Code
+     * @param globalSchools Schulen des Teams mit ihren Terminen
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
                         List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
-                        List<PracticeSites.Site> practiceSites, boolean creator) {
+                        List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools) {
     }
 
     private final GameSettings settings;
@@ -62,10 +64,12 @@ public class WorldService {
     private final RankService ranks;
     private final RewardService rewards;
     private final PracticeSites practice;
+    private final GlobalSchools schools;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools) {
+        this.schools = schools;
         this.creators = creators;
         this.settings = settings;
         this.prices = prices;
@@ -90,6 +94,7 @@ public class WorldService {
                 "missionsPerStation", settings.getLong("missions.perStation"),
                 "vehiclesPerExtra", settings.getLong("missions.vehiclesPerExtra"),
                 "courseFactor", settings.getDouble("trainings.durationFactor")));
+        limits.put("allianceMissionKm", settings.getLong("alliance.missionKm"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
         limits.put("doctorCost", settings.getLong("economy.doctorCost"));
@@ -152,6 +157,6 @@ public class WorldService {
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
                 settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId),
-                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId));
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open());
     }
 }
