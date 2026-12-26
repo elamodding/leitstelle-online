@@ -133,4 +133,7 @@ function choose(event: Event) {
 <style scoped>
 a.btn { text-decoration: none; color: inherit; }
 .progress { max-height: 14rem; overflow: auto; }
+ol { padding-left: 20px; }
+ol code { overflow-wrap: anywhere; user-select: all; }
+ol a { color: inherit; }
 </style>
