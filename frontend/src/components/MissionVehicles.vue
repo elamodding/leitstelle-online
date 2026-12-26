@@ -3,18 +3,19 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
-import { crewText } from '@/lib/staff'
+import { BREATHING } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { isWaiting } from '@/lib/volunteers'
 import FmsBadge from './FmsBadge.vue'
-import SortHeader from './SortHeader.vue'
+import SortBar from './SortBar.vue'
 
 /** Fahrzeuge vor Ort, auf Anfahrt oder weiteralarmiert (`queued`). `dismissable`: Der Spieler darf auch fremde entlassen. */
 const props = defineProps<{ missionId: number; vehicles: Vehicle[]; enroute?: boolean; queued?: boolean; busy: boolean; dismissable?: boolean }>()
 const emit = defineEmits<{ recall: [vehicles: Vehicle[]] }>()
 const game = useGame()
 
-const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? '–'
+const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
+const crew = (v: Vehicle) => `${v.crew} ${v.crew === 1 ? 'Kraft' : 'Kräfte'}${v.trainings[BREATHING] ? `, davon ${v.trainings[BREATHING]} AGT` : ''}`
 const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.missions.get(props.missionId)?.helpers[v.userId] ?? game.memberName(v.userId))
 const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer Einsatz'
 /** Woher ein weiteralarmiertes Fahrzeug kommt: der Einsatz vor diesem in seiner Reihe. */
@@ -28,6 +29,10 @@ async function answer(vehicle: Vehicle) {
   await game.answerReport(report)
   answering.value = false
 }
+const SORTS = computed(() => ([
+  ...(props.enroute ? [{ key: 'arrival', label: 'Ankunft' }] : []), { key: 'name', label: 'Fahrzeug' }, { key: 'status', label: 'Status' },
+  { key: 'station', label: 'Wache' }, { key: 'crew', label: 'Kräfte' }, { key: 'owner', label: 'Besitzer' },
+] as { key: 'arrival' | 'name' | 'status' | 'station' | 'crew' | 'owner'; label: string }[]))
 const { sorted, sortBy, ariaSort } = useSorting(
   computed(() => props.vehicles),
   { status: (v) => v.status, name: (v) => v.callsign, station, crew: (v) => v.crew, owner, arrival },
@@ -36,40 +41,36 @@ const { sorted, sortBy, ariaSort } = useSorting(
 </script>
 
 <template>
-  <div class="scroll">
-    <table class="table cards">
-      <thead>
-        <tr>
-          <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
-          <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Fahrzeug</SortHeader>
-          <SortHeader v-if="enroute" :sort="ariaSort('arrival')" @sort="sortBy('arrival')">Ankunft in</SortHeader>
-          <SortHeader :sort="ariaSort('station')" @sort="sortBy('station')">Wache</SortHeader>
-          <SortHeader :sort="ariaSort('crew')" @sort="sortBy('crew')">Kräfte</SortHeader>
-          <SortHeader :sort="ariaSort('owner')" @sort="sortBy('owner')">Besitzer</SortHeader>
-          <th scope="col">Aktion</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="vehicle in sorted" :key="vehicle.id">
-          <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
-          <td>{{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }})</span>
-            <small v-if="queued" class="muted">kommt nach: {{ before(vehicle) }}<template v-if="vehicle.nextMissionIds.length > 1"> ({{ vehicle.nextMissionIds.indexOf(missionId) + 1 }}. von {{ vehicle.nextMissionIds.length }} Folgeeinsätzen)</template></small>
-            <small v-else-if="vehicle.nextMissionIds.length" class="muted">danach: {{ vehicle.nextMissionIds.map(keyword).join(', ') }}</small></td>
-          <td v-if="enroute" class="num" data-label="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}
-            <small v-if="isWaiting(vehicle, game.now)" class="muted">rückt aus in {{ formatDuration((new Date(vehicle.departAt!).getTime() - game.now) / 1000) }}</small></td>
-          <td>{{ station(vehicle) }}</td>
-          <td class="num" data-label="Kräfte">{{ crewText(vehicle) }}</td>
-          <td>{{ owner(vehicle) }}</td>
-          <td><button v-if="game.reportOf(vehicle.id)" class="btn btn-small btn-primary" title="Lagemeldung anhören" :disabled="busy || answering" @click="answer(vehicle)">Kommen</button>
-            <button v-if="game.isMine(vehicle)" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
-            <button v-else-if="dismissable" class="btn btn-small" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button></td>
-        </tr>
-      </tbody>
-    </table>
+  <div>
+    <SortBar v-if="vehicles.length > 2" class="sorts" :options="SORTS" :sort="ariaSort" @sort="sortBy" />
+    <ul>
+      <li v-for="vehicle in sorted" :key="vehicle.id">
+        <FmsBadge :status="game.statusOf(vehicle)" />
+        <div class="main">
+          <p class="name"><b>{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</b> {{ vehicle.callsign }}</p>
+          <p class="muted">{{ [station(vehicle), crew(vehicle), owner(vehicle)].filter(Boolean).join(' · ') }}</p>
+          <p v-if="queued" class="muted">kommt nach: {{ before(vehicle) }}<template v-if="vehicle.nextMissionIds.length > 1"> ({{ vehicle.nextMissionIds.indexOf(missionId) + 1 }}. von {{ vehicle.nextMissionIds.length }} Folgeeinsätzen)</template></p>
+          <p v-else-if="vehicle.nextMissionIds.length" class="muted">danach: {{ vehicle.nextMissionIds.map(keyword).join(', ') }}</p>
+          <p v-if="enroute && isWaiting(vehicle, game.now)" class="muted">rückt aus in {{ formatDuration((new Date(vehicle.departAt!).getTime() - game.now) / 1000) }}</p>
+        </div>
+        <div class="actions">
+          <span v-if="enroute" class="time" title="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</span>
+          <button v-if="game.reportOf(vehicle.id)" class="btn btn-small btn-primary" title="Lagemeldung anhören" :disabled="busy || answering" @click="answer(vehicle)">Kommen</button>
+          <button v-if="game.isMine(vehicle)" class="btn btn-small btn-quiet" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
+          <button v-else-if="dismissable" class="btn btn-small btn-quiet" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button>
+        </div>
+      </li>
+    </ul>
   </div>
 </template>
 
 <style scoped>
-.scroll { max-height: 34vh; overflow: auto; }
-small { display: block; }
+.sorts { margin-bottom: 6px; }
+ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; padding: 7px 9px; background: var(--surface-2); }
+.main { flex: 1 1 170px; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.name { font-size: 15px; }
+.name b { color: #fff; font: 700 17px/1.2 var(--font-head); }
+.time { color: var(--mission-enroute); font: 600 19px/1 var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.actions { display: grid; justify-items: end; gap: 5px; margin-left: auto; }
 </style>

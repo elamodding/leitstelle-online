@@ -144,6 +144,9 @@
               "type": "string",
               "pattern": "^[a-z0-9-]+$"
             },
+            "controlCenter": {
+              "type": "boolean"
+            },
             "countsAs": {
               "type": "string",
               "pattern": "^[a-z0-9-]+$"

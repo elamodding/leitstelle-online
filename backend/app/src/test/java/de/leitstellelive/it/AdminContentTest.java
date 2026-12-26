@@ -179,4 +179,25 @@ class AdminContentTest extends AdminFixtures {
         assertThat(editor.post(TEMPLATES + "/test", Map.of("data", data.put("credits", 1_000_001))).status())
                 .isEqualTo(400);
     }
+
+    /** Sonst arbeiten Disponenten weiter, die niemand mehr entlassen kann. */
+    @Test
+    void aStaffedControlCenterStaysOne() {
+        Client editor = admin(Role.ADMIN);
+        Client player = player();
+        long station = station(player);
+        String path = ADMIN + "/buildings/" + station;
+        ok(put(editor, path, Map.of("name", "Wache 1", "level", 0, "extensions", List.of("ils"))));
+        assertThat(put(editor, ADMIN + "/buildings/" + station(player), Map.of("name", "Wache 2", "level", 0, "extensions", List.of("ils"))).status())
+                .as("eine je Spieler").isEqualTo(409);
+        db.sql("INSERT INTO dispatchers (building_id, name, hired_at, trained_at) VALUES (:id, 'Test', now(), now())").param("id", station).update();
+        assertThat(put(editor, path, Map.of("name", "Wache 1", "level", 0, "extensions", List.of())).status()).isEqualTo(409);
+
+        ObjectNode original = item(editor, "building-types", "feuerwache").deepCopy();
+        ObjectNode changed = original.deepCopy();
+        changed.withArray("extensions").forEach(e -> ((ObjectNode) e).remove("controlCenter"));
+        assertThat(save(editor, "building-types", changed, true).status()).isEqualTo(409);
+        ok(save(editor, "building-types", original, true));
+        db.sql("DELETE FROM buildings WHERE id = :id").param("id", station).update();
+    }
 }

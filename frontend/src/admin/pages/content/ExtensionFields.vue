@@ -56,6 +56,7 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
         <option v-for="o in sameList.filter((e) => e.value !== extension.key)" :key="o.value" :value="o.value">{{ o.label }}</option>
       </select>
     </label>
+    <label class="check full"><input v-model="extension.controlCenter" type="checkbox" /> Leitstelle in der Wache, in der Disponenten arbeiten</label>
     <KeyPicker v-model="extension.requires" class="full" legend="Vorher nötige Erweiterungen (stehen weiter oben)" :options="sameList.slice(0, i)" />
     <KeyPicker v-model="extension.unlocks" class="full" legend="Schaltet Fahrzeuge und Ausrüstung frei" :options="admin.offers" />
     <div v-for="(bay, n) in extension.bays" :key="n" class="actions full">

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.44.0
+
+Neues Alarmierungsfenster und eine Leitstelle direkt in der Berufsfeuerwehr.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Neues Alarmierungsfenster:** Oben zeigt ein Band, wo der Einsatz gerade steht. Darunter liegen Lage und Bedarf, deine freien Fahrzeuge und die
+  Einsatzstelle nebeneinander. Alles, was vorher da war, ist weiter dabei, auch die Tastenkürzel
+- Deine freien Fahrzeuge stehen als Streifen untereinander, zuerst die, die der Einsatz braucht. Zum Auswählen drückst du irgendwo auf den Streifen
+- Unten siehst du vor dem Alarmieren, wen du ausgewählt hast und wann das erste und das letzte Fahrzeug ankommen. Ein Druck nimmt ein Fahrzeug wieder heraus
+- **ILS in der Berufsfeuerwehr:** Mit der neuen Erweiterung „Integrierte Leitstelle (ILS)“ arbeiten Disponenten direkt in deiner Feuerwache, mit
+  denselben Funktionen wie im eigenen Leitstellengebäude. Je Spieler gibt es eine Leitstelle, entweder im eigenen Gebäude oder in der Wache
+
 ## 0.43.0
 
 Der Newsletter ist da, mit 15.000 Credits für den Einstieg.

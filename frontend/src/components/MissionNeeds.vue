@@ -32,21 +32,11 @@ const advice = computed(() => {
   }
 })
 
-/** Weg eines Einsatzes. Der Transport erscheint nur, wenn jemand weggebracht werden muss. */
-const steps = computed(() => ['Alarmieren', 'Anfahrt', 'Arbeit', ...props.mission.persons.some((p) => p.needsTransport || p.kind === 'PRISONER') ? ['Transport'] : [], 'Fertig'])
-const step = computed(() => {
-  if (waits.value) return Math.min(3, steps.value.length - 2)
-  if (props.mission.vehiclesOnSite || props.mission.workEndsAt) return 2
-  return props.mission.vehiclesEnroute || props.mission.queued.length ? 1 : 0
-})
 const share = (part: number, whole: number) => `${(part / Math.max(1, whole)) * 100}%`
 </script>
 
 <template>
   <section class="needs" :class="`phase-${phase}`" data-guide="mission-needs">
-    <ol class="steps" aria-label="Ablauf des Einsatzes">
-      <li v-for="(name, i) in steps" :key="name" :class="{ done: i < step, now: i === step }" :aria-current="i === step ? 'step' : undefined">{{ name }}</li>
-    </ol>
     <div class="head">
       <div role="status">
         <h3>{{ PHASE_LABEL[phase] }}</h3>
@@ -76,16 +66,13 @@ const share = (part: number, whole: number) => `${(part / Math.max(1, whole)) * 
 </template>
 
 <style scoped>
-.needs { display: grid; gap: 10px; padding: 10px 12px 12px; background: var(--surface-2); border-left: 6px solid var(--phase); transition: border-color 0.3s; }
-.steps { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 13px; }
-.steps li + li::before { content: '›'; margin: 0 8px; color: var(--text-muted); font-weight: 400; }
-.steps .done { color: var(--text); }
-.steps .now { color: #fff; font-weight: 700; }
+.needs { display: grid; gap: 12px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .head > div { flex: 1 1 260px; min-width: 0; }
 h3 { font-size: 20px; color: #fff; }
+h3::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 8px; background: var(--phase); }
 p { margin: 0; overflow-wrap: anywhere; }
-ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
+ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 20px; margin: 0; padding: 0; list-style: none; }
 ul li { display: grid; gap: 3px; align-content: start; min-width: 0; }
 .what { color: #fff; font-weight: 600; overflow-wrap: anywhere; }
 .full .what { color: var(--text-muted); font-weight: 400; }

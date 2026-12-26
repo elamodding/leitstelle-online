@@ -18,9 +18,9 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
 </script>
 
 <template>
-  <section class="info" :class="`org-${mission.org}`">
+  <section class="info">
     <header>
-      <h3>{{ game.simple ? 'Was ist los?' : mission.keyword }}</h3>
+      <h3>{{ game.simple ? 'Was ist los?' : 'Lage' }}</h3>
       <div v-if="!game.simple" class="tools">
         <button class="btn btn-small" :disabled="!shareable" aria-label="Für den Verbund freigeben" title="Für den Verbund freigeben" @click="emit('share')"><UiIcon name="share" /></button>
         <button class="btn btn-small" :aria-expanded="open" :aria-label="open ? 'Einklappen' : 'Ausklappen'" :title="open ? 'Einklappen' : 'Ausklappen'" @click="open = !open"><UiIcon :name="open ? 'up' : 'down'" /></button>
@@ -48,10 +48,8 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
 </template>
 
 <style scoped>
-.info { overflow: hidden; margin-top: 12px; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); }
-/* Der Kopf trägt die Farbe der Organisation. */
-header { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 6px 12px; background: color-mix(in srgb, var(--org) 70%, #000); color: #fff; }
-h3 { font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
+header { display: flex; align-items: center; gap: 8px; min-height: 30px; margin-bottom: 6px; }
+h3 { font-size: 20px; }
 .tools { display: flex; gap: 4px; margin-left: auto; }
 .split { margin-top: 6px; opacity: 0.85; }
 details { margin: 6px 0; }
@@ -60,5 +58,5 @@ summary { cursor: pointer; }
 .protocol dt { opacity: 0.8; }
 .protocol dd { margin: 0; overflow-wrap: anywhere; }
 details dl { margin-top: 6px; }
-.reward { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: var(--radius); background: rgb(0 0 0 / 40%); color: #8ce99a; font-weight: 600; }
+.reward { margin-top: 8px; color: #8ce99a; font: 700 22px/1.2 var(--font-head); font-variant-numeric: tabular-nums; }
 </style>

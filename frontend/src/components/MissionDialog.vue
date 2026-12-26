@@ -2,14 +2,15 @@
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { formatDuration, formatFactor, formatMoment } from '@/lib/format'
-import { SPECIAL_LABEL, progressOf, waitsForTransport } from '@/lib/mission'
+import { formatMoment } from '@/lib/format'
+import { SPECIAL_LABEL } from '@/lib/mission'
 import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar from './AaoBar.vue'
+import AlarmTray from './AlarmTray.vue'
 import BaseDialog from './BaseDialog.vue'
 import DistanceFilter from './DistanceFilter.vue'
 import FreeVehicles from './FreeVehicles.vue'
@@ -17,6 +18,7 @@ import MissionInfo from './MissionInfo.vue'
 import MissionNeeds from './MissionNeeds.vue'
 import MissionOwner from './MissionOwner.vue'
 import MissionReports from './MissionReports.vue'
+import MissionTrack from './MissionTrack.vue'
 import MissionVehicles from './MissionVehicles.vue'
 import OrgIcon from './OrgIcon.vue'
 import PersonRows from './PersonRows.vue'
@@ -73,7 +75,6 @@ const several = computed(() => !game.simple || list.neighbour(props.id, 1) !== u
 /** Die Entfernungsgrenze blendet Fahrzeuge aus, dann muss sie sich auch ändern lassen. */
 const tooFar = computed(() => !loadingTimes.value && candidates.value.some((v) => game.me && !inRange(game.typeOf(v), times.value.get(v.id), game.me.settings)))
 const chosen = computed(() => vehicles.value.filter((v) => selected.value.has(v.id)))
-const progress = computed(() => (mission.value ? progressOf(mission.value, game.now) : 0))
 /** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt. */
 const timesKey = computed(() => `${props.id}|${candidates.value.map((v) => `${v.id}:${v.version}`).sort().join()}`)
 
@@ -250,7 +251,7 @@ function onKey(event: KeyboardEvent) {
 }
 
 /** Ein gesperrter oder verschwundener Knopf verliert den Fokus, dann kämen Tastenkürzel nicht mehr an. */
-watch([busy, () => props.id], async () => {
+watch([busy, () => props.id, () => selected.value.size], async () => {
   await nextTick()
   if (document.activeElement === document.body) dialog.value?.focus()
 })
@@ -272,43 +273,44 @@ function onClick(event: MouseEvent) {
         <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }} <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span> <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es ${Math.round(game.limits.dispatchCredits * 100)} % der Credits`">Automatisch</span></h2>
         <p class="muted">{{ mission.address }} | {{ formatMoment(mission.createdAt, game.now) }}</p>
       </div>
-      <div v-if="!game.simple || progress > 0 || mission.workEndsAt || shownOrgs.length" class="status" data-guide="mission-progress">
-        <div v-if="progress > 0 || mission.workEndsAt" class="bar" role="progressbar" aria-label="Fortschritt" :aria-valuenow="Math.round(progress * 100)"><div :style="{ width: `${progress * 100}%` }" /></div>
-        <p>
-          <span v-if="mission.workEndsAt">Noch {{ formatDuration((new Date(mission.workEndsAt).getTime() - game.now) / 1000) }}<template v-if="mission.workSpeed > 1"> ({{ formatFactor(mission.workSpeed) }}-mal so schnell)</template></span>
-          <span v-else-if="waitsForTransport(mission)">Es warten noch Personen</span>
-          <span v-else-if="progress > 0">Abarbeitung unterbrochen</span>
-          <span v-for="{ org, label } in shownOrgs" :key="org" class="staff" :class="[`org-${org}`, { none: !mission.personnelOnSite[org] }]" :title="`Kräfte vor Ort: ${label}`">
-            {{ label }} <b>{{ mission.personnelOnSite[org] ?? 0 }}</b>
-          </span>
-        </p>
-      </div>
     </template>
 
-    <MissionNeeds :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
+    <div class="desk" :class="{ simple: game.simple }">
+      <MissionTrack class="track" :mission="mission" />
 
-    <div class="columns" :class="{ simple: game.simple }">
-      <div>
-        <MissionInfo v-if="game.simple" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
+      <div class="situation">
+        <MissionInfo class="info" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
+        <MissionNeeds class="needs" :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
+      </div>
+
+      <section class="fleet">
+        <h3 data-guide="mission-free">{{ game.simple ? 'Wen schickst du hin?' : 'Freie Fahrzeuge' }}</h3>
+        <AaoBar :disabled="busy" @choose="choosePreset" />
+        <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
+        <DistanceFilter v-if="game.me && (!game.simple || tooFar)" label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge und THW kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
+      </section>
+
+      <section v-if="!game.simple || involved.length || queued.length || queuedOthers.length || mission.persons.length || mission.reports.length" class="scene">
+        <h3>Einsatzstelle</h3>
+        <p v-if="shownOrgs.length" class="crews">
+          <span v-for="{ org, label } in shownOrgs" :key="org" :class="{ none: !mission.personnelOnSite[org] }" :title="`Kräfte vor Ort: ${label}`"><b>{{ mission.personnelOnSite[org] ?? 0 }}</b> {{ label }}</span>
+        </p>
+
         <template v-if="mission.persons.length">
-          <h3>Patienten und Gefangene</h3>
+          <h4>Patienten und Gefangene</h4>
           <PersonRows :mission="mission" all />
         </template>
 
-        <h3 v-if="!game.simple || onSite.length">Fahrzeuge an der Einsatzstelle</h3>
+        <h4 v-if="!game.simple || onSite.length">Vor Ort <b>{{ onSite.length }}</b></h4>
         <MissionVehicles v-if="onSite.length" :mission-id="id" :vehicles="onSite" :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
-        <p v-else-if="!game.simple" class="empty">Noch kein Fahrzeug vor Ort.</p>
-        <p v-if="!game.simple || assigned.length > 1" class="all">
-          <button class="btn" :disabled="busy || !assigned.length" @click="recall(assigned)">Alle eigenen Fahrzeuge rückalarmieren</button>
-          <button v-if="!game.simple" class="btn" :disabled="busy || !ems.length" @click="recall(ems)">Eigenen Rettungsdienst rückalarmieren</button>
-        </p>
+        <p v-else-if="!game.simple" class="muted">Noch kein Fahrzeug vor Ort.</p>
 
-        <h3 v-if="!game.simple || enroute.length">Fahrzeuge auf Anfahrt</h3>
+        <h4 v-if="!game.simple || enroute.length">Auf Anfahrt <b>{{ enroute.length }}</b></h4>
         <MissionVehicles v-if="enroute.length" data-guide="mission-enroute" :mission-id="id" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
-        <p v-else-if="!game.simple" class="empty">Kein Fahrzeug auf Anfahrt.</p>
+        <p v-else-if="!game.simple" class="muted">Kein Fahrzeug auf Anfahrt.</p>
 
         <template v-if="queued.length || queuedOthers.length">
-          <h3>Weiteralarmiert</h3>
+          <h4>Weiteralarmiert <b>{{ queued.length + queuedOthers.length }}</b></h4>
           <MissionVehicles v-if="queued.length" :mission-id="id" :vehicles="queued" queued :busy="busy" @recall="recall" />
           <p v-for="vehicle in queuedOthers" :key="vehicle.id" class="other">
             {{ vehicle.callsign }} <span class="muted">({{ game.vehicleType.get(vehicle.typeId)?.shortName }}) · {{ mission.helpers[vehicle.userId] ?? game.memberName(vehicle.userId) }}</span>
@@ -316,30 +318,17 @@ function onClick(event: MouseEvent) {
           </p>
         </template>
 
-        <template v-if="game.me && (!game.simple || tooFar)">
-          <DistanceFilter label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge und THW kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
-        </template>
-      </div>
+        <p v-if="!game.simple || assigned.length > 1" class="all">
+          <button class="btn btn-small" :disabled="busy || !assigned.length" @click="recall(assigned)">Alle eigenen Fahrzeuge rückalarmieren</button>
+          <button v-if="!game.simple" class="btn btn-small" :disabled="busy || !ems.length" @click="recall(ems)">Eigenen Rettungsdienst rückalarmieren</button>
+        </p>
 
-      <div>
-        <MissionReports v-if="!game.simple || mission.reports.length" :key="mission.id" :mission="mission" />
-        <MissionInfo v-if="!game.simple" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
-
-        <div class="free-head" data-guide="mission-free">
-          <h3>{{ game.simple ? 'Wen schickst du hin?' : 'Freie Fahrzeuge' }}</h3>
-          <template v-if="!game.simple">
-          <button class="btn btn-small btn-alarm" :disabled="!selected.size || busy" @click="alarm()">Alarmieren</button>
-          <button class="btn btn-small" :disabled="!selected.size || busy" aria-label="Alarmieren und zum nächsten Einsatz" title="Alarmieren und zum nächsten Einsatz" @click="alarm(true)"><UiIcon name="next" /></button>
-          <button class="btn btn-small" :disabled="list.neighbour(id, -1) === undefined" aria-label="Vorheriger Einsatz" title="Vorheriger Einsatz" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
-          <button class="btn btn-small" :disabled="list.neighbour(id, 1) === undefined" aria-label="Nächster Einsatz" title="Nächster Einsatz" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
-          </template>
-        </div>
-        <AaoBar :disabled="busy" @choose="choosePreset" />
-        <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
-      </div>
+        <MissionReports v-if="!game.simple || mission.reports.length" :key="mission.id" class="reports" :mission="mission" />
+      </section>
     </div>
 
     <template #footer>
+      <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
       <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
@@ -352,36 +341,48 @@ function onClick(event: MouseEvent) {
 </template>
 
 <style scoped>
-.other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; }
 .owner { flex: none; margin-top: 6px; }
 .head { min-width: 0; }
-.head h2 { font-size: 24px; overflow-wrap: anywhere; }
+.head h2 { font-size: 26px; line-height: 1.15; overflow-wrap: anywhere; }
 .head s { opacity: 0.6; }
-.status { flex: 1; max-width: 560px; margin-left: auto; text-align: right; display: grid; gap: 6px; }
-.status p { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; }
-.bar { height: 16px; background: var(--track); border-radius: var(--radius); overflow: hidden; }
-.bar div { height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
-.staff { padding: 1px 7px; border-radius: var(--radius); background: var(--org); color: #fff; font-size: 11px; }
-.none { background: var(--surface-1); color: var(--text-muted); }
-.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px; }
-.columns > div { min-width: 0; }
-.simple { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 28px; padding: 18px; }
-.simple .info { margin-top: 0; }
-.simple h3 { font-size: 20px; }
-h3 { margin: 14px 0 6px; font-size: 17px; }
-.columns > div > h3:first-child { margin-top: 0; }
-.all { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.free-head { display: flex; align-items: center; gap: 4px; margin: 14px 0 6px; }
-.free-head h3 { margin: 0 auto 0 0; }
+/* Leitpult: Lage, Fahrzeuge und Einsatzstelle nebeneinander, jeder Teil rollt für sich. */
+.desk { display: grid; grid-template: auto minmax(0, 1fr) / minmax(260px, 3fr) minmax(420px, 6fr) minmax(300px, 4fr); height: 100%; }
+.track { grid-column: 1 / -1; }
+.situation, .fleet, .scene { min-width: 0; padding: 14px 16px 20px; overflow-y: auto; }
+.situation, .scene { background: var(--surface-1); }
+.fleet { background: var(--brand-black); }
+.situation { display: grid; gap: 22px; align-content: start; }
+h3 { margin-bottom: 8px; font-size: 20px; }
+h4 { margin: 16px 0 6px; color: #fff; font: 600 16px/1.2 var(--font-head); }
+h4 b { margin-left: 4px; color: var(--text-muted); }
+.crews { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.crews b { color: #fff; font: 700 20px/1 var(--font-head); }
+.crews .none { color: var(--text-muted); }
+.crews .none b { color: inherit; }
+.other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; }
+.all { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.reports { margin-top: 22px; }
 .keys { margin-left: auto; align-self: center; }
-@media (max-width: 1100px) { .keys { display: none; } }
+.simple { grid-template: auto auto 1fr / minmax(0, 2fr) minmax(0, 3fr); height: auto; }
+.simple .situation { grid-row: 2; }
+.simple .scene { grid-area: 3 / 1; }
+.simple .fleet { grid-row: 2 / span 2; grid-column: 2; }
+.simple .situation, .simple .fleet, .simple .scene { overflow: visible; }
+@media (max-width: 1350px) { .keys { display: none; } }
+/* Zwei Spalten: links die Lage und die Einsatzstelle, rechts die Fahrzeuge. */
+@media (min-width: 901px) and (max-width: 1199px) {
+  .desk:not(.simple) { grid-template: auto auto 1fr / minmax(0, 2fr) minmax(0, 3fr); height: auto; }
+  .desk:not(.simple) > .scene { grid-area: 3 / 1; }
+  .desk:not(.simple) > .fleet { grid-row: 2 / span 2; grid-column: 2; }
+  .desk > * { overflow: visible; }
+}
 @media (max-width: 900px) {
-  .columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  /* Lage und freie Fahrzeuge zuerst, sonst liegt das Alarmieren weit unten. */
-  .columns:not(.simple) > div:last-child { order: -1; }
+  /* Zuerst Bedarf und Fahrzeuge, sonst liegt das Alarmieren weit unten. */
+  .desk, .desk.simple { display: flex; flex-direction: column; height: auto; }
+  .desk > * { flex: none; overflow: visible; }
+  .needs { order: -1; }
+  .situation, .fleet, .scene { padding: 12px; }
   .head { flex: 1; }
-  .status { order: 1; flex: 1 0 100%; max-width: none; text-align: left; }
-  .status p { justify-content: flex-start; }
 }
 @media (max-width: 480px) { .share { display: none; } }
 </style>

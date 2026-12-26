@@ -303,7 +303,8 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
-auch dessen Lehrgänge an.
+auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
+ein Leitstellengebäude. Je Spieler geht nur eines von beidem.
 `controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
 dort trotzdem kein Gehalt.

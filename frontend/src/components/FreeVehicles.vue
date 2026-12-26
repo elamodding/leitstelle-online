@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
@@ -8,8 +8,7 @@ import { useSorting } from '@/lib/sorting'
 import type { Mission, TravelTime, Vehicle } from '@/lib/types'
 import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
 import FmsBadge from './FmsBadge.vue'
-import SortHeader from './SortHeader.vue'
-import UiIcon from './UiIcon.vue'
+import SortBar from './SortBar.vue'
 import VehicleDrawing from './VehicleDrawing.vue'
 
 const BUSY_TAB = 'busy'
@@ -28,9 +27,7 @@ const immediate = defineModel<boolean>('immediate', { required: true })
 const emit = defineEmits<{ toggle: [vehicle: Vehicle] }>()
 const game = useGame()
 const tab = ref('all')
-const filtering = ref(false)
 const text = ref('')
-const input = useTemplateRef<HTMLInputElement>('input')
 
 const { typeOf } = game
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
@@ -88,12 +85,19 @@ function toggle(vehicle: Vehicle) {
   if (!blocked(vehicle)) emit('toggle', vehicle)
 }
 
-async function toggleFilter() {
-  filtering.value = !filtering.value
-  text.value = ''
-  await nextTick()
-  input.value?.focus()
-}
+const SORTS = [
+  { key: 'fit', label: 'Bedarf' }, { key: 'time', label: 'Fahrzeit' }, { key: 'name', label: 'Fahrzeug' }, { key: 'station', label: 'Wache' }, { key: 'status', label: 'Status' },
+] as const
+/** Nach Bedarf sortiert steht oben, was der Einsatz braucht, und darunter der Rest. */
+const groups = computed(() => {
+  if (ariaSort('fit') === 'none') return [{ title: '', vehicles: sorted.value }]
+  const parts = [{ title: 'Wird hier gebraucht', vehicles: sorted.value.filter(needed) }, { title: 'Weitere Fahrzeuge', vehicles: sorted.value.filter((v) => !needed(v)) }]
+  return (ariaSort('fit') === 'descending' ? parts.reverse() : parts).filter((g) => g.vehicles.length)
+})
+/** Das erste Fahrzeug der Liste, auf das die Einführung zeigt. */
+const firstId = computed(() => groups.value[0]?.vehicles[0]?.id)
+/** Weg im Vergleich zum weitesten sichtbaren Fahrzeug. */
+const farthest = computed(() => Math.max(1, ...rows.value.map((v) => props.times.get(v.id)?.seconds ?? 0)))
 </script>
 
 <template>
@@ -110,81 +114,86 @@ async function toggleFilter() {
     <p v-else>Diese Fahrzeuge beenden erst ihren jetzigen Einsatz und die schon vorgemerkten, dann fahren sie direkt hierher. Bis zu {{ game.limits.followUps }} Folgeeinsätze sind je Fahrzeug möglich.</p>
     <label><input v-model="immediate" type="checkbox" /> Sofort abziehen</label>
   </div>
-  <div class="scroll">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col">
-            <button v-if="!game.simple || candidates.length > 8" class="btn btn-small" :aria-expanded="filtering" aria-label="Fahrzeuge filtern" title="Fahrzeuge filtern" @click="toggleFilter"><UiIcon name="search" /></button>
-          </th>
-          <SortHeader :sort="ariaSort('status')" @sort="sortBy('status')">Status</SortHeader>
-          <th scope="col" class="look"><span class="sr-only">Bild</span></th>
-          <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Fahrzeug</SortHeader>
-          <SortHeader :sort="ariaSort('time')" @sort="sortBy('time')">Entfernung</SortHeader>
-          <SortHeader :sort="ariaSort('station')" @sort="sortBy('station')">Wache</SortHeader>
-        </tr>
-        <tr v-if="filtering" class="filter">
-          <td colspan="6"><input ref="input" v-model="text" class="input" type="search" placeholder="Funkrufname, Typ oder Wache" aria-label="Fahrzeuge filtern" /></td>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="(vehicle, i) in sorted" :key="vehicle.id" :data-guide="i || selected.size || blocked(vehicle) ? undefined : 'mission-vehicle'"
-          :class="{ chosen: selected.has(vehicle.id), needed: needed(vehicle), off: blocked(vehicle) }"
-          @click="toggle(vehicle)"
-        >
-          <td>
-            <input
-              type="checkbox" :checked="selected.has(vehicle.id)" :disabled="blocked(vehicle)"
-              :aria-label="`${vehicle.callsign} auswählen`" @click.stop="toggle(vehicle)"
-            />
-          </td>
-          <td><FmsBadge :status="vehicle.status" /></td>
-          <td class="look"><VehicleDrawing v-if="typeOf(vehicle)" :type="typeOf(vehicle)!" :max-water="0" :height="44" :picture="pictureOf(vehicle)" /></td>
-          <td>
-            {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
-            <span v-if="needed(vehicle)" class="tag">passt</span>
-            <small v-if="helps(vehicle)" class="helps">bringt mit: {{ helps(vehicle) }}</small>
-            <small v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</small>
-            <small v-if="tab === BUSY_TAB" class="muted">
+  <div v-if="!game.simple || text || candidates.length > 1" class="tools">
+    <input v-if="!game.simple || text || candidates.length > 8" v-model="text" class="input" type="search" placeholder="Funkrufname, Typ oder Wache" aria-label="Fahrzeuge filtern" />
+    <SortBar :options="[...SORTS]" :sort="ariaSort" @sort="sortBy" />
+  </div>
+  <section v-for="group in groups" :key="group.title">
+    <h4 v-if="group.title && groups.length > 1">{{ group.title }}</h4>
+    <ul>
+      <li v-for="vehicle in group.vehicles" :key="vehicle.id">
+        <label class="strip" :class="{ chosen: selected.has(vehicle.id), off: blocked(vehicle) }" :data-guide="vehicle.id !== firstId || selected.size || blocked(vehicle) ? undefined : 'mission-vehicle'">
+          <span class="tick"><input type="checkbox" :checked="selected.has(vehicle.id)" :disabled="blocked(vehicle)" :aria-label="`${vehicle.callsign} auswählen`" @change="toggle(vehicle)" /></span>
+          <span class="look"><VehicleDrawing v-if="typeOf(vehicle)" :type="typeOf(vehicle)!" :max-water="0" :height="46" :picture="pictureOf(vehicle)" /></span>
+          <span class="main">
+            <span class="name"><FmsBadge :status="vehicle.status" /> <b>{{ typeOf(vehicle)?.shortName }}</b> {{ vehicle.callsign }}<span v-if="needed(vehicle) && !group.title" class="tag">passt</span></span>
+            <span class="station">{{ station(vehicle) }}</span>
+            <span v-if="helps(vehicle)" class="helps">bringt mit: {{ helps(vehicle) }}</span>
+            <span v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</span>
+            <span v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
               <template v-if="vehicle.nextMissionIds.length">, danach {{ vehicle.nextMissionIds.map(keywordOf).join(', ') }}</template>
               <template v-if="full(vehicle)">. Alle {{ game.limits.followUps }} Plätze sind belegt.</template>
-            </small>
-          </td>
-          <td class="time">
-            <template v-if="times.has(vehicle.id)">{{ formatDuration(seconds(vehicle)) }}</template>
-            <template v-else>{{ loading ? '…' : failed ? 'Fahrzeit unbekannt' : 'keine Straßenverbindung' }}</template>
-          </td>
-          <td>{{ station(vehicle) }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p v-if="!rows.length" class="empty">Hier ist gerade kein Fahrzeug verfügbar.</p>
-  </div>
+            </span>
+          </span>
+          <span v-if="times.has(vehicle.id)" class="way">
+            <span class="time">{{ formatDuration(seconds(vehicle)) }}</span>
+            <span class="road" aria-hidden="true"><i :style="{ width: `${Math.max(3, (seconds(vehicle) / farthest) * 100)}%` }" /></span>
+          </span>
+          <span v-else class="way none">{{ loading ? '…' : failed ? 'Fahrzeit unbekannt' : 'keine Straßenverbindung' }}</span>
+        </label>
+      </li>
+    </ul>
+  </section>
+  <p v-if="!rows.length" class="empty">Hier ist gerade kein Fahrzeug verfügbar.</p>
   <p v-if="hidden" class="hint">{{ hidden }} weiter entfernte {{ hidden === 1 ? 'Fahrzeug' : 'Fahrzeuge' }} ausgeblendet.</p>
 </template>
 
 <style scoped>
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 8px; }
 @media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; } .tabs .btn { flex: none; } }
 .on, .on:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .zero { opacity: 0.55; }
 .hint { padding: 4px 0; color: var(--text-muted); }
-.scroll { overflow-x: auto; }
-tbody tr { cursor: pointer; }
-tbody tr:hover { background: var(--surface-2); }
-.chosen, tbody .chosen:hover { background: #1f3d27; }
-.off { cursor: not-allowed; opacity: 0.6; }
-.tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
-.time { font-variant-numeric: tabular-nums; white-space: nowrap; }
-small { display: block; }
-.helps { color: var(--text); }
-/* Feste Breite, sonst drückt die Tabelle die Bilder zusammen. */
-.table .look { width: 100px; min-width: 100px; padding-block: 3px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 8px; }
+.tools .input { flex: 1 1 190px; width: auto; max-width: 300px; }
+h4 { margin: 12px 0 5px; color: var(--text-muted); font: 600 15px/1.2 var(--font-head); }
+section:first-of-type h4 { margin-top: 4px; }
+ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+/* Einsatzstreifen: links das Kästchen, rechts die Fahrzeit. Ausgewählt rückt er ein Stück heraus. */
+.strip { display: grid; grid-template-columns: 44px 100px minmax(0, 1fr) 128px; align-items: stretch; min-height: 60px; background: var(--surface-2); cursor: pointer; transition: background-color var(--quick), margin var(--calm) var(--ease); }
+.strip:hover { background: var(--surface-3); }
+.strip:focus-within { outline: 2px solid #fff; outline-offset: -2px; }
+.strip:not(:has(:focus-visible)) { outline: 0; }
+.tick { display: grid; place-items: center; background: var(--track); transition: background-color var(--quick); }
+.tick input { width: 20px; height: 20px; margin: 0; cursor: inherit; accent-color: #131313; }
+.tick input:focus-visible { outline: 0; }
+.look { display: grid; align-items: center; padding: 4px 8px; }
 .look :deep(.pack-image) { margin: 0 auto; }
-/* Die Wache steckt meist schon im Funkrufnamen. */
-tbody input { width: 20px; height: 20px; }
-@media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(6) { display: none; } .table .look { width: 64px; min-width: 64px; } }
+.main { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 6px 8px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.name { font-size: 15px; }
+.name b { color: #fff; font: 700 17px/1.2 var(--font-head); }
+.station { color: var(--text-muted); }
+.helps { color: #ffe08a; }
+.tag { margin-left: 6px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
+.way { display: grid; align-content: center; gap: 5px; padding: 6px 12px 6px 8px; text-align: right; }
+.time { color: #fff; font: 600 19px/1 var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.road { height: 3px; background: var(--track); }
+.road i { display: block; height: 100%; margin-left: auto; background: var(--text-muted); }
+.none { color: var(--text-muted); font-size: 13px; }
+.chosen, .chosen:hover { margin-inline: 8px -8px; background: #45454a; }
+.chosen .tick { background: #f1efea; }
+.chosen .road i { background: #fff; }
+.off { cursor: not-allowed; opacity: 0.6; }
+@media (max-width: 600px) {
+  /* Am Handy steht die Fahrzeit unter dem Bild, damit der Name Platz hat. */
+  .strip { grid-template: auto 1fr / 38px 104px minmax(0, 1fr); }
+  .tick, .main { grid-row: span 2; }
+  .main { grid-area: 1 / 3 / span 2; }
+  .look { align-items: end; padding: 6px 4px 0; }
+  .way { grid-area: 2 / 2; align-content: start; padding: 4px 8px 8px; text-align: center; }
+  .time { font-size: 16px; }
+  .road i { margin-inline: auto; }
+  .chosen, .chosen:hover { margin-inline: 0; }
+}
 </style>

@@ -6,6 +6,10 @@ export const PARALLEL_WORKS = 2
 /** Das Gebäude selbst wird noch gebaut. */
 export const isUnfinished = (building: Building) => building.constructions.some((c) => c.kind === 'BUILDING')
 
+/** Leitstellengebäude oder Wache mit einer Leitstelle, auch wenn sie noch im Bau ist. */
+export const isCenter = (building: Building, type?: BuildingType) => !!type && (type.capacity.controlCenter
+  || type.extensions.some((e) => e.controlCenter && (building.extensions.includes(e.key) || building.constructions.some((c) => c.key === e.key))))
+
 export function workName(construction: Construction, building: Building, type?: BuildingType): string {
   if (construction.kind === 'BUILDING') return 'Neubau'
   if (construction.kind === 'LEVEL') return `Ausbaustufe ${building.level + 1}`
@@ -30,9 +34,15 @@ export const skipPrice = (construction: Construction, now: number, perMinute: nu
  * Warum sich eine Erweiterung noch nicht bauen lässt.
  *
  * @param all alle Gebäude, die der Spieler sieht
+ * @param types ihre Gebäudetypen
  */
-export function blocked(extension: BuildingExtension, building: Building, type: BuildingType, all: Iterable<Building> = []): string | undefined {
-  if (building.allianceId && (extension.slots || extension.bays.length || extension.countsAs)) return 'Nur in eigenen Gebäuden'
+export function blocked(extension: BuildingExtension, building: Building, type: BuildingType, all: Iterable<Building> = [], types: ReadonlyMap<number, BuildingType> = new Map()): string | undefined {
+  if (building.allianceId && (extension.controlCenter || extension.slots || extension.bays.length || extension.countsAs)) return 'Nur in eigenen Gebäuden'
+  if (extension.controlCenter) {
+    if (building.volunteer) return 'Nur mit hauptamtlicher Besetzung'
+    const center = [...all].find((b) => !b.allianceId && b.id !== building.id && isCenter(b, types.get(b.typeId)))
+    if (center) return `Du hast schon eine Leitstelle: ${center.name}`
+  }
   const missing = extension.requires.filter((key) => !building.extensions.includes(key))
     .map((key) => type.extensions.find((e) => e.key === key)?.name ?? key)
   if (missing.length) return `Zuerst nötig: ${missing.join(' und ')}`

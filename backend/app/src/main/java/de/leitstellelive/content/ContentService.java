@@ -366,6 +366,14 @@ public class ContentService {
                     throw ApiException.conflict("Die Erweiterung " + e + " haben Spieler schon gebaut. "
                             + "Sie lässt sich nicht entfernen.");
                 });
+        Set<String> centers = stream(data.path("extensions")).filter(e -> e.path("controlCenter").asBoolean())
+                .map(e -> e.path("key").asText()).collect(Collectors.toSet());
+        if (!data.path("capacity").path("controlCenter").asBoolean() && db.sql("SELECT b.extensions_json FROM buildings b "
+                        + "JOIN building_types t ON t.id = b.type_id WHERE t.key = :type AND EXISTS (SELECT 1 FROM dispatchers d WHERE d.building_id = b.id)")
+                .param("type", type).query(String.class).list().stream()
+                .anyMatch(e -> stream(json.read(e, JsonNode.class)).map(JsonNode::asText).noneMatch(centers::contains))) {
+            throw ApiException.conflict("In diesen Gebäuden arbeiten Disponenten. Sie müssen eine Leitstelle bleiben.");
+        }
     }
 
     private static Stream<JsonNode> stream(JsonNode node) {
@@ -586,6 +594,8 @@ public class ContentService {
                     require(data.path("capacity").path("classrooms").asInt() > 0,
                             "Weitere Lehrgänge kann nur eine Schule anbieten.");
                 }
+                require(!extension.path("controlCenter").asBoolean() || data.path("baseSlots").asInt() > 0,
+                        "Eine Leitstelle als Erweiterung gibt es nur bei Wachen.");
                 require(!extension.has("specialization") || earlier.contains(extension.get("specialization").asText()),
                         "Die Spezialisierung " + extension.path("key").asText()
                                 + " braucht ihre Erweiterung weiter oben in der Liste.");
@@ -596,6 +606,8 @@ public class ContentService {
             for (JsonNode area : areas) {
                 require(!area.has("extension") || earlier.contains(area.get("extension").asText()),
                         "Die Erweiterung zum Fachbereich " + area.path("name").asText() + " gibt es nicht.");
+                require(stream(data.path("extensions")).noneMatch(x -> x.path("controlCenter").asBoolean()
+                        && x.path("key").asText().equals(area.path("extension").asText())), "Eine Leitstelle kann nicht zum Fachbereich gehören.");
                 for (JsonNode vehicle : area.path("vehicles")) {
                     known(Kind.VEHICLE_TYPES, vehicle.asText(), "Das Fahrzeug");
                     JsonNode type = all.get(Kind.VEHICLE_TYPES).get(vehicle.asText()).data;
