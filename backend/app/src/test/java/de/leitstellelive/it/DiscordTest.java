@@ -1830,6 +1830,31 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
+    void creatorsAreListedWithTheirCodeAndShortNumbers() {
+        Object list = ReflectionTestUtils.getField(bot, "creatorList");
+        db.sql("DELETE FROM creator_codes").update();
+        Client creator = player();
+        Client recruit = player();
+        db.sql("INSERT INTO creator_codes (code, user_id, active, note, welcome_json, stages_json) "
+                + "VALUES ('BLAULICHT', :id, true, 'geheime Notiz', '{}', '[]'), ('RUHT', :id, false, '', '{}', '[]')").param("id", creator.id).update();
+        connect();
+        setup();
+        // Wie auf einem Server, der vor dem Update eingerichtet wurde.
+        db.sql("DELETE FROM discord_objects WHERE key LIKE '%:creators%'").update();
+        ReflectionTestUtils.setField(list, "next", java.time.Instant.MIN);
+        minute();
+        assertThat(posts("creator")).singleElement().satisfies(m -> assertThat(m.toString()).contains(creator.name, "BLAULICHT", "Noch keine Spieler")
+                .doesNotContain("RUHT", "geheime Notiz"));
+
+        db.sql("INSERT INTO creator_uses (user_id, code_id, late) SELECT :user, id, false FROM creator_codes WHERE code = 'BLAULICHT'").param("user", recruit.id).update();
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", recruit.id).update();
+        ReflectionTestUtils.setField(list, "next", java.time.Instant.MIN);
+        minute();
+        assertThat(posts("creator")).singleElement().satisfies(m -> assertThat(m.toString()).contains("1 Spieler · 1 neu und 1 aktiv"));
+        db.sql("DELETE FROM creator_codes").update();
+    }
+
+    @Test
     void theWeekIsHonouredOnce() {
         connect();
         setup();

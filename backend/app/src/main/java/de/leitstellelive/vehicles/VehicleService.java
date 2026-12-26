@@ -7,6 +7,7 @@ import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.PurchaseRefunded;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.VehicleBought;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
@@ -60,6 +61,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     private final Journeys journeys;
     private final Turnout turnout;
     private final EquipmentService equipment;
+    private final Resale resale;
     private final GameSettings settings;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
@@ -68,7 +70,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                           EconomyService economy, PersonnelService personnel, Prices prices,
                           CallsignService callsigns, Journeys journeys, Turnout turnout,
-                          EquipmentService equipment, GameSettings settings, JobService jobs,
+                          EquipmentService equipment, Resale resale, GameSettings settings, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
@@ -81,6 +83,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         this.journeys = journeys;
         this.turnout = turnout;
         this.equipment = equipment;
+        this.resale = resale;
         this.settings = settings;
         this.jobs = jobs;
         this.events = events;
@@ -202,7 +205,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     }
 
     /**
-     * Fast jeder Einsatz einer Organisation braucht ihr Grundfahrzeug, und Fahrzeuge lassen sich nicht verkaufen.
+     * Fast jeder Einsatz einer Organisation braucht ihr Grundfahrzeug, und dafür muss das Geld reichen.
      * Ohne diese Regel könnte ein neuer Spieler alle Credits verbrauchen und käme nie zu einem lösbaren Einsatz.
      * Die Einsätze des Ortsverbands des Rettungsdienstes kommen ohne RTW aus, und auch beim THW lässt sich mit einem anderen
      * Fachbereich anfangen. Dort genügt das Grundfahrzeug irgendeiner Organisation.
@@ -314,6 +317,50 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         events.publishEvent(new BuildingChanged(userId, known.buildingId()));
         events.publishEvent(new BuildingChanged(userId, targetId));
         return vehicles.find(vehicleId).orElseThrow();
+    }
+
+    /** Was der Spieler für dieses Fahrzeug bekäme. */
+    public Resale.Offer resale(long userId, long vehicleId) {
+        return offer(vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden.")));
+    }
+
+    private Resale.Offer offer(Vehicle vehicle) {
+        long today = prices.vehicle(catalog.vehicleType(vehicle.typeId()).cost()) + (vehicle.airHorn() ? settings.getLong("economy.airHornCost") : 0);
+        return resale.offer(vehicle.userId(), "vehicle", vehicle.id(), today);
+    }
+
+    /**
+     * Verkauft ein Fahrzeug, das auf seiner Wache steht. Die Besatzung und die Ausrüstung bleiben dort.
+     *
+     * @param price Betrag, den der Spieler gesehen und bestätigt hat
+     */
+    @Transactional
+    public void sell(long userId, long vehicleId, long price) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        buildings.lock(known.buildingId());
+        Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.buildingId() == known.buildingId())
+                .orElseThrow(() -> ApiException.conflict("Das Fahrzeug steht nicht mehr auf dieser Wache."));
+        if (!vehicle.atStation()) {
+            throw ApiException.conflict("Verkaufen geht nur, wenn das Fahrzeug auf der Wache steht.");
+        }
+        if (vehicles.countsElsewhere(vehicleId)) {
+            throw ApiException.conflict("Das Fahrzeug hat jemanden aus einem laufenden Einsatz abtransportiert und zählt dort noch mit. "
+                    + "Verkaufe es, wenn der Einsatz beendet ist.");
+        }
+        Resale.Offer offer = offer(vehicle);
+        db.sql("DELETE FROM vehicles WHERE id = :id").param("id", vehicleId).update();
+        equipment.coupleAgain(vehicle.buildingId());
+        personnel.crewWaiting(vehicle.buildingId());
+        // Vor dem Konto: Der Generator sperrt seinen Job, siehe ConstructionService.
+        events.publishEvent(new BuildingChanged(userId, vehicle.buildingId()));
+        resale.pay(userId, offer, price, vehicle.callsign(), vehicle.buildingId());
+        buildings.requireFirstVehicleAffordable(userId);
+        if (offer.boughtAt() != null) {
+            events.publishEvent(new PurchaseRefunded(userId, 0, List.of(offer.boughtAt())));
+        }
+        events.publishEvent(new StateReset(userId));
     }
 
     /** Löscht ein Fahrzeug auf seiner Wache, die Besatzung bleibt dort (Admin-Bereich). */

@@ -920,6 +920,7 @@ export interface DiscordOptions {
     counters: boolean
     weekly: boolean
     polls: boolean
+    creators: boolean
   }
 }
 

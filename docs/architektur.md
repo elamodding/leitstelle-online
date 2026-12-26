@@ -369,7 +369,9 @@ fährt über den Job `vehicle.return` dorthin.
 ## Alarm- und Ausrückeordnung
 
 `aao/AaoService` speichert nur die Vorlagen (`aao_presets`). Die Auswahl der Fahrzeuge macht das Einsatzfenster
-aus den Fahrzeiten von `travel-times`; alarmiert wird über den normalen Endpunkt.
+aus den Fahrzeiten von `travel-times`; alarmiert wird über den normalen Endpunkt. Welche Vorlage zu einem Einsatz passt
+und was beim Auffüllen schon mitzählt, entscheidet ebenfalls der Browser (`frontend/src/lib/aao.ts`). Dort stehen auch
+die Vorschläge für den Anfang (`STARTERS`).
 
 ## Verbünde
 

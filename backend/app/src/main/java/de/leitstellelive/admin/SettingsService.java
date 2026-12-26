@@ -40,6 +40,7 @@ class SettingsService {
             number("Bauen", "construction.skipPerMinute", "Bauzeit überspringen: Credits je restlicher Minute", 1_000_000),
             number("Bauen", "demolition.refundHours", "Abriss mit voller Erstattung in den ersten Stunden", 720),
             number("Bauen", "demolition.feePercent", "Abriss danach: Prozent des Baupreises je Ausbau", 100),
+            number("Kosten", "economy.resalePercent", "Verkauf von Fahrzeugen und Ausrüstung: Prozent des bezahlten Preises", 100),
             number("Bauen", "relocation.freeHours", "Gebäude kostenlos verschieben in den ersten Stunden", 720),
             number("Bauen", "relocation.feePercent", "Verschieben danach: Prozent des Baupreises", 100),
             number("Bauen", "relocation.waitHours", "Verschieben danach: höchstens alle so viele Stunden", 720),

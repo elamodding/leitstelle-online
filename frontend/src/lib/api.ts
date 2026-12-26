@@ -28,6 +28,7 @@ import type {
   CampaignOutcome,
   Coverage,
   Demolition,
+  Resale,
   Relocation,
   DiscordAccount,
   DiscordCode,
@@ -253,10 +254,17 @@ export const api = {
   /** Ohne Fahrzeug wird abgeladen. */
   loadEquipment: (id: number, vehicleId?: number) =>
     request<Building>('PUT', `/api/v1/equipment/${id}/vehicle`, { vehicleId }),
-  scrapEquipment: (id: number) => request<Building>('DELETE', `/api/v1/equipment/${id}`),
+  equipmentResale: (id: number) => request<Resale>('GET', `/api/v1/equipment/${id}/resale`),
+  /** `price`: Betrag, den der Spieler gesehen und bestätigt hat. */
+  sellEquipment: (id: number, price: number) => request<Building>('DELETE', `/api/v1/equipment/${id}?price=${price}`),
+  vehicleResale: (id: number) => request<Resale>('GET', `/api/v1/vehicles/${id}/resale`),
+  sellVehicle: (id: number, price: number) => request<void>('DELETE', `/api/v1/vehicles/${id}?price=${price}`),
   /** Ohne Schlüssel kommen wieder alle Einsätze. */
   specialize: (id: number, key?: string) =>
     request<Building>('PUT', `/api/v1/buildings/${id}/specialization`, { key }),
+  /** Nur für Social-Media-Accounts. */
+  grantPersonnel: (buildingId: number, count: number, trainings: string[]) => request<void>('POST', `/api/v1/buildings/${buildingId}/personnel`, { count, trainings }),
+  teachPersonnel: (training: string, ids: number[]) => request<{ count: number }>('POST', '/api/v1/personnel/trainings', { training, ids }),
   personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),

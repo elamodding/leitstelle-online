@@ -40,16 +40,18 @@ public class EquipmentService {
     private final Catalog catalog;
     private final EconomyService economy;
     private final Prices prices;
+    private final Resale resale;
     private final ApplicationEventPublisher events;
 
     EquipmentService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-                     EconomyService economy, Prices prices, ApplicationEventPublisher events) {
+                     EconomyService economy, Prices prices, Resale resale, ApplicationEventPublisher events) {
         this.db = db;
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.catalog = catalog;
         this.economy = economy;
         this.prices = prices;
+        this.resale = resale;
         this.events = events;
     }
 
@@ -274,7 +276,7 @@ public class EquipmentService {
         return free;
     }
 
-    /** Mustert Ausrüstung ohne Erstattung aus, damit ihr Platz wieder frei wird. */
+    /** Entfernt Ausrüstung ohne Erstattung, damit ihr Platz wieder frei wird. */
     @Transactional
     public Building remove(long userId, long equipmentId) {
         Building building = lockHome(userId, equipmentId);
@@ -285,6 +287,31 @@ public class EquipmentService {
         db.sql("DELETE FROM equipment WHERE id = :id").param("id", equipmentId).update();
         events.publishEvent(new BuildingChanged(userId, building.id()));
         return buildings.find(building.id()).orElseThrow();
+    }
+
+    /** Was der Spieler für diese Ausrüstung bekäme. */
+    public Resale.Offer resale(long userId, long equipmentId) {
+        long typeId = db.sql("SELECT type_id FROM equipment WHERE id = :id AND user_id = :user").param("id", equipmentId).param("user", userId)
+                .query(Long.class).optional().orElseThrow(EquipmentService::notFound);
+        return resale.offer(userId, "equipment", equipmentId, prices.vehicle(catalog.equipmentType(typeId).cost()));
+    }
+
+    /** @param price Betrag, den der Spieler gesehen und bestätigt hat, {@code null} ohne Vergleich */
+    @Transactional
+    public Building sell(long userId, long equipmentId, Long price) {
+        Building building = lockHome(userId, equipmentId);
+        String name = catalog.equipmentType(item(building, equipmentId).typeId()).shortName();
+        Resale.Offer offer = resale(userId, equipmentId);
+        remove(userId, equipmentId);
+        resale.pay(userId, offer, price, name, building.id());
+        return buildings.find(building.id()).orElseThrow();
+    }
+
+    /** Anhänger ohne Zugfahrzeug bekommen ein anderes, das hier steht. Das Gebäude muss gesperrt sein. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void coupleAgain(long buildingId) {
+        buildings.find(buildingId).orElseThrow().equipment().stream().filter(e -> e.vehicleId() == null
+                        && catalog.equipmentType(e.typeId()).kind() == EquipmentKind.TRAILER).forEach(e -> couple(buildingId, e.id()));
     }
 
     /** Verladene Ausrüstung zieht mit ihrem Fahrzeug um. Beide Gebäude und das Fahrzeug müssen gesperrt sein. */

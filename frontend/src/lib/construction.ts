@@ -34,14 +34,11 @@ export const skipPrice = (construction: Construction, now: number, perMinute: nu
  * Warum sich eine Erweiterung noch nicht bauen lässt.
  *
  * @param all alle Gebäude, die der Spieler sieht
- * @param types ihre Gebäudetypen
  */
-export function blocked(extension: BuildingExtension, building: Building, type: BuildingType, all: Iterable<Building> = [], types: ReadonlyMap<number, BuildingType> = new Map()): string | undefined {
+export function blocked(extension: BuildingExtension, building: Building, type: BuildingType, all: Iterable<Building> = []): string | undefined {
   if (building.allianceId && (extension.controlCenter || extension.slots || extension.bays.length || extension.countsAs)) return 'Nur in eigenen Gebäuden'
   if (extension.controlCenter) {
     if (building.volunteer) return 'Nur mit hauptamtlicher Besetzung'
-    const center = [...all].find((b) => !b.allianceId && b.id !== building.id && isCenter(b, types.get(b.typeId)))
-    if (center) return `Du hast schon eine Leitstelle: ${center.name}`
   }
   const missing = extension.requires.filter((key) => !building.extensions.includes(key))
     .map((key) => type.extensions.find((e) => e.key === key)?.name ?? key)

@@ -1,6 +1,7 @@
 package de.leitstellelive.aao;
 
 import de.leitstellelive.aao.AaoService.Item;
+import de.leitstellelive.aao.AaoService.Kind;
 import de.leitstellelive.aao.AaoService.Preset;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -25,10 +26,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/aao")
 class AaoController {
 
+    record KindRequest(@NotBlank(message = "Die Fahrzeugart fehlt.") String kind, @NotBlank(message = "Die Fahrzeugart fehlt.") String key) {
+    }
+
     record ItemRequest(@NotBlank(message = "Die Fahrzeugart fehlt.") String kind,
                        @NotBlank(message = "Die Fahrzeugart fehlt.") String key,
                        @Min(value = 1, message = "Die Anzahl muss mindestens 1 sein.")
-                       @Max(value = 50, message = "Die Anzahl darf höchstens 50 sein.") int count) {
+                       @Max(value = 50, message = "Die Anzahl darf höchstens 50 sein.") int count,
+                       @Size(max = 5, message = "Höchstens 5 Alternativen sind möglich.")
+                       List<@Valid @NotNull(message = "Ungültige Fahrzeugart.") KindRequest> or, Long buildingId) {
     }
 
     record PresetRequest(@NotBlank(message = "Bitte gib der Vorlage einen Namen.")
@@ -41,9 +47,20 @@ class AaoController {
                          @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "Ungültige Farbe.") String color,
                          @NotNull(message = "Bitte wähle mindestens eine Fahrzeugart.")
                          @Size(min = 1, max = 20, message = "Bitte wähle 1 bis 20 Fahrzeugarten.")
-                         List<@Valid @NotNull(message = "Ungültige Fahrzeugart.") ItemRequest> items) {
-        List<Item> toItems() {
-            return items.stream().map(i -> new Item(i.kind, i.key, i.count)).toList();
+                         List<@Valid @NotNull(message = "Ungültige Fahrzeugart.") ItemRequest> items,
+                         @Size(max = 30, message = "Der Name der Gruppe darf höchstens 30 Zeichen haben.")
+                         @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String folder,
+                         @Size(max = 10, message = "Höchstens 10 Stichworte sind möglich.")
+                         List<@NotBlank(message = "Ein Stichwort ist leer.") @Size(max = 40, message = "Ein Stichwort darf höchstens 40 Zeichen haben.")
+                                 @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String> words,
+                         @Size(max = 10, message = "Zu viele Organisationen.")
+                         List<@NotNull(message = "Ungültige Organisation.")
+                                 @Pattern(regexp = "fire|ems|police|thw|water|mountain|sea", message = "Ungültige Organisation.") String> orgs,
+                         boolean fillUp, boolean direct) {
+        Preset toPreset(long id) {
+            return new Preset(id, name, hotkey, color, items.stream().map(i -> new Item(i.kind, i.key, i.count,
+                    i.or == null || i.or.isEmpty() ? null : i.or.stream().map(k -> new Kind(k.kind, k.key)).toList(), i.buildingId)).toList(),
+                    folder == null ? "" : folder, words == null ? List.of() : words, orgs == null ? List.of() : orgs, fillUp, direct);
         }
     }
 
@@ -60,13 +77,13 @@ class AaoController {
 
     @PostMapping
     List<Preset> create(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody PresetRequest body) {
-        return aao.save(user.id(), null, body.name, body.hotkey, body.color, body.toItems());
+        return aao.save(user.id(), body.toPreset(0));
     }
 
     @PutMapping("/{id}")
     List<Preset> update(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                         @Valid @RequestBody PresetRequest body) {
-        return aao.save(user.id(), id, body.name, body.hotkey, body.color, body.toItems());
+        return aao.save(user.id(), body.toPreset(id));
     }
 
     @DeleteMapping("/{id}")

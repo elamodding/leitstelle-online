@@ -82,6 +82,7 @@ final class DiscordSetup {
     static final String GLOBALS = "channel:globals";
     static final String ADS = "channel:ads";
     static final String TIKTOK = "channel:tiktok";
+    static final String CREATORS = "channel:creators";
     static final String TICKETS = "category:tickets";
     static final String LOG = "channel:log";
     static final String MOD_LOG = "channel:modlog";
@@ -98,7 +99,7 @@ final class DiscordSetup {
     /** Rechte für Mitglieder eines Tickets und das Team. */
     static final Set<Permission> TALK = EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY,
             Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_EMBED_LINKS);
-    private static final Set<Permission> WRITE = EnumSet.of(Permission.MESSAGE_SEND, Permission.CREATE_PUBLIC_THREADS,
+    static final Set<Permission> WRITE = EnumSet.of(Permission.MESSAGE_SEND, Permission.CREATE_PUBLIC_THREADS,
             Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
     private static final Set<Permission> SEE = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
 
@@ -297,6 +298,9 @@ final class DiscordSetup {
         }
         if (options.tiktok().on() && options.tiktok().channel().isEmpty()) {
             channel(TIKTOK, news, "🎵┃tiktok", "Neue Videos, sobald sie online sind", Access.READ, true);
+        }
+        if (options.life().creators()) {
+            channel(CREATORS, news, DiscordCreators.NAME, DiscordCreators.TOPIC, Access.READ, true);
         }
         if (options.join().on()) {
             channel(JOINS, news, "🛬┃neu-dabei", "Wer gerade dazugekommen ist", Access.READ, true);

@@ -272,6 +272,7 @@
     "suggestions": true,
     "counters": true,
     "weekly": true,
-    "polls": true
+    "polls": true,
+    "creators": true
   }
 }

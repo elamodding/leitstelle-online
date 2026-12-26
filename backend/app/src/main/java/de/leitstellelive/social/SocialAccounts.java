@@ -179,8 +179,14 @@ public class SocialAccounts {
                         SELECT :copy, b.id, e.type_id, c.id FROM equipment e JOIN copied_buildings b ON b.old = e.building_id
                             LEFT JOIN copied_vehicles c ON c.old = e.vehicle_id WHERE e.user_id = :source ORDER BY e.id""")
                 .param("copy", copy).param("source", sourceId).update();
-        db.sql("INSERT INTO aao_presets (user_id, name, hotkey, color, requirements_json, sort) SELECT :copy, name, hotkey, color, requirements_json, sort "
-                + "FROM aao_presets WHERE user_id = :source ORDER BY id").param("copy", copy).param("source", sourceId).update();
+        // Die Kopie hat eigene Wachen, deshalb bekommt jeder Eintrag die passende.
+        db.sql("""
+                        INSERT INTO aao_presets (user_id, name, hotkey, color, requirements_json, folder, words, orgs, fill_up, direct, sort)
+                        SELECT :copy, name, hotkey, color, coalesce((SELECT jsonb_agg(CASE WHEN b.id IS NULL THEN i.item - 'buildingId'
+                                ELSE i.item || jsonb_build_object('buildingId', b.id) END ORDER BY i.pos)
+                                FROM jsonb_array_elements(requirements_json) WITH ORDINALITY i(item, pos)
+                                LEFT JOIN copied_buildings b ON b.old = (i.item ->> 'buildingId')::bigint), '[]'), folder, words, orgs, fill_up, false, sort
+                        FROM aao_presets WHERE user_id = :source ORDER BY id""").param("copy", copy).param("source", sourceId).update();
         db.sql("INSERT INTO user_graphics (user_id, pack_id, blocked) SELECT :copy, pack_id, blocked FROM user_graphics WHERE user_id = :source")
                 .param("copy", copy).param("source", sourceId).update();
         db.sql("INSERT INTO building_graphics (building_id, pack_id, icon_id, banner_id) SELECT c.id, g.pack_id, g.icon_id, g.banner_id "

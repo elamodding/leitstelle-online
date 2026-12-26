@@ -224,6 +224,27 @@ public class PersonnelService implements ApplicationRunner {
         return joined;
     }
 
+    /** Personal für Videos und Bilder: Social-Media-Accounts holen es sich selbst auf eine eigene Wache. */
+    @Transactional
+    public void grantSelf(long userId, long buildingId, int count, List<String> trainings) {
+        requireSocial(userId);
+        lockOwn(userId, buildingId);
+        grant(buildingId, count, trainings);
+    }
+
+    /** @see #teach */
+    @Transactional
+    public int teachSelf(long userId, String training, Set<Long> ids) {
+        requireSocial(userId);
+        return teach(userId, training, ids);
+    }
+
+    private void requireSocial(long userId) {
+        if (!db.sql("SELECT social FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
+            throw ApiException.forbidden("Das geht nur mit einem Social-Media-Account.");
+        }
+    }
+
     /** Stellt Personal ohne Bezahlung ein (Admin-Bereich). */
     @Transactional
     public void grant(long buildingId, int count, List<String> trainings) {

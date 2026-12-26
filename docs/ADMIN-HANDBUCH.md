@@ -579,8 +579,9 @@ Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System
 
 ## Leitstelle und Disponenten
 
-Jeder Spieler kann ab drei eigenen Gebäuden eine Leitstelle bauen und dort Disponenten ausbilden. Alternativ baut er in einer Berufsfeuerwehr die
-Erweiterung „Integrierte Leitstelle (ILS)“, sie kann dasselbe. Beides zusammen geht nicht. Preis und Bauzeit stehen unter „Inhalte“ beim
+Jeder Spieler kann ab drei eigenen Gebäuden Leitstellen bauen und dort Disponenten ausbilden. Alternativ baut er in einer Berufsfeuerwehr die
+Erweiterung „Integrierte Leitstelle (ILS)“, sie kann dasselbe. Die Zahl ist nicht begrenzt, unter „Inhalte“ → „Leitstelle“ lässt sich eine
+Grenze je Spieler setzen. Die Pause zwischen zwei Einsätzen teilt sich durch die Zahl der besetzten Leitstellen. Preis und Bauzeit stehen unter „Inhalte“ beim
 Gebäude „Feuerwache“, dort lässt sich „Leitstelle in der Wache“ auch bei anderen Wachen setzen. Disponenten arbeiten nur, wenn er nicht im Spiel ist,
 und alarmieren nur Einsätze, die seine freien Fahrzeuge ganz abdecken. Zuerst nehmen sie begonnene Einsätze, denen
 etwas fehlt, dann wartende, sonst entsteht ein neuer. Sprechwünsche seiner Fahrzeuge beantworten sie immer, auch über das Tagespensum hinaus.
@@ -861,7 +862,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
 | Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
-| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen |
+| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes |
 | Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
 | TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |

@@ -7,7 +7,7 @@ import UiIcon from './UiIcon.vue'
 
 /** Was gleich alarmiert wird. Ein Druck auf ein Fahrzeug nimmt es wieder heraus. */
 const props = defineProps<{ vehicles: Vehicle[]; times: ReadonlyMap<number, TravelTime> }>()
-const emit = defineEmits<{ remove: [vehicle: Vehicle] }>()
+const emit = defineEmits<{ remove: [vehicle: Vehicle]; clear: [] }>()
 const game = useGame()
 const seconds = (v: Vehicle) => props.times.get(v.id)?.seconds
 const sorted = computed(() => [...props.vehicles].sort((a, b) => (seconds(a) ?? Infinity) - (seconds(b) ?? Infinity) || a.id - b.id))
@@ -27,6 +27,7 @@ const span = computed(() => {
         <button type="button" class="btn btn-small" :title="`${v.callsign} wieder abwählen`" @click="emit('remove', v)">{{ game.typeOf(v)?.shortName }} <span class="muted">{{ v.callsign }}</span> <UiIcon name="close" :size="11" /></button>
       </li>
     </ul>
+    <button v-if="vehicles.length > 1" type="button" class="btn btn-small" @click="emit('clear')">Alle abwählen</button>
   </div>
 </template>
 

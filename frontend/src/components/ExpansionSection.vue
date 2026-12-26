@@ -39,7 +39,7 @@ async function run(action: () => Promise<Building>) {
   if (result) game.apply({ type: 'building.updated', at: '', data: result })
   busy.value = false
 }
-const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values(), game.buildingType)
+const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values())
 const extend = (e: BuildingExtension) =>
   run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key)))
 const specialize = (e: BuildingExtension) =>

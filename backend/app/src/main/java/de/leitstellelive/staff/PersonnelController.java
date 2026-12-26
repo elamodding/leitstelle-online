@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,18 @@ class PersonnelController {
     record DismissRequest(@NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
                           @Size(max = 200, message = "Das sind zu viele Personen auf einmal.")
                           Set<@NotNull(message = "Ungültige Person.") Long> ids) {
+    }
+
+    record GrantRequest(@Min(value = 1, message = "Bitte gib mindestens eine Person an.")
+                        @Max(value = 200, message = "Das sind zu viele Personen auf einmal.") int count,
+                        @NotNull(message = "Die Ausbildungen fehlen.") @Size(max = 100, message = "Das sind zu viele Ausbildungen.")
+                        Set<@NotBlank(message = "Ungültige Ausbildung.") String> trainings) {
+    }
+
+    record TeachRequest(@NotBlank(message = "Die Ausbildung fehlt.") String training,
+                        @NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
+                        @Size(max = 200, message = "Das sind zu viele Personen auf einmal.")
+                        Set<@NotNull(message = "Ungültige Person.") Long> ids) {
     }
 
     record CrewRequest(@NotNull(message = "Die Besatzung fehlt.")
@@ -92,6 +105,19 @@ class PersonnelController {
     void dismiss(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                  @Valid @RequestBody DismissRequest body) {
         personnel.dismiss(user.id(), id, body.ids);
+    }
+
+    /** Nur für Social-Media-Accounts. */
+    @PostMapping("/buildings/{id}/personnel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void grant(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody GrantRequest body) {
+        personnel.grantSelf(user.id(), id, body.count, List.copyOf(body.trainings));
+    }
+
+    /** Nur für Social-Media-Accounts. */
+    @PostMapping("/personnel/trainings")
+    Map<String, Integer> teach(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody TeachRequest body) {
+        return Map.of("count", personnel.teachSelf(user.id(), body.training, body.ids));
     }
 
     /** Antwort: die Schule, bei einer freigegebenen Schule eines anderen Spielers nichts. */

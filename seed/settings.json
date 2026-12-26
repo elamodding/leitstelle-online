@@ -41,6 +41,7 @@
   "construction.skipPerMinute": 500,
   "demolition.refundHours": 24,
   "demolition.feePercent": 10,
+  "economy.resalePercent": 50,
   "relocation.freeHours": 24,
   "relocation.feePercent": 10,
   "relocation.waitHours": 24,

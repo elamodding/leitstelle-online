@@ -64,6 +64,7 @@ const alarms = list(() => life.value.alarm.texts, (lines) => { life.value.alarm.
       <label class="check"><input v-model="life.counters" type="checkbox" /> Ganz oben in der Kanalliste: Adresse des Spiels, Spieler online, offene Einsätze und Mitglieder</label>
       <label class="check"><input v-model="life.suggestions" type="checkbox" /> Unter Vorschläge kommen 👍, 👎 und ein Thema zum Besprechen</label>
       <p class="muted">Gilt für jeden Kanal, in dessen Namen „vorschl“ steht.</p>
+      <label class="check"><input v-model="life.creators" type="checkbox" /> Kanal „creator“: alle aktiven Creator-Codes mit der Zahl ihrer Spieler, alle 10 Minuten aktuell</label>
       <label class="check"><input v-model="life.polls" type="checkbox" /> Das Team startet mit /umfrage Umfragen</label>
       <p class="muted">Neue Kanäle dafür legt „Bot und Aufbau“ mit „Nur ergänzen“ an. Schaltest du etwas ab, bleibt sein Kanal stehen, bis du ihn in Discord löschst.</p>
     </section>

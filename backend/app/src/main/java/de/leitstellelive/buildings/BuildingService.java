@@ -386,10 +386,6 @@ public class BuildingService {
             if (after.allianceId() != null || after.volunteer()) {
                 throw ApiException.conflict("Eine Leitstelle gibt es nur in einer eigenen, hauptamtlich besetzten Wache.");
             }
-            if (ofUser(after.userId()).stream().anyMatch(b -> b.id() != id && (centerIn(b).isPresent()
-                    || catalog.buildingType(b.typeId()).capacity().controlCenter()))) {
-                throw ApiException.conflict("Dieser Spieler hat schon eine Leitstelle.");
-            }
         }
         changed(after);
         return after;
@@ -518,7 +514,7 @@ public class BuildingService {
     }
 
     /**
-     * Ohne Fahrzeug gibt es keine Einnahmen, und verkaufen lässt sich nichts. Bis zum ersten Grundfahrzeug muss
+     * Ohne Fahrzeug gibt es keine Einnahmen. Bis zum ersten Grundfahrzeug muss
      * deshalb nach jeder Ausgabe eine Wache dafür stehen und das Geld dafür übrig sein. Aufruf nach der Buchung, die
      * das Konto bis zum Ende der Transaktion sperrt.
      */

@@ -642,7 +642,11 @@ Antwort: Gebäude. Keine Spezialisierung oder nicht gebaut: 400.
 |---|---|
 | `POST /api/v1/buildings/{id}/equipment` | `{ "type": "ab-ruest" }` kauft Ausrüstung |
 | `PUT /api/v1/equipment/{id}/vehicle` | `{ "vehicleId": 11 }` verlädt sie, `{}` lädt sie ab |
-| `DELETE /api/v1/equipment/{id}` | mustert sie ohne Erstattung aus |
+| `GET /api/v1/equipment/{id}/resale`, `GET /api/v1/vehicles/{id}/resale` | `{ "price": 50000, "paid": 100000, "boughtAt": "…" }`, was es beim Verkauf gibt |
+| `DELETE /api/v1/equipment/{id}?price=` | verkauft sie. Weicht `price` vom aktuellen Betrag ab: 409 |
+| `DELETE /api/v1/vehicles/{id}?price=` | verkauft ein Fahrzeug, das auf der Wache steht. Besatzung und Ausrüstung bleiben dort. Danach kommt `state.reset` |
+| `POST /api/v1/buildings/{id}/personnel` | `{ "count": 5, "trainings": ["agt"] }`, nur für Social-Media-Accounts |
+| `POST /api/v1/personnel/trainings` | `{ "training": "agt", "ids": [1, 2] }`, nur für Social-Media-Accounts, antwortet mit `count` |
 
 Antwort ist immer das Gebäude. Abrollbehälter brauchen einen eigenen Platz aus einer Erweiterung, Anhänger nur in Gebäuden, die
 Plätze für sie haben, Rollcontainer Lagerplätze. Ein gekaufter Anhänger kommt sofort an das erste passende Fahrzeug auf der Wache.
@@ -928,11 +932,17 @@ im Snapshot. Jeder der folgenden Aufrufe antwortet mit der vollständigen Liste 
 
 ```json
 [ { "id": 2, "name": "B2", "hotkey": 1, "color": "#d32f2f",
-    "items": [ { "kind": "role", "key": "LF", "count": 2 }, { "kind": "type", "key": "dlk-23", "count": 1 } ] } ]
+    "items": [ { "kind": "role", "key": "LF", "count": 2, "or": [ { "kind": "type", "key": "tlf-4000" } ], "buildingId": 12 },
+               { "kind": "type", "key": "dlk-23", "count": 1 } ],
+    "folder": "Brand", "words": ["Kellerbrand"], "orgs": ["fire"], "fillUp": true, "direct": false } ]
 ```
 
 `kind` `role` meint eine Fahrzeugfunktion (`vehicleRoles`), `type` genau einen Fahrzeugtyp (`vehicleTypes`).
-`hotkey` fehlt, wenn keine Taste belegt ist.
+`hotkey` fehlt, wenn keine Taste belegt ist. `or` nennt gleichwertige Fahrzeuge, `buildingId` beschränkt den Eintrag
+auf eine eigene Wache; beide fehlen, wenn sie nicht gesetzt sind. `folder` ist die Gruppe im Einsatzfenster, leer für keine.
+`words` (Teile des Stichworts) und `orgs` sagen, bei welchen Einsätzen die Vorlage vorgeschlagen wird; sind beide gesetzt,
+muss beides passen. `fillUp` zieht ab, was schon ausgewählt, unterwegs oder vor Ort ist. `direct` alarmiert sofort, wenn alle
+Fahrzeuge frei sind und vorher nichts ausgewählt war.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -947,11 +957,12 @@ Anfrage für Anlegen und Ändern:
 { "name": "B2", "hotkey": 1, "color": "#d32f2f", "items": [ { "kind": "role", "key": "LF", "count": 2 } ] }
 ```
 
-`name` höchstens 30 Zeichen, `hotkey` optional 1 bis 9, `color` als `#rrggbb`, 1 bis 20 `items` (jede Art nur
-einmal, `count` 1 bis 50). Ungültige Werte: 400. Fremde oder unbekannte Vorlage: 404. Taste schon vergeben,
+`name` höchstens 30 Zeichen, `hotkey` optional 1 bis 9, `color` als `#rrggbb`, 1 bis 20 `items` (jede Art je Wache nur
+einmal, `count` 1 bis 50, höchstens 5 `or`). `folder` (30 Zeichen), `words` (10 zu je 40 Zeichen), `orgs`, `fillUp` und
+`direct` dürfen fehlen. Ungültige Werte: 400. Fremde oder unbekannte Vorlage: 404. Taste schon vergeben,
 mehr als 50 Vorlagen oder `ids` passt nicht zum Bestand: 409.
 
-Die AAO alarmiert nicht selbst: Das Einsatzfenster wählt anhand der [Fahrzeiten](#get-apiv1missionsidtravel-times)
+Der Server alarmiert nicht nach AAO: Das Einsatzfenster wählt anhand der [Fahrzeiten](#get-apiv1missionsidtravel-times)
 die nächsten freien Fahrzeuge aus, alarmiert wird über `alarm` mit allen Prüfungen des Servers.
 
 ## Einsätze

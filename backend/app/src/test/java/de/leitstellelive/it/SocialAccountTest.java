@@ -67,6 +67,28 @@ class SocialAccountTest extends AdminFixtures {
     }
 
     @Test
+    void staffComesWithAnyTraining() {
+        Client player = social();
+        long station = station(player);
+        String path = "/api/v1/buildings/" + station + "/personnel";
+        long before = value("SELECT count(*) FROM personnel WHERE building_id = :id", station, Long.class);
+        Response granted = player.post(path, Map.of("count", 3, "trainings", List.of("agt")));
+        assertThat(granted.status()).as("%s", granted.body()).isEqualTo(204);
+        assertThat(value("SELECT count(*) FROM personnel WHERE building_id = :id", station, Long.class)).isEqualTo(before + 3);
+        assertThat(player.post(path, Map.of("count", 3, "trainings", List.of("gibtsnicht"))).status()).isEqualTo(400);
+        assertThat(player.post(path, Map.of("count", 200, "trainings", List.of())).status()).as("kein Platz").isEqualTo(409);
+        long someone = value("SELECT max(id) FROM personnel WHERE building_id = :id", station, Long.class);
+        db.sql("UPDATE personnel SET trainings_json = '[]' WHERE id = :id").param("id", someone).update();
+        assertThat(player.post("/api/v1/personnel/trainings", Map.of("training", "agt", "ids", List.of(someone))).body().get("count").asInt()).isEqualTo(1);
+
+        Client normal = settled();
+        assertThat(normal.post("/api/v1/buildings/" + home(normal) + "/personnel", Map.of("count", 1, "trainings", List.of())).status()).isEqualTo(403);
+        assertThat(normal.post("/api/v1/personnel/trainings", Map.of("training", "agt", "ids", List.of(1))).status()).isEqualTo(403);
+        assertThat(player.post("/api/v1/buildings/" + home(normal) + "/personnel", Map.of("count", 1, "trainings", List.of())).status()).as("fremde Wache")
+                .isEqualTo(404);
+    }
+
+    @Test
     void moneyIsNeverSpentAndNeverEarned() {
         Client player = social();
         assertThat(me(player).get("social").asBoolean()).isTrue();

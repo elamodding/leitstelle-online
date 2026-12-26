@@ -61,6 +61,16 @@ public class CreatorService {
                        int registrations) {
     }
 
+    /**
+     * Was jeder über einen Creator sehen darf.
+     *
+     * @param players so viele haben sich mit dem Code registriert
+     * @param fresh   davon in den letzten 7 Tagen
+     * @param active  davon in den letzten 7 Tagen im Spiel
+     */
+    public record Card(String owner, String code, int players, int fresh, int active) {
+    }
+
     /** @param reachedAt {@code null}, solange die Stufe noch aussteht */
     public record Step(int count, Reward reward, Instant reachedAt) {
     }
@@ -136,6 +146,15 @@ public class CreatorService {
     /** Hat dieser Spieler einen eigenen Code? */
     public boolean isCreator(long userId) {
         return enabled() && db.sql("SELECT EXISTS (SELECT 1 FROM creator_codes WHERE user_id = :id)").param("id", userId).query(Boolean.class).single();
+    }
+
+    /** Alle aktiven Codes, die mit den meisten Spielern zuerst. */
+    public List<Card> cards() {
+        return db.sql("SELECT u.name AS owner, c.code, count(p.id) AS players, count(p.id) FILTER (WHERE x.created_at > now() - interval '7 days') AS fresh, "
+                        + "count(p.id) FILTER (WHERE p.last_seen > now() - interval '7 days') AS active "
+                        + "FROM creator_codes c JOIN users u ON u.id = c.user_id LEFT JOIN creator_uses x ON x.code_id = c.id LEFT JOIN users p ON p.id = x.user_id "
+                        + "WHERE c.active AND (u.banned_until IS NULL OR u.banned_until < now()) GROUP BY c.id, u.name ORDER BY players DESC, lower(u.name), c.id")
+                .query(Card.class).list();
     }
 
     public Offer offer(String code) {
