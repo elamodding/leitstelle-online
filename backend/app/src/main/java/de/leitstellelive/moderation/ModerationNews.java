@@ -19,7 +19,8 @@ public class ModerationNews {
 
     public enum Kind {
         PACK("Neues Grafikpack zur Freigabe"), PACK_REPORT("Grafikpack gemeldet"), DESIGN_REPORT("Gestaltung gemeldet"),
-        MESSAGE_REPORT("Chatnachricht gemeldet"), PROFILE_REPORT("Profil gemeldet");
+        MESSAGE_REPORT("Chatnachricht gemeldet"), PROFILE_REPORT("Profil gemeldet"),
+        ALLIANCE_IMAGE("Neues Logo oder Banner");
 
         public final String title;
 
@@ -31,7 +32,7 @@ public class ModerationNews {
     /**
      * @param subject Name des Verfassers oder Gemeldeten
      * @param role    seine Rolle
-     * @param pack    Name des Grafikpacks, {@code null} ohne
+     * @param pack    Name des Grafikpacks oder Verbunds, {@code null} ohne
      */
     public record Item(long id, Kind kind, long subjectId, String subject, Role role, String pack, Instant at) {
 
@@ -66,7 +67,7 @@ public class ModerationNews {
 
     /** Einreichungen sieht jeder aus der Moderation, Meldungen nur, wer darüber entscheiden darf. */
     public static boolean concerns(Item item, long viewer, Role role) {
-        return item.subjectId != viewer && (item.kind == Kind.PACK || below(role).contains(item.role));
+        return item.subjectId != viewer && (item.kind == Kind.PACK || item.kind == Kind.ALLIANCE_IMAGE || below(role).contains(item.role));
     }
 
     /** @param after nur neuere als dieser Eintrag */

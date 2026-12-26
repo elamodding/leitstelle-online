@@ -35,7 +35,7 @@ async function pickUp(mission: Mission) {
 </script>
 
 <template>
-  <aside v-if="(line || crew) && !viewedPlayer" class="lines" aria-label="Wartende Anrufe">
+  <aside v-if="(line || crew) && !viewedPlayer" class="lines" :class="{ raised: game.dialog?.kind === 'mission' }" aria-label="Wartende Anrufe">
     <p v-if="crew" class="crew" :class="{ held: crew.state === 'ACTIVE' }" role="status">
       <OrgIcon class="phone" org="call" />
       <span>{{ crew.state === 'ACTIVE' ? 'Einzelruf gehalten' : 'Einzelruf' }}<small>{{ crew.callsign }}</small></span>
@@ -51,6 +51,8 @@ async function pickUp(mission: Mission) {
 
 <style scoped>
 .lines { position: fixed; z-index: 2000; left: 50%; bottom: 72px; translate: -50%; width: max-content; max-width: calc(100vw - 20px); }
+/* Über der Knopfleiste des Einsatzfensters, sonst verdecken Anrufe „Alarmieren“. */
+.raised { bottom: 150px; }
 p { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #fff; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / 60%); }
 .held { background: var(--surface-3); border-color: var(--border); }
 p + p { margin-top: 6px; }
@@ -63,5 +65,5 @@ small { display: block; font-weight: 400; }
 @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 @keyframes shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
-@media (max-width: 600px) { .lines { left: 10px; right: 10px; bottom: 76px; width: auto; translate: none; } }
+@media (max-width: 600px) { .lines { left: 10px; right: 10px; bottom: 76px; width: auto; translate: none; } .raised { bottom: 200px; } }
 </style>

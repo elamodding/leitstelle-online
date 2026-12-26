@@ -20,7 +20,13 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -64,7 +70,11 @@ class AllianceController {
                           @Pattern(regexp = LINES, message = CONTROL) String description,
                           @NotNull(message = "Die Regeln fehlen.")
                           @Size(max = 4000, message = "Die Regeln dürfen höchstens 4000 Zeichen haben.")
-                          @Pattern(regexp = LINES, message = CONTROL) String rules) {
+                          @Pattern(regexp = LINES, message = CONTROL) String rules, String color,
+                          @Size(max = 80, message = "Das Motto darf höchstens 80 Zeichen haben.")
+                          @Pattern(regexp = LINE, message = CONTROL) String motto,
+                          @Size(max = 1000, message = "Die Begrüßung darf höchstens 1000 Zeichen haben.")
+                          @Pattern(regexp = LINES, message = CONTROL) String welcome, Boolean applications) {
         /** Die Längen gelten für den Namen, wie er gespeichert wird. */
         ProfileRequest {
             name = name == null ? null : name.strip();
@@ -79,7 +89,7 @@ class AllianceController {
     record InviteRequest(@NotBlank(message = "Bitte gib einen Spielernamen ein.") String name) {
     }
 
-    record RankRequest(@NotNull(message = "Der Rang fehlt.") Rank rank) {
+    record RankRequest(@NotNull(message = "Der Rang fehlt.") Long rankId) {
     }
 
     record TaxRequest(@NotNull(message = "Die Abgabe fehlt.")
@@ -117,15 +127,19 @@ class AllianceController {
     }
 
     private final AllianceService alliances;
+    private final AllianceRanks ranks;
+    private final AllianceImages images;
     private final TreasuryService treasury;
     private final AllianceBuildingService buildings;
     private final AllianceMap map;
     private final RateLimiter limiter;
     private final TextFilter filter;
 
-    AllianceController(AllianceService alliances, TreasuryService treasury, AllianceBuildingService buildings,
+    AllianceController(AllianceService alliances, AllianceRanks ranks, AllianceImages images, TreasuryService treasury, AllianceBuildingService buildings,
                        AllianceMap map, RateLimiter limiter, TextFilter filter) {
         this.alliances = alliances;
+        this.ranks = ranks;
+        this.images = images;
         this.treasury = treasury;
         this.buildings = buildings;
         this.map = map;
@@ -194,7 +208,9 @@ class AllianceController {
     @PutMapping("/alliance/profile")
     AllianceService.View profile(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody ProfileRequest body) {
         filter.requireClean(body.name, body.tag, body.description, body.rules);
-        alliances.updateProfile(user.id(), body.name, body.tag, body.description, body.rules);
+        Stream.of(body.motto, body.welcome).filter(Objects::nonNull).forEach(filter::requireClean);
+        alliances.updateProfile(user.id(), new AllianceService.Profile(body.name, body.tag, body.description, body.rules, body.color, body.motto,
+                body.welcome, body.applications));
         return own(user);
     }
 
@@ -228,8 +244,37 @@ class AllianceController {
     @PutMapping("/alliance/members/{userId}/rank")
     AllianceService.View rank(@AuthenticationPrincipal SessionUser user, @PathVariable long userId,
                               @Valid @RequestBody RankRequest body) {
-        alliances.setRank(user.id(), userId, body.rank);
+        alliances.setRank(user.id(), userId, body.rankId);
         return own(user);
+    }
+
+    /** Alle Ränge auf einmal, von oben nach unten. Nur für die Leitung. */
+    @PutMapping("/alliance/ranks")
+    AllianceService.View ranks(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody AllianceRanks.Request body) {
+        body.ranks().forEach(r -> filter.requireClean(r.name()));
+        ranks.save(user.id(), body);
+        return own(user);
+    }
+
+    @PostMapping(value = "/alliance/images/{kind}", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    AllianceService.View upload(@AuthenticationPrincipal SessionUser user, @PathVariable AllianceImages.Kind kind, @RequestBody byte[] body) {
+        limiter.check("alliance-image:" + user.id(), 10, Duration.ofHours(1));
+        images.upload(user.id(), kind, body);
+        return own(user);
+    }
+
+    @DeleteMapping("/alliance/images/{kind}")
+    AllianceService.View removeImage(@AuthenticationPrincipal SessionUser user, @PathVariable AllianceImages.Kind kind) {
+        images.remove(user.id(), kind);
+        return own(user);
+    }
+
+    /** Auch ohne Anmeldung, damit Discord die Bilder zeigen kann. Gemeinsame Zwischenspeicher behielten gelöschte Bilder weiter. */
+    @GetMapping("/alliance-images/{id}")
+    ResponseEntity<byte[]> image(@PathVariable UUID id) {
+        AllianceImages.File file = images.file(id).orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht."));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.mediaType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate().immutable()).body(file.data());
     }
 
     /** Mitglied entfernen oder mit der eigenen Nummer selbst austreten. */

@@ -66,11 +66,11 @@ class AdminAllianceTest extends AdminFixtures {
         assertThat(admin.post(ADMIN + "/alliances/" + target + "/members", Map.of("userId", first.get(0).id)).status())
                 .as("Leitung").isEqualTo(409);
 
-        ok(put(admin, ADMIN + "/players/" + mover.id + "/rank", Map.of("rank", "LEADER")));
+        ok(put(admin, ADMIN + "/players/" + mover.id + "/rank", Map.of("rankId", rankId(mover, "LEADER"))));
         assertThat(rankOf(mover)).isEqualTo("LEADER");
         assertThat(audit(admin, "alliance", target).toString()).contains(mover.name);
         assertThat(rankOf(other)).isEqualTo("CO_LEADER");
-        assertThat(put(admin, ADMIN + "/players/" + mover.id + "/rank", Map.of("rank", "MEMBER")).status())
+        assertThat(put(admin, ADMIN + "/players/" + mover.id + "/rank", Map.of("rankId", rankId(mover, "MEMBER"))).status())
                 .isEqualTo(409);
         ok(delete(admin, ADMIN + "/players/" + other.id + "/alliance"));
         assertThat(allianceOf(other)).isZero();

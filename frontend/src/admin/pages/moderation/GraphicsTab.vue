@@ -7,6 +7,7 @@ import { adminApi } from '../../api'
 import ReasonButton from '../../components/ReasonButton.vue'
 import { useAdmin } from '../../store'
 import type { GraphicsWork, UploadedImage } from '../../types'
+import AlliancePicturesCheck from './AlliancePicturesCheck.vue'
 import PackContents from './PackContents.vue'
 
 /** Grafikpacks freigeben, Meldungen zur Gestaltung bearbeiten und Bilder der Spieler prüfen. */
@@ -15,7 +16,7 @@ const PACK_PAGE = 24
 const IMAGE_PAGE = 60
 const KINDS = { VEHICLE: 'Fahrzeug', ICON: 'Symbol', BANNER: 'Banner' }
 const admin = useAdmin()
-const area = ref<'work' | 'gallery' | 'images'>('work')
+const area = ref<'work' | 'gallery' | 'images' | 'alliances'>('work')
 const packs = ref<GalleryEntry[]>([])
 const packQuery = ref('')
 const packPage = ref(0)
@@ -70,6 +71,7 @@ async function act(action: () => Promise<unknown>, text: string) {
       <button type="button" :aria-pressed="area === 'work'" @click="open('work')">Zu erledigen ({{ (work?.pending.length ?? 0) + (work?.reports.length ?? 0) }})</button>
       <button type="button" :aria-pressed="area === 'gallery'" @click="open('gallery')">Galerie</button>
       <button type="button" :aria-pressed="area === 'images'" @click="imageUser = 0; imageQuery = ''; open('images')">Alle Bilder</button>
+      <button type="button" :aria-pressed="area === 'alliances'" @click="open('alliances')">Verbünde</button>
     </nav>
 
     <template v-if="area === 'work'">
@@ -112,6 +114,8 @@ async function act(action: () => Promise<unknown>, text: string) {
       <p v-if="!packs.length" class="empty">Keine freigegebenen Packs gefunden.</p>
       <div class="actions"><button v-if="packPage" class="btn" @click="loadPacks(packPage - 1)">Zurück</button><button v-if="packs.length === PACK_PAGE" class="btn" @click="loadPacks(packPage + 1)">Weiter</button></div>
     </template>
+
+    <AlliancePicturesCheck v-else-if="area === 'alliances'" />
 
     <template v-else>
       <form class="search" @submit.prevent="imageUser = 0; loadImages()"><input v-model="imageQuery" class="input" type="search" placeholder="Name des Spielers" aria-label="Bilder eines Spielers suchen" /><button class="btn">Suchen</button></form>

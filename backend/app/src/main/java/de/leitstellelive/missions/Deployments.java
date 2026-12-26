@@ -367,7 +367,7 @@ public class Deployments {
                         options);
             } else {
                 memberships.lockAlliance(item.allianceId);
-                Long leader = db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id AND rank = 'LEADER'")
+                Long leader = db.sql("SELECT user_id FROM alliance_members WHERE alliance_id = :id AND leader")
                         .param("id", item.allianceId).query(Long.class).optional().orElse(null);
                 if (leader == null) {
                     // Der Verbund wurde gerade aufgelöst.

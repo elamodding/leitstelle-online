@@ -1,12 +1,13 @@
 package de.leitstellelive.admin;
 
-import de.leitstellelive.alliances.AllianceAds;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.AllianceAdminService.Detail;
-import de.leitstellelive.alliances.AllianceAdminService.Profile;
+import de.leitstellelive.alliances.AllianceAds;
+import de.leitstellelive.alliances.AllianceImages;
+import de.leitstellelive.alliances.AllianceRanks;
+import de.leitstellelive.alliances.AllianceService.Profile;
 import de.leitstellelive.alliances.Memberships;
-import de.leitstellelive.alliances.Rank;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,7 +56,11 @@ public class AllianceController {
                           @Size(max = 4000, message = "Die Regeln dürfen höchstens 4000 Zeichen haben.")
                           @Pattern(regexp = LINES, message = CONTROL) String rules,
                           @Size(max = 500, message = "Der Aushang darf höchstens 500 Zeichen haben.")
-                          @Pattern(regexp = LINES, message = CONTROL) String notice, Long leaderId) {
+                          @Pattern(regexp = LINES, message = CONTROL) String notice, String color,
+                          @Size(max = 80, message = "Das Motto darf höchstens 80 Zeichen haben.")
+                          @Pattern(regexp = LINE, message = CONTROL) String motto,
+                          @Size(max = 1000, message = "Die Begrüßung darf höchstens 1000 Zeichen haben.")
+                          @Pattern(regexp = LINES, message = CONTROL) String welcome, Boolean applications, Long leaderId) {
         /** Die Längen gelten für den Namen, wie er gespeichert wird. */
         ProfileRequest {
             name = name == null ? null : name.strip();
@@ -71,7 +77,7 @@ public class AllianceController {
     record MemberRequest(@NotNull(message = "Der Spieler fehlt.") Long userId) {
     }
 
-    record RankRequest(@NotNull(message = "Der Rang fehlt.") Rank rank) {
+    record RankRequest(@NotNull(message = "Der Rang fehlt.") Long rankId) {
     }
 
     /** @param amount positiv zum Gutschreiben, negativ zum Abziehen, bei {@code set} der neue Kassenstand */
@@ -90,14 +96,16 @@ public class AllianceController {
     }
 
     private final AllianceAdminService alliances;
+    private final AllianceImages images;
     private final AllianceAds ads;
     private final Memberships memberships;
     private final PlayerService players;
     private final AuditService audit;
 
-    AllianceController(AllianceAdminService alliances, AllianceAds ads, Memberships memberships, PlayerService players,
+    AllianceController(AllianceAdminService alliances, AllianceImages images, AllianceAds ads, Memberships memberships, PlayerService players,
                        AuditService audit) {
         this.alliances = alliances;
+        this.images = images;
         this.ads = ads;
         this.memberships = memberships;
         this.players = players;
@@ -133,10 +141,36 @@ public class AllianceController {
     public void update(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                        @Valid @RequestBody ProfileRequest body) {
         Detail before = detail(id);
-        Profile after = new Profile(body.name, body.tag, body.description, body.rules, body.notice);
-        alliances.update(id, after);
-        audit.log(admin, "Verbund geändert", target(before), null, new Profile(before.name(), before.tag(),
-                before.description(), before.rules(), before.notice()), after);
+        Profile after = new Profile(body.name, body.tag, body.description, body.rules, body.color, body.motto, body.welcome,
+                body.applications);
+        alliances.update(id, after, body.notice);
+        audit.log(admin, "Verbund geändert", target(before), null, Map.of("profile", new Profile(before.name(), before.tag(),
+                before.description(), before.rules(), before.color(), before.motto(), before.welcome(), before.applications()),
+                "notice", before.notice()), Map.of("profile", after, "notice", body.notice));
+    }
+
+    /** Alle Ränge auf einmal, von oben nach unten. */
+    @PutMapping("/alliances/{id}/ranks")
+    @Transactional
+    public void ranks(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody AllianceRanks.Request body) {
+        Detail before = detail(id);
+        alliances.setRanks(id, body);
+        audit.log(admin, "Verbundsränge geändert", target(before), null, before.ranks(), detail(id).ranks());
+    }
+
+    @PostMapping(value = "/alliances/{id}/images/{kind}", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    void upload(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable AllianceImages.Kind kind,
+                       @RequestBody byte[] body) {
+        Detail alliance = detail(id);
+        images.uploadByTeam(id, kind, admin.id(), body, () -> audit.log(admin, "Verbundsbild ersetzt", target(alliance), Map.of("kind", kind)));
+    }
+
+    @DeleteMapping("/alliances/{id}/images/{kind}")
+    @Transactional
+    public void removeImage(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable AllianceImages.Kind kind) {
+        Detail alliance = detail(id);
+        images.removeByTeam(id, kind);
+        audit.log(admin, "Verbundsbild entfernt", target(alliance), Map.of("kind", kind));
     }
 
     /** Wer schon in einem anderen Verbund ist, wechselt dabei. */
@@ -157,10 +191,11 @@ public class AllianceController {
     public void rank(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
                      @Valid @RequestBody RankRequest body) {
         var before = memberships.require(userId);
-        alliances.setRank(userId, body.rank);
+        alliances.setRank(userId, body.rankId);
         audit.log(admin, "Rang geändert", target(detail(before.allianceId())), null,
-                Map.of("userId", userId, "rank", before.rank()),
-                Map.of("userId", userId, "name", players.account(userId).name(), "rank", body.rank));
+                Map.of("userId", userId, "rank", before.rank().name()),
+                Map.of("userId", userId, "name", players.account(userId).name(), "rank",
+                        memberships.require(userId).rank().name()));
     }
 
     @DeleteMapping("/players/{userId}/alliance")

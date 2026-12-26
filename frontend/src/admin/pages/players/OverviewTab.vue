@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { rankLabel } from '@/lib/alliance'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
@@ -45,7 +44,7 @@ async function remove() {
         <dd v-if="detail.alliance">
           <button v-if="admin.can('ALLIANCES')" type="button" class="link" @click="admin.go('verbuende', detail.alliance.id)">[{{ detail.alliance.tag }}] {{ detail.alliance.name }}</button>
           <template v-else>[{{ detail.alliance.tag }}] {{ detail.alliance.name }}</template>
-          <span class="muted">{{ `, ${rankLabel(detail.alliance.rank)}` }}</span>
+          <span class="muted">{{ `, ${detail.alliance.rank.name}` }}</span>
         </dd>
         <dd v-else>–</dd>
       </dl>

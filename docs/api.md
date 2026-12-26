@@ -515,7 +515,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
               "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0, "courseMaxWait": 1440, "leaderBonus": 0.1, "leaderVehicles": 3,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
-              "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400, "campaignHours": 12,
+              "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400, "campaignPlanCost": 800, "campaignHours": 12,
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "dispatchers": 5, "dispatchPerDay": 5, "dispatchTrainingMinutes": 360.0, "dispatchCredits": 0.5, "dispatcherCost": 5000, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
@@ -770,6 +770,7 @@ Läuft schon eine, oder ist die Wache voll: 409.
 |---|---|
 | `POST /api/v1/buildings/{id}/advertising` | `{ "strength": 2, "days": 3 }`: bezahlte Werbung, Stärke 1 bis 5, `days` 1 bis 3 Laufzeitschritte zu je `limits.campaignHours` Stunden, `limits.campaignCost` × Stärke × `days` Credits. Antwort: Gebäude. Nicht bei Freiwilligen Feuerwehren (409) |
 | `POST /api/v1/buildings/{id}/public-relations` | `{ "description": "...", "days": 3 }`: kostenlose Öffentlichkeitsarbeit einer Freiwilligen Feuerwehr, 20 bis 800 Zeichen. Eine frühere Beschreibung noch einmal: 409. Höchstens 10 je Stunde |
+| `POST /api/v1/buildings/{id}/public-relations/planned` | `{ "strength": 2, "days": 3 }`: geplante Aktion für Ehrenamtliche ohne eigene Beschreibung und Bewertung, `limits.campaignPlanCost` × Stärke × `days` Credits. Antwort: Gebäude; `campaign.reason` nennt die Aktion, `ratedBy` fehlt. Nur bei ehrenamtlichen Wachen (sonst 409) |
 | `POST /api/v1/buildings/{id}/public-relations/answers` | `{ "answers": ["...", ""] }`: Antworten auf die Rückfragen in deren Reihenfolge, je höchstens 400 Zeichen, leer ist erlaubt. Danach steht die Bewertung fest. Ohne offene Rückfragen: 409 |
 
 Die Antwort der Öffentlichkeitsarbeit nennt die Bewertung. Bei `started: false` war die Aktion nicht sinnvoll genug,
@@ -1240,15 +1241,10 @@ Die ersten beiden antworten mit dem neuen Stand. Fremder oder unbekannter Anruf:
 Unter `/api/v1/alliances` stehen alle Verbünde, unter `/api/v1/alliance` der eigene. Ohne Verbund antworten die
 Aufrufe des eigenen Verbunds mit 409 (`GET /api/v1/alliance`: 404), ohne das nötige Recht mit 403.
 
-| Rang (`rank`) | Rechte (`rights`) |
-|---|---|
-| `LEADER` Leitung, `CO_LEADER` Co-Leitung | alle |
-| `TRAINING` Ausbildung | `SCHOOLS`, `MAJOR` |
-| `FINANCE` Finanzen | `FINANCE`, `SCHOOLS` |
-| `MODERATION` Moderation | `NOTICE`, `MEMBERS`, `CHAT` |
-| `MEMBER` Mitglied | keine |
+Jeder Verbund hat eigene Ränge: `{ "id", "name", "color", "position", "kind", "rights" }`. `position` 0 steht ganz oben. `kind` ist `LEADER`
+(Leitung, genau ein Mitglied, darf alles), `CUSTOM` oder `MEMBER` (Rang für neue Mitglieder, steht unten, darf auch Rechte haben).
 
-`PROFILE` (Name, Kürzel, Beschreibung, Regeln), `NOTICE` (Mitteilung), `MEMBERS` (Bewerbungen, Einladungen,
+`PROFILE` (Name, Aussehen, Texte und Aufnahme), `NOTICE` (Mitteilung), `MEMBERS` (Bewerbungen, Einladungen,
 Entfernen), `RANKS` (Ränge vergeben), `FINANCE` (Abgabe, Gebäude ohne Lehrsäle), `SCHOOLS` (Schulen),
 `MAJOR` (Großlagen), `CHAT` (fremde Nachrichten löschen).
 
@@ -1256,7 +1252,8 @@ Entfernen), `RANKS` (Ränge vergeben), `FINANCE` (Abgabe, Gebäude ohne Lehrsäl
 
 | Aufruf | Wirkung | Antwort |
 |---|---|---|
-| `GET /api/v1/alliances?q=` | höchstens 30 Verbünde, deren Name die Eingabe enthält oder deren Kürzel so beginnt; ohne `q` die größten | `{ id, name, tag, description, members, taxPercent, leader }` |
+| `GET /api/v1/alliances?q=` | höchstens 30 Verbünde, deren Name die Eingabe enthält oder deren Kürzel so beginnt; ohne `q` die größten | `{ id, name, tag, description, members, taxPercent, leader, color, motto, logo, banner, applications }` |
+| `GET /api/v1/alliance-images/{id}` | Logo oder Banner, auch ohne Anmeldung | Bild |
 | `GET /api/v1/alliances/{id}` | ein Verbund für seine Beitrittsseite `/?verbund={id}`; unbekannt: 404 | wie ein Eintrag der Suche |
 | `POST /api/v1/alliances` | Verbund gründen: `{ "name", "tag", "description" }` | eigener Verbund |
 | `POST /api/v1/alliances/{id}/application` | bewerben: `{ "text": "..." }` (höchstens 500 Zeichen, darf leer sein) | eigene Anfragen |
@@ -1277,16 +1274,19 @@ Verstöße: 409.
 
 ```json
 { "id": 2, "version": 8, "name": "Nordverbund", "tag": "NORD", "description": "...", "rules": "...",
+  "color": "#e3121b", "motto": "...", "welcome": "...", "applications": true, "logo": "0b6f…", "banner": "91ac…",
   "notice": "...", "treasury": 12000, "taxPercent": 5, "createdAt": "2026-01-10T12:00:00Z",
-  "rank": "LEADER", "rights": ["PROFILE", "NOTICE", "MEMBERS", "RANKS", "FINANCE", "SCHOOLS", "MAJOR", "CHAT"],
-  "members": [ { "id": 7, "name": "Florian_1", "rank": "LEADER", "joinedAt": "2026-01-10T12:00:00Z",
+  "ranks": [ { "id": 11, "name": "Leitung", "color": "#e3121b", "position": 0, "kind": "LEADER", "rights": ["PROFILE", "…"] } ],
+  "rank": { "id": 11, "name": "Leitung", "…": "…" }, "rights": ["PROFILE", "NOTICE", "MEMBERS", "RANKS", "FINANCE", "SCHOOLS", "MAJOR", "CHAT"],
+  "members": [ { "id": 7, "name": "Florian_1", "rank": { "id": 11, "…": "…" }, "joinedAt": "2026-01-10T12:00:00Z",
                  "lastSeen": "2026-01-10T12:05:00Z" } ],
   "requests": [ { "userId": 9, "name": "Anna", "kind": "APPLICATION", "message": "Hallo",
                   "createdAt": "2026-01-10T12:00:00Z" } ],
   "majorAvailableAt": "2026-01-10T16:00:00Z" }
 ```
 
-`rank` und `rights` gelten für den abrufenden Spieler. `requests` ist ohne das Recht `MEMBERS` leer.
+`rank` und `rights` gelten für den abrufenden Spieler, `ranks` sind alle von oben nach unten. `logo` und `banner` sind Nummern von Bildern und fehlen,
+wenn es keines gibt. `welcome` geht neuen Mitgliedern ins Postfach. Ohne `applications` nimmt der Verbund keine Bewerbungen an, nur Einladungen (409). `requests` ist ohne das Recht `MEMBERS` leer.
 `majorAvailableAt` fehlt, wenn keine Wartezeit läuft.
 
 ### Verwalten
@@ -1294,19 +1294,35 @@ Verstöße: 409.
 | Aufruf | Recht | Wirkung |
 |---|---|---|
 | `GET /api/v1/alliance/map` | keines | Karte: `{ "buildings", "vehicles" }` wie `allianceBuildings` und `allianceVehicles` im Snapshot |
-| `PUT /api/v1/alliance/profile` | `PROFILE` | `{ "name", "tag", "description", "rules" }` |
+| `PUT /api/v1/alliance/profile` | `PROFILE` | `{ "name", "tag", "description", "rules", "color", "motto", "welcome", "applications" }`; die letzten vier dürfen fehlen und bleiben dann. `motto` höchstens 80, `welcome` höchstens 1000 Zeichen |
+| `POST /api/v1/alliance/images/{kind}` | `PROFILE` | Bild ersetzen, `kind` ist `LOGO` oder `BANNER`; PNG oder JPEG bis 4 MB als Inhalt, 10 je Stunde. Das Team bekommt einen Hinweis |
+| `DELETE /api/v1/alliance/images/{kind}` | `PROFILE` | Bild entfernen |
+| `PUT /api/v1/alliance/ranks` | nur Leitung | `{ "ranks": [ { "id", "name", "color", "rights" } ], "known": [ 11 ] }` von oben nach unten, höchstens 20. Ohne `id` entsteht ein Rang, fehlende werden gestrichen, ihre Mitglieder bekommen den Rang für neue Mitglieder. `known` sind die Nummern, von denen der Entwurf ausging; hat sich der Bestand geändert: 409 |
+| `GET /api/v1/alliance/overview` | keines | Zahlen für die Startseite, siehe unten; 30 je Minute |
 | `PUT /api/v1/alliance/notice` | `NOTICE` | `{ "text": "..." }`, höchstens 500 Zeichen |
 | `POST /api/v1/alliance/invitations` | `MEMBERS` | einladen: `{ "name": "Spielername" }` |
 | `POST /api/v1/alliance/requests/{userId}/accept` | `MEMBERS` | Bewerbung annehmen |
 | `DELETE /api/v1/alliance/requests/{userId}` | `MEMBERS` | Bewerbung ablehnen oder Einladung zurückziehen |
-| `PUT /api/v1/alliance/members/{userId}/rank` | `RANKS` | `{ "rank": "FINANCE" }` |
+| `PUT /api/v1/alliance/members/{userId}/rank` | `RANKS` | `{ "rankId": 14 }` |
 | `DELETE /api/v1/alliance/members/{userId}` | `MEMBERS`, für die eigene Nummer keines | entfernen bzw. austreten (204) |
 | `DELETE /api/v1/alliance` | nur Leitung | Verbund auflösen (204) |
 
 Die übrigen Aufrufe antworten mit dem eigenen Verbund. Ränge vergeben und Mitglieder entfernen geht nur unterhalb
-des eigenen Rangs (403). Den eigenen Rang kann niemand ändern (400). Vergibt die Leitung `LEADER`, wechselt das
-Amt und sie wird Co-Leitung. Die Leitung kann erst nach der Übergabe austreten (409). Beim Auflösen gehen
+des eigenen Rangs (403). Den eigenen Rang kann niemand ändern (400). Vergibt die Leitung ihren eigenen Rang, wechselt das
+Amt und sie bekommt den zweithöchsten Rang. Die Leitung kann erst nach der Übergabe austreten (409). Beim Auflösen gehen
 Kasse, Gebäude und Chat verloren; solange Transporte zu Verbundsgebäuden unterwegs sind, geht es nicht (409).
+
+### GET /api/v1/alliance/overview
+
+```json
+{ "place": 2, "alliances": 14, "points": 59315, "missions": 120, "majors": 3, "stations": 15, "vehicles": 28, "online": [ 7 ],
+  "days": [ { "day": "2026-01-10", "missions": 4, "income": 1200 } ],
+  "contributors": [ { "userId": 7, "name": "Florian_1", "paid": 5000, "missions": 12 } ],
+  "news": [ { "kind": "BOOKING", "at": "2026-01-10T12:00:00Z", "name": "Florian_1", "text": "Spende", "amount": 1000 } ] }
+```
+
+`place` zählt nach der Summe der Rangpunkte aller Mitglieder. `days` sind die letzten 14 Tage, `contributors` höchstens fünf aus den letzten 30 Tagen,
+`news` höchstens zehn: `JOINED`, `MAJOR` (geschaffte Großlage) oder `BOOKING`.
 
 ### Verbundskasse
 
@@ -1737,9 +1753,11 @@ Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) ge
 | `GET /alliances?q=&page=` | 50 je Seite |
 | `GET /alliances/{id}` | Profil, Kasse, Mitglieder, Gebäude, Buchungen |
 | `POST /alliances` | `{ "name", "tag", "description", "leaderId" }`, Antwort `{ "id" }` |
-| `PUT /alliances/{id}` | `{ "name", "tag", "description", "rules", "notice" }` |
+| `PUT /alliances/{id}` | `{ "name", "tag", "description", "rules", "notice", "color", "motto", "welcome", "applications" }`, die letzten vier dürfen fehlen |
+| `PUT /alliances/{id}/ranks` | alle Ränge wie `PUT /api/v1/alliance/ranks` |
+| `POST /alliances/{id}/images/{kind}` | `LOGO` oder `BANNER` ersetzen, PNG oder JPEG bis 4 MB als Inhalt; `DELETE` entfernt das Bild |
 | `POST /alliances/{id}/members` | `{ "userId" }`; ein bisheriger Verbund wird verlassen |
-| `PUT /players/{userId}/rank` | `{ "rank" }`; `LEADER` macht die bisherige Leitung zur Co-Leitung |
+| `PUT /players/{userId}/rank` | `{ "rankId" }`; mit dem Rang der Leitung bekommt die bisherige den zweithöchsten |
 | `DELETE /players/{userId}/alliance` | entfernen; Leitung: 409 |
 | `POST /alliances/{id}/treasury` | `{ "amount", "set": false, "reason" }` |
 | `PUT /alliances/{id}/tax` | `{ "percent": 10 }` (0 bis 50) |
@@ -1807,7 +1825,7 @@ Recht `ECONOMY`.
 | `staff.salaryPerHour`, `economy.doctorCost`, `patients.teleDoctorCost`, `patients.onSiteCredits` | 0 bis 100.000 |
 | `campaigns.questions` | Wahrheitswert |
 | `campaigns.stepHours` | 1 bis 24 |
-| `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
+| `campaigns.costPerDay`, `campaigns.planCostPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `trainings.sharing` / `trainings.maxFee` | Wahrheitswert / 0 bis 1.000.000 |
@@ -1895,6 +1913,8 @@ Recht `MODERATION`.
 | `POST /moderation/graphics/packs/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
 | `GET /moderation/graphics/images?q=&user=&page=` | Bilder der Spieler, 60 je Seite |
 | `POST /moderation/graphics/images/{id}/delete` | `{ "reason" }`: Bild überall löschen |
+| `GET /moderation/graphics/alliance-images?q=&page=` | Logos und Banner der Verbünde, 60 je Seite |
+| `POST /moderation/graphics/alliance-images/{id}/delete` | `{ "reason" }`: entfernen, wer es hochgeladen hat, bekommt die Begründung ins Postfach |
 | `PUT /moderation/graphics/players/{id}/block` | `{ "blocked", "reason" }`: Gestalten sperren oder erlauben |
 | `DELETE /moderation/graphics/reports?user=` oder `?pack=` | Meldungen erledigen |
 | `GET /moderation/words` | Wortfilter als Liste |

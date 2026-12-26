@@ -29,7 +29,8 @@ public class Memberships {
     }
 
     public Optional<Membership> of(long userId) {
-        return find(userId, "");
+        return db.sql("SELECT m.alliance_id, " + Rank.COLUMNS + " FROM alliance_members m JOIN alliance_ranks k ON k.id = m.rank_id WHERE m.user_id = :user")
+                .param("user", userId).query((rs, i) -> new Membership(rs.getLong(1), userId, Rank.read(rs))).optional();
     }
 
     /**
@@ -37,7 +38,9 @@ public class Memberships {
      * so lange und räumt danach auf (siehe SharedMissions).
      */
     public Optional<Membership> hold(long userId) {
-        return find(userId, " FOR SHARE");
+        // Erst sperren, dann lesen: Nach dem Warten auf einen Rangwechsel passte der neue Rang sonst nicht zur alten Rangzeile.
+        db.sql("SELECT 1 FROM alliance_members WHERE user_id = :user FOR SHARE").param("user", userId).query(Integer.class).optional();
+        return of(userId);
     }
 
     public Membership require(long userId) {
@@ -76,11 +79,5 @@ public class Memberships {
     public void lockAlliance(long allianceId) {
         db.sql("SELECT pg_advisory_xact_lock(:space, CAST(:id AS int))").param("space", LOCK_SPACE)
                 .param("id", allianceId).query((rs, i) -> i).list();
-    }
-
-    private Optional<Membership> find(long userId, String lock) {
-        return db.sql("SELECT alliance_id, rank FROM alliance_members WHERE user_id = :user" + lock)
-                .param("user", userId).query((rs, i) -> new Membership(rs.getLong(1), userId,
-                        Rank.valueOf(rs.getString(2)))).optional();
     }
 }

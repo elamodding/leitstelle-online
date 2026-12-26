@@ -1,6 +1,6 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type { Booster, CreatorPlan, Gift, SpecialReward,
-  Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
+  Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan,
 } from '@/lib/types'
@@ -295,7 +295,7 @@ export interface AllianceRow {
   createdAt: string
 }
 
-export interface AllianceDetail {
+export interface AllianceDetail extends AllianceLook {
   id: number
   name: string
   tag: string
@@ -305,6 +305,9 @@ export interface AllianceDetail {
   treasury: number
   taxPercent: number
   createdAt: string
+  ranks: Rank[]
+  welcome: string
+  applications: boolean
   members: { id: number; name: string; rank: Rank; joinedAt: string; lastSeen?: string }[]
   buildings: Building[]
   transactions: { id: number; amount: number; reason: string; member?: string; createdAt: string }[]
@@ -985,6 +988,17 @@ export interface GraphicsWork {
   pending: GalleryEntry[]
   reports: { userId?: number | null; packId?: number | null; name: string; reporters: { name: string; reason: string; at: string }[] }[]
   usage: { images: number; bytes: number; packs: number; published: number }
+}
+
+/** Logo oder Banner eines Verbunds für die Moderation. */
+export interface AllianceImage {
+  id: string
+  kind: AllianceImageKind
+  allianceId: number
+  alliance: string
+  userId?: number
+  user?: string
+  createdAt: string
 }
 
 export interface UploadedImage {

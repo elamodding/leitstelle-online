@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.51.0
+
+Dein Verbund bekommt ein großes Fenster, ein eigenes Gesicht und eigene Ränge.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Neues Verbandsmenü:** Ein Klick auf „Verbund“ öffnet jetzt ein großes Fenster. Die Übersicht zeigt Banner und Logo, euren Platz unter allen
+  Verbünden, Kasse, laufende gemeinsame Einsätze und Großlagen, wer gerade online ist, wer am meisten geholfen hat, Neuigkeiten und die gemeinsamen
+  Einsätze der letzten 14 Tage
+- **Eigenes Aussehen:** Logo, Banner, Farbe und Motto gestaltet ihr unter „Gestalten“. Dort legt ihr auch eine Begrüßung für neue Mitglieder fest und ob
+  sich Spieler bewerben können. Nehmt nur Bilder, an denen ihr die Rechte habt, das Team sieht sie sich an
+- **Eigene Ränge:** Die Leitung legt unter „Mitglieder und Ränge“ bis zu 20 Ränge an, mit eigenem Namen, eigener Farbe, Reihenfolge und Rechten. Eure bisherigen
+  Ränge bleiben mit denselben Rechten bestehen, bis ihr sie ändert
+- **Alarmierungsfenster schließen:** Unter „Alarmieren“ und in den Einstellungen legst du fest, ob sich das Fenster nach dem Alarmieren schließt. Ohne den
+  Haken bleibt es offen wie bisher
+- **Werbeaktion planen lassen:** Ehrenamtliche Wachen müssen ihre Öffentlichkeitsarbeit nicht mehr selbst beschreiben. Gegen Credits plant jemand eine
+  Aktion für dich, vom Infostand bis zum Tag der offenen Tür. Du wählst nur Stärke und Laufzeit. Selbst geplante Aktionen bleiben kostenlos
+- Klingelnde Notrufe verdecken im Alarmierungsfenster den Knopf „Alarmieren“ nicht mehr
+
 ## 0.50.2
 
 Disponenten, die wirklich weiterarbeiten, und Fachkräfte, die auf dem richtigen Fahrzeug sitzen.

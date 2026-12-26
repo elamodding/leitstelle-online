@@ -11,6 +11,9 @@ import org.junit.jupiter.api.AfterEach;
 /** Verbünde mit Mitgliedern, Rängen, Kasse und freigegebenen Einsätzen. */
 abstract class AllianceFixtures extends StaffFixtures {
 
+    static final Map<String, String> RANKS = Map.of("LEADER", "Leitung", "CO_LEADER", "Co-Leitung", "TRAINING", "Ausbildung",
+            "FINANCE", "Finanzen", "MODERATION", "Moderation", "MEMBER", "Mitglied");
+
     static final String THREE_LF = "[{\"type\":\"vehicle\",\"role\":\"LF\",\"count\":3}]";
 
     @AfterEach
@@ -85,8 +88,9 @@ abstract class AllianceFixtures extends StaffFixtures {
     }
 
     String rankOf(Client client) {
-        return db.sql("SELECT coalesce((SELECT rank FROM alliance_members WHERE user_id = :id), '-')")
+        String name = db.sql("SELECT coalesce((SELECT k.name FROM alliance_members m JOIN alliance_ranks k ON k.id = m.rank_id WHERE m.user_id = :id), '-')")
                 .param("id", client.id).query(String.class).single();
+        return RANKS.entrySet().stream().filter(e -> e.getValue().equals(name)).map(Map.Entry::getKey).findFirst().orElse(name);
     }
 
     Response put(Client client, String path, Object body) {
@@ -110,7 +114,14 @@ abstract class AllianceFixtures extends StaffFixtures {
     }
 
     Response rank(Client client, Client target, String rank) {
-        return put(client, "/api/v1/alliance/members/" + target.id + "/rank", Map.of("rank", rank));
+        return put(client, "/api/v1/alliance/members/" + target.id + "/rank", Map.of("rankId", rankId(target, rank)));
+    }
+
+    /** Nummer eines der Ränge, mit denen jeder Verbund beginnt, im Verbund dieses Mitglieds. */
+    long rankId(Client member, String rank) {
+        return db.sql("SELECT coalesce((SELECT k.id FROM alliance_ranks k JOIN alliance_members m ON m.alliance_id = k.alliance_id "
+                        + "WHERE m.user_id = :id AND k.name = :name), 0)")
+                .param("id", member.id).param("name", RANKS.getOrDefault(rank, rank)).query(Long.class).single();
     }
 
     /** Entfernt ein Mitglied, mit sich selbst als Ziel ist es der Austritt. */

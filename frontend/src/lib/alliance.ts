@@ -1,19 +1,41 @@
-import type { AllianceAd, Rank, TreasuryEntry } from './types'
+import type { AllianceAd, Rank, RankDraft, Right, TreasuryEntry } from './types'
 
-/** Reihenfolge und Beschriftung wie in Rank.java. `power` entscheidet, wer über wem steht. */
-const RANK_INFO: Record<Rank, { label: string; power: number }> = {
-  LEADER: { label: 'Leitung', power: 3 },
-  CO_LEADER: { label: 'Co-Leitung', power: 2 },
-  TRAINING: { label: 'Ausbildung', power: 1 },
-  FINANCE: { label: 'Finanzen', power: 1 },
-  MODERATION: { label: 'Moderation', power: 1 },
-  MEMBER: { label: 'Mitglied', power: 0 },
-}
-
-export const RANKS = Object.keys(RANK_INFO) as Rank[]
-export const rankLabel = (rank: Rank) => RANK_INFO[rank].label
+/** Was ein Rang erlaubt, in der Reihenfolge der Anzeige. */
+export const RIGHTS: { key: Right; label: string; hint: string }[] = [
+  { key: 'PROFILE', label: 'Verbund gestalten', hint: 'Name, Beschreibung, Regeln, Logo und Banner ändern' },
+  { key: 'NOTICE', label: 'Mitteilungen', hint: 'Mitteilung der Leitung schreiben' },
+  { key: 'MEMBERS', label: 'Mitglieder', hint: 'Bewerbungen bearbeiten, einladen und Mitglieder darunter entfernen' },
+  { key: 'RANKS', label: 'Ränge vergeben', hint: 'Mitgliedern darunter einen niedrigeren Rang geben' },
+  { key: 'FINANCE', label: 'Kasse', hint: 'Abgabe festlegen und alle Verbundsgebäude bauen' },
+  { key: 'SCHOOLS', label: 'Schulen', hint: 'Schulen des Verbunds bauen und erweitern' },
+  { key: 'MAJOR', label: 'Großlagen', hint: 'Großlagen starten und beenden' },
+  { key: 'CHAT', label: 'Chat', hint: 'Nachrichten anderer im Verbundschat löschen' },
+]
+/** Seiten des Verbundfensters. */
+export const PAGES = [
+  { key: 'overview', label: 'Übersicht', icon: 'windows' },
+  { key: 'members', label: 'Mitglieder und Ränge', icon: 'people' },
+  { key: 'requests', label: 'Bewerbungen', icon: 'mail' },
+  { key: 'treasury', label: 'Kasse', icon: 'coins' },
+  { key: 'buildings', label: 'Gebäude', icon: 'stations' },
+  { key: 'majors', label: 'Großlagen', icon: 'missions' },
+  { key: 'ads', label: 'Werbung', icon: 'radio' },
+  { key: 'rules', label: 'Regeln', icon: 'rules' },
+  { key: 'profile', label: 'Gestalten', icon: 'palette' },
+] as const
+export const MAX_RANKS = 20
 /** Nur wer über dem anderen Rang steht, darf ihn vergeben oder seinen Inhaber entfernen. */
-export const isAbove = (rank: Rank, other: Rank) => RANK_INFO[rank].power > RANK_INFO[other].power
+export const isAbove = (rank: Rank, other: Rank) => rank.position < other.position
+export const allianceImageUrl = (id: string) => `/api/v1/alliance-images/${id}`
+
+/** Verschiebt einen Rang um einen Platz. Oben bleibt die Leitung, unten der Rang für neue Mitglieder. */
+export function moveRank(ranks: RankDraft[], index: number, by: -1 | 1): RankDraft[] {
+  const to = index + by
+  if (index < 1 || to < 1 || index > ranks.length - 2 || to > ranks.length - 2) return ranks
+  const next = [...ranks]
+  ;[next[index], next[to]] = [next[to]!, next[index]!]
+  return next
+}
 
 /** Zeilen je Antwort des Kassenauszugs, wie auf dem Server. */
 export const TREASURY_PAGE = 50

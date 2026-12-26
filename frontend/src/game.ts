@@ -51,7 +51,7 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'ads' | 'rules'
+export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'majors' | 'ads' | 'rules' | 'profile'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
@@ -128,7 +128,7 @@ const CLOCK_MS = 5_000
 
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
-  missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
@@ -222,6 +222,8 @@ export const useGame = defineStore('game', () => {
   /** Serverzeit minus lokale Zeit. */
   const clockOffset = ref(0)
   /** Geräusche der Einsatzstelle im Funkspruch, nur auf diesem Gerät */
+  /** Das Alarmierungsfenster schließt sich nach dem Alarmieren. */
+  const closeAfterAlarm = ref(localStorage.getItem('closeAfterAlarm') === 'on')
   const ambience = ref(localStorage.getItem('ambience') !== 'off')
   const now = ref(Date.now())
 
@@ -994,6 +996,11 @@ export const useGame = defineStore('game', () => {
     localStorage.setItem('ambience', ambience.value ? 'on' : 'off')
   }
 
+  function toggleCloseAfterAlarm() {
+    closeAfterAlarm.value = !closeAfterAlarm.value
+    localStorage.setItem('closeAfterAlarm', closeAfterAlarm.value ? 'on' : 'off')
+  }
+
   function toggleChatSound() {
     chatSound.value = !chatSound.value
     localStorage.setItem('chatSound', chatSound.value ? 'on' : 'off')
@@ -1130,7 +1137,7 @@ export const useGame = defineStore('game', () => {
     phase, config, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
-    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
+    setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,

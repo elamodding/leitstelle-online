@@ -29,16 +29,18 @@ class StatisticsController {
     private final CoverageService coverage;
     private final ActivityStatistics activity;
     private final OnlinePlayers online;
+    private final AllianceDashboard alliance;
     private final GameSettings settings;
     private final RateLimiter limiter;
 
     StatisticsController(StatisticsService statistics, StationStatistics stations, CoverageService coverage, ActivityStatistics activity,
-                         OnlinePlayers online, GameSettings settings, RateLimiter limiter) {
+                         OnlinePlayers online, AllianceDashboard alliance, GameSettings settings, RateLimiter limiter) {
         this.statistics = statistics;
         this.stations = stations;
         this.coverage = coverage;
         this.activity = activity;
         this.online = online;
+        this.alliance = alliance;
         this.settings = settings;
         this.limiter = limiter;
     }
@@ -65,6 +67,13 @@ class StatisticsController {
         }
         limiter.check("online:" + user.id(), 30, Duration.ofMinutes(1));
         return online.seenBy(user.id());
+    }
+
+    /** Startseite des eigenen Verbunds. */
+    @GetMapping("/alliance/overview")
+    AllianceDashboard.Overview alliance(@AuthenticationPrincipal SessionUser user) {
+        limiter.check("alliance-overview:" + user.id(), 30, Duration.ofMinutes(1));
+        return alliance.of(user.id());
     }
 
     /** Alle eigenen Wachen im Überblick. */

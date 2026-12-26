@@ -34,7 +34,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Alarm- und Ausrückeordnung (AAO): eigene Vorlagen bearbeiten und im Einsatzfenster per Knopf oder Taste
   1–9 die nächsten freien Fahrzeuge auswählen
 - 20 Spielerränge mit Prämien, Punkte aus verdienten Credits, Rollen auf Discord; 17 Teamränge mit eigenen Rechten
-- Verbünde mit Rängen, Bewerbungen und Einladungen, Verbundskasse und Abgabe
+- Verbünde mit eigenen Rängen, Logo und Banner, Bewerbungen und Einladungen, Verbundskasse und Abgabe
 - Einsätze für den Verbund freigeben und gemeinsam bearbeiten; sieben Großlagen
 - Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam
 - Notrufabfrage: Es klingelt, der Spieler hebt ab, fragt den Anrufer aus, führt das Einsatzprotokoll und wählt das
@@ -43,7 +43,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Freiwillige oder Berufsfeuerwehr: Freiwillige fahren nach dem Alarm sichtbar erst zur Wache und haben an manchen Tagen
   Dienst. Ihre Besatzung ergibt sich bei jedem Alarm neu, ohne zwei AGT rückt nichts aus. Berufsfeuerwehren rücken sofort aus und bekommen Gehalt
 - Personal durch Werbung über bis zu 36 Stunden; Freiwillige Feuerwehren planen Öffentlichkeitsarbeit, die eine KI oder
-  feste Regeln bewerten
+  feste Regeln bewerten, oder lassen sie gegen Credits planen
 - Statistik mit Einsätzen, Verdienst, Hilfsfrist, Auslastung und Rangliste; Liste, wer gerade online ist; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk

@@ -60,6 +60,7 @@ class SettingsService {
             new Definition(Page.ECONOMY, "Personalwerbung", "campaigns.stepHours",
                     "Laufzeitschritt in Stunden. Spieler wählen einen, zwei oder drei", Kind.INTEGER, 1, 24),
             number("Personalwerbung", "campaigns.costPerDay", "Credits je Laufzeitschritt und Stärke", 1_000_000),
+            number("Personalwerbung", "campaigns.planCostPerDay", "Geplante Aktion für Ehrenamtliche: Credits je Laufzeitschritt und Stärke", 1_000_000),
             factor("Personalwerbung", "campaigns.membersPerDay", "Neue Personen je Laufzeitschritt und Stärke", 0.1, 20),
             number("Personalwerbung", "campaigns.aiPerDay", "Bewertungen durch die KI in 24 Stunden", 100_000),
             new Definition(Page.ECONOMY, "Personalwerbung", "campaigns.questions",

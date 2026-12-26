@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import RankEditor from '@/components/RankEditor.vue'
 import { formatDate } from '@/lib/format'
+import type { RankDraft } from '@/lib/types'
 import { adminApi } from '../../api'
 import BuildingEditor from '../../components/BuildingEditor.vue'
 import { useAdmin } from '../../store'
@@ -26,6 +28,14 @@ async function load() {
   revision.value++
 }
 onMounted(load)
+
+/** Nach dem Speichern beginnt der Editor neu, denn neue Ränge haben erst jetzt eine Nummer. */
+const saved = ref(0)
+async function saveRanks(ranks: RankDraft[], known: number[]) {
+  if (!await admin.run('Ränge gespeichert.', () => adminApi.saveAllianceRanks(props.id, ranks, known))) return
+  await load()
+  saved.value++
+}
 </script>
 
 <template>
@@ -40,6 +50,10 @@ onMounted(load)
       <div class="boxes">
         <ProfileForm :alliance="data" @changed="load" />
         <TreasuryBox :alliance="data" @changed="load" />
+      </div>
+      <div class="box">
+        <h2>Ränge</h2>
+        <RankEditor :key="saved" :ranks="data.ranks" :members="data.members" @save="saveRanks" />
       </div>
       <MemberList :alliance="data" @changed="load" />
       <div class="box">

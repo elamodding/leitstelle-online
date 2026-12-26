@@ -25,7 +25,7 @@ class AllianceTest extends AllianceFixtures {
         }
         ok(response);
         assertThat(response.body().get("name").asText()).isEqualTo(name);
-        assertThat(response.body().get("rank").asText()).isEqualTo("LEADER");
+        assertThat(response.body().at("/rank/kind").asText()).isEqualTo("LEADER");
         assertThat(response.body().get("treasury").asLong()).isZero();
         assertThat(response.body().get("members")).hasSize(1);
         assertThat(credits(player)).isEqualTo(before - 25_000);
@@ -365,7 +365,7 @@ class AllianceTest extends AllianceFixtures {
         Response response = rank(leader, next, "LEADER");
 
         ok(response);
-        assertThat(response.body().get("rank").asText()).isEqualTo("CO_LEADER");
+        assertThat(response.body().at("/rank/name").asText()).isEqualTo("Co-Leitung");
         assertThat(rankOf(next)).isEqualTo("LEADER");
         assertThat(dissolve(leader).status()).isEqualTo(403);
         ok(leave(leader));
@@ -546,7 +546,7 @@ class AllianceTest extends AllianceFixtures {
         JsonNode state = state(a.get(1));
 
         assertThat(state.at("/alliance/members")).hasSize(2);
-        assertThat(state.at("/alliance/rank").asText()).isEqualTo("MEMBER");
+        assertThat(state.at("/alliance/rank/kind").asText()).isEqualTo("MEMBER");
         assertThat(state.at("/alliance/rights")).isEmpty();
         assertThat(state.get("allianceVehicles")).isEmpty();
         assertThat(state.get("chat")).hasSize(1);

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { useGame } from '@/game'
 import { useAllianceAction } from '@/composables/alliance'
-import { isAbove, rankLabel, RANKS } from '@/lib/alliance'
+import { isAbove } from '@/lib/alliance'
 import { api } from '@/lib/api'
 import { formatDate, formatRelative } from '@/lib/format'
-import type { AllianceMember, Rank } from '@/lib/types'
+import type { AllianceMember, RankDraft } from '@/lib/types'
+import { computed, ref } from 'vue'
+import AllianceRank from './AllianceRank.vue'
+import RankEditor from './RankEditor.vue'
 import RankMark from './RankMark.vue'
 
 const game = useGame()
@@ -13,28 +16,55 @@ const { busy, run, update } = useAllianceAction()
 /** Ränge ändern und entfernen geht nur bei anderen, die unter dem eigenen Rang stehen. */
 const below = (member: AllianceMember) =>
   !!game.alliance && !game.isMine({ userId: member.id }) && isAbove(game.alliance.rank, member.rank)
-const offered = () => RANKS.filter((r) => game.alliance && isAbove(game.alliance.rank, r))
+const offered = () => game.alliance?.ranks.filter((r) => game.alliance && isAbove(game.alliance.rank, r)) ?? []
+const leading = computed(() => game.alliance?.rank.kind === 'LEADER')
+const editing = ref(false)
+
+async function saveRanks(ranks: RankDraft[], known: number[]) {
+  if (!await update(() => api.saveRanks(ranks, known))) return
+  editing.value = false
+  game.toast('Ränge gespeichert', 'success')
+}
 
 async function changeRank(member: AllianceMember, event: Event) {
   const select = event.target as HTMLSelectElement
   // Scheitert die Änderung, zeigt das Feld wieder den alten Rang.
-  if (!await update(() => api.setRank(member.id, select.value as Rank))) select.value = member.rank
+  if (!await update(() => api.setRank(member.id, Number(select.value)))) select.value = String(member.rank.id)
 }
 
 async function handOver(member: AllianceMember) {
-  if (!confirm(`Die Leitung an ${member.name} übergeben? Du wirst selbst Co-Leitung.`)) return
-  await update(() => api.setRank(member.id, 'LEADER'))
+  const [first, second] = game.alliance?.ranks ?? []
+  if (!first || !second || !confirm(`Die Leitung an ${member.name} übergeben? Du bekommst selbst den Rang „${second.name}“.`)) return
+  await update(() => api.setRank(member.id, first.id))
 }
 
 async function remove(member: AllianceMember) {
   if (!confirm(`${member.name} wirklich aus dem Verbund entfernen?`)) return
   if (await run(() => api.removeMember(member.id))) game.toast(`${member.name} wurde entfernt.`)
 }
+
+async function leave() {
+  const me = game.me
+  if (!me || !confirm(`Wirklich aus dem Verbund ${game.alliance?.name} austreten?`)) return
+  if (await run(() => api.removeMember(me.id))) game.toast('Du hast den Verbund verlassen.')
+}
+
+async function dissolve() {
+  if (!confirm(`Verbund ${game.alliance?.name} wirklich auflösen? Kasse, Verbundsgebäude und Chat gehen unwiderruflich verloren.`)) return
+  if (await run(() => api.dissolveAlliance())) game.toast('Der Verbund wurde aufgelöst.')
+}
 </script>
 
 <template>
   <div v-if="game.alliance" class="pane">
-    <p class="muted">{{ game.alliance.members.length }} von {{ game.limits.maxMembers }} Mitgliedern</p>
+    <div class="row">
+      <h3>Ränge</h3>
+      <button v-if="leading && !editing" class="btn btn-small push" @click="editing = true">Ränge bearbeiten</button>
+    </div>
+    <RankEditor v-if="leading && editing" :ranks="game.alliance.ranks" :members="game.alliance.members" :busy="busy" @save="saveRanks" @close="editing = false" />
+    <ul v-else class="ranks"><li v-for="rank in game.alliance.ranks" :key="rank.id"><AllianceRank :rank="rank" rights /></li></ul>
+
+    <h3>Mitglieder <span class="muted">{{ game.alliance.members.length }} von {{ game.limits.maxMembers }}</span></h3>
     <div class="scroll">
       <table class="table cards">
         <thead><tr><th>Name</th><th>Im Verbund</th><th>Dabei seit</th><th>Zuletzt online</th><th /></tr></thead>
@@ -43,12 +73,12 @@ async function remove(member: AllianceMember) {
             <td class="main"><strong>{{ member.name }}</strong> <RankMark :points="member.rankPoints" :staff="member.staff" named /></td>
             <td>
               <select
-                v-if="game.can('RANKS') && below(member)" class="input rank" :value="member.rank" :disabled="busy"
+                v-if="game.can('RANKS') && below(member)" class="input rank" :value="member.rank.id" :disabled="busy"
                 :aria-label="`Rang von ${member.name}`" @change="changeRank(member, $event)"
               >
-                <option v-for="rank in offered()" :key="rank" :value="rank">{{ rankLabel(rank) }}</option>
+                <option v-for="rank in offered()" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
               </select>
-              <template v-else>{{ rankLabel(member.rank) }}</template>
+              <AllianceRank v-else :rank="member.rank" />
             </td>
             <td data-label="Seit">{{ formatDate(member.joinedAt) }}</td>
             <td data-label="Online">{{ game.isMine({ userId: member.id }) ? 'jetzt' : formatRelative(member.lastSeen, game.now) }}</td>
@@ -60,7 +90,7 @@ async function remove(member: AllianceMember) {
                 Melden
               </button>
               <button
-                v-if="game.alliance.rank === 'LEADER' && !game.isMine({ userId: member.id })" class="btn btn-small" :disabled="busy"
+                v-if="leading && !game.isMine({ userId: member.id })" class="btn btn-small" :disabled="busy"
                 :aria-label="`Leitung an ${member.name} übergeben`" @click="handOver(member)"
               >
                 Leitung übergeben
@@ -76,10 +106,20 @@ async function remove(member: AllianceMember) {
         </tbody>
       </table>
     </div>
+
+    <h3>Mitgliedschaft</h3>
+    <template v-if="leading">
+      <p class="muted">Als Leitung kannst du erst austreten, wenn du die Leitung an ein anderes Mitglied übergeben hast.</p>
+      <div><button class="btn" :disabled="busy" @click="dissolve">Verbund auflösen</button></div>
+    </template>
+    <div v-else><button class="btn" :disabled="busy" @click="leave">Aus dem Verbund austreten</button></div>
   </div>
 </template>
 
 <style scoped>
 .rank { width: auto; padding: 2px 6px; }
 td .btn + .btn { margin-left: 4px; }
+.push { margin-left: auto; }
+h3 .muted { font: 400 14px var(--font-body); }
+.ranks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 </style>

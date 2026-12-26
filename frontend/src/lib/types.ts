@@ -407,7 +407,7 @@ export interface Campaign {
   kind: 'PAID' | 'PUBLIC'
   strength: number
   days: number
-  /** Nur bei Öffentlichkeitsarbeit. */
+  /** Nur bei Öffentlichkeitsarbeit: Begründung der Bewertung, ohne `ratedBy` die geplante Aktion. */
   reason?: string
   ratedBy?: 'AI' | 'RULES'
   joined: number
@@ -816,8 +816,29 @@ export interface CrewCall {
   createdAt: string
 }
 
-export type Rank = 'LEADER' | 'CO_LEADER' | 'TRAINING' | 'FINANCE' | 'MODERATION' | 'MEMBER'
 export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'CHAT'
+
+/** Rang im Verbund, jeder Verbund legt seine selbst fest. */
+export interface Rank {
+  id: number
+  name: string
+  color: string
+  /** 0 ist die Leitung, größere Zahlen stehen darunter. */
+  position: number
+  kind: 'LEADER' | 'CUSTOM' | 'MEMBER'
+  rights: Right[]
+}
+
+/** Ohne `id` ein neuer Rang. */
+export type RankDraft = Pick<Rank, 'name' | 'color' | 'rights'> & { id?: number }
+
+export interface AllianceLook {
+  color: string
+  motto: string
+  /** Nummern der Bilder. */
+  logo?: string
+  banner?: string
+}
 
 export interface AllianceMember {
   id: number
@@ -851,7 +872,7 @@ export interface OwnRequest {
 }
 
 /** Der eigene Verbund. `rank` und `rights` gehören zum angemeldeten Spieler. */
-export interface Alliance {
+export interface Alliance extends AllianceLook {
   id: number
   version: number
   name: string
@@ -864,6 +885,11 @@ export interface Alliance {
   createdAt: string
   rank: Rank
   rights: Right[]
+  /** Von oben nach unten. */
+  ranks: Rank[]
+  /** Geht neuen Mitgliedern ins Postfach. */
+  welcome: string
+  applications: boolean
   members: AllianceMember[]
   /** Leer ohne das Recht MEMBERS. */
   requests: AllianceRequest[]
@@ -871,8 +897,11 @@ export interface Alliance {
   majorAvailableAt?: string
 }
 
+export type AllianceProfile = Pick<Alliance, 'name' | 'tag' | 'description' | 'rules' | 'color' | 'motto' | 'welcome' | 'applications'>
+export type AllianceImageKind = 'LOGO' | 'BANNER'
+
 /** Eintrag in der Verbundssuche. */
-export interface AllianceSummary {
+export interface AllianceSummary extends AllianceLook {
   id: number
   name: string
   tag: string
@@ -880,6 +909,36 @@ export interface AllianceSummary {
   members: number
   taxPercent: number
   leader?: string
+  /** Nimmt Bewerbungen an. */
+  applications: boolean
+}
+
+/** Zahlen und Neuigkeiten für die Startseite des eigenen Verbunds. */
+export interface AllianceOverviewData {
+  /** Platz unter allen Verbünden nach den Rangpunkten ihrer Mitglieder. */
+  place: number
+  alliances: number
+  points: number
+  /** Beendete gemeinsame Einsätze ohne Großlagen. */
+  missions: number
+  majors: number
+  stations: number
+  vehicles: number
+  /** Nummern der Mitglieder, die gerade spielen. */
+  online: number[]
+  /** Die letzten 14 Tage, zuletzt heute. */
+  days: { day: string; missions: number; income: number }[]
+  /** Letzte 30 Tage, höchstens fünf. */
+  contributors: { userId: number; name: string; paid: number; missions: number }[]
+  news: AllianceNews[]
+}
+
+export interface AllianceNews {
+  kind: 'JOINED' | 'MAJOR' | 'BOOKING'
+  at: string
+  name?: string
+  text?: string
+  amount?: number
 }
 
 export interface TreasuryEntry {
@@ -1075,6 +1134,8 @@ export interface Limits {
   salaryPerHour: number
   /** Preis der Werbung je Laufzeitschritt und Stärke. */
   campaignCost: number
+  /** Geplante Aktion einer ehrenamtlichen Wache, je Laufzeitschritt und Stärke. */
+  campaignPlanCost: number
   /** Stunden je Laufzeitschritt der Personalwerbung. */
   campaignHours: number
   /** Preis für einen Notarzt vom Krankenhaus. */
