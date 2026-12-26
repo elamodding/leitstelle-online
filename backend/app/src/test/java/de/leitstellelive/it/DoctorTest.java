@@ -163,12 +163,17 @@ class DoctorTest extends StaffFixtures {
         train(staffOf(station), "notfallsanitaeter");
         assertThat(pickup(player, nef, true).body().get("status").asInt()).isEqualTo(2);
         long mission = mission(player, NONE_REQUIRED, 600, 100, PersonGroup.NONE, PersonGroup.NONE);
+        // Je nach Uhrzeit hat die Wache Dienst, dann gilt die zweite Spanne.
+        settings.set("volunteer.dutyMinSeconds", 0);
+        settings.set("volunteer.dutyMaxSeconds", 1);
         settings.set("volunteer.turnoutMinSeconds", 0);
         settings.set("volunteer.turnoutMaxSeconds", 1);
         try {
             player.alarm(mission, nef);
             awaitStatus(nef, 4);
         } finally {
+            settings.set("volunteer.dutyMinSeconds", 10);
+            settings.set("volunteer.dutyMaxSeconds", 25);
             settings.set("volunteer.turnoutMinSeconds", 60);
             settings.set("volunteer.turnoutMaxSeconds", 180);
         }
