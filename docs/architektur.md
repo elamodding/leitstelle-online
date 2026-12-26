@@ -44,6 +44,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
 | `graphics` | Bilder und Grafikpacks der Spieler (`GraphicsService`, `ImageStore`), Galerie und Freigabe (`GalleryService`) |
 | `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
+| `creators` | Creator-Codes: Registrieren mit Code, Nachtragen, Stufen auszahlen (`CreatorService`) |
 | `rewards` | tägliche und besondere Belohnungen (`RewardService`), Booster und ihre Wirkung (`BoosterService`) |
 | `news` | Ankündigungen und Neuigkeiten |
 | `support` | Tickets |

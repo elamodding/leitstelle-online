@@ -5,6 +5,7 @@ import de.leitstellelive.core.GameEvents.BuildingRemoved;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.Json;
+import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.routing.RoutingClient;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,21 +26,23 @@ public class PracticeService {
     }
 
     /** Geschenke während der Übung behält der Spieler, denn abholen kann er sie nur einmal. */
-    private static final List<String> GIFTS = List.of("daily", "special", "admin", "discord", "email", "event");
+    private static final List<String> GIFTS = List.of("daily", "special", "admin", "discord", "email", "event", "creator");
 
     private final JdbcClient db;
     private final Json json;
     private final PracticeSites sites;
     private final RoutingClient routing;
+    private final EconomyService economy;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    PracticeService(JdbcClient db, Json json, PracticeSites sites, RoutingClient routing, ApplicationEventPublisher events,
-                    TransactionTemplate tx) {
+    PracticeService(JdbcClient db, Json json, PracticeSites sites, RoutingClient routing, EconomyService economy,
+                    ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
         this.sites = sites;
         this.routing = routing;
+        this.economy = economy;
         this.events = events;
         this.tx = tx;
     }
@@ -98,6 +101,8 @@ public class PracticeService {
                                     WHEN 'array' THEN settings_json -> 'lessons' ELSE '[]' END) l WHERE l !~ '^(done|skip)'), '[]'))
                         WHERE id = :id""").param("points", before.rankPoints).param("rewarded", before.rankRewarded)
                 .param("credits", before.credits).param("last", before.transaction).param("id", userId).update();
+        // Ein Creator kann hier Rangpunkte bekommen haben. Die Prämie dafür gilt erst in der eigenen Stadt.
+        economy.promote(userId);
         buildings.forEach(b -> events.publishEvent(new BuildingRemoved(userId, b)));
         events.publishEvent(new StateReset(userId));
         events.publishEvent(new ProfileChanged(userId));

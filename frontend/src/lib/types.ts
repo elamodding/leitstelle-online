@@ -1272,6 +1272,28 @@ export interface World {
   staffRanks: StaffRank[]
   rewards: Rewards
   practiceSites: PracticeSite[]
+  /** Hat einen eigenen Creator-Code. */
+  creator?: boolean
+}
+
+/** Belohnung rund um Creator-Codes. `points` zählen für den Rang. */
+export interface CreatorReward {
+  credits: number
+  points: number
+  boosters: Gift[]
+}
+/** `welcome` für jeden, der den Code eingibt, `stages` für den Creator. */
+export interface CreatorPlan {
+  welcome: CreatorReward
+  stages: { count: number; reward: CreatorReward }[]
+}
+/** Eigener Code mit Stand und Stufen. */
+export interface CreatorCode {
+  code: string
+  active: boolean
+  registrations: number
+  welcome: CreatorReward
+  steps: { count: number; reward: CreatorReward; reachedAt?: string }[]
 }
 
 export interface Article {
@@ -1377,6 +1399,8 @@ export interface PublicConfig {
   passwordReset: ('DISCORD' | 'MAIL')[]
   /** Anbieter, mit denen man sich registrieren und anmelden kann. */
   logins: LoginProvider[]
+  /** Es gibt gültige Creator-Codes. */
+  creatorCodes?: boolean
   maintenance: boolean
 }
 

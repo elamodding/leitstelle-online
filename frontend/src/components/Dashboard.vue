@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, provide, ref, useTemplateRef, watch } from '
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { useLayout } from '@/layout'
-import { viewedPlayer } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
+import { firstLook } from '@/creator'
 import { isRinging } from '@/lib/call'
 import { WINDOWS, type Splitter } from '@/lib/layout'
 import { useRinging } from '@/ringing'
@@ -12,6 +13,8 @@ import AccountDialog from './AccountDialog.vue'
 import AllianceDialog from './AllianceDialog.vue'
 import BuildDialog from './BuildDialog.vue'
 import BuildingDialog from './BuildingDialog.vue'
+import CreatorAsk from './CreatorAsk.vue'
+import CreatorDialog from './CreatorDialog.vue'
 import CrewCallDialog from './CrewCallDialog.vue'
 import DialogOverlay from './DialogOverlay.vue'
 import CallDialog from './CallDialog.vue'
@@ -105,6 +108,23 @@ watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occup
   game.dialog = { kind: 'alliance', join: invited.value }
   invited.value = undefined
   history.replaceState(history.state, '', location.pathname)
+}, { immediate: true })
+
+/** Wer schon vor den Creator-Codes dabei war, wird höchstens einmal je Öffnen der Seite gefragt. Ob und wie oft, zählt der Server. */
+const asking = ref(false)
+watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.placing || game.dialog || invited.value, () => game.me], async ([occupied, me]) => {
+  if (occupied || !me || viewedPlayer || !game.config?.creatorCodes) return
+  if (asking.value) {
+    asking.value = false
+    game.dialog = { kind: 'creatorAsk' }
+  } else if (firstLook()) {
+    asking.value = (await api.askCreator().catch(() => undefined))?.ask ?? false
+    // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
+    if (asking.value && !game.dialog && !game.placing) {
+      asking.value = false
+      game.dialog = { kind: 'creatorAsk' }
+    }
+  }
 }, { immediate: true })
 
 const menu = ref(false)
@@ -244,6 +264,8 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <GoalsDialog v-else-if="game.dialog?.kind === 'goals'" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <BoosterDialog v-else-if="game.dialog?.kind === 'boosters'" @close="game.dialog = null" />
+    <CreatorDialog v-else-if="game.dialog?.kind === 'creator'" @close="game.dialog = null" />
+    <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />

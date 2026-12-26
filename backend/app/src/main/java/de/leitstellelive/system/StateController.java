@@ -1,6 +1,7 @@
 package de.leitstellelive.system;
 
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.creators.CreatorService;
 import de.leitstellelive.users.IdentityProvider;
 import de.leitstellelive.users.PasswordReset;
 import de.leitstellelive.users.SessionUser;
@@ -18,15 +19,18 @@ class StateController {
     private final WorldService worlds;
     private final GameSettings settings;
     private final PasswordReset resets;
+    private final CreatorService creators;
     private final List<IdentityProvider> providers;
     private final String version;
 
-    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings, PasswordReset resets, List<IdentityProvider> providers,
+    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings, PasswordReset resets,
+                    CreatorService creators, List<IdentityProvider> providers,
                     @Value("${app.version}") String version) {
         this.snapshots = snapshots;
         this.worlds = worlds;
         this.settings = settings;
         this.resets = resets;
+        this.creators = creators;
         this.providers = providers;
         this.version = version;
     }
@@ -38,6 +42,7 @@ class StateController {
                 "registrationOpen", settings.getBoolean("system.registrationOpen"),
                 "passwordReset", resets.channels(),
                 "logins", providers.stream().filter(IdentityProvider::ready).map(IdentityProvider::key).sorted().toList(),
+                "creatorCodes", creators.open(),
                 "maintenance", settings.getBoolean("system.maintenance"));
     }
 

@@ -1,5 +1,6 @@
 package de.leitstellelive.users;
 
+import de.leitstellelive.creators.CreatorController;
 import de.leitstellelive.discord.DiscordGate;
 import de.leitstellelive.newsletter.NewsletterController;
 import de.leitstellelive.system.MaintenanceFilter;
@@ -42,7 +43,7 @@ class SecurityConfig {
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config", "/api/v1/icons/*", "/api/v1/discord/callback",
-                                GoogleIdentity.CALLBACK, "/api/v1/auth/external", NewsletterController.UNSUBSCRIBE).permitAll()
+                                GoogleIdentity.CALLBACK, "/api/v1/auth/external", CreatorController.OFFER, NewsletterController.UNSUBSCRIBE).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot",
                                 "/api/v1/auth/reset", "/api/v1/auth/external/*", "/api/v1/auth/register/external",
                                 NewsletterController.UNSUBSCRIBE).permitAll()

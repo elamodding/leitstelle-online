@@ -83,6 +83,10 @@ type Dialog =
   | { kind: 'rewards' }
   /** Gesammelte Booster zum Einlösen. */
   | { kind: 'boosters' }
+  /** Eigene Creator-Codes und ihre Stufen. */
+  | { kind: 'creator' }
+  /** Nachfrage, ob ein schon registrierter Spieler einen Code nachtragen möchte. */
+  | { kind: 'creatorAsk' }
   /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
   | { kind: 'settings' }

@@ -1,5 +1,5 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
-import type { Booster, Gift, SpecialReward,
+import type { Booster, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
 } from '@/lib/types'
@@ -30,7 +30,7 @@ export interface RankOverview {
 export type Permission =
   | 'DASHBOARD' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
   | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK' | 'ALLIANCES' | 'CONTENT' | 'AUDIT'
-  | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
+  | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'CREATORS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
 
 export interface AdminSession {
   id: number
@@ -433,6 +433,34 @@ export interface BoosterOverview {
   /** Nicht eingesetzte Booster aller Spieler. */
   stock: number
   specials: { reward: SpecialReward; claims: number }[]
+}
+
+export interface CreatorAdminCode {
+  id: number
+  code: string
+  userId: number
+  owner: string
+  active: boolean
+  note: string
+  plan: CreatorPlan
+  createdAt: string
+  registrations: number
+}
+export interface CreatorOverview {
+  enabled: boolean
+  /** Vorlage für neue Codes. */
+  plan: CreatorPlan
+  codes: CreatorAdminCode[]
+  /** Adresse des Spiels, fehlt, solange der Server sie nicht kennt. */
+  address?: string
+}
+export interface CreatorPlayer {
+  id: number
+  name: string
+  late: boolean
+  /** Schon einmal aus demselben Netz angemeldet wie der Creator oder ein anderer mit diesem Code. */
+  shared: boolean
+  createdAt: string
 }
 
 /** Ohne `userId` und `allianceId` bekommen ihn alle Spieler. */

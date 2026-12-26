@@ -3,6 +3,7 @@ package de.leitstellelive.system;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.economy.Prices;
+import de.leitstellelive.creators.CreatorService;
 import de.leitstellelive.events.EventService.PlayerEvent;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.SharedMissions;
@@ -39,13 +40,14 @@ public class WorldService {
      * @param staffRanks    Namen der Teamränge, leer, wenn sie niemand sehen soll
      * @param rewards       tägliche und besondere Belohnungen, Booster
      * @param practiceSites Bauplätze der Übungsstadt
+     * @param creator       der Spieler hat einen eigenen Creator-Code
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
                         List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
-                        List<PracticeSites.Site> practiceSites) {
+                        List<PracticeSites.Site> practiceSites, boolean creator) {
     }
 
     private final GameSettings settings;
@@ -53,6 +55,7 @@ public class WorldService {
     private final CallsignService callsigns;
     private final SharedMissions shared;
     private final EventService events;
+    private final CreatorService creators;
     private final NewsService news;
     private final TicketService tickets;
     private final AiRater ai;
@@ -62,7 +65,8 @@ public class WorldService {
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators) {
+        this.creators = creators;
         this.settings = settings;
         this.prices = prices;
         this.callsigns = callsigns;
@@ -145,6 +149,6 @@ public class WorldService {
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
                 settings.getInstant("system.maintenanceAt"), news.latest().orElse(null), tickets.unread(userId),
-                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all());
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId));
     }
 }

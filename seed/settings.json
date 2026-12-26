@@ -135,6 +135,8 @@
   "newsletter.perMinute": 10,
   "newsletter.keepHours": 48,
   "feature.boosters": true,
+  "feature.creatorCodes": true,
+  "creator.asks": 3,
   "feature.dispatchCenter": true,
   "feature.allianceBuildings": true,
   "feature.allianceMap": true,

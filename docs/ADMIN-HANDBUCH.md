@@ -484,6 +484,33 @@ ungenutzte unter „Booster eines Spielers“ zurücknehmen.
 **Tägliche Belohnungen:** Sieben Tage mit steigenden Credits, am siebten ein zufälliger Booster, danach beginnt es von vorn. Ein ausgelassener
 Tag setzt die Serie zurück. Beträge, Stärke, Dauer und der Anteil an Verbandsboostern stehen unter „Wirtschaft“, die Schalter unter „System“.
 
+## Creator-Codes
+
+Recht `CREATORS`. Ein Creator-Code gehört einem Spieler. Wer ihn bei der Registrierung eingibt, bekommt eine Belohnung. Der Creator bekommt seine, sobald er
+eine Stufe erreicht, zum Beispiel 10 Registrierungen.
+
+**Code anlegen:** „Neuer Code“, Code eintragen (3 bis 20 Zeichen, Groß- und Kleinschreibung ist beim Eingeben egal), Spieler suchen, Belohnungen prüfen,
+speichern. Beim Spieler erscheint sofort der Knopf „Creator“ mit eigenem Fenster. Ein Spieler kann mehrere Codes haben.
+
+**Link:** „Link kopieren“ gibt `https://deine-adresse/?creator=CODE`. Wer ihn öffnet, landet bei der Registrierung und hat den Code schon ausgefüllt, auch beim
+Registrieren über Discord oder Google.
+
+**Belohnungen:** Credits, Rangpunkte und bis zu 10 Booster, für neue Spieler und für jede Stufe. „Alle zufällig füllen“ würfelt alles neu aus, jede Stufe höher
+als die davor. Gespeichert wird erst mit „Code speichern“. Bis zu 30 Stufen mit eigener Anzahl sind möglich.
+
+- Jede Stufe zahlt das Spiel je Code nur einmal aus. Änderst du eine erreichte Stufe, gibt es nichts nach. Neue Stufen, die schon erreicht sind, gibt es sofort
+- Die „Vorlage für neue Codes“ bestimmt, womit ein neuer Code beginnt. Vorhandene Codes ändern sich dadurch nicht
+
+**Abschalten oder löschen:** Einen abgeschalteten Code kann niemand mehr eingeben, der Stand bleibt. Beim Löschen geht die Zählung verloren, Ausgezahltes bleibt.
+
+**Registrierungen:** Beim Bearbeiten steht unten, wer den Code eingegeben hat. „Nicht zählen“ nimmt zum Beispiel Zweitkonten heraus. Der Hinweis „gleiches Netz“ zeigt, wer sich vom selben
+Anschluss angemeldet hat wie der Creator oder ein anderer Geworbener, das können aber auch Mitbewohner sein. Sobald sich jemand registriert hat, bleibt der
+Code bei seinem Spieler. Einen Code für das eigene Konto kann nur der Owner anlegen. Der Creator selbst sieht
+nur die Anzahl, keine Namen.
+
+**Bestehende Spieler:** Wer sich vor Version 0.45.0 registriert hat, wird beim Öffnen der Seite gefragt, ob er einen Code nachtragen möchte. Wie oft, steht unter
+„System“ bei „Start“, 0 schaltet die Frage ab. Alle anderen können den Code nur bei der Registrierung eingeben.
+
 ## Lehrgänge
 
 Ein Fahrzeug bringt die Teilnehmer zur Schule, wartet dort im Status 6 und fährt sie heim. Hängt eines fest, holt „Status zurücksetzen“ im Leitstand oder

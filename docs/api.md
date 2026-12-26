@@ -13,7 +13,7 @@ Antworten. Zeitangaben sind ISO-8601 in UTC.
 - Die Sitzung liegt in Redis, das Cookie `LLSESSION` ist `HttpOnly`, `SameSite=Lax`, gilt 14 Tage und ist
   bei TLS `Secure`.
 - Ohne Anmeldung erreichbar: `GET /api/health`, `GET /api/v1/config`, `POST /api/v1/auth/login`,
-  `POST /api/v1/auth/register`, `GET /api/v1/icons/{id}.png`. Alles andere unter `/api/v1` verlangt eine
+  `POST /api/v1/auth/register`, `GET /api/v1/auth/creator`, `GET /api/v1/icons/{id}.png`. Alles andere unter `/api/v1` verlangt eine
   Sitzung.
 - CSRF: Der Server setzt das Cookie `XSRF-TOKEN`. Jede Anfrage außer `GET` schickt dessen Wert im Header
   `X-XSRF-TOKEN`, auch Login, Registrierung und Abmeldung. Fehlt das Cookie, holt es ein
@@ -88,7 +88,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "maintenance": false }
+{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "creatorCodes": true, "maintenance": false }
 ```
 
 `logins`: Anbieter, mit denen man sich gerade registrieren und anmelden kann.
@@ -105,11 +105,12 @@ dabei verloren. Bei gesperrtem Konto nennt die 403-Meldung Ende und Grund.
 Legt ein Konto an, bucht das Startkapital und meldet an. Antwort: Profil.
 
 ```json
-{ "name": "Florian_1", "email": "spieler@example.de", "password": "mindestens10" }
+{ "name": "Florian_1", "email": "spieler@example.de", "password": "mindestens10", "creator": "Blaulicht" }
 ```
 
 Name: 3 bis 24 Zeichen (Buchstaben, Ziffern, `_ . -`), ohne Wörter aus dem [Wortfilter](#moderation) (400).
 Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
+`creator` ist ein Creator-Code und freiwillig. Gibt es ihn nicht, entsteht kein Konto (400).
 
 ### Anmelden mit Discord und Google
 
@@ -118,10 +119,15 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `POST /api/v1/auth/external/{discord,google}` | `{ "url" }`: Seite des Anbieters. Nicht eingerichtet: 409 |
 | `GET /api/v1/auth/google/callback` | Hierher schickt Google den Browser zurück, Discord nach `/api/v1/discord/callback`. Leitet nach `/` (angemeldet) oder `/?anmeldung=` mit `neu` (Spielername fehlt), `verbunden`, `grund` (siehe nächste Zeile), `geschlossen`, `abgebrochen` oder `fehler` |
 | `GET /api/v1/auth/external` | `error`: Grund einer Ablehnung, nur einmal. `pending`: `provider`, `name` (Vorschlag), `email`, wenn das Konto noch fehlt |
-| `POST /api/v1/auth/register/external` | `{ "name" }` legt das Konto an und meldet an. Ohne vorherigen Weg über den Anbieter oder bei vergebenem Namen: 409 |
+| `POST /api/v1/auth/register/external` | `{ "name", "creator" }` legt das Konto an und meldet an, `creator` freiwillig. Ohne vorherigen Weg über den Anbieter oder bei vergebenem Namen: 409 |
 | `GET /api/v1/me/account` | `email`, `verified`, `waiting` (dorthin ist ein Code unterwegs), `available` (Mailversand eingerichtet), `reward` (Credits für das Bestätigen), `password` (Konto hat eins), `logins` |
 | `PUT /api/v1/me/email` | `{ "email", "password" }` schickt einen Code, 30 Minuten gültig. Für eine andere Adresse als bisher braucht es das Passwort (400) oder bei Konten ohne Passwort eine höchstens 30 Minuten alte Anmeldung (409). Antwort wie `account` |
 | `POST /api/v1/me/email/confirm` | `{ "code" }`, Antwort `{ "account", "credits" }`. Erst jetzt gilt die Adresse. Falsch oder abgelaufen: 400 |
+| `GET /api/v1/auth/creator?code=` | ohne Anmeldung: `{ "code", "creator", "reward" }`, was ein Creator-Code neuen Spielern bringt. Unbekannt oder abgeschaltet: 400. Höchstens 60 Anfragen je 15 Minuten und Netz |
+| `GET /api/v1/creator` | eigene Creator-Codes: `code`, `active`, `registrations`, `welcome` und `steps` (`count`, `reward`, `reachedAt`). Belohnungen sind `{ "credits", "points", "boosters" }` |
+| `POST /api/v1/creator/ask` | `{ "ask" }`: ob das Spiel jetzt nach einem Code fragt. Zählt mit, nur für vor Version 0.45.0 Registrierte |
+| `DELETE /api/v1/creator/ask` | nicht mehr fragen |
+| `POST /api/v1/creator/redeem` | `{ "code" }` nachtragen, Antwort: die Belohnung. Nicht in den letzten 24 Stunden gefragt, eigener Code oder schon einer eingegeben: 409 |
 | `GET /api/v1/newsletter` | `active`, `verified` (Adresse bestätigt), `available` (Mailversand eingerichtet), `reward` (Credits fürs erste Aktivieren), `keepHours`, `loss` und `lossUntil` (so viel kostet das Abbestellen bis dahin) |
 | `PUT /api/v1/newsletter` | `{ "active" }`, Antwort `{ "newsletter", "credits" }`, `credits` negativ, wenn sie zurückgehen. Aktivieren ohne bestätigte Adresse oder Mailversand: 409 |
 | `GET /api/v1/newsletter/unsubscribe?token=` | ohne Anmeldung: `{ "credits" }`, die das Abbestellen kosten würde. Unbekannter Schlüssel: 404 |
@@ -514,6 +520,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
                 "graphicGallery": true, "dailyRewards": true, "boosters": true, "dispatchCenter": true,
                 "radioVoice": true, "practice": true },
   "practiceSites": [ { "name": "Alexanderplatz", "lat": 52.5219, "lon": 13.4132 } ],
+  "creator": false,
   "snippets": [ "Feuer aus." ],
   "callsignSchemes": [ { "key": "BY", "name": "Bayern" } ],
   "majorTemplates": [ ], "events": [ ], "rewards": { },
@@ -1510,7 +1517,7 @@ Prüfreihenfolge:
 4. Recht der Rolle fehlt: 403 (der Owner hat alle)
 
 Rechte: `DASHBOARD`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
-`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`, `BOOSTERS`,
+`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`, `BOOSTERS`, `CREATORS`,
 `MODERATION`, `COMMUNICATION`, `TICKETS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
 eines genügt. Änderungen stehen im Audit-Log.
 
@@ -1534,7 +1541,7 @@ Kein Recht nötig, nur eine Teamrolle.
 | Aufruf | Recht | Inhalt |
 |---|---|---|
 | `GET /choices` | `LIVE_VIEW`, `PLAYERS_VIEW`, `ALLIANCES`, `CONTENT` oder `BULK` | `buildingTypes`, `vehicleTypes`, `roles`, `trainings`, `templates` (`key`, `keyword`, `org`, `major`, `credits`) |
-| `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES` oder `BULK` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
+| `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES`, `BULK`, `BOOSTERS` oder `CREATORS` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
 | `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`), `ranks` (`role`, `name`, `color`) |
@@ -1753,6 +1760,20 @@ Recht `BOOSTERS`.
 | `PUT /boosters/specials/{id}` | besondere Belohnung anlegen (`id` 0) oder ändern |
 | `DELETE /boosters/specials/{id}` | löschen |
 
+### Creator-Codes
+
+Recht `CREATORS`. `plan` ist `{ "welcome": Belohnung, "stages": [{ "count", "reward": Belohnung }] }`, eine Belohnung `{ "credits", "points", "boosters" }`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /creators` | `{ "enabled", "plan", "codes", "address" }`, `plan` ist die Vorlage für neue Codes |
+| `PUT /creators/plan` | Vorlage ändern |
+| `PUT /creators/{id}` | anlegen (`id` 0) oder ändern: `{ "code", "userId", "active", "note", "plan" }`. Vergebener Code: 409; leere Belohnung oder doppelte Anzahl: 400; für sich selbst nur als Owner, sonst 403; anderer Spieler nach der ersten Registrierung: 409 |
+| `PUT /creators/{id}/active` | `{ "active" }`: nur ein- oder ausschalten |
+| `DELETE /creators/{id}` | löschen |
+| `GET /creators/{id}/players` | wer den Code eingegeben hat, höchstens 1000: `id`, `name`, `late`, `shared` (gleiches Netz wie der Creator oder ein anderer mit dem Code), `createdAt` |
+| `DELETE /creators/{id}/players/{userId}` | Registrierung nicht mehr mitzählen |
+
 `factor` 1,1 bis 10, `minutes` 1 bis 10.080, `count` 1 bis 20, `reason` höchstens 100 Zeichen, die Spieler sehen ihn. Besondere Belohnung
 wie `reward` unter [Belohnungen und Booster](#belohnungen-und-booster) ohne `id`: Ende nach Beginn, höchstens 366 Tage später, `credits` bis
 100.000.000, höchstens 10 `boosters`, nicht beides leer.
@@ -1953,6 +1974,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `economy.startCredits` | 0 bis 1.000.000.000 |
 | `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
 | `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |
+| `creator.asks` | 0 bis 20, 0 = nie fragen |
 | `newsletter.updates`, `newsletter.events`, `newsletter.news` | `true`, `false` |
 | `newsletter.updateHours` / `newsletter.perMinute` | 0 bis 720 / 1 bis 200 |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |

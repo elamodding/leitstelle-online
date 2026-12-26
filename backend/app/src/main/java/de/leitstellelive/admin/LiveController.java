@@ -2,7 +2,9 @@ package de.leitstellelive.admin;
 
 import de.leitstellelive.missions.GlobalMissions;
 import static de.leitstellelive.admin.Permission.ALLIANCES;
+import static de.leitstellelive.admin.Permission.BOOSTERS;
 import static de.leitstellelive.admin.Permission.BULK;
+import static de.leitstellelive.admin.Permission.CREATORS;
 import static de.leitstellelive.admin.Permission.CONTENT;
 import static de.leitstellelive.admin.Permission.LIVE_CONTROL;
 import static de.leitstellelive.admin.Permission.LIVE_VIEW;
@@ -160,7 +162,7 @@ public class LiveController {
 
     /** Spieler und Verbünde für Auswahlfelder. */
     @GetMapping("/targets")
-    @Requires({LIVE_CONTROL, PLAYERS_EDIT, ALLIANCES, BULK})
+    @Requires({LIVE_CONTROL, PLAYERS_EDIT, ALLIANCES, BULK, BOOSTERS, CREATORS})
     Targets targets(@RequestParam String q) {
         String query = q.trim().toLowerCase();
         return new Targets(named("SELECT id, name FROM users WHERE strpos(lower(name), :q) > 0 "

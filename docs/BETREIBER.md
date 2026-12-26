@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.45.0
+
+### Für Betreiber
+
+- Neuer Bereich „Creator-Codes“: Codes anlegen, mit einem Spieler verknüpfen, Belohnungen je Code festlegen oder auswürfeln, Registrierungen ansehen.
+  Solange kein Code gilt, sehen Spieler davon nichts
+- Neues Recht „Creator-Codes anlegen und ihre Belohnungen festlegen“. Wer schon Booster vergeben und Credits gutschreiben darf, hat es von Anfang an
+- Unter „System“ stehen der Schalter „Creator-Codes“ und wie oft das Spiel bestehende Spieler nach einem Code fragt, voreingestellt dreimal
+- Die Datenbankmigration V67 läuft automatisch
+
 ## 0.44.0
 
 ### Für Betreiber

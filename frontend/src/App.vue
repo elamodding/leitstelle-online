@@ -6,6 +6,7 @@ import DiscordGate from './components/DiscordGate.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
 import UnsubscribePage from './components/UnsubscribePage.vue'
+import { rememberInvite } from './creator'
 import { discordResult } from './discordLink'
 import { externalResult } from './externalLogin'
 import { useGame } from './game'
@@ -24,6 +25,11 @@ function toGame() {
 }
 onMounted(() => {
   if (isAdmin || leaving.value !== null) return
+  if (rememberInvite(location.search)) {
+    const rest = new URLSearchParams(location.search)
+    rest.delete('creator')
+    history.replaceState(history.state, '', location.pathname + (rest.size ? `?${rest}` : ''))
+  }
   const result = discordResult(location.search) ?? externalResult(location.search)
   if (result) {
     game.toast(result.text, result.kind)

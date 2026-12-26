@@ -35,7 +35,7 @@ public class RateLimiter {
     }
 
     /** Fasst IPv6-Adressen auf ihr /64-Netz zusammen, denn das bekommt jeder Anschluss für sich allein. */
-    static String network(String address) {
+    public static String network(String address) {
         if (!address.contains(":")) {
             return address;
         }

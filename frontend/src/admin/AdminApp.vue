@@ -20,6 +20,7 @@ const VIEWS: Record<PageKey, Component> = {
   wirtschaft: defineAsyncComponent(() => import('./pages/EconomyPage.vue')),
   raenge: defineAsyncComponent(() => import('./pages/RanksPage.vue')),
   booster: defineAsyncComponent(() => import('./pages/BoostersPage.vue')),
+  creator: defineAsyncComponent(() => import('./pages/CreatorsPage.vue')),
   events: defineAsyncComponent(() => import('./pages/EventsPage.vue')),
   moderation: defineAsyncComponent(() => import('./pages/ModerationPage.vue')),
   kommunikation: defineAsyncComponent(() => import('./pages/CommunicationPage.vue')),
