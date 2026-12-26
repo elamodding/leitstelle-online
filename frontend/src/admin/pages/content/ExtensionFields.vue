@@ -38,6 +38,8 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <NumberField v-model="extension.perBuildings" label="Nur in jedem x-ten Gebäude dieser Art" :min="0" />
     <NumberField v-model="extension.minBeds" label="Ab so vielen Betten" :min="0" />
     <NumberField v-model="extension.storage" label="Lagerplätze für Rollcontainer" :min="0" />
+    <NumberField v-model="extension.extraRadius" label="Größerer Einsatzradius in Metern" :min="0" />
+    <NumberField v-model="extension.extraMissions" label="Einsätze mehr zugleich" :min="0" />
     <label class="field">Bringt Einsätze wie
       <select v-model="extension.countsAs" class="input">
         <option :value="undefined">keine zusätzlichen</option>

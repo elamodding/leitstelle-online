@@ -73,5 +73,6 @@ nav button { flex: none; padding: 10px 14px; background: none; border: 0; border
 nav button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .period { display: flex; flex-wrap: wrap; gap: 4px; }
 .period button[aria-pressed='true'] { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
-.body { --in-time: #b3aea4; --too-late: #d95926; display: grid; gap: 22px; padding: 14px; }
+.body { --in-time: #b3aea4; --too-late: #d95926; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 14px; }
+@media (max-width: 520px) { nav button { padding-inline: 9px; font-size: 14px; } }
 </style>

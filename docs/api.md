@@ -312,6 +312,7 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
 auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
 ein Leitstellengebäude. Je Spieler geht nur eines von beidem.
+`extraRadius` vergrößert den Umkreis der Einsätze dieser Wache um so viele Meter, `extraMissions` erhöht, wie viele sie zugleich haben kann.
 `controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
 dort trotzdem kein Gehalt.
@@ -653,6 +654,7 @@ passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbeka
 | `POST /api/v1/buildings/{id}/level` | Beginnt die nächste Ausbaustufe. Antwort: Gebäude. Höchste Stufe, schon eine Stufe oder zwei Arbeiten im Bau: 409 |
 | `POST /api/v1/buildings/{id}/constructions/{construction}/skip` | Stellt sofort fertig: `limits.skipPerMinute` je angefangener Minute Restzeit, der Bau des ersten eigenen Gebäudes ist frei. Antwort: Gebäude |
 | `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "fee", "freeUntil" }`, beide Beträge in Credits |
+| `PUT /api/v1/buildings/{id}/name` | `{ "name" }` benennt um, höchstens 60 Zeichen. Antwort: Gebäude |
 | `GET /api/v1/buildings/{id}/relocation` | `{ "fee", "freeUntil", "nextAt" }`. `nextAt` nur, wenn das Gebäude erst dann wieder verschoben werden kann |
 | `PUT /api/v1/buildings/{id}/position` | `{ "lat", "lon", "fee" }` verschiebt das Gebäude samt Fahrzeugen. `fee` ist der bestätigte Preis, ist er inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind oder ein Lehrgang läuft |
 | `DELETE /api/v1/buildings/{id}?fee=0` | Reißt ab. `fee` ist die bestätigte Gebühr, ist sie inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind, Transporte dorthin laufen, ein Lehrgang läuft oder (vor `freeUntil`) Grundpersonal auf eine andere Wache verlegt ist |
@@ -1294,7 +1296,7 @@ und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. `member` fehlt, wenn e
 |---|---|
 | `POST /api/v1/alliance/buildings` | `{ "type", "name", "lat", "lon" }`; Antwort: Gebäude |
 | `POST /api/v1/alliance/buildings/{id}/extensions` | `{ "key" }`; Antwort: Gebäude |
-| `/level`, `/constructions/{construction}/skip`, `/demolition`, `/relocation`, `/position`, `DELETE` | wie bei [eigenen Gebäuden](#ausbaustufen-überspringen-und-abriss), es zahlt die Kasse |
+| `/name`, `/level`, `/constructions/{construction}/skip`, `/demolition`, `/relocation`, `/position`, `DELETE` | wie bei [eigenen Gebäuden](#ausbaustufen-überspringen-und-abriss), es zahlt die Kasse |
 
 Baubar sind Typen mit `owner` `ALLIANCE` oder `BOTH`: `krankenhaus`, `feuerwehrschule`, `rettungsschule`,
 `polizeischule` und `zentralgewahrsam` (85.000 Credits, 12 Zellen, Erweiterungen `gewahrsamstrakt` und

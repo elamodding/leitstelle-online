@@ -74,7 +74,7 @@ function point(event: PointerEvent) {
 section { min-width: 0; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 h3 { font-size: 16px; }
-.frame { position: relative; }
+.frame { position: relative; min-width: 0; }
 svg { display: block; touch-action: pan-y; }
 text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .grid { stroke: var(--line); }

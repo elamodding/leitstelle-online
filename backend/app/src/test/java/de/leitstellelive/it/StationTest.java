@@ -141,6 +141,35 @@ class StationTest extends StaffFixtures {
         assertThat(player().get("/api/v1/buildings/" + volunteers + "/duties").status()).isEqualTo(404);
     }
 
+    @Test
+    void thwGrowsItsAreaAndGetsMoreMissions() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "Ortsverband");
+        long before = limit(player, station);
+        assertThat(player.post("/api/v1/buildings/" + station + "/extensions", Map.of("key", "einsatzgebiet-2")).status()).as("erst Stufe 1").isEqualTo(409);
+        db.sql("UPDATE buildings SET extensions_json = '[\"einsatzgebiet-1\", \"einsatzgebiet-2\"]' WHERE id = :id").param("id", station).update();
+
+        assertThat(limit(player, station)).isEqualTo(before + 4);
+        long fire = station(player);
+        double base = settings.getDouble("missions.radiusMeters");
+        List<Double> reach = java.util.stream.DoubleStream.generate(() -> radius(player, station)).limit(200).boxed().toList();
+        assertThat(reach).allMatch(r -> r >= base && r <= base + 17_000).anyMatch(r -> r > base + 10_000);
+        assertThat(radius(player, fire)).isEqualTo(base);
+    }
+
+    private double radius(Client client, long station) {
+        return generator.radius(generator.generating(client.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow());
+    }
+
+    private long limit(Client client, long station) {
+        for (JsonNode row : client.get("/api/v1/statistics/stations?days=1").body()) {
+            if (row.get("buildingId").asLong() == station) {
+                return row.get("limit").asLong();
+            }
+        }
+        throw new AssertionError("Wache fehlt");
+    }
+
     /** Mit Drohne reichen zwei Piloten, auch ohne Atemschutz. Ohne sie braucht niemand die Ausbildung. */
     @Test
     void volunteersTakeTheDroneCarrierEitherWay() {

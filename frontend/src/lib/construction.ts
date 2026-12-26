@@ -1,4 +1,4 @@
-import type { Building, BuildingExtension, BuildingType, Construction } from './types'
+import type { Building, BuildingExtension, BuildingType, Construction, World } from './types'
 
 /** So viele Bauarbeiten laufen in einem Gebäude höchstens gleichzeitig. */
 export const PARALLEL_WORKS = 2
@@ -56,4 +56,15 @@ export function blocked(extension: BuildingExtension, building: Building, type: 
     }
   }
   return undefined
+}
+
+/**
+ * Umkreis in Metern, in dem die Einsätze einer Wache liegen, 0 ohne eigene Einsätze.
+ *
+ * @param building ein vorhandenes Gebäude mit seinen Erweiterungen, auch ein Krankenhaus mit Rettungswache
+ */
+export function missionRadius(type: BuildingType | undefined, building: Building | undefined, limits: Pick<World['limits'], 'missionRadius' | 'terrainRadius'>): number {
+  if (!type || (!type.baseSlots && !(building?.slots && !building.allianceId))) return 0
+  const extra = type.extensions.reduce((sum, e) => sum + (building?.extensions.includes(e.key) ? (e.extraRadius ?? 0) : 0), 0)
+  return (type.capacity.terrain ? limits.terrainRadius : limits.missionRadius) + extra
 }

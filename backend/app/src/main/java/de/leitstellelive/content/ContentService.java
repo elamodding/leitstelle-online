@@ -596,6 +596,8 @@ public class ContentService {
                 }
                 require(!extension.path("controlCenter").asBoolean() || data.path("baseSlots").asInt() > 0,
                         "Eine Leitstelle als Erweiterung gibt es nur bei Wachen.");
+                require(extension.path("extraRadius").asInt() + extension.path("extraMissions").asInt() == 0 || data.path("baseSlots").asInt() > 0,
+                        "Ein größeres Einsatzgebiet und mehr Einsätze gibt es nur bei Wachen.");
                 require(!extension.has("specialization") || earlier.contains(extension.get("specialization").asText()),
                         "Die Spezialisierung " + extension.path("key").asText()
                                 + " braucht ihre Erweiterung weiter oben in der Liste.");

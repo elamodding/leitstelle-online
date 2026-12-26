@@ -212,6 +212,7 @@ export const api = {
   skipConstruction: (building: Building, id: number) => request<Building>('POST', `${site(building)}/constructions/${id}/skip`),
   relocation: (building: Building) => request<Relocation>('GET', `${site(building)}/relocation`),
   /** `fee`: Kosten, die dem Spieler angezeigt wurden. */
+  renameBuilding: (building: Building, name: string) => request<Building>('PUT', `${site(building)}/name`, { name }),
   moveBuilding: (building: Building, lat: number, lon: number, fee: number) => request<Building>('PUT', `${site(building)}/position`, { lat, lon, fee }),
   demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),
   /** `fee`: Kosten, die der Spieler gesehen und bestätigt hat. */

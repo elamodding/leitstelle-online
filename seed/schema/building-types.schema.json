@@ -147,6 +147,16 @@
             "controlCenter": {
               "type": "boolean"
             },
+            "extraRadius": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200000
+            },
+            "extraMissions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            },
             "countsAs": {
               "type": "string",
               "pattern": "^[a-z0-9-]+$"

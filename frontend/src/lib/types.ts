@@ -184,6 +184,10 @@ export interface BuildingExtension {
   teaches?: string
   /** Macht die Wache zur Leitstelle mit Disponenten. */
   controlCenter?: boolean
+  /** Um so viele Meter reicht das Einsatzgebiet weiter. */
+  extraRadius?: number
+  /** So viele Einsätze mehr zugleich. */
+  extraMissions?: number
 }
 
 export interface Bay {

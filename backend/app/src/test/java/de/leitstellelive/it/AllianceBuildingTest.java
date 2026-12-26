@@ -114,6 +114,21 @@ class AllianceBuildingTest extends AllianceFixtures {
     }
 
     @Test
+    void buildingsGetANewName() {
+        List<Client> a = alliance(2);
+        Client leader = a.get(0);
+        long school = allianceBuilding(leader, "feuerwehrschule");
+        long own = building(leader, "krankenhaus", "Falscher Name");
+
+        assertThat(put(leader, "/api/v1/buildings/" + own + "/name", Map.of("name", " Klinikum Nord ")).body().get("name").asText()).isEqualTo("Klinikum Nord");
+        assertThat(put(leader, "/api/v1/buildings/" + own + "/name", Map.of("name", " ")).status()).isEqualTo(400);
+        assertThat(put(a.get(1), "/api/v1/buildings/" + own + "/name", Map.of("name", "Meins")).status()).isEqualTo(404);
+        assertThat(put(leader, "/api/v1/buildings/" + school + "/name", Map.of("name", "Meins")).status()).isEqualTo(404);
+        assertThat(put(a.get(1), "/api/v1/alliance/buildings/" + school + "/name", Map.of("name", "Meins")).status()).as("ohne Recht").isEqualTo(403);
+        assertThat(put(leader, "/api/v1/alliance/buildings/" + school + "/name", Map.of("name", "Akademie")).body().get("name").asText()).isEqualTo("Akademie");
+    }
+
+    @Test
     void membersTrainInAnAllianceSchoolAndTheCourseSurvivesDissolving() {
         List<Client> a = alliance(2);
         Client leader = a.get(0);

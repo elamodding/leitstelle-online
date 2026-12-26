@@ -2,12 +2,16 @@
 
 ## 0.47.0
 
-Mehr Statistik für deine Leitstelle, und du siehst, wer gerade online ist.
+Mehr Statistik für deine Leitstelle, du siehst, wer gerade online ist, und das THW fährt weiter hinaus.
 
 Stand 2026-12-26.
 
 ### Für Spieler
 
+- **Größeres Einsatzgebiet für das THW:** Deinen Ortsverband baust du unter „Ausbau“ in fünf Stufen aus, von 3 auf bis zu 60 km. Jede Stufe bringt außerdem
+  2 Einsätze mehr zugleich
+- **Gebäude umbenennen:** Den Namen deiner Wachen, Schulen und Krankenhäuser änderst du jederzeit im Gebäude unter „Übersicht“. Für Gebäude des Verbunds geht
+  das mit dem passenden Recht genauso
 - **Online:** Der neue Knopf im Menü zeigt, wer gerade spielt, mit Rang und Verbund. Leute aus deinem Verbund stehen oben. Dazu siehst du, wie viele in den
   letzten 24 Stunden zugleich im Spiel waren
 - Möchtest du nicht namentlich in der Liste stehen, schalte es unter „Einstellungen“ ab

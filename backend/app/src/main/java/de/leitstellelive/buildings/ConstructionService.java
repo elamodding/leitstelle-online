@@ -224,6 +224,10 @@ public class ConstructionService implements JobHandler {
         });
     }
 
+    public Building rename(long userId, long buildingId, String name) {
+        return tx.execute(status -> buildings.rename(own(userId, buildingId), name));
+    }
+
     private Building own(long userId, long buildingId) {
         return buildings.lock(buildingId).filter(b -> b.userId() == userId)
                 .orElseThrow(ConstructionService::notFound);

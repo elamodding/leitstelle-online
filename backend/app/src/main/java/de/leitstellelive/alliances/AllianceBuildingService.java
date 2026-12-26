@@ -94,6 +94,10 @@ public class AllianceBuildingService {
         return change(userId, buildingId, (building, account) -> constructions.relocate(building, plan, acceptedFee, account));
     }
 
+    public Building rename(long userId, long buildingId, String name) {
+        return change(userId, buildingId, (building, account) -> buildings.rename(building, name));
+    }
+
     private Building change(long userId, long buildingId, BiConsumer<Building, Account> action) {
         return tx.execute(status -> {
             Membership member = memberships.hold(userId).orElseThrow(Memberships::noAlliance);

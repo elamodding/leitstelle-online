@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { blocked, isUnfinished, PARALLEL_WORKS } from '@/lib/construction'
+import { blocked, isUnfinished, missionRadius, PARALLEL_WORKS } from '@/lib/construction'
 import { formatNumber, formatSpan } from '@/lib/format'
 import { nameList } from '@/lib/shop'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
@@ -27,6 +27,8 @@ const benefit = (e: BuildingExtension) => [
   e.countsAs && `Bringt Einsätze wie eine ${game.buildingTypes.find((t) => t.key === e.countsAs)?.name}`,
   e.teaches && `Bietet auch alle Lehrgänge der ${game.buildingTypes.find((t) => t.key === e.teaches)?.name} an`,
   e.controlCenter && `Leitstelle direkt in der Wache: ${game.limits.dispatchers} Arbeitsplätze für Disponenten, und sie nimmt einen Teil der Lagemeldungen am Funk an`,
+  e.extraRadius && `+${formatNumber(e.extraRadius / 1000)} km Einsatzradius`,
+  e.extraMissions && `+${e.extraMissions} Einsätze zugleich`,
   e.specialization && 'Die Wache bekommt auf Wunsch nur noch diese Einsätze',
   e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
 ].filter(Boolean).join('. ')
@@ -65,6 +67,7 @@ const specialize = (e: BuildingExtension) =>
     </section>
     <template v-if="type.extensions.length">
       <h3>Erweiterungen</h3>
+      <p v-if="type.extensions.some((e) => e.extraRadius)" class="muted">Einsätze dieser Wache liegen zurzeit bis zu {{ formatNumber(missionRadius(type, building, game.limits) / 1000) }} km entfernt.</p>
       <table class="table cards" data-guide="expansion-list">
         <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Bauzeit</th><th class="num">Preis</th><th /></tr></thead>
         <tbody>

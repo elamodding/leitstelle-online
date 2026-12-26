@@ -101,6 +101,11 @@ class AllianceController {
                         @DecimalMax(value = "180", message = "Ungültige Position.") double lon) {
     }
 
+    record NameRequest(@NotBlank(message = "Bitte gib dem Gebäude einen Namen.")
+                       @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
+                       @Pattern(regexp = LINE, message = CONTROL) String name) {
+    }
+
     record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key) {
     }
 
@@ -256,6 +261,12 @@ class AllianceController {
     Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
         filter.requireClean(body.name);
         return buildings.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon));
+    }
+
+    @PutMapping("/alliance/buildings/{id}/name")
+    Building rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody NameRequest body) {
+        filter.requireClean(body.name);
+        return buildings.rename(user.id(), id, body.name);
     }
 
     @PostMapping("/alliance/buildings/{id}/extensions")
