@@ -10,6 +10,7 @@ const state = ref<MailState>()
 const form = reactive({ host: '', port: 587, security: 'STARTTLS' as MailState['security'], username: '', password: '', sender: '' })
 const to = ref('')
 const busy = ref(false)
+const design = ref<'TODAY' | 'NORMAL' | 'CHRISTMAS'>('TODAY')
 /** Das gespeicherte Passwort geht nur an den Server, für den es eingegeben wurde. */
 const kept = computed(() => !!state.value?.hasPassword && form.host.trim() === state.value.host && form.username.trim() === state.value.username)
 
@@ -46,7 +47,7 @@ async function off() {
 }
 async function test() {
   busy.value = true
-  await admin.run('Probe verschickt, sieh auch im Spam-Ordner nach', () => adminApi.testMail(to.value.trim()))
+  await admin.run('Probe verschickt, sieh auch im Spam-Ordner nach', () => adminApi.testMail(to.value.trim(), { TODAY: undefined, NORMAL: false, CHRISTMAS: true }[design.value]))
   busy.value = false
 }
 </script>
@@ -89,6 +90,14 @@ async function test() {
     <form v-if="state.active" class="box" @submit.prevent="test">
       <h2>Probe</h2>
       <label class="field">Empfänger <input v-model="to" class="input" type="email" maxlength="200" required /></label>
+      <label class="field">Gestaltung
+        <select v-model="design" class="input">
+          <option value="TODAY">So, wie sie heute aussieht</option>
+          <option value="NORMAL">Normal</option>
+          <option value="CHRISTMAS">Weihnachtlich</option>
+        </select>
+      </label>
+      <p class="muted">Vom 1. Dezember bis kurz nach Weihnachten sehen Bestätigungen von selbst weihnachtlich aus. Abschalten oder verlängern kannst du das unter „Einstellungen“ bei „E-Mail“.</p>
       <div class="actions"><button class="btn" :disabled="busy">{{ busy ? 'Bitte warten …' : 'Probe schicken' }}</button></div>
     </form>
   </div>

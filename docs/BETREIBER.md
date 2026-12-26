@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.42.0
+
+### Für Betreiber
+
+- Bestätigungen sehen vom 1. bis zum 27. Dezember weihnachtlich aus, danach von selbst wieder normal. Abschalten oder bis zum 6. Januar
+  verlängern kannst du das in den Einstellungen bei „E-Mail“
+- Die Probe unter „Server und KI“ → „E-Mail“ zeigt auf Wunsch beide Fassungen
+- Der Knopf „Zum Spiel“ erscheint nur, wenn der Server seine Domain kennt oder die Adresse des Spiels beim Discord-Bot eingetragen ist
+
 ## 0.40.0
 
 ### Für Betreiber

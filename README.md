@@ -73,8 +73,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 
 ### Was bewusst noch fehlt
 
-- E-Mail-Bestätigung, Passwort-Reset durch Spieler (ein neues Passwort setzt das Team oder
-  `leitstelle-live reset-password`), zweiter Faktor für Spielerkonten
+- Zweiter Faktor für Spielerkonten
 - Schiffe auf dem Wasser: Boote fahren auf Anhängern über Straßen ans Ufer
 - Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
 - Verkauf von Fahrzeugen

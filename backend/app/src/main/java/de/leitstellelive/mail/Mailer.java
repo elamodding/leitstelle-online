@@ -1,12 +1,16 @@
 package de.leitstellelive.mail;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.mail.MailSettings.Config;
 import de.leitstellelive.mail.MailSettings.Security;
 import de.leitstellelive.users.ResetChannel;
+import de.leitstellelive.users.SiteAddress;
 import jakarta.mail.MessagingException;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,10 +29,16 @@ public class Mailer implements ResetChannel {
     private static final String NAME = "Leitstelle-Live";
     private static final String TIMEOUT_MS = "10000";
 
-    private final MailSettings settings;
+    private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
-    Mailer(MailSettings settings) {
+    private final MailSettings settings;
+    private final GameSettings game;
+    private final SiteAddress site;
+
+    Mailer(MailSettings settings, GameSettings game, SiteAddress site) {
         this.settings = settings;
+        this.game = game;
+        this.site = site;
     }
 
     @Override
@@ -46,42 +56,40 @@ public class Mailer implements ResetChannel {
         if (message.email() == null) {
             return;
         }
-        settings.current().ifPresent(config -> send(config, message.email(), "Dein Code für ein neues Passwort", """
-                Hallo %s,
-
-                für dein Konto bei Leitstelle-Live wurde ein neues Passwort angefordert. Dein Code:
-
-                %s
-
-                Gib ihn auf der Anmeldeseite unter „Passwort vergessen?“ ein. Er gilt %d Minuten.
-
-                Warst du das nicht, musst du nichts tun. Dein Passwort bleibt, wie es ist. Gib den Code niemandem weiter, auch nicht dem Team.
-                """.formatted(message.name(), message.code(), message.minutes())));
+        settings.current().ifPresent(config -> send(config, message.email(),
+                Letter.newPassword(message.name(), message.code(), message.minutes()), false));
     }
 
     /** Schickt eine Nachricht. Geht das nicht, steht der Grund nur im Protokoll, denn ändern kann ihn nur das Team. */
-    public void deliver(String to, String subject, String text) {
+    public void deliver(String to, Letter letter) {
         Config config = settings.current().orElseThrow(() -> ApiException.conflict("Das Spiel kann zurzeit keine E-Mails verschicken."));
         try {
-            send(config, to, subject, text);
+            send(config, to, letter, letter.seasonal() && christmas());
         } catch (MailException e) {
             LOG.warn("E-Mail nicht verschickt: {}", explain(e));
             throw ApiException.conflict("Die E-Mail ließ sich nicht verschicken. Prüfe die Adresse oder versuche es später noch einmal.");
         }
     }
 
-    /** Schickt eine Probenachricht und nennt die Ursache, wenn das nicht geht. */
-    public void test(String to) {
+    private boolean christmas() {
+        return game.getBoolean("mail.christmas") && Season.christmas(LocalDate.now(ZONE), game.getLong("mail.christmasExtraDays"));
+    }
+
+    /**
+     * Schickt eine Probenachricht und nennt die Ursache, wenn das nicht geht.
+     *
+     * @param christmas Gestaltung, {@code null} für die, die heute gilt
+     */
+    public void test(String to, Boolean christmas) {
         Config config = settings.current().orElseThrow(() -> ApiException.conflict("Richte den Mailserver zuerst ein."));
         try {
-            send(config, MailSettings.checkAddress(to), "Probe vom Spielserver",
-                    "Diese E-Mail kommt von deinem Spielserver. Damit können Spieler ihr Passwort selbst zurücksetzen.\n");
+            send(config, MailSettings.checkAddress(to), Letter.sample(), christmas == null ? christmas() : christmas);
         } catch (MailException e) {
             throw ApiException.conflict(explain(e));
         }
     }
 
-    private static void send(Config config, String to, String subject, String text) {
+    private void send(Config config, String to, Letter letter, boolean christmas) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(config.host());
         sender.setPort(config.port());
@@ -100,11 +108,12 @@ public class Mailer implements ResetChannel {
         options.put("mail.smtp.writetimeout", TIMEOUT_MS);
         var message = sender.createMimeMessage();
         try {
-            MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
             helper.setFrom(config.sender(), NAME);
             helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(text);
+            helper.setSubject(letter.subject());
+            String url = site.known().orElse(null);
+            helper.setText(LetterDesign.text(letter, url, christmas), LetterDesign.html(letter, url, christmas));
         } catch (MessagingException | UnsupportedEncodingException e) {
             throw new MailSendException("Nachricht nicht aufgebaut", e);
         }
