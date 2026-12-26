@@ -686,12 +686,21 @@ class DiscordTest extends AdminFixtures {
         String path = "/api/v1/discord/callback?code=gut&state=";
         assertThat(location(player(), path + nonce)).as("fremde Sitzung").isEqualTo("/?discord=fehler");
         assertThat(location(new Client(), path + nonce)).as("ohne Anmeldung").isEqualTo("/?discord=abgemeldet");
+        discord.account = FakeDiscord.ABSENT;
+        assertThat(location(client, path + nonce)).as("nicht auf dem Server").isEqualTo("/?discord=server");
+        assertThat(client.get("/api/v1/discord").body().path("name").isTextual()).isFalse();
+        discord.account = FakeDiscord.OAUTH;
+        nonce = client.post("/api/v1/discord/login", null).body().get("url").asText().replaceAll(".*[?&]state=([^&]+).*", "$1");
+        assertThat(location(client, path + "veraltet")).as("älterer Tab").isEqualTo("/?discord=fehler");
         assertThat(location(client, path + nonce)).isEqualTo("/?discord=verknuepft");
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("lena.funk");
         assertThat(location(client, path + nonce)).as("nur einmal").isEqualTo("/?discord=fehler");
 
         client.post("/api/v1/discord/login", null);
         assertThat(location(client, "/api/v1/discord/callback?error=access_denied")).isEqualTo("/?discord=abgebrochen");
+        settings.set("system.maintenance", true);
+        assertThat(location(client, path + nonce)).as("Wartung").isEqualTo("/");
+        settings.set("system.maintenance", false);
         ok(owner.send("PUT", PATH + "/secret", Map.of("secret", ""), true));
         assertThat(client.get("/api/v1/discord").body().get("login").asBoolean()).isFalse();
         // Der Weg mit dem Code bleibt.

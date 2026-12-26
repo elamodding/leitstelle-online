@@ -37,6 +37,8 @@ final class FakeDiscord implements AutoCloseable {
     static final String SECRET = "nur-fuer-tests-kein-echtes-secret";
     /** Wer auf der Seite von Discord zugestimmt hat. */
     static final String OAUTH = "310000000000000009";
+    /** Wer beim Verknüpfen zustimmt. */
+    volatile String account = OAUTH;
     static final String GUILD = "200000000000000001";
     /** Nicht auf dem Server. */
     static final String ABSENT = "390000000000000001";
@@ -101,7 +103,7 @@ final class FakeDiscord implements AutoCloseable {
             status = fits ? 200 : 400;
             answer = fits ? "{\"access_token\": \"nur-kurz\", \"token_type\": \"Bearer\"}" : "{\"error\": \"invalid_grant\"}";
         } else if ("Bearer nur-kurz".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
-            answer = user(OAUTH, "lena.funk", false).toString();
+            answer = user(account, "lena.funk", false).toString();
         } else if (!("Bot " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))
                 && !path.startsWith("/interactions") && !path.startsWith("/webhooks")) {
             status = 401;

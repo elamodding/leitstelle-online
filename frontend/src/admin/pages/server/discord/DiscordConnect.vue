@@ -28,7 +28,7 @@ async function connect() {
   if (await props.act(() => adminApi.discordToken(token.value.trim()), 'Der Token stimmt, der Bot verbindet sich')) token.value = ''
 }
 async function saveSecret() {
-  if (await props.act(() => adminApi.discordSecret(secret.value.trim()), 'Gespeichert, Spieler können jetzt über Discord verknüpfen')) secret.value = ''
+  if (await props.act(() => adminApi.discordSecret(secret.value.trim()), 'Client-Secret gespeichert')) secret.value = ''
 }
 function choose(event: Event) {
   const server = (event.target as HTMLSelectElement).value
@@ -98,7 +98,7 @@ function choose(event: Event) {
         <span class="tag" :class="{ 'tag-good': state.login.secret && state.login.redirect }">{{ state.login.secret && state.login.redirect ? 'an' : 'aus' }}</span>
         Spieler drücken im Spiel auf „Mit Discord verknüpfen“ und bestätigen bei Discord. Der Weg mit dem Code bleibt daneben bestehen.
       </p>
-      <p v-if="!state.login.redirect" class="error">Dafür braucht das Spiel eine Adresse. Trage sie unter „Aussehen“ bei „Adresse des Spiels“ ein.</p>
+      <p v-if="!state.login.redirect" class="error">Das Spiel kennt seine Adresse noch nicht. Lade die Seite neu oder trage sie unter „Aussehen“ bei „Adresse des Spiels“ ein.</p>
       <ol v-else>
         <li>Öffne im <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Entwicklerportal von Discord</a> die Anwendung des Bots und dort „OAuth2“.</li>
         <li>Trage unter „Redirects“ genau diese Adresse ein und speichere: <code>{{ state.login.redirect }}</code></li>

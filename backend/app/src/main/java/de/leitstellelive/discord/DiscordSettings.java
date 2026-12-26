@@ -246,7 +246,7 @@ public class DiscordSettings {
     public void saveToken(String typed) {
         String token = checkToken(typed);
         db.sql("INSERT INTO discord_settings (token) VALUES (:token) ON CONFLICT (id) DO UPDATE SET token = excluded.token, "
-                + "client_secret = CASE WHEN discord_settings.token = excluded.token THEN discord_settings.client_secret ELSE '' END, "
+                + "client_secret = CASE WHEN split_part(discord_settings.token, '.', 1) = split_part(excluded.token, '.', 1) THEN discord_settings.client_secret ELSE '' END, "
                 + "guild_id = NULL, invite = NULL, posts_since = now(), tiktok_since = now(), signups_since = now()").param("token", token).update();
     }
 

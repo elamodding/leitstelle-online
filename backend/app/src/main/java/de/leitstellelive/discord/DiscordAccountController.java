@@ -9,6 +9,8 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,6 +41,7 @@ class DiscordAccountController {
     }
 
     private static final String NONCE = "discordNonce";
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordAccountController.class);
 
     private final DiscordBot bot;
     private final DiscordSettings settings;
@@ -93,20 +96,38 @@ class DiscordAccountController {
         if (user == null || session == null) {
             return back("abgemeldet");
         }
-        Object nonce = session.getAttribute(NONCE);
-        session.removeAttribute(NONCE);
         if (code.isEmpty()) {
             return back("abgebrochen");
         }
-        if (nonce == null || !nonce.equals(state) || !state(user).login) {
+        // Ein älterer Versuch aus einem zweiten Tab lässt den neueren gelten.
+        if (state.isEmpty() || !state.equals(session.getAttribute(NONCE))) {
             return back("fehler");
         }
+        session.removeAttribute(NONCE);
+        try {
+            return back(finish(user, code));
+        } catch (RuntimeException e) {
+            // Der Browser zeigt die Antwort als Seite, deshalb geht es auch hier zurück ins Spiel.
+            LOG.warn("Verknüpfen über Discord fehlgeschlagen", e);
+            return back("fehler");
+        }
+    }
+
+    private String finish(SessionUser user, String code) {
+        if (!state(user).login) {
+            return "fehler";
+        }
         Optional<DiscordLogin.Account> account = login.account(code);
-        account.ifPresent(a -> {
-            links.link(user.id(), a.id(), a.name());
-            bot.linked(a.id());
-        });
-        return back(account.isPresent() ? "verknuepft" : "fehler");
+        if (account.isEmpty()) {
+            return "fehler";
+        }
+        // Wie beim Code: Verknüpfen kann nur, wer auf dem Server ist.
+        if (!bot.isMember(account.get().id())) {
+            return "server";
+        }
+        links.link(user.id(), account.get().id(), account.get().name());
+        bot.linked(account.get().id());
+        return "verknuepft";
     }
 
     private static ResponseEntity<Void> back(String result) {

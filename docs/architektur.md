@@ -736,6 +736,7 @@ eigene des Bots), `DiscordRooms` (Sprachkanäle auf Zeit), `DiscordLevels` (Punk
 `DiscordLogin` nutzt den Ablauf mit Autorisierungscode und nur den Bereich `identify`. Ein Zufallswert in der Sitzung ordnet Hin- und
 Rückweg einander zu und gilt einmal. Das Zugriffstoken dient einer einzigen Abfrage und wird nicht gespeichert, das Client-Secret
 verlässt das Backend nur in Richtung Discord. Der Rückweg endet immer mit einer Weiterleitung ins Spiel.
+Wie beim Code muss der Spieler auf dem Discord-Server sein.
 
 ## Pflicht zur Verknüpfung mit Discord
 

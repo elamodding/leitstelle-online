@@ -22,7 +22,7 @@ const joined = ref(false)
 const typing = ref(false)
 const quick = computed(() => !!account.value?.login && !typing.value)
 /** Der Knopf, der als Nächstes dran ist, leuchtet. */
-const step = computed(() => (code.value ? 3 : joined.value ? 2 : 1))
+const step = computed(() => (code.value && !quick.value ? 3 : joined.value || code.value ? 2 : 1))
 const staff = computed(() => !!profile.value && profile.value.role !== 'PLAYER')
 const copied = ref(false)
 

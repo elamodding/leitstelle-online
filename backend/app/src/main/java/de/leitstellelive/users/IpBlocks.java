@@ -3,6 +3,7 @@ package de.leitstellelive.users;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.ShortCache;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.discord.DiscordLogin;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -123,6 +124,10 @@ public class IpBlocks extends OncePerRequestFilter {
                 && !path.equals("/api/v1/auth/login") && !path.equals("/api/v1/auth/logout");
         boolean register = path.equals("/api/v1/auth/register");
         if ((player || register) && isBlocked(request.getRemoteAddr())) {
+            if (path.equals(DiscordLogin.CALLBACK)) {
+                DiscordLogin.toGame(response);
+                return;
+            }
             // 401 führt eine laufende Sitzung zur Anmeldung, dort steht der Grund.
             SecurityConfig.message(response, register ? 403 : 401, MESSAGE);
             return;

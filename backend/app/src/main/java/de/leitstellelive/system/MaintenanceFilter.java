@@ -1,6 +1,7 @@
 package de.leitstellelive.system;
 
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.discord.DiscordLogin;
 import de.leitstellelive.users.SessionUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -26,6 +27,11 @@ public class MaintenanceFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         if (isPlayerRequest(request) && settings.getBoolean("system.maintenance")) {
+            // Diesen Weg geht der Browser als Seite. Das Spiel zeigt dann selbst, dass gewartet wird.
+            if (request.getServletPath().equals(DiscordLogin.CALLBACK)) {
+                DiscordLogin.toGame(response);
+                return;
+            }
             response.setStatus(503);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write(

@@ -2,6 +2,8 @@ package de.leitstellelive.discord;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import de.leitstellelive.core.ApiException;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -27,7 +29,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DiscordLogin {
 
-    static final String CALLBACK = "/api/v1/discord/callback";
+    public static final String CALLBACK = "/api/v1/discord/callback";
     private static final Logger LOG = LoggerFactory.getLogger(DiscordLogin.class);
 
     record Account(long id, String name) {
@@ -60,6 +62,12 @@ public class DiscordLogin {
         return new State(settings.hasSecret(), redirect().orElse(null));
     }
 
+    /** Zurück zum Spiel. Relativ, denn hinter dem Reverse-Proxy kennt der Server die Adresse von außen nicht. */
+    public static void toGame(HttpServletResponse response) {
+        response.setStatus(HttpServletResponse.SC_FOUND);
+        response.setHeader("Location", "/");
+    }
+
     private Optional<String> redirect() {
         return address.known().map(u -> u + CALLBACK);
     }
@@ -77,7 +85,11 @@ public class DiscordLogin {
 
     /** Seite von Discord, auf der der Spieler zustimmt. */
     String page(String nonce) {
-        return "https://discord.com/oauth2/authorize?" + form(Map.of("client_id", bot.applicationId(), "response_type", "code",
+        String application = bot.applicationId();
+        if (application == null) {
+            throw ApiException.conflict("Das geht gerade nicht. Nimm den Weg mit dem Code.");
+        }
+        return "https://discord.com/oauth2/authorize?" + form(Map.of("client_id", application, "response_type", "code",
                 "scope", "identify", "redirect_uri", redirect().orElseThrow(), "state", nonce));
     }
 
