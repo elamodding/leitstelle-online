@@ -94,9 +94,13 @@ public class TicketService {
                         .toList(), players(id));
     }
 
+    public boolean active() {
+        return settings.getBoolean("feature.tickets");
+    }
+
     @Transactional
     public long create(long userId, Category category, String subject, String text) {
-        if (!settings.getBoolean("feature.tickets")) {
+        if (!active()) {
             throw ApiException.forbidden("Tickets sind zurzeit abgeschaltet.");
         }
         // Die Kontosperre verhindert, dass gleichzeitige Anfragen die Grenze umgehen.

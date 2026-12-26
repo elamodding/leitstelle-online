@@ -132,6 +132,7 @@ public class HardReset implements ApplicationRunner {
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
+                    // discord_alliances bleibt: Sonst wüsste der Bot nicht mehr, welche Bereiche er auf Discord wieder löschen muss.
                     clear("events", "newsletters WHERE source IS NULL OR source LIKE 'event:%' OR source LIKE 'update:%'", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",

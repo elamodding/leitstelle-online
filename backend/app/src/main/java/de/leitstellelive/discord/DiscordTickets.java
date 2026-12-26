@@ -115,8 +115,10 @@ public class DiscordTickets {
                 ? Optional.of("Du hast schon " + options.maxOpen() + " offene Tickets. Schreib bitte dort weiter.") : Optional.empty();
     }
 
+    /** Auch die aus dem Spiel, denn Tickets mit verknüpftem Konto stehen dort. */
     private long openOf(Guild guild, User user) {
-        return db.sql("SELECT count(*) FROM discord_tickets WHERE guild_id = :guild AND user_id = :user AND closed_at IS NULL")
+        return db.sql("SELECT (SELECT count(*) FROM discord_tickets WHERE guild_id = :guild AND user_id = :user AND closed_at IS NULL) "
+                        + "+ (SELECT count(*) FROM tickets t JOIN discord_links l ON l.user_id = t.user_id WHERE l.discord_id = :user AND t.state <> 'DONE')")
                 .param("guild", guild.getIdLong()).param("user", user.getIdLong()).query(Long.class).single();
     }
 
@@ -172,11 +174,16 @@ public class DiscordTickets {
                                 .setTimestamp(Instant.now()).build())
                 .addComponents(ActionRow.of(Button.success("ticket:claim", "Übernehmen").withEmoji(Emoji.fromUnicode("🙋")),
                         Button.danger("ticket:close", "Schließen").withEmoji(Emoji.fromUnicode("🔒")))).complete();
-        log(guild).ifPresent(log -> log.sendMessageEmbeds(DiscordEmbeds.of(bot, options.rgb())
+        report(member, channel, topic, subject);
+        return "Dein Ticket ist offen: " + channel.getAsMention();
+    }
+
+    /** Meldet dem Team ein neues Ticket. */
+    void report(Member member, TextChannel channel, String topic, String subject) {
+        log(channel.getGuild()).ifPresent(log -> log.sendMessageEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                 .setTitle(cut("🎫 Neues Ticket: " + subject, 250)).addField("Thema", topic, true)
                 .addField("Von", member.getAsMention(), true).addField("Kanal", channel.getAsMention(), true)
                 .setTimestamp(Instant.now()).build()).setAllowedMentions(Set.of()).queue());
-        return "Dein Ticket ist offen: " + channel.getAsMention();
     }
 
     void allowStaff(ChannelAction<TextChannel> action, Guild guild) {

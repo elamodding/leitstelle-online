@@ -11,9 +11,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
@@ -57,15 +58,19 @@ class DiscordGames {
     private final DiscordSettings settings;
     private final DiscordLevels levels;
     private final TransactionTemplate tx;
+    private final DiscordQuizMaker maker;
+    /** Frage, an der die KI gerade schreibt. Nur vom Arbeitsfaden des Bots benutzt. */
+    private CompletableFuture<Optional<Question>> written;
     private volatile long activeChannel;
     private volatile Instant activeAt = Instant.MIN;
 
-    DiscordGames(JdbcClient db, Json json, DiscordSettings settings, DiscordLevels levels, TransactionTemplate tx) {
+    DiscordGames(JdbcClient db, Json json, DiscordSettings settings, DiscordLevels levels, TransactionTemplate tx, DiscordQuizMaker maker) {
         this.db = db;
         this.json = json;
         this.settings = settings;
         this.levels = levels;
         this.tx = tx;
+        this.maker = maker;
     }
 
     /** Hier wird gerade geschrieben. Verborgene Kanäle zählen nicht. */
@@ -96,8 +101,30 @@ class DiscordGames {
         Quiz rules = settings.options().life().quiz();
         ZonedDateTime now = ZonedDateTime.now(ZONE);
         if (rules.on() && now.getHour() >= rules.hour() && !postedOn(now.toLocalDate())) {
-            settings.channel(guild, DiscordSetup.QUIZ).ifPresent(c -> ask(c, rules));
+            settings.channel(guild, DiscordSetup.QUIZ).ifPresent(c -> question(rules).ifPresent(q -> ask(c, rules, q)));
         }
+    }
+
+    /** Leer, solange die KI noch schreibt. Dann kommt die Frage in einem der nächsten Takte. */
+    private Optional<Question> question(Quiz rules) {
+        if (!rules.ai() || !maker.ready()) {
+            written = null;
+            return Optional.of(next(rules));
+        }
+        if (written == null) {
+            written = maker.write(asked());
+        }
+        if (!written.isDone()) {
+            return Optional.empty();
+        }
+        Optional<Question> found = written.join();
+        written = null;
+        return Optional.of(found.orElseGet(() -> next(rules)));
+    }
+
+    /** Alle Fragen, die es schon gab, die neueste zuerst. */
+    private List<String> asked() {
+        return db.sql("SELECT question FROM discord_quiz GROUP BY question ORDER BY max(posted_at) DESC").query(String.class).list();
     }
 
     private boolean postedOn(LocalDate day) {
@@ -105,8 +132,7 @@ class DiscordGames {
                 .query(Boolean.class).single();
     }
 
-    private void ask(StandardGuildMessageChannel channel, Quiz rules) {
-        Question question = next(rules);
+    private void ask(StandardGuildMessageChannel channel, Quiz rules, Question question) {
         List<String> answers = question.shuffled();
         // Vor dem Senden, sonst fragte der Bot nach einem Fehler jede Minute neu.
         long id = db.sql("INSERT INTO discord_quiz (channel_id, question, answers_json, correct) VALUES (:channel, :question, :answers::jsonb, :correct) RETURNING id")
@@ -130,11 +156,11 @@ class DiscordGames {
     private Question next(Quiz rules) {
         List<Question> all = rules.questions().stream().map(Question::of).toList();
         List<String> used = db.sql("SELECT question FROM discord_quiz GROUP BY question ORDER BY max(posted_at)").query(String.class).list();
-        List<Question> fresh = all.stream().filter(q -> !new HashSet<>(used).contains(q.text())).toList();
+        List<Question> fresh = all.stream().filter(q -> used.stream().noneMatch(u -> DiscordQuizMaker.same(u, q.text()))).toList();
         if (!fresh.isEmpty()) {
             return fresh.get(ThreadLocalRandom.current().nextInt(fresh.size()));
         }
-        return used.stream().flatMap(u -> all.stream().filter(q -> q.text().equals(u))).findFirst().orElseThrow();
+        return used.stream().flatMap(u -> all.stream().filter(q -> DiscordQuizMaker.same(u, q.text()))).findFirst().orElseThrow();
     }
 
     String answer(long quiz, int choice, User user) {

@@ -64,7 +64,7 @@ class DiscordTest extends AdminFixtures {
     private void clearAll() {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
-        for (String table : List.of("moderation_news", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+        for (String table : List.of("moderation_news", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
@@ -1073,6 +1073,54 @@ class DiscordTest extends AdminFixtures {
                 && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Doch nicht"));
     }
 
+    @Test
+    void ticketsOpenedOnDiscordAppearInTheGame() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        openTicket("Knopf klemmt");
+        expectReply("auch im Spiel");
+        JsonNode ticket = client.get("/api/v1/tickets").body().get(0);
+        assertThat(ticket.get("subject").asText()).isEqualTo("Knopf klemmt");
+        assertThat(ticket.get("category").asText()).isEqualTo("BUG");
+        String path = "/api/v1/tickets/" + ticket.get("id").asLong();
+        assertThat(client.get(path).body().get("messages").toString()).contains("Es geht nicht @everyone");
+        assertThat(db.sql("SELECT count(*) FROM discord_tickets").query(Long.class).single()).isZero();
+        String channel = gameChannel().get("id").asText();
+        assertThat(hidden(gameChannel())).isTrue();
+        assertThat(allowed(channel, LENA)).isTrue();
+
+        ok(client.post(path + "/messages", Map.of("text", "Noch etwas aus dem Spiel")));
+        eventually().until(() -> discord.messages.get(channel).toString().contains("Noch etwas aus dem Spiel"));
+        discord.write(channel, LENA, "Und von Discord");
+        eventually().until(() -> client.get(path).body().get("messages").toString().contains("Und von Discord"));
+
+        // Übernehmen kann nur das Team, abschließen auch, wer es eröffnet hat.
+        click(LENA, List.of(), channel, "game:claim");
+        expectReply("nur das Team");
+        click(LENA, List.of(), channel, "game:done");
+        eventually().until(() -> !discord.channels.containsKey(channel));
+        assertThat(client.get(path).body().toString()).contains("\"DONE\"");
+
+        // Tickets aus dem Spiel zählen mit. Vorgabe im Test sind zwei offene.
+        openTicket("Zweites");
+        expectReply("auch im Spiel");
+        eventually().until(() -> gameChannel() != null);
+        String second = gameChannel().get("id").asText();
+        gameTicket(client, "Im Spiel geöffnet");
+        openTicket("Zu viel");
+        expectReply("Du hast schon 2 offene Tickets");
+        assertThat(client.get("/api/v1/tickets").body()).hasSize(3);
+
+        // Gesperrte Konten schreiben dem Team weiter, aber nur auf Discord.
+        db.sql("UPDATE tickets SET state = 'DONE'").update();
+        db.sql("UPDATE users SET banned_until = now() + interval '1 day' WHERE id = :id").param("id", client.id).update();
+        openTicket("Warum gesperrt");
+        expectReply("Dein Ticket ist offen");
+        assertThat(db.sql("SELECT count(*) FROM discord_tickets").query(Long.class).single()).isEqualTo(1);
+        assertThat(second).isNotEqualTo(channel);
+    }
+
     private List<String> audits(long ticket) {
         return db.sql("SELECT action FROM admin_audit_log WHERE target_type = 'ticket' AND target_id = :id AND reason = 'Über Discord' ORDER BY id")
                 .param("id", String.valueOf(ticket)).query(String.class).list();
@@ -1300,6 +1348,8 @@ class DiscordTest extends AdminFixtures {
         // So stand es vor 0.37.0: alles in einem Bereich, die Zahlen weiter unten und ohne Adresse.
         String news = id("ankündigungen");
         discord.channel("ankündigungen").set("parent_id", discord.channel("Leitstelle").get("id"));
+        // Die Kanäle mit den Zahlen entstehen erst nach der Einrichtung.
+        eventually().until(() -> discord.channel("Mitglieder") != null);
         discord.channel("Auf einen Blick").put("position", 700);
         discord.channel("Mitglieder").put("position", 800);
         discord.channel("willkommen").put("position", 900);
@@ -1794,4 +1844,254 @@ class DiscordTest extends AdminFixtures {
             assertThat(db.sql("SELECT week_xp FROM discord_members").query(Long.class).single()).isZero();
         }
     }
+
+    private Client link(Client client, String discordId) {
+        links.link(client.id, Long.parseLong(discordId), "d" + discordId);
+        ReflectionTestUtils.invokeMethod(bot, "linked", Long.parseLong(discordId));
+        return client;
+    }
+
+    private String part(long alliance, String key) {
+        return db.sql("SELECT discord_id::text FROM discord_alliance_parts WHERE alliance_id = :id AND key = :key").param("id", alliance).param("key", key)
+                .query(String.class).optional().orElse(null);
+    }
+
+    private String shown(long alliance, String room) {
+        String channel = part(alliance, room);
+        return channel == null ? "" : discord.messages.getOrDefault(channel, List.of()).toString();
+    }
+
+    private void alliances(java.util.function.Consumer<ObjectNode> change) {
+        ObjectNode options = state().get("options").deepCopy();
+        change.accept((ObjectNode) options.get("alliances"));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+    }
+
+    @Test
+    void everyAllianceGetsItsOwnHiddenArea() throws Exception {
+        connect();
+        setup();
+        List<Client> group = alliance(3);
+        Client leader = group.get(0);
+        long alliance = allianceOf(leader);
+        ok(put(leader, "/api/v1/alliance/profile", Map.of("name", "Nordwache *9*", "tag", tag(), "description", "Test", "rules", "Seid nett", "motto", "Immer da",
+                "color", "#112233")));
+        ok(put(leader, "/api/v1/alliance/notice", Map.of("text", "Übung am Freitag")));
+        link(leader, LENA);
+        link(group.get(1), MOD);
+        eventually().until(() -> shown(alliance, "overview").contains("Laufende Lehrgänge") && shown(alliance, "rules").contains("Seid nett")
+                && shown(alliance, "news").contains("Übung am Freitag"));
+
+        String role = part(alliance, "role");
+        eventually().until(() -> discord.memberRoles.getOrDefault(LENA, List.of()).contains(role) && discord.memberRoles.getOrDefault(MOD, List.of()).contains(role));
+        assertThat(discord.roles.get(role).get("permissions").asLong()).isZero();
+        for (String key : List.of("category", "rules", "news", "chat", "overview", "missions", "requests", "voice")) {
+            assertThat(hidden(discord.channels.get(part(alliance, key)))).as(key).isTrue();
+        }
+        // Bewerbungen sieht nur, wer sie bearbeiten darf.
+        assertThat(allowed(part(alliance, "requests"), LENA)).isTrue();
+        assertThat(allowed(part(alliance, "requests"), MOD)).isFalse();
+        assertThat(discord.channels.get(part(alliance, "requests")).get("permission_overwrites").toString()).doesNotContain(role);
+        assertThat(shown(alliance, "overview")).contains("Mitglieder (3)", "Leitung", "<@" + LENA + ">", "Kasse");
+        assertThat(leader.get("/api/v1/discord").body().get("alliance").asText()).endsWith("/" + part(alliance, "chat"));
+        assertThat(group.get(2).get("/api/v1/discord").body().get("alliance").asText()).isEmpty();
+        assertThat(owner.get(PATH + "/portal").body().get("alliances").toString()).contains("Nordwache", "\"linked\":2", "\"present\":2");
+
+        int channels = discord.channels.size();
+        minute();
+        assertThat(discord.channels).hasSize(channels);
+
+        // Neue Mitteilung, neue Nachricht mit Erwähnung.
+        db.sql("UPDATE discord_alliance_parts SET changed_at = now() - interval '1 hour' WHERE key = 'news:last'").update();
+        ok(put(leader, "/api/v1/alliance/notice", Map.of("text", "Doch am Samstag")));
+        eventually().until(() -> shown(alliance, "news").contains("Doch am Samstag"));
+        assertThat(discord.messages.get(part(alliance, "news"))).hasSize(2);
+        assertThat(shown(alliance, "news")).contains("<@&" + role + ">");
+
+        // Von Hand gelöscht kommt der Kanal samt Inhalt wieder.
+        String rules = part(alliance, "rules");
+        discord.removeChannel(rules);
+        eventually().until(() -> !rules.equals(part(alliance, "rules")));
+        minute();
+        assertThat(shown(alliance, "rules")).contains("Seid nett");
+
+        // Wer geht, verliert Rolle und Zugang.
+        ok(delete(group.get(1), "/api/v1/alliance/members/" + group.get(1).id));
+        eventually().until(() -> !discord.memberRoles.get(MOD).contains(role));
+
+        alliances(o -> o.put("on", false));
+        eventually().until(() -> !discord.roles.containsKey(role) && discord.channels.values().stream().noneMatch(c -> c.get("name").asText().contains("verbundschat")));
+        assertThat(db.sql("SELECT count(*) FROM discord_alliances").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void theAllianceChatRunsBothWays() throws Exception {
+        connect();
+        setup();
+        List<Client> group = alliance(2);
+        Client leader = group.get(0);
+        Client member = group.get(1);
+        long alliance = allianceOf(leader);
+        ok(leader.post("/api/v1/chat", Map.of("text", "Steht schon länger da")));
+        link(leader, LENA);
+        eventually().until(() -> shown(alliance, "chat").contains("Schreiben"));
+        String chat = part(alliance, "chat");
+
+        ok(member.post("/api/v1/chat", Map.of("text", "Hallo @everyone")));
+        ok(member.post("/api/v1/chat", Map.of("text", "Nur für dich", "recipientId", leader.id)));
+        eventually().until(() -> shown(alliance, "chat").contains("Hallo @everyone"));
+        assertThat(shown(alliance, "chat")).contains(member.name).doesNotContain("Nur für dich", "Steht schon länger da");
+        assertThat(discord.calls).filteredOn(c -> c.body().contains("Hallo @everyone")).allMatch(c -> c.body().contains("\"parse\":[]"));
+
+        String message = discord.write(chat, LENA, "Moin aus Discord");
+        eventually().until(() -> state(member).get("chat").toString().contains("Moin aus Discord"));
+        JsonNode last = state(member).get("chat");
+        assertThat(last.toString()).contains("\"fromDiscord\":true");
+        minute();
+        assertThat(discord.messages.get(chat)).filteredOn(m -> m.toString().contains("Moin aus Discord")).hasSize(1);
+        discord.erase(chat, message);
+        eventually().until(() -> !state(member).get("chat").toString().contains("Moin aus Discord"));
+
+        // Im Spiel gelöscht, dann auch auf Discord.
+        long id = db.sql("SELECT id FROM chat_messages WHERE alliance_id = :id AND text = 'Hallo @everyone'").param("id", alliance).query(Long.class).single();
+        ok(delete(leader, "/api/v1/chat/" + id));
+        eventually().until(() -> !shown(alliance, "chat").contains("Hallo @everyone"));
+
+        // Wer nicht dazugehört, schreibt nicht mit.
+        discord.write(chat, MOD, "Fremder Text");
+        eventually().until(() -> shown(alliance, "chat").contains("Nicht im Spiel angekommen"));
+        assertThat(db.sql("SELECT count(*) FROM chat_messages WHERE text = 'Fremder Text'").query(Long.class).single()).isZero();
+
+        discord.interact(5, LENA, List.of(), chat, "{\"custom_id\": \"ally:text\", \"components\": [{\"type\": 18, \"id\": 1, "
+                + "\"component\": {\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Aus dem Formular\"}}]}");
+        eventually().until(() -> shown(alliance, "chat").contains("Aus dem Formular"));
+
+        // Ohne Verbindung geschrieben, danach nachgeholt.
+        discord.offline = true;
+        discord.write(chat, LENA, "Währenddessen");
+        discord.offline = false;
+        reconnect();
+        eventually().until(() -> state(member).get("chat").toString().contains("Währenddessen"));
+
+        // Kommt nach einer Lücke zuerst eine neue Nachricht an, gehen die älteren trotzdem nicht verloren.
+        discord.offline = true;
+        discord.write(chat, LENA, "In der Lücke");
+        discord.offline = false;
+        ReflectionTestUtils.invokeMethod(ReflectionTestUtils.getField(bot, "allianceChat"), "lost");
+        discord.write(chat, LENA, "Gleich danach");
+        eventually().until(() -> state(member).get("chat").toString().contains("Gleich danach"));
+        minute();
+        eventually().until(() -> state(member).get("chat").toString().contains("In der Lücke"));
+        assertThat(db.sql("SELECT count(*) FROM chat_messages WHERE text = 'Gleich danach'").query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void theAllianceRoleFollowsTheLinkedAccount() throws Exception {
+        connect();
+        setup();
+        Client first = alliance(2).get(0);
+        Client second = alliance(2).get(0);
+        long one = allianceOf(first);
+        long two = allianceOf(second);
+        link(first, LENA);
+        link(second, MOD);
+        eventually().until(() -> part(one, "role") != null && part(two, "role") != null && discord.memberRoles.getOrDefault(LENA, List.of())
+                .contains(part(one, "role")));
+
+        // Dasselbe Discord-Konto mit einem anderen Spielkonto: nur noch die Rolle des neuen Verbunds.
+        db.sql("DELETE FROM discord_links WHERE discord_id IN (:lena, :mod)").param("lena", Long.parseLong(LENA)).param("mod", Long.parseLong(MOD)).update();
+        link(second, LENA);
+        eventually().until(() -> discord.memberRoles.get(LENA).contains(part(two, "role")) && !discord.memberRoles.get(LENA).contains(part(one, "role")));
+
+        // Von Hand genommen, während der Bot weg war.
+        String role = part(two, "role");
+        reconnectWithout(LENA, role);
+        eventually().until(() -> discord.memberRoles.get(LENA).contains(role));
+    }
+
+    private void reconnectWithout(String member, String role) throws Exception {
+        discord.memberRoles.put(member, new java.util.ArrayList<>(discord.memberRoles.get(member).stream().filter(r -> !r.equals(role)).toList()));
+        reconnect();
+    }
+
+    @Test
+    void applicationsAndMissionsShowUpInTheArea() throws Exception {
+        connect();
+        setup();
+        List<Client> group = alliance(2);
+        Client leader = group.get(0);
+        long alliance = allianceOf(leader);
+        link(leader, LENA);
+        link(group.get(1), MOD);
+        eventually().until(() -> part(alliance, "requests") != null && allowed(part(alliance, "requests"), LENA));
+        Client applicant = settled();
+        ok(apply(applicant, alliance));
+        eventually().until(() -> shown(alliance, "requests").contains(applicant.name));
+        click(MOD, List.of(), part(alliance, "requests"), "ally:yes:" + applicant.id);
+        expectReply("Das kannst du in diesem Verbund nicht");
+        click(LENA, List.of(), part(alliance, "requests"), "ally:yes:" + applicant.id);
+        expectReply("willkommen im Verbund");
+        assertThat(allianceOf(applicant)).isEqualTo(alliance);
+        eventually().until(() -> !shown(alliance, "requests").contains(applicant.name));
+
+        long mission = mission(leader, THREE_LF, 60, 1000, List.of(), List.of());
+        ok(leader.post("/api/v1/missions/" + mission + "/share", null));
+        eventually().until(() -> part(alliance, "missions:" + mission) != null);
+        String message = part(alliance, "missions:" + mission);
+        db.sql("UPDATE missions SET state = 'DONE', finished_at = now() WHERE id = :id").param("id", mission).update();
+        minute();
+        eventually().until(() -> part(alliance, "missions:" + mission) == null);
+        assertThat(shown(alliance, "missions")).contains(message, "Abgeschlossen");
+
+        // Aufgelöst, dann verschwindet alles.
+        String role = part(alliance, "role");
+        db.sql("DELETE FROM alliances WHERE id = :id").param("id", alliance).update();
+        minute();
+        eventually().until(() -> !discord.roles.containsKey(role));
+        assertThat(db.sql("SELECT count(*) FROM discord_alliances").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void theAiWritesANewQuizQuestionEveryDay() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        com.sun.net.httpserver.HttpServer provider = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        provider.createContext("/v1/chat/completions", exchange -> {
+            String text = mapper.readTree(exchange.getRequestBody()).at("/messages/1/content").asText();
+            // Zuerst eine Frage, die es schon gab, danach eine neue.
+            Map<String, Object> answer = !text.startsWith("Thema") ? Map.of("answer", "Stativ")
+                    : asked.incrementAndGet() == 1 ? Map.of("question", "Welche Nummer hat der Notruf in Europa?", "correct", "112", "wrong", List.of("911", "999"))
+                    : Map.of("question", "Worauf steht ein Lichtmast ohne Fahrzeug?", "correct", "Stativ", "wrong", List.of("Leiter", "Kiste"));
+            byte[] body = mapper.writeValueAsBytes(Map.of("choices", List.of(Map.of("finish_reason", "stop", "message",
+                    Map.of("content", mapper.writeValueAsString(answer))))));
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        provider.start();
+        try {
+            connect();
+            setup();
+            life(l -> ((ObjectNode) l.get("quiz")).put("hour", 0));
+            idle();
+            db.sql("DELETE FROM discord_quiz").update();
+            db.sql("INSERT INTO discord_quiz (channel_id, question, answers_json, correct, posted_at, closed_at) VALUES "
+                    + "(1, 'Welche Nummer hat der Notruf in Europa', '[\"112\",\"911\"]', 0, now() - interval '3 days', now())").update();
+            discord.messages.remove(id("quiz"));
+            ai.save("test-schluessel-1234567890", "modell", "http://127.0.0.1:" + provider.getAddress().getPort() + "/v1");
+            eventually().until(() -> {
+                minute();
+                return posts("quiz").toString().contains("Lichtmast");
+            });
+            assertThat(asked.get()).isEqualTo(2);
+            assertThat(posts("quiz")).hasSize(1);
+        } finally {
+            db.sql("DELETE FROM ai_settings").update();
+            ReflectionTestUtils.invokeMethod(ReflectionTestUtils.getField(ai, "cache"), "forget");
+            provider.stop(0);
+        }
+    }
+
+    @Autowired
+    de.leitstellelive.recruiting.AiSettings ai;
 }

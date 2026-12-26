@@ -870,7 +870,8 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |
 | Eigene Sprachkanäle | Wer „Kanal öffnen“ betritt, landet im eigenen Kanal. Knöpfe im Chat des Kanals: umbenennen, Plätze, schließen, übernehmen. Ist er leer, verschwindet er |
 | Stufen | Punkte für Nachrichten (mit Pause dazwischen) und Minuten im Gespräch, nicht für das Team unter sich, nicht allein und nicht stumm. Jede Stufe bringt verknüpften Spielern einmal Credits, manche eine Rolle |
-| Tagesquiz, Blitzalarm | Beim Quiz zählt die erste Antwort, aufgelöst wird nach 23 Stunden, eine Stunde vor der nächsten Frage. Den Blitzalarm bekommt, wer zuerst drückt |
+| Tagesquiz, Blitzalarm | Beim Quiz zählt die erste Antwort, aufgelöst wird nach 23 Stunden, eine Stunde vor der nächsten Frage. Den Blitzalarm bekommt, wer zuerst drückt. Mit eingerichteter KI schreibt sie die Quizfrage, eine zweite Anfrage prüft die Antwort, und was schon gefragt wurde, kommt nicht wieder. Antwortet sie nicht, kommt die Frage aus der Liste |
+| Bereiche der Verbünde | Jeder Verbund mit verknüpften Mitgliedern bekommt eine Rolle und acht Kanäle, die nur er sieht: Regeln, Mitteilungen, Chat, Daten, Einsätze, Bewerbungen und einen Sprachkanal, dazu die Kategorie. Der Bot hält alles aktuell und legt von Hand gelöschte Kanäle neu an. Der Chat läuft in beide Richtungen, es gelten Wortliste, Stummschaltung und Sperren des Spiels. Ohne verknüpftes Mitglied verschwindet der Bereich nach sieben Tagen, mit dem Verbund sofort |
 | Gewinnspiele | Mitmachen können nur verknüpfte Spieler. Zum Ende zieht der Bot die Gewinner und schreibt Credits und Booster gut |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
@@ -968,6 +969,8 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
   Nachricht auf Discord stehen, bis das Team sie dort löscht
 - Stufen: Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch je Mitglied, keine Inhalte. Quiz und Gewinnspiele: wer
   mitgemacht hat
+- Bereiche der Verbünde: Namen, Ränge, Buchungen der Kasse, Bewerbungen und der Verbandschat, auch von Mitgliedern ohne Verknüpfung. Geflüstertes
+  nie. Gelöscht, sobald der Bereich verschwindet oder du die Bereiche abschaltest
 - Tickets aus dem Spiel erscheinen mit Name und Nachrichten auf Discord, solange „Tickets aus dem Spiel auch auf Discord führen“ an ist.
   Schaltest du es ab oder löschst das Konto, entfernt der Bot die Kanäle, sobald er verbunden ist
 
@@ -991,6 +994,7 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 
 - Erfasst: Name und Kennung bei Discord, Thema, Betreff, Zeiten, wer es übernommen und geschlossen hat
 - Löschung 90 Tage nach dem Schließen. Der Verlauf liegt nur in Discord, in „ticket-protokoll“
+- Ist das Konto verknüpft, liegt das Ticket stattdessen wie jedes andere mit Betreff und Nachrichten im Spiel, bis das Konto gelöscht wird
 
 ### Konto löschen
 

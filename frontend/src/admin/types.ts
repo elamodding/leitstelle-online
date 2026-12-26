@@ -892,6 +892,8 @@ export interface DiscordOptions {
   }
   /** Meldet neue Videos. Leerer Kanal ist der eigene des Bots, leere Benachrichtigung niemand. */
   tiktok: { on: boolean; account: string; channel: string; ping: string; text: string; minutes: number }
+  /** Eigene Bereiche der Verbünde. */
+  alliances: { on: boolean; minMembers: number; max: number }
   /** Was den Server lebendig macht. */
   life: {
     /** Eigene Sprachkanäle, {name} im Namen ist das Mitglied. */
@@ -899,7 +901,7 @@ export interface DiscordOptions {
     /** Punkte und Stufen. Rollen als „10 🎖️ Name #Farbe“. */
     levels: { on: boolean; message: number; pause: number; voice: number; announce: boolean; credits: number; roles: string[] }
     /** Fragen als „Frage | richtig | falsch | falsch“. */
-    quiz: { on: boolean; hour: number; points: number; credits: number; questions: string[] }
+    quiz: { on: boolean; ai: boolean; hour: number; points: number; credits: number; questions: string[] }
     alarm: { on: boolean; perDay: number; points: number; texts: string[] }
     suggestions: boolean
     counters: boolean
@@ -945,6 +947,8 @@ export interface DiscordPortal {
   channels: { id: string; name: string }[]
   links: { userId: number; player: string; discordId: string; discordName: string; rankId: number; linkedAt: string }[]
   incidents: { id: number; userId: string; user: string; kind: 'AUTO' | 'WARN' | 'MUTE' | 'PURGE'; detail: string; by: string; createdAt: string }[]
+  /** Verbünde mit eigenem Bereich, danach die mit verknüpften Mitgliedern. */
+  alliances: { id: number; name: string; tag: string; linked: number; present: number; since?: string }[]
 }
 
 export interface DiscordState {

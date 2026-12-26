@@ -37,9 +37,10 @@ public class ChatService {
      * @param recipientId Empfänger beim Flüstern, sonst {@code null}
      * @param missionId   Einsatz, auf den die Nachricht verweist
      * @param deleted     von Verfasser oder Moderation gelöscht, der Text fehlt dann
+     * @param fromDiscord im Chat des Verbunds auf Discord geschrieben
      */
     public record ChatMessage(long id, Long allianceId, long userId, String author, Long recipientId,
-                              String recipient, Long missionId, String text, Instant createdAt, boolean deleted) {
+                              String recipient, Long missionId, String text, Instant createdAt, boolean deleted, boolean fromDiscord) {
         boolean involves(long user) {
             return userId == user || recipientId != null && recipientId == user;
         }
@@ -49,7 +50,7 @@ public class ChatService {
     private static final int KEEP_DAYS = 30;
     private static final String SELECT = """
             SELECT c.id, c.alliance_id, c.user_id, u.name AS author, c.recipient_id, r.name AS recipient,
-                   c.mission_id, c.text, c.created_at, c.deleted_by IS NOT NULL AS deleted
+                   c.mission_id, c.text, c.created_at, c.deleted_by IS NOT NULL AS deleted, c.from_discord
             FROM chat_messages c JOIN users u ON u.id = c.user_id LEFT JOIN users r ON r.id = c.recipient_id
             """;
 
@@ -78,14 +79,41 @@ public class ChatService {
                 || memberships.of(recipientId).filter(m -> m.allianceId() == allianceId).isEmpty())) {
             throw ApiException.notFound("Flüstern geht nur an andere Mitglieder deines Verbunds.");
         }
-        insert(allianceId, userId, recipientId, null, text);
+        insert(allianceId, userId, recipientId, null, text, null, false);
     }
 
     /** Rückmeldung aus einem Einsatz mit Verweis dorthin. */
     @Transactional
     public void sendReport(long userId, long missionId, String keyword, String text) {
         insert(memberships.require(userId).allianceId(), userId, null, missionId,
-                "„" + keyword + "“: " + text.trim());
+                "„" + keyword + "“: " + text.trim(), null, false);
+    }
+
+    /**
+     * Nachricht aus dem Bereich des Verbunds auf Discord. Es gelten dieselben Regeln wie im Spiel.
+     *
+     * @param message Kennung auf Discord, {@code null} aus dem Formular. Der Bot zeigt sie dann auch dort
+     */
+    @Transactional
+    public void fromDiscord(long userId, long allianceId, String text, Long message) {
+        if (memberships.of(userId).filter(m -> m.allianceId() == allianceId).isEmpty()) {
+            throw ApiException.forbidden("Du gehörst diesem Verbund nicht mehr an.");
+        }
+        if (message != null) {
+            // Nachholen und eine neue Nachricht können sich überschneiden, jede kommt trotzdem nur einmal ins Spiel.
+            db.sql("SELECT pg_advisory_xact_lock(:id)").param("id", message).query(rs -> { });
+            if (db.sql("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE discord_message = :id)").param("id", message).query(Boolean.class).single()) {
+                return;
+            }
+        }
+        insert(allianceId, userId, null, null, text, message, true);
+    }
+
+    /** Auf Discord verschwunden, dann auch im Spiel. */
+    @Transactional
+    public void deletedOnDiscord(long message) {
+        db.sql("UPDATE chat_messages SET deleted_by = user_id, discord_message = NULL WHERE discord_message = :id AND deleted_by IS NULL RETURNING id")
+                .param("id", message).query(Long.class).optional().ifPresent(id -> events.publishEvent(new ChatMessageChanged(id)));
     }
 
     public void requireNotMuted(long userId) {
@@ -110,14 +138,15 @@ public class ChatService {
         }
     }
 
-    private void insert(long allianceId, long userId, Long recipientId, Long missionId, String text) {
+    private void insert(long allianceId, long userId, Long recipientId, Long missionId, String text, Long discord, boolean fromDiscord) {
         if (!settings.getBoolean("feature.chat")) {
             throw ApiException.forbidden("Der Chat ist zurzeit abgeschaltet.");
         }
         requireNotMuted(userId);
         requireNoSpam(userId, text.trim());
-        long id = db.sql("INSERT INTO chat_messages (alliance_id, user_id, recipient_id, mission_id, text, created_at) "
-                        + "VALUES (:alliance, :user, :recipient, :mission, :text, :now) RETURNING id")
+        long id = db.sql("INSERT INTO chat_messages (alliance_id, user_id, recipient_id, mission_id, text, created_at, discord_message, from_discord) "
+                        + "VALUES (:alliance, :user, :recipient, :mission, :text, :now, :discord, :from) RETURNING id")
+                .param("discord", discord, Types.BIGINT).param("from", fromDiscord)
                 .param("alliance", allianceId).param("user", userId).param("recipient", recipientId, Types.BIGINT)
                 .param("mission", missionId, Types.BIGINT).param("text", filter.mask(text.trim())).param("now", ts(Sql.now()))
                 .query(Long.class).single();
@@ -196,6 +225,6 @@ public class ChatService {
         return new ChatMessage(rs.getLong("id"), Sql.nullableLong(rs, "alliance_id"), rs.getLong("user_id"),
                 rs.getString("author"), Sql.nullableLong(rs, "recipient_id"), rs.getString("recipient"),
                 Sql.nullableLong(rs, "mission_id"), deleted ? "" : rs.getString("text"),
-                Sql.instant(rs, "created_at"), deleted);
+                Sql.instant(rs, "created_at"), deleted, rs.getBoolean("from_discord"));
     }
 }

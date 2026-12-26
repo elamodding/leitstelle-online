@@ -2,12 +2,14 @@ package de.leitstellelive.discord;
 
 import de.leitstellelive.admin.AuditService;
 import de.leitstellelive.core.Sql;
-import de.leitstellelive.support.TicketService;
 import de.leitstellelive.support.TicketService.Kind;
 import de.leitstellelive.support.TicketService.State;
 import de.leitstellelive.support.TicketService.Ticket;
+import de.leitstellelive.support.TicketService;
+import de.leitstellelive.users.RateLimiter;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,6 +19,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -42,7 +46,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Führt Tickets aus dem Spiel auch auf Discord: je Ticket ein Kanal für das Team und, wenn das Konto verknüpft ist, für den Spieler.
+ * Führt Tickets im Spiel und auf Discord zugleich: je Ticket ein Kanal für das Team und, wenn das Konto verknüpft ist, für den Spieler.
  * Nachrichten gehen in beide Richtungen. Interne Notizen des Teams bleiben im Admin-Bereich.
  */
 @Component
@@ -76,9 +80,12 @@ class DiscordMirror {
     private final TicketService tickets;
     private final AuditService audit;
     private final TransactionTemplate tx;
+    private final RateLimiter limiter;
+    /** Der Abgleich und das Öffnen auf Discord legen Kanäle an, nacheinander, sonst entstünde einer doppelt. */
+    private final ReentrantLock lock = new ReentrantLock();
 
     DiscordMirror(JdbcClient db, DiscordSettings settings, DiscordTickets discordTickets, DiscordLinks links, TicketService tickets,
-                  AuditService audit, TransactionTemplate tx) {
+                  AuditService audit, TransactionTemplate tx, RateLimiter limiter) {
         this.db = db;
         this.settings = settings;
         this.discordTickets = discordTickets;
@@ -86,10 +93,20 @@ class DiscordMirror {
         this.tickets = tickets;
         this.audit = audit;
         this.tx = tx;
+        this.limiter = limiter;
     }
 
     /** Holt alles nach, was seit dem letzten Mal passiert ist. Läuft immer nur einmal gleichzeitig. */
     void sync(Guild guild) {
+        lock.lock();
+        try {
+            syncAll(guild);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void syncAll(Guild guild) {
         if (settings.options().link().mirror()) {
             tickets(guild);
         } else {
@@ -97,6 +114,66 @@ class DiscordMirror {
             attached(guild).forEach(row -> drop(guild, row));
         }
         tidy(guild);
+    }
+
+    /**
+     * Öffnet ein auf Discord geschriebenes Ticket im Spiel, der Kanal dazu entsteht wie bei jedem anderen.
+     *
+     * @return Antwort für das Mitglied, leer ohne verknüpftes Konto. Dann gibt es das Ticket nur auf Discord. Das gilt auch für gesperrte Konten,
+     *         denn im Spiel könnten sie es nicht lesen
+     */
+    Optional<String> open(Guild guild, Member member, String topic, String subject, String text) {
+        Optional<DiscordLinks.Link> link = links.ofMember(member.getIdLong());
+        if (link.isEmpty() || !settings.options().link().mirror() || !tickets.active() || banned(link.get().userId())) {
+            return Optional.empty();
+        }
+        limiter.check("ticket:" + link.get().userId(), 10, Duration.ofMinutes(10));
+        Optional<TicketService.Category> category = category(topic);
+        long id = tickets.create(link.get().userId(), category.orElse(TicketService.Category.QUESTION), subject,
+                category.isPresent() ? text : "Thema: " + topic + "\n\n" + text);
+        channelNow(guild, id);
+        TextChannel channel = row("ticket_id", id).map(r -> r.channelId).map(guild::getTextChannelById).orElse(null);
+        if (channel == null) {
+            return Optional.of("Dein Ticket ist offen. Du findest es im Spiel unter „Hilfe“, der Kanal hier folgt gleich.");
+        }
+        channel.sendMessageEmbeds(DiscordEmbeds.text(guild.getJDA().getSelfUser(), settings.options().rgb(), settings.options().ticketReply()).build())
+                .setAllowedMentions(Set.of()).queue(null, e -> LOG.debug("Begrüßung im Ticket nicht gesendet: {}", e.getMessage()));
+        discordTickets.report(member, channel, topic, subject);
+        return Optional.of("Dein Ticket ist offen: " + channel.getAsMention() + ". Du findest es auch im Spiel unter „Hilfe“.");
+    }
+
+    /** Gespeichert ist das Ticket schon. Ist gerade ein längerer Abgleich dran, legt der den Kanal an. */
+    private void channelNow(Guild guild, long id) {
+        try {
+            if (!lock.tryLock(5, TimeUnit.SECONDS)) {
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        try {
+            OptionalLong area = settings.object(guild.getIdLong(), DiscordSetup.TICKETS);
+            sync(guild, area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null, id);
+        } catch (RuntimeException e) {
+            LOG.warn("Kanal zu Ticket {} nicht gleich angelegt: {}", id, e.getMessage());
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean banned(long userId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM users WHERE id = :id AND banned_until > now())").param("id", userId).query(Boolean.class).single();
+    }
+
+    /** Die Themen auf Discord legt der Betreiber fest, deshalb entscheidet ein Wort daraus. */
+    static Optional<TicketService.Category> category(String topic) {
+        String name = topic.toLowerCase();
+        return name.contains("fehler") || name.contains("bug") ? Optional.of(TicketService.Category.BUG)
+                : name.contains("konto") || name.contains("account") ? Optional.of(TicketService.Category.ACCOUNT)
+                : name.contains("melden") ? Optional.of(TicketService.Category.PLAYER)
+                : name.contains("idee") || name.contains("vorschl") ? Optional.of(TicketService.Category.IDEA)
+                : name.contains("frage") ? Optional.of(TicketService.Category.QUESTION) : Optional.empty();
     }
 
     private void tickets(Guild guild) {
@@ -183,7 +260,7 @@ class DiscordMirror {
         }
         Long now = channel == null ? null : row.map(r -> r.ownerId).orElse(null);
         if (!Objects.equals(owner, now)) {
-            admit(target, now, owner, "🔗 Dein Ticket aus dem Spiel. Schreib einfach hier weiter.",
+            admit(target, now, owner, "🔗 Dein Ticket. Du findest es auch im Spiel unter „Hilfe“. Schreib einfach hier oder dort weiter.",
                     () -> db.sql("UPDATE discord_game_tickets SET owner_id = :owner WHERE ticket_id = :id")
                             .param("owner", owner, java.sql.Types.BIGINT).param("id", id).update());
         }
@@ -235,7 +312,7 @@ class DiscordMirror {
     private void introduce(TextChannel channel, Ticket ticket) {
         channel.sendMessageEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                         .setTitle(DiscordTickets.cut("🎮 " + ticket.subject(), 250))
-                        .setDescription("Dieses Ticket kommt aus dem Spiel. Was hier steht, erscheint auch dort, und umgekehrt.")
+                        .setDescription("Dieses Ticket steht auch im Spiel. Was hier steht, erscheint auch dort, und umgekehrt.")
                         .addField("Spieler", plain(ticket.player()), true).addField("Thema", TOPICS.get(ticket.category()), true)
                         .addField("Ticket", "#" + ticket.id(), true).setTimestamp(ticket.createdAt()).build())
                 .addComponents(ActionRow.of(Button.primary("game:reply", "Antworten").withEmoji(Emoji.fromUnicode("💬")),
@@ -354,6 +431,15 @@ class DiscordMirror {
 
     /** Gleicht nach einem Neustart ab, welche Kanäle es noch gibt, und holt nach, was inzwischen darin geschrieben wurde. */
     void reconcile(Guild guild) {
+        lock.lock();
+        try {
+            catchUp(guild);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void catchUp(Guild guild) {
         List<Row> rows = attached(guild);
         for (Row row : rows) {
             TextChannel channel = guild.getTextChannelById(row.channelId);
@@ -468,10 +554,39 @@ class DiscordMirror {
         return result;
     }
 
-    /** Übernehmen oder Erledigen durch das Team. */
+    /** Das Team nimmt weitere Spieler in das Ticket auf oder entfernt sie, wie im Admin-Bereich. */
+    String share(Member staff, long channelId, Member other, boolean add) {
+        Optional<Row> row = row("channel_id", channelId);
+        if (row.isEmpty() || !discordTickets.isStaff(staff)) {
+            return "Das kann nur das Team.";
+        }
+        if (other == null) {
+            return "Dieses Mitglied ist nicht auf dem Server.";
+        }
+        Optional<DiscordLinks.Link> player = links.ofMember(other.getIdLong());
+        if (player.isEmpty()) {
+            return "Dieses Ticket steht auch im Spiel, " + other.getAsMention() + " braucht dafür ein verknüpftes Spielkonto.";
+        }
+        long id = row.get().ticketId;
+        tx.executeWithoutResult(s -> {
+            if (add) {
+                tickets.invite(id, player.get().player());
+            } else {
+                tickets.remove(id, player.get().userId());
+            }
+            audit(staff, links.ofMember(staff.getIdLong()), add ? "Ticket: Spieler hinzugefügt" : "Ticket: Spieler entfernt", id,
+                    add ? null : Map.of("userId", player.get().userId()), add ? Map.of("userId", player.get().userId()) : null);
+        });
+        return other.getAsMention() + (add ? " kann das Ticket jetzt lesen und mitschreiben." : " ist nicht mehr im Ticket.");
+    }
+
+    /** Übernehmen oder Erledigen durch das Team. Als erledigt melden kann es auch, wer das Ticket eröffnet hat. */
     String update(Member member, TextChannel channel, State state) {
         Optional<Row> row = row("channel_id", channel.getIdLong());
-        if (row.isEmpty() || !discordTickets.isStaff(member)) {
+        boolean staff = discordTickets.isStaff(member);
+        boolean owner = row.flatMap(r -> tickets.find(r.ticketId)).map(Ticket::userId)
+                .equals(links.ofMember(member.getIdLong()).map(DiscordLinks.Link::userId));
+        if (row.isEmpty() || !staff && !(owner && state == State.DONE)) {
             return "Das kann nur das Team.";
         }
         // Zuständig im Admin-Bereich wird nur, wer dort auch ein Teamkonto hat.
@@ -483,6 +598,9 @@ class DiscordMirror {
         tx.executeWithoutResult(s -> {
             Map<String, Object> before = values(id);
             tickets.update(id, state, assignee);
+            if (!staff) {
+                return;
+            }
             audit(member, link, "Ticket geändert", id, before, values(id));
         });
         if (state == State.DONE) {

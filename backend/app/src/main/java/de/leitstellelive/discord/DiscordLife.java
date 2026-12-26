@@ -70,9 +70,10 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
 
     /**
      * @param hour      ab dieser Stunde kommt täglich eine Frage
+     * @param ai        eine KI stellt jeden Tag eine neue Frage, die Liste springt nur ein, wenn sie nicht antwortet
      * @param questions Zeilen wie {@code Frage | richtig | falsch | falsch}
      */
-    public record Quiz(boolean on, int hour, int points, int credits, List<String> questions) {
+    public record Quiz(boolean on, boolean ai, int hour, int points, int credits, List<String> questions) {
     }
 
     /** @param answers die richtige zuerst */

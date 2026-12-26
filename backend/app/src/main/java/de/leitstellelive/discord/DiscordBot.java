@@ -1,5 +1,19 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
+import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
+import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
+import de.leitstellelive.core.GameEvents.ChatMessageChanged;
+import de.leitstellelive.core.GameEvents.MembershipChanged;
+import de.leitstellelive.core.GameEvents.MissionFinished;
+import de.leitstellelive.core.GameEvents.MissionShared;
+import de.leitstellelive.core.GameEvents.MissionWithdrawn;
+import de.leitstellelive.core.GameEvents.SchoolsChanged;
+import de.leitstellelive.core.GameEvents.TreasuryChanged;
+import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
+import net.dv8tion.jda.api.events.message.MessageBulkDeleteEvent;
+import java.util.concurrent.ConcurrentHashMap;
 import de.leitstellelive.core.GameEvents.ModerationWaiting;
 import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.core.GameEvents.WorldChanged;
@@ -97,6 +111,7 @@ import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
+import net.dv8tion.jda.api.events.session.SessionDisconnectEvent;
 import net.dv8tion.jda.api.events.session.SessionRecreateEvent;
 import net.dv8tion.jda.api.events.session.ShutdownEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -150,7 +165,7 @@ public class DiscordBot extends ListenerAdapter {
      * @param members Mitglieder auf dem Server
      */
     public record Portal(long ping, int members, long linked, String invite, List<Server> channels, List<DiscordLinks.Link> links,
-                         List<DiscordModeration.Incident> incidents) {
+                         List<DiscordModeration.Incident> incidents, List<DiscordAlliances.Area> alliances) {
     }
 
     /** @param posted steht schon auf Discord */
@@ -194,6 +209,8 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordGames games;
     private final DiscordGiveaways giveaways;
     private final DiscordPulse pulse;
+    private final DiscordAlliances alliances;
+    private final DiscordAllianceChat allianceChat;
     private final GameAddress address;
     private final ModerationNews moderationNews;
     private final AllianceAds ads;
@@ -223,6 +240,11 @@ public class DiscordBot extends ListenerAdapter {
     private final AtomicBoolean basing = new AtomicBoolean();
     private final AtomicBoolean ranking = new AtomicBoolean();
     private final AtomicBoolean ticking = new AtomicBoolean();
+    private final AtomicBoolean allying = new AtomicBoolean();
+    private final AtomicBoolean chatting = new AtomicBoolean();
+    /** Verbünde, bei denen sich etwas geändert hat, und ob alle an der Reihe sind. */
+    private final Set<Long> changedAlliances = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean allAlliances = new AtomicBoolean();
     private final List<String> progress = new CopyOnWriteArrayList<>();
 
     private volatile JDA jda;
@@ -239,7 +261,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -254,6 +276,8 @@ public class DiscordBot extends ListenerAdapter {
         this.games = games;
         this.giveaways = giveaways;
         this.pulse = pulse;
+        this.alliances = alliances;
+        this.allianceChat = allianceChat;
         this.address = address;
         this.moderationNews = moderationNews;
         this.ads = ads;
@@ -307,7 +331,7 @@ public class DiscordBot extends ListenerAdapter {
     public Portal portal() {
         Optional<Guild> guild = guild();
         return new Portal(guild.map(g -> g.getJDA().getGatewayPing()).orElse(-1L), guild.map(Guild::getMemberCount).orElse(0),
-                links.count(), settings.invite(), guild.map(this::channels).orElse(List.of()), links.list(PORTAL_ROWS), moderation.list(PORTAL_ROWS));
+                links.count(), settings.invite(), guild.map(this::channels).orElse(List.of()), links.list(PORTAL_ROWS), moderation.list(PORTAL_ROWS), alliances.areas(PORTAL_ROWS));
     }
 
     /**
@@ -351,10 +375,12 @@ public class DiscordBot extends ListenerAdapter {
     /** Nach dem Verknüpfen: Tickets aus dem Spiel und die Rollen kommen dazu. */
     void linked(long discordId) {
         mirror.joined(discordId);
+        alliances.joined(discordId);
         worker.execute(() -> {
             mirror();
             roles();
         });
+        alliances(null);
     }
 
     /** Nach dem Lösen im Spiel oder durch das Team: nimmt Rollen und den Zugang zu Tickets weg. */
@@ -363,6 +389,12 @@ public class DiscordBot extends ListenerAdapter {
             mirror();
             roles();
         });
+        alliances(null);
+    }
+
+    /** Link in den Chat des eigenen Verbunds auf Discord, leer ohne. */
+    String allianceUrl(long userId) {
+        return online() ? alliances.url(userId).orElse("") : "";
     }
 
     /** Übernimmt, was ohne neue Einrichtung gilt. */
@@ -377,6 +409,7 @@ public class DiscordBot extends ListenerAdapter {
             mirror();
             base();
         });
+        alliances(null);
     }
 
     private static Activity activity(Options options) {
@@ -459,6 +492,7 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void disconnect() {
+        allianceChat.lost();
         JDA old = jda;
         jda = null;
         if (old != null) {
@@ -574,6 +608,7 @@ public class DiscordBot extends ListenerAdapter {
                 // Die Ränge stehen schon. Ihre neue Reihenfolge meldet Discord erst gleich, bis dahin würde der Abgleich sie zurückstellen.
                 members();
             }
+            alliances(null);
         });
     }
 
@@ -603,6 +638,45 @@ public class DiscordBot extends ListenerAdapter {
         } catch (RuntimeException e) {
             LOG.warn("Tickets nicht mit Discord abgeglichen: {}", e.getMessage());
         }
+    }
+
+    /** @param alliance der geänderte Verbund, {@code null} prüft alle */
+    private void alliances(Long alliance) {
+        if (status != Status.ONLINE) {
+            return;
+        }
+        if (alliance == null) {
+            allAlliances.set(true);
+        } else {
+            changedAlliances.add(alliance);
+        }
+        once(allying, () -> {
+            boolean all = allAlliances.getAndSet(false);
+            Set<Long> changed = Set.copyOf(changedAlliances);
+            changedAlliances.removeAll(changed);
+            try {
+                if (guild().map(g -> alliances.sync(g, all ? null : changed)).orElse(false)) {
+                    // In Portionen, damit Tickets und Rollen nicht warten müssen.
+                    alliances(null);
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Bereiche der Verbünde nicht abgeglichen: {}", e.getMessage());
+            }
+        });
+        chat();
+    }
+
+    private void chat() {
+        once(chatting, () -> {
+            try {
+                guild().ifPresent(allianceChat::missed);
+                if (guild().map(allianceChat::sync).orElse(false)) {
+                    chat();
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Verbundschat nicht abgeglichen: {}", e.getMessage());
+            }
+        });
     }
 
     private void once(AtomicBoolean waiting, Runnable work) {
@@ -664,6 +738,65 @@ public class DiscordBot extends ListenerAdapter {
     void onTicket(TicketChanged event) {
         if (status == Status.ONLINE) {
             worker.execute(this::mirror);
+        }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onAlliance(AllianceChanged event) {
+        alliances(event.allianceId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onTreasury(TreasuryChanged event) {
+        alliances(event.allianceId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onAllianceBuilding(AllianceBuildingChanged event) {
+        alliances(event.allianceId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onSchools(SchoolsChanged event) {
+        alliances(event.allianceId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onMembership(MembershipChanged event) {
+        alliances(null);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onRemoved(AllianceMembersRemoved event) {
+        alliances(null);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onRequests(AllianceRequestsChanged event) {
+        alliances(null);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onShared(MissionShared event) {
+        alliances(null);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onWithdrawn(MissionWithdrawn event) {
+        alliances(event.allianceId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onFinished(MissionFinished event) {
+        if (event.allianceId() != null) {
+            alliances(event.allianceId());
+        }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void onChat(ChatMessageChanged event) {
+        if (status == Status.ONLINE) {
+            chat();
         }
     }
 
@@ -729,6 +862,8 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Nach einer neuen Sitzung: Was in der Zwischenzeit geschah, meldet Discord nicht von selbst. */
     private void reconcile() {
+        allianceChat.lost();
+        alliances.reconnected();
         worker.execute(() -> {
             try {
                 guild().ifPresent(g -> {
@@ -739,6 +874,13 @@ public class DiscordBot extends ListenerAdapter {
                 LOG.warn("Tickets nach der Verbindung nicht abgeglichen: {}", e.getMessage());
             }
         });
+        alliances(null);
+    }
+
+    /** Auch wenn die Bibliothek die Sitzung gleich wieder aufnimmt, holt der nächste Abgleich lieber einmal zu viel nach. */
+    @Override
+    public void onSessionDisconnect(SessionDisconnectEvent event) {
+        allianceChat.lost();
     }
 
     @Override
@@ -764,6 +906,21 @@ public class DiscordBot extends ListenerAdapter {
         tickets.channelDeleted(event.getChannel().getIdLong());
         mirror.channelDeleted(event.getChannel().getIdLong());
         rooms.gone(event.getChannel().getIdLong());
+        alliances.channelDeleted(event.getChannel().getIdLong());
+    }
+
+    @Override
+    public void onMessageDelete(MessageDeleteEvent event) {
+        if (event.isFromGuild() && ours(event.getGuild())) {
+            allianceChat.deleted(event.getMessageIdLong());
+        }
+    }
+
+    @Override
+    public void onMessageBulkDelete(MessageBulkDeleteEvent event) {
+        if (ours(event.getGuild())) {
+            event.getMessageIds().forEach(id -> allianceChat.deleted(Long.parseLong(id)));
+        }
     }
 
     @Override
@@ -773,7 +930,15 @@ public class DiscordBot extends ListenerAdapter {
         }
         if (mirror.mirrors(event.getChannel().getIdLong())) {
             mirror.received(event.getMessage());
-        } else if (moderation.inspect(event.getMessage(), false) && event.getGuild().getPublicRole().hasPermission(event.getGuildChannel(), Permission.VIEW_CHANNEL)) {
+            return;
+        }
+        if (!moderation.inspect(event.getMessage(), false)) {
+            return;
+        }
+        Optional<Long> alliance = allianceChat.alliance(event.getChannel().getIdLong());
+        if (alliance.isPresent()) {
+            allianceChat.received(alliance.get(), event.getMessage());
+        } else if (event.getGuild().getPublicRole().hasPermission(event.getGuildChannel(), Permission.VIEW_CHANNEL)) {
             // Tickets und Kanäle des Teams zählen nicht.
             levels.message(event.getMessage());
             games.active(event.getGuildChannel());
@@ -830,10 +995,12 @@ public class DiscordBot extends ListenerAdapter {
         links.refresh(member.getIdLong());
         base.touch(member.getIdLong());
         mirror.joined(member.getIdLong());
+        alliances.joined(member.getIdLong());
         worker.execute(() -> {
             mirror();
             roles();
         });
+        alliances(null);
         Options options = settings.options();
         Join join = options.join();
         if (join.on()) {
@@ -852,6 +1019,9 @@ public class DiscordBot extends ListenerAdapter {
     @Override
     public void onGuildMemberRemove(GuildMemberRemoveEvent event) {
         Join join = settings.options().join();
+        if (ours(event.getGuild())) {
+            alliances.left(event.getUser().getIdLong());
+        }
         if (ours(event.getGuild()) && join.leave() && !event.getUser().isBot()) {
             target(event.getGuild(), DiscordSetup.JOINS).ifPresent(channel -> channel.sendMessageEmbeds(new EmbedBuilder()
                     .setColor(DiscordEmbeds.CLOSED).setDescription(fill(event.getGuild(), event.getUser(), join.leaveText())).build())
@@ -907,6 +1077,11 @@ public class DiscordBot extends ListenerAdapter {
             answer(event, () -> games.take(event.getGuild(), Long.parseLong(id.substring("alarm:".length())), event.getUser()));
         } else if (id.startsWith("gift:")) {
             answer(event, () -> giveaways.enter(Long.parseLong(id.substring("gift:".length())), event.getUser()));
+        } else if (id.equals("ally:write")) {
+            event.replyModal(allianceChat.form()).queue();
+        } else if (id.startsWith("ally:yes:") || id.startsWith("ally:no:")) {
+            boolean yes = id.startsWith("ally:yes:");
+            answer(event, () -> alliances.decide(event.getUser().getIdLong(), event.getChannel().getIdLong(), Long.parseLong(id.substring(yes ? 9 : 8)), yes));
         } else if (id.startsWith("room:") && event.getChannelType() == ChannelType.VOICE) {
             room(event, member, id);
         } else if (id.startsWith("role:")) {
@@ -984,8 +1159,13 @@ public class DiscordBot extends ListenerAdapter {
         String id = event.getModalId();
         Options options = settings.current().options();
         if (id.startsWith("ticket:new:")) {
-            answer(event, () -> running.get() ? BUILDING : topic(options, id.substring("ticket:new:".length())).map(t -> tickets.create(event.getGuild(),
-                    member, options, t.label(), event.getValue("subject").getAsString(), event.getValue("text").getAsString()))
+            answer(event, () -> running.get() ? BUILDING : topic(options, id.substring("ticket:new:".length())).map(t -> {
+                String subject = event.getValue("subject").getAsString();
+                String text = event.getValue("text").getAsString();
+                return tickets.refusal(event.getGuild(), event.getUser(), options)
+                        .or(() -> mirror.open(event.getGuild(), member, t.label(), subject, text))
+                        .orElseGet(() -> tickets.create(event.getGuild(), member, options, t.label(), subject, text));
+            })
                     .orElse("Dieses Thema gibt es nicht mehr."));
         } else if (id.equals("link:code")) {
             answer(event, () -> link(event, event.getValue("code").getAsString()));
@@ -993,6 +1173,8 @@ public class DiscordBot extends ListenerAdapter {
             answer(event, () -> rooms.rename(member, event.getChannel().asVoiceChannel(), event.getValue("name").getAsString()));
         } else if (id.equals("room:sizing") && event.getChannelType() == ChannelType.VOICE) {
             answer(event, () -> rooms.resize(member, event.getChannel().asVoiceChannel(), event.getValue("size").getAsString()));
+        } else if (id.equals("ally:text")) {
+            answer(event, () -> allianceChat.submit(event.getUser().getIdLong(), event.getChannel().getIdLong(), event.getValue("text").getAsString()));
         } else if (id.equals("game:replying")) {
             answer(event, () -> mirror.reply(member, event.getChannel().getIdLong(), event.getValue("text").getAsString()));
         } else if (id.equals("ticket:closing") && event.getChannelType() == ChannelType.TEXT) {
@@ -1037,8 +1219,16 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         TextChannel channel = event.getChannel().asTextChannel();
+        boolean shared = mirror.mirrors(channel.getIdLong());
         if (event.getName().equals("ticket-schliessen")) {
-            close(event, member, channel, "");
+            if (shared) {
+                answer(event, () -> mirror.update(member, channel, TicketService.State.DONE));
+            } else {
+                close(event, member, channel, "");
+            }
+        } else if (shared) {
+            answer(event, () -> mirror.share(member, channel.getIdLong(), event.getOption("mitglied").getAsMember(),
+                    event.getName().equals("ticket-hinzufuegen")));
         } else {
             answer(event, () -> tickets.share(member, channel, event.getOption("mitglied").getAsMember(),
                     event.getName().equals("ticket-hinzufuegen")));
@@ -1142,6 +1332,7 @@ public class DiscordBot extends ListenerAdapter {
                 roles();
                 guild().ifPresent(this::life);
             });
+            alliances(null);
         }
     }
 

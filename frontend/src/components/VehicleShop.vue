@@ -6,7 +6,7 @@ import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib
 import { formatFactor, formatNumber } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
 import { isStill } from '@/lib/motion'
-import { byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
+import { bestOffer, byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, searchOffers, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { hornChoice } from '@/lib/siren'
 import { requiredText } from '@/lib/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -20,6 +20,7 @@ const busy = ref(false)
 const filter = ref<ShopFilter>('all')
 const sort = ref<ShopSort>('list')
 const category = ref('')
+const text = ref('')
 const chosen = ref<string>()
 const bought = ref('')
 const airHorn = ref(false)
@@ -43,9 +44,19 @@ const filters = computed(() => SHOP_FILTERS.filter((f) => f.key === 'all' || f.k
   || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'list', rules.value).length)))
 const sorts = computed(() => SHOP_SORTS.filter((s) => (s.key !== 'water' || max.value.water) && (s.key !== 'pump' || max.value.pump)))
 const categories = computed(() => byCategory(shopOffers(available.value, 'all', 'list', rules.value)).map((g) => g.name))
-const groups = computed(() => byCategory(shopOffers(available.value, filter.value, sort.value, rules.value)
+const roleLabel = (key: string) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key
+const groups = computed(() => byCategory(searchOffers(shopOffers(available.value, filter.value, sort.value, rules.value), text.value, roleLabel)
   .filter((t) => !category.value || categoryOf(t) === category.value)))
-const selected = computed(() => available.value.find((t) => t.key === chosen.value) ?? groups.value[0]?.types[0])
+const narrowed = computed(() => filter.value !== 'all' || !!category.value)
+/** Beim Suchen zeigt das Datenblatt einen Treffer, sonst bleibt die Auswahl stehen. */
+const selected = computed(() => {
+  const shown = groups.value.flatMap((g) => g.types)
+  return (text.value.trim() && shown.length ? shown : available.value).find((t) => t.key === chosen.value) ?? bestOffer(shown, text.value)
+})
+function reset() {
+  filter.value = 'all'
+  category.value = ''
+}
 const max = computed(() => ({
   water: Math.max(0, ...available.value.map(waterOf)),
   pump: Math.max(0, ...available.value.map(pumpOf)),
@@ -57,7 +68,7 @@ const choosesHorn = (offer: Offer) => !isEquipment(offer) && hornChoice(offer)
 const priceOf = (offer: Offer) => game.vehiclePrice(offer) + (airHorn.value && choosesHorn(offer) ? game.limits.airHornCost : 0)
 const pictureOf = (offer: Offer) => packPicture(game.looks.vehicle(building.value?.userId ?? 0, props.id, offer.key))
 const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
-const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map((key) => game.vehicleRoles.find((x) => x.key === key)?.label ?? key).join(', ')
+const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map(roleLabel).join(', ')
 const carriers = (offer: Offer) => (isEquipment(offer) ? nameList(offer.carriers, [...game.vehicleTypes.filter((t) => t.active), ...game.equipmentTypes], 12) : '')
 
 /** An dieses Fahrzeug kommt der Anhänger beim Kauf. */
@@ -138,6 +149,7 @@ async function buy(offer: Offer) {
       <p class="slots" aria-hidden="true"><i v-for="n in Math.min(slots, 20)" :key="n" :class="{ used: n <= used }" /></p>
     </div>
     <div class="tools">
+      <input v-model="text" class="input search" type="search" placeholder="Fahrzeug suchen, z. B. LF 20 oder Drehleiter" aria-label="Fahrzeug suchen" />
       <div class="filters" role="group" aria-label="Fahrzeuge filtern">
         <button v-for="f in filters" :key="f.key" class="btn btn-small" :aria-pressed="filter === f.key" @click="filter = f.key">{{ f.label }}</button>
       </div>
@@ -211,7 +223,7 @@ async function buy(offer: Offer) {
         </li>
       </ul>
       </section>
-      <p v-if="!groups.length" class="empty">Kein Fahrzeug passt zu dieser Auswahl.</p>
+      <p v-if="!groups.length" class="empty" role="status">{{ text.trim() ? `Nichts gefunden zu „${text.trim()}“.` : 'Kein Fahrzeug passt zu dieser Auswahl.' }} <button v-if="narrowed" class="btn btn-small" @click="reset">Filter zurücksetzen</button></p>
       </div>
     </div>
   </BaseDialog>
@@ -225,6 +237,7 @@ async function buy(offer: Offer) {
 .slots i { width: 22px; height: 12px; border: 1px solid var(--text-muted); border-radius: 2px; }
 .slots .used { background: var(--fms-1); border-color: var(--fms-1); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; }
+.search { flex: 1 0 100%; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .filters [aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: start; gap: 14px; padding: 0 14px 14px; }

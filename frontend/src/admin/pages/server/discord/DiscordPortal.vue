@@ -68,6 +68,22 @@ async function send() {
     </form>
 
     <section class="box wide">
+      <h2>Bereiche der Verbünde</h2>
+      <p v-if="!portal.alliances.length" class="muted">Noch hat kein Verbund verknüpfte Mitglieder.</p>
+      <div v-else class="table-wrap tall">
+        <table class="table">
+          <thead><tr><th>Verbund</th><th>Verknüpfte Mitglieder</th><th>Davon mit Rolle</th><th>Eigener Bereich</th></tr></thead>
+          <tbody>
+            <tr v-for="a in portal.alliances" :key="a.id">
+              <td><button type="button" class="link" @click="admin.go('verbuende', a.id)">{{ a.name }} [{{ a.tag }}]</button></td><td>{{ a.linked }}</td><td>{{ a.present }}</td>
+              <td>{{ a.since ? `seit ${formatStamp(a.since)}` : 'noch keiner' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="box wide">
       <h2>Moderation</h2>
       <p v-if="!portal.incidents.length" class="muted">Bisher war kein Eingriff nötig.</p>
       <div v-else class="table-wrap tall">

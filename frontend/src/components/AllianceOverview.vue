@@ -33,8 +33,11 @@ async function load(quiet = false) {
     failed.value = true
   }
 }
+/** Eigener Bereich auf dem Discord-Server, leer ohne. */
+const discord = ref('')
 onMounted(() => {
   void load()
+  void api.discord().then((d) => (discord.value = d.alliance), () => undefined)
   timer = setInterval(() => void load(true), REFRESH)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -85,6 +88,7 @@ async function saveNotice() {
   <div v-if="alliance" class="pane">
     <AllianceHeader large :item="alliance">
       <div class="self"><span>Dein Rang</span><AllianceRank :rank="alliance.rank" /></div>
+      <a v-if="discord" class="btn" :href="discord" target="_blank" rel="noopener noreferrer">Verbund auf Discord</a>
     </AllianceHeader>
 
     <button v-if="applications" class="card row waiting" @click="emit('open', 'requests')">

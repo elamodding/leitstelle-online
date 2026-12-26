@@ -257,6 +257,10 @@ final class FakeDiscord implements AutoCloseable {
         if (parts[0].equals("channels") && parts.length > 2 && parts[2].equals("messages")) {
             List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
             if (method.equals("GET")) {
+                if (parts.length == 4) {
+                    return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()
+                            .orElseGet(() -> mapper.createObjectNode().put("message", "Unknown Message").put("code", 10008));
+                }
                 List<ObjectNode> newest = new ArrayList<>(list);
                 if (query != null && query.contains("after=")) {
                     long after = Long.parseLong(query.replaceFirst(".*after=(\\d+).*", "$1"));
@@ -277,6 +281,10 @@ final class FakeDiscord implements AutoCloseable {
             if (method.equals("PATCH")) {
                 JsonNode change = body.startsWith("{") ? mapper.readTree(body) : mapper.createObjectNode();
                 list.stream().filter(m -> m.get("id").asText().equals(parts[3]) && change.has("components")).forEach(m -> m.set("components", change.get("components")));
+                list.stream().filter(m -> m.get("id").asText().equals(parts[3]) && change.has("embeds")).forEach(m -> {
+                    change.get("embeds").forEach(e -> ((ObjectNode) e).put("type", "rich"));
+                    m.set("embeds", change.get("embeds"));
+                });
                 return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()
                         .orElseGet(() -> mapper.createObjectNode().put("message", "Unknown Message").put("code", 10008));
             }
@@ -342,6 +350,12 @@ final class FakeDiscord implements AutoCloseable {
             dispatch("MESSAGE_CREATE", message);
         }
         return message.get("id").asText();
+    }
+
+    /** Jemand löscht eine Nachricht von Hand. */
+    void erase(String channel, String id) throws IOException {
+        messages.get(channel).removeIf(m -> m.get("id").asText().equals(id));
+        dispatch("MESSAGE_DELETE", mapper.createObjectNode().put("id", id).put("channel_id", channel).put("guild_id", GUILD));
     }
 
     /** Discord lädt zu einem Link die Vorschau nach. */
