@@ -567,7 +567,8 @@ Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System
 Jeder Spieler kann ab drei eigenen Gebäuden eine Leitstelle bauen und dort Disponenten ausbilden. Alternativ baut er in einer Berufsfeuerwehr die
 Erweiterung „Integrierte Leitstelle (ILS)“, sie kann dasselbe. Beides zusammen geht nicht. Preis und Bauzeit stehen unter „Inhalte“ beim
 Gebäude „Feuerwache“, dort lässt sich „Leitstelle in der Wache“ auch bei anderen Wachen setzen. Disponenten arbeiten nur, wenn er nicht im Spiel ist,
-und alarmieren nur Einsätze, die seine freien Fahrzeuge ganz abdecken. Zuerst nehmen sie wartende Einsätze, sonst entsteht ein neuer.
+und alarmieren nur Einsätze, die seine freien Fahrzeuge ganz abdecken. Zuerst nehmen sie begonnene Einsätze, denen
+etwas fehlt, dann wartende, sonst entsteht ein neuer. Sprechwünsche seiner Fahrzeuge beantworten sie immer, auch über das Tagespensum hinaus.
 Großlagen, freigegebene Einsätze und vom Team erzeugte bleiben liegen. Wer das Spiel pausiert hat, bekommt keine neuen.
 
 | Einstellung unter „Wirtschaft“ | Vorgabe |

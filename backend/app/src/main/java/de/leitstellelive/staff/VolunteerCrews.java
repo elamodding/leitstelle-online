@@ -11,6 +11,7 @@ import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,7 +109,8 @@ public class VolunteerCrews {
 
     /**
      * Würfelt aus, wer von dieser Wache mitfährt. Die Wache und die gerade alarmierten Fahrzeuge müssen gesperrt sein.
-     * Zuerst finden sich die nötigen Fachkräfte zusammen, dann die Mindestbesatzungen, dann der Rest.
+     * Zuerst finden sich die nötigen Fachkräfte zusammen, dann die Mindestbesatzungen, dann der Rest. Fachkräfte der alarmierten
+     * Fahrzeuge kommen immer. Wen ein Fahrzeug auf der Wache braucht, der steigt anderswo nur ein, wenn sonst die Mindestbesatzung fehlt.
      *
      * @param everyone während eines Dienstes sind alle da
      * @return so viele fahren mit
@@ -117,12 +119,22 @@ public class VolunteerCrews {
     public int draw(long buildingId, List<Vehicle> leaving, boolean everyone) {
         List<Member> pool = new ArrayList<>(present(buildingId, leaving.stream().map(Vehicle::id).toList()));
         Collections.shuffle(pool);
+        Set<Long> going = leaving.stream().map(Vehicle::id).collect(Collectors.toSet());
+        List<TrainingNeed> own = leaving.stream().flatMap(v -> needs(v).stream()).toList();
+        List<TrainingNeed> home = vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !going.contains(v.id()) && !v.outOfService())
+                .flatMap(v -> needs(v).stream()).toList();
+        Set<Long> experts = Specialists.reserve(pool, own);
         if (!everyone && !pool.isEmpty()) {
-            pool = new ArrayList<>(pool.subList(0,
-                    ThreadLocalRandom.current().nextInt(sure(pool.size()), pool.size() + 1)));
+            int coming = ThreadLocalRandom.current().nextInt(sure(pool.size()), pool.size() + 1);
+            pool.sort(Comparator.comparing((Member m) -> !experts.contains(m.id())));
+            pool = new ArrayList<>(pool.subList(0, Math.max(coming, experts.size())));
         }
+        Set<String> wanted = Specialists.rare(own);
+        wanted.addAll(Specialists.rare(home));
+        pool.sort(Specialists.leastWanted(wanted));
         Map<Vehicle, List<Member>> crews = new LinkedHashMap<>();
-        for (Vehicle vehicle : leaving) {
+        // Wer Fachkräfte braucht, sucht sie sich vor den übrigen Fahrzeugen aus.
+        for (Vehicle vehicle : leaving.stream().sorted(Comparator.comparing((Vehicle v) -> Specialists.rare(needs(v)).isEmpty())).toList()) {
             List<Member> crew = new ArrayList<>();
             for (TrainingNeed need : needs(vehicle)) {
                 long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
@@ -132,7 +144,8 @@ public class VolunteerCrews {
         }
         List<Member> rest = pool;
         crews.forEach((vehicle, crew) -> board(rest, crew, Math.min(type(vehicle).minCrew(), seats(vehicle)) - crew.size(), m -> true));
-        crews.forEach((vehicle, crew) -> board(rest, crew, seats(vehicle) - crew.size(), m -> true));
+        Set<Long> stay = Specialists.reserve(rest, home);
+        crews.forEach((vehicle, crew) -> board(rest, crew, seats(vehicle) - crew.size(), m -> !stay.contains(m.id())));
         crews.forEach((vehicle, crew) -> {
             personnel.assign(personnel.ofVehicle(vehicle.id()).stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
@@ -192,16 +205,22 @@ public class VolunteerCrews {
     private List<Vehicle> share(List<Member> members, List<Vehicle> list) {
         Map<String, Integer> trained = PersonnelService.countTrainings(members);
         Map<String, Integer> experts = new HashMap<>();
-        trained.forEach((key, count) -> experts.put(key, sure(members.size()) * count / members.size()));
+        // Fachkräfte kommen immer, siehe draw. Atemschutzgeräteträger so zahlreich wie alle anderen.
+        trained.forEach((key, count) -> experts.put(key, key.equals(Catalog.BREATHING_APPARATUS)
+                ? sure(members.size()) * count / members.size() : count));
         int people = sure(members.size());
         Map<Vehicle, Integer> crews = new LinkedHashMap<>();
         Map<Vehicle, Map<String, Integer>> trainings = new HashMap<>();
         for (Vehicle vehicle : list) {
-            VehicleType type = type(vehicle);
-            int crew = Math.min(people, Math.min(type.minCrew(), seats(vehicle)));
+            int crew = Math.min(people, Math.min(type(vehicle).minCrew(), seats(vehicle)));
             if (crew == 0) {
                 break;
             }
+            crews.put(vehicle, crew);
+            people -= crew;
+        }
+        for (Vehicle vehicle : crews.keySet().stream().sorted(Comparator.comparing((Vehicle v) -> Specialists.rare(needs(v)).isEmpty())).toList()) {
+            int crew = crews.get(vehicle);
             Map<String, Integer> own = new HashMap<>();
             for (TrainingNeed need : needs(vehicle)) {
                 int count = Math.min(crew, Math.min(need.count(), experts.getOrDefault(need.key(), 0)));
@@ -209,8 +228,6 @@ public class VolunteerCrews {
                 own.put(need.key(), count);
             }
             trainings.put(vehicle, own);
-            crews.put(vehicle, crew);
-            people -= crew;
         }
         List<Vehicle> result = new ArrayList<>();
         for (Map.Entry<Vehicle, Integer> entry : crews.entrySet()) {

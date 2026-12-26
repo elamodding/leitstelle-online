@@ -613,11 +613,21 @@ export const useGame = defineStore('game', () => {
   }
 
   let designId = 0
+  /** Pause bis zum nächsten Versuch, wächst mit jedem Fehlschlag. */
+  const DESIGN_PAUSE = 8_000
+  let designPause = DESIGN_PAUSE
   /** Grafikpacks und die Gestaltung der Wachen, eigene und die der anderen Mitglieder. */
   async function loadDesigns() {
     if (viewedPlayer) return
     const id = ++designId
     const loaded = await api.designs().catch((e) => void handleSessionError(e))
+    // Sonst bliebe bis zum nächsten Laden der Seite alles bei den mitgelieferten Grafiken.
+    if (!loaded && id === designId && phase.value === 'game') {
+      clearTimeout(designTimer)
+      designTimer = setTimeout(loadDesigns, designPause * (1 + Math.random()))
+      designPause = Math.min(designPause * 2, 300_000)
+    }
+    if (loaded) designPause = DESIGN_PAUSE
     if (loaded && id === designId && JSON.stringify(loaded) !== JSON.stringify(designs.value)) designs.value = loaded
   }
 

@@ -551,6 +551,7 @@ public class CourseService implements JobHandler {
         members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(staff::refresh);
         Set<Long> touched = members.stream().map(Member::buildingId).collect(Collectors.toCollection(TreeSet::new));
         touched.forEach(staff::refreshVolunteers);
+        touched.forEach(staff::crewWaiting);
         if (schoolId != null) {
             touched.add(schoolId);
         }

@@ -20,6 +20,11 @@ class WebConfig implements WebMvcConfigurer {
     private static final Pattern PLAYABLE = Pattern.compile("/api/v1/((auth|social/session|buildings|vehicles|missions|radio|crew-calls|persons"
             + "|equipment|aao|courses)(/.*)?|me/(speed|tempo|settings))");
 
+    /**
+     * Bilder zählen getrennt: Mit einem großen Grafikpack lädt die Karte weit über hundert auf einmal. Der Browser behält sie danach.
+     */
+    private static final Pattern IMAGE = Pattern.compile("/api/v1/(icons/.*|[a-z-]+/images/[0-9a-f-]+|[a-z]+-images/[0-9a-f-]+)");
+
     private final RateLimiter limiter;
 
     WebConfig(RateLimiter limiter) {
@@ -37,7 +42,11 @@ class WebConfig implements WebMvcConfigurer {
                     if (!read && user.owner() != null && !PLAYABLE.matcher(request.getServletPath()).matches()) {
                         throw ApiException.conflict("In der temporären Sitzung geht das nicht. Beende sie zuerst.");
                     }
-                    limiter.check((read ? "read:" : "write:") + user.id(), read ? 100 : 40, Duration.ofSeconds(10));
+                    if (read && IMAGE.matcher(request.getServletPath()).matches()) {
+                        limiter.check("image:" + user.id(), 2000, Duration.ofSeconds(10));
+                    } else {
+                        limiter.check((read ? "read:" : "write:") + user.id(), read ? 100 : 40, Duration.ofSeconds(10));
+                    }
                 }
                 return true;
             }

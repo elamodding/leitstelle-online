@@ -107,12 +107,21 @@ public class DoctorPickup {
         return settings.getLong("economy.doctorCost");
     }
 
+    /** Wie {@link #affordable}, aber ohne Sperre. Vor den Sperren der Wachen darf niemand das Konto festhalten, sonst verklemmt es sich. */
+    public boolean seemsAffordable(long userId, Collection<Long> vehicleIds) {
+        return affordable(userId, vehicleIds, "");
+    }
+
     /**
      * Reichen die Credits für diese Abholungen und die, die schon unterwegs sind? Sperrt das Konto bis zum Ende einer
      * laufenden Transaktion.
      */
     public boolean affordable(long userId, Collection<Long> vehicleIds) {
-        long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Long.class).single();
+        return affordable(userId, vehicleIds, " FOR UPDATE");
+    }
+
+    private boolean affordable(long userId, Collection<Long> vehicleIds, String lock) {
+        long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id" + lock).param("id", userId).query(Long.class).single();
         long others = db.sql("SELECT count(*) FROM vehicles WHERE user_id = :id AND doctor_due IS NOT NULL AND id NOT IN (:ids)")
                 .param("id", userId).param("ids", vehicleIds).query(Long.class).single();
         return cost() == 0 || credits >= cost() * (vehicleIds.size() + others);

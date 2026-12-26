@@ -6,6 +6,7 @@ import { useGuide } from '@/guide'
 import { isUnfinished, remaining } from '@/lib/construction'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
+import { imageUrl } from '@/lib/graphics'
 import { notReadyReason } from '@/lib/staff'
 import type { Building, Org, StationSummary } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
@@ -39,6 +40,8 @@ const tabs = computed(() => {
 const collapsed = ref(new Set<number>())
 
 const orgOf = (b: Building) => game.buildingType.get(b.typeId)?.org ?? 'fire'
+/** Eigenes Zeichen der Wache oder das aus dem Grafikpack, wie auf der Karte. */
+const symbolOf = (b: Building) => game.looks.icon(b.userId, b.id, game.buildingType.get(b.typeId)?.key)
 const matches = (b: Building, key: Filter) => key === 'school' ? b.classrooms > 0 : key === 'alliance' ? !!b.allianceId : orgOf(b) === key
 const stations = computed(() => {
   const text = search.value.trim().toLowerCase()
@@ -102,7 +105,8 @@ onBeforeUnmount(() => {
       <div class="station">
         <button class="link name" :aria-expanded="!collapsed.has(building.id)" @click="toggle(building.id)">
           <svg v-if="building.slots" class="arrow" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
-          <OrgIcon :org="orgOf(building)" :size="14" />
+          <img v-if="symbolOf(building)" class="symbol" :src="imageUrl(symbolOf(building)!)" alt="" />
+          <OrgIcon v-else :org="orgOf(building)" :size="14" />
           <span class="words">{{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
             <template v-if="building.volunteer">{{ orgOf(building) === 'fire' ? 'FF' : 'Ehrenamt' }} · </template>
@@ -154,6 +158,7 @@ onBeforeUnmount(() => {
 .all { margin-left: auto; }
 .station { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .name { flex: 1; display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
+.symbol { flex: none; width: 24px; height: 24px; object-fit: contain; }
 .words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .name .muted { display: block; font-size: 13px; font-weight: 400; }
 .arrow { flex: none; color: var(--text-muted); transition: rotate var(--calm) var(--ease); }

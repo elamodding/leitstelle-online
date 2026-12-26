@@ -143,6 +143,12 @@ public class VehicleRepository {
         return db.sql(SELECT + "WHERE id = :id").param("id", id).query(this::map).optional();
     }
 
+    /** Wie {@link #lock}, wartet aber nicht: leer, wenn gerade jemand anderes mit dem Fahrzeug arbeitet. */
+    public Optional<Vehicle> tryLock(long id) {
+        return db.sql("SELECT id FROM vehicles WHERE id = :id FOR UPDATE SKIP LOCKED").param("id", id).query(Long.class).optional()
+                .flatMap(this::find);
+    }
+
     /** Sperrt die Fahrzeugzeile bis zum Ende der Transaktion und liest danach den aktuellen Stand. */
     public Optional<Vehicle> lock(long id) {
         db.sql("SELECT id FROM vehicles WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();

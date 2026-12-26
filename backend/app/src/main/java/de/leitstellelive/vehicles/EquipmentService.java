@@ -16,6 +16,7 @@ import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -95,11 +96,13 @@ public class EquipmentService {
         return id;
     }
 
-    /** Gibt einem Anhänger das erste passende Zugfahrzeug auf der Wache. Das Gebäude muss gesperrt sein. */
+    /** Gibt einem Anhänger ein passendes Zugfahrzeug auf der Wache, am liebsten das, das in der Liste zuerst steht. Das Gebäude muss gesperrt sein. */
     private void couple(long buildingId, long equipmentId) {
         Building building = buildings.find(buildingId).orElseThrow();
         EquipmentType type = catalog.equipmentType(item(building, equipmentId).typeId());
-        for (Vehicle known : vehicles.ofUser(building.userId())) {
+        List<Vehicle> suitable = vehicles.ofUser(building.userId()).stream()
+                .sorted(Comparator.comparingInt((Vehicle v) -> type.carriers().indexOf(catalog.vehicleType(v.typeId()).key()))).toList();
+        for (Vehicle known : suitable) {
             if (known.buildingId() == buildingId && known.atStation() && problem(building, type, known) == null
                     && vehicles.lock(known.id()).filter(Vehicle::atStation).isPresent()) {
                 setVehicle(equipmentId, known.id());

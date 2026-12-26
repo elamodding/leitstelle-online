@@ -73,6 +73,8 @@ final class MissionJobs {
                     personnel.refresh(vehicleId);
                     events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
                 });
+                // Vielleicht ist damit jemand zurück, den ein anderes Fahrzeug zum Ausrücken braucht.
+                personnel.crewWaiting(vehicle.buildingId());
             }
             return null;
         }

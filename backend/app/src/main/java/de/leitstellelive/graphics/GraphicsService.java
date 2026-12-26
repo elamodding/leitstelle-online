@@ -267,6 +267,19 @@ public class GraphicsService {
         events.publishEvent(new DesignChanged(userId));
     }
 
+    /** Nimmt allen Wachen ihr eigenes Pack. Eigene Symbole und Banner bleiben. */
+    @Transactional
+    public void align(long userId) {
+        requireActive();
+        String own = "building_id IN (SELECT id FROM buildings WHERE user_id = :user)";
+        db.sql("SELECT id FROM graphic_packs WHERE id IN (SELECT pack_id FROM building_graphics WHERE " + own + ") ORDER BY id FOR KEY SHARE")
+                .param("user", userId).query(Long.class).list();
+        lock(userId);
+        db.sql("DELETE FROM building_graphics WHERE icon_id IS NULL AND banner_id IS NULL AND " + own).param("user", userId).update();
+        db.sql("UPDATE building_graphics SET pack_id = NULL WHERE pack_id IS NOT NULL AND " + own).param("user", userId).update();
+        events.publishEvent(new DesignChanged(userId));
+    }
+
     @Transactional
     public void design(long userId, Station station) {
         requireActive();

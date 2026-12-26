@@ -8,7 +8,9 @@ import './styles/base.css'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { retryImages } from './lib/images'
 import { applyMotion } from './lib/motion'
 
 applyMotion()
+retryImages()
 createApp(App).use(createPinia()).mount('#app')

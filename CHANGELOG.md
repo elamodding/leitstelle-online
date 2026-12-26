@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.50.2
+
+Disponenten, die wirklich weiterarbeiten, und Fachkräfte, die auf dem richtigen Fahrzeug sitzen.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Disponenten kümmern sich um alles, was du begonnen hast:** Fehlt an einem deiner Einsätze noch etwas, alarmieren sie es nach, sobald genug Fahrzeuge frei
+  sind. Ein so übernommener Einsatz zählt zu ihrem Tagespensum und bringt wie die übrigen weniger Credits. Bisher standen deine Fahrzeuge dort, bis du zurückkamst
+- **Sprechwünsche beantworten sie jetzt immer,** auch an deinen eigenen Einsätzen und wenn ihr Tagespensum erreicht ist. Das kostet keine Credits
+- **Viele unlösbare Einsätze halten sie nicht mehr auf.** Bisher hörten sie auf, sobald sich einige angesammelt hatten
+- **NEF ohne eigenen Notarzt:** Disponenten alarmieren sie jetzt auch, der Notarzt wird wie gewohnt am Krankenhaus abgeholt und bezahlt
+- **Fachkräfte zuerst auf Spezialfahrzeuge:** Zugführer und andere Ausgebildete besetzen zuerst die Fahrzeuge, die ohne sie nicht ausrücken dürfen, etwa ELW
+  oder MTW TZ. Sitzt der einzige Zugführer auf einem HLF, wechselt er auf den ELW, und jemand anderes rückt nach. Ehrenamtliche mit einer solchen
+  Ausbildung kommen bei jedem Alarm, für den sie gebraucht werden, und bleiben sonst für ihr Fahrzeug zurück, solange die Mindestbesatzung reicht. Soll ein
+  Spezialfahrzeug unbesetzt bleiben, stell es außer Dienst
+- **Anh MZB hinter fast jedem Feuerwehrfahrzeug:** HLF, LF, TLF, RW, GW-L, MTF und viele mehr ziehen das Mehrzweckboot. Steht dein Anhänger noch ohne
+  Zugfahrzeug auf der Wache, hängt er nach dem Update an einem passenden. An Bord muss ein Bootsführer sein
+- **Grafikpacks kommen jetzt bei allen Wachen an.** Bei vielen Wachen und Bildern hat der Server einen Teil der Bilder abgelehnt, sie fehlten dann, bis du
+  die Seite neu geladen hast. Kommt ein Bild bei schlechtem Netz nicht an, lädt das Spiel es von selbst nach
+- „Überall das Pack des Kontos verwenden“ stellt auch mehr als 40 Wachen auf einmal um. In der Wachenliste steht dein eigenes Zeichen der Wache
+- **Sechs neue Einsätze für das Mehrzweckboot,** vom gekenterten Ruderboot bis zum brennenden Hausboot. Ein GW-Taucher ist dafür nicht nötig
+
 ## 0.50.1
 
 Zu zweit im Ticket, und vor Updates gibt es einen kurzen Hinweis.

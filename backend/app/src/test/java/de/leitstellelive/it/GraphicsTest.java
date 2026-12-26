@@ -172,6 +172,34 @@ class GraphicsTest extends AdminFixtures {
     }
 
     @Test
+    void manyImagesDoNotUseUpTheOtherRequests() throws Exception {
+        Client player = player();
+        String image = uploaded(player, "VEHICLE");
+        for (int i = 0; i < 150; i++) {
+            assertThat(download(player, image).statusCode()).isEqualTo(200);
+        }
+        designs(player);
+    }
+
+    @Test
+    void allStationsGoBackToThePackOfTheAccountAtOnce() throws Exception {
+        Client player = player();
+        long pack = filled(player);
+        long plain = station(player);
+        long marked = station(player);
+        String icon = uploaded(player, "ICON");
+        ok(put(player, API + "/stations/" + plain, Map.of("packId", pack)));
+        ok(put(player, API + "/stations/" + marked, Map.of("packId", pack, "icon", icon)));
+        Response response = player.send("DELETE", API + "/stations/packs", null, true);
+        ok(response);
+        JsonNode stations = response.body().get("stations");
+        assertThat(stations).hasSize(1);
+        assertThat(stations.get(0).get("buildingId").asLong()).isEqualTo(marked);
+        assertThat(stations.get(0).path("packId").isNull() || stations.get(0).path("packId").isMissingNode()).isTrue();
+        assertThat(stations.get(0).get("icon").asText()).isEqualTo(icon);
+    }
+
+    @Test
     void membersSeeTheDesignAndStrangersDoNot() throws Exception {
         List<Client> alliance = alliance(2);
         Client artist = alliance.get(0);

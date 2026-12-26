@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.50.2
+
+- **Disponenten:** Einstellungen und Tagespensum bleiben gleich. Sie übernehmen jetzt auch begonnene Einsätze, denen etwas fehlt, und beantworten alle
+  Sprechwünsche. Neue Einsätze entstehen für sie nur noch, wenn gerade genug Fahrzeuge frei sind
+- **Mehrzweckboot:** Die Zugfahrzeuge stehen unter „Inhalte“ → „Ausrüstung“ beim Anh MZB. Die neuen Vorlagen beginnen mit `mzb-`
+- **Besatzungen:** Beim ersten Start wechseln Fachkräfte auf hauptamtlichen Wachen einmal auf die Spezialfahrzeuge, die ohne sie im Status 6 stehen
+- Die Datenbankmigration V78 läuft automatisch
+
 ## 0.50.1
 
 - **Weitere Spieler im Ticket:** Auch das Team fügt im Ticket Spieler hinzu und entfernt sie, beides steht im Protokoll. Höchstens zehn je Ticket. Interne
