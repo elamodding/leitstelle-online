@@ -170,7 +170,7 @@ public class CommunicationController {
             ranks.requireRange(body.rankFrom, body.rankTo);
         }
         var request = new BulkService.Request(BulkService.Action.MESSAGE, body.allianceId, 0, null,
-                body.title.trim(), body.text.trim(), body.rankFrom, body.rankTo, userIds);
+                body.title.trim(), body.text.trim(), body.rankFrom, body.rankTo, userIds, null);
         long id = bulk.create(admin.id(), request);
         audit.log(admin, "Rundnachricht gesendet", new Target("bulk", id, body.title.trim()), request);
         return Map.of("count", bulk.count(request));

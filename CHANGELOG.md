@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0
+
+Alle offenen Einsätze auf einmal beenden.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Hängt nach einer Störung etwas fest, kann das Team alle offenen Einsätze auf einmal beenden und dabei voll vergüten. Deine Fahrzeuge
+  rücken dann von selbst ein
+
 ## 0.38.0
 
 Registrieren und Anmelden mit Discord oder Google.

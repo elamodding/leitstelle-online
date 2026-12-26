@@ -287,6 +287,50 @@ class AdminPlayerTest extends AdminFixtures {
     }
 
     @Test
+    void openMissionsEndTogetherWithOrWithoutReward() {
+        Client admin = admin(Role.ADMIN);
+        List<Client> group = alliance(2);
+        long alliance = allianceOf(group.get(0));
+        Client outsider = player();
+        group.forEach(member -> mission(member, 300, 1000));
+        mission(group.get(0), 300, 1000);
+        long foreign = mission(outsider, 300, 1000);
+        List<Long> before = group.stream().map(this::credits).toList();
+        String count = ADMIN + "/bulk/count?action=MISSIONS";
+        assertThat(admin.get(count + "&allianceId=" + alliance).body().get("count").asInt()).isEqualTo(3);
+        assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung")).status())
+                .as("ohne Wahl der Belohnung").isEqualTo(400);
+
+        endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", true), 3);
+        assertThat(openMissions(alliance)).isZero();
+        assertThat(credits(group.get(0))).isEqualTo(before.get(0) + 2000);
+        assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1000);
+        assertThat(db.sql("SELECT state FROM missions WHERE id = :id").param("id", foreign).query(String.class).single()).isEqualTo("OPEN");
+        assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "x", "reward", true))
+                .status()).as("nichts offen").isEqualTo(409);
+
+        mission(group.get(1), 300, 1000);
+        endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", false), 1);
+        assertThat(openMissions(alliance)).isZero();
+        assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1000);
+    }
+
+    private void endMissions(Client admin, Map<String, Object> request, int expected) {
+        ok(admin.post(ADMIN + "/bulk", request));
+        eventually().untilAsserted(() -> {
+            JsonNode run = admin.get(ADMIN + "/bulk").body().get(0);
+            assertThat(run.has("finishedAt")).isTrue();
+            assertThat(run.get("done").asInt()).isEqualTo(expected);
+            assertThat(run.get("total").asInt()).isEqualTo(expected);
+        });
+    }
+
+    private long openMissions(long alliance) {
+        return db.sql("SELECT count(*) FROM missions m JOIN alliance_members a ON a.user_id = m.user_id WHERE a.alliance_id = :id AND m.state = 'OPEN'")
+                .param("id", alliance).query(Long.class).single();
+    }
+
+    @Test
     void viewingAsPlayerShowsTheirState() {
         Client support = admin(Role.SUPPORT);
         Client player = settled();

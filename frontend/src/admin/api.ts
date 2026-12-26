@@ -109,7 +109,7 @@ export const adminApi = {
   mergeAlliance: (id: number, sourceId: number) => post(`/alliances/${id}/merge`, { sourceId }),
 
   bulk: () => get<BulkOverview[]>('/bulk'),
-  bulkCount: (allianceId?: number) => get<{ count: number }>(`/bulk/count${query({ allianceId })}`),
+  bulkCount: (action: BulkRequest['action'], allianceId?: number) => get<{ count: number }>(`/bulk/count${query({ action, allianceId })}`),
   startBulk: (body: BulkRequest) => post<{ id: number }>('/bulk', body),
 
   content: (kind: ContentKind) => get<ContentItem[]>(`/content/${kind}`),

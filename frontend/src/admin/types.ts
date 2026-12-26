@@ -362,7 +362,7 @@ export interface Team {
 }
 
 export interface BulkRequest {
-  action: 'CREDITS' | 'TRAINING' | 'MESSAGE'
+  action: 'CREDITS' | 'TRAINING' | 'MESSAGE' | 'MISSIONS'
   allianceId?: number
   amount?: number
   training?: string
@@ -371,6 +371,8 @@ export interface BulkRequest {
   rankFrom?: number
   rankTo?: number
   userIds?: number[]
+  /** Nur bei Einsätzen: mit voller Vergütung beenden. */
+  reward?: boolean
 }
 
 export interface BulkOverview {

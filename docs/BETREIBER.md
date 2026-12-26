@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.39.0
+
+### Für Betreiber
+
+- Neue Massenaktion „Offene Einsätze beenden“: für alle Spieler oder einen Verbund, mit voller Vergütung oder ohne Belohnung. Sie braucht das Recht
+  „Massenaktionen“ und steht mit deiner Begründung im Audit-Log
+
 ## 0.38.0
 
 ### Für Betreiber
