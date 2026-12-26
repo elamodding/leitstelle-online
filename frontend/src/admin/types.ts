@@ -2,7 +2,7 @@
 import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
-  GlobalPlan,
+  GlobalPlan, HolidayKey,
 } from '@/lib/types'
 
 /** Von unten nach oben wie in Role.java. */
@@ -456,6 +456,32 @@ export interface QuestTrack {
   count: number
   bonus: QuestBonus
   quests: Quest[]
+}
+/** `from` und `to`: Monat und Tag wie 1231, bei beweglichen Feiertagen Tage vor (negativ) oder nach Ostern. */
+export interface HolidayPlan {
+  enabled: boolean
+  from: number
+  to: number
+  decoration: boolean
+  falling: boolean
+  catchSeconds: number
+  quests: QuestTrack
+}
+export interface HolidayRow {
+  key: HolidayKey
+  name: string
+  movable: boolean
+  plan: HolidayPlan
+  /** Weicht vom Auslieferungszustand ab. */
+  changed: boolean
+  start: string
+  end: string
+  stats?: { players: number; quests: number; done: number; claimed: number }
+}
+export interface HolidayOverview {
+  questsEnabled: boolean
+  active?: HolidayKey
+  holidays: HolidayRow[]
 }
 export type QuestPlan = Record<'daily' | 'weekly' | 'monthly', QuestTrack>
 export interface QuestAdminOverview {

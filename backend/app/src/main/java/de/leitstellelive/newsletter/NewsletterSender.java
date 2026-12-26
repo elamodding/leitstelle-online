@@ -223,7 +223,7 @@ public class NewsletterSender {
     private static String describe(RewardService.Special special) {
         String gift = special.credits() > 0 ? String.format(Locale.GERMANY, "- **%,d Credits**\n", special.credits()) : "";
         String boosters = special.boosters().isEmpty() ? "" : "- Booster zum Einlösen, wann du willst\n";
-        return special.text().strip() + "\n\n" + gift + boosters + "\nHol sie dir im Spiel unter „Boni“ ab, spätestens am **"
+        return special.text().strip() + "\n\n" + gift + boosters + "\nHol sie dir im Spiel unter „Belohnungen“ → „Boni“ ab, spätestens am **"
                 + STAMP.format(special.endAt()) + "**.";
     }
 

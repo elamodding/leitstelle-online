@@ -230,7 +230,7 @@ für hängende Fahrzeuge, ein laufender Transport endet).
   nicht beantworten
 - Buchungen im Kontoauszug als „Admin-Buchung: <Begründung>“. Die Begründung ist also für den Spieler lesbar
 - Ankündigungen und ein Wartungshinweis (in der letzten Stunde mit Countdown) als Leiste über der Spielfläche
-- „Events“ in der Kopfzeile, solange eines läuft oder eine Belohnung offen ist
+- „Belohnungen“ → „Events“ im Hauptmenü, solange eines läuft oder eine Belohnung offen ist
 - „Hilfe“ mit den Reitern „Neuigkeiten“ und „Fragen an das Team“ (Tickets)
 - Klick auf den eigenen Namen: Einstellungen, darunter das Funkrufnamen-Schema
 - Bei Verwarnung oder Stummschaltung durch die Moderation: Nachricht im Postfach
@@ -474,7 +474,7 @@ Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die B
 ## Booster und Belohnungen
 
 **Booster vergeben:** Empfänger wählen (ein Spieler, alle Mitglieder eines Verbunds oder alle Spieler), dazu Art, Reichweite, Stärke, Dauer,
-Stückzahl und Anlass. Der Booster landet beim Spieler im Menü „Booster“, einlösen muss er ihn selbst. Ein Einzelspielerbooster wirkt nur für ihn, ein
+Stückzahl und Anlass. Der Booster landet beim Spieler unter „Belohnungen“ → „Booster“, einlösen muss er ihn selbst. Ein Einzelspielerbooster wirkt nur für ihn, ein
 Verbandsbooster für alle Mitglieder seines Verbunds.
 
 | Art | Wirkung |
@@ -505,10 +505,26 @@ Booster und auf Wunsch ein eigener Text. Dazu kommen die Zahl je Spieler und der
 - Änderungen gelten ab dem nächsten Zeitraum. „Auf Vorgabe zurücksetzen“ stellt die Listen des Spiels wieder her
 - Oben in jeder Liste steht, wie viele der laufenden Missionen geschafft und abgeholt sind
 
+## Feiertage
+
+Recht `BOOSTERS`. Zu jedem Feiertag gehören ein Zeitraum, das Aussehen des Spiels und eigene Missionen. Er beginnt und endet von selbst um Mitternacht.
+
+| Einstellung | Wirkung |
+|---|---|
+| Erster und letzter Tag | Tag und Monat, auch über den Jahreswechsel. Bei Ostern und Karneval zählen Tage vor oder nach dem Ostersonntag |
+| Deko, Fallendes | Girlande unter der Kopfzeile sowie Schnee, Feuerwerk, Blüten oder Ähnliches über der Seite. Spieler können beides für ihr Gerät abschalten |
+| Sekunden zwischen zwei Figuren | So oft taucht etwas zum Anklicken auf, solange ein Spieler dazu eine Mission offen hat. 0 für keine |
+| Missionen und Bonus | Wie im Bereich „Missionen“, dazu das Ziel „Figuren anklicken“ |
+
+- Überschneiden sich zwei, gilt der weiter oben in der Liste. Ein unterbrochener Feiertag läuft danach mit demselben Stand weiter
+- Geschaffte, nicht abgeholte Missionen schreibt das Spiel am Ende gut
+- Änderungen am Zeitraum und Aussehen gelten sofort. Missionen, die ein Spieler schon hat, bleiben. Verlängerst du einen vergangenen Feiertag, geht es mit demselben Stand weiter, Abgeholtes gibt es nicht noch einmal
+- „Auf Vorgabe zurücksetzen“ stellt einen Feiertag wieder her. Jede Änderung steht im Protokoll
+
 ## Meilensteine
 
 Recht `BOOSTERS`. Oben steht, wie viele Spieler gerade online und wie viele registriert sind. Erreicht eine der beiden Zahlen zum ersten Mal eine Stufe, legt
-das Spiel eine besondere Belohnung an, die jeder Spieler unter „Boni“ abholt, und der Bot bedankt sich im Ankündigungskanal.
+das Spiel eine besondere Belohnung an, die jeder Spieler unter „Belohnungen“ → „Boni“ abholt, und der Bot bedankt sich im Ankündigungskanal.
 
 - **Stufen:** Anzahl, Credits und Booster, höchstens 40 je Liste. Eine Stufe ohne Belohnung nimmt das Spiel nicht an
 - **Texte:** `{anzahl}` wird durch die Zahl ersetzt. Die Überschrift erscheint im Spiel und auf Discord
@@ -522,7 +538,7 @@ Recht `CREATORS`. Ein Creator-Code gehört einem Spieler. Wer ihn bei der Regist
 eine Stufe erreicht, zum Beispiel 10 Registrierungen.
 
 **Code anlegen:** „Neuer Code“, Code eintragen (3 bis 20 Zeichen, Groß- und Kleinschreibung ist beim Eingeben egal), Spieler suchen, Belohnungen prüfen,
-speichern. Beim Spieler erscheint sofort der Knopf „Creator“ mit eigenem Fenster. Ein Spieler kann mehrere Codes haben.
+speichern. Beim Spieler erscheint unter „Belohnungen“ sofort der Punkt „Creator“ mit eigenem Fenster. Ein Spieler kann mehrere Codes haben.
 
 **Link:** „Link kopieren“ gibt `https://deine-adresse/?creator=CODE`. Wer ihn öffnet, landet bei der Registrierung und hat den Code schon ausgefüllt, auch beim
 Registrieren über Discord oder Google.

@@ -48,8 +48,8 @@ async function save() {
     <form id="settings" class="form" @submit.prevent="save">
       <label class="check"><input v-model="simple" type="checkbox" /><span>Einfache Ansicht <small class="muted">Zeigt nur, was du für den Alltag brauchst. Der Rest steckt im Menü unter „Mehr“.</small></span></label>
       <label class="check"><input v-model="motion" type="checkbox" /> Animationen zeigen (nur auf diesem Gerät)</label>
-      <label v-if="game.config?.christmas" class="check"><input type="checkbox" :checked="decoration.on.value" @change="decoration.set(!decoration.on.value)" /> Weihnachtsdeko oben zeigen (nur auf diesem Gerät)</label>
-      <label v-if="game.config?.snow" class="check"><input type="checkbox" :checked="snow.on.value" @change="snow.set(!snow.on.value)" /><span>Schneeflocken zeigen (nur auf diesem Gerät) <small v-if="!motion" class="muted">Schneit nur, wenn auch Animationen an sind.</small></span></label>
+      <label v-if="game.holiday?.decoration" class="check"><input type="checkbox" :checked="decoration.on.value" @change="decoration.set(!decoration.on.value)" /> Deko an Feiertagen und im Winter zeigen (nur auf diesem Gerät)</label>
+      <label v-if="game.holiday?.falling" class="check"><input type="checkbox" :checked="snow.on.value" @change="snow.set(!snow.on.value)" /><span>Schneeflocken, Feuerwerk und Ähnliches zeigen (nur auf diesem Gerät) <small v-if="!motion" class="muted">Zu sehen nur, wenn auch Animationen an sind.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /><span>Alarmierungsfenster nach dem Alarmieren schließen (nur auf diesem Gerät) <small class="muted">Sonst bleibt es offen und du siehst gleich, wer unterwegs ist.</small></span></label>
       <label>Funkrufnamen für neue Fahrzeuge
         <select v-model="scheme" class="input">
@@ -62,7 +62,7 @@ async function save() {
       <label v-if="game.has('graphicPacks')" class="check"><input v-model="foreignDesigns" type="checkbox" /> Symbole, Banner und Fahrzeugbilder der Verbundsmitglieder zeigen</label>
       <PlayStyleFields v-model:calls="calls" v-model:reports="reports" />
       <label class="check"><input v-model="autoTransport" type="checkbox" /> Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus</label>
-      <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Online“ mit, dein Name steht aber nicht da.</small></span></label>
+      <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Übersicht“ → „Online“ mit, dein Name steht aber nicht da.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
       <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Angenommene Sprechwünsche mit Stimme hören (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>

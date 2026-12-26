@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.59.0
+
+- **Feiertage:** Neuer Bereich „Feiertage“ mit dem Recht für Booster. Je Feiertag stellst du Zeitraum, Deko, Fallendes, den Abstand der Figuren, die Missionen und
+  den Bonus ein oder schaltest ihn ab. Alles beginnt und endet um Mitternacht (Zeitzone Berlin), jedes Jahr wieder. Karneval und Ostern richten sich nach dem
+  Osterdatum
+- Überschneiden sich zwei Feiertage, gilt der weiter oben in der Liste. Der Winter steht ganz unten und füllt die Zeit dazwischen
+- „System“ → „Weihnachten“ entfällt, die drei Einstellungen darin werden gelöscht. Hattest du Deko oder Schnee abgeschaltet, stelle das unter „Feiertage“ neu ein. Die
+  weihnachtlichen E-Mails bleiben, wie sie sind
+- Sind die Missionen unter „System“ → „Funktionen“ abgeschaltet, bleibt an Feiertagen nur das Aussehen
+- **Verbandsregeln:** Die Formatierung gibt es auch beim Bearbeiten eines Verbunds im Adminbereich. Auf Discord sah sie der Bereich des Verbunds schon richtig
+- Die Datenbankmigration V90 läuft automatisch
+
 ## 0.58.0
 
 - **Verbandsevents:** Unter „System“ → „Verbünde“ stehen Höchstdauer, Abstand der Einsätze, Höchstzahl offener Einsätze, größter Umkreis, Mindestzahl der
@@ -38,7 +50,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ## 0.55.0
 
-- **Weihnachten:** Deko und Schnee laufen vom 1. Dezember bis zum 6. Januar und enden von selbst. Unter „System“ → „Weihnachten“ schaltest du beides
+- **Weihnachten (seit 0.59.0 unter „Feiertage“):** Deko und Schnee laufen vom 1. Dezember bis zum 6. Januar und enden von selbst. Unter „System“ → „Weihnachten“ schaltest du beides
   einzeln ab oder änderst die Dauer
 - **Mitarbeiter an Grafikpacks:** Unter „Moderation“ → „Grafiken“ → „Alle Bilder“ steht jetzt, wer ein Bild hochgeladen hat, wenn es nicht der Besitzer
   des Packs war. „Spieler sperren“ trifft den, der hochgeladen hat

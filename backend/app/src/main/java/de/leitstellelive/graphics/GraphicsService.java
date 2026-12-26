@@ -311,7 +311,7 @@ public class GraphicsService {
         }
         db.sql("INSERT INTO graphic_pack_members (pack_id, user_id) VALUES (:pack, :user)").param("pack", packId).param("user", member.id).update();
         inbox.send(member.id, "Mitarbeit an einem Grafikpack", db.sql("SELECT u.name || ' hat dich zum Grafikpack „' || p.name || '“ hinzugefügt. "
-                + "Du findest es unter „Grafikpacks“ → „Meine Packs“, kannst es dort mit bearbeiten und für dich verwenden. "
+                + "Du findest es unter „Einstellungen“ → „Grafikpacks“ → „Meine Packs“, kannst es dort mit bearbeiten und für dich verwenden. "
                 + "Möchtest du das nicht, verlässt du es dort wieder.' FROM graphic_packs p JOIN users u ON u.id = p.user_id WHERE p.id = :id")
                 .param("id", packId).query(String.class).single());
         events.publishEvent(new DesignChanged(member.id));

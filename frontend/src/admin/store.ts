@@ -8,7 +8,7 @@ import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type PageKey =
   | 'dashboard' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
+  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
 
 /** `permission` fehlt bei Seiten, die nur der Owner sieht. */
 export const PAGES: { key: PageKey; label: string; permission?: Permission }[] = [
@@ -24,6 +24,7 @@ export const PAGES: { key: PageKey; label: string; permission?: Permission }[] =
   { key: 'events', label: 'Events', permission: 'EVENTS' },
   { key: 'booster', label: 'Booster und Belohnungen', permission: 'BOOSTERS' },
   { key: 'missionen', label: 'Missionen', permission: 'BOOSTERS' },
+  { key: 'feiertage', label: 'Feiertage', permission: 'BOOSTERS' },
   { key: 'meilensteine', label: 'Meilensteine', permission: 'BOOSTERS' },
   { key: 'creator', label: 'Creator-Codes', permission: 'CREATORS' },
   { key: 'schulen', label: 'Globale Schulen', permission: 'CONTENT' },

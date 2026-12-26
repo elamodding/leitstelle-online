@@ -41,7 +41,9 @@ public record QuestPlan(Track daily, Track weekly, Track monthly) {
         /** Abgeholte tägliche Missionen. */
         DAILIES,
         /** Abgeholte wöchentliche Missionen. */
-        WEEKLIES
+        WEEKLIES,
+        /** Angeklickte Figuren, nur an Feiertagen. */
+        CATCH
     }
 
     /** @param title eigener Text, {@code null} beschreibt das Ziel automatisch. {@code org} grenzt Einsätze oder Fahrzeuge ein */
@@ -95,22 +97,23 @@ public record QuestPlan(Track daily, Track weekly, Track monthly) {
             case DAY -> daily;
             case WEEK -> weekly;
             case MONTH -> monthly;
+            case HOLIDAY -> throw new IllegalArgumentException("Feiertage haben eigene Missionen");
         };
     }
 
-    private static Quest quest(Metric metric, long target, long credits) {
+    static Quest quest(Metric metric, long target, long credits) {
         return quest(metric, null, target, credits);
     }
 
-    private static Quest quest(Metric metric, String org, long target, long credits) {
+    static Quest quest(Metric metric, String org, long target, long credits) {
         return new Quest(null, metric, org, target, credits, List.of());
     }
 
-    private static Quest with(Quest quest, Kind kind, int minutes) {
+    static Quest with(Quest quest, Kind kind, int minutes) {
         return new Quest(quest.title, quest.metric, quest.org, quest.target, quest.credits, List.of(gift(kind, minutes)));
     }
 
-    private static Gift gift(Kind kind, int minutes) {
+    static Gift gift(Kind kind, int minutes) {
         return new Gift(kind, Scope.PLAYER, 2, minutes);
     }
 }

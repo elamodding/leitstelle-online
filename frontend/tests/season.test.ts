@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
-const { createFlake, fall, flakeCount } = await import('@/lib/season')
+const { burst, createFlake, fall, flakeCount, glow, launch, rise } = await import('@/lib/season')
 
 describe('Schneeflocken', () => {
   it('bleiben auf kleinen und großen Bildschirmen im Rahmen', () => {
@@ -18,5 +18,18 @@ describe('Schneeflocken', () => {
     expect(flake.y).toBeGreaterThanOrEqual(-flake.size)
     expect(flake.y).toBeLessThanOrEqual(600 + flake.size)
     expect(flake.x).toBeGreaterThanOrEqual(-flake.size)
+  })
+})
+
+describe('Feuerwerk', () => {
+  it('steigt, platzt und verglüht', () => {
+    const rocket = launch(800, 600, ['#fff'], () => 0.5)
+    let steps = 0
+    while (rise(rocket, 0.033) && steps < 500) steps++
+    expect(steps).toBeGreaterThan(5)
+    expect(rocket.y).toBeLessThan(300)
+    let sparks = burst(rocket)
+    for (let i = 0; i < 60; i++) sparks = sparks.filter((s) => glow(s, 0.033))
+    expect(sparks).toHaveLength(0)
   })
 })

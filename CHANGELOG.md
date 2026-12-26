@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.59.0
+
+Das Spiel feiert mit: An Feiertagen wechselt das Aussehen von selbst, und es gibt eigene Missionen, bei denen du Raketen und Weihnachtsmänner anklickst.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Feiertage:** Zu Silvester steigen vom 31. Dezember bis zum 2. Januar Raketen auf, Weihnachten läuft vom 23. bis zum 26. Dezember, und vom 1. November bis
+  zum 1. Februar schneit es. Dazu kommen Nikolaus, der Tag des Notrufs, Valentinstag, Karneval, Ostern, der Maifeiertag, der Tag der Deutschen Einheit und
+  Halloween, jedes Jahr wieder. Deko und Schneefall schaltest du wie bisher in den Einstellungen ab
+- **Extra-Missionen:** An jedem Feiertag steht im Fenster „Missionen“ ein eigener Reiter. Beim Spielen tauchen dann Figuren auf, zu Silvester Raketen, zu
+  Weihnachten Weihnachtsmänner. Klick sie an, bevor sie verschwinden, jeder Treffer zählt. Belohnt wirst du mit Credits und Boostern
+- **Verbandsregeln gestalten:** Überschriften mit #, ## und ###, fett, kursiv, Listen, Zitate und mehr, genau wie auf Discord. Über dem Textfeld gibt es
+  dafür Knöpfe und eine Vorschau
+- **Aufgeräumtes Menü:** Links stehen weniger Punkte. „Belohnungen“, „Übersicht“ und „Einstellungen“ klappen auf, darin findest du zum Beispiel Boni, Booster,
+  Statistik, Fenster und Grafikpacks
+
 ## 0.58.0
 
 Startet mit eurem Verbund ein eigenes Event: Ihr sucht euch eine Region aus, und dort kommt bis zu zwei Stunden lang jede Minute ein neuer Einsatz.

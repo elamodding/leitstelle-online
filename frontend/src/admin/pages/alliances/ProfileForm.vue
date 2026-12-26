@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 import AlliancePictures from '@/components/AlliancePictures.vue'
+import FormatField from '@/components/FormatField.vue'
 import type { AllianceImageKind } from '@/lib/types'
 import { adminApi, type AllianceProfile } from '../../api'
 import { useAdmin } from '../../store'
@@ -39,7 +40,7 @@ const drop = (kind: AllianceImageKind) => picture('Bild entfernt.', () => adminA
       <label class="field">Motto <input v-model="form.motto" class="input" maxlength="80" /></label>
       <label class="field">Farbe <input v-model="form.color" class="color" type="color" /></label>
       <label class="field">Beschreibung <textarea v-model="form.description" class="input" maxlength="1000" /></label>
-      <label class="field">Regeln <textarea v-model="form.rules" class="input" maxlength="4000" rows="6" /></label>
+      <FormatField v-model="form.rules" label="Regeln" :maxlength="4000" />
       <label class="field">Aushang <textarea v-model="form.notice" class="input" maxlength="500" /></label>
       <label class="field">Begrüßung, geht neuen Mitgliedern ins Postfach <textarea v-model="form.welcome" class="input" maxlength="1000" /></label>
       <label><input v-model="form.applications" type="checkbox" /> Spieler können sich bewerben</label>

@@ -89,8 +89,13 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "creatorCodes": true, "christmas": true, "snow": true, "maintenance": false }
+{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "creatorCodes": true, "maintenance": false,
+  "holidays": [ { "key": "NEW_YEAR", "startsAt": "2026-12-30T23:00:00Z", "endsAt": "2027-01-02T23:00:00Z", "decoration": true, "falling": true, "catchSeconds": 30, "missions": 1840233 } ] }
 ```
+
+`holidays`: laufender Feiertag und die der nächsten drei Wochen, ohne Überschneidung, auch in `world.holidays`. `key` ist einer von `NEW_YEAR`, `CHRISTMAS`,
+`NICHOLAS`, `EMERGENCY_DAY`, `VALENTINE`, `EASTER`, `MAY`, `UNITY`, `HALLOWEEN`, `CARNIVAL`, `WINTER`. Alle `catchSeconds` Sekunden zeigt der Client eine Figur zum
+Anklicken, bei 0 keine. `missions` ist nur eine Kennung: Ändert sie sich, hat das Team die Missionen geändert.
 
 `logins`: Anbieter, mit denen man sich gerade registrieren und anmelden kann.
 
@@ -1504,12 +1509,17 @@ Ziele für Tag, Woche und Monat (Zeitzone Berlin), im Code `quests`, weil `missi
                 "bonus": { "credits": 5000, "random": false, "boosters": [] }, "bonusPaid": false } ] }
 ```
 
-- `period`: `DAY`, `WEEK`, `MONTH`. Die Auswahl entsteht beim ersten Ansehen oder ersten Fortschritt. Geschaffte, nicht abgeholte
+- `period`: `HOLIDAY` (nur an Feiertagen, dann zuerst und mit `holiday`), `DAY`, `WEEK`, `MONTH`. Die Auswahl entsteht beim ersten Ansehen oder ersten Fortschritt. Geschaffte, nicht abgeholte
   schreibt der Server beim Wechsel gut. Wer erst spät im Zeitraum dazukommt, bekommt kleinere Ziele und entsprechend weniger Credits.
 - `metric`: `MISSIONS`, `ARRIVALS` (beide wahlweise mit `org`), `EARNED`, `BIG`, `PERSONS`, `CALLS`, `HELPED`, `SHARED`, `MAJORS`,
-  `DAYS`, `RECRUITED`, `TRAINED`, `VEHICLES`, `BUILT`, `DAILIES`, `WEEKLIES`. `title` nur bei eigenem Text des Teams.
+  `DAYS`, `RECRUITED`, `TRAINED`, `VEHICLES`, `BUILT`, `DAILIES`, `WEEKLIES`, `CATCH` (nur an Feiertagen). `title` nur bei eigenem Text des Teams.
   `ARRIVALS` zählt beim Abschluss des Einsatzes jedes Fahrzeug einmal, das dort ankam.
 - Abgeschaltet, in der Übungsstadt oder in einer temporären Sitzung: `enabled` ist `false`, `rounds` leer.
+
+### POST /api/v1/quests/catch
+
+Eine Figur des Feiertags wurde angeklickt. Zählt für alle offenen Ziele `CATCH` und antwortet wie `GET /api/v1/quests`. Kommt der Klick schneller, als Figuren
+erscheinen, zählt er nicht. Ohne Feiertag mit Figuren: 409.
 
 ### POST /api/v1/quests/{id}/claim, POST /api/v1/quests/claim
 
@@ -1942,6 +1952,13 @@ Recht `BOOSTERS`. `GET /api/v1/admin/quests` liefert `enabled`, `plan` und `stat
 abgeholt). `PUT` speichert den ganzen Plan (`daily`, `weekly`, `monthly` mit `count`, `bonus`, `quests`), `DELETE` stellt die Vorgabe
 wieder her. Laufende Missionen ändern sich nicht. Ohne Belohnung oder mit unbekannter Organisation: 400, ebenso `DAILIES` unter den täglichen, `WEEKLIES` unter den täglichen und
 wöchentlichen und mehr `DAYS`, als der Zeitraum hat.
+
+### Feiertage
+
+Recht `BOOSTERS`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end` und
+`stats`. `PUT /api/v1/admin/holidays/{key}` speichert einen Plan (`enabled`, `from`, `to`, `decoration`, `falling`, `catchSeconds`, `quests`), `DELETE` stellt die
+Vorgabe wieder her. `from` und `to` sind Monat mal 100 plus Tag, bei `movable` Tage ab Ostersonntag. 400 bei ungültigem Datum, mehr als 150 Tagen, `catchSeconds`
+zwischen 1 und 9 oder über 3600 sowie Zielen `DAILIES` und `WEEKLIES`.
 
 ### Meilensteine
 

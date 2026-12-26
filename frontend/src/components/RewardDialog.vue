@@ -21,7 +21,7 @@ async function claim(action: () => Promise<RewardClaim>) {
   busy.value = false
   if (!result) return
   game.setRewards(result.rewards)
-  game.toast(`Belohnung erhalten: ${claimText(result)}${result.boosters.length && result.rewards.boostersEnabled ? '. Einlösen kannst du unter „Booster“' : ''}`, 'success')
+  game.toast(`Belohnung erhalten: ${claimText(result)}${result.boosters.length && result.rewards.boostersEnabled ? '. Einlösen kannst du unter „Belohnungen“ → „Booster“' : ''}`, 'success')
 }
 </script>
 
@@ -70,7 +70,7 @@ async function claim(action: () => Promise<RewardClaim>) {
     <NewsletterBox offer />
 
     <section v-if="rewards.boostersEnabled" class="row">
-      <span>{{ rewards.boosters.length ? `Du hast ${rewards.boosters.length} Booster gesammelt.` : 'Booster, die du bekommst, sammeln sich unter „Booster“.' }}</span>
+      <span>{{ rewards.boosters.length ? `Du hast ${rewards.boosters.length} Booster gesammelt.` : 'Booster, die du bekommst, sammeln sich unter „Belohnungen“ → „Booster“.' }}</span>
       <button class="btn" @click="game.dialog = { kind: 'boosters' }">Zu deinen Boostern</button>
     </section>
   </BaseDialog>

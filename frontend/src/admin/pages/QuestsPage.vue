@@ -1,19 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, toRaw } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
-import { ORG_NAMES } from '@/lib/orgs'
-import { bonusText, METRIC_NAME, questText } from '@/lib/quests'
-import { giftText } from '@/lib/rewards'
-import type { Gift, Quest, QuestMetric } from '@/lib/types'
+import { METRIC_NAME } from '@/lib/quests'
+import type { QuestMetric } from '@/lib/types'
 import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import { useAdmin } from '../store'
 import type { QuestAdminOverview, QuestPlan } from '../types'
 import { useUnsaved } from '../unsaved'
-import GiftFields from './boosters/GiftFields.vue'
+import TrackFields from './quests/TrackFields.vue'
 
 const admin = useAdmin()
-const MAX_BOOSTERS = 10
 const MAX_QUESTS = 200
 const TRACKS = [
   { key: 'daily', period: 'DAY', title: 'Täglich' },
@@ -41,19 +38,8 @@ async function send(text: string, action: () => Promise<QuestAdminOverview>) {
   show(result)
   admin.notify(text)
 }
-const metrics = Object.entries(METRIC_NAME) as [QuestMetric, string][]
-const byOrg = (metric: QuestMetric) => metric === 'MISSIONS' || metric === 'ARRIVALS'
-const reward = (q: Quest) => [q.credits ? `${formatNumber(q.credits)} Credits` : '', ...q.boosters.map(giftText)].filter(Boolean).join(' · ')
+const metrics = (Object.keys(METRIC_NAME) as QuestMetric[]).filter((m) => m !== 'CATCH')
 const stat = (period: string) => data.value?.stats.find((s) => s.period === period)
-/** Beim Entfernen darf keine andere Mission in das offene Formular rutschen. */
-const keys = new WeakMap<object, number>()
-let next = 0
-function keyOf(quest: Quest) {
-  const raw = toRaw(quest)
-  if (!keys.has(raw)) keys.set(raw, next++)
-  return keys.get(raw)
-}
-const addGift = (boosters: Gift[]) => boosters.push({ kind: 'CREDITS', scope: 'PLAYER', factor: 2, minutes: 60 })
 const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.key].quests.some((q) => !q.credits && !q.boosters.length)))
 </script>
 
@@ -66,51 +52,7 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
       <section v-for="t in TRACKS" :key="t.key" class="box">
         <h2>{{ t.title }}</h2>
         <p v-if="stat(t.period)" class="muted">Zurzeit: {{ formatNumber(stat(t.period)!.players) }} Spieler, {{ formatNumber(stat(t.period)!.done) }} von {{ formatNumber(stat(t.period)!.quests) }} Missionen geschafft, {{ formatNumber(stat(t.period)!.claimed) }} abgeholt</p>
-        <div class="fields">
-          <label class="field">Missionen je Spieler <input v-model.number="plan[t.key].count" class="input" type="number" min="1" max="20" required /></label>
-          <label class="field">Bonus, wenn alle geschafft sind: Credits <input v-model.number="plan[t.key].bonus.credits" class="input" type="number" min="0" max="100000000" required /></label>
-          <label class="full"><input v-model="plan[t.key].bonus.random" type="checkbox" /> Dazu ein zufälliger Booster</label>
-        </div>
-        <details>
-          <summary><b>Feste Booster im Bonus</b> <span class="muted">{{ bonusText({ credits: 0, random: false, boosters: plan[t.key].bonus.boosters }) || 'keine' }}</span></summary>
-          <div class="quest">
-            <fieldset v-for="(_, b) in plan[t.key].bonus.boosters" :key="b">
-              <legend>Booster {{ b + 1 }}</legend>
-              <GiftFields v-model="plan[t.key].bonus.boosters[b]!" />
-              <button type="button" class="btn btn-small" @click="plan[t.key].bonus.boosters.splice(b, 1)">Booster {{ b + 1 }} entfernen</button>
-            </fieldset>
-            <button type="button" class="btn btn-small" :disabled="plan[t.key].bonus.boosters.length >= MAX_BOOSTERS" @click="addGift(plan[t.key].bonus.boosters)">Booster hinzufügen</button>
-          </div>
-        </details>
-        <h3>Auswahl, {{ plan[t.key].quests.length }} Missionen</h3>
-        <details v-for="(quest, i) in plan[t.key].quests" :key="keyOf(quest)">
-          <summary><b>{{ questText(quest) }}</b> <span class="muted">{{ reward(quest) || 'noch keine Belohnung' }}</span></summary>
-          <div class="quest">
-            <div class="fields">
-              <label class="field">Ziel
-                <select v-model="quest.metric" class="input" @change="byOrg(quest.metric) || delete quest.org"><option v-for="[key, name] in metrics" :key="key" :value="key">{{ name }}</option></select>
-              </label>
-              <label v-if="byOrg(quest.metric)" class="field">Organisation
-                <select class="input" :value="quest.org ?? ''" @change="quest.org = ($event.target as HTMLSelectElement).value as Quest['org'] || undefined">
-                  <option value="">alle</option><option v-for="(name, org) in ORG_NAMES" :key="org" :value="org">{{ name }}</option>
-                </select>
-              </label>
-              <label class="field">Anzahl <input v-model.number="quest.target" class="input" type="number" min="1" max="1000000000" required /></label>
-              <label class="field">Credits <input v-model.number="quest.credits" class="input" type="number" min="0" max="100000000" required /></label>
-              <label class="field full">Eigener Text, leer für den automatischen <input class="input" maxlength="80" :value="quest.title ?? ''" @input="quest.title = ($event.target as HTMLInputElement).value || undefined" /></label>
-            </div>
-            <fieldset v-for="(_, b) in quest.boosters" :key="b">
-              <legend>Booster {{ b + 1 }}</legend>
-              <GiftFields v-model="quest.boosters[b]!" />
-              <button type="button" class="btn btn-small" @click="quest.boosters.splice(b, 1)">Booster {{ b + 1 }} entfernen</button>
-            </fieldset>
-            <div class="actions">
-              <button type="button" class="btn btn-small" :disabled="quest.boosters.length >= MAX_BOOSTERS" @click="addGift(quest.boosters)">Booster hinzufügen</button>
-              <button type="button" class="btn btn-small" :disabled="plan[t.key].quests.length < 2" @click="plan[t.key].quests.splice(i, 1)">Mission entfernen</button>
-            </div>
-          </div>
-        </details>
-        <div class="actions"><button type="button" class="btn" :disabled="plan[t.key].quests.length >= MAX_QUESTS" @click="plan[t.key].quests.push({ metric: 'MISSIONS', target: 5, credits: 2000, boosters: [] })">Mission hinzufügen</button></div>
+        <TrackFields v-model="plan[t.key]" :metrics="metrics" :max="MAX_QUESTS" :min="1" />
       </section>
       <div class="actions">
         <button class="btn btn-primary" :disabled="busy || !unsaved || empty">Speichern</button>
@@ -124,10 +66,4 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
 
 <style scoped>
 form { display: grid; gap: 14px; }
-details { border-top: 1px solid var(--line); }
-summary { padding: 9px 0; cursor: pointer; }
-h3 { margin: 16px 0 8px; font-size: 16px; }
-.quest { padding: 4px 0 16px 18px; }
-.full .input { width: min(100%, 460px); }
-fieldset { margin: 10px 0; padding: 8px 12px 12px; border: 1px solid var(--line); }
 </style>

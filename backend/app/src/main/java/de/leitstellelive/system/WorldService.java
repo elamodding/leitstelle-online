@@ -8,6 +8,7 @@ import de.leitstellelive.events.EventService.PlayerEvent;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.SharedMissions;
 import de.leitstellelive.news.NewsService;
+import de.leitstellelive.quests.HolidayCalendar;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
 import de.leitstellelive.rewards.RewardService;
@@ -50,7 +51,8 @@ public class WorldService {
                         List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt, Instant updateAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
-                        List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools) {
+                        List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools,
+                        List<HolidayCalendar.Phase> holidays) {
     }
 
     private final GameSettings settings;
@@ -67,10 +69,12 @@ public class WorldService {
     private final PracticeSites practice;
     private final GlobalSchools schools;
     private final UpdateNotice update;
+    private final HolidayCalendar holidays;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays) {
+        this.holidays = holidays;
         this.update = update;
         this.schools = schools;
         this.creators = creators;
@@ -171,6 +175,6 @@ public class WorldService {
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
                 settings.getInstant("system.maintenanceAt"), update.since(), news.latest().orElse(null), tickets.unread(userId),
-                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open());
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open(), holidays.phases());
     }
 }

@@ -63,7 +63,7 @@ const share = (code: string) => navigator.share({ title: 'Leitstelle-Live', text
           <span class="state">{{ s.reachedAt ? `Erhalten am ${formatDate(s.reachedAt)}` : progress(c)?.next.count === s.count ? 'Als Nächstes' : `ab ${peopleText(s.count)}` }}</span>
         </li>
       </ol>
-      <p class="muted">Belohnungen kommen von selbst, sobald du eine Stufe erreichst. Booster findest du danach unter „Booster“.</p>
+      <p class="muted">Belohnungen kommen von selbst, sobald du eine Stufe erreichst. Booster findest du danach unter „Belohnungen“ → „Booster“.</p>
     </article>
   </BaseDialog>
 </template>

@@ -28,6 +28,12 @@ class QuestController {
         return quests.claim(user.id(), null);
     }
 
+    /** Eine Rakete, ein Weihnachtsmann oder was am Feiertag sonst auftaucht. */
+    @PostMapping("/catch")
+    QuestService.Overview catchFigure(@AuthenticationPrincipal SessionUser user) {
+        return quests.catchFigure(user.id());
+    }
+
     @PostMapping("/{id}/claim")
     QuestService.Claim claim(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return quests.claim(user.id(), id);

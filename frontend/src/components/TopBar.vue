@@ -7,6 +7,7 @@ import { formatFactor, formatMinutes, formatNumber } from '@/lib/format'
 import { isRunning, KIND_SHORT, readyRewards } from '@/lib/rewards'
 import { decoration } from '@/lib/season'
 import ChristmasTrim from './ChristmasTrim.vue'
+import HolidayTrim from './HolidayTrim.vue'
 import PlaceSearch from './PlaceSearch.vue'
 import RankChip from './RankChip.vue'
 
@@ -18,7 +19,7 @@ const theme = computed(() => {
   const active = game.runningEvents.find((e) => e.event.theme !== 'NONE')
   return active && `theme-${active.event.theme.toLowerCase().replace('_', '-')}`
 })
-const decorated = computed(() => game.config?.christmas && decoration.on.value)
+const decorated = computed(() => (game.holiday?.decoration && decoration.on.value ? game.holiday.key : undefined))
 /** Laufende Booster, je Art der stärkste. */
 const boosts = computed(() => {
   const running = game.world.rewards.active.filter((b) => isRunning(b, game.now)).sort((a, b) => b.factor - a.factor)
@@ -57,8 +58,9 @@ watch(() => game.me?.credits ?? 0, (target) => {
 </script>
 
 <template>
-  <header class="topbar" :class="[theme, { decorated }]">
-    <ChristmasTrim v-if="decorated" />
+  <header class="topbar" :class="[theme, { decorated: !!decorated }]">
+    <ChristmasTrim v-if="decorated === 'CHRISTMAS'" />
+    <HolidayTrim v-else-if="decorated" :holiday="decorated" />
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
     <span v-if="game.me?.social" class="social">Social-Media-Account</span>
     <PlaceSearch class="search" data-guide="place-search" />
