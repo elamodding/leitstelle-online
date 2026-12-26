@@ -63,6 +63,11 @@ class QuestTest extends AdminFixtures {
                 .update();
     }
 
+    /** Das Fahrzeug ist schon frei, bevor der Server den Einsatz zum Zählen weitergibt. */
+    private void counted(Client client, String period) {
+        eventually().pollInterval(java.time.Duration.ofMillis(200)).until(() -> progress(client, period) > 0);
+    }
+
     private int progress(Client client, String period) {
         counter.flush();
         return round(quests(client), period).at("/quests/0/progress").asInt();
@@ -114,6 +119,8 @@ class QuestTest extends AdminFixtures {
         helper.alarm(mission, helping);
         eventually().until(vehicleStatus(own), s -> s == 1 || s == 2);
         eventually().until(vehicleStatus(helping), s -> s == 1 || s == 2);
+        counted(owner, "DAY");
+        counted(helper, "DAY");
 
         assertThat(progress(owner, "DAY")).isEqualTo(1);
         assertThat(progress(owner, "WEEK")).isEqualTo(1);
@@ -173,6 +180,7 @@ class QuestTest extends AdminFixtures {
         travelMillis = 100;
         player.alarm(mission, first);
         eventually().until(vehicleStatus(first), s -> s == 1 || s == 2);
+        counted(player, "DAY");
         assertThat(progress(player, "DAY")).isEqualTo(1);
     }
 
