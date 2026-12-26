@@ -9,6 +9,7 @@ import { playAlert } from '@/lib/sound'
 import type { Alliance, ChatMessage, Mission, RadioMessage, TreasuryEntry, Vehicle } from '@/lib/types'
 
 vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/speech', () => ({ playCall: vi.fn(), speak: vi.fn(), silence: vi.fn(), canSpeak: () => true }))
 
 const mission = (id: number, extra: Partial<Mission> = {}) =>
   ({ id, version: 1, keyword: `Einsatz ${id}`, address: 'Teststraße 1', ownerId: 1, ownerName: 'Ich', major: false, persons: [], vehicleIds: [], vehiclesEnroute: 0, vehiclesOnSite: 0, ...extra }) as Mission

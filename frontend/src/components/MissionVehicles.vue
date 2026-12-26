@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
 import { formatDuration } from '@/lib/format'
 import { useSorting } from '@/lib/sorting'
 import { crewText } from '@/lib/staff'
@@ -26,7 +25,7 @@ async function answer(vehicle: Vehicle) {
   const report = game.reportOf(vehicle.id)
   if (!report) return
   answering.value = true
-  await game.attempt(() => api.answerRadio(report.id))
+  await game.answerReport(report)
   answering.value = false
 }
 const { sorted, sortBy, ariaSort } = useSorting(

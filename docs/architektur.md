@@ -219,9 +219,14 @@ des Spielers damit und formuliert die Antwort. Ohne KI vergleicht `rate` genannt
 
 ## Stimmen
 
-Die Sprechwünsche und die festen Sätze der Leitstelle liegen als Aufnahmen in `frontend/public/funk`, zwei Stimmen für Besatzungen und eine für die
+Die Sprechwünsche und die festen Sätze der Leitstelle liegen als Aufnahmen in `frontend/public/funk`, vier Stimmen für Besatzungen und eine für die
 Leitstelle. `lib/voices.json` ordnet jede Textvorlage ihrer Aufnahme zu, `lib/voice.ts` sucht sie heraus. Adressen, Zahlen und Texte, für die es
 keine Aufnahme gibt, spricht niemand. Wer Texte in `seed/situation-reports.json` ändert, braucht dafür neue Aufnahmen, sonst bleiben sie stumm.
+
+Gesprochen wird nur, was der Spieler annimmt (`answerReport` und `openTransport` in `game.ts`) oder mit ▶ anhört, ein neuer Sprechwunsch meldet
+sich mit einem Ton. Die Aufnahmen sind sauber, erst `lib/radioSound.ts` macht daraus im Browser einen Funkspruch: schmales Band, Verzerrung, Rauschen,
+Sprechtaste. Dazu mischt es die Geräusche aus `public/funk/umgebung`, die `scene` in `lib/voices.json` je Thema nennt, und das Horn des nächsten
+Fahrzeugs, das in weniger als 30 Sekunden eintrifft.
 
 ## Notarzt vom Krankenhaus
 

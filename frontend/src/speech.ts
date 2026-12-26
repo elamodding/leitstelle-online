@@ -1,46 +1,101 @@
-import { clipsFor, voiceOf, type Voice, type Voices } from './lib/voice'
+import { shallowRef } from 'vue'
+import { transmit, callTone, type Approach, type Scene, type Transmission } from './lib/radioSound'
+import { audio } from './lib/sound'
+import { clipsFor, speakerOf, type Voices } from './lib/voice'
+
+export interface Speaker {
+  control?: boolean
+  mission?: { org: string; keyword: string }
+  /** Gleich eintreffendes Fahrzeug. Erst beim Senden gefragt, bis dahin vergeht Zeit. */
+  approach?: () => Approach | undefined
+  /** Geräusche der Umgebung mitsenden */
+  ambience?: boolean
+}
 
 /** Reden mehrere durcheinander, werden weitere Funksprüche nicht mehr vorgelesen. */
-const MAX_WAITING = 3
+const MAX_WAITING = 6
+const PAUSE_MS = 250
 
-let voices: Promise<Voices> | undefined
-let queue: string[][] = []
-let current: HTMLAudioElement | undefined
+/** Verzeichnis der Aufnahmen, leer bis zum ersten Laden. */
+export const voices = shallowRef<Voices>()
+let loading: Promise<Voices | undefined> | undefined
+export const loadVoices = () => (loading ??= import('./lib/voices.json').then(
+  (m) => (voices.value = m.default as unknown as Voices),
+  // Nach einem Netzausfall klappt es beim nächsten Mal.
+  () => void (loading = undefined),
+))
 
-function next() {
+/** Gibt es zu diesem Text eine Aufnahme? */
+export const canSpeak = (text: string, control: boolean) => !!voices.value && clipsFor(voices.value, text, control ? 'c' : 'a').length > 0
+
+let queue: { clips: string[]; scene: Scene[]; speaker: Speaker }[] = []
+let output: GainNode | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+
+async function load(context: AudioContext, name: string): Promise<AudioBuffer> {
+  const response = await fetch(`/funk/${name}.mp3`)
+  if (!response.ok) throw new Error(`Aufnahme ${name} fehlt`)
+  return context.decodeAudioData(await response.arrayBuffer())
+}
+
+async function next() {
   const line = queue[0]
   if (!line) return
-  const clip = line.shift()
-  if (!clip) {
+  const proceed = () => {
+    if (queue[0] !== line) return
     queue.shift()
-    return next()
+    void next()
   }
-  current = new Audio(`/funk/${clip}.mp3`)
-  // Den folgenden Satz schon laden, damit keine Lücke entsteht.
-  if (line[0]) new Audio(`/funk/${line[0]}.mp3`).preload = 'auto'
-  current.onended = next
-  // Ohne Eingabe des Nutzers verbietet der Browser den Ton, dann verfällt der ganze Funkspruch.
-  current.play().catch(silence)
+  try {
+    const context = audio()
+    const near = () => (line.scene.length ? line.speaker.approach?.() : undefined)
+    const helicopter = near()
+    // Ohne Hintergrund bleibt der Funkspruch verständlich, eine fehlende Aufnahme davon ist kein Grund zu schweigen.
+    const background = (name: Scene) => load(context, `umgebung/${name}`).catch(() => undefined)
+    const [clips, scene, rotor] = await Promise.all([
+      Promise.all(line.clips.map((c) => load(context, c))),
+      Promise.all(line.scene.map(background)),
+      helicopter && !helicopter.horn ? background('rotor') : undefined,
+    ])
+    if (queue[0] !== line) return
+    // Ohne Eingabe des Nutzers verbietet der Browser den Ton, dann verfällt der Funkspruch.
+    if (context.state !== 'running') return silence()
+    output = context.createGain()
+    output.connect(context.destination)
+    const transmission: Transmission = { clips, scene: scene.filter((s) => !!s), rotor, approach: near(), handheld: !line.speaker.control }
+    const end = transmit(context, output, transmission, context.currentTime + 0.03)
+    timer = setTimeout(proceed, (end - context.currentTime) * 1000 + PAUSE_MS)
+  } catch {
+    proceed()
+  }
 }
 
 export function silence() {
-  if (current) {
-    current.onended = null
-    current.pause()
-    current = undefined
-  }
+  clearTimeout(timer)
+  output?.disconnect()
+  output = undefined
   queue = []
 }
 
 /** Liest einen Funkspruch vor. @param urgent bricht ab, was gerade gesprochen wird */
-export async function speak(text: string, speaker: { control?: boolean; mission?: { org: string; keyword: string } }, urgent = false) {
-  voices ??= import('./lib/voices.json').then((m) => m.default as unknown as Voices)
-  const all = await voices
-  const voice: Voice = speaker.control ? 'c' : voiceOf(all, speaker.mission)
-  const line = clipsFor(all, text, voice)
-  if (!line.length) return
+export async function speak(text: string, speaker: Speaker, urgent = false) {
+  // Noch im Klick des Nutzers, später verweigert der Browser den Ton.
+  audio()
+  const all = await loadVoices()
+  if (!all) return
+  const { voice, scene } = speakerOf(all, text, speaker.mission)
+  const clips = clipsFor(all, text, speaker.control ? 'c' : voice)
+  if (!clips.length) return
   if (urgent) silence()
   if (queue.length >= MAX_WAITING) return
-  queue.push(line)
-  if (queue.length === 1) next()
+  queue.push({ clips, speaker, scene: speaker.control || !speaker.ambience ? [] : scene })
+  if (queue.length === 1) void next()
+}
+
+/** Ein Fahrzeug möchte sprechen. Bis der Spieler annimmt, bleibt es bei diesem Ton. */
+export function playCall() {
+  const context = audio()
+  const asked = Date.now()
+  // Ohne Eingabe des Nutzers wartet der Browser, dann käme später alles auf einmal.
+  void context.resume().then(() => Date.now() - asked < 1000 && callTone(context, context.destination))
 }

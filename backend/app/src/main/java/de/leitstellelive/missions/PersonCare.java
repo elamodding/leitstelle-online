@@ -136,7 +136,7 @@ class PersonCare {
         List<Building> places = major == null ? buildings.usableBy(userId)
                 : major.global() ? List.of() : buildings.ofAlliance(major.allianceId());
         List<Person> existing = persons.ofMission(missionId);
-        double tempo = major != null && major.global() ? users.serverWorkTempo() : users.workTempo(userId);
+        double tempo = users.workTempo();
         PersonGroup patients = template.patients();
         String role = patients.roleOr(PATIENT_ROLE);
         if (roles.contains(role)) {

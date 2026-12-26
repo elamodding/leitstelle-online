@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watchEffect } from 'vue'
 import { useGame } from '@/game'
-import { api } from '@/lib/api'
 import { formatClock } from '@/lib/format'
 import type { RadioMessage } from '@/lib/types'
+import { loadVoices } from '@/speech'
 import BasePanel from './BasePanel.vue'
 import FmsBadge from './FmsBadge.vue'
 
@@ -14,6 +14,10 @@ const busy = ref(false)
 const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled && game.isMine(m)
   // „Nicht ausrückefähig“ ist nur eine Meldung, da gibt es nichts zu entscheiden.
   && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)
+// Ohne das Verzeichnis der Aufnahmen ist nicht bekannt, was sich anhören lässt.
+watchEffect(() => {
+  if (game.voice && game.has('radioVoice')) void loadVoices()
+})
 function locate(message: RadioMessage) {
   const vehicle = game.findVehicle(message.vehicleId)
   if (vehicle) game.locate(vehicle)
@@ -21,7 +25,7 @@ function locate(message: RadioMessage) {
 async function open(message: RadioMessage) {
   if (!message.request) return game.openTransport(message.vehicleId)
   busy.value = true
-  await game.attempt(() => api.answerRadio(message.id))
+  await game.answerReport(message)
   busy.value = false
 }
 async function toggleAllianceRadio() {
@@ -35,7 +39,7 @@ async function toggleAllianceRadio() {
   <BasePanel title="Funk">
     <template #actions>
       <button
-        v-if="game.has('radioVoice')" class="btn btn-small" :aria-pressed="game.voice" title="Lagemeldungen mit Stimme vorlesen"
+        v-if="game.has('radioVoice')" class="btn btn-small" :aria-pressed="game.voice" title="Angenommene Sprechwünsche mit Stimme hören"
         @click="game.toggleVoice"
       >
         Stimme: {{ game.voice ? 'An' : 'Aus' }}
@@ -59,6 +63,7 @@ async function toggleAllianceRadio() {
           <span v-if="!game.isMine(message)" class="muted"> ({{ game.memberName(message.userId) }})</span>
           {{ message.text }}
         </span>
+        <button v-if="!isOpenRequest(message) && game.canListen(message)" class="link" :aria-label="`Funkspruch von ${message.control ? 'Leitstelle' : message.callsign} anhören`" title="Anhören" @click="game.listen(message)">▶</button>
         <button
           v-if="message.missionId && game.missions.has(message.missionId)" class="btn btn-small btn-quiet"
           @click="game.dialog = { kind: 'mission', id: message.missionId }"

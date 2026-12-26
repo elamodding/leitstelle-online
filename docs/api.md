@@ -118,7 +118,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "rankPoints": 0, "gameSpeed": 1,
-  "tempo": { "work": 1, "maxWaiting": 0, "pauseAway": false },
+  "tempo": { "maxWaiting": 0, "pauseAway": false },
   "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false,
                 "learning": false, "lessons": [] } }
@@ -143,12 +143,11 @@ Häufigkeit neuer Einsätze: 0 (Pause), 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5 oder 10
 
 ### PUT /api/v1/me/tempo
 
-Alles zum Einsatztempo auf einmal: Häufigkeit wie oben, `work` Arbeitstempo am Einsatzort (0.5, 0.75, 1, 1.5, 2, 3 oder 5, höchstens
-`limits.maxWorkSpeed`), `maxWaiting` keine neuen Einsätze ab so vielen wartenden (0 bis 100, 0 = keine Grenze), `pauseAway` ohne offenes
-Spiel keine neuen. Antwort: Profil.
+Alles zum Einsatztempo auf einmal: Häufigkeit wie oben, `maxWaiting` keine neuen Einsätze ab so vielen wartenden (0 bis 100, 0 = keine
+Grenze), `pauseAway` ohne offenes Spiel keine neuen. Antwort: Profil.
 
 ```json
-{ "speed": 1.5, "work": 2, "maxWaiting": 10, "pauseAway": true }
+{ "speed": 1.5, "maxWaiting": 10, "pauseAway": true }
 ```
 
 ### PUT /api/v1/me/settings
@@ -1907,7 +1906,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 |---|---|
 | `system.registrationOpen` | `true`, `false` |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
-| `game.freeStations` / `game.maxSpeed` / `game.maxWorkSpeed` | 0 bis 10 / 1 bis 10 / 1 bis 5 |
+| `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
 | `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
 | `missions.expireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 1440 |

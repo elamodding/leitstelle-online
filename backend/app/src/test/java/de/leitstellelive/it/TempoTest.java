@@ -23,7 +23,7 @@ class TempoTest extends AdminFixtures {
 
     @AfterEach
     void restore() {
-        Map.of("game.maxSpeed", 5, "game.maxWorkSpeed", 2, "missions.workFactor", 1, "routing.speedFactor", 1,
+        Map.of("game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
                 "night.missionsFactor", nightFactor).forEach(settings::set);
     }
 
@@ -34,8 +34,8 @@ class TempoTest extends AdminFixtures {
         nightFactor = settings.getDouble("night.missionsFactor");
     }
 
-    private Response tempo(Client client, double speed, double work, int maxWaiting, boolean pauseAway) {
-        return put(client, "/api/v1/me/tempo", Map.of("speed", speed, "work", work, "maxWaiting", maxWaiting, "pauseAway", pauseAway));
+    private Response tempo(Client client, double speed, int maxWaiting, boolean pauseAway) {
+        return put(client, "/api/v1/me/tempo", Map.of("speed", speed, "maxWaiting", maxWaiting, "pauseAway", pauseAway));
     }
 
     private double workSpeed(long mission) {
@@ -55,52 +55,46 @@ class TempoTest extends AdminFixtures {
     @Test
     void playersChooseTheirTempoWithinTheLimits() {
         Client player = player();
-        JsonNode saved = tempo(player, 0.25, 1.5, 5, true).body();
+        JsonNode saved = tempo(player, 0.25, 5, true).body();
         assertThat(saved.get("gameSpeed").asDouble()).isEqualTo(0.25);
-        assertThat(saved.at("/tempo/work").asDouble()).isEqualTo(1.5);
         assertThat(saved.at("/tempo/maxWaiting").asInt()).isEqualTo(5);
         assertThat(saved.at("/tempo/pauseAway").asBoolean()).isTrue();
 
-        assertThat(tempo(player, 1.1, 1, 0, false).status()).as("keine Stufe").isEqualTo(400);
-        assertThat(tempo(player, 1, 1, -1, false).status()).isEqualTo(400);
-        assertThat(tempo(player, 10, 1, 0, false).status()).as("über der Grenze").isEqualTo(409);
-        assertThat(tempo(player, 1, 3, 0, false).status()).isEqualTo(409);
+        assertThat(tempo(player, 1.1, 0, false).status()).as("keine Stufe").isEqualTo(400);
+        assertThat(tempo(player, 1, -1, false).status()).isEqualTo(400);
+        assertThat(tempo(player, 10, 0, false).status()).as("über der Grenze").isEqualTo(409);
 
         Client owner = admin(Role.OWNER);
-        ok(put(owner, ADMIN + "/system/settings", Map.of("game.maxSpeed", 10, "game.maxWorkSpeed", 3)));
-        ok(tempo(player, 10, 3, 0, false));
-        ok(put(owner, ADMIN + "/system/settings", Map.of("game.maxSpeed", 2, "game.maxWorkSpeed", 1)));
-        ok(tempo(player, 10, 3, 3, false));
-    }
-
-    @Test
-    void workTempoChangesRunningMissions() {
-        Client player = player();
-        long vehicle = vehicle(player, station(player));
-        long mission = mission(player, 600, 100);
-        player.alarm(mission, vehicle);
-        eventually().until(() -> workEndsAt(mission) != null);
-        assertThat(workSpeed(mission)).isEqualTo(1);
-
-        ok(tempo(player, 1, 2, 0, false));
-        eventually().until(() -> workSpeed(mission) == 2);
-        assertThat(Duration.between(Instant.now(), workEndsAt(mission)).toSeconds()).isBetween(270L, 300L);
-        ok(tempo(player, 1, 0.5, 0, false));
-        eventually().until(() -> workSpeed(mission) == 0.5);
-        assertThat(Duration.between(Instant.now(), workEndsAt(mission)).toSeconds()).isBetween(1100L, 1200L);
+        ok(put(owner, ADMIN + "/system/settings", Map.of("game.maxSpeed", 10)));
+        ok(tempo(player, 10, 0, false));
+        ok(put(owner, ADMIN + "/system/settings", Map.of("game.maxSpeed", 2)));
+        ok(tempo(player, 10, 3, false));
     }
 
     @Test
     void teamSetsTheTempoForEveryone() {
         settings.set("missions.workFactor", 3);
-        settings.set("game.maxWorkSpeed", 1.5);
         Client player = player();
         long vehicle = vehicle(player, station(player));
-        db.sql("UPDATE users SET work_tempo = 2 WHERE id = :id").param("id", player.id).update();
         long mission = mission(player, 600, 100);
         player.alarm(mission, vehicle);
         eventually().until(() -> workEndsAt(mission) != null);
-        assertThat(workSpeed(mission)).as("das gewählte Tempo ist begrenzt").isEqualTo(4.5);
+        assertThat(workSpeed(mission)).isEqualTo(3);
+    }
+
+    /** Wie in der Migration V57: Wer schneller gearbeitet hat, macht mit dem gemeinsamen Tempo weiter. */
+    @Test
+    void runningWorkSwitchesToTheCommonPace() {
+        settings.set("missions.workFactor", 3);
+        Client player = player();
+        long mission = mission(player, 600, 100);
+        player.alarm(mission, vehicle(player, station(player)));
+        eventually().until(() -> workEndsAt(mission) != null);
+        double before = Duration.between(Instant.now(), workEndsAt(mission)).toMillis();
+        settings.set("missions.workFactor", 1);
+        db.sql("INSERT INTO jobs (type, ref_id, run_at) VALUES ('mission.pace', :id, now())").param("id", player.id).update();
+        eventually().until(() -> workSpeed(mission) == 1);
+        assertThat(Duration.between(Instant.now(), workEndsAt(mission)).toMillis() / before).isBetween(2.8, 3.1);
     }
 
     @Test
@@ -109,11 +103,11 @@ class TempoTest extends AdminFixtures {
         vehicle(player, station(player));
         double interval = settings.getDouble("missions.intervalSeconds");
         settings.set("night.missionsFactor", 1);
-        ok(tempo(player, 0.25, 1, 0, false));
+        ok(tempo(player, 0.25, 0, false));
         assertThat(Duration.between(Instant.now(), run(player)).toSeconds() / interval).isBetween(2.7, 5.3);
-        ok(tempo(player, 5, 1, 0, false));
+        ok(tempo(player, 5, 0, false));
         assertThat(Duration.between(Instant.now(), run(player)).toSeconds() / interval).isBetween(0.1, 0.3);
-        ok(tempo(player, 0, 1, 0, false));
+        ok(tempo(player, 0, 0, false));
         assertThat(run(player)).isNull();
     }
 
@@ -122,7 +116,7 @@ class TempoTest extends AdminFixtures {
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
         Client player = player();
         long vehicle = vehicle(player, station(player));
-        ok(tempo(player, 1, 1, 2, false));
+        ok(tempo(player, 1, 2, false));
         long first = mission(player, 600, 100);
         mission(player, 600, 100);
         int before = missions(player);

@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.36.0
+
+### Für Betreiber
+
+- **Einsatztempo:** Spieler wählen kein eigenes Arbeitstempo mehr, die Einstellung für die höchste Stufe entfällt. Unter „System“, „Einsatztempo“ bleibt
+  „Arbeitstempo am Einsatzort für alle“. Laufende Arbeiten stellt das Update auf das gemeinsame Tempo um,
+  schon begonnene Behandlungen von Patienten enden wie geplant
+- **Funk:** Neue Stimmen und Hintergrundgeräusche ersetzen die alten Aufnahmen, 235 Sätze und 12 Geräusche mit zusammen 4,3 MB, erzeugt mit ElevenLabs.
+  Der Server braucht dafür weiterhin keinen Zugang. Gesprochen werden nur angenommene Sprechwünsche, der Schalter unter „System“, „Funktionen“ bleibt derselbe
+- Die Datenbankmigration V57 läuft automatisch
+
 ## 0.35.0
 
 ### Für Betreiber
