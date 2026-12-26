@@ -75,6 +75,8 @@ export interface PlayerSettings {
   situationReports: boolean
   /** Leichtverletzte bringt die Besatzung selbst ins nächste passende Krankenhaus. */
   autoTransport: boolean
+  /** Steht namentlich in der Liste, wer gerade spielt. */
+  showOnline: boolean
   /** Die Einführung für neue Spieler läuft. */
   tutorial: boolean
   /** Die Fragen zur Spielweise stehen noch aus. */
@@ -1117,7 +1119,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING'
 
@@ -1484,6 +1486,47 @@ export interface Statistics {
   ranking: RankedPlayer[]
   /** Fehlt ohne abgeschlossenen Einsatz. */
   own?: RankedPlayer
+}
+
+export interface ActivityTotals {
+  finished: number
+  expired: number
+  /** Einnahmen aus Einsätzen und Transporten. */
+  credits: number
+}
+
+export interface ActivityDay {
+  day: string
+  missions: number
+  credits: number
+}
+
+/** Einsätze und Verdienst im Zeitraum und seit der Registrierung. */
+export interface Activity {
+  now: ActivityTotals
+  /** Der gleich lange Zeitraum davor. */
+  before: ActivityTotals
+  perDay: ActivityDay[]
+  /** Eingang nach Stunde des Tages, 24 Werte ab Mitternacht. */
+  hours: number[]
+  orgs: { name: Org; count: number }[]
+  keywords: { name: string; count: number }[]
+  vehicles: { name: string; count: number }[]
+  money: { source: 'mission' | 'person' | 'reward' | 'build' | 'staff' | 'other'; income: number; expense: number }[]
+  career: { since: string; totals: ActivityTotals; bestDay?: ActivityDay; longestStreak: number; buildings: number; vehicles: number; personnel: number }
+}
+
+/** Wer gerade spielt. */
+export interface Online {
+  count: number
+  /** Möchten nicht namentlich erscheinen. */
+  hidden: number
+  list: { userId: number; name: string; points: number; staff?: string; alliance?: string; comrade: boolean }[]
+  /** Verschiedene Spieler in den letzten 24 Stunden. */
+  today: number
+  players: number
+  peak: { online: number; at: string }
+  hours: { at: string; online?: number }[]
 }
 
 /** Leistung einer eigenen Wache im gewählten Zeitraum. */

@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.47.0
+
+### Für Betreiber
+
+- Neuer Schalter „Liste, wer gerade im Spiel ist“ unter „System“, „Funktionen“. Er gilt für den Knopf „Online“ und den Reiter in der Statistik
+- Spieler können sich in ihren Einstellungen aus der Liste nehmen. Sie zählen dann weiter mit, ihr Name fehlt
+- Der Verlauf und der Höchstwert kommen aus den Messungen der Server-Statistik. Direkt nach einer Neuinstallation ist er noch leer
+- Keine Datenbankmigration
+
 ## 0.46.0
 
 ### Für Betreiber

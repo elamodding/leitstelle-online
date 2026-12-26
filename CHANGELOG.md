@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.47.0
+
+Mehr Statistik für deine Leitstelle, und du siehst, wer gerade online ist.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Online:** Der neue Knopf im Menü zeigt, wer gerade spielt, mit Rang und Verbund. Leute aus deinem Verbund stehen oben. Dazu siehst du, wie viele in den
+  letzten 24 Stunden zugleich im Spiel waren
+- Möchtest du nicht namentlich in der Liste stehen, schalte es unter „Einstellungen“ ab
+- **Statistik mit Reitern:** Die Übersicht vergleicht Einsätze und Verdienst mit dem Zeitraum davor und zeigt sie Tag für Tag
+- Du siehst, womit du Credits verdienst und wofür du sie ausgibst
+- Unter „Einsätze“ steht, zu welcher Uhrzeit deine Einsätze eingehen, welche am häufigsten waren und welche Fahrzeuge am meisten fahren
+- **Deine Bilanz seit der Registrierung:** alle Einsätze, dein bester Tag und deine längste Serie
+
 ## 0.46.0
 
 Zugführer auf jedem Einsatzleitwagen, Schulen warten bis zu einem Tag, Meilensteine belohnen alle, und beim MTF Drohne hast du die Wahl.

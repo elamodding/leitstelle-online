@@ -44,7 +44,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Dienst. Ihre Besatzung ergibt sich bei jedem Alarm neu, ohne zwei AGT rückt nichts aus. Berufsfeuerwehren rücken sofort aus und bekommen Gehalt
 - Personal durch Werbung über bis zu drei Tage; Freiwillige Feuerwehren planen Öffentlichkeitsarbeit, die eine KI oder
   feste Regeln bewerten
-- Statistik mit Hilfsfrist, Auslastung und Rangliste; Abdeckungskarte über das Straßennetz
+- Statistik mit Einsätzen, Verdienst, Hilfsfrist, Auslastung und Rangliste; Liste, wer gerade online ist; Abdeckungskarte über das Straßennetz
 - Nachts freiere Straßen und weniger Einsätze
 - Verbundschat mit Flüstern, Löschen und Melden; Verbundsfunk
 - Einsätze aus 223 Vorlagen für alle Organisationen im Umkreis der eigenen Wachen, mit

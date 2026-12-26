@@ -3,6 +3,8 @@ package de.leitstellelive.realtime;
 import de.leitstellelive.missions.MissionGenerator;
 import de.leitstellelive.users.UserService;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.simp.user.SimpUser;
@@ -28,6 +30,11 @@ public class Presence {
 
     public int onlineCount() {
         return registry.getUserCount();
+    }
+
+    /** Wer gerade verbunden ist. */
+    public Set<Long> online() {
+        return registry.getUsers().stream().map(SimpUser::getName).map(Long::valueOf).collect(Collectors.toSet());
     }
 
     /** Offene Verbindungen, mehrere Browserfenster eines Spielers zählen einzeln. */

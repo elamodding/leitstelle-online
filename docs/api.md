@@ -207,6 +207,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
 | `autoTransport` | Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus mit freiem Bett | `true`, `false` | `false` |
+| `showOnline` | steht namentlich in der [Liste, wer gerade spielt](#wer-gerade-spielt) | `true`, `false` | `true` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `learning` | nach der Einführung das nächste Ziel anzeigen. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
@@ -1049,6 +1050,41 @@ Alle eigenen Wachen mit Stellplätzen. `open`/`limit`: offene und höchstens zug
 - `utilization`: Anteil der Zeit in Einsätzen je Organisation, 0 bis 1.
 - `ranking`: die ersten 20 nach abgeschlossenen eigenen Einsätzen, höchstens eine Minute alt. `own` fehlt ohne
   abgeschlossenen Einsatz.
+
+### GET /api/v1/statistics/activity?days={1|7|30}
+
+```json
+{ "now": { "finished": 42, "expired": 3, "credits": 38200 }, "before": { "finished": 30, "expired": 1, "credits": 25000 },
+  "perDay": [ { "day": "2026-01-10", "missions": 6, "credits": 5400 } ], "hours": [ 0, 0, 1 ],
+  "orgs": [ { "name": "fire", "count": 30 } ], "keywords": [ { "name": "Mülleimerbrand", "count": 9 } ],
+  "vehicles": [ { "name": "Florian Berlin 1/44/1 (LF 20)", "count": 21 } ],
+  "money": [ { "source": "mission", "income": 38200, "expense": 0 } ],
+  "career": { "since": "2026-01-01T10:00:00Z", "totals": { "finished": 210, "expired": 9, "credits": 190000 },
+    "bestDay": { "day": "2026-01-05", "missions": 40, "credits": 36000 }, "longestStreak": 9,
+    "buildings": 6, "vehicles": 14, "personnel": 88 } }
+```
+
+- `before`: der gleich lange Zeitraum davor. `credits`: Einnahmen aus Einsätzen und Transporten.
+- `hours`: 24 Werte, eingegangene Einsätze nach Stunde des Tages. Tage und Stunden nach deutscher Zeit.
+- `orgs`, `keywords`, `vehicles`: abgeschlossene Einsätze, bei Fahrzeugen erreichte. Höchstens zehn Einträge bei den beiden letzten.
+- `money`: alle Buchungen, `source` ist `mission`, `person` (Transporte), `reward`, `build`, `staff` oder `other`.
+- Großlagen und Testeinsätze zählen bei den Einsätzen nicht. `bestDay` fehlt ohne abgeschlossenen Einsatz.
+
+### Wer gerade spielt
+
+`GET /api/v1/online`, höchstens 30 Abfragen je Minute. 404, wenn das Team die Liste abgeschaltet hat (`world.features.onlineList`).
+
+```json
+{ "count": 14, "hidden": 1,
+  "list": [ { "userId": 7, "name": "Florian_1", "points": 5200, "staff": "MODERATOR", "alliance": "FWB", "comrade": true } ],
+  "today": 25, "players": 31, "peak": { "online": 17, "at": "2026-01-09T19:20:00Z" },
+  "hours": [ { "at": "2026-01-10T18:00:00Z", "online": 12 } ] }
+```
+
+- `list`: erst man selbst, dann der eigene Verbund (`comrade`), höchstens 500. `staff` und `alliance` (Kürzel) können fehlen.
+- `hidden`: Spieler, die `showOnline` abgeschaltet haben. Sie zählen in `count` mit.
+- `today`: verschiedene Spieler in den letzten 24 Stunden. `peak`: Höchstwert der letzten 30 Tage.
+- `hours`: höchster Wert je Stunde, `online` fehlt ohne Messung.
 
 ### GET /api/v1/coverage?minutes={1–20}&org={fire}
 

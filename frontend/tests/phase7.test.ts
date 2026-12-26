@@ -5,7 +5,7 @@ import { useGame } from '@/game'
 import { isRinging } from '@/lib/call'
 import { bandLabels, bandOf, cornerOf, COVERAGE_COLORS, TILE, tilesOf } from '@/lib/coverage'
 import { progressOf, waitsForTransport } from '@/lib/mission'
-import { inTimeShare } from '@/lib/statistics'
+import { change, dayName, inTimeShare, shortDay } from '@/lib/statistics'
 import type { Mission } from '@/lib/types'
 import { useMissionList } from '@/missionList'
 
@@ -80,6 +80,19 @@ describe('coverage', () => {
 })
 
 describe('statistics', () => {
+  it('compares with the period before', () => {
+    expect(change(112, 100)).toBe('12 % mehr')
+    expect(change(50, 100)).toBe('50 % weniger')
+    expect(change(0, 3)).toBe('100 % weniger')
+    expect(change(4, 0)).toBe('davor keine')
+    expect(change(0, 0)).toBe('unverändert')
+    expect(change(1001, 1000)).toBe('fast unverändert')
+  })
+  it('names days in German', () => {
+    expect(shortDay('2026-01-05')).toMatch(/^05\.01\.?$/)
+    expect(dayName('2026-01-05')).toBe('05.01.2026')
+  })
+
   it('counts missed missions as too late', () => {
     expect(inTimeShare({ limitMinutes: 12, inTime: 3, late: 1, missed: 2 })).toBe(0.5)
     expect(inTimeShare({ limitMinutes: 12, inTime: 0, late: 0, missed: 0 })).toBeUndefined()

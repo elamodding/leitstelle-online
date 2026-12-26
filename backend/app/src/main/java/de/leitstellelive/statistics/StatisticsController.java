@@ -1,6 +1,7 @@
 package de.leitstellelive.statistics;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.routing.RoutingClient.Coverage;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
@@ -24,12 +25,19 @@ class StatisticsController {
     private final StatisticsService statistics;
     private final StationStatistics stations;
     private final CoverageService coverage;
+    private final ActivityStatistics activity;
+    private final OnlinePlayers online;
+    private final GameSettings settings;
     private final RateLimiter limiter;
 
-    StatisticsController(StatisticsService statistics, StationStatistics stations, CoverageService coverage, RateLimiter limiter) {
+    StatisticsController(StatisticsService statistics, StationStatistics stations, CoverageService coverage, ActivityStatistics activity,
+                         OnlinePlayers online, GameSettings settings, RateLimiter limiter) {
         this.statistics = statistics;
         this.stations = stations;
         this.coverage = coverage;
+        this.activity = activity;
+        this.online = online;
+        this.settings = settings;
         this.limiter = limiter;
     }
 
@@ -38,6 +46,23 @@ class StatisticsController {
                                             @RequestParam(defaultValue = "7") int days) {
         check(user, days);
         return statistics.of(user.id(), days);
+    }
+
+    /** Einsätze, Verdienst und Fahrzeuge im Verlauf, dazu die Zahlen seit der Registrierung. */
+    @GetMapping("/statistics/activity")
+    ActivityStatistics.Activity activity(@AuthenticationPrincipal SessionUser user, @RequestParam(defaultValue = "7") int days) {
+        check(user, days);
+        return activity.of(user.id(), days);
+    }
+
+    /** Wer gerade spielt. */
+    @GetMapping("/online")
+    OnlinePlayers.Online online(@AuthenticationPrincipal SessionUser user) {
+        if (!settings.getBoolean("feature.onlineList")) {
+            throw ApiException.notFound("Diese Übersicht ist abgeschaltet.");
+        }
+        limiter.check("online:" + user.id(), 30, Duration.ofMinutes(1));
+        return online.seenBy(user.id());
     }
 
     /** Alle eigenen Wachen im Überblick. */

@@ -85,6 +85,76 @@ class StatisticsTest extends AllianceFixtures {
                 Boolean.class)).isTrue();
     }
 
+    private JsonNode activity(Client client, int days) {
+        Response response = client.get("/api/v1/statistics/activity?days=" + days);
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+        return response.body();
+    }
+
+    /** Vor so vielen Tagen abgeschlossen und bezahlt. */
+    private void done(Client client, int daysAgo, long credits) {
+        long mission = mission(client, 60, 100);
+        db.sql("UPDATE missions SET state = 'DONE', created_at = now() - make_interval(days => :d), finished_at = now() - make_interval(days => :d) WHERE id = :id")
+                .param("d", daysAgo).param("id", mission).update();
+        db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id, created_at) "
+                        + "VALUES (:user, :amount, 0, 'Einsatz', 'mission', :id, now() - make_interval(days => :d))")
+                .param("user", client.id).param("amount", credits).param("id", mission).param("d", daysAgo).update();
+    }
+
+    @Test
+    void activityComparesWithThePeriodBeforeAndKnowsTheCareer() {
+        Client player = player();
+        done(player, 1, 100);
+        done(player, 1, 200);
+        done(player, 2, 300);
+        done(player, 9, 50);
+        done(player, 200, 7);
+        long test = mission(player, 60, 100);
+        db.sql("UPDATE missions SET special = 'TEST', state = 'DONE', finished_at = now() WHERE id = :id").param("id", test).update();
+
+        JsonNode result = activity(player, 7);
+        assertThat(result.at("/now/finished").asInt()).isEqualTo(3);
+        assertThat(result.at("/now/credits").asInt()).isEqualTo(600);
+        assertThat(result.at("/before/finished").asInt()).isEqualTo(1);
+        assertThat(result.at("/before/credits").asInt()).isEqualTo(50);
+        assertThat(result.get("perDay")).hasSize(8);
+        assertThat(result.at("/perDay/6/missions").asInt()).as("gestern").isEqualTo(2);
+        assertThat(result.at("/perDay/6/credits").asInt()).isEqualTo(300);
+        assertThat(result.get("hours")).hasSize(24);
+        assertThat(java.util.stream.StreamSupport.stream(result.get("hours").spliterator(), false).mapToInt(JsonNode::asInt).sum()).isEqualTo(3);
+        assertThat(result.at("/orgs/0/count").asInt()).isEqualTo(3);
+        assertThat(result.at("/keywords/0/name").asText()).isEqualTo("Testeinsatz");
+        assertThat(result.at("/money")).anyMatch(m -> m.get("source").asText().equals("mission") && m.get("income").asInt() == 600);
+        JsonNode career = result.get("career");
+        assertThat(career.at("/totals/finished").asInt()).isEqualTo(5);
+        assertThat(career.at("/totals/credits").asInt()).isEqualTo(657);
+        assertThat(career.at("/bestDay/missions").asInt()).isEqualTo(2);
+        assertThat(career.at("/bestDay/credits").asInt()).isEqualTo(300);
+        assertThat(career.get("longestStreak").asInt()).isEqualTo(2);
+        assertThat(player.get("/api/v1/statistics/activity?days=2").status()).isEqualTo(400);
+    }
+
+    @Test
+    void arrivedVehiclesAreCounted() {
+        Client player = player();
+        long vehicle = vehicle(player, station(player));
+        long mission = mission(player, 1, 500);
+        ok(player.alarm(mission, vehicle));
+        eventually().until(() -> missionState(mission).equals("DONE"));
+        JsonNode result = activity(player, 1);
+        assertThat(result.at("/vehicles/0/count").asInt()).isEqualTo(1);
+        assertThat(result.at("/career/vehicles").asInt()).isEqualTo(1);
+        assertThat(result.at("/career/bestDay/missions").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void newPlayersHaveNoBestDay() {
+        JsonNode result = activity(player(), 30);
+        assertThat(result.at("/career").has("bestDay")).isFalse();
+        assertThat(result.at("/career/longestStreak").asInt()).isZero();
+        assertThat(result.get("vehicles")).isEmpty();
+    }
+
     @Test
     void stationsShareTheIncomeOfTheirVehicles() {
         Client player = player();
