@@ -515,7 +515,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
               "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0, "courseMaxWait": 1440, "leaderBonus": 0.1, "leaderVehicles": 3,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
-              "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400,
+              "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400, "campaignHours": 12,
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "dispatchers": 5, "dispatchPerDay": 5, "dispatchTrainingMinutes": 360.0, "dispatchCredits": 0.5, "dispatcherCost": 5000, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
@@ -762,12 +762,13 @@ wieder heim. Solange eines von beiden gesetzt ist, zählt sie nicht zur Besatzun
 
 ### Personalwerbung
 
-Neues Personal kommt nur über Werbung, eine je Wache zur selben Zeit. Die Leute kommen verteilt über die Laufzeit.
+Neues Personal kommt nur über Werbung, eine je Wache zur selben Zeit. Die Leute kommen verteilt über die Laufzeit. Ein laufender Booster `STAFF`
+verkürzt sie und bringt entsprechend mehr Leute.
 Läuft schon eine, oder ist die Wache voll: 409.
 
 | Aufruf | Wirkung |
 |---|---|
-| `POST /api/v1/buildings/{id}/advertising` | `{ "strength": 2, "days": 3 }`: bezahlte Werbung, Stärke 1 bis 5, 1 bis 3 Tage, `limits.campaignCost` × Stärke × Tage Credits. Antwort: Gebäude. Nicht bei Freiwilligen Feuerwehren (409) |
+| `POST /api/v1/buildings/{id}/advertising` | `{ "strength": 2, "days": 3 }`: bezahlte Werbung, Stärke 1 bis 5, `days` 1 bis 3 Laufzeitschritte zu je `limits.campaignHours` Stunden, `limits.campaignCost` × Stärke × `days` Credits. Antwort: Gebäude. Nicht bei Freiwilligen Feuerwehren (409) |
 | `POST /api/v1/buildings/{id}/public-relations` | `{ "description": "...", "days": 3 }`: kostenlose Öffentlichkeitsarbeit einer Freiwilligen Feuerwehr, 20 bis 800 Zeichen. Eine frühere Beschreibung noch einmal: 409. Höchstens 10 je Stunde |
 | `POST /api/v1/buildings/{id}/public-relations/answers` | `{ "answers": ["...", ""] }`: Antworten auf die Rückfragen in deren Reihenfolge, je höchstens 400 Zeichen, leer ist erlaubt. Danach steht die Bewertung fest. Ohne offene Rückfragen: 409 |
 
@@ -1798,6 +1799,7 @@ Recht `ECONOMY`.
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
 | `staff.salaryPerHour`, `economy.doctorCost`, `patients.teleDoctorCost`, `patients.onSiteCredits` | 0 bis 100.000 |
 | `campaigns.questions` | Wahrheitswert |
+| `campaigns.stepHours` | 1 bis 24 |
 | `campaigns.costPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |

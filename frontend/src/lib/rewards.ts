@@ -3,10 +3,10 @@ import type { Booster, BoosterKind, Gift, RewardClaim, Rewards, SpecialReward } 
 
 export const KIND_NAME: Record<BoosterKind, string> = {
   SPEED: 'Fahrgeschwindigkeit', WORK: 'Einsatzgeschwindigkeit', CREDITS: 'Credits', BUILD: 'Baugeschwindigkeit',
-  TRAINING: 'Lehrgangsgeschwindigkeit',
+  TRAINING: 'Lehrgangsgeschwindigkeit', STAFF: 'Personalgewinnung',
 }
 /** Kurz genug für die Leiste oben. */
-export const KIND_SHORT: Record<BoosterKind, string> = { SPEED: 'Fahrt', WORK: 'Einsatz', CREDITS: 'Credits', BUILD: 'Bau', TRAINING: 'Lehrgang' }
+export const KIND_SHORT: Record<BoosterKind, string> = { SPEED: 'Fahrt', WORK: 'Einsatz', CREDITS: 'Credits', BUILD: 'Bau', TRAINING: 'Lehrgang', STAFF: 'Personal' }
 /** Was ein Booster genau bewirkt. */
 export const KIND_EFFECT: Record<BoosterKind, string> = {
   SPEED: 'Fahrten, die in dieser Zeit beginnen, sind entsprechend schneller am Ziel.',
@@ -14,6 +14,7 @@ export const KIND_EFFECT: Record<BoosterKind, string> = {
   CREDITS: 'Mehr Credits für Einsätze, Transporte und versorgte Patienten.',
   BUILD: 'Bauarbeiten, die in dieser Zeit beginnen, sind schneller fertig.',
   TRAINING: 'Lehrgänge, die in dieser Zeit beginnen, dauern kürzer.',
+  STAFF: 'Personalwerbung und Öffentlichkeitsarbeit, die in dieser Zeit beginnen, sind schneller fertig und bringen mehr Leute.',
 }
 export const KINDS = Object.keys(KIND_NAME) as BoosterKind[]
 

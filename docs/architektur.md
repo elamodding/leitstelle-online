@@ -832,8 +832,9 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
 | `staff.salaryPerHour` | 10 | Gehalt je Person und Stunde bei Berufsfeuerwehren, hauptamtlichem THW und Disponenten |
 | `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände |
-| `campaigns.costPerDay` | 400 | Preis der Werbung je Tag und Stärke |
-| `campaigns.membersPerDay` | 1.0 | neue Personen je Tag und Stärke im Mittel (± 30 %) |
+| `campaigns.stepHours` | 12 | Laufzeitschritt der Werbung in Stunden, Spieler wählen einen bis drei |
+| `campaigns.costPerDay` | 400 | Preis der Werbung je Laufzeitschritt und Stärke |
+| `campaigns.membersPerDay` | 1.0 | neue Personen je Laufzeitschritt und Stärke im Mittel (± 30 %) |
 | `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer ehrenamtlichen Wache |
 | `turnout.fireMinSeconds`, `turnout.fireMaxSeconds` | 20, 40 | Ausrückzeit einer Berufsfeuerwehr |

@@ -27,15 +27,15 @@ class CampaignController {
 
     record AdvertisingRequest(@Min(value = 1, message = "Die Stärke geht von 1 bis 5.")
                               @Max(value = Rating.MAX_STRENGTH, message = "Die Stärke geht von 1 bis 5.") int strength,
-                              @Min(value = 1, message = "Eine Aktion dauert 1 bis 3 Tage.")
-                              @Max(value = 3, message = "Eine Aktion dauert 1 bis 3 Tage.") int days) {
+                              @Min(value = 1, message = "Wähle eine der drei Laufzeiten.")
+                              @Max(value = 3, message = "Wähle eine der drei Laufzeiten.") int days) {
     }
 
     record PublicRequest(@NotBlank(message = "Bitte beschreibe die Aktion.")
                          @Size(min = 20, max = 800, message = "Bitte beschreibe die Aktion mit 20 bis 800 Zeichen.")
                          String description,
-                         @Min(value = 1, message = "Eine Aktion dauert 1 bis 3 Tage.")
-                         @Max(value = 3, message = "Eine Aktion dauert 1 bis 3 Tage.") int days) {
+                         @Min(value = 1, message = "Wähle eine der drei Laufzeiten.")
+                         @Max(value = 3, message = "Wähle eine der drei Laufzeiten.") int days) {
     }
 
     /** @param answers in der Reihenfolge der Rückfragen, leer für „ohne Antwort“ */

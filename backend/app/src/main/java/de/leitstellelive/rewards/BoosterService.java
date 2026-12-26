@@ -49,7 +49,9 @@ public class BoosterService {
         /** Bauarbeiten, die während der Laufzeit beginnen */
         BUILD("Baugeschwindigkeit"),
         /** Lehrgänge, die während der Laufzeit beginnen */
-        TRAINING("Lehrgangsgeschwindigkeit");
+        TRAINING("Lehrgangsgeschwindigkeit"),
+        /** Personalwerbung, die während der Laufzeit beginnt: schneller fertig und mehr Leute */
+        STAFF("Personalgewinnung");
 
         private final String label;
 
