@@ -21,7 +21,7 @@ import { useMissionList } from '@/missionList'
 const game = shallowReactive({ missions: new Map<number, Mission>(), buildings: new Map<number, Building>() })
 vi.mock('@/game', () => ({ useGame: () => game }))
 
-const open: RequirementStatus = { category: 'Fahrzeuge', label: 'Löschfahrzeug', required: 1, present: 0 }
+const open: RequirementStatus = { type: 'vehicle', key: 'LF', category: 'Fahrzeuge', label: 'Löschfahrzeug', required: 1, present: 0 }
 const done: RequirementStatus = { ...open, present: 1 }
 
 function mission(id: number, extra: Partial<Mission> = {}): Mission {
@@ -34,6 +34,11 @@ function mission(id: number, extra: Partial<Mission> = {}): Mission {
     credits: 100,
     vehiclesEnroute: 0,
     vehiclesOnSite: 0,
+    durationSeconds: 100,
+    workRemainingMs: 100_000,
+    queued: [],
+    persons: [],
+    requirements: [open],
     withEnroute: [open],
     helpfulTypes: [[1]],
     ...extra,
@@ -73,17 +78,19 @@ describe('formatMoment', () => {
 describe('arrangeMissions', () => {
   const list = [
     mission(2, { keyword: 'Zimmerbrand', credits: 900, lat: 52.1 }),
-    mission(1, { keyword: 'Ölspur', credits: 500, lat: 52.3, vehiclesEnroute: 1, address: 'Ahornweg 3' }),
-    mission(3, { keyword: 'Wohnhausbrand', previousKeyword: 'Kellerbrand', credits: 900, lat: 52.2, vehiclesOnSite: 1 }),
+    mission(1, { keyword: 'Ölspur', credits: 500, lat: 52.3, vehiclesEnroute: 1, withEnroute: [done], address: 'Ahornweg 3' }),
+    mission(3, { keyword: 'Wohnhausbrand', previousKeyword: 'Kellerbrand', credits: 900, lat: 52.2, vehiclesOnSite: 1, requirements: [done], withEnroute: [done] }),
   ]
   const ids = (sort: MissionSort, search = '', phases: MissionPhase[] = [], stations = [{ lat: 52, lon: 13 }]) =>
     arrangeMissions(list, { sort, search, phases: new Set(phases), stations }).map((m) => m.id)
 
-  it('sorts in four ways with the id as tie breaker', () => {
+  it('sorts in every way with the id as tie breaker', () => {
     expect(ids('oldest')).toEqual([1, 2, 3])
     expect(ids('newest')).toEqual([3, 2, 1])
     expect(ids('credits')).toEqual([2, 3, 1])
     expect(ids('distance')).toEqual([2, 3, 1])
+    // Zuerst, wo noch niemand ist, zuletzt, was von allein läuft.
+    expect(ids('urgent')).toEqual([2, 1, 3])
   })
 
   it('measures the distance to the nearest station and tolerates none', () => {
@@ -258,16 +265,17 @@ describe('missionList store', () => {
   it('counts, toggles filters and remembers the sort order', async () => {
     game.missions = new Map([
       [1, mission(1)],
-      [2, mission(2, { vehiclesEnroute: 1 })],
+      [2, mission(2, { vehiclesEnroute: 1, withEnroute: [done] })],
+      [3, mission(3, { vehiclesEnroute: 1 })],
     ])
     stored.set('missionSort', 'credits')
     const list = useMissionList()
     expect(list.sort).toBe('credits')
-    expect(list.counts).toEqual({ open: 1, enroute: 1, working: 0 })
+    expect(list.counts).toEqual({ open: 1, short: 1, enroute: 1, working: 0 })
     list.togglePhase('enroute')
     expect(list.visible.map((m) => m.id)).toEqual([2])
     list.togglePhase('enroute')
-    expect(list.visible).toHaveLength(2)
+    expect(list.visible).toHaveLength(3)
     list.sort = 'newest'
     await Promise.resolve()
     expect(stored.get('missionSort')).toBe('newest')

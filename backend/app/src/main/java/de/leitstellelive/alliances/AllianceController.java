@@ -3,6 +3,7 @@ package de.leitstellelive.alliances;
 import de.leitstellelive.system.AllianceMap;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.ConstructionService.Demolition;
+import de.leitstellelive.buildings.ConstructionService.Relocation;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
@@ -101,6 +102,13 @@ class AllianceController {
     }
 
     record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key) {
+    }
+
+    /** @param fee Kosten, die dem Spieler angezeigt wurden */
+    record RelocateRequest(@DecimalMin(value = "-90", message = "Ungültige Position.")
+                           @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
+                           @DecimalMin(value = "-180", message = "Ungültige Position.")
+                           @DecimalMax(value = "180", message = "Ungültige Position.") double lon, long fee) {
     }
 
     private final AllianceService alliances;
@@ -269,6 +277,18 @@ class AllianceController {
     @GetMapping("/alliance/buildings/{id}/demolition")
     Demolition demolition(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return buildings.demolition(user.id(), id);
+    }
+
+    @GetMapping("/alliance/buildings/{id}/relocation")
+    Relocation relocation(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return buildings.relocation(user.id(), id);
+    }
+
+    /** Verschiebt ein falsch platziertes Gebäude. */
+    @PutMapping("/alliance/buildings/{id}/position")
+    Building relocate(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                      @Valid @RequestBody RelocateRequest body) {
+        return buildings.relocate(user.id(), id, new LatLon(body.lat, body.lon), body.fee);
     }
 
     @DeleteMapping("/alliance/buildings/{id}")

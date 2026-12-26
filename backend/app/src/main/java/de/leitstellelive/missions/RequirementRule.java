@@ -19,8 +19,13 @@ public interface RequirementRule {
     record Unit(VehicleType type, int crew, Map<String, Integer> trainings) {
     }
 
-    /** Ergebnis: {@code category} ist die Überschrift in der Oberfläche, z. B. „Fahrzeuge“. */
-    record Status(String category, String label, long required, long present) {
+    /**
+     * Ergebnis: {@code category} ist die Überschrift in der Oberfläche, z. B. „Fahrzeuge“.
+     *
+     * @param type Art der Anforderung wie in {@link RequirementRule#type()}
+     * @param key  Fahrzeugfunktion, Organisation, Lehrgang oder Fähigkeit
+     */
+    record Status(String type, String key, String category, String label, long required, long present) {
         public long missing() {
             return Math.max(0, required - present);
         }

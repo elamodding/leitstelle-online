@@ -13,7 +13,7 @@ export const SUSPICION_LABEL: Record<Suspicion['kind'], string> = {
   NONSTOP: 'Spielt ohne Pause', SHARED_IP: 'Gemeinsame Adresse im Verbund', DONATIONS: 'Auffällige Spenden',
 }
 export const LOGIN_LABEL: Record<LoginKind, string> = {
-  REGISTER: 'Registrierung', LOGIN: 'Anmeldung', FAILED: 'Fehlversuch', ADMIN: 'Admin-Bereich',
+  REGISTER: 'Registrierung', LOGIN: 'Anmeldung', FAILED: 'Fehlversuch', ADMIN: 'Admin-Bereich', RESET: 'Neues Passwort',
 }
 /** Zeitgesteuerte Aufgaben des Servers. */
 export const JOB_LABEL: Record<string, string> = {

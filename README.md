@@ -8,7 +8,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 
 ### Was geht
 
-- Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), Abmeldung
+- Registrierung, Anmeldung (Spielername oder E-Mail-Adresse), neues Passwort per Code (E-Mail oder Discord), Abmeldung
 - Karte auf Deutschland begrenzt (Grenzen zum Bauen und für Einsätze einstellbar), Ortssuche, Ebenen für
   Wachen, Krankenhäuser, Einsätze und Fahrzeuge, Vollbild
 - Feuerwache, Rettungswache, Notarztstandort, Polizeirevier, Bereitschaftspolizei, Krankenhaus,
@@ -18,7 +18,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - THW-Ortsverband ab dem ersten Gebäude; Ortsverband des Rettungsdienstes, Wasser-, Berg- und Seenotrettung, Luftrettungsstation und
   Polizeihubschrauberstaffel, jeweils ab drei bzw. fünf eigenen Gebäuden; Wasser-, Berg- und Seenotrettung nur nahe
   an Gewässern, Bergen oder der Küste. Dazu vier weitere Schulen
-- Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Abriss mit Erstattung in den ersten 24 Stunden
+- Bauzeiten, Ausbaustufen (je Stufe ein Stellplatz), Überspringen gegen Credits, Verschieben, Abriss mit Erstattung in den ersten 24 Stunden
 - Erweiterungen für Feuerwache (z. B. Rettungsdienst, Wasserrettung, Werk- und Flughafenfeuerwehr, Bahnrettung, Waldbrand),
   Polizeirevier, THW-Ortsverband, Krankenhaus und Schulen. Sie schalten Fahrzeuge frei, bringen eigene Plätze und Einsätze
 - Ausrüstung: 59 Anhänger, Abrollbehälter und Rollcontainer. Sie gehören fest zu einem Fahrzeug und rücken mit ihm aus

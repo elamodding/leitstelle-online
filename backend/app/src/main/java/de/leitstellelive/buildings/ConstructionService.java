@@ -28,7 +28,9 @@ import de.leitstellelive.users.UserService;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -57,6 +59,10 @@ public class ConstructionService implements JobHandler {
      * @param freeUntil bis dahin ist er kostenlos und wird alles erstattet
      */
     public record Demolition(long refund, long fee, Instant freeUntil) {
+    }
+
+    /** @param nextAt vorher geht es nicht noch einmal, sonst {@code null} */
+    public record Relocation(long fee, Instant freeUntil, Instant nextAt) {
     }
 
     static final String JOB = "building.construction";
@@ -194,6 +200,25 @@ public class ConstructionService implements JobHandler {
     public void demolish(long userId, long buildingId, long acceptedFee) {
         demolish(own(userId, buildingId), acceptedFee, account(userId));
         buildings.requireFirstVehicleAffordable(userId, true);
+    }
+
+    public Relocation relocation(long userId, long buildingId) {
+        return relocation(buildings.find(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(ConstructionService::notFound));
+    }
+
+    public Building relocate(long userId, long buildingId, LatLon position, long acceptedFee) {
+        // Der Bauplatz wird vor der Transaktion geprüft, denn das fragt den Routing-Dienst.
+        Plan plan = buildings.planMove(buildings.find(buildingId).filter(b -> b.userId() == userId)
+                .orElseThrow(ConstructionService::notFound), position);
+        return tx.execute(status -> {
+            if (users.isPracticing(userId)) {
+                throw ApiException.conflict("In der Übungsstadt bleiben die Gebäude, wo sie sind.");
+            }
+            relocate(own(userId, buildingId), plan, acceptedFee, account(userId));
+            buildings.requireFirstVehicleAffordable(userId);
+            return buildings.find(buildingId).orElseThrow();
+        });
     }
 
     private Building own(long userId, long buildingId) {
@@ -389,6 +414,53 @@ public class ConstructionService implements JobHandler {
                                     SELECT e.id FROM equipment e WHERE e.building_id = :id AND e.bought_in = :id))""")
                 .param("id", building.id()).param("user", building.userId()).param("built", Sql.ts(built))
                 .query(Long.class).single();
+    }
+
+    /**
+     * Was das Verschieben kostet: anfangs nichts, denn wer sich beim Platzieren vertan hat, soll nicht dafür zahlen.
+     *
+     * @param nextAt vorher geht es nicht noch einmal, {@code null} wenn es sofort geht
+     */
+    public Relocation relocation(Building building) {
+        return db.sql("SELECT created_at, moved_at FROM buildings WHERE id = :id").param("id", building.id()).query((rs, i) -> {
+            Instant freeUntil = Sql.instant(rs, "created_at").plus(Duration.ofHours(settings.getLong("relocation.freeHours")));
+            if (freeUntil.isAfter(Sql.now())) {
+                return new Relocation(0, freeUntil, null);
+            }
+            Instant moved = Sql.instant(rs, "moved_at");
+            Instant next = moved == null ? null : moved.plus(Duration.ofHours(settings.getLong("relocation.waitHours")));
+            long price = prices.building(catalog.buildingType(building.typeId()).cost());
+            return new Relocation(price * settings.getLong("relocation.feePercent") / 100, freeUntil,
+                    next != null && next.isAfter(Sql.now()) ? next : null);
+        }).single();
+    }
+
+    /** Verschiebt ein Gebäude mit allem, was dazugehört. Alle Fahrzeuge müssen da sein, sonst wäre es eine Abkürzung zum Einsatz. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void relocate(Building building, Plan plan, long acceptedFee, Account account) {
+        buildings.requireIdle(building.id());
+        if (!building.courses().isEmpty()) {
+            throw ApiException.conflict("Hier läuft noch ein Lehrgang. Warte, bis er vorbei ist.");
+        }
+        Relocation offer = relocation(building);
+        if (offer.nextAt() != null) {
+            throw ApiException.conflict("Du hast dieses Gebäude erst vor Kurzem verschoben. Das geht nur alle "
+                    + settings.getLong("relocation.waitHours") + " Stunden.");
+        }
+        if (offer.fee() > acceptedFee) {
+            throw ApiException.conflict("Das Verschieben kostet jetzt " + offer.fee() + " Credits. Bitte bestätige es neu.");
+        }
+        // Eine Wasserrettung braucht auch am neuen Ort ein Gewässer.
+        Set<String> parts = new HashSet<>(building.extensions());
+        building.constructions().forEach(c -> parts.add(c.key()));
+        plan.type().extensions().stream().filter(e -> parts.contains(e.key()))
+                .forEach(e -> catalog.buildingTypes().stream().filter(t -> t.key().equals(e.countsAs()))
+                        .forEach(t -> buildings.requireTerrain(t, e.name(), plan.position())));
+        db.sql("UPDATE buildings SET moved_at = :now WHERE id = :id").param("now", Sql.ts(Sql.now())).param("id", building.id()).update();
+        buildings.move(building.id(), plan);
+        if (offer.fee() > 0) {
+            account.book(-offer.fee(), "Verschoben: " + building.name(), "relocation", building.id());
+        }
     }
 
     /** Fahrzeuge und Personal gehen mit. Niemand darf von dort oder dorthin unterwegs sein. */

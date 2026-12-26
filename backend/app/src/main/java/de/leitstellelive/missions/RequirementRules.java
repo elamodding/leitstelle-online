@@ -113,7 +113,7 @@ public class RequirementRules {
             long required = requirement.get("count").asLong();
             long present = units.stream().filter(u -> u.type().hasRole(role)).count();
             long missing = Math.max(0, required - present);
-            return new Status("Fahrzeuge", catalog.role(role).labelFor(missing == 0 ? required : missing), required,
+            return new Status(type(), role, "Fahrzeuge", catalog.role(role).labelFor(missing == 0 ? required : missing), required,
                     present);
         }
     }
@@ -136,7 +136,7 @@ public class RequirementRules {
         public Status evaluate(JsonNode requirement, List<Unit> units) {
             String org = requirement.get("org").asText();
             long present = units.stream().filter(u -> u.type().org().equals(org)).mapToLong(Unit::crew).sum();
-            return new Status("Personal", LABELS.getOrDefault(org, org), requirement.get("count").asLong(), present);
+            return new Status(type(), org, "Personal", LABELS.getOrDefault(org, org), requirement.get("count").asLong(), present);
         }
     }
 
@@ -159,7 +159,7 @@ public class RequirementRules {
         public Status evaluate(JsonNode requirement, List<Unit> units) {
             String key = requirement.get("key").asText();
             long present = units.stream().mapToLong(u -> u.trainings().getOrDefault(key, 0)).sum();
-            return new Status("Ausbildungen", catalog.trainingName(key), requirement.get("count").asLong(), present);
+            return new Status(type(), key, "Ausbildungen", catalog.trainingName(key), requirement.get("count").asLong(), present);
         }
     }
 
@@ -183,7 +183,7 @@ public class RequirementRules {
                 long bonus = units.stream().mapToLong(u -> u.type().capabilities().path("waterBonus").asLong(0)).sum();
                 present += present * Math.min(MAX_WATER_BONUS, bonus) / 100;
             }
-            return new Status("Ausstattung", requirement.get("label").asText(), requirement.get("amount").asLong(),
+            return new Status(type(), key, "Ausstattung", requirement.get("label").asText(), requirement.get("amount").asLong(),
                     present);
         }
     }

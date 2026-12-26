@@ -36,6 +36,7 @@
 
   /* Einsatzstatus */
   --mission-open: #a51d1d;
+  --mission-short: #f07a13;
   --mission-enroute: #f2c80f;
   --mission-working: #2b8a3e;
 
@@ -126,6 +127,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .org-sea { --org: var(--org-sea); }
 .org-call { --org: var(--org-call); }
 .phase-open { --phase: var(--mission-open); --phase-text: #fff; }
+.phase-short { --phase: var(--mission-short); --phase-text: #111; }
 .phase-enroute { --phase: var(--mission-enroute); --phase-text: #111; }
 .phase-working { --phase: var(--mission-working); --phase-text: #fff; }
 
@@ -175,6 +177,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
 }
 .marker-mission { border-radius: 50% 50% 50% 4px; background: var(--phase); color: var(--phase-text); }
+/* Nicht nur die Farbe sagt, dass hier noch etwas fehlt. */
+.marker-mission.phase-short::before { content: '!'; position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border: 2px solid #111; border-radius: 50%; background: #fff; color: #111; font: 800 12px/12px var(--font-body); text-align: center; }
 .marker-major { outline: 3px solid var(--brand-red); outline-offset: 2px; }
 .marker-special { box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
 .marker-building { border-radius: 5px; background: var(--org); }
@@ -186,7 +190,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 4px solid var(--phase, #fff);
   background: var(--surface-3);
   color: #fff;
   font-weight: 600;
@@ -251,7 +255,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* Bilder aus Grafikpacks. Alle Maße der Leuchten hängen an der Breite des Bildes. */
 .pack-picture { position: relative; container-type: inline-size; }
-.pack-picture img { display: block; width: 100%; height: 100%; }
+.pack-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .pack-picture .light { position: absolute; display: none; aspect-ratio: 1; translate: -50% -50%; min-width: 3px; border-radius: 50%; background: radial-gradient(#fff 10%, currentColor 70%); box-shadow: 0 0 max(6px, var(--size) * 90cqw) max(2.5px, var(--size) * 35cqw) currentColor; pointer-events: none; }
 .pack-picture .light-bar { aspect-ratio: 3.2; border-radius: 25%; }
 .pack-picture .light-flash { aspect-ratio: 1.8; border-radius: 20%; }

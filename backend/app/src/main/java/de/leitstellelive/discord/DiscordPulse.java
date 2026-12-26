@@ -5,9 +5,10 @@ import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
-import java.util.Map;
+import java.util.List;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -18,7 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Kleine Dinge, die von selbst laufen: Zahlen in Kanalnamen und Abstimmungen über Vorschläge. */
+/** Kleine Dinge, die von selbst laufen: Adresse und Zahlen in Kanalnamen und Abstimmungen über Vorschläge. */
 @Component
 class DiscordPulse {
 
@@ -29,29 +30,49 @@ class DiscordPulse {
     private final JdbcClient db;
     private final DiscordSettings settings;
     private final Presence presence;
+    private final GameAddress address;
     private volatile Instant next = Instant.MIN;
 
-    DiscordPulse(JdbcClient db, DiscordSettings settings, Presence presence) {
+    DiscordPulse(JdbcClient db, DiscordSettings settings, Presence presence, GameAddress address) {
         this.db = db;
         this.settings = settings;
         this.presence = presence;
+        this.address = address;
     }
 
-    static final Map<String, String> COUNTERS = Map.of("counter:members", "👥 Mitglieder", "counter:online", "🟢 Im Spiel", "counter:missions", "🚨 Einsätze");
+    /** Ein Sprachkanal, der nur etwas zeigt. */
+    record Sign(String key, String label) {
+    }
+
+    static final String DOMAIN = "counter:domain";
+    /** Die Zahlen von oben nach unten. Darüber steht die Adresse des Spiels. */
+    static final List<Sign> COUNTERS = List.of(new Sign("counter:online", "🟢 Im Spiel"), new Sign("counter:missions", "🚨 Einsätze"),
+            new Sign("counter:members", "👥 Mitglieder"));
+
+    /** So steht die Adresse in der Kanalliste, ohne {@code https://}. */
+    static String domain(String url) {
+        return "🌐 " + DiscordTickets.cut(url.replaceFirst("^https?://", "").replaceFirst("/+$", ""), 90);
+    }
 
     void counters(Guild guild) {
         if (!settings.options().life().counters() || Instant.now().isBefore(next)) {
             return;
         }
         next = Instant.now().plus(PAUSE);
-        COUNTERS.forEach((key, label) -> {
-            OptionalLong id = settings.object(guild.getIdLong(), key);
-            VoiceChannel channel = id.isPresent() ? guild.getVoiceChannelById(id.getAsLong()) : null;
-            String name = channel == null ? "" : label + ": " + NumberFormat.getIntegerInstance(Locale.GERMANY).format(value(guild, key));
-            if (channel != null && !channel.getName().equals(name)) {
-                channel.getManager().setName(name).timeout(30, TimeUnit.SECONDS).queue(null, e -> LOG.debug("Zahl nicht gezeigt: {}", e.getMessage()));
-            }
-        });
+        address.known().ifPresent(url -> show(guild, DOMAIN, () -> domain(url)));
+        COUNTERS.forEach(c -> show(guild, c.key, () -> c.label + ": " + NumberFormat.getIntegerInstance(Locale.GERMANY).format(value(guild, c.key))));
+    }
+
+    private void show(Guild guild, String key, Supplier<String> text) {
+        OptionalLong id = settings.object(guild.getIdLong(), key);
+        VoiceChannel channel = id.isPresent() ? guild.getVoiceChannelById(id.getAsLong()) : null;
+        if (channel == null) {
+            return;
+        }
+        String name = text.get();
+        if (!channel.getName().equals(name)) {
+            channel.getManager().setName(name).timeout(30, TimeUnit.SECONDS).queue(null, e -> LOG.debug("Kanalname nicht geändert: {}", e.getMessage()));
+        }
     }
 
     private long value(Guild guild, String key) {

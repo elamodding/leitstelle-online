@@ -40,7 +40,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI und Discord"),
+        SETTINGS("Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI, Discord und Mailserver"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;
@@ -130,7 +130,7 @@ public class HardReset implements ApplicationRunner {
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
                 case SETTINGS -> {
-                    clear("events", "ip_blocks", "game_settings", "discord_settings", "discord_objects", "discord_tickets",
+                    clear("events", "ip_blocks", "game_settings", "mail_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
                             "discord_giveaway_entries", "discord_giveaways",

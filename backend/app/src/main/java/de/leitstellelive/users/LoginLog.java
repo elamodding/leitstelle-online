@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class LoginLog {
 
-    public enum Kind { REGISTER, LOGIN, FAILED, ADMIN }
+    public enum Kind { REGISTER, LOGIN, FAILED, ADMIN, RESET }
 
     public record Entry(Kind kind, String ip, String userAgent, Instant createdAt) {
     }

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
+import { contribution, lacking } from '@/lib/needs'
 import { useSorting } from '@/lib/sorting'
 import type { Mission, TravelTime, Vehicle } from '@/lib/types'
 import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
@@ -68,14 +69,18 @@ const types = computed(() => neededTypes(props.mission))
 const equipment = computed(() => neededTypes(props.mission, props.mission.helpfulEquipment))
 const missingTrainings = computed(() => neededTrainings(props.mission, game.trainings))
 const needed = (v: Vehicle) => types.value.has(v.typeId) || v.equipment.some((id) => equipment.value.has(id)) || missingTrainings.value.some((t) => v.trainings[t.key])
+const open = computed(() => lacking(props.mission))
+/** Was es vom Fehlenden mitbringt. */
+const helps = (v: Vehicle) => open.value.filter((r) => contribution(r, v, game) > 0).map((r) => r.label).join(', ')
 /** Anhänger, Abrollbehälter und Rollcontainer, die mit ausrücken. */
 const loaded = (v: Vehicle) => v.equipment.map((id) => game.equipmentType.get(id)?.shortName).filter(Boolean).join(', ')
 /** Bild aus dem Grafikpack, sonst die Zeichnung der Fahrzeugart. */
 const pictureOf = (v: Vehicle) => game.looks.vehicle(v.userId, v.buildingId, typeOf(v)?.key)?.side
 const { sorted, sortBy, ariaSort } = useSorting(
   rows,
-  { status: (v) => v.status, name: (v) => v.callsign, time: seconds, station },
-  'time',
+  // Zuerst, was hier gebraucht wird, darin das nächste oben.
+  { fit: (v) => (needed(v) ? 0 : 1e9) + Math.min(seconds(v), 9e8), status: (v) => v.status, name: (v) => v.callsign, time: seconds, station },
+  'fit',
 )
 
 function toggle(vehicle: Vehicle) {
@@ -134,10 +139,11 @@ async function toggleFilter() {
             />
           </td>
           <td><FmsBadge :status="vehicle.status" /></td>
-          <td class="look"><VehicleDrawing v-if="typeOf(vehicle)" :type="typeOf(vehicle)!" :max-water="0" :picture="pictureOf(vehicle)" /></td>
+          <td class="look"><VehicleDrawing v-if="typeOf(vehicle)" :type="typeOf(vehicle)!" :max-water="0" :height="44" :picture="pictureOf(vehicle)" /></td>
           <td>
             {{ vehicle.callsign }} <span class="muted">({{ typeOf(vehicle)?.shortName }})</span>
-            <span v-if="needed(vehicle)" class="tag">{{ game.simple ? 'passt' : 'benötigt' }}</span>
+            <span v-if="needed(vehicle)" class="tag">passt</span>
+            <small v-if="helps(vehicle)" class="helps">bringt mit: {{ helps(vehicle) }}</small>
             <small v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</small>
             <small v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
@@ -173,10 +179,11 @@ tbody tr:hover { background: var(--surface-2); }
 .tag { margin-left: 5px; padding: 0 5px; border: 1px solid var(--mission-enroute); border-radius: var(--radius); color: var(--mission-enroute); font-size: 11px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; }
-.table .look { width: 88px; padding-block: 3px; }
-.look :deep(.upload), .look :deep(svg) { max-height: 40px; }
-.look :deep(.pack-picture) { margin: 0; }
+.helps { color: var(--text); }
+/* Feste Breite, sonst drückt die Tabelle die Bilder zusammen. */
+.table .look { width: 100px; min-width: 100px; padding-block: 3px; }
+.look :deep(.pack-picture) { margin: 0 auto; }
 /* Die Wache steckt meist schon im Funkrufnamen. */
 tbody input { width: 20px; height: 20px; }
-@media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(6) { display: none; } .table .look { width: 52px; } }
+@media (max-width: 600px) { .table th, .table td { padding: 6px 4px; } .table tr > :nth-child(6) { display: none; } .table .look { width: 64px; min-width: 64px; } }
 </style>

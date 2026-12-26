@@ -707,6 +707,28 @@ class DiscordTest extends AdminFixtures {
         assertThat(client.post("/api/v1/discord/code", Map.of()).body().get("code").asText()).hasSize(8);
     }
 
+    /** Der Code kommt als Direktnachricht und setzt das Passwort genau einmal. */
+    @Test
+    void forgottenPasswordIsResetByDirectMessage() throws Exception {
+        connect();
+        setup();
+        Client player = linked(LENA);
+        assertThat(new Client().get("/api/v1/config").body().get("passwordReset").toString()).contains("DISCORD");
+        Client other = new Client();
+        ok(other.post("/api/v1/auth/forgot", Map.of("login", player.name)));
+        String[] code = new String[1];
+        eventually().until(() -> discord.messages.values().stream().flatMap(List::stream)
+                .map(m -> java.util.regex.Pattern.compile("`([A-Z0-9]{8})`").matcher(m.toString())).filter(java.util.regex.Matcher::find)
+                .peek(m -> code[0] = m.group(1)).findFirst().isPresent());
+
+        ok(other.post("/api/v1/auth/reset", Map.of("login", player.name, "code", code[0], "password", "ganz-neues-passwort")));
+
+        assertThat(player.get("/api/v1/me").status()).as("alte Sitzung").isEqualTo(401);
+        ok(other.post("/api/v1/auth/login", Map.of("login", player.name, "password", "ganz-neues-passwort")));
+        assertThat(other.post("/api/v1/auth/reset", Map.of("login", player.name, "code", code[0], "password", "noch-ein-passwort"))
+                .status()).as("nur einmal").isEqualTo(400);
+    }
+
     private Client linked(String discordId) throws Exception {
         Client client = player();
         JsonNode code = client.post("/api/v1/discord/code", Map.of()).body();
@@ -1095,6 +1117,13 @@ class DiscordTest extends AdminFixtures {
         assertThat(posts("neu-dabei").get(0).toString()).contains("Willkommen, Lena!", "<@" + LENA + ">").doesNotContain("{name}", "{server}");
     }
 
+    /** Namen aller Kanäle dieser Art, von oben nach unten. */
+    private List<String> places(int type) {
+        return discord.channels.values().stream().filter(c -> c.path("type").asInt() == type)
+                .sorted(java.util.Comparator.comparingInt((ObjectNode c) -> c.get("position").asInt()).thenComparing(c -> c.get("id").asLong()))
+                .map(FakeDiscord::plain).toList();
+    }
+
     @Test
     void rightsAndLooksFollowTheSettings() throws Exception {
         connect();
@@ -1108,6 +1137,13 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/options", options, true));
         String old = roleId("Moderation");
         discord.role("Verknüpft").put("position", 80);
+        // So stand es vor 0.37.0: alles in einem Bereich, die Zahlen weiter unten und ohne Adresse.
+        String news = id("ankündigungen");
+        discord.channel("ankündigungen").set("parent_id", discord.channel("Leitstelle").get("id"));
+        discord.channel("Auf einen Blick").put("position", 700);
+        discord.channel("Mitglieder").put("position", 800);
+        discord.channel("willkommen").put("position", 900);
+        options.put("gameUrl", "https://spiel.example.org");
         ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
         ok(owner.send("PUT", PATH + "/options", options, true));
         reconnect();
@@ -1124,6 +1160,14 @@ class DiscordTest extends AdminFixtures {
         assertThat(discord.guildChanges.get("afk_channel_id").asText()).isEqualTo(id("Abwesend"));
         assertThat(discord.channel("off-topic").get("permission_overwrites")).hasSize(5);
         assertThat(discord.channel("off-topic").get("topic").asText()).isEqualTo("Pause");
+        assertThat(progress).contains("Bereiche sortiert", "Kanäle sortiert", "Sprachkanäle sortiert");
+        assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
+                .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Tickets", "Protokolle");
+        assertThat(places(2)).startsWith("spiel.example.org", "Im Spiel", "Einsätze", "Mitglieder");
+        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "ankündigungen", "updates");
+        assertThat(discord.channel("ankündigungen").get("id").asText()).as("umgezogen, nicht neu").isEqualTo(news);
+        assertThat(discord.channel("ankündigungen").get("parent_id").asText()).isEqualTo(id("Neuigkeiten"));
+        assertThat(discord.channel("spiel.example.org").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);
         // Oben steht das Team, darunter alles andere.
         Call order = discord.calls.stream().filter(c -> c.method().equals("PATCH") && c.path().equals("/guilds/" + FakeDiscord.GUILD + "/roles"))
                 .reduce((a, b) -> b).orElseThrow();

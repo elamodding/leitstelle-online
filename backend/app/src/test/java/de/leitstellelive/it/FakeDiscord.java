@@ -190,6 +190,12 @@ final class FakeDiscord implements AutoCloseable {
             }
             return null;
         }
+        if (method.equals("PATCH") && path.equals("/guilds/" + GUILD + "/channels")) {
+            for (JsonNode moved : mapper.readTree(body)) {
+                channels.get(moved.get("id").asText()).set("position", moved.get("position"));
+            }
+            return null;
+        }
         if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2) {
             channels.get(parts[1]).setAll((ObjectNode) mapper.readTree(body));
             return null;

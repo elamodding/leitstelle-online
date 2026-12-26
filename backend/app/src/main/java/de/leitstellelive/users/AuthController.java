@@ -56,6 +56,18 @@ class AuthController {
                         @Size(max = 200, message = "Eingabe zu lang.") String password) {
     }
 
+    record ForgotRequest(@NotBlank(message = "Bitte gib Name oder E-Mail-Adresse ein.")
+                         @Size(max = 200, message = "Eingabe zu lang.") String login) {
+    }
+
+    record ResetRequest(@NotBlank(message = "Bitte gib Name oder E-Mail-Adresse ein.")
+                        @Size(max = 200, message = "Eingabe zu lang.") String login,
+                        @NotBlank(message = "Bitte gib den Code ein.") @Size(max = 40, message = "Eingabe zu lang.") String code,
+                        @NotNull(message = "Bitte gib ein Passwort ein.")
+                        @Size(min = 10, max = 72, message = "Das Passwort braucht 10 bis 72 Zeichen.") String password) {
+    }
+
+    private final PasswordReset resets;
     private final UserService users;
     private final PasswordEncoder passwords;
     private final SecurityContextRepository contexts;
@@ -67,9 +79,10 @@ class AuthController {
     /** Vergleichswert für unbekannte Namen, damit die Antwortzeit nichts verrät. */
     private final String dummyHash;
 
-    AuthController(UserService users, PasswordEncoder passwords, SecurityContextRepository contexts,
+    AuthController(PasswordReset resets, UserService users, PasswordEncoder passwords, SecurityContextRepository contexts,
                    RateLimiter limiter, GameSettings settings, LoginLog logins, TextFilter filter,
                    IpBlocks blocks) {
+        this.resets = resets;
         this.users = users;
         this.passwords = passwords;
         this.contexts = contexts;
@@ -127,6 +140,23 @@ class AuthController {
         logins.add(login.get().id(), LoginLog.Kind.LOGIN, request);
         startSession(new SessionUser(login.get().id(), login.get().role(), login.get().sessionVersion()), request, response);
         return users.profile(login.get().id());
+    }
+
+    /** Antwortet immer gleich, damit niemand herausfindet, wer hier ein Konto hat. */
+    @PostMapping("/forgot")
+    void forgot(@Valid @RequestBody ForgotRequest body, HttpServletRequest request) {
+        limiter.check("forgot:" + RateLimiter.network(request.getRemoteAddr()), 5, Duration.ofMinutes(15));
+        resets.request(body.login);
+    }
+
+    @PostMapping("/reset")
+    void reset(@Valid @RequestBody ResetRequest body, HttpServletRequest request) {
+        checkPasswordLength(body.password);
+        String network = RateLimiter.network(request.getRemoteAddr());
+        limiter.check("reset:" + network, 20, Duration.ofMinutes(15));
+        logins.add(resets.redeem(body.login, body.code, body.password), LoginLog.Kind.RESET, request);
+        // Wer sich vorher zu oft vertippt hat, kommt mit dem neuen Passwort gleich hinein.
+        limiter.reset("login-name:" + network + ":" + body.login.trim().toLowerCase(Locale.ROOT));
     }
 
     /** BCrypt verarbeitet höchstens 72 Bytes. */

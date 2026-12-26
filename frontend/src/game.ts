@@ -4,6 +4,7 @@ import { computed, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
 import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
+import { isHome } from '@/lib/courses'
 import { formatNumber } from './lib/format'
 import { connectLive } from './lib/live'
 import { looksOf } from './lib/graphics'
@@ -56,6 +57,7 @@ export type HelpTab = 'news' | 'guide' | 'tickets'
 export type Placing =
   | { kind: 'building'; name: string; type: BuildingType; alliance: boolean }
   | { kind: 'major'; name: string; template: MajorTemplate }
+  | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
 type Dialog =
   | { kind: 'mission'; id: number }
@@ -244,6 +246,12 @@ export const useGame = defineStore('game', () => {
   const vehicleType = computed(() => new Map(vehicleTypes.value.map((t) => [t.id, t])))
   const equipmentType = computed(() => new Map(equipmentTypes.value.map((t) => [t.id, t])))
   /** Fahrzeugtyp samt den Funktionen seiner verladenen Ausrüstung. */
+  function peopleAt(buildingId: number): number | undefined {
+    const station = buildings.value.get(buildingId)
+    if (!station?.volunteer) return undefined
+    const out = [...vehicles.value.values()].filter((v) => v.buildingId === buildingId && !isHome(v)).reduce((sum, v) => sum + v.crew, 0)
+    return Math.max(0, station.personnel - out)
+  }
   const typeOf = (vehicle: Vehicle) => equippedType(vehicleType.value.get(vehicle.typeId), vehicle, equipmentType.value)
   /**
    * Belegte allgemeine Stellplätze, auf Wunsch schon mit einem weiteren Fahrzeug oder Anhänger. Wer auf einem Platz aus
@@ -1001,7 +1009,7 @@ export const useGame = defineStore('game', () => {
 
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
-    beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, usedSlots, freeStorage, buildingType,
+    beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,

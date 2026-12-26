@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { AllianceAd, Article, Booster, Building, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, MailState, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -215,6 +215,11 @@ export const adminApi = {
   setupServer: (body: { domain: string; email: string; port: number }) => post('/server/setup', body),
   setMemory: (app: number, routing: number) => post('/server/memory', { app, routing }),
 
+  mail: () => get<MailState>('/mail'),
+  /** `password`: leer behält das gespeicherte. */
+  saveMail: (body: Pick<MailState, 'host' | 'port' | 'security' | 'username' | 'sender'> & { password: string }) => put<MailState>('/mail', body),
+  mailOff: () => remove<MailState>('/mail'),
+  testMail: (to: string) => post<void>('/mail/test', { to }),
   ai: () => get<AiState>('/ai'),
   aiModels: (key: string, url: string) => post<string[]>('/ai/models', { key, url }),
   saveAi: (body: { key: string; url: string; model: string }) => put<AiState>('/ai', body),

@@ -24,6 +24,7 @@ import FmsBadge from './FmsBadge.vue'
 import InmateList from './InmateList.vue'
 import MusterLine from './MusterLine.vue'
 import PackPicture from './PackPicture.vue'
+import RelocationSection from './RelocationSection.vue'
 import StaffSection from './StaffSection.vue'
 import StationStatistics from './StationStatistics.vue'
 import { staffingNames } from '@/lib/volunteers'
@@ -147,6 +148,7 @@ const departments = computed(() => building.value?.departments
         <MusterLine :building="building" />
         <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
+      <RelocationSection v-if="editable && !game.me?.practice" :building="building" :type="type" @chosen="emit('close')" />
       <DemolitionSection v-if="editable" :building="building" :vehicles="vehicles.length" @demolished="emit('close')" />
     </div>
     <div v-else-if="tab === 'vehicles'">

@@ -29,6 +29,7 @@ import MajorDialog from './MajorDialog.vue'
 import LayoutDialog from './LayoutDialog.vue'
 import MapPanel from './MapPanel.vue'
 import MissionDialog from './MissionDialog.vue'
+import MoveDialog from './MoveDialog.vue'
 import MissionList from './MissionList.vue'
 import NavRail from './NavRail.vue'
 import NoticeBar from './NoticeBar.vue'
@@ -221,6 +222,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CheerCard />
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
+    <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
     <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />

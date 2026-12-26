@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { formatDuration, formatNumber, formatRelative } from '@/lib/format'
 import { missingLines, phaseOf, progressOf } from '@/lib/mission'
 import { poseAt } from '@/lib/route'
-import type { Mission, Route } from '@/lib/types'
+import type { Mission, RequirementStatus, Route } from '@/lib/types'
 
 const mission = {
   durationSeconds: 100,
   workRemainingMs: 100_000, workSpeed: 1,
   vehiclesEnroute: 0,
   vehiclesOnSite: 0,
-} as Mission
+  queued: [], requirements: [], withEnroute: [], persons: [],
+} as unknown as Mission
+const need = (required: number, present: number): RequirementStatus => ({ type: 'vehicle', key: 'LF', category: 'Fahrzeuge', label: 'Löschfahrzeug', required, present })
 
 describe('format', () => {
   it('formats numbers and durations in German', () => {
@@ -48,8 +50,16 @@ describe('poseAt', () => {
 describe('mission', () => {
   it('derives the phase from vehicles', () => {
     expect(phaseOf(mission)).toBe('open')
-    expect(phaseOf({ ...mission, vehiclesEnroute: 1 })).toBe('enroute')
+    expect(phaseOf({ ...mission, vehiclesEnroute: 1, requirements: [need(1, 0)], withEnroute: [need(1, 1)] })).toBe('enroute')
     expect(phaseOf({ ...mission, vehiclesEnroute: 1, vehiclesOnSite: 1 })).toBe('working')
+  })
+  it('is not green while something is missing', () => {
+    const lacks = { requirements: [need(2, 1)], withEnroute: [need(2, 1)] }
+    expect(phaseOf({ ...mission, ...lacks, vehiclesOnSite: 1 })).toBe('short')
+    expect(phaseOf({ ...mission, ...lacks, vehiclesEnroute: 1 })).toBe('short')
+    expect(phaseOf({ ...mission, ...lacks })).toBe('open')
+    // Der Rest ist unterwegs, aber noch nicht da.
+    expect(phaseOf({ ...mission, ...lacks, vehiclesOnSite: 1, vehiclesEnroute: 1, withEnroute: [need(2, 2)] })).toBe('enroute')
   })
   it('computes progress while working and paused', () => {
     const now = Date.now()
@@ -59,9 +69,9 @@ describe('mission', () => {
   })
   it('groups missing requirements by category', () => {
     expect(missingLines([
-      { category: 'Fahrzeuge', label: 'Löschfahrzeuge', required: 2, present: 0 },
-      { category: 'Fahrzeuge', label: 'Drehleiter', required: 1, present: 1 },
-      { category: 'Personal', label: 'Einsatzkräfte', required: 18, present: 9 },
+      { ...need(2, 0), label: 'Löschfahrzeuge', required: 2, present: 0 },
+      { ...need(1, 1), label: 'Drehleiter', required: 1, present: 1 },
+      { type: 'personnel', key: 'fire', category: 'Personal', label: 'Einsatzkräfte', required: 18, present: 9 },
     ])).toEqual(['Fehlende Fahrzeuge: 2 Löschfahrzeuge', 'Fehlendes Personal: 9 Einsatzkräfte'])
   })
 })

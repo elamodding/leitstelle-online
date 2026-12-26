@@ -3,7 +3,8 @@ import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDuration, formatFactor, formatMoment } from '@/lib/format'
-import { SPECIAL_LABEL, missingLines, progressOf, waitsForTransport } from '@/lib/mission'
+import { SPECIAL_LABEL, progressOf, waitsForTransport } from '@/lib/mission'
+import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
@@ -13,6 +14,7 @@ import BaseDialog from './BaseDialog.vue'
 import DistanceFilter from './DistanceFilter.vue'
 import FreeVehicles from './FreeVehicles.vue'
 import MissionInfo from './MissionInfo.vue'
+import MissionNeeds from './MissionNeeds.vue'
 import MissionOwner from './MissionOwner.vue'
 import MissionReports from './MissionReports.vue'
 import MissionVehicles from './MissionVehicles.vue'
@@ -70,7 +72,7 @@ const candidates = computed(() => vehicles.value.filter((v) =>
 const several = computed(() => !game.simple || list.neighbour(props.id, 1) !== undefined || list.neighbour(props.id, -1) !== undefined)
 /** Die Entfernungsgrenze blendet Fahrzeuge aus, dann muss sie sich auch ändern lassen. */
 const tooFar = computed(() => !loadingTimes.value && candidates.value.some((v) => game.me && !inRange(game.typeOf(v), times.value.get(v.id), game.me.settings)))
-const missing = computed(() => missingLines(mission.value?.requirements ?? []))
+const chosen = computed(() => vehicles.value.filter((v) => selected.value.has(v.id)))
 const progress = computed(() => (mission.value ? progressOf(mission.value, game.now) : 0))
 /** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt. */
 const timesKey = computed(() => `${props.id}|${candidates.value.map((v) => `${v.id}:${v.version}`).sort().join()}`)
@@ -137,6 +139,23 @@ function choosePreset(preset: AaoPreset) {
   if (short.length) {
     game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes)}`, 'error')
   }
+}
+
+/** Hakt die nächsten freien Fahrzeuge an, die das Fehlende mitbringen. Alarmieren muss der Spieler selbst. */
+function chooseSuitable() {
+  if (busy.value || !game.me || !mission.value) return
+  if (loadingTimes.value) {
+    queue.push(chooseSuitable)
+    return
+  }
+  const { settings } = game.me
+  // Ohne Fahrzeiten kommt jedes freie Fahrzeug infrage, nur nicht nach Entfernung geordnet.
+  const seconds = (v: Vehicle) => times.value.get(v.id)?.seconds ?? 0
+  const pool = candidates.value.filter((v) => availability(v, props.id) === 'free' && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
+    .sort((a, b) => seconds(a) - seconds(b) || a.id - b.id)
+  suggest(mission.value, chosen.value, pool, game).forEach(toggle)
+  const open = needRows(mission.value, chosen.value, game).filter((r) => r.missing > 0)
+  if (open.length) game.toast(`Das haben deine freien Fahrzeuge nicht: ${lackText(open.map((r) => ({ ...r.need, label: r.label, required: r.missing, present: 0 })))}`, 'error')
 }
 
 function show(id: number | undefined) {
@@ -266,10 +285,7 @@ function onClick(event: MouseEvent) {
       </div>
     </template>
 
-    <div class="banner" data-guide="mission-needs" :class="{ ok: !missing.length }" role="status">
-      <template v-if="missing.length"><p v-for="line in missing" :key="line">{{ line }}</p></template>
-      <p v-else>Alle Anforderungen sind vor Ort erfüllt.</p>
-    </div>
+    <MissionNeeds :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
 
     <div class="columns" :class="{ simple: game.simple }">
       <div>
@@ -347,8 +363,6 @@ function onClick(event: MouseEvent) {
 .bar div { height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
 .staff { padding: 1px 7px; border-radius: var(--radius); background: var(--org); color: #fff; font-size: 11px; }
 .none { background: var(--surface-1); color: var(--text-muted); }
-.banner { padding: 8px 12px; background: #8c1a20; color: #fff; font-weight: 600; }
-.banner.ok { background: #23662f; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px; }
 .columns > div { min-width: 0; }
 .simple { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 28px; padding: 18px; }

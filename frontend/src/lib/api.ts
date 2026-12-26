@@ -20,6 +20,7 @@ import type {
   CampaignOutcome,
   Coverage,
   Demolition,
+  Relocation,
   DiscordAccount,
   DiscordCode,
   DutyHours,
@@ -121,6 +122,8 @@ export const api = {
   config: () => request<PublicConfig>('GET', '/api/v1/config'),
   register: (name: string, email: string, password: string) =>
     request<Profile>('POST', '/api/v1/auth/register', { name, email, password }),
+  forgotPassword: (login: string) => request<void>('POST', '/api/v1/auth/forgot', { login }),
+  resetPassword: (login: string, code: string, password: string) => request<void>('POST', '/api/v1/auth/reset', { login, code, password }),
   login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
   me: () => request<Profile>('GET', '/api/v1/me'),
@@ -174,6 +177,9 @@ export const api = {
     request<Building>('POST', `/api/v1/buildings/${id}/extensions`, { key }),
   raiseBuilding: (building: Building) => request<Building>('POST', `${site(building)}/level`),
   skipConstruction: (building: Building, id: number) => request<Building>('POST', `${site(building)}/constructions/${id}/skip`),
+  relocation: (building: Building) => request<Relocation>('GET', `${site(building)}/relocation`),
+  /** `fee`: Kosten, die dem Spieler angezeigt wurden. */
+  moveBuilding: (building: Building, lat: number, lon: number, fee: number) => request<Building>('PUT', `${site(building)}/position`, { lat, lon, fee }),
   demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),
   /** `fee`: Kosten, die der Spieler gesehen und bestätigt hat. */
   demolish: (building: Building, fee: number) => request<void>('DELETE', `${site(building)}?fee=${fee}`),

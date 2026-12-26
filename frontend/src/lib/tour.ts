@@ -33,12 +33,12 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'map', title: 'Karte und Einsatzliste', text: 'Auf der Karte siehst du Wachen, Einsätze und Fahrzeuge, die unterwegs sind.',
-      points: ['Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“, um mitzufahren.', 'Unter „Ebenen“ blendest du Wachen, Krankenhäuser und Fahrzeuge ein und aus.', 'In der Einsatzliste filterst du nach Status und stellst das Tempo ein, auch auf Pause.'],
+      points: ['Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“, um mitzufahren.', 'Unter „Ebenen“ blendest du Wachen, Krankenhäuser und Fahrzeuge ein und aus.', 'Rot: niemand alarmiert. Orange: Es fehlt noch etwas. Gelb: alles unterwegs. Grün: alles vor Ort.', 'In der Einsatzliste filterst du nach Status und stellst das Tempo ein, auch auf Pause.'],
       picture: 'map', lesson: 'screen',
     },
     {
       key: 'dispatch', title: 'Schneller alarmieren', text: 'In der Alarm- und Ausrückeordnung (AAO) speicherst du, welche Fahrzeuge zu einem Stichwort gehören.',
-      points: ['Im Einsatzfenster wählen die Tasten 1 bis 9 deine Vorlagen aus, Enter alarmiert.', 'Unter „Weiteralarmieren“ merkst du beschäftigte Fahrzeuge für den nächsten Einsatz vor.', 'Fahrzeuge, die noch gebraucht werden, sind gelb markiert.'],
+      points: ['Im Einsatzfenster wählen die Tasten 1 bis 9 deine Vorlagen aus, Enter alarmiert.', 'Unter „Weiteralarmieren“ merkst du beschäftigte Fahrzeuge für den nächsten Einsatz vor.', '„Passende auswählen“ hakt die nächsten Fahrzeuge an, die noch gebraucht werden.'],
       picture: 'aao', lesson: 'aao', action: { label: 'AAO öffnen', open: 'aao' },
     },
     {
@@ -59,7 +59,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'station', title: 'Wache ausbauen', text: 'In den Details deiner Wache steckt fast alles, was sie besser macht.',
-      points: ['Jede Ausbaustufe bringt einen Stellplatz.', 'Erweiterungen schalten neue Fahrzeuge und eigene Einsätze frei.', 'Bauzeiten kannst du mit Credits abkürzen, je Gebäude laufen zwei Arbeiten zugleich.'],
+      points: ['Jede Ausbaustufe bringt einen Stellplatz.', 'Erweiterungen schalten neue Fahrzeuge und eigene Einsätze frei.', 'Bauzeiten kannst du mit Credits abkürzen, je Gebäude laufen zwei Arbeiten zugleich.', 'Falsch platziert? Unter „Gebäude verschieben“ suchst du eine neue Stelle, am ersten Tag kostenlos.'],
       picture: 'expand', lesson: 'expand', action: { label: 'Wache öffnen', open: 'station' },
     },
     {

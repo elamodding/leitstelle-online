@@ -3,6 +3,8 @@ package de.leitstellelive.routing;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.TreeSet;
+import java.util.stream.IntStream;
 
 /**
  * Route als Polyline mit Zeitstempel je Stützpunkt.
@@ -80,6 +82,60 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             at[i] = times[source];
         }
         return new Route(distance, timeMs, fewer, at);
+    }
+
+    /** Höchstens {@code max} Stützpunkte, die Hälfte davon für Kreuzungen. Anfang und Ende bleiben. */
+    public Route outline(int max) {
+        TreeSet<Integer> kept = new TreeSet<>();
+        int even = Math.min(points.length, max - Math.min(junctions.length, max / 2));
+        for (int i = 0; i < even; i++) {
+            kept.add((int) Math.round((double) i * (points.length - 1) / Math.max(1, even - 1)));
+        }
+        int crossings = Math.min(junctions.length, max / 2);
+        TreeSet<Integer> corners = new TreeSet<>();
+        for (int i = 0; i < crossings; i++) {
+            corners.add(junctions[i * junctions.length / crossings]);
+        }
+        kept.addAll(corners);
+        int[] sources = kept.stream().mapToInt(i -> i).toArray();
+        return new Route(distance, timeMs, Arrays.stream(sources).mapToObj(i -> points[i]).toArray(double[][]::new),
+                Arrays.stream(sources).mapToLong(i -> times[i]).toArray(),
+                IntStream.range(0, sources.length).filter(i -> corners.contains(sources[i])).toArray(), emergency);
+    }
+
+    /** Hält am Stützpunkt {@code index} an, die Ankunft verschiebt sich um {@code millis}. */
+    public Route haltAt(int index, long millis) {
+        double[][] all = new double[points.length + 1][];
+        long[] at = new long[all.length];
+        for (int i = 0; i < all.length; i++) {
+            int source = i <= index ? i : i - 1;
+            all[i] = points[source];
+            at[i] = times[source] + (i <= index ? 0 : millis);
+        }
+        return new Route(distance, timeMs + millis, all, at,
+                Arrays.stream(junctions).map(j -> j <= index ? j : j + 1).toArray(), emergency);
+    }
+
+    /** Nur das Ende der Fahrt, das höchstens {@code millis} dauert. Das Tempo bleibt. */
+    public Route last(long millis) {
+        long skipped = timeMs - millis;
+        if (skipped <= 0) {
+            return this;
+        }
+        int next = 1;
+        while (next < times.length - 1 && times[next] <= skipped) {
+            next++;
+        }
+        LatLon start = positionAt(Instant.EPOCH, Instant.EPOCH.plusMillis(skipped));
+        double[][] rest = Arrays.copyOfRange(points, next - 1, points.length);
+        long[] at = Arrays.copyOfRange(times, next - 1, times.length);
+        rest[0] = new double[] {start.lon(), start.lat()};
+        for (int i = 0; i < at.length; i++) {
+            at[i] = Math.max(0, at[i] - skipped);
+        }
+        int first = next;
+        return new Route(distance * millis / timeMs, millis, rest, at,
+                Arrays.stream(junctions).filter(j -> j >= first).map(j -> j - first + 1).toArray(), emergency);
     }
 
     /** Position zum Zeitpunkt {@code now}, zwischen den Stützpunkten interpoliert. */

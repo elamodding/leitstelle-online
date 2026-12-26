@@ -22,10 +22,11 @@ const SCOPES: { key: MissionScope; icon: string; caption: string; label: string 
   { key: 'alliance', icon: ICON.alliance, caption: 'Verbund', label: 'Freigegebene Einsätze des Verbunds' },
   { key: 'major', icon: ICON.major, caption: 'Großlagen', label: 'Großlagen des Verbunds und für alle Spieler' },
 ]
-const PHASES: { key: MissionPhase; caption: string }[] = [
-  { key: 'open', caption: 'Wartend' },
-  { key: 'enroute', caption: 'Anfahrt' },
-  { key: 'working', caption: 'In Arbeit' },
+const PHASES: { key: MissionPhase; caption: string; title: string }[] = [
+  { key: 'open', caption: 'Wartend', title: 'Noch niemand alarmiert' },
+  { key: 'short', caption: 'Verstärkung', title: 'Dort fehlt noch etwas, alarmiere nach' },
+  { key: 'enroute', caption: 'Anfahrt', title: 'Alles Nötige ist unterwegs' },
+  { key: 'working', caption: 'In Arbeit', title: 'Alles Nötige ist vor Ort' },
 ]
 
 const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }[] = [
@@ -72,7 +73,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       <div v-if="filters" class="toolbar">
         <div class="phases" role="group" aria-label="Statusfilter">
           <button
-            v-for="phase in PHASES" :key="phase.key" :class="`phase-${phase.key}`" :aria-label="`Filter ${phase.caption}: ${list.counts[phase.key]}`"
+            v-for="phase in PHASES" :key="phase.key" :class="`phase-${phase.key}`" :title="phase.title" :aria-label="`Filter ${phase.caption}: ${list.counts[phase.key]}`"
             :aria-pressed="list.phases.has(phase.key)" @click="list.togglePhase(phase.key)"
           >
             <i /><b>{{ list.counts[phase.key] }}</b> {{ phase.caption }}
@@ -91,6 +92,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
           </div>
           <div class="controls">
             <select v-model="list.sort" class="input sort" aria-label="Einsätze sortieren">
+              <option value="urgent">Dringende zuerst</option>
               <option value="oldest">Älteste zuerst</option>
               <option value="newest">Neueste zuerst</option>
               <option value="distance">Nach Entfernung</option>
@@ -124,7 +126,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 .paused { background: #6b4a00; border-color: #a87400; color: #fff; }
 .active { margin-left: 5px; }
 .toolbar { display: grid; gap: 8px; padding: 2px 10px 10px; }
-.phases { display: flex; gap: 6px; }
+.phases { display: flex; flex-wrap: wrap; gap: 6px; }
 .phases button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius); color: var(--text-muted); font-size: 13px; white-space: nowrap; transition: background-color var(--quick), border-color var(--quick); }
 .phases button:hover { background: var(--surface-3); }
 .phases button[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); color: #fff; }

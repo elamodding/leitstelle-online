@@ -59,7 +59,7 @@ const alarms = list(() => life.value.alarm.texts, (lines) => { life.value.alarm.
     <section class="box">
       <h2>Außerdem</h2>
       <label class="check"><input v-model="life.weekly" type="checkbox" /> Montags um 10 Uhr die Besten der Woche ehren</label>
-      <label class="check"><input v-model="life.counters" type="checkbox" /> Mitglieder, Spieler und Einsätze als Zahlen in der Kanalliste</label>
+      <label class="check"><input v-model="life.counters" type="checkbox" /> Ganz oben in der Kanalliste: Adresse des Spiels, Spieler online, offene Einsätze und Mitglieder</label>
       <label class="check"><input v-model="life.suggestions" type="checkbox" /> Unter Vorschläge kommen 👍, 👎 und ein Thema zum Besprechen</label>
       <p class="muted">Gilt für jeden Kanal, in dessen Namen „vorschl“ steht.</p>
       <label class="check"><input v-model="life.polls" type="checkbox" /> Das Team startet mit /umfrage Umfragen</label>

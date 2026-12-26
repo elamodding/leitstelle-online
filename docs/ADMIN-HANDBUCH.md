@@ -118,7 +118,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Tickets | Tickets | Anfragen der Spieler |
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
-| Server und KI | nur Owner | KI, Discord-Bot, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
+| Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Teamkonten, Teamränge, Rechte, zweiter Faktor |
 
@@ -425,7 +425,8 @@ sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewert
 Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
 Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), die längste Bauzeit (12 Stunden), der Preis fürs Überspringen je Minute, die Frist für
-den kostenlosen Abriss und dessen Gebühr danach. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.
+den kostenlosen Abriss und dessen Gebühr danach. Ebenso für das Verschieben von Gebäuden: kostenlose Stunden, danach Prozent des Baupreises
+und der Abstand zum nächsten Mal. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.
 Dort stehen auch je Erweiterung der Aufschlag für Patienten einer Fachabteilung und die Grenze
 „nur in jedem x-ten Gebäude“. Diese Grenze gilt beim Baubeginn, ein späterer
 Abriss anderer Gebäude ändert nichts mehr.
@@ -656,6 +657,18 @@ sehen Spieler ihn als Kreis auf der Karte. Wasser-, Berg- und Seenotrettung deck
 Nur der Owner. Oben steht der laufende oder letzte Auftrag, „Ausgabe ansehen“ zeigt, was der Server gerade tut. Startet das
 Spiel dabei neu, meldet die Seite das und verbindet sich von selbst wieder.
 
+### E-Mail und „Passwort vergessen“
+
+Spieler fordern auf der Anmeldeseite einen Code an und setzen damit selbst ein neues Passwort. Er kommt als Discord-Nachricht, wenn der Bot
+verbunden und das Konto verknüpft ist, und per E-Mail, wenn du den Reiter „E-Mail“ ausfüllst:
+
+1. Beim Mailanbieter ein Postfach anlegen und die Angaben zum Postausgang (SMTP) heraussuchen
+2. Server, Verschlüsselung, Port, Benutzername, Passwort und Absenderadresse eintragen, „Speichern“
+3. Unter „Probe“ eine E-Mail an dich selbst schicken. Geht sie nicht, steht dort der Grund
+
+Das Passwort des Postfachs wird nie wieder angezeigt. „Abschalten“ löscht es. Ein neues Passwort beendet alle Sitzungen des Kontos, der zweite
+Faktor von Teammitgliedern bleibt.
+
 ### KI einrichten
 
 1. Reiter „KI“: Anbieter wählen (Google Gemini, Mistral, Groq, eigene KI auf dem Server oder ein anderer). Darunter steht, was er
@@ -722,7 +735,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
 | Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
-| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Zahlen in der Kanalliste, Vorschläge, Umfragen |
+| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen |
 | Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
 | TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
@@ -828,7 +841,7 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 
 ### Anmeldeprotokoll
 
-- Erfasst: Registrierung, Anmeldung, fehlgeschlagene Anmeldung (bei unbekanntem Namen ohne Konto),
+- Erfasst: Registrierung, Anmeldung, neues Passwort per Code, fehlgeschlagene Anmeldung (bei unbekanntem Namen ohne Konto),
   Bestätigung des zweiten Faktors, jeweils mit IP-Adresse, Browserkennung und Zeit
 - Löschung nach 90 Tagen
 - Sichtbar mit Recht „Spieler ansehen“ (letzte 30 Einträge), dazu Konten mit gleicher IP-Adresse als Hinweis

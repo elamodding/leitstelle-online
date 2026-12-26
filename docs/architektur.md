@@ -248,7 +248,8 @@ und Rettungswachen, wenn der Spieler das beim Bau gewählt hat (`capacity.volunt
 
 Wer schon unterwegs ist, fährt sofort. Je Wache gibt es bis zu 30 Wohnorte mit echter Straßenroute zur Wache, einmal
 berechnet und außerhalb der Transaktion geladen (`homes_json`). Beim ersten Alarm wird die Ausrückzeit gewürfelt, und die
-Anfahrten werden darauf gestreckt oder gestaucht (`muster_json`). Fahrzeuge desselben Alarms teilen
+Anfahrten enden passend dazu (`muster_json`). Alle fahren im Tempo der Straße und warten an manchen Kreuzungen (`volunteer.redLights`). Reicht die
+Zeit für den ganzen Weg nicht, beginnt die Fahrt näher an der Wache. Fahrzeuge desselben Alarms teilen
 sich die Anfahrt. Jeder weitere Alarm bringt eigene Einsatzkräfte dazu, höchstens 80 sind je Wache zugleich unterwegs.
 
 Eine feste Besatzung gibt es nicht. `VolunteerCrews.draw` lost beim Alarm unter der Sperre der Wache aus, wer kommt: ein
@@ -733,7 +734,7 @@ Vergütung nach Zahl der eingetroffenen Fahrzeuge auf deren Wachen um (`mission_
 
 Jede Funktion hat eine eigene Klasse, `DiscordBot` verteilt nur Ereignisse und den Minutentakt: `DiscordBase` (Rollen, die jeder trägt, und die
 eigene des Bots), `DiscordRooms` (Sprachkanäle auf Zeit), `DiscordLevels` (Punkte und Stufen), `DiscordGames` (Quiz und Blitzalarm),
-`DiscordGiveaways`, `DiscordPulse` (Zahlen in der Kanalliste, Vorschläge). `DiscordLife` hält ihre Einstellungen. Credits bucht immer
+`DiscordGiveaways`, `DiscordPulse` (Adresse und Zahlen oben in der Kanalliste, Vorschläge). `DiscordLife` hält ihre Einstellungen. Credits bucht immer
 `EconomyService`; wer schon bekommen hat, entscheidet eine Zeile in der Datenbank, nicht der Bot, so zahlt ein Neustart nichts doppelt.
 
 ## Verknüpfen über Discord
@@ -839,6 +840,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `radio.ai`, `radio.aiHours`, `radio.aiShare`, `radio.aiKeep` | an, 3, 60, 40 | Funksprüche der KI: Schalter, Abstand in Stunden, Anteil in Prozent, Vorrat je Anlass |
 | `feature.allianceMap` | `true` | Gebäude und Fahrzeuge der Verbandsmitglieder auf der Karte |
 | `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
+| `volunteer.redLights` | 0.3 | Anteil der Kreuzungen, an denen Leute auf dem Weg zur Wache Rot haben |
 | `volunteer.minBreathing` | 2 | AGT, die ein Fahrzeug der Freiwilligen zum Ausrücken braucht |
 | `volunteer.pauseMinutes` | 5 | Minuten im Status 6, wenn sich keine Besatzung findet |
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |

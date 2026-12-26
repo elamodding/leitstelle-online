@@ -58,6 +58,13 @@ class BuildingController {
     record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type, boolean airHorn) {
     }
 
+    /** @param fee Kosten, die dem Spieler angezeigt wurden */
+    record RelocateRequest(@DecimalMin(value = "-90", message = "Ungültige Position.")
+                           @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
+                           @DecimalMin(value = "-180", message = "Ungültige Position.")
+                           @DecimalMax(value = "180", message = "Ungültige Position.") double lon, long fee) {
+    }
+
     record ExtendRequest(@NotBlank(message = "Erweiterung fehlt.") String key) {
     }
 
@@ -133,6 +140,18 @@ class BuildingController {
     @GetMapping("/{id}/demolition")
     ConstructionService.Demolition demolition(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return constructions.demolition(user.id(), id);
+    }
+
+    @GetMapping("/{id}/relocation")
+    ConstructionService.Relocation relocation(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return constructions.relocation(user.id(), id);
+    }
+
+    /** Verschiebt ein falsch platziertes Gebäude. */
+    @PutMapping("/{id}/position")
+    BuildingService.Building relocate(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                      @Valid @RequestBody RelocateRequest body) {
+        return constructions.relocate(user.id(), id, new LatLon(body.lat, body.lon), body.fee);
     }
 
     /** @param fee Kosten, die dem Spieler angezeigt wurden */

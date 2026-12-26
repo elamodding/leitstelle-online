@@ -6,7 +6,7 @@ import type { Picture, VehicleType } from '@/lib/types'
 import PackPicture from './PackPicture.vue'
 
 /** Eigene Seitenansicht je Fahrzeugart. Der Tank zeigt den Wasservorrat im Verhältnis zu `maxWater`. */
-const props = defineProps<{ type: VehicleType; maxWater: number; picture?: Picture }>()
+const props = defineProps<{ type: VehicleType; maxWater: number; picture?: Picture; height?: number }>()
 
 const upload = computed(() => uploadedIcon(props.type.icon))
 const KNOWN = ['truck', 'ladder', 'command', 'ambulance', 'car', 'bus', 'helicopter', 'boat', 'crane', 'swap']
@@ -18,9 +18,9 @@ const fill = computed(() => (waterOf(props.type) && props.maxWater ? Math.max(0.
 </script>
 
 <template>
-  <PackPicture v-if="picture" :picture="picture" />
-  <img v-else-if="upload" class="upload" :src="upload" alt="" />
-  <svg v-else :class="`org-${type.org}`" viewBox="0 0 240 110" aria-hidden="true">
+  <PackPicture v-if="picture" :picture="picture" :height="height" />
+  <img v-else-if="upload" class="upload" :src="upload" alt="" :style="{ maxHeight: height && `${height}px` }" />
+  <svg v-else :class="`org-${type.org}`" :style="{ maxHeight: height && `${height}px` }" viewBox="0 0 240 110" aria-hidden="true">
     <ellipse cx="120" cy="99" rx="104" ry="5" class="shadow" />
     <template v-if="shape === 'helicopter'">
       <path class="body" d="M58 58c0-16 16-26 40-26h22c16 0 26 8 32 18l56 4v8l-60 6c-6 8-14 12-26 12H92c-22 0-34-8-34-22z" />

@@ -27,9 +27,18 @@ export function poseAt(route: Route, elapsed: number): Pose {
   return {
     lon: a[0] + (b[0] - a[0]) * share,
     lat: a[1] + (b[1] - a[1]) * share,
-    bearing: bearing(a, b),
+    bearing: direction(points, low),
     segment: low - 1,
   }
+}
+
+/** Steht das Fahrzeug, etwa an einer Ampel, behält es die Richtung, in der es gekommen ist. */
+function direction(points: Route['points'], end: number): number {
+  const still = (i: number) => points[i - 1]![0] === points[i]![0] && points[i - 1]![1] === points[i]![1]
+  let i = end
+  while (i > 1 && still(i)) i--
+  while (i < points.length - 1 && still(i)) i++
+  return bearing(points[i - 1]!, points[i]!)
 }
 
 function bearing(a: [number, number], b: [number, number]): number {

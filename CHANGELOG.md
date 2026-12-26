@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.37.0
+
+Klare Einsatzübersicht, Gebäude verschieben, Passwort zurücksetzen und ein aufgeräumter Discord.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Ein Einsatz ist erst grün, wenn wirklich alles da ist. Fehlt noch etwas, wird er orange und zeigt „Verstärkung nötig“, auch wenn schon Fahrzeuge dort
+  arbeiten. Rot heißt: niemand alarmiert, Gelb: alles Nötige ist unterwegs. Die Farben gelten in der Liste, im Einsatzfenster und auf der Karte
+- In der Einsatzliste steht bei jedem Einsatz, was noch fehlt. Mit der neuen Sortierung stehen die oben, um die du dich kümmern musst
+- Das Einsatzfenster zeigt für jede Anforderung einen Balken: was da ist, was unterwegs ist, was du gerade ausgewählt hast und was fehlt.
+  „Passende auswählen“ hakt dir die nächsten Fahrzeuge an, die noch gebraucht werden. Bei jedem Fahrzeug steht, was es mitbringt
+- Fahrzeugbilder im Alarmierungsfenster sind nicht mehr verzerrt
+- Falsch platziert? In der Wache gibt es jetzt „Gebäude verschieben“. Am ersten Tag ist das kostenlos, danach kostet es einen Teil des Baupreises
+  und geht einmal am Tag. Fahrzeuge, Personal und Ausbau ziehen mit um
+- „Passwort vergessen?“ auf der Anmeldeseite: Du bekommst einen Code per E-Mail oder Discord und setzt damit ein neues Passwort
+- Die NEA 50 des THW gibt es nur noch als Anhänger für den MzGW. Dein Lkw NEA 50 wird dabei zu einem MzGW mit angehängter NEA 50. Einsätze, die sie
+  brauchen, kommen erst mit der Fachgruppe Notversorgung
+- Ehrenamtliche fahren auf dem Weg zur Wache nicht mehr schneller, als die Straße erlaubt, und warten ab und zu an einer roten Ampel
+- Discord: Ganz oben stehen jetzt die Adresse des Spiels und die aktuellen Zahlen, Ankündigungen und Updates haben einen eigenen Bereich.
+  In der Begrüßung führt ein Knopf direkt ins Spiel
+
 ## 0.36.0
 
 Neuer Funk mit echteren Stimmen und Geräuschen, gleiches Arbeitstempo für alle.

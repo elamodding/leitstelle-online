@@ -1,6 +1,7 @@
 package de.leitstellelive.system;
 
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.users.PasswordReset;
 import de.leitstellelive.users.SessionUser;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,13 +15,15 @@ class StateController {
     private final SnapshotService snapshots;
     private final WorldService worlds;
     private final GameSettings settings;
+    private final PasswordReset resets;
     private final String version;
 
-    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings,
+    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings, PasswordReset resets,
                     @Value("${app.version}") String version) {
         this.snapshots = snapshots;
         this.worlds = worlds;
         this.settings = settings;
+        this.resets = resets;
         this.version = version;
     }
 
@@ -29,6 +32,7 @@ class StateController {
     Map<String, Object> config() {
         return Map.of("version", version,
                 "registrationOpen", settings.getBoolean("system.registrationOpen"),
+                "passwordReset", resets.channels(),
                 "maintenance", settings.getBoolean("system.maintenance"));
     }
 

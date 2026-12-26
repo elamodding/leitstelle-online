@@ -408,7 +408,7 @@ class PersonCare {
                     .mapToLong(u -> role.equals(DOCTOR) ? 1 : u.persons()).sum();
             long missing = Math.max(0, count - places);
             if (i >= template ? missing != s.missing() : missing > s.missing()) {
-                result.set(i, new Status(s.category(), catalog.role(role).labelFor(missing == 0 ? count : missing),
+                result.set(i, new Status(s.type(), s.key(), s.category(), catalog.role(role).labelFor(missing == 0 ? count : missing),
                         s.present() + missing, s.present()));
             }
         });

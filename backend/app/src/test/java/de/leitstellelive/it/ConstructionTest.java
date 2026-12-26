@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.routing.LatLon;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -288,6 +289,54 @@ class ConstructionTest extends AllianceFixtures {
         assertThat(credits(player)).isEqualTo(before - 20_000);
     }
 
+    private Response relocate(Client client, long building, LatLon to, long fee) {
+        return client.send("PUT", "/api/v1/buildings/" + building + "/position", Map.of("lat", to.lat(), "lon", to.lon(), "fee", fee), true);
+    }
+
+    @Test
+    void wrongPlaceIsCorrectedForFreeOnTheFirstDay() {
+        Client player = rich();
+        long station = finished(player, "feuerwache");
+        long vehicle = vehicle(player, station);
+        LatLon first = new LatLon(BERLIN.lat() + 0.01, BERLIN.lon());
+        LatLon second = new LatLon(BERLIN.lat() + 0.02, BERLIN.lon());
+        long before = credits(player);
+        assertThat(player.get("/api/v1/buildings/" + station + "/relocation").body().get("fee").asLong()).isZero();
+        assertThat(relocate(rich(), station, first, 0).status()).isEqualTo(404);
+
+        ok(relocate(player, station, first, 0));
+        ok(relocate(player, station, second, 0));
+
+        assertThat(state(player, station).get("lat").asDouble()).isEqualTo(second.lat());
+        assertThat(db.sql("SELECT ST_Y(geom::geometry) FROM vehicles WHERE id = :id").param("id", vehicle).query(Double.class).single())
+                .isEqualTo(second.lat());
+        assertThat(credits(player)).isEqualTo(before);
+
+        db.sql("UPDATE vehicles SET status = 3 WHERE id = :id").param("id", vehicle).update();
+        assertThat(relocate(player, station, first, 0).status()).as("Fahrzeug unterwegs").isEqualTo(409);
+        routing.snaps = p -> java.util.Optional.empty();
+        assertThat(relocate(player, station, first, 0).status()).as("keine Straße").isBetween(400, 409);
+    }
+
+    @Test
+    void movingLaterCostsCreditsAndNeedsABreak() {
+        Client player = rich();
+        long station = finished(player, "polizeirevier");
+        older(station, 25);
+        LatLon first = new LatLon(BERLIN.lat() + 0.01, BERLIN.lon());
+        long fee = player.get("/api/v1/buildings/" + station + "/relocation").body().get("fee").asLong();
+        assertThat(fee).isPositive();
+        long before = credits(player);
+        assertThat(relocate(player, station, first, fee - 1).status()).as("Preis hat sich geändert").isEqualTo(409);
+        assertThat(state(player, station).get("lat").asDouble()).isEqualTo(BERLIN.lat());
+
+        ok(relocate(player, station, first, fee));
+        assertThat(credits(player)).isEqualTo(before - fee);
+        assertThat(relocate(player, station, BERLIN, fee).status()).as("gerade erst verschoben").isEqualTo(409);
+        db.sql("UPDATE buildings SET moved_at = moved_at - interval '25 hours' WHERE id = :id").param("id", station).update();
+        ok(relocate(player, station, BERLIN, fee));
+    }
+
     @Test
     void demolitionWaitsForVehiclesAndNeverLeavesThePlayerStranded() {
         Client player = player();
@@ -347,6 +396,17 @@ class ConstructionTest extends AllianceFixtures {
         assertThat(member.get(path + "/demolition").body().get("refund").asLong()).isEqualTo(120_000);
         assertThat(member.send("DELETE", path + "?fee=0", null, true).status()).isEqualTo(403);
         assertThat(leader.send("DELETE", "/api/v1/buildings/" + hospital + "?fee=0", null, true).status()).isEqualTo(404);
+
+        older(hospital, 25);
+        long fee = member.get(path + "/relocation").body().get("fee").asLong();
+        Map<String, Object> target = Map.of("lat", BERLIN.lat() + 0.01, "lon", BERLIN.lon(), "fee", fee);
+        assertThat(member.send("PUT", path + "/position", target, true).status()).isEqualTo(403);
+        assertThat(relocate(leader, hospital, BERLIN, fee).status()).isEqualTo(404);
+        long before = treasury(id);
+        ok(leader.send("PUT", path + "/position", target, true));
+        assertThat(fee).isPositive();
+        assertThat(treasury(id)).isEqualTo(before - fee);
+        older(hospital, -25);
         ok(leader.send("DELETE", path + "?fee=0", null, true));
         assertThat(treasury(id)).isEqualTo(200_000);
     }

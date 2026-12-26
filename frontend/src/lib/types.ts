@@ -359,6 +359,13 @@ export interface Construction {
 }
 
 /** Folgen eines Abrisses. Bis `freeUntil` ist er kostenlos, und alle Ausgaben kommen zurück. */
+/** `nextAt`: Vorher geht es nicht noch einmal. */
+export interface Relocation {
+  fee: number
+  freeUntil: string
+  nextAt?: string
+}
+
 export interface Demolition {
   refund: number
   fee: number
@@ -533,6 +540,9 @@ export interface Vehicle {
 
 export interface RequirementStatus {
   category: string
+  type: 'vehicle' | 'personnel' | 'training' | 'capability'
+  /** Fahrzeugfunktion, Organisation, Lehrgang oder Fähigkeit, je nach `type`. */
+  key: string
   label: string
   required: number
   present: number
@@ -1322,6 +1332,8 @@ export interface Place {
 export interface PublicConfig {
   version: string
   registrationOpen: boolean
+  /** Wege, auf denen ein Code für ein neues Passwort kommt. Leer: Das kann nur das Team. */
+  passwordReset: ('DISCORD' | 'MAIL')[]
   maintenance: boolean
 }
 
