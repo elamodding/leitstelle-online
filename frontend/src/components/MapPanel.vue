@@ -156,6 +156,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  clearInterval(watchdog)
   sound(undefined)
   clearTimeout(coverageTimer)
   coverageRequest++
@@ -433,8 +434,48 @@ function drawRoute() {
   }
 }
 
-/** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
+/** Sichtbarer Ausschnitt mit etwas Rand. Fahrzeuge außerhalb werden nicht gezeichnet, das spart auf Tablets viel Rechenzeit. */
+let view: L.LatLngBounds
+let lastError = ''
+
+/** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
 function animate(time: number) {
+  frame = requestAnimationFrame(animate)
+  try {
+    draw(time)
+  } catch (e) {
+    report(e)
+    lastFrame = time
+  }
+}
+
+/** Jeden Fehler nur einmal, sonst stünde er mit jedem Bild in der Konsole. */
+function report(e: unknown) {
+  if (String(e) !== lastError) console.error('Karte:', e)
+  lastError = String(e)
+}
+
+/** Ein fehlerhaftes Fahrzeug darf die anderen nicht anhalten. */
+function tryMove(marker: VehicleMarker, vehicle: Vehicle, now: number, passed: number) {
+  try {
+    return moveMarker(marker, vehicle, now, passed)
+  } catch (e) {
+    report(e)
+    return undefined
+  }
+}
+
+/** Manche Geräte liefern nach dem Aufwachen keine Bilder mehr, bis man neu darum bittet. */
+const STALLED_MS = 2000
+const watchdog = setInterval(() => {
+  if (document.hidden || !map || performance.now() - lastFrame < STALLED_MS) return
+  cancelAnimationFrame(frame)
+  animate(performance.now())
+}, STALLED_MS)
+
+/** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
+function draw(time: number) {
+  view = map.getBounds().pad(0.15)
   const slow = time - lastSlow > 200
   let horn: { kind: Horn; volume: number } | undefined
   if (visible.vehicles || visible.memberVehicles) {
@@ -442,7 +483,7 @@ function animate(time: number) {
     for (const [id, marker] of vehicleMarkers) {
       const vehicle = game.findVehicle(id)
       if (!vehicle || !visible[vehicleLayer(id)]) continue
-      const drive = moveMarker(marker, vehicle, now, time - lastFrame)
+      const drive = tryMove(marker, vehicle, now, time - lastFrame)
       if (id === followed.value) {
         keepCentered(marker)
         if (slow && drive) {
@@ -464,7 +505,6 @@ function animate(time: number) {
     lastSlow = time
   }
   lastFrame = time
-  frame = requestAnimationFrame(animate)
 }
 
 function keepCentered(marker: L.Marker) {
@@ -481,7 +521,8 @@ function offsetFromCenter(marker: L.Marker): number {
 
 function show(marker: L.Marker, visible: boolean) {
   const element = marker.getElement()
-  if (element) element.style.display = visible ? '' : 'none'
+  const display = visible ? '' : 'none'
+  if (element && element.style.display !== display) element.style.display = display
 }
 
 /** Ehrenamtliche Einsatzkräfte auf dem Weg zur Wache. */
@@ -523,11 +564,13 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   const elapsed = now - new Date(vehicle.departAt).getTime()
   // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
   const loadingMs = marker.loading ? game.world.limits.containerSeconds * 1000 : 0
-  const visible = elapsed >= -loadingMs
-  show(marker, visible)
-  if (marker.loading && visible) showLoading(marker, elapsed < 0 ? loadingAt(1 + elapsed / loadingMs) : LOADED)
   const drive = driveAt(vehicle.route, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
+  // Beim Verfolgen rückt die Karte erst danach nach.
+  const visible = elapsed >= -loadingMs && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
+  show(marker, visible)
+  if (!visible) return undefined
+  if (marker.loading) showLoading(marker, elapsed < 0 ? loadingAt(1 + elapsed / loadingMs) : LOADED)
   const element = marker.getElement()
   element?.classList.toggle('emergency', elapsed >= 0 && isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)

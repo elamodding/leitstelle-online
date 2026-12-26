@@ -109,6 +109,8 @@ class CourseTest extends StaffFixtures {
         awaitStatus(vehicle, 4);
         assertThat(player.recall(mission, vehicle).status()).isLessThan(300);
         awaitStatus(vehicle, 2);
+        // Die beiden fahren mit einem eigenen Fahrzeug von der Schule zurück.
+        awaitBack(player);
         assertThat(crew(vehicle)).isEqualTo(9);
         assertThat(trained(vehicle, "gefahrgut")).isEqualTo(2);
     }

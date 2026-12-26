@@ -215,7 +215,9 @@ describe('live events of the alliance', () => {
 
   it('reloads everything when the membership changes', async () => {
     const state = vi.spyOn(api, 'state').mockRejectedValue(new Error('offline'))
-    signedIn().apply({ type: 'alliance.membership', at, data: {} })
+    const game = signedIn()
+    game.phase = 'game'
+    game.apply({ type: 'alliance.membership', at, data: {} })
     await Promise.resolve()
     expect(state).toHaveBeenCalledTimes(1)
   })
