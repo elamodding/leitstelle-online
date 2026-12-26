@@ -226,6 +226,7 @@ export const adminApi = {
 
   discord: () => get<DiscordState>('/discord'),
   discordToken: (token: string) => put<DiscordState>('/discord/token', { token }),
+  discordSecret: (secret: string) => put<DiscordState>('/discord/secret', { secret }),
   discordOff: () => remove<DiscordState>('/discord'),
   discordReconnect: () => post<DiscordState>('/discord/reconnect'),
   discordServer: (server: string) => put<DiscordState>('/discord/server', { server }),

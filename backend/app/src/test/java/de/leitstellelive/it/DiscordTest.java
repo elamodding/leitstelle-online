@@ -655,6 +655,49 @@ class DiscordTest extends AdminFixtures {
         assertThat(state().get("options").get("roles").get(0).asText()).isEqualTo("Ost");
     }
 
+    private String location(Client client, String path) throws Exception {
+        var answer = client.http.send(java.net.http.HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(answer.statusCode()).as("%s", answer.body()).isEqualTo(302);
+        return answer.headers().firstValue("Location").orElseThrow();
+    }
+
+    @Test
+    void playersLinkWithOneClickOnDiscord() throws Exception {
+        Client client = player();
+        assertThat(owner.send("PUT", PATH + "/secret", Map.of("secret", FakeDiscord.SECRET), true).status()).as("ohne Bot").isEqualTo(409);
+        connect();
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("gameUrl", "https://spiel.example.org");
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        assertThat(client.get("/api/v1/discord").body().get("login").asBoolean()).isFalse();
+        assertThat(client.post("/api/v1/discord/login", null).status()).isEqualTo(409);
+        assertThat(owner.send("PUT", PATH + "/secret", Map.of("secret", "zu kurz"), true).status()).isEqualTo(400);
+        Response saved = owner.send("PUT", PATH + "/secret", Map.of("secret", FakeDiscord.SECRET), true);
+        ok(saved);
+        assertThat(saved.body().toString()).doesNotContain(FakeDiscord.SECRET);
+        assertThat(saved.body().at("/login/redirect").asText()).isEqualTo("https://spiel.example.org/api/v1/discord/callback");
+        assertThat(client.get("/api/v1/discord").body().get("login").asBoolean()).isTrue();
+
+        String page = client.post("/api/v1/discord/login", null).body().get("url").asText();
+        assertThat(page).startsWith("https://discord.com/oauth2/authorize?").contains("scope=identify", "client_id=" + FakeDiscord.BOT)
+                .doesNotContain(FakeDiscord.SECRET);
+        String nonce = page.replaceAll(".*[?&]state=([^&]+).*", "$1");
+        String path = "/api/v1/discord/callback?code=gut&state=";
+        assertThat(location(player(), path + nonce)).as("fremde Sitzung").isEqualTo("/?discord=fehler");
+        assertThat(location(new Client(), path + nonce)).as("ohne Anmeldung").isEqualTo("/?discord=abgemeldet");
+        assertThat(location(client, path + nonce)).isEqualTo("/?discord=verknuepft");
+        assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("lena.funk");
+        assertThat(location(client, path + nonce)).as("nur einmal").isEqualTo("/?discord=fehler");
+
+        client.post("/api/v1/discord/login", null);
+        assertThat(location(client, "/api/v1/discord/callback?error=access_denied")).isEqualTo("/?discord=abgebrochen");
+        ok(owner.send("PUT", PATH + "/secret", Map.of("secret", ""), true));
+        assertThat(client.get("/api/v1/discord").body().get("login").asBoolean()).isFalse();
+        // Der Weg mit dem Code bleibt.
+        assertThat(client.post("/api/v1/discord/code", Map.of()).body().get("code").asText()).hasSize(8);
+    }
+
     private Client linked(String discordId) throws Exception {
         Client client = player();
         JsonNode code = client.post("/api/v1/discord/code", Map.of()).body();

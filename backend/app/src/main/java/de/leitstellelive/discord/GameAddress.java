@@ -6,6 +6,7 @@ import de.leitstellelive.system.ServerInfo;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.stereotype.Component;
 
 /** Unter welcher Adresse Spieler das Spiel erreichen, für Links in Nachrichten. */
@@ -16,8 +17,8 @@ class GameAddress {
 
     private final DiscordSettings settings;
     private final ServerInfo info;
-    private String found;
-    private Instant next = Instant.EPOCH;
+    private volatile String found;
+    private volatile Instant next = Instant.EPOCH;
 
     GameAddress(DiscordSettings settings, ServerInfo info) {
         this.settings = settings;
@@ -38,6 +39,18 @@ class GameAddress {
             } catch (ApiException e) {
                 // Dann gilt weiter, was zuletzt bekannt war.
             }
+        }
+        return Optional.ofNullable(found);
+    }
+
+    /** Wie {@link #url()}, wartet aber nie: Ist die Domain noch nicht bekannt, fragt es im Hintergrund danach. */
+    Optional<String> known() {
+        String typed = settings.options().gameUrl();
+        if (!typed.isEmpty()) {
+            return Optional.of(typed);
+        }
+        if (!Instant.now().isBefore(next)) {
+            CompletableFuture.runAsync(this::url);
         }
         return Optional.ofNullable(found);
     }

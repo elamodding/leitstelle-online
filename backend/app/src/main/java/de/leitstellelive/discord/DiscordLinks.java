@@ -142,11 +142,18 @@ public class DiscordLinks {
         if (user.isEmpty()) {
             return "Dieser Code stimmt nicht oder ist abgelaufen. Hol dir im Spiel einen neuen.";
         }
-        db.sql("DELETE FROM discord_links WHERE discord_id = :discord OR user_id = :user").param("discord", discordId)
-                .param("user", user.get()).update();
-        db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :discord, :name)")
-                .param("user", user.get()).param("discord", discordId).param("name", discordName).update();
+        link(user.get(), discordId, discordName);
         return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich.";
+    }
+
+    /** Eine frühere Verknüpfung eines der beiden Konten endet damit. */
+    @Transactional
+    public void link(long userId, long discordId, String discordName) {
+        db.sql("DELETE FROM discord_links WHERE discord_id = :discord OR user_id = :user").param("discord", discordId)
+                .param("user", userId).update();
+        db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :discord, :name)")
+                .param("user", userId).param("discord", discordId).param("name", discordName).update();
+        db.sql("DELETE FROM discord_link_codes WHERE user_id = :user").param("user", userId).update();
     }
 
     /**

@@ -731,6 +731,12 @@ eigene des Bots), `DiscordRooms` (Sprachkanäle auf Zeit), `DiscordLevels` (Punk
 `DiscordGiveaways`, `DiscordPulse` (Zahlen in der Kanalliste, Vorschläge). `DiscordLife` hält ihre Einstellungen. Credits bucht immer
 `EconomyService`; wer schon bekommen hat, entscheidet eine Zeile in der Datenbank, nicht der Bot, so zahlt ein Neustart nichts doppelt.
 
+## Verknüpfen über Discord
+
+`DiscordLogin` nutzt den Ablauf mit Autorisierungscode und nur den Bereich `identify`. Ein Zufallswert in der Sitzung ordnet Hin- und
+Rückweg einander zu und gilt einmal. Das Zugriffstoken dient einer einzigen Abfrage und wird nicht gespeichert, das Client-Secret
+verlässt das Backend nur in Richtung Discord. Der Rückweg endet immer mit einer Weiterleitung ins Spiel.
+
 ## Pflicht zur Verknüpfung mit Discord
 
 `DiscordGate` weist Anfragen von Konten ohne Verknüpfung mit 403 und `discordRequired` ab, solange der Bot verbunden, die Pflicht
@@ -901,7 +907,7 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
 | Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |
-| Verknüpfung mit Discord über einen Code statt über „Anmelden mit Discord“ | Der Owner müsste sonst Zugangsdaten und Rücksprungadresse für OAuth pflegen. Der Code entsteht im angemeldeten Spiel und wird auf Discord eingegeben, das beweist beide Konten. |
+| Verknüpfung mit Discord über OAuth und daneben über einen Code | OAuth braucht Client-Secret und Rücksprungadresse, der Code geht ohne Einrichtung. Er entsteht im angemeldeten Spiel und wird auf Discord eingegeben, das beweist beide Konten. |
 | Der Bot gibt niemandem außer sich selbst „Administrator“, „Rollen verwalten“ oder „Kanäle verwalten“ | Wer das hat, gibt sich alles andere selbst. Der Katalog in `DiscordRights` enthält deshalb nur Rechte, die sich nicht ausweiten lassen. |
 | Punkte für den Rang sind verdiente Credits, nicht der Kontostand | Wer ausbaut, darf nicht absteigen. Ein eigener Zähler am Konto statt einer Summe über den Kontoauszug hält das Nachschlagen billig. |
 | Teamränge sind feste Schlüssel mit änderbarem Namen | Die Reihenfolge entscheidet, wer wen verwalten darf. Frei anlegbare Ränge müssten diese Reihenfolge und den Schutz des Owners mitverwalten. |

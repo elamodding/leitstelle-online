@@ -1426,6 +1426,8 @@ export interface DiscordAccount {
   available: boolean
   /** Ohne Verknüpfung geht es zurzeit nicht ins Spiel. */
   required: boolean
+  /** Geht auch mit einem Klick über Discord. */
+  login: boolean
   /** Link zum Server, leer ohne. */
   invite: string
   /** Name des verknüpften Discord-Kontos. */

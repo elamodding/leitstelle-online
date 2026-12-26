@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.0
+
+Discord-Konto mit einem Klick verknüpfen.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Neuer Knopf „Mit Discord verknüpfen“ in den Einstellungen und auf der Seite vor dem Spiel: Du bestätigst auf der Seite von Discord und
+  bist sofort verknüpft. Der Weg mit dem Code bleibt als Alternative
+
 ## 0.34.0
 
 Lehrgänge mit Anfahrt zur Schule, Anrufe von der Einsatzstelle und Stimmen im Funk.

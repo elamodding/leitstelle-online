@@ -828,6 +828,8 @@ export interface DiscordState {
     running: boolean
     progress: string[]
   }
+  /** Verknüpfen mit einem Klick über Discord. redirect fehlt, solange die Adresse des Spiels nicht bekannt ist. */
+  login: { secret: boolean; redirect?: string }
   options: DiscordOptions
   defaults: DiscordOptions
   /** Vergebbare Rechte, team nur für Rollen des Teams. */

@@ -322,6 +322,21 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Kennung der Anwendung, zu der der Bot gehört, {@code null}, solange sie nicht bekannt ist. */
+    String applicationId() {
+        Application app = application;
+        return app == null ? null : app.id;
+    }
+
+    /** Nach dem Verknüpfen: Tickets aus dem Spiel und die Rollen kommen dazu. */
+    void linked(long discordId) {
+        mirror.joined(discordId);
+        worker.execute(() -> {
+            mirror();
+            roles();
+        });
+    }
+
     /** Nach dem Lösen im Spiel oder durch das Team: nimmt Rollen und den Zugang zu Tickets weg. */
     public void unlinked() {
         worker.execute(() -> {
@@ -890,11 +905,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private String link(IReplyCallback event, String code) {
         String text = links.redeem(event.getUser().getIdLong(), event.getUser().getName(), code);
-        mirror.joined(event.getUser().getIdLong());
-        worker.execute(() -> {
-            mirror();
-            roles();
-        });
+        linked(event.getUser().getIdLong());
         return text;
     }
 

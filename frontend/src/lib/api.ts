@@ -133,6 +133,7 @@ export const api = {
   news: () => request<Article[]>('GET', '/api/v1/news'),
   discord: () => request<DiscordAccount>('GET', '/api/v1/discord'),
   discordCode: () => request<DiscordCode>('POST', '/api/v1/discord/code'),
+  discordLogin: () => request<{ url: string }>('POST', '/api/v1/discord/login'),
   discordUnlink: () => request<DiscordAccount>('DELETE', '/api/v1/discord'),
   tickets: () => request<Ticket[]>('GET', '/api/v1/tickets'),
   ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),
