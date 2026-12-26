@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.quests.QuestCounter;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.social.SocialAccounts;
 import de.leitstellelive.statistics.StatisticsService;
@@ -25,6 +26,8 @@ class SocialAccountTest extends AdminFixtures {
     private RankService ranks;
     @Autowired
     private SocialAccounts accounts;
+    @Autowired
+    private QuestCounter counter;
 
     private Response mark(Client admin, Client player, boolean social) {
         return put(admin, ADMIN + "/players/" + player.id + "/social", Map.of("social", social));
@@ -117,6 +120,8 @@ class SocialAccountTest extends AdminFixtures {
         long ownStation = station(social);
         long balance = credits(social);
         eventually().until(() -> value("SELECT status FROM vehicles WHERE id = :id", busy, Integer.class) == 4);
+        // Die Missionen entstehen erst mit dem ersten Zählen, das nebenbei läuft.
+        counter.flush();
         Map<String, List<String>> before = everything(source.id);
 
         assertThat(source.post(SESSION, Map.of("userId", social.id)).status()).isEqualTo(403);
