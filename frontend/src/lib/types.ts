@@ -180,6 +180,8 @@ export interface BuildingExtension {
   staff: number
   /** Eine Schule bietet damit auch die Lehrgänge dieses Gebäudetyps an. */
   teaches?: string
+  /** Macht die Wache zur Leitstelle mit Disponenten. */
+  controlCenter?: boolean
 }
 
 export interface Bay {

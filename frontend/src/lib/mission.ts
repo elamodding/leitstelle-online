@@ -113,3 +113,11 @@ export function arrangeMissions(
   }
   return shown.sort(compare[options.sort])
 }
+
+/** Weg eines Einsatzes und der Abschnitt, in dem er steht. Der Transport erscheint nur, wenn jemand weggebracht werden muss. */
+export function stepsOf(mission: Mission): { steps: string[]; now: number } {
+  const steps = ['Alarmieren', 'Anfahrt', 'Arbeit', ...mission.persons.some((p) => p.needsTransport || p.kind === 'PRISONER') ? ['Transport'] : [], 'Fertig']
+  if (waitsForTransport(mission)) return { steps, now: Math.min(3, steps.length - 2) }
+  if (mission.vehiclesOnSite || mission.workEndsAt) return { steps, now: 2 }
+  return { steps, now: mission.vehiclesEnroute || mission.queued.length ? 1 : 0 }
+}

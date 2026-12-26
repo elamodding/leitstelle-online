@@ -281,6 +281,11 @@ public class BuildingService {
         if (building.volunteer() == volunteer) {
             return building;
         }
+        if (volunteer) {
+            centerIn(building).ifPresent(e -> {
+                throw ApiException.conflict(e.name() + ": Die Disponenten hier arbeiten hauptamtlich, das geht nur mit einer hauptamtlich besetzten Wache.");
+            });
+        }
         if (building.staffingLockedUntil() != null) {
             throw ApiException.conflict("Du hast hier erst vor Kurzem gewechselt. Das geht nur alle "
                     + settings.getLong("volunteer.switchHours") + " Stunden.");
@@ -297,6 +302,13 @@ public class BuildingService {
         events.publishEvent(new StaffingChanged(buildingId, volunteer));
         events.publishEvent(new BuildingChanged(userId, buildingId));
         return find(buildingId).orElseThrow();
+    }
+
+    /** Erweiterung, die diese Wache zur Leitstelle macht, auch wenn sie noch im Bau ist. */
+    Optional<Catalog.Extension> centerIn(Building building) {
+        return catalog.buildingType(building.typeId()).extensions().stream().filter(Catalog.Extension::controlCenter)
+                .filter(e -> building.extensions().contains(e.key())
+                        || building.constructions().stream().anyMatch(c -> e.key().equals(c.key()))).findFirst();
     }
 
     /** Integrierte Leitstelle (ILS) oder Integrierte Regionalleitstelle (IRLS), nur eine Bezeichnung. */
@@ -345,6 +357,18 @@ public class BuildingService {
                 && after.personnelCapacity() < before.personnelCapacity()
                 || after.occupied() > after.beds() + after.cells()) {
             throw ApiException.conflict("Dafür sind noch zu viele Fahrzeuge oder Personen in diesem Gebäude.");
+        }
+        if (after.control() == null && before.control() != null && !before.control().dispatchers().isEmpty()) {
+            throw ApiException.conflict("In dieser Leitstelle arbeiten noch Disponenten.");
+        }
+        if (after.control() != null && before.control() == null) {
+            if (after.allianceId() != null || after.volunteer()) {
+                throw ApiException.conflict("Eine Leitstelle gibt es nur in einer eigenen, hauptamtlich besetzten Wache.");
+            }
+            if (ofUser(after.userId()).stream().anyMatch(b -> b.id() != id && (centerIn(b).isPresent()
+                    || catalog.buildingType(b.typeId()).capacity().controlCenter()))) {
+                throw ApiException.conflict("Dieser Spieler hat schon eine Leitstelle.");
+            }
         }
         changed(after);
         return after;
@@ -612,7 +636,7 @@ public class BuildingService {
                 rs.getBoolean("volunteer") && DutyPlan.onDuty(rs.getLong("duty_seed"), Sql.now()), muster(rs),
                 constructions, ready == 0 ? Map.of() : bonuses(type, built),
                 json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"),
-                !type.capacity().controlCenter() ? null : new Control(Optional.ofNullable(rs.getString("control_kind")).orElse("ILS"),
+                !type.capacity().controlCenter() && built.stream().noneMatch(Catalog.Extension::controlCenter) ? null : new Control(Optional.ofNullable(rs.getString("control_kind")).orElse("ILS"),
                         json.read(rs.getString("dispatchers"), DISPATCHERS)),
                 rs.getInt("shared_rooms"), rs.getLong("course_fee"));
     }

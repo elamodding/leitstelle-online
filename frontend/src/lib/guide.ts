@@ -152,7 +152,7 @@ export function basicHints(step: TutorialStep, placing: boolean, practice = fals
         panel('map', 'Karte'),
       ]
     case 'scene':
-      return [info('mission-progress', 'Jetzt wird gearbeitet', 'Der Balken zeigt, wie weit der Einsatz ist, darunter steht die Restzeit. Ist er voll, bekommst du deine Credits, und das Fahrzeug fährt zurück.', 'credits')]
+      return [info('mission-progress', 'Jetzt wird gearbeitet', 'Das Band zeigt, wie weit der Einsatz ist. Bei „Arbeit“ steht die Restzeit. Danach bekommst du deine Credits, und das Fahrzeug fährt zurück.', 'credits')]
     case 'transport':
       return [
         act('transport-go', 'Wähle ein Ziel', 'Oben stehen die nächsten Ziele mit Fahrzeit. Nimm eines mit freiem Platz und passender Abteilung und drücke auf „Anfahren“.'),

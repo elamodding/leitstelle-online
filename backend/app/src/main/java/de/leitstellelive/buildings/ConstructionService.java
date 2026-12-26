@@ -136,6 +136,9 @@ public class ConstructionService implements JobHandler {
             // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
             events.publishEvent(new BuildingChanged(userId, id));
             economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
+            if (plan.type().capacity().controlCenter()) {
+                requireNoStationCenter(userId);
+            }
             if (vehicle != null) {
                 economy.book(userId, -prices.vehicle(vehicle.cost()), "Fahrzeugkauf: " + vehicle.shortName() + " für "
                         + name.trim(), "vehicle-order", id);
@@ -258,6 +261,9 @@ public class ConstructionService implements JobHandler {
         if (building.allianceId() != null && extension.station()) {
             throw ApiException.conflict("Fahrzeuge gibt es nur in eigenen Gebäuden, nicht in denen des Verbunds.");
         }
+        if (extension.controlCenter() && (building.allianceId() != null || building.volunteer())) {
+            throw ApiException.conflict(extension.name() + ": Das geht nur in einer eigenen, hauptamtlich besetzten Wache.");
+        }
         requireCapacity(building);
         List<String> missing = offers.stream().filter(e -> extension.requires().contains(e.key())
                 && !building.extensions().contains(e.key())).map(Extension::name).toList();
@@ -275,6 +281,9 @@ public class ConstructionService implements JobHandler {
         account.book(-prices.building(extension.cost()), "Erweiterung: " + extension.name() + ", " + building.name(),
                 "building", building.id());
         requireShare(building, extension);
+        if (extension.controlCenter()) {
+            requireNoCenter(building.userId(), extension);
+        }
         begin(building, Work.EXTENSION, key, null, extension.minutes());
     }
 
@@ -295,6 +304,20 @@ public class ConstructionService implements JobHandler {
             throw ApiException.conflict(extension.name() + ": Das geht nur in jedem " + extension.perBuildings()
                     + ". fertigen Gebäude dieser Art. Du hast " + finished + ", ausgebaut oder im Bau: " + used + ".");
         }
+    }
+
+    /** Jeder Spieler hat eine Leitstelle: ein eigenes Gebäude oder eine in der Wache. Aufruf nach der Buchung wie bei {@link #requireShare}. */
+    private void requireNoCenter(long userId, Extension extension) {
+        if (buildings.ofUser(userId).stream().anyMatch(b -> catalog.buildingType(b.typeId()).capacity().controlCenter())) {
+            throw ApiException.conflict(extension.name() + ": Du hast schon eine Leitstelle.");
+        }
+        requireNoStationCenter(userId);
+    }
+
+    private void requireNoStationCenter(long userId) {
+        buildings.ofUser(userId).stream().filter(b -> buildings.centerIn(b).isPresent()).findFirst().ifPresent(b -> {
+            throw ApiException.conflict("Du hast schon eine Leitstelle in " + b.name() + ".");
+        });
     }
 
     /** Baut die nächste Ausbaustufe. Es geht nur eine nach der anderen. */

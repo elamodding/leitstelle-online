@@ -101,6 +101,50 @@ class DispatcherTest extends StaffFixtures {
                 .as("nicht in einer Wache").isEqualTo(404);
     }
 
+    /** Dieselbe Leitstelle, nur in der Berufsfeuerwehr statt im eigenen Gebäude. */
+    @Test
+    void aFireStationCanHostTheCenter() {
+        Client player = rich();
+        long station = station(player);
+        String path = "/api/v1/buildings/" + station;
+        Map<String, Object> ils = Map.of("key", "ils");
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        assertThat(player.post(path + "/extensions", ils).status()).as("nur hauptamtlich").isEqualTo(409);
+        db.sql("UPDATE buildings SET volunteer = false WHERE id = :id").param("id", station).update();
+        assertThat(hire(player, station).status()).isEqualTo(404);
+
+        Response built = player.post(path + "/extensions", ils);
+        assertThat(built.status()).as("%s", built.body()).isEqualTo(200);
+        assertThat(built.body().get("control").get("kind").asText()).isEqualTo("ILS");
+        assertThat(player.send("PUT", path + "/control", Map.of("kind", "IRLS"), true).body().get("control").get("kind").asText())
+                .isEqualTo("IRLS");
+        assertThat(player.send("PUT", path + "/staffing", Map.of("volunteer", true), true).status()).isEqualTo(409);
+
+        long second = building(player, "feuerwache", "Zweite");
+        building(player, "rettungswache", "Dritte");
+        Response again = player.post("/api/v1/buildings/" + second + "/extensions", ils);
+        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.body().toString()).contains("schon eine Leitstelle");
+        long credits = credits(player);
+        assertThat(post(player, "leitstelle", "Eigene").status()).isEqualTo(409);
+        assertThat(credits(player)).as("nichts bezahlt").isEqualTo(credits);
+
+        vehicle(player, station);
+        assertThat(hire(player, station).status()).isEqualTo(200);
+        long mission = mission(player, 600, 1000);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+    }
+
+    @Test
+    void withACenterOfItsOwnNoStationGetsOne() {
+        Client player = rich();
+        long station = station(player);
+        center(player);
+        assertThat(player.post("/api/v1/buildings/" + station + "/extensions", Map.of("key", "ils")).status()).isEqualTo(409);
+    }
+
     @Test
     void theyWorkOnlyWhileThePlayerIsAway() {
         Client player = rich();

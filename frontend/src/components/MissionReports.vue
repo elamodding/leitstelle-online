@@ -52,12 +52,13 @@ async function send() {
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
 .top label { margin-left: auto; }
-h3 { font-size: 15px; }
-form { display: flex; gap: 6px; }
+h3 { font-size: 20px; }
+form { display: flex; flex-wrap: wrap; gap: 6px; }
+form > .input:not(.bricks) { flex: 1 1 150px; width: auto; }
 .bricks { flex: none; width: 130px; }
-ul { max-height: 130px; margin: 6px 0 0; padding: 0; overflow: auto; list-style: none; }
+ul { max-height: 170px; margin: 6px 0 0; padding: 0; overflow: auto; list-style: none; }
 li { display: flex; gap: 8px; padding: 3px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 time { flex: none; }
-.system { border-left: 3px solid var(--mission-enroute); }
-strong { color: #fff; }
+.system strong { color: var(--mission-enroute); }
+li:not(.system) strong { color: #fff; }
 </style>

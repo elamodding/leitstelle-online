@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.44.0
+
+### Für Betreiber
+
+- Feuerwachen haben die neue Erweiterung „Integrierte Leitstelle (ILS)“ für 200.000 Credits und 3 Stunden Bauzeit. Preis, Bauzeit und der Haken
+  „Leitstelle in der Wache“ stehen bei den Gebäuden unter „Inhalte“. Die Datenbankmigration V66 ergänzt sie automatisch
+- Der erste Update-Newsletter geht mit dieser Version hinaus, wenn Mailversand und Newsletter eingeschaltet sind
+
 ## 0.43.0
 
 ### Für Betreiber

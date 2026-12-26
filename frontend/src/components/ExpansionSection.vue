@@ -26,6 +26,7 @@ const benefit = (e: BuildingExtension) => [
   e.unlocks.length && `Schaltet frei: ${names(e.unlocks, 40)}`,
   e.countsAs && `Bringt Einsätze wie eine ${game.buildingTypes.find((t) => t.key === e.countsAs)?.name}`,
   e.teaches && `Bietet auch alle Lehrgänge der ${game.buildingTypes.find((t) => t.key === e.teaches)?.name} an`,
+  e.controlCenter && `Leitstelle direkt in der Wache: ${game.limits.dispatchers} Arbeitsplätze für Disponenten, und sie nimmt einen Teil der Lagemeldungen am Funk an`,
   e.specialization && 'Die Wache bekommt auf Wunsch nur noch diese Einsätze',
   e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
 ].filter(Boolean).join('. ')
@@ -36,7 +37,7 @@ async function run(action: () => Promise<Building>) {
   if (result) game.apply({ type: 'building.updated', at: '', data: result })
   busy.value = false
 }
-const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values())
+const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values(), game.buildingType)
 const extend = (e: BuildingExtension) =>
   run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key)))
 const specialize = (e: BuildingExtension) =>

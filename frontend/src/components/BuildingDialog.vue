@@ -54,11 +54,11 @@ const tabs = computed(() => {
   const b = building.value
   if (!b || unfinished.value) return []
   return ([
-    b.control && { key: 'dispatchers', label: `Disponenten (${b.control.dispatchers.length}/${game.limits.dispatchers})` },
     { key: 'overview', label: 'Übersicht' },
     b.slots > 0 && { key: 'vehicles', label: `Fahrzeuge (${used.value}/${b.slots})` },
     equippable.value && { key: 'equipment', label: `Ausrüstung (${b.equipment.length})` },
     b.personnelCapacity > 0 && { key: 'staff', label: `Personal (${b.personnel}/${b.personnelCapacity})` },
+    b.control && { key: 'dispatchers', label: `Disponenten (${b.control.dispatchers.length}/${game.limits.dispatchers})` },
     b.classrooms > 0 && { key: 'courses', label: `Lehrgänge (${b.courses.length}/${b.classrooms})` },
     (type.value?.capacity.levels || type.value?.extensions.length) && { key: 'expansion', label: 'Ausbau' },
     b.slots > 0 && !b.allianceId && !viewedPlayer && { key: 'statistics', label: 'Statistik' },
