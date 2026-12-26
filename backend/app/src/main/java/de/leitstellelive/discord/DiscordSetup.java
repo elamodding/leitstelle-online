@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -687,9 +688,12 @@ final class DiscordSetup {
         OptionalLong known = settings.object(guild.getIdLong(), key);
         Category category = known.isPresent() ? guild.getCategoryById(known.getAsLong()) : null;
         if (category == null && adopt && !reset) {
-            Collection<Long> taken = settings.objects(guild.getIdLong(), "section:").values();
+            // Was zu einem anderen Bereich der Anordnung gehört oder in diesem Lauf schon vergeben ist, bleibt dort.
+            Set<Long> taken = categories.stream().map(Category::getIdLong).collect(Collectors.toSet());
+            Map<String, Long> sections = settings.objects(guild.getIdLong(), "section:");
+            DiscordLayout.parse(options.layout()).sections().stream().map(s -> sections.get("section:" + DiscordLayout.plain(s.name())))
+                    .filter(Objects::nonNull).forEach(taken::add);
             category = guild.getCategories().stream().filter(c -> DiscordLayout.alike(c.getName(), plain))
-                    // Was schon zu einem eigenen Bereich des Teams gehört, bleibt dort.
                     .filter(c -> !taken.contains(c.getIdLong())).findFirst().orElse(null);
         }
         if (category == null) {

@@ -63,7 +63,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
-                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways")) {
+                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff_ranks").update();
@@ -464,6 +464,20 @@ class DiscordTest extends AdminFixtures {
                     .satisfies(c -> assertThat(mapper.readTree(c.body()).get("deny").asLong() & 1024).isNotZero());
         }
         assertThat(state().get("bot").get("progress").toString()).contains("Kanal ❓┃fragen ist jetzt nur für das Team sichtbar");
+    }
+
+    @Test
+    void aRenamedAreaKeepsItsChannels() {
+        connect();
+        setup();
+        int channels = discord.channels.size();
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("layout", options.get("layout").asText().replace("# 💡 Hilfe", "# 💡 hilfe ──"));
+        ok(owner.send("PUT", PATH + "/options", options, true));
+
+        setup();
+
+        assertThat(discord.channels).hasSize(channels);
     }
 
     private ObjectNode foreignChannel(String id, String name) {

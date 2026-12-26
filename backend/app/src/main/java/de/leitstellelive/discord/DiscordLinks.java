@@ -24,6 +24,8 @@ import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.ErrorResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,6 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 public class DiscordLinks {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordLinks.class);
 
     /** @param rankId Rang als Spieler */
     public record Link(long userId, String player, String discordId, String discordName, long rankId, Instant linkedAt) {
@@ -197,8 +201,17 @@ public class DiscordLinks {
         }
         db.sql("SELECT user_id FROM discord_links l WHERE NOT EXISTS (SELECT 1 FROM discord_link_rewards r "
                         + "WHERE r.user_id = l.user_id OR r.discord_id = l.discord_id) ORDER BY user_id").query(Long.class).list()
-                .forEach(user -> tx.executeWithoutResult(s -> db.sql("SELECT discord_id FROM discord_links WHERE user_id = :id FOR UPDATE")
-                        .param("id", user).query(Long.class).optional().ifPresent(discord -> reward(user, discord))));
+                .forEach(this::rewardLate);
+    }
+
+    /** Eine Gutschrift, die scheitert, darf den Start nicht verhindern. Sie kommt beim nächsten Mal. */
+    private void rewardLate(long user) {
+        try {
+            tx.executeWithoutResult(s -> db.sql("SELECT discord_id FROM discord_links WHERE user_id = :id FOR UPDATE")
+                    .param("id", user).query(Long.class).optional().ifPresent(discord -> reward(user, discord)));
+        } catch (RuntimeException e) {
+            LOG.warn("Credits für das Verknüpfen nicht gebucht (Konto {})", user, e);
+        }
     }
 
     /**
