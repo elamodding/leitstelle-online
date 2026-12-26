@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, triggerRef } from 'vue'
 import { isHome } from '@/lib/courses'
-import { connectLive } from '@/lib/live'
+import { connectLive, watchSleep, type Live } from '@/lib/live'
 import { adminApi } from '../api'
 import { useAdmin } from '../store'
 import type { AdminEvent, LiveMission, LiveVehicle, Situation } from '../types'
@@ -47,7 +47,8 @@ export function useSituation() {
   let offset = 0
   let pending: AdminEvent[] | null = []
   let loadId = 0
-  let disconnect: (() => void) | undefined
+  let live: Live | undefined
+  let unwatch: (() => void) | undefined
   let timer: ReturnType<typeof setInterval> | undefined
 
   const serverNow = () => Date.now() + offset
@@ -61,10 +62,12 @@ export function useSituation() {
   async function load() {
     const id = ++loadId
     pending ??= []
+    const asked = Date.now()
     const situation: Situation | undefined = await admin.attempt(adminApi.live)
     if (id !== loadId) return
     if (situation) {
-      offset = new Date(situation.serverTime).getTime() - Date.now()
+      // Eine sehr langsame Antwort sagt nichts über die Uhrzeit, vielleicht hat das Gerät dazwischen geschlafen.
+      if (!offset || Date.now() - asked < 5000) offset = new Date(situation.serverTime).getTime() - Date.now()
       missions.value = new Map(situation.missions.map((m) => [m.id, m]))
       vehicles.value = new Map(situation.vehicles.map((v) => [v.id, v]))
     }
@@ -75,7 +78,7 @@ export function useSituation() {
 
   onMounted(() => {
     void load()
-    disconnect = connectLive<AdminEvent>(['/topic/admin'], {
+    live = connectLive<AdminEvent>(['/topic/admin'], {
       connected: () => {
         connected.value = true
         // Das Abonnement wird erst kurz nach der Verbindung wirksam.
@@ -85,11 +88,17 @@ export function useSituation() {
       event: (event) => (pending ? pending.push(event) : apply(event)),
     })
     timer = setInterval(() => connected.value && void load(), RESYNC_MS)
+    // Nach dem Sperren eines Tablets ist die alte Verbindung tot, auch wenn sie noch offen scheint.
+    unwatch = watchSleep((asleep) => {
+      if (asleep) live?.renew()
+      void load()
+    })
   })
   onBeforeUnmount(() => {
     loadId++
     clearInterval(timer)
-    disconnect?.()
+    live?.stop()
+    unwatch?.()
   })
 
   return { missions, vehicles, connected, serverNow }

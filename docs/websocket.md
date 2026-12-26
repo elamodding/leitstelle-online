@@ -157,7 +157,11 @@ Umsetzung in `frontend/src/game.ts` und `frontend/src/lib/live.ts`:
    Zustand und wendet danach die gepufferten Ereignisse an.
 4. Bricht die Verbindung ab, fragt er den Snapshot ab, danach höchstens alle 10 Sekunden erneut. Eine abgelaufene Sitzung führt so zur
    Anmeldung, Wartung zur Wartungsansicht. Ein neuer Verbindungsversuch folgt alle 2 Sekunden.
-5. Zur Sicherheit lädt er den Snapshot außerdem alle 2 Minuten und wenn der Browser-Tab wieder sichtbar
+5. War die Seite länger als 20 Sekunden verborgen oder angehalten (gesperrtes Tablet, anderer Tab) oder ist das Netz gerade zurück, verwirft
+   er die alte Verbindung und baut eine neue auf. Safari hält sie sonst für offen, obwohl nichts mehr ankommt. Dasselbe geschieht, wenn
+   vier Sekunden nach einem Alarm noch kein Ereignis da war. Gescheiterte Abfragen wiederholt er nach etwa
+   fünf Sekunden, dann in wachsendem Abstand bis etwa eine Minute.
+6. Zur Sicherheit lädt er den Snapshot außerdem alle 2 Minuten und wenn der Browser-Tab wieder sichtbar
    wird.
 
 `serverTime` aus dem Snapshot dient als Zeitbasis für die Fahrzeugbewegung und die Fortschrittsbalken.

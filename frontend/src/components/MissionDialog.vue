@@ -172,10 +172,12 @@ async function alarm(goOn = false) {
   const id = props.id
   const bound = [...selected.value.values()].some((choice) => choice.state === 'busy')
   busy.value = true
+  const asked = Date.now()
   const result = await game.attempt(() => api.alarm(id, [...selected.value.keys()],
     bound ? (immediate.value ? 'redirect' : 'followUp') : undefined))
   busy.value = false
   if (!result) return
+  if (result.alarmed.length) game.expectLive(asked)
   if (result.rejected.length) {
     game.toast(`${result.rejected.length} Fahrzeug(e) waren nicht mehr verfügbar.`, 'error')
   }

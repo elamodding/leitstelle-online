@@ -243,6 +243,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .cards td:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; white-space: normal; }
 }
 
+/* Der Schatten an bewegten Zeichen kostet Safari auf dem Tablet den größten Teil der Bilder je Sekunde. */
+@media (pointer: coarse) { .marker-vehicle > div, .marker-responder > div { filter: none; } }
+
 /* Bedienung mit dem Finger: größere Ziele, und Eingaben ab 16 px, sonst zoomt das iPhone hinein. */
 @media (max-width: 900px), (pointer: coarse) {
   .btn { min-height: 38px; }

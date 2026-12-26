@@ -87,6 +87,9 @@ export const request = <T>(method: string, path: string, body?: unknown): Promis
 /** Schickt eine Datei unverändert, die Art steht im Kopf der Anfrage. */
 export const upload = <T>(path: string, file: File): Promise<T> => send('POST', path, file, file.type)
 
+/** Etwas länger, als der Webserver selbst auf eine Antwort wartet. */
+const GET_MS = 35_000
+
 async function send<T>(method: string, path: string, body: string | File | undefined, type: string): Promise<T> {
   if (viewedPlayer && !allowedWhileViewing(method, path)) {
     throw new ApiError(403, 'In der Leseansicht ist das nicht möglich.')
@@ -99,12 +102,18 @@ async function send<T>(method: string, path: string, body: string | File | undef
   }
   if (body !== undefined) headers['Content-Type'] = type
   let response: Response
+  let text: string
+  // Hält ein Tablet die Seite an, bleibt eine Abfrage manchmal für immer offen.
+  const abort = new AbortController()
+  const timer = method === 'GET' ? setTimeout(() => abort.abort(), GET_MS) : undefined
   try {
-    response = await fetch(path, { method, headers, body })
+    response = await fetch(path, { method, headers, body, signal: abort.signal })
+    text = await response.text()
   } catch {
     throw new ApiError(0, 'Der Server ist nicht erreichbar.')
+  } finally {
+    clearTimeout(timer)
   }
-  const text = await response.text()
   let data: unknown
   try {
     data = text ? JSON.parse(text) : undefined

@@ -6,7 +6,7 @@ import { isUnfinished } from './lib/construction'
 import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { isHome } from '@/lib/courses'
 import { formatNumber } from './lib/format'
-import { connectLive } from './lib/live'
+import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { isEmergency, poseAt } from './lib/route'
 import { playAlert } from './lib/sound'
@@ -106,6 +106,13 @@ const CHAT_LIMIT = 200
 const RESYNC_MS = 120_000
 const OFFLINE_CHECK_MS = 10_000
 const VIEW_MS = 5_000
+/** Nach einer gescheiterten Abfrage, etwa weil das WLAN nach dem Aufwachen noch fehlt. */
+const RETRY_MS = 5_000
+const RETRY_MAX_MS = 40_000
+/** So schnell muss nach einem Alarm die erste Meldung kommen, sonst ist die Verbindung tot. */
+const ANSWER_LIVE_MS = 4_000
+/** Dauert eine Antwort länger, sagt sie nichts über die Uhrzeit: Vielleicht hat das Gerät dazwischen geschlafen. */
+const CLOCK_MS = 5_000
 
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
@@ -204,7 +211,14 @@ export const useGame = defineStore('game', () => {
   const ambience = ref(localStorage.getItem('ambience') !== 'off')
   const now = ref(Date.now())
 
-  let disconnect: (() => void) | undefined
+  let live: Live | undefined
+  let unwatch: (() => void) | undefined
+  /** Gescheiterte Abfragen in Folge. */
+  let failed = 0
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  /** Zeitpunkt der letzten Meldung über den Live-Kanal. */
+  let lastEvent = 0
+  let clockSet = false
   let pending: LiveEvent[] | null = null
   let resyncTimer: ReturnType<typeof setInterval> | undefined
   let loadId = 0
@@ -232,9 +246,27 @@ export const useGame = defineStore('game', () => {
     const typing = document.activeElement?.matches('input, textarea, select')
     if (old && !dialog.value && !placing.value && !typing && !unsaved.size && !me.value?.settings.setup) location.reload()
   })
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && phase.value === 'game' && connected.value) void loadSnapshot()
-  })
+  /** Nach dem Sperren oder einem App-Wechsel: Verbindung erneuern und den ganzen Stand holen. */
+  function wake(asleep: boolean) {
+    if (phase.value !== 'game') return
+    refresh(asleep)
+  }
+  /** Der Neuaufbau holt den Stand selbst, siehe `disconnected`. */
+  function refresh(renew: boolean) {
+    if (renew && connected.value) live?.renew()
+    // Bleibt der Neuaufbau aus, weil die Verbindung schon beim Schließen ist, holt die Seite den Stand selbst.
+    if (!renew || connected.value) void loadSnapshot()
+  }
+  /**
+   * Nach einem Alarm muss sich etwas melden. Bleibt es still, hört die Seite dem Server nicht mehr zu.
+   *
+   * @param since Zeitpunkt vor der Anfrage, denn die Meldung kommt manchmal vor der Antwort
+   */
+  function expectLive(since: number) {
+    setTimeout(() => {
+      if (phase.value === 'game' && !viewedPlayer && lastEvent < since && lastLoad < since) refresh(true)
+    }, ANSWER_LIVE_MS)
+  }
 
   /** Krankenhäuser ohne Stellplätze zählen wie auf dem Server nicht mit. */
   /** So viele Einsätze darf eine Wache zugleich haben, je mehr Fahrzeuge, desto mehr. */
@@ -374,7 +406,9 @@ export const useGame = defineStore('game', () => {
   function enter(snapshot: Snapshot) {
     applySnapshot(snapshot)
     phase.value = 'game'
-    disconnect?.()
+    live?.stop()
+    unwatch?.()
+    unwatch = watchSleep(wake)
     if (viewedPlayer) {
       // Leseansicht: kein Live-Kanal eines fremden Kontos, stattdessen regelmäßig abfragen.
       connected.value = true
@@ -382,7 +416,7 @@ export const useGame = defineStore('game', () => {
       resyncTimer = setInterval(() => void loadSnapshot(), VIEW_MS)
       return
     }
-    disconnect = connectLive<LiveEvent>(['/user/queue/state', '/topic/global'], {
+    live = connectLive<LiveEvent>(['/user/queue/state', '/topic/global'], {
       connected: () => {
         connected.value = true
         pending ??= []
@@ -404,16 +438,24 @@ export const useGame = defineStore('game', () => {
   }
 
   async function loadSnapshot() {
+    if (phase.value !== 'game') return
     const id = ++loadId
-    lastLoad = Date.now()
+    const asked = Date.now()
+    lastLoad = asked
+    clearTimeout(retryTimer)
     pending ??= []
     try {
       const snapshot = await api.state()
       // Eine neuere Abfrage läuft schon. Sie übernimmt auch die gesammelten Ereignisse.
       if (id !== loadId) return
-      applySnapshot(snapshot)
+      failed = 0
+      applySnapshot(snapshot, Date.now() - asked)
     } catch (e) {
-      handleSessionError(e)
+      // Nach einem Ausfall sollen nicht alle Seiten im Gleichtakt fragen. Verborgene holen den Stand beim Zurückkehren.
+      if (!handleSessionError(e) && id === loadId && !document.hidden) {
+        const pause = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failed++)
+        retryTimer = setTimeout(() => void loadSnapshot(), pause * (0.8 + Math.random() * 0.6))
+      }
     }
     if (id !== loadId) return
     const events = pending ?? []
@@ -421,8 +463,10 @@ export const useGame = defineStore('game', () => {
     events.forEach(apply)
   }
 
-  function applySnapshot(s: Snapshot) {
-    clockOffset.value = new Date(s.serverTime).getTime() - Date.now()
+  /** @param took So lange hat die Antwort gedauert, in Millisekunden */
+  function applySnapshot(s: Snapshot, took = 0) {
+    if (!clockSet || took < CLOCK_MS) clockOffset.value = new Date(s.serverTime).getTime() - Date.now()
+    clockSet = true
     now.value = serverNow()
     me.value = s.me
     buildingTypes.value = s.buildingTypes
@@ -541,6 +585,7 @@ export const useGame = defineStore('game', () => {
   }
 
   function receive(event: LiveEvent) {
+    lastEvent = Date.now()
     if (pending) pending.push(event)
     else apply(event)
   }
@@ -778,8 +823,11 @@ export const useGame = defineStore('game', () => {
     clearTimeout(designTimer)
     designId++
     designs.value = { players: [], packs: [] }
-    disconnect?.()
-    disconnect = undefined
+    live?.stop()
+    live = undefined
+    unwatch?.()
+    unwatch = undefined
+    clearTimeout(retryTimer)
     connected.value = false
     dialog.value = null
     notice.value = ''
@@ -1014,7 +1062,7 @@ export const useGame = defineStore('game', () => {
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
     beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
-    serverNow, toast, attempt, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
+    serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.44.1
+
+Behebt stehende und verschwundene Fahrzeuge auf iPad, Tablet und Handy.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **iPad, Tablet und Handy:** Nach dem Sperren des Geräts oder einem Wechsel in eine andere App kamen keine Änderungen mehr an. Fahrzeuge
+  verschwanden von der Karte oder fuhren nach dem Alarmieren scheinbar nicht los. Jetzt holt sich das Spiel beim Zurückkehren sofort den aktuellen Stand
+- Kommt nach einem Alarm nichts vom Server an, verbindet sich das Spiel von selbst neu
+- Die Karte läuft auf Tablets und Handys flüssiger, vor allem mit vielen Fahrzeugen im Verbund
+
 ## 0.44.0
 
 Neues Alarmierungsfenster und eine Leitstelle direkt in der Berufsfeuerwehr.
