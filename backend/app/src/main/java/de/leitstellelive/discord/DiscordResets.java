@@ -1,6 +1,7 @@
 package de.leitstellelive.discord;
 
 import de.leitstellelive.users.ResetChannel;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
  * nach einigen Tagen, und Team-Konten brauchen dafür einen zweiten Faktor.
  */
 @Component
+@ConditionalOnWebApplication
 class DiscordResets implements ResetChannel {
 
     private static final int SETTLED_DAYS = 7;

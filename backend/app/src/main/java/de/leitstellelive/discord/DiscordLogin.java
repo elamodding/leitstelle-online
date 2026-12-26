@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Component;
  * Frage und wird nicht gespeichert.
  */
 @Component
+@ConditionalOnWebApplication
 public class DiscordLogin {
 
     public static final String CALLBACK = "/api/v1/discord/callback";

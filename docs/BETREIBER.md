@@ -20,7 +20,8 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
   eingerichteten Server ordnest du unter „Server und KI“, „Discord“ mit „Gestaltung und Rechte anwenden“ um. Dabei ziehen die Kanäle samt
   Nachrichten um, gelöscht wird nichts. Namen und Rechte, die du in Discord von Hand geändert hast, setzt der Knopf zurück
 - Neue Einstellung unter „Ehrenamtliche Wachen“: Anteil der Kreuzungen, an denen Ehrenamtliche auf dem Weg zur Wache Rot haben. Vorgabe 0,3, mit 0 fahren sie durch
-- Die Datenbankmigrationen V58 bis V61 laufen automatisch
+- Behoben: Seit 0.35.0 ließ sich das Spiel nicht neu installieren, und Befehle wie `create-admin`, `reset-password`, `reset-2fa` und `hardreset` brachen ab
+- Die Datenbankmigrationen V58 bis V62 laufen automatisch
 
 ## 0.36.0
 

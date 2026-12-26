@@ -16,11 +16,13 @@ import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /** Kleine Dinge, die von selbst laufen: Adresse und Zahlen in Kanalnamen und Abstimmungen über Vorschläge. */
 @Component
+@ConditionalOnWebApplication
 class DiscordPulse {
 
     private static final Logger LOG = LoggerFactory.getLogger(DiscordPulse.class);
