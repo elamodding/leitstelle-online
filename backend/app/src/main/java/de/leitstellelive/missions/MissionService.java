@@ -221,7 +221,9 @@ public class MissionService {
     /** Rückmeldung des Spielers für den Einsatzverlauf. */
     @Transactional
     public void report(long userId, long missionId, String text) {
-        requireOpen(missions.lock(missionId), userId);
+        if (requireOpen(missions.lock(missionId), userId).global() && users.isCopy(userId)) {
+            throw ApiException.conflict("Aus einer temporären Sitzung geht es nicht zu globalen Großschadenslagen.");
+        }
         missions.addReport(missionId, userId, text.trim(), Sql.now());
         missions.touch(missionId);
         events.publishEvent(new MissionUpdated(userId, missionId));
@@ -238,6 +240,9 @@ public class MissionService {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES_PER_ALARM + " Fahrzeuge aus.");
         }
         Mission mission = requireOpen(missions.find(missionId), userId);
+        if (mission.global() && users.isCopy(userId)) {
+            throw ApiException.conflict("Aus einer temporären Sitzung geht es nicht zu globalen Großschadenslagen.");
+        }
         if (mission.global() && users.isPracticing(userId)) {
             throw ApiException.conflict("Aus der Übungsstadt geht es nicht zu globalen Großschadenslagen. Beende zuerst die Übung.");
         }
@@ -804,6 +809,8 @@ public class MissionService {
         present.sort(Comparator.comparingInt(v -> order.indexOf(v.id())));
         Map<String, Integer> needs = PersonCare.allNeeds(persons.ofMission(mission.id()));
         Map<Long, Integer> counts = new TreeMap<>();
+        // Social-Media-Konten helfen mit, nehmen den anderen aber nichts weg.
+        Set<Long> social = users.social(present.stream().map(Vehicle::userId).collect(Collectors.toSet()));
         List<Unit> used = new ArrayList<>();
         long before = 0;
         boolean leaderOpen = led;
@@ -815,7 +822,9 @@ public class MissionService {
             boolean leads = leaderOpen && isCommand(used.get(used.size() - 1));
             leaderOpen &= !leads;
             if (after > before || leads) {
-                counts.merge(vehicle.userId(), 1, Integer::sum);
+                if (!social.contains(vehicle.userId())) {
+                    counts.merge(vehicle.userId(), 1, Integer::sum);
+                }
                 before = after;
             } else {
                 used.remove(used.size() - 1);

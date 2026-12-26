@@ -111,7 +111,7 @@ public class GlobalMissions {
 
     /** Spieler mit Fahrzeugen, die gerade im Spiel sind. */
     private List<Long> active() {
-        return db.sql("SELECT u.id FROM users u WHERE u.last_seen >= :since AND EXISTS (SELECT 1 FROM vehicles v "
+        return db.sql("SELECT u.id FROM users u WHERE NOT u.social AND u.last_seen >= :since AND EXISTS (SELECT 1 FROM vehicles v "
                         + "WHERE v.user_id = u.id) ORDER BY u.id")
                 .param("since", Sql.ts(Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes"))))
                 .query(Long.class).list();

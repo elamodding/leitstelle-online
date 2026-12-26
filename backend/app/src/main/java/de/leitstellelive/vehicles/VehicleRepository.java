@@ -168,9 +168,9 @@ public class VehicleRepository {
                 + "ORDER BY id").param("id", allianceId).query(this::map).list();
     }
 
-    /** Fahrzeuge aller Spieler, die seit {@code since} im Spiel waren. */
+    /** Fahrzeuge aller Spieler, die seit {@code since} im Spiel waren, ohne Social-Media-Konten. */
     public List<Vehicle> ofActive(Instant since) {
-        return db.sql(SELECT + "WHERE user_id IN (SELECT id FROM users WHERE last_seen >= :since) ORDER BY id")
+        return db.sql(SELECT + "WHERE user_id IN (SELECT id FROM users WHERE last_seen >= :since AND NOT social) ORDER BY id")
                 .param("since", Sql.ts(since)).query(this::map).list();
     }
 

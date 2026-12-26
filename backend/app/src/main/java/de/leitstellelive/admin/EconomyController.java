@@ -61,7 +61,7 @@ public class EconomyController {
                         + "SELECT " + RankService.SQL + " AS rank_id, sum(t.amount) AS credits, "
                         + "count(DISTINCT date_trunc('hour', t.created_at)) AS hours "
                         + "FROM transactions t JOIN users u ON u.id = t.user_id WHERE t.created_at > now() - interval '7 days' "
-                        + "AND t.amount > 0 AND t.ref_type = 'mission' GROUP BY u.id) x GROUP BY x.rank_id")
+                        + "AND NOT u.social AND t.amount > 0 AND t.ref_type = 'mission' GROUP BY u.id) x GROUP BY x.rank_id")
                 .query(rs -> {
                     long credits = rs.getLong("credits");
                     long hours = rs.getLong("hours");
@@ -76,6 +76,7 @@ public class EconomyController {
                                    WHERE v.mission_id = m.id)) AS handled
                         FROM mission_templates t LEFT JOIN missions m ON m.template_id = t.id
                             AND m.created_at > now() - interval '30 days' AND m.special IS NULL
+                            AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)
                         WHERE t.active GROUP BY t.id ORDER BY created DESC, t.keyword""")
                 .query((rs, i) -> new TemplateUse(rs.getString("key"), rs.getString("keyword"), rs.getLong("created"),
                         rs.getLong("done"), rs.getLong("expired"), rs.getLong("handled"))).list();

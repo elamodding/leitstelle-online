@@ -38,18 +38,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlayerService {
 
     public record Row(long id, String name, String email, Role role, long credits, long rankPoints, String alliance, int buildings,
-                      int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil) {
+                      int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil, boolean social) {
     }
 
     /**
      * @param secondFactor eine Authenticator-App ist eingerichtet
      * @param password     das Konto hat ein Passwort
      * @param logins       Anbieter, mit denen es sich anmelden kann
+     * @param social       Social-Media-Account: unbegrenzt Geld, kein Verbund, zählt in keiner Statistik
      */
     public record Account(long id, String name, String email, Role role, long credits, long rankPoints,
                           Instant createdAt, Instant lastSeen, Instant bannedUntil,
                           String banReason, Instant mutedUntil, String notes, boolean secondFactor,
-                          boolean emailVerified, boolean password, List<String> logins) {
+                          boolean emailVerified, boolean password, List<String> logins, boolean social) {
     }
 
     public record AllianceRef(long id, String name, String tag, Rank rank) {
@@ -108,14 +109,14 @@ public class PlayerService {
                                (SELECT count(*) FROM vehicles v WHERE v.user_id = u.id) AS vehicles
                         FROM users u LEFT JOIN alliance_members m ON m.user_id = u.id
                             LEFT JOIN alliances a ON a.id = m.alliance_id
-                        WHERE strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
-                            OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query)
+                        WHERE u.session_owner_id IS NULL AND (strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
+                            OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query))
                         ORDER BY u.last_seen DESC, u.id LIMIT :limit OFFSET :offset""")
                 .param("query", query.trim().toLowerCase()).param("limit", PAGE).param("offset", page * PAGE)
                 .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("email"),
                         Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getLong("rank_points"), rs.getString("alliance"),
                         rs.getInt("buildings"), rs.getInt("vehicles"), Sql.instant(rs, "created_at"),
-                        Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"))).list();
+                        Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"), rs.getBoolean("social"))).list();
     }
 
     Account account(long id) {
@@ -125,7 +126,7 @@ public class PlayerService {
                 Sql.instant(rs, "created_at"), Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"),
                 rs.getString("ban_reason"), Sql.instant(rs, "muted_until"), rs.getString("admin_notes"),
                 rs.getString("totp_secret") != null, rs.getTimestamp("email_verified_at") != null,
-                !rs.getString("password_hash").isEmpty(), external.of(id))).optional()
+                !rs.getString("password_hash").isEmpty(), external.of(id), rs.getBoolean("social"))).optional()
                 .orElseThrow(() -> ApiException.notFound("Spieler nicht gefunden."));
     }
 
@@ -164,6 +165,9 @@ public class PlayerService {
     /** Bucht mit Begründung, sichtbar im Kontoauszug des Spielers. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void bookCredits(long id, long amount, String reason) {
+        if (account(id).social()) {
+            throw ApiException.conflict("Ein Social-Media-Account kann unbegrenzt ausgeben, sein Kontostand bleibt immer gleich.");
+        }
         long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", id)
                 .query(Long.class).optional().orElseThrow(() -> ApiException.notFound("Spieler nicht gefunden."));
         if (amount < 0 && credits + amount < 0) {

@@ -173,7 +173,7 @@ public class StatisticsService {
                 : new Ranking(now, db.sql("""
                                 SELECT rank() OVER (ORDER BY count(*) DESC), m.user_id, u.name, count(*), u.rank_points, u.role
                                 FROM missions m JOIN users u ON u.id = m.user_id
-                                WHERE m.state = 'DONE' AND m.finished_at >= :since AND NOT m.major
+                                WHERE m.state = 'DONE' AND m.finished_at >= :since AND NOT m.major AND NOT u.social
                                     AND m.special IS DISTINCT FROM 'TEST'
                                 GROUP BY m.user_id, u.name, u.rank_points, u.role ORDER BY 1, lower(u.name)""")
                         .param("since", Sql.ts(now.minus(Duration.ofDays(days))))

@@ -1,8 +1,10 @@
 package de.leitstellelive.users;
 
+import de.leitstellelive.core.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
+import java.util.regex.Pattern;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -13,6 +15,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /** Begrenzt Aktionen und Abfragen pro Spieler (Schutz vor Bots und Fehlern im Client). */
 @Configuration
 class WebConfig implements WebMvcConfigurer {
+
+    /** Das ist in einer temporären Sitzung mit der Kopie eines anderen Kontos erlaubt: spielen, aber nichts, was andere sehen oder was bleibt. */
+    private static final Pattern PLAYABLE = Pattern.compile("/api/v1/((auth|social/session|buildings|vehicles|missions|radio|crew-calls|persons"
+            + "|equipment|aao|courses)(/.*)?|me/(speed|tempo|settings))");
 
     private final RateLimiter limiter;
 
@@ -28,6 +34,9 @@ class WebConfig implements WebMvcConfigurer {
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
                 if (auth != null && auth.getPrincipal() instanceof SessionUser user) {
                     boolean read = request.getMethod().equals("GET");
+                    if (!read && user.owner() != null && !PLAYABLE.matcher(request.getServletPath()).matches()) {
+                        throw ApiException.conflict("In der temporären Sitzung geht das nicht. Beende sie zuerst.");
+                    }
                     limiter.check((read ? "read:" : "write:") + user.id(), read ? 100 : 40, Duration.ofSeconds(10));
                 }
                 return true;

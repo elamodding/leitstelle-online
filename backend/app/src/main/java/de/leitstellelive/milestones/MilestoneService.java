@@ -124,7 +124,7 @@ public class MilestoneService {
     /** So viele sind es gerade. */
     public long current(Type type) {
         return type == Type.ONLINE ? presence.onlineCount()
-                : db.sql("SELECT count(*) FROM users WHERE role = 'PLAYER'").query(Long.class).single();
+                : db.sql("SELECT count(*) FROM users WHERE role = 'PLAYER' AND NOT social").query(Long.class).single();
     }
 
     @Scheduled(fixedDelayString = "${app.milestones-pause:20000}", initialDelayString = "${app.milestones-pause:20000}")

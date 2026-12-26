@@ -12,6 +12,7 @@ import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlayArea;
@@ -534,7 +535,7 @@ public class BuildingService {
         if (fleet.stream().anyMatch(type -> catalog.vehicleType(type).isBasic())) {
             return;
         }
-        long credits = db.sql("SELECT credits FROM users WHERE id = :user").param("user", userId)
+        long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :user").param("user", userId)
                 .query(Long.class).single();
         // Eine Wache im Bau zählt mit, sie hat nur noch keine Stellplätze.
         List<Building> own = ofUser(userId);

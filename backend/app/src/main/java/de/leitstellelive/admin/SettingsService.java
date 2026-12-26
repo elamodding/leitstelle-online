@@ -129,6 +129,7 @@ class SettingsService {
             system("Start", "economy.newsletterCredits", "Einmalige Credits für das Abonnieren des Newsletters, 0 = keine", Kind.INTEGER, 0, 1_000_000_000),
             system("Start", "newsletter.keepHours", "Wer den Newsletter in so vielen Stunden wieder abbestellt, gibt diese Credits zurück, 0 = nie", Kind.INTEGER, 0, 8760),
             system("Start", "discord.reminderDays", "Alle so viele Tage erinnert ein Fenster an das Verknüpfen mit Discord, 0 = nie", Kind.INTEGER, 0, 365),
+            system("Start", "social.sessionMinutes", "Social-Media-Accounts: so viele Minuten läuft eine temporäre Sitzung mit einem anderen Account höchstens", Kind.INTEGER, 10, 1440),
             system("Start", "creator.asks", "So oft fragt das Spiel Spieler, die sich vor den Creator-Codes registriert haben, nach einem Code, 0 = nie", Kind.INTEGER, 0, 20),
             system("Start", "game.freeStations", "Kostenlose erste Wachen", Kind.INTEGER, 0, 10),
             system("Einsatztempo", "game.maxSpeed", "Häufigkeit neuer Einsätze: höchste Stufe für Spieler, 1 = normal", Kind.DECIMAL, 1, 10),

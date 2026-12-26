@@ -117,7 +117,7 @@ public class RankService {
     /** Wie viele Spieler gerade welchen Rang haben. */
     public Map<Long, Long> players() {
         Map<Long, Long> result = new HashMap<>();
-        db.sql("SELECT x.id, count(*) AS players FROM (SELECT " + SQL + " AS id FROM users u) x GROUP BY x.id")
+        db.sql("SELECT x.id, count(*) AS players FROM (SELECT " + SQL + " AS id FROM users u WHERE NOT u.social) x GROUP BY x.id")
                 .query(rs -> {
                     result.put(rs.getLong(1), rs.getLong(2));
                 });

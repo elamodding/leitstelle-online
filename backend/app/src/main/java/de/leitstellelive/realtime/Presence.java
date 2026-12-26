@@ -29,12 +29,14 @@ public class Presence {
     }
 
     public int onlineCount() {
-        return registry.getUserCount();
+        return online().size();
     }
 
-    /** Wer gerade verbunden ist. */
+    /** Wer gerade verbunden ist, ohne Social-Media-Konten. */
     public Set<Long> online() {
-        return registry.getUsers().stream().map(SimpUser::getName).map(Long::valueOf).collect(Collectors.toSet());
+        Set<Long> ids = registry.getUsers().stream().map(SimpUser::getName).map(Long::valueOf).collect(Collectors.toSet());
+        ids.removeAll(users.social(ids));
+        return ids;
     }
 
     /** Offene Verbindungen, mehrere Browserfenster eines Spielers zählen einzeln. */

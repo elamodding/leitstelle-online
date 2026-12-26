@@ -86,6 +86,8 @@ type Dialog =
   | { kind: 'boosters' }
   /** Eigene Creator-Codes und ihre Stufen. */
   | { kind: 'creator' }
+  /** Account für eine temporäre Sitzung auswählen. */
+  | { kind: 'social' }
   /** Nachfrage, ob ein schon registrierter Spieler einen Code nachtragen möchte. */
   | { kind: 'creatorAsk' }
   /** Erinnerung an das Verknüpfen mit Discord. */
@@ -158,6 +160,8 @@ export const useGame = defineStore('game', () => {
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [],
   })
   const limits = computed(() => world.value.limits)
+  /** Was der Spieler ausgeben kann. Social-Media-Accounts zahlen nie. */
+  const funds = computed(() => (me.value?.social ? Infinity : me.value?.credits ?? 0))
   const has = (feature: Feature) => world.value.features[feature]
   const alliance = ref<Alliance>()
   /** Eigene Bewerbungen und erhaltene Einladungen. */
@@ -484,6 +488,8 @@ export const useGame = defineStore('game', () => {
     if (!clockSet || took < CLOCK_MS) clockOffset.value = new Date(s.serverTime).getTime() - Date.now()
     clockSet = true
     now.value = serverNow()
+    // Eine temporäre Sitzung hat begonnen oder ist abgelaufen, nichts vom anderen Spielstand darf stehen bleiben.
+    if (me.value && me.value.id !== s.me.id) return location.reload()
     me.value = s.me
     buildingTypes.value = s.buildingTypes
     vehicleTypes.value = s.vehicleTypes
@@ -1088,7 +1094,7 @@ export const useGame = defineStore('game', () => {
 
   return {
     phase, config, connected, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
-    beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
+    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,

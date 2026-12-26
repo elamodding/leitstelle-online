@@ -13,7 +13,7 @@ const game = useGame()
 const offer = ref<Relocation>()
 onMounted(async () => (offer.value = (await game.attempt(() => api.relocation(props.building))) ?? undefined))
 const seconds = (time?: string) => (new Date(time ?? 0).getTime() - game.now) / 1000
-const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury ?? 0 : game.funds))
 const obstacle = computed(() => {
   if (seconds(offer.value?.nextAt) > 0) return `Wieder möglich in ${formatDuration(seconds(offer.value?.nextAt))}.`
   if (props.building.courses.length) return 'Erst wenn hier kein Lehrgang mehr läuft.'

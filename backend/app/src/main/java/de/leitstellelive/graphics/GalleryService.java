@@ -50,7 +50,8 @@ public class GalleryService {
     static final int IMAGE_PAGE = 60;
 
     private static final String ENTRY = """
-            SELECT p.*, u.name AS author, (SELECT count(*) FROM graphic_adoptions a WHERE a.pack_id = p.id) AS users,
+            SELECT p.*, u.name AS author, (SELECT count(*) FROM graphic_adoptions a JOIN users x ON x.id = a.user_id
+                    WHERE a.pack_id = p.id AND NOT x.social) AS users,
                 EXISTS (SELECT 1 FROM graphic_adoptions a WHERE a.pack_id = p.id AND a.user_id = :viewer) AS adopted,
                 EXISTS (SELECT 1 FROM graphic_packs g WHERE g.origin_id = p.origin_id AND g.state = 'APPROVED' AND g.id <> p.id) AS known
             FROM graphic_packs p JOIN users u ON u.id = p.user_id""";

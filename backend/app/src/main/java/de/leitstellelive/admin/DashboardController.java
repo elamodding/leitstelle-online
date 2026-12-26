@@ -53,6 +53,9 @@ class DashboardController {
 
     private static final int KEEP_DAYS = 90;
 
+    /** Einsätze {@code m} von Social-Media-Konten zählen nirgends mit. */
+    private static final String COUNTED = "NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)";
+
     private final JdbcClient db;
     private final ModerationService moderation;
     private final GalleryService gallery;
@@ -80,16 +83,18 @@ class DashboardController {
     @GetMapping
     Dashboard dashboard(@AuthenticationPrincipal SessionUser admin) {
         Tiles tiles = db.sql("""
-                        SELECT (SELECT count(*) FROM users) AS players,
-                               (SELECT count(*) FROM users WHERE created_at >=
+                        SELECT (SELECT count(*) FROM users WHERE NOT social) AS players,
+                               (SELECT count(*) FROM users WHERE NOT social AND created_at >=
                                     date_trunc('day', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin') AS today,
-                               (SELECT count(*) FROM users WHERE created_at >= now() - interval '7 days') AS week,
-                               (SELECT count(*) FROM missions WHERE state = 'OPEN') AS missions,
+                               (SELECT count(*) FROM users WHERE NOT social AND created_at >= now() - interval '7 days') AS week,
+                               (SELECT count(*) FROM missions m WHERE state = 'OPEN'
+                                    AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)) AS missions,
                                (SELECT count(*) FROM mission_vehicles
-                                WHERE alarmed_at >= now() - interval '5 minutes') / 5.0 AS alarms,
+                                WHERE alarmed_at >= now() - interval '5 minutes' AND NOT EXISTS (SELECT 1 FROM vehicles f
+                                    JOIN users s ON s.id = f.user_id WHERE f.id = vehicle_id AND s.social)) / 5.0 AS alarms,
                                (SELECT count(*) FROM alliances) AS alliances,
                                (SELECT count(*) FROM tickets WHERE state <> 'DONE') AS tickets,
-                               (SELECT coalesce(sum(credits), 0) FROM users) AS credits""")
+                               (SELECT coalesce(sum(credits), 0) FROM users WHERE NOT social) AS credits""")
                 .query((rs, i) -> new Tiles(presence.onlineCount(), rs.getLong("players"), rs.getLong("today"),
                         rs.getLong("week"), rs.getLong("missions"), rs.getDouble("alarms"), rs.getLong("alliances"),
                         moderation.countOpen(admin.role()) + gallery.countOpen(ModerationService.below(admin.role())), rs.getLong("tickets"), rs.getLong("credits"))).single();
@@ -101,10 +106,11 @@ class DashboardController {
                         FROM generate_series(date_trunc('hour', now()) - interval '167 hours', date_trunc('hour', now()),
                                  interval '1 hour') AS h(at)
                             LEFT JOIN missions m ON m.created_at >= h.at AND m.created_at < h.at + interval '1 hour'
+                                AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)
                         GROUP BY h.at ORDER BY h.at""")
                 .query((rs, i) -> new Hour(Sql.instant(rs, "at"), rs.getLong("n"))).list();
-        List<double[]> heat = db.sql("SELECT ST_Y(geom::geometry), ST_X(geom::geometry) FROM missions "
-                + "WHERE state = 'OPEN'").query((rs, i) -> new double[] {rs.getDouble(1), rs.getDouble(2)}).list();
+        List<double[]> heat = db.sql("SELECT ST_Y(geom::geometry), ST_X(geom::geometry) FROM missions m "
+                + "WHERE state = 'OPEN' AND " + COUNTED).query((rs, i) -> new double[] {rs.getDouble(1), rs.getDouble(2)}).list();
         return new Dashboard(tiles, samples, hours, heat, system());
     }
 
@@ -126,8 +132,8 @@ class DashboardController {
     @Scheduled(cron = "0 */5 * * * *")
     void sample() {
         long slot = Instant.now().getEpochSecond() / 300 * 300;
-        db.sql("INSERT INTO stats_samples SELECT :at, :online, (SELECT count(*) FROM missions WHERE state = 'OPEN'), "
-                        + "(SELECT coalesce(sum(credits), 0) FROM users) ON CONFLICT DO NOTHING")
+        db.sql("INSERT INTO stats_samples SELECT :at, :online, (SELECT count(*) FROM missions m WHERE state = 'OPEN' AND " + COUNTED + "), "
+                        + "(SELECT coalesce(sum(credits), 0) FROM users WHERE NOT social) ON CONFLICT DO NOTHING")
                 .param("at", Sql.ts(Instant.ofEpochSecond(slot))).param("online", presence.onlineCount()).update();
         db.sql("DELETE FROM stats_samples WHERE at < :limit")
                 .param("limit", Sql.ts(Instant.now().minus(Duration.ofDays(KEEP_DAYS)))).update();

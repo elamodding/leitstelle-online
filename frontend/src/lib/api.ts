@@ -57,7 +57,7 @@ import type {
   Vehicle,
   VehicleMission,
   World, RewardClaim, Rewards,
-  ControlKind, DispatchEntry, NewsletterState,
+  ControlKind, DispatchEntry, NewsletterState, SocialSource,
 } from './types'
 
 export class ApiError extends Error {
@@ -184,6 +184,9 @@ export const api = {
   deleteInbox: (id: number) => request<void>('DELETE', `/api/v1/inbox/${id}`),
   setSpeed: (speed: number) => request<Profile>('PUT', '/api/v1/me/speed', { speed }),
   beginPractice: () => request<Profile>('POST', '/api/v1/me/practice'),
+  socialAccounts: (q: string) => request<SocialSource[]>('GET', `/api/v1/social/accounts?q=${encodeURIComponent(q)}`),
+  openSession: (userId: number) => request<Profile>('POST', '/api/v1/social/session', { userId }),
+  closeSession: () => request<Profile>('DELETE', '/api/v1/social/session'),
   endPractice: () => request<Profile>('DELETE', '/api/v1/me/practice'),
   setTempo: (tempo: Tempo & { speed: number }) => request<Profile>('PUT', '/api/v1/me/tempo', tempo),
   saveSettings: (settings: PlayerSettings) => request<Profile>('PUT', '/api/v1/me/settings', settings),

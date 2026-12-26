@@ -16,6 +16,18 @@ export interface Profile {
   settings: PlayerSettings
   /** Übt in der Übungsstadt. Danach verschwindet alles, und es geht mit dem Guthaben von vorher los. */
   practice: boolean
+  /** Social-Media-Account: zahlt nie, gehört keinem Verbund an, zählt in keiner Statistik. */
+  social: boolean
+  /** Temporäre Sitzung mit einer Kopie der Wachen dieses Accounts. */
+  session?: { name: string; until: string }
+}
+
+/** Account, mit dessen Wachen eine temporäre Sitzung beginnen kann. */
+export interface SocialSource {
+  id: number
+  name: string
+  buildings: number
+  vehicles: number
 }
 
 /** Vorgegebener Bauplatz der Übungsstadt. */

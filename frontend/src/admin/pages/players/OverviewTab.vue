@@ -13,6 +13,7 @@ import MessageForm from './MessageForm.vue'
 import MoneyForm from './MoneyForm.vue'
 import RankForm from './RankForm.vue'
 import RestrictForm from './RestrictForm.vue'
+import SocialForm from './SocialForm.vue'
 
 const props = defineProps<{ detail: PlayerDetail }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -33,7 +34,7 @@ async function remove() {
         <dt>Nummer</dt><dd>{{ account.id }}</dd>
         <dt>E-Mail</dt><dd>{{ account.email ? `${account.email} (${account.emailVerified ? 'bestätigt' : 'nicht bestätigt'})` : '–' }}</dd>
         <dt>Anmeldung</dt><dd>{{ [account.password && 'Passwort', ...account.logins.map((l) => PROVIDERS[l])].filter(Boolean).join(', ') }}</dd>
-        <dt>Credits</dt><dd>{{ formatNumber(account.credits) }}</dd>
+        <dt>Credits</dt><dd>{{ formatNumber(account.credits) }}<template v-if="account.social"> (unbegrenzt, bleibt gleich)</template></dd>
         <dt>Rangpunkte</dt><dd>{{ formatNumber(account.rankPoints) }}</dd>
         <dt>Registriert</dt><dd>{{ formatStamp(account.createdAt) }}</dd>
         <dt>Zuletzt aktiv</dt><dd>{{ account.lastSeen ? formatStamp(account.lastSeen) : '–' }}</dd>
@@ -49,7 +50,8 @@ async function remove() {
         <dd v-else>–</dd>
       </dl>
     </section>
-    <MoneyForm v-if="admin.can('PLAYERS_MONEY')" :account="account" @changed="emit('changed')" />
+    <SocialForm v-if="admin.can('PLAYERS_MONEY')" :account="account" @changed="emit('changed')" />
+    <MoneyForm v-if="admin.can('PLAYERS_MONEY') && !account.social" :account="account" @changed="emit('changed')" />
     <RankForm v-if="admin.can('PLAYERS_MONEY')" :account="account" @changed="emit('changed')" />
     <RestrictForm v-if="admin.can('PLAYERS_ACCOUNT')" :account="account" :self="self" @changed="emit('changed')" />
     <LoginForm v-if="admin.can('PLAYERS_LOGIN') || admin.isOwner" :account="account" @changed="emit('changed')" />

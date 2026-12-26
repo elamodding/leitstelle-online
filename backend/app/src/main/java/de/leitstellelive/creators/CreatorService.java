@@ -286,7 +286,7 @@ public class CreatorService {
     public List<Player> players(long id) {
         return db.sql("SELECT u.id, u.name, x.late, x.created_at, EXISTS (SELECT 1 FROM login_log l JOIN login_log o ON o.ip = l.ip AND o.user_id <> l.user_id "
                         + "WHERE l.user_id = u.id AND l.kind <> 'FAILED' AND o.kind <> 'FAILED' AND (o.user_id = (SELECT c.user_id FROM creator_codes c WHERE c.id = :id) "
-                        + "OR o.user_id IN (SELECT y.user_id FROM creator_uses y WHERE y.code_id = :id))) AS shared FROM creator_uses x JOIN users u ON u.id = x.user_id WHERE x.code_id = :id "
+                        + "OR o.user_id IN (SELECT y.user_id FROM creator_uses y WHERE y.code_id = :id))) AS shared FROM creator_uses x JOIN users u ON u.id = x.user_id WHERE x.code_id = :id AND NOT u.social "
                         + "ORDER BY x.created_at DESC, u.id DESC LIMIT 1000").param("id", id)
                 .query((rs, i) -> new Player(rs.getLong("id"), rs.getString("name"), rs.getBoolean("late"), rs.getBoolean("shared"), Sql.instant(rs, "created_at"))).list();
     }

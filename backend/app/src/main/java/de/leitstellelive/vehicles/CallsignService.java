@@ -99,11 +99,15 @@ public class CallsignService {
                 .param("state", states.at(station).orElse("")).query(String.class).optional().orElse(DEFAULT);
         String[] codes = type.radioCode().split("\\s*,\\s*");
         if (pattern.contains("{ov}")) {
-            return shared(pattern, buildingId, type, codes, place, stationNumber);
+            return shared(pattern, userId, buildingId, type, codes, place, stationNumber);
         }
         return name(pattern, place, Map.of("typ", type.shortName(), "kennung", codes[0],
                 "wache", Long.toString(stationNumber), "nr", Long.toString(number), "ov", ""));
     }
+
+    /** Namen in den Kopien der Social-Media-Accounts zählen nur dort, sonst nähmen sie den echten Fahrzeugen die Namen weg. */
+    private static final String TAKEN = "SELECT EXISTS (SELECT 1 FROM vehicles v JOIN users u ON u.id = v.user_id WHERE v.callsign = :name "
+            + "AND (u.session_owner_id IS NULL OR u.id = :user) AND v.id <> :id)";
 
     /** Funkrufnamen des THW gibt es im ganzen Spiel nur einmal, auch von Hand vergebene. */
     void requireFree(long vehicleId, String callsign) {
@@ -111,16 +115,17 @@ public class CallsignService {
             return;
         }
         db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
-        if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicles WHERE callsign = :name AND id <> :id)").param("name", callsign)
-                .param("id", vehicleId).query(Boolean.class).single()) {
+        if (db.sql(TAKEN).param("name", callsign).param("id", vehicleId)
+                .param("user", db.sql("SELECT user_id FROM vehicles WHERE id = :id").param("id", vehicleId).query(Long.class).single())
+                .query(Boolean.class).single()) {
             throw ApiException.conflict("Diesen Funkrufnamen gibt es schon. Beim THW ist jeder im ganzen Spiel einmalig.");
         }
     }
 
-    private String shared(String pattern, long buildingId, VehicleType type, String[] codes, String place, long stationNumber) {
+    private String shared(String pattern, long userId, long buildingId, VehicleType type, String[] codes, String place, long stationNumber) {
         // Zwei Spieler, die gleichzeitig kaufen, bekämen sonst denselben Namen.
         db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
-        int ov = radioNumber(buildingId, place);
+        int ov = radioNumber(userId, buildingId, place);
         Integer digits = CITIES.get(place);
         String prefix = digits == null && ov == 1 ? "" : "0".repeat(Math.max(0, (digits == null ? 1 : digits)
                 - Integer.toString(ov).length())) + ov + "/";
@@ -131,7 +136,7 @@ public class CallsignService {
                 if (number > 1 && !pattern.contains("{nr")) {
                     result += "-" + number;
                 }
-                if (!db.sql("SELECT EXISTS (SELECT 1 FROM vehicles WHERE callsign = :name)").param("name", result)
+                if (!db.sql(TAKEN).param("name", result).param("id", 0).param("user", userId)
                         .query(Boolean.class).single()) {
                     return result;
                 }
@@ -140,14 +145,15 @@ public class CallsignService {
     }
 
     /** Kleinste freie Nummer unter allen Standorten dieser Organisation mit demselben Ort. Sie bleibt, solange der Standort steht. */
-    private int radioNumber(long buildingId, String place) {
+    private int radioNumber(long userId, long buildingId, String place) {
         return db.sql("SELECT radio_number FROM buildings WHERE id = :id AND radio_number IS NOT NULL").param("id", buildingId)
                 .query(Integer.class).optional().orElseGet(() -> {
                     Set<Integer> taken = Set.copyOf(db.sql("""
                             SELECT DISTINCT b.radio_number FROM buildings b JOIN building_types t ON t.id = b.type_id
-                            WHERE b.radio_number IS NOT NULL AND coalesce(nullif(b.place, ''), b.name) = :place AND t.org =
+                                LEFT JOIN users u ON u.id = b.user_id
+                            WHERE b.radio_number IS NOT NULL AND (u.session_owner_id IS NULL OR u.id = :user) AND coalesce(nullif(b.place, ''), b.name) = :place AND t.org =
                                 (SELECT t.org FROM buildings b JOIN building_types t ON t.id = b.type_id WHERE b.id = :id)""")
-                            .param("place", place).param("id", buildingId).query(Integer.class).list());
+                            .param("place", place).param("id", buildingId).param("user", userId).query(Integer.class).list());
                     int free = 1;
                     while (taken.contains(free)) {
                         free++;

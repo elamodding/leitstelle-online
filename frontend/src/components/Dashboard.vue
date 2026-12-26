@@ -42,6 +42,8 @@ import RadioPanel from './RadioPanel.vue'
 import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import SetupDialog from './SetupDialog.vue'
+import SocialBar from './SocialBar.vue'
+import SocialDialog from './SocialDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
@@ -118,7 +120,7 @@ async function nextQuestion() {
   if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return 'creatorAsk'
   return (await api.askDiscord().catch(() => undefined))?.ask ? 'discordAsk' : undefined
 }
-watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.placing || game.dialog || invited.value, () => game.me], async ([occupied, me]) => {
+watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me], async ([occupied, me]) => {
   if (occupied || !me || viewedPlayer) return
   if (!question.value && firstLook()) question.value = await nextQuestion()
   // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
@@ -204,6 +206,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       <button class="btn btn-small" @click="game.notice = ''">Schließen</button>
     </p>
     <NoticeBar />
+    <SocialBar v-if="game.me?.session && !viewedPlayer" :session="game.me.session" />
     <p v-if="game.outdated" class="banner update" role="status">
       Das Spiel wurde aktualisiert.
       <button class="btn btn-small" @click="reload">Neu laden</button>
@@ -265,6 +268,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <BoosterDialog v-else-if="game.dialog?.kind === 'boosters'" @close="game.dialog = null" />
     <CreatorDialog v-else-if="game.dialog?.kind === 'creator'" @close="game.dialog = null" />
+    <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />

@@ -87,7 +87,7 @@ async function rate(call: () => Promise<CampaignOutcome>) {
       <div class="bar">
         <label>Werbung <select v-model="strength" class="input"><option v-for="(name, i) in STRENGTHS" :key="name" :value="i + 1">{{ i + 1 }}: {{ name }}</option></select></label>
         <label>Dauer <select v-model="days" class="input"><option v-for="n in 3" :key="n" :value="n">{{ n }} {{ n === 1 ? 'Tag' : 'Tage' }}</option></select></label>
-        <button class="btn btn-primary" :disabled="busy || (game.me?.credits ?? 0) < cost">Für {{ formatNumber(cost) }} Credits werben</button>
+        <button class="btn btn-primary" :disabled="busy || game.funds < cost">Für {{ formatNumber(cost) }} Credits werben</button>
       </div>
       <p class="muted">Bringt etwa {{ expected }} {{ expected === 1 ? 'Person' : 'Personen' }}, verteilt über die Laufzeit.</p>
     </form>

@@ -25,7 +25,7 @@ const rest = (iso: string) => {
   const seconds = (new Date(iso).getTime() - game.now) / 1000
   return seconds >= 3600 ? `${Math.floor(seconds / 3600)} Std.` : formatMinutes(Math.max(0, seconds))
 }
-const unread = computed(() => readyRewards(game.world.rewards, game.now) + game.world.events.filter((e) => canClaim(e)).length + game.inboxUnread + game.world.unreadTickets + (game.newsUnread ? 1 : 0))
+const unread = computed(() => game.me?.session ? 0 : readyRewards(game.world.rewards, game.now) + game.world.events.filter((e) => canClaim(e)).length + game.inboxUnread + game.world.unreadTickets + (game.newsUnread ? 1 : 0))
 
 /** Kurz nach einem Einsatz steigt der Betrag am Guthaben auf. */
 const gain = ref<{ id: number; credits: number }>()
@@ -56,6 +56,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
 <template>
   <header class="topbar" :class="theme">
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
+    <span v-if="game.me?.social" class="social">Social-Media-Account</span>
     <PlaceSearch class="search" data-guide="place-search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
     <button v-if="game.world.rewards.boostersEnabled && boosts.length" class="boosts" title="Laufende Booster" @click="game.dialog = { kind: 'boosters' }">
@@ -64,7 +65,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
     <div class="right">
       <RankChip />
       <button class="credits" :class="{ up: gain }" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
-        <strong>{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
+        <strong :title="game.me?.social ? 'Unbegrenzt, die Zahl bleibt gleich' : undefined">{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>
         <span v-if="gain" :key="gain.id" class="gain" aria-hidden="true">+{{ formatNumber(gain.credits) }}</span>
       </button>
       <button class="btn menu-toggle" :data-guide="open ? undefined : 'menu-toggle'" :aria-expanded="open" aria-controls="menu" @keydown.esc="open = false" :aria-label="unread ? `Menü, ${unread} Neuigkeiten` : 'Menü'" @click="open = !open">
@@ -78,6 +79,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
 .topbar { display: flex; align-items: center; gap: 18px; padding: 7px 14px 7px 18px; background: #0b0b0b; border-bottom: 2px solid var(--brand-red); }
 .wordmark { font: italic 800 21px var(--font-logo); color: #fff; white-space: nowrap; }
 .wordmark b { color: var(--accent); font-weight: inherit; }
+.social { padding: 3px 9px; border: 1px solid var(--brand-red); border-radius: var(--radius); color: #fff; font: 600 14px/1.2 var(--font-head); white-space: nowrap; }
 .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .boosts { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; padding: 5px 10px; background: none; border: 0; color: var(--text-muted); font-size: 13px; }
 .boosts + .right { margin-left: 0; }

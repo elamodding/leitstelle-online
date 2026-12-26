@@ -48,7 +48,8 @@ public class ImageStore {
     /** Ob ein Bild noch irgendwo steckt. Der Text der Nummer kommt in keinem anderen Feld vor. */
     static final String USED = """
             (EXISTS (SELECT 1 FROM graphic_packs p WHERE p.user_id = i.user_id AND strpos(p.content_json::text, i.id::text) > 0)
-                OR EXISTS (SELECT 1 FROM building_graphics b WHERE b.icon_id = i.id OR b.banner_id = i.id))""";
+                OR EXISTS (SELECT 1 FROM building_graphics b JOIN buildings s ON s.id = b.building_id
+                    WHERE s.user_id = i.user_id AND (b.icon_id = i.id OR b.banner_id = i.id)))""";
 
     private final JdbcClient db;
     private final GameSettings settings;

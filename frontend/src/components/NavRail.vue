@@ -20,6 +20,8 @@ const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.r
 const ready = computed(() => readyRewards(game.world.rewards, game.now))
 /** Booster, die sich angesammelt haben. */
 const stock = computed(() => game.world.rewards.boosters.length)
+/** In einer temporären Sitzung geht nur das Spielen selbst, Belohnungen und Ähnliches gehören zum eigenen Account. */
+const own = computed(() => !game.me?.session)
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 
 /** Das Untermenü des Verbunds hält das Menü offen, alles andere öffnet ein Fenster. */
@@ -36,31 +38,32 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 <template>
   <nav id="menu" class="rail" :class="{ open }" aria-label="Hauptmenü" @click="choose" @keydown.esc="open = false">
     <button
-      v-if="game.world.events.length && (all || rewards)" class="item" :class="{ event: game.runningEvents.length }"
+      v-if="own && game.world.events.length && (all || rewards)" class="item" :class="{ event: game.runningEvents.length }"
       :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
     >
       <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
     </button>
     <button
-      v-if="game.has('dailyRewards') || game.world.rewards.specials.length" class="item" title="Tägliche und besondere Belohnungen"
+      v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
       :aria-label="ready ? `Belohnungen, ${ready} bereit` : 'Belohnungen'" @click="game.dialog = { kind: 'rewards' }"
     >
       <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
     </button>
     <button
-      v-if="game.world.rewards.boostersEnabled" class="item" title="Gesammelte Booster ansehen und einlösen"
+      v-if="own && game.world.rewards.boostersEnabled" class="item" title="Gesammelte Booster ansehen und einlösen"
       :aria-label="stock ? `Booster, ${stock} gesammelt` : 'Booster'" @click="game.dialog = { kind: 'boosters' }"
     >
       <UiIcon name="bolt" :size="20" /><span>Booster</span><b v-if="stock" class="stock">{{ stock }}</b>
     </button>
     <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
-    <AllianceMenu v-if="all || game.alliance || game.allianceRequests.length" />
+    <button v-if="game.me?.social && !viewedPlayer" class="item" title="Mit den Wachen eines anderen Accounts spielen" @click="game.dialog = { kind: 'social' }"><UiIcon name="people" :size="20" /><span>Sitzung</span></button>
+    <AllianceMenu v-if="!game.me?.social && (all || game.alliance || game.allianceRequests.length)" />
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
     <button v-if="all" class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
-    <button v-if="all && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
+    <button v-if="own && all && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
     <button v-if="all && game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
-    <button v-if="all && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
-    <button v-if="all || game.inboxUnread" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
+    <button v-if="own && all && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
+    <button v-if="own && (all || game.inboxUnread)" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
     <button
       class="item" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
       @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"

@@ -85,7 +85,7 @@ public class OnlinePlayers {
         if (known != null && known.at.isAfter(Sql.now().minus(COMMON_AGE))) {
             return known;
         }
-        long[] counts = db.sql("SELECT count(*) FILTER (WHERE last_seen >= now() - interval '1 day'), count(*) FROM users")
+        long[] counts = db.sql("SELECT count(*) FILTER (WHERE last_seen >= now() - interval '1 day'), count(*) FROM users WHERE NOT social")
                 .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
         Peak peak = db.sql("SELECT online, at FROM stats_samples WHERE at >= now() - interval '30 days' ORDER BY online DESC, at DESC LIMIT 1")
                 .query((rs, i) -> new Peak(rs.getInt(1), Sql.instant(rs, "at"))).optional().orElse(null);

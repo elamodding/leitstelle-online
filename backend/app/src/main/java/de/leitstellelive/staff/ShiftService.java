@@ -82,6 +82,13 @@ public class ShiftService implements JobHandler, ApplicationRunner {
         update(id);
     }
 
+    /** Setzt den nächsten Wechsel eines Fahrzeugs mit Dienstzeit an, das nicht über {@link #save} dazu kam. */
+    @Transactional
+    public void plan(long id) {
+        run(id);
+        vehicles.find(id).filter(v -> v.duty() != null).ifPresent(v -> jobs.replaceUnique(JOB, id, v.duty().nextChange(Sql.now())));
+    }
+
     private Vehicle lock(long id) {
         Vehicle known = vehicles.find(id).orElse(null);
         if (known == null) {

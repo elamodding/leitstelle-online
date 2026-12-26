@@ -53,13 +53,13 @@ public class BulkService implements JobHandler {
     private static final String JOB = "admin.bulk";
     /** So viele Spieler je Joblauf, deutlich innerhalb der Reservierungszeit eines Jobs. */
     private static final int STEP = 100;
-    private static final String AUDIENCE = " FROM users u WHERE (CAST(:alliance AS bigint) IS NULL OR EXISTS (SELECT 1 "
+    private static final String AUDIENCE = " FROM users u WHERE u.session_owner_id IS NULL AND (CAST(:alliance AS bigint) IS NULL OR EXISTS (SELECT 1 "
             + "FROM alliance_members m WHERE m.user_id = u.id AND m.alliance_id = :alliance)) "
             + "AND " + RankService.between("CAST(:rankFrom AS bigint)", "CAST(:rankTo AS bigint)") + " "
             + "AND (CAST(:users AS text) IS NULL OR u.id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
 
     /** Bei Großlagen ist {@code user_id} nur, wer sie gestartet hat. Sie zählen deshalb allein zu ihrem Verbund, globale zu keinem. */
-    private static final String OPEN_MISSIONS = " FROM missions m WHERE m.state = 'OPEN' AND (CAST(:alliance AS bigint) IS NULL "
+    private static final String OPEN_MISSIONS = " FROM missions m WHERE m.state = 'OPEN' AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.session_owner_id IS NOT NULL) AND (CAST(:alliance AS bigint) IS NULL "
             + "OR m.alliance_id = :alliance OR NOT m.major AND EXISTS (SELECT 1 FROM alliance_members a WHERE a.user_id = m.user_id "
             + "AND a.alliance_id = :alliance))";
 

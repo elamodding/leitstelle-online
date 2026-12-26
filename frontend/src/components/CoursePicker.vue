@@ -98,7 +98,7 @@ function toggle(member: Member) {
   <p v-if="waiting" class="text note">{{ waiting }} {{ waiting === 1 ? 'weiterer Person fehlt' : 'weiteren Personen fehlt' }} dafür noch: {{ requirements }}.</p>
   <slot />
   <div class="send">
-    <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || (game.me?.credits ?? 0) < total" @click="emit('submit', chosen.map((m) => m.id), carriers.map((v) => v.id))">
+    <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || game.funds < total" @click="emit('submit', chosen.map((m) => m.id), carriers.map((v) => v.id))">
       {{ chosen.length }} {{ chosen.length === 1 ? 'Person' : 'Personen' }} {{ verb }} ({{ formatNumber(total) }} Credits)
     </button>
   </div>

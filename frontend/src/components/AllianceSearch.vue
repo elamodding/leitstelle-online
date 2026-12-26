@@ -39,7 +39,7 @@ onUnmounted(() => {
 })
 
 const founding = ref({ name: '', tag: '', description: '' })
-const affordable = computed(() => (game.me?.credits ?? 0) >= game.limits.foundingCost)
+const affordable = computed(() => game.funds >= game.limits.foundingCost)
 
 async function found() {
   const { name, tag, description } = founding.value

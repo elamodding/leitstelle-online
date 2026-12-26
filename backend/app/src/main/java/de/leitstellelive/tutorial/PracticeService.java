@@ -59,6 +59,9 @@ public class PracticeService {
                             + "WHERE user_id = :id), 0) AS transaction FROM users WHERE id = :id AND practice_json IS NULL FOR UPDATE")
                     .param("id", userId).query(Before.class).optional()
                     .orElseThrow(() -> ApiException.conflict("Du bist schon in der Übungsstadt."));
+            if (db.sql("SELECT social FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
+                throw ApiException.conflict("Mit einem Social-Media-Account gibt es keine Übungsstadt.");
+            }
             if (db.sql("SELECT EXISTS (SELECT 1 FROM buildings WHERE user_id = :id)").param("id", userId).query(Boolean.class).single()) {
                 throw ApiException.conflict("Die Übungsstadt ist für den Anfang da. Du hast schon eigene Gebäude.");
             }

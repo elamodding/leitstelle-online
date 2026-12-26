@@ -193,6 +193,7 @@ public class AllianceService {
         long allianceId = memberships.holdWith(userId, Right.MEMBERS).allianceId();
         long target = db.sql("SELECT id FROM users WHERE lower(name) = lower(:name)").param("name", name.trim())
                 .query(Long.class).optional().orElseThrow(() -> ApiException.notFound("Diesen Spieler gibt es nicht."));
+        requireOrdinary(target);
         if (memberships.of(target).isPresent()) {
             throw ApiException.conflict("Dieser Spieler gehört schon einem Verbund an.");
         }
@@ -242,10 +243,32 @@ public class AllianceService {
                         ? "Diese Bewerbung gibt es nicht mehr." : "Diese Einladung gibt es nicht mehr."));
     }
 
+    private void requireOrdinary(long userId) {
+        if (db.sql("SELECT social FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
+            throw ApiException.conflict("Social-Media-Accounts gehören keinem Verbund an.");
+        }
+    }
+
+    /** Wer zum Social-Media-Account wird, verlässt seinen Verbund, und offene Bewerbungen und Einladungen verfallen. */
+    @Transactional
+    public void leaveForSocial(long userId) {
+        memberships.of(userId).ifPresent(m -> {
+            memberships.lockAlliance(m.allianceId());
+            if (memberships.of(userId).map(now -> now.rank() == Rank.LEADER).orElse(false)) {
+                throw ApiException.conflict("Dieser Account leitet einen Verbund. Übertrage zuerst die Leitung oder löse den Verbund auf.");
+            }
+            removeMembers(m.allianceId(), Set.of(userId), false);
+            touch(m.allianceId());
+        });
+        db.sql("SELECT alliance_id FROM alliance_requests WHERE user_id = :user ORDER BY alliance_id").param("user", userId)
+                .query(Long.class).list().forEach(alliance -> deleteRequest(alliance, userId));
+    }
+
     void addMember(long allianceId, long userId, Rank rank) {
         if (db.sql("SELECT practice_json IS NOT NULL FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Boolean.class).single()) {
             throw ApiException.conflict("In der Übungsstadt gibt es keinen Verbund. Zuerst muss die Übung beendet sein.");
         }
+        requireOrdinary(userId);
         if (memberships.memberIds(allianceId).size() >= settings.getLong("alliance.maxMembers")) {
             throw ApiException.conflict("Der Verbund ist voll.");
         }
@@ -399,6 +422,7 @@ public class AllianceService {
     }
 
     private void requireNoAlliance(long userId) {
+        requireOrdinary(userId);
         if (memberships.of(userId).isPresent()) {
             throw ApiException.conflict("Du gehörst schon einem Verbund an.");
         }

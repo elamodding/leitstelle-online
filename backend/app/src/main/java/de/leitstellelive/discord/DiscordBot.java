@@ -1025,7 +1025,7 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         if (event.getName().equals("status")) {
-            long missions = db.sql("SELECT count(*) FROM missions WHERE state = 'OPEN'").query(Long.class).single();
+            long missions = db.sql("SELECT count(*) FROM missions m WHERE state = 'OPEN' AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)").query(Long.class).single();
             event.replyEmbeds(DiscordEmbeds.of(event.getJDA().getSelfUser(), settings.options().rgb())
                     .setTitle("🚨 Lage in der Leitstelle").addField("👥 Online", String.valueOf(presence.onlineCount()), true)
                     .addField("🚒 Laufende Einsätze", String.valueOf(missions), true)
@@ -1674,8 +1674,8 @@ public class DiscordBot extends ListenerAdapter {
     private void signups(StandardGuildMessageChannel channel, Config config) {
         record Signup(long id, String name, Instant at, long number) {
         }
-        db.sql("SELECT u.id, u.name, u.created_at, (SELECT count(*) FROM users a WHERE a.role = 'PLAYER' AND a.id <= u.id) FROM users u "
-                        + "WHERE u.role = 'PLAYER' AND u.created_at > :since AND NOT EXISTS (SELECT 1 FROM discord_posts p "
+        db.sql("SELECT u.id, u.name, u.created_at, (SELECT count(*) FROM users a WHERE a.role = 'PLAYER' AND NOT a.social AND a.id <= u.id) FROM users u "
+                        + "WHERE u.role = 'PLAYER' AND NOT u.social AND u.created_at > :since AND NOT EXISTS (SELECT 1 FROM discord_posts p "
                         + "WHERE p.kind = 'signup' AND p.ref = u.id::text) ORDER BY u.id LIMIT 10")
                 .param("since", java.sql.Timestamp.from(config.signupsSince()))
                 .query((rs, i) -> new Signup(rs.getLong(1), rs.getString(2), Sql.instant(rs, "created_at"), rs.getLong(4))).list().forEach(s -> {

@@ -730,6 +730,17 @@ oder `EXPIRED`. Für fremde oder unbekannte Fahrzeuge ist die Liste leer.
 Fahrzeuge, Einsätze, Credits und Rangpunkte. Geschenke des Teams und abgeholte Belohnungen bleiben. Antwort: Profil. 409 mit eigenen Gebäuden, in
 einem Verbund, bei abgeschaltetem `features.practice` oder wenn keine Übung läuft. Die Bauplätze stehen in `world.practiceSites`.
 
+## Social-Media-Accounts
+
+Nur für Konten mit `social: true` im Profil, sonst 403. In einer temporären Sitzung enthält das Profil `session` mit `name` und `until`, `id` ist dann die der
+Kopie. Schreibende Anfragen, die nicht zum Spielen gehören, antworten in der Sitzung mit 409.
+
+| Anfrage | Wirkung |
+|---|---|
+| `GET /api/v1/social/accounts?q=` | bis zu 20 Konten mit Wachen: `[ { "id": 13, "name": "…", "buildings": 13, "vehicles": 25 } ]` |
+| `POST /api/v1/social/session` | `{ "userId": 13 }`: beginnt eine Sitzung mit einer Kopie, eine laufende endet vorher. Antwort: Profil. Höchstens 20 je Stunde |
+| `DELETE /api/v1/social/session` | beendet die Sitzung, löscht die Kopie und meldet wieder im eigenen Konto an. Antwort: Profil |
+
 ## Personal und Lehrgänge
 
 Besatzungen ändern sich nur, solange das Fahrzeug auf der Wache steht (Status 2 oder 6, ohne `schoolTrip`). Sonst antworten
@@ -1680,6 +1691,7 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
+| `PUT /players/{id}/social` | `PLAYERS_MONEY` | `{ "social": true }`: Social-Media-Account ein oder aus, 409 bei Verbundsleitungen und in der Übungsstadt |
 | `PUT /players/{id}/rank-points` | `PLAYERS_MONEY` | `{ "points": 65000, "reason": "..." }`: Punkte für den Rang, ohne Prämien |
 | `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "mode": "ADD", "amount": 1000, "reason": "..." }`; `mode` auch `SUBTRACT`, `SET` |
 | `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "notes", "before" }`; `before` (optional) enthält dieselben vier Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |

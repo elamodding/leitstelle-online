@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -14,9 +15,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class SessionCheckFilter extends OncePerRequestFilter {
 
     private final UserService users;
+    private final ObjectProvider<SignIn> signIn;
 
-    SessionCheckFilter(UserService users) {
+    SessionCheckFilter(UserService users, ObjectProvider<SignIn> signIn) {
         this.users = users;
+        this.signIn = signIn;
     }
 
     @Override
@@ -24,11 +27,22 @@ class SessionCheckFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof SessionUser user && !users.isSessionValid(user)) {
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                session.invalidate();
+            // Nach einer temporären Sitzung geht es im eigenen Konto weiter, solange dessen Anmeldung noch gilt.
+            Role role = user.owner() == null ? null : users.role(user.owner(), user.version());
+            if (role != null) {
+                signIn.getObject().resume(new SessionUser(user.owner(), role, user.version()), request, response);
+                if (!"GET".equals(request.getMethod()) && !request.getRequestURI().startsWith("/api/v1/auth/")) {
+                    // Gemeint war die Kopie, nicht das eigene Konto.
+                    SecurityConfig.message(response, 409, "Die temporäre Sitzung ist beendet. Du bist wieder in deinem eigenen Account.");
+                    return;
+                }
+            } else {
+                HttpSession session = request.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
+                SecurityContextHolder.clearContext();
             }
-            SecurityContextHolder.clearContext();
         }
         chain.doFilter(request, response);
     }

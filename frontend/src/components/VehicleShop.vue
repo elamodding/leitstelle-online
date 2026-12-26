@@ -32,7 +32,7 @@ const station = computed(() => game.buildingType.get(building.value?.typeId ?? 0
 const used = computed(() => (building.value ? Math.min(game.usedSlots(building.value), own.value.length) : 0))
 const storage = computed(() => (building.value ? storageOf(building.value, station.value) : 0))
 const lock = (offer: Offer) => (building.value ? lockedBy(offer.key, building.value, station.value) : [])
-const credits = computed(() => game.me?.credits ?? 0)
+const credits = computed(() => game.funds)
 const available = computed<Offer[]>(() => {
   const key = station.value?.key ?? ''
   return [...game.vehicleTypes, ...game.equipmentTypes].filter((t) => t.active && t.allowedBuildings.includes(key))

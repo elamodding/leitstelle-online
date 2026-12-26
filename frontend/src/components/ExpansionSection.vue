@@ -11,7 +11,7 @@ import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
 const props = defineProps<{ building: Building; type: BuildingType; editable: boolean }>()
 const game = useGame()
 const busy = ref(false)
-const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury ?? 0 : game.funds))
 const waiting = computed(() => isUnfinished(props.building) || props.building.constructions.length >= PARALLEL_WORKS)
 const levels = computed(() => props.type.capacity.levels)
 const next = computed(() => props.building.level + 1)
