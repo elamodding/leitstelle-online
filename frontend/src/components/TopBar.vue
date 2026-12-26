@@ -58,7 +58,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
     <span class="wordmark" aria-label="Leitstelle-Live">Leitstelle-<b>Live</b></span>
     <PlaceSearch class="search" data-guide="place-search" />
     <span v-if="!game.connected" class="offline" role="status">Verbindung wird wiederhergestellt …</span>
-    <button v-if="game.world.rewards.boostersEnabled && boosts.length" class="boosts" title="Laufende Booster" @click="game.dialog = { kind: 'rewards' }">
+    <button v-if="game.world.rewards.boostersEnabled && boosts.length" class="boosts" title="Laufende Booster" @click="game.dialog = { kind: 'boosters' }">
       <span v-for="b in boosts" :key="b.id">{{ KIND_SHORT[b.kind] }} <b>×{{ formatFactor(b.factor) }}</b> <i>{{ rest(b.endsAt!) }}</i></span>
     </button>
     <div class="right">

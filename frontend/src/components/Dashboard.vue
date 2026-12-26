@@ -39,6 +39,7 @@ import SettingsDialog from './SettingsDialog.vue'
 import SetupDialog from './SetupDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
+import BoosterDialog from './BoosterDialog.vue'
 import RewardDialog from './RewardDialog.vue'
 import TempoDialog from './TempoDialog.vue'
 import RankUpCard from './RankUpCard.vue'
@@ -242,6 +243,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <PracticeDialog v-else-if="game.dialog?.kind === 'practice'" :finished="game.dialog.finished" @close="game.dialog = null" />
     <GoalsDialog v-else-if="game.dialog?.kind === 'goals'" @close="game.dialog = null" />
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
+    <BoosterDialog v-else-if="game.dialog?.kind === 'boosters'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
@@ -281,7 +283,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
   .preview { position: absolute; z-index: 1250; border: 2px dashed var(--accent); border-radius: var(--radius-large); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: all var(--quick); }
   .ghost { position: absolute; z-index: 1260; translate: 14px 14px; padding: 6px 12px; border-radius: var(--radius); background: var(--accent-strong); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
 }
-@media (min-width: 1200px) and (max-height: 620px) { .mirrored :deep(.alliance ul) { right: 98px; } }
+@media (min-width: 1200px) and (max-height: 700px) { .mirrored :deep(.alliance ul) { right: 98px; } }
 @media (max-width: 1199px) {
   .stage > * { display: none; height: 100%; }
   .stage[data-tab='map'] > .map-place, .stage[data-tab='missions'] > .area-missions, .stage[data-tab='stations'] > .area-stations,

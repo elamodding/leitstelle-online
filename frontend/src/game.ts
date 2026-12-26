@@ -81,6 +81,8 @@ type Dialog =
   | { kind: 'intro' }
   | { kind: 'events' }
   | { kind: 'rewards' }
+  /** Gesammelte Booster zum Einlösen. */
+  | { kind: 'boosters' }
   /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
   | { kind: 'settings' }
@@ -457,10 +459,12 @@ export const useGame = defineStore('game', () => {
   function announce(before: Rewards) {
     const { boosters, active } = world.value.rewards
     // Im geöffneten Fenster sieht man es ohnehin.
-    if (dialog.value?.kind !== 'rewards') {
+    if (dialog.value?.kind !== 'rewards' && dialog.value?.kind !== 'boosters') {
       const known = new Set(before.boosters.map((b) => b.id))
       const fresh = boosters.filter((b) => !known.has(b.id))
-      if (fresh.length) toast(`Neuer Booster: ${fresh.length > 1 ? `${fresh.length} Stück` : giftName(fresh[0]!)} (${fresh[0]!.source})`, 'success')
+      const many = fresh.length > 1
+      const where = world.value.rewards.boostersEnabled ? `. ${many ? 'Sie liegen' : 'Er liegt'} unter „Booster“` : ''
+      if (fresh.length) toast(`${many ? `${fresh.length} neue Booster` : `Neuer Booster: ${giftName(fresh[0]!)}`} (${fresh[0]!.source})${where}`, 'success')
     }
     const running = new Set(before.active.map((b) => b.id))
     for (const b of active) {

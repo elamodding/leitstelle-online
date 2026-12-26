@@ -3,8 +3,8 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
-import { claimText, giftName, giftText, isOpen, isRunning, KIND_EFFECT, minutesText, scopeName, stacks } from '@/lib/rewards'
-import type { Booster, RewardClaim } from '@/lib/types'
+import { claimText, giftText, isOpen } from '@/lib/rewards'
+import type { RewardClaim } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -12,10 +12,7 @@ const game = useGame()
 const busy = ref(false)
 const rewards = computed(() => game.world.rewards)
 const daily = computed(() => rewards.value.daily)
-const stock = computed(() => stacks(rewards.value.boosters))
 const left = (iso: string) => formatDuration((new Date(iso).getTime() - game.now) / 1000)
-/** Ein Verbandsbooster braucht einen Verbund. */
-const homeless = (booster: Booster) => booster.scope === 'ALLIANCE' && !game.alliance
 
 async function claim(action: () => Promise<RewardClaim>) {
   busy.value = true
@@ -23,23 +20,12 @@ async function claim(action: () => Promise<RewardClaim>) {
   busy.value = false
   if (!result) return
   game.setRewards(result.rewards)
-  game.toast(`Belohnung erhalten: ${claimText(result)}`, 'success')
-}
-async function use(booster: Booster) {
-  busy.value = true
-  const result = await game.attempt(() => api.useBooster(booster.id))
-  busy.value = false
-  if (!result) return
-  game.setRewards(result)
-  const started = result.active.find((b) => b.id === booster.id)
-  // Die eigene Uhr kann der des Servers kurz hinterherhinken.
-  game.toast(started && !isRunning(started, game.serverNow() + 3000)
-    ? `Eingereiht: ${giftName(booster)} beginnt nach dem laufenden Booster` : `Booster läuft: ${giftName(booster)}`, 'success')
+  game.toast(`Belohnung erhalten: ${claimText(result)}${result.boosters.length && result.rewards.boostersEnabled ? '. Einlösen kannst du unter „Booster“' : ''}`, 'success')
 }
 </script>
 
 <template>
-  <BaseDialog title="Belohnungen und Booster" @close="emit('close')">
+  <BaseDialog title="Belohnungen" @close="emit('close')">
     <section v-if="daily.enabled">
       <header>
         <h3>Tägliche Belohnung</h3>
@@ -80,34 +66,9 @@ async function use(booster: Booster) {
       </div>
     </section>
 
-    <section v-if="rewards.boostersEnabled && rewards.active.length">
-      <h3>Läuft gerade</h3>
-      <ul class="boosters">
-        <li v-for="b in rewards.active.filter((a) => new Date(a.endsAt!).getTime() > game.now)" :key="b.id" :class="{ running: isRunning(b, game.now) }">
-          <div>
-            <strong>{{ giftName(b) }}</strong>
-            <small class="muted">{{ b.scope === 'ALLIANCE' ? `Verbandsbooster von ${b.owner}` : 'Einzelspielerbooster' }}</small>
-          </div>
-          <span>{{ isRunning(b, game.now) ? `noch ${left(b.endsAt!)}` : `beginnt in ${left(b.startsAt!)}` }}</span>
-        </li>
-      </ul>
-    </section>
-
-    <section v-if="rewards.boostersEnabled">
-      <h3>Deine Booster</h3>
-      <ul v-if="stock.length" class="boosters">
-        <li v-for="{ first, count } in stock" :key="first.id">
-          <div>
-            <strong>{{ giftName(first) }}</strong><span v-if="count > 1" class="count">{{ count }} Stück</span>
-            <small class="muted">{{ scopeName(first) }}, {{ minutesText(first.minutes) }}{{ first.scope === 'ALLIANCE' ? ', wirkt für alle Mitglieder' : '' }}</small>
-            <small class="muted">{{ KIND_EFFECT[first.kind] }}</small>
-          </div>
-          <button class="btn btn-small" :disabled="busy || !!viewedPlayer || homeless(first)" :aria-label="`${giftName(first)} einsetzen`" @click="use(first)">Einsetzen</button>
-          <small v-if="homeless(first)" class="note">Dafür brauchst du einen Verbund.</small>
-        </li>
-      </ul>
-      <p v-else class="muted">Du hast gerade keinen. Booster gibt es am siebten Tag in Folge, bei Aktionen und vom Team.</p>
-      <p class="muted">Du entscheidest, wann ein Booster startet. Gleiche laufen nacheinander. Wirken dein eigener und einer des Verbunds zugleich, zählt der stärkere.</p>
+    <section v-if="rewards.boostersEnabled" class="row">
+      <span>{{ rewards.boosters.length ? `Du hast ${rewards.boosters.length} Booster gesammelt.` : 'Booster, die du bekommst, sammeln sich unter „Booster“.' }}</span>
+      <button class="btn" @click="game.dialog = { kind: 'boosters' }">Zu deinen Boostern</button>
     </section>
   </BaseDialog>
 </template>
@@ -127,12 +88,5 @@ h3 { margin-right: auto; font-size: 16px; }
 .days .today { border-color: var(--brand-red); box-shadow: inset 0 0 0 1px var(--brand-red); }
 .days .done { opacity: 0.55; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
-.boosters { display: grid; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
-.boosters li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 9px 12px; background: var(--surface-2); border-left: 3px solid var(--line); }
-.boosters li div { flex: 1 1 200px; }
-.boosters .running { border-left-color: #40c057; }
-.boosters small { display: block; }
-.count { margin-left: 8px; }
-.note { flex-basis: 100%; color: var(--fms-3); }
 @media (max-width: 560px) { .days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

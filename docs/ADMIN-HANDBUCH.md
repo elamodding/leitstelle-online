@@ -465,7 +465,7 @@ Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die B
 ## Booster und Belohnungen
 
 **Booster vergeben:** Empfänger wählen (ein Spieler, alle Mitglieder eines Verbunds oder alle Spieler), dazu Art, Reichweite, Stärke, Dauer,
-Stückzahl und Anlass. Der Booster landet im Bestand, einsetzen muss ihn der Spieler selbst. Ein Einzelspielerbooster wirkt nur für ihn, ein
+Stückzahl und Anlass. Der Booster landet beim Spieler im Menü „Booster“, einlösen muss er ihn selbst. Ein Einzelspielerbooster wirkt nur für ihn, ein
 Verbandsbooster für alle Mitglieder seines Verbunds.
 
 | Art | Wirkung |

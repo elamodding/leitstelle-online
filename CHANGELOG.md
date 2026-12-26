@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.41.0
+
+Eigenes Menü für deine Booster und ein Rückblick auf die letzten fünf Updates.
+Stand 2026-12-26.
+
+### Für Spieler
+
+- Neuer Menüpunkt „Booster“: Hier sammeln sich alle Booster, die du bekommst, nach Art sortiert. Die Zahl am Menüpunkt zeigt, wie viele du
+  hast. Sie verfallen nicht
+- Du löst sie ein, wann du sie brauchst. Vorher siehst du, ob der Booster sofort läuft oder erst nach einem gleichen beginnt
+- Laufende Booster stehen dort mit ihrer Restzeit. Ein Klick auf die Anzeige oben in der Leiste führt auch dorthin
+- Unter „Boni“ holst du weiterhin deine täglichen und besonderen Belohnungen ab
+
+### Die letzten fünf Updates auf einen Blick
+
+- **0.40.0, THW:** 83 neue Einsätze für das THW, auch für jede Fachgruppe und den Technischen Zug. Fremde Ortsverbände rufen dich zur
+  „Unterstützung“, und das THW wird bei mehr Einsätzen nachgefordert
+- **0.39.0, Hilfe bei Störungen:** Hängt etwas fest, kann das Team alle offenen Einsätze auf einmal beenden und dabei vergüten
+- **0.38.0, Anmeldung:** Registrieren und Anmelden mit Discord oder Google. Im neuen Bereich „Konto“ bestätigst du deine E-Mail-Adresse
+- **0.37.0, Übersicht:** Einsätze sind erst grün, wenn alles da ist, sonst siehst du, was fehlt, und wählst passende Fahrzeuge mit einem Klick.
+  Gebäude lassen sich verschieben, Passwörter zurücksetzen, und für das Verknüpfen mit Discord gibt es 15.000 Credits
+- **0.36.0, Funk:** Neue Stimmen und Geräusche von der Einsatzstelle. Gesprochen wird erst, wenn du einen Sprechwunsch annimmst. Am Einsatzort
+  arbeiten alle gleich schnell, schneller geht es nur mit einem Booster
+
 ## 0.40.0
 
 Viel mehr Arbeit für das THW.
