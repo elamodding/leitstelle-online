@@ -13,7 +13,7 @@ const busy = ref(false)
 const asking = ref<number>()
 const type = computed(() => game.buildingType.get(props.building.typeId))
 const first = computed(() => !props.building.allianceId && [...game.buildings.values()].filter((b) => !b.allianceId).length === 1)
-const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury ?? 0 : game.funds))
 const price = (work: Construction) => ((first.value && work.kind === 'BUILDING') || (game.me?.practice && !props.building.allianceId) ? 0 : skipPrice(work, game.now, game.limits.skipPerMinute))
 
 async function skip(work: Construction) {

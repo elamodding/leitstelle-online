@@ -59,6 +59,7 @@ watch(() => admin.id, (id) => id === undefined && load())
             <td class="muted">{{ row.id }}</td>
             <td>
               <button type="button" class="link" @click="admin.go('spieler', row.id)">{{ row.name }}</button>
+              <span v-if="row.social" class="tag">Social Media</span>
               <span v-if="row.bannedUntil && isActive(row.bannedUntil)" class="tag tag-bad" :title="formatUntil(row.bannedUntil)">gesperrt</span>
             </td>
             <td>{{ row.email ?? '–' }}</td>

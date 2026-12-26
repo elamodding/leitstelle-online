@@ -65,7 +65,7 @@ class SecurityService {
         db.sql(REACTIONS + """
                         SELECT u.id, u.name, count(*) AS n, percentile_cont(0.5) WITHIN GROUP (ORDER BY r.seconds) AS median,
                                avg(r.seconds) AS mean, coalesce(stddev_samp(r.seconds), 0) AS spread
-                        FROM reactions r JOIN users u ON u.id = r.user_id GROUP BY u.id HAVING count(*) >= :min
+                        FROM reactions r JOIN users u ON u.id = r.user_id AND NOT u.social GROUP BY u.id HAVING count(*) >= :min
                         ORDER BY u.id""").param("min", MIN_MISSIONS).query(rs -> {
             double median = rs.getDouble("median");
             double mean = rs.getDouble("mean");
@@ -80,14 +80,14 @@ class SecurityService {
         db.sql(REACTIONS + """
                         SELECT u.id, u.name, max(x.n) AS n
                         FROM (SELECT user_id, count(*) AS n FROM reactions GROUP BY user_id, date_trunc('minute', alarmed_at)) x
-                            JOIN users u ON u.id = x.user_id GROUP BY u.id HAVING max(x.n) >= :min ORDER BY u.id""")
+                            JOIN users u ON u.id = x.user_id AND NOT u.social GROUP BY u.id HAVING max(x.n) >= :min ORDER BY u.id""")
                 .param("min", SERIES_PER_MINUTE).query(rs -> {
                     result.add(new Suspicion(Kind.SERIES, rs.getLong("id"), rs.getString("name"),
                             "%d Einsätze in einer Minute alarmiert".formatted(rs.getInt("n"))));
                 });
         db.sql(REACTIONS + """
                         SELECT u.id, u.name, count(DISTINCT date_trunc('hour', r.alarmed_at)) AS n
-                        FROM reactions r JOIN users u ON u.id = r.user_id GROUP BY u.id
+                        FROM reactions r JOIN users u ON u.id = r.user_id AND NOT u.social GROUP BY u.id
                         HAVING count(DISTINCT date_trunc('hour', r.alarmed_at)) >= :min ORDER BY u.id""")
                 .param("min", NONSTOP_HOURS).query(rs -> {
                     result.add(new Suspicion(Kind.NONSTOP, rs.getLong("id"), rs.getString("name"),

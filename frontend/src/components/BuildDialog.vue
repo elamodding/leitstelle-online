@@ -45,7 +45,7 @@ const equipment = computed(() => {
   ].filter(Boolean).join(', ')
 })
 /** Verbundsgebäude zahlt die Kasse. */
-const funds = computed(() => (props.alliance ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const funds = computed(() => (props.alliance ? game.alliance?.treasury ?? 0 : game.funds))
 const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
 const control = ref<ControlKind>('ILS')

@@ -112,7 +112,7 @@ public class DoctorPickup {
      * laufenden Transaktion.
      */
     public boolean affordable(long userId, Collection<Long> vehicleIds) {
-        long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Long.class).single();
+        long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Long.class).single();
         long others = db.sql("SELECT count(*) FROM vehicles WHERE user_id = :id AND doctor_due IS NOT NULL AND id NOT IN (:ids)")
                 .param("id", userId).param("ids", vehicleIds).query(Long.class).single();
         return cost() == 0 || credits >= cost() * (vehicleIds.size() + others);
@@ -120,7 +120,7 @@ public class DoctorPickup {
 
     /** Bezahlt den Notarzt. Wer inzwischen weniger hat, zahlt nur das, denn das Fahrzeug steht schon am Krankenhaus. */
     public void pay(Vehicle vehicle) {
-        long credits = db.sql("SELECT credits FROM users WHERE id = :id FOR UPDATE").param("id", vehicle.userId())
+        long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id FOR UPDATE").param("id", vehicle.userId())
                 .query(Long.class).single();
         long amount = Math.min(credits, cost());
         if (amount > 0) {

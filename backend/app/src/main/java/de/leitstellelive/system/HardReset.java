@@ -114,6 +114,7 @@ public class HardReset implements ApplicationRunner {
     @Transactional
     public void reset(Set<Part> parts) {
         long startCredits = settings.getLong("economy.startCredits");
+        clear("users WHERE session_owner_id IS NOT NULL");
         for (Part part : parts) {
             switch (part) {
                 case MISSIONS -> missions();

@@ -51,6 +51,7 @@ onMounted(load)
       <template v-if="detail">
         <span class="tag">{{ admin.roleName(detail.account.role) }}</span>
         <span v-if="rank" class="tag" :title="`${formatNumber(detail.account.rankPoints)} Rangpunkte`">{{ rank.icon }} {{ rank.name }}</span>
+        <span v-if="detail.account.social" class="tag">Social-Media-Account</span>
         <span v-if="detail.account.bannedUntil && isActive(detail.account.bannedUntil)" class="tag tag-bad">Gesperrt: {{ formatUntil(detail.account.bannedUntil) }}</span>
         <a class="btn view" :href="`/?ansicht=${id}`" target="_blank" rel="noopener">Als Spieler ansehen</a>
       </template>

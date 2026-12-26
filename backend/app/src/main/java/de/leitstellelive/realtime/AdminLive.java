@@ -46,6 +46,7 @@ public class AdminLive {
     }
 
     private static final int ROUTE_POINTS = 60;
+    /** Ohne die Kopien der Social-Media-Accounts. */
     private static final String MISSIONS = """
             SELECT m.id, m.version, m.user_id, u.name AS owner, m.alliance_id, a.tag, m.major, m.global, m.special, m.org,
                    m.keyword, m.address, ST_Y(m.geom::geometry) AS lat, ST_X(m.geom::geometry) AS lon, m.credits,
@@ -53,14 +54,14 @@ public class AdminLive {
                    m.work_ends_at IS NULL AND m.work_remaining_ms = 0 AS done, m.created_at,
                    (SELECT count(*) FROM vehicles v WHERE v.current_mission_id = m.id AND v.status = 3) AS enroute,
                    (SELECT count(*) FROM vehicles v WHERE v.current_mission_id = m.id AND v.status IN (4, 5)) AS on_site
-            FROM missions m JOIN users u ON u.id = m.user_id LEFT JOIN alliances a ON a.id = m.alliance_id
+            FROM missions m JOIN users u ON u.id = m.user_id AND u.session_owner_id IS NULL LEFT JOIN alliances a ON a.id = m.alliance_id
             WHERE m.state = 'OPEN'
             """;
     private static final String VEHICLES = """
             SELECT v.id, v.version, v.user_id, u.name AS owner, am.alliance_id, v.callsign, v.type_id, v.status,
                    v.current_mission_id, v.school_trip, v.route_json, v.depart_at, v.arrive_at, ST_Y(v.geom::geometry) AS lat,
                    ST_X(v.geom::geometry) AS lon
-            FROM vehicles v JOIN users u ON u.id = v.user_id LEFT JOIN alliance_members am ON am.user_id = v.user_id
+            FROM vehicles v JOIN users u ON u.id = v.user_id AND u.session_owner_id IS NULL LEFT JOIN alliance_members am ON am.user_id = v.user_id
             """;
 
     private final JdbcClient db;

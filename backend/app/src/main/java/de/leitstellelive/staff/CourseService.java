@@ -250,6 +250,9 @@ public class CourseService implements JobHandler {
 
     /** Ein Platz in einem Lehrgang des Teams. Er beginnt zur festen Zeit. Wer es bis dahin nicht schafft, kommt in den nächsten passenden Termin. */
     private void joinGlobal(long userId, long courseId, Set<Long> memberIds, List<Ride> rides) {
+        if (db.sql("SELECT session_owner_id IS NOT NULL FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
+            throw ApiException.conflict("In der temporären Sitzung geht es nicht zu globalen Schulen.");
+        }
         if (db.sql("SELECT practice_json IS NOT NULL FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
             throw ApiException.conflict("Globale Schulen stehen dir offen, sobald du deine eigene Stadt hast.");
         }

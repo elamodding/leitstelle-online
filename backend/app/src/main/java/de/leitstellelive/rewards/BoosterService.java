@@ -171,7 +171,7 @@ public class BoosterService {
     public int distribute(Long allianceId, Long userId, Gift gift, int count, String source) {
         String receivers = userId != null ? "SELECT id FROM users WHERE id = :target"
                 : allianceId != null ? "SELECT user_id FROM alliance_members WHERE alliance_id = :target"
-                : "SELECT id FROM users WHERE CAST(:target AS bigint) IS NULL";
+                : "SELECT id FROM users WHERE session_owner_id IS NULL AND CAST(:target AS bigint) IS NULL";
         return insert(gift, source, receivers, userId != null ? userId : allianceId, count) / count;
     }
 

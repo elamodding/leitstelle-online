@@ -81,7 +81,7 @@ class DiscordPulse {
         return switch (key) {
             case "counter:members" -> guild.getMemberCount();
             case "counter:online" -> presence.onlineCount();
-            default -> db.sql("SELECT count(*) FROM missions WHERE state = 'OPEN'").query(Long.class).single();
+            default -> db.sql("SELECT count(*) FROM missions m WHERE state = 'OPEN' AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)").query(Long.class).single();
         };
     }
 

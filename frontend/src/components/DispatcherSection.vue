@@ -81,7 +81,7 @@ const STATES: Record<string, string> = { OPEN: 'läuft', DONE: 'erledigt', EXPIR
           <strong>{{ free === 1 ? 'Ein freier Arbeitsplatz' : `${free} freie Arbeitsplätze` }}</strong>
           <span>Ausbildung im Gebäude: {{ training }} · Gehalt ab der Einstellung: {{ game.limits.salaryPerHour }} Credits je Person und Stunde, in der du spielst oder Disponenten für dich arbeiten.</span>
         </div>
-        <button v-if="own" class="btn btn-primary" :disabled="busy || (game.me?.credits ?? 0) < game.limits.dispatcherCost" @click="run(() => api.hireDispatcher(building.id))">Einstellen für {{ formatNumber(game.limits.dispatcherCost) }} Credits</button>
+        <button v-if="own" class="btn btn-primary" :disabled="busy || game.funds < game.limits.dispatcherCost" @click="run(() => api.hireDispatcher(building.id))">Einstellen für {{ formatNumber(game.limits.dispatcherCost) }} Credits</button>
       </li>
     </ul>
 

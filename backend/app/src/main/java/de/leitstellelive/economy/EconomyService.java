@@ -14,7 +14,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Einziger Weg, Credits zu verändern. Jede Änderung erzeugt eine Buchung im Kontoauszug. */
+/**
+ * Einziger Weg, Credits zu verändern. Jede Änderung erzeugt eine Buchung im Kontoauszug. Ein Social-Media-Konto kann alles bezahlen,
+ * sein Kontostand bleibt dabei stehen.
+ */
 @Service
 public class EconomyService {
 
@@ -66,8 +69,8 @@ public class EconomyService {
     }
 
     private void book(long userId, long amount, long points, String reason, String refType, Long refId, boolean overdraw) {
-        Balance balance = db.sql("UPDATE users SET credits = credits + :amount, rank_points = rank_points + :points "
-                        + "WHERE id = :id AND (credits + :amount >= 0 OR :free) RETURNING credits, rank_points")
+        Balance balance = db.sql("UPDATE users SET credits = CASE WHEN social THEN credits ELSE credits + :amount END, rank_points = rank_points + :points "
+                        + "WHERE id = :id AND (credits + :amount >= 0 OR :free OR social) RETURNING credits, rank_points")
                 .param("amount", amount).param("points", points).param("free", overdraw || amount >= 0).param("id", userId).query(Balance.class).optional()
                 .orElseThrow(() -> ApiException.conflict("Dafür reichen deine Credits nicht aus."));
         long transactionId = db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) "
@@ -93,6 +96,9 @@ public class EconomyService {
             events.publishEvent(new RankReached(userId, fresh.get(fresh.size() - 1).id(), fresh.stream().mapToLong(Rank::reward).sum()));
         }
     }
+
+    /** So viel kann ein Konto ausgeben, ein Social-Media-Konto unbegrenzt. */
+    public static final String FUNDS = "CASE WHEN social THEN 1000000000000 ELSE credits END";
 
     /** Kontoauszug, neueste Buchung zuerst, seitenweise über die letzte gelesene ID. */
     public List<Entry> statement(long userId, long beforeId) {

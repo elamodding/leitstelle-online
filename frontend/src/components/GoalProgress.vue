@@ -6,7 +6,7 @@ import { formatNumber } from '@/lib/format'
 /** Wie viel Geld für das Ziel schon da ist. */
 const props = defineProps<{ price?: number }>()
 const game = useGame()
-const credits = computed(() => Math.max(0, game.me?.credits ?? 0))
+const credits = computed(() => Math.max(0, game.funds))
 const missing = computed(() => Math.max(0, (props.price ?? 0) - credits.value))
 const share = computed(() => (props.price ? Math.min(1, credits.value / props.price) : 1))
 </script>

@@ -234,6 +234,8 @@ export interface PlayerRow {
   email?: string
   role: Role
   credits: number
+  /** Social-Media-Account: unbegrenzt Geld, kein Verbund, keine Statistik. */
+  social: boolean
   rankPoints: number
   alliance?: string
   buildings: number
@@ -249,6 +251,8 @@ export interface Account {
   email?: string
   role: Role
   credits: number
+  /** Social-Media-Account: unbegrenzt Geld, kein Verbund, keine Statistik. */
+  social: boolean
   rankPoints: number
   createdAt: string
   lastSeen?: string

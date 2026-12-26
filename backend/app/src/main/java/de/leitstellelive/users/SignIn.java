@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 /** Letzter Schritt jeder Anmeldung, egal womit sich jemand ausgewiesen hat. */
 @Component
 @ConditionalOnWebApplication
-class SignIn {
+public class SignIn {
 
     private final SecurityContextRepository contexts;
     private final IpBlocks blocks;
@@ -49,13 +49,25 @@ class SignIn {
         start(new SessionUser(login.id(), login.role(), login.sessionVersion()), request, response);
     }
 
-    void start(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
+    /**
+     * Zurück ins eigene Konto, wenn eine temporäre Sitzung von selbst geendet hat. Der Browser behält seine Anmeldung, sonst landeten Anfragen, die er
+     * gleichzeitig geschickt hat, auf der Anmeldeseite.
+     */
+    void resume(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
+        store(user, request, response);
+    }
+
+    public void start(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
         // Immer eine neue Sitzung: gegen Session-Fixation, und die Bestätigung des zweiten Faktors gilt nicht weiter.
         HttpSession previous = request.getSession(false);
         if (previous != null) {
             previous.invalidate();
         }
         request.getSession(true);
+        store(user, request, response);
+    }
+
+    private void store(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
         SecurityContextHolder.setContext(context);

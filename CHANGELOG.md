@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.49.0
+
+Ein eigener Status für die Accounts, mit denen Videos und Bilder vom Spiel entstehen.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Social-Media-Accounts:** Das Team kann Accounts für Videos und Bilder kennzeichnen. Sie haben unbegrenzt Geld, gehören keinem Verbund an und zählen in
+  keiner Rangliste und keiner Statistik. In der Kopfleiste steht dann „Social-Media-Account“
+- **Deine Wachen im Video:** Ein Social-Media-Account kann eine Zeit lang mit einer Kopie deiner Wachen spielen. Du bekommst dann eine Nachricht ins Postfach.
+  An deinem Account ändert sich nichts, und die Kopie wird danach gelöscht
+
 ## 0.48.1
 
 Stand 2026-12-26.

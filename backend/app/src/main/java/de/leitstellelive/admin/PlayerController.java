@@ -11,6 +11,7 @@ import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.system.SnapshotService;
+import de.leitstellelive.social.SocialAccounts;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
@@ -89,6 +90,9 @@ public class PlayerController {
                         @Size(max = 200, message = "Die E-Mail-Adresse ist zu lang.") String email) {
     }
 
+    record SocialRequest(boolean social) {
+    }
+
     record MessageRequest(@NotBlank(message = "Der Betreff fehlt.")
                           @Size(max = 100, message = "Der Betreff ist zu lang.") String title,
                           @NotBlank(message = "Der Text fehlt.")
@@ -101,15 +105,17 @@ public class PlayerController {
     private final InboxService inbox;
     private final SnapshotService snapshots;
     private final AuditService audit;
+    private final SocialAccounts social;
 
     PlayerController(PlayerService players, UserService users, EconomyService economy, InboxService inbox,
-                     SnapshotService snapshots, AuditService audit) {
+                     SnapshotService snapshots, AuditService audit, SocialAccounts social) {
         this.players = players;
         this.users = users;
         this.economy = economy;
         this.inbox = inbox;
         this.snapshots = snapshots;
         this.audit = audit;
+        this.social = social;
     }
 
     @GetMapping
@@ -167,6 +173,19 @@ public class PlayerController {
         Account after = players.account(id);
         audit.log(admin, "Rangpunkte geändert", target(before), body.reason, before.rankPoints(), after.rankPoints());
         return after;
+    }
+
+    @PutMapping("/{id}/social")
+    @Requires(PLAYERS_MONEY)
+    @Transactional
+    public Account social(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody SocialRequest body) {
+        Account before = manage(admin, id);
+        if (before.social() == body.social) {
+            return before;
+        }
+        social.mark(id, body.social);
+        audit.log(admin, body.social ? "Social-Media-Account eingeschaltet" : "Social-Media-Account ausgeschaltet", target(before), null);
+        return players.account(id);
     }
 
     @PutMapping("/{id}/account")

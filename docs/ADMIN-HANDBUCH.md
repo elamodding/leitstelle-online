@@ -264,6 +264,12 @@ Einschränkungen:
 - Gebäude lassen sich nur löschen, wenn alle zugehörigen Fahrzeuge auf der Wache sind und kein Transport
   dorthin läuft. Fahrzeuge lassen sich nur auf der Wache löschen, die Besatzung bleibt
 
+### Social-Media-Account
+
+Für Accounts, mit denen Videos und Bilder entstehen (Recht `PLAYERS_MONEY`, in der „Übersicht“ eines Spielers). Unbegrenzt Geld bei gleichbleibendem
+Guthaben, kein Verbund, keine Statistik. Unter „Sitzung“ im Spiel wählt so ein Account einen anderen Spieler und spielt mit einer Kopie von dessen Wachen.
+Das Original bekommt nur eine Nachricht ins Postfach. „Status entfernen“ beendet eine laufende Sitzung und löscht die Kopie.
+
 ### Leseansicht
 
 „Als Spieler ansehen“ öffnet das Spiel in einem neuen Tab (`/?ansicht=<Nummer>`) mit dem Stand des Spielers.

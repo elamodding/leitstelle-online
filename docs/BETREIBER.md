@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.49.0
+
+- **Social-Media-Accounts:** Unter „Spieler“ → Spieler → „Übersicht“ gibst du einem Account den Status (Recht `PLAYERS_MONEY`). Er verlässt dabei seinen
+  Verbund und kann keinem mehr beitreten. Wer einen Verbund leitet, übergibt ihn vorher. Der Account kauft, was er will, sein Guthaben bleibt gleich, deshalb
+  lassen sich für ihn auch keine Credits buchen. In Dashboard, Statistiken, Ranglisten, Meilensteinen und Discord-Zahlen kommt er nicht vor
+- **Temporäre Sitzung:** Der Account wählt im Menü unter „Sitzung“ einen Spieler und spielt mit einer Kopie von dessen Wachen, Fahrzeugen, Personal und
+  Gestaltung. Seine eigenen Wachen sind solange ausgeblendet. Der Spieler bekommt eine Nachricht ins Postfach, sonst ändert sich bei ihm nichts. Was dort gerade
+  im Einsatz ist, steht in der Kopie auf der Wache, laufende Bauten fehlen
+- Die Sitzung endet über „Sitzung beenden“, nach Ablauf (Vorgabe 240 Minuten, einstellbar unter „System“), nach 20 Minuten ohne Verbindung oder wenn du den
+  Status entfernst. Die Kopie wird dann vollständig gelöscht
+- In der Sitzung gehen Chat, Belohnungen, Verbund, globale Schulen und globale Großlagen nicht
+- Die Datenbankmigration V76 läuft automatisch
+
 ## 0.48.0
 
 - **Globale Schulen** baust du im Admin-Bereich unter „Globale Schulen“ (Recht „Inhalte bearbeiten“). Du wählst Art, Name und Bauplatz und legst je Lehrgang

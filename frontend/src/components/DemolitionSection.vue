@@ -13,7 +13,7 @@ const offer = ref<Demolition>()
 const asking = ref(false)
 const busy = ref(false)
 const freeSeconds = computed(() => (new Date(offer.value?.freeUntil ?? 0).getTime() - game.now) / 1000)
-const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury : game.me?.credits) ?? 0)
+const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury ?? 0 : game.funds))
 
 async function load() {
   offer.value = (await game.attempt(() => api.demolition(props.building))) ?? undefined

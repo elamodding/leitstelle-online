@@ -165,7 +165,7 @@ public class LiveController {
     @Requires({LIVE_CONTROL, PLAYERS_EDIT, ALLIANCES, BULK, BOOSTERS, CREATORS})
     Targets targets(@RequestParam String q) {
         String query = q.trim().toLowerCase();
-        return new Targets(named("SELECT id, name FROM users WHERE strpos(lower(name), :q) > 0 "
+        return new Targets(named("SELECT id, name FROM users WHERE session_owner_id IS NULL AND strpos(lower(name), :q) > 0 "
                 + "ORDER BY length(name), name LIMIT 15", query),
                 named("SELECT id, name || ' [' || tag || ']' FROM alliances "
                         + "WHERE strpos(lower(name || ' ' || tag), :q) > 0 ORDER BY length(name), name LIMIT 15", query));

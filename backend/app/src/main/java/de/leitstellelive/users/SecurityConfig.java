@@ -6,6 +6,7 @@ import de.leitstellelive.newsletter.NewsletterController;
 import de.leitstellelive.system.MaintenanceFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -29,7 +30,7 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, MaintenanceFilter maintenance,
                                  IpBlocks blocks, DiscordGate discord,
-                                 UserService users) throws Exception {
+                                 UserService users, ObjectProvider<SignIn> signIn) throws Exception {
         // Token steht im lesbaren Cookie XSRF-TOKEN, der Client schickt es im Header X-XSRF-TOKEN zurück.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null);
@@ -50,7 +51,7 @@ class SecurityConfig {
                         .requestMatchers("/internal/**", "/error").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())
-                .addFilterBefore(new SessionCheckFilter(users), AuthorizationFilter.class)
+                .addFilterBefore(new SessionCheckFilter(users, signIn), AuthorizationFilter.class)
                 // Erst nach der Sitzungsprüfung ist sicher, ob jemand zum Team gehört.
                 .addFilterBefore(blocks, AuthorizationFilter.class)
                 .addFilterAfter(maintenance, AuthorizationFilter.class)

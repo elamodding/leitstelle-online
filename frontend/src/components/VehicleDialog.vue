@@ -183,7 +183,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     <template v-if="hornChoice(type)">
       <h3>Horn <span class="muted">{{ vehicle.airHorn ? 'Presslufthorn' : 'E-Horn' }}</span></h3>
       <div v-if="!vehicle.airHorn" class="bar">
-        <button class="btn" :disabled="busy || (game.me?.credits ?? 0) < game.limits.airHornCost" @click="fitAirHorn">Presslufthorn einbauen für {{ formatNumber(game.limits.airHornCost) }} Credits</button>
+        <button class="btn" :disabled="busy || game.funds < game.limits.airHornCost" @click="fitAirHorn">Presslufthorn einbauen für {{ formatNumber(game.limits.airHornCost) }} Credits</button>
       </div>
     </template>
 

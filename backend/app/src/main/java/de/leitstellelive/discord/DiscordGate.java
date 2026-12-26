@@ -55,6 +55,9 @@ public class DiscordGate extends OncePerRequestFilter {
             return Set.of();
         }
         Set<Long> result = new HashSet<>(users);
+        // Eine temporäre Sitzung gehört zu einem Konto, das schon im Spiel ist.
+        db.sql("SELECT id FROM users WHERE id IN (:ids) AND session_owner_id IS NOT NULL").param("ids", users).query(Long.class).list()
+                .forEach(result::remove);
         db.sql("SELECT user_id FROM discord_links WHERE user_id IN (:ids)").param("ids", users).query(Long.class).list()
                 .forEach(result::remove);
         return result;

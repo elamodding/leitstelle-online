@@ -34,9 +34,15 @@ public class UserService {
      *
      * @param rankPoints Punkte für den Rang
      * @param practice   übt gerade in der Übungsstadt, danach verschwindet alles wieder
+     * @param social     Konto für Videos und Bilder: Geld spielt keine Rolle, und es zählt in keiner Statistik
+     * @param session    läuft mit der Kopie eines anderen Kontos, sonst {@code null}
      */
     public record Profile(long id, String name, Role role, long credits, long rankPoints, double gameSpeed,
-                          Tempo tempo, Settings settings, boolean practice) {
+                          Tempo tempo, Settings settings, boolean practice, boolean social, Session session) {
+    }
+
+    /** @param name Konto, dessen Wachen kopiert sind */
+    public record Session(String name, Instant until) {
     }
 
     /**
@@ -112,6 +118,10 @@ public class UserService {
     public static final Instant FOREVER = Instant.parse("9999-01-01T00:00:00Z");
 
     private static final Duration FRESH = Duration.ofMinutes(30);
+    /** Eine temporäre Sitzung gilt nur, solange es auch das Social-Media-Konto dahinter tut. Sie trägt denselben Sitzungsstand. */
+    private static final String USABLE = "(u.banned_until IS NULL OR u.banned_until < now()) AND (u.session_owner_id IS NULL OR EXISTS ("
+            + "SELECT 1 FROM users o WHERE o.id = u.session_owner_id AND o.social AND o.session_version = u.session_version "
+            + "AND (o.banned_until IS NULL OR o.banned_until < now())))";
     private static final String LOGIN = "SELECT id, role, session_version, password_hash, banned_until, ban_reason FROM users ";
 
     private final JdbcClient db;
@@ -252,9 +262,14 @@ public class UserService {
 
     /** Falsch, wenn das Konto fehlt, gesperrt ist oder Passwort bzw. Rolle seit der Anmeldung geändert wurden. */
     boolean isSessionValid(SessionUser user) {
-        return db.sql("SELECT session_version = :version AND (banned_until IS NULL OR banned_until < now()) "
-                        + "FROM users WHERE id = :id")
+        return db.sql("SELECT u.session_version = :version AND " + USABLE + " FROM users u WHERE u.id = :id")
                 .param("version", user.version()).param("id", user.id()).query(Boolean.class).optional().orElse(false);
+    }
+
+    /** Rolle eines Kontos, wenn eine Anmeldung mit diesem Sitzungsstand noch gilt, sonst {@code null}. */
+    Role role(long id, int version) {
+        Login login = db.sql(LOGIN + "WHERE id = :id").param("id", id).query(UserService::login).optional().orElse(null);
+        return login == null || !isSessionValid(new SessionUser(id, login.role, version)) ? null : login.role;
     }
 
     public Optional<Login> findLogin(String nameOrEmail) {
@@ -262,7 +277,7 @@ public class UserService {
                 .param("login", nameOrEmail.trim()).query(UserService::login).optional();
     }
 
-    Login login(long id) {
+    public Login login(long id) {
         return db.sql(LOGIN + "WHERE id = :id").param("id", id).query(UserService::login).single();
     }
 
@@ -271,12 +286,13 @@ public class UserService {
     }
 
     public Profile profile(long id) {
-        return db.sql("SELECT id, name, role, credits, rank_points, game_speed, settings_json, max_waiting, "
-                        + "pause_away, practice_json IS NOT NULL FROM users WHERE id = :id")
+        return db.sql("SELECT id, coalesce(session_name, name), role, credits, rank_points, game_speed, settings_json, max_waiting, "
+                        + "pause_away, practice_json IS NOT NULL, social, session_name, session_until FROM users WHERE id = :id")
                 .param("id", id).query((rs, i) -> new Profile(rs.getLong(1), rs.getString(2),
                         Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getDouble(6),
                         new Tempo(rs.getInt(8), rs.getBoolean(9)),
-                        json.read(rs.getString(7), Settings.class), rs.getBoolean(10))).optional()
+                        json.read(rs.getString(7), Settings.class), rs.getBoolean(10), rs.getBoolean(11),
+                        rs.getString(12) == null ? null : new Session(rs.getString(12), Sql.instant(rs, "session_until")))).optional()
                 .orElseThrow(() -> ApiException.notFound("Konto nicht gefunden."));
     }
 
@@ -328,6 +344,17 @@ public class UserService {
                 .optional().orElse(false);
     }
 
+    /** Die Social-Media-Konten unter diesen, auch temporäre Sitzungen. */
+    public Set<Long> social(Collection<Long> ids) {
+        return ids.isEmpty() ? Set.of() : db.sql("SELECT id FROM users WHERE id IN (:ids) AND social").param("ids", ids).query(Long.class).set();
+    }
+
+    /** Läuft hier eine temporäre Sitzung mit der Kopie eines anderen Kontos? */
+    public boolean isCopy(long id) {
+        return db.sql("SELECT session_owner_id IS NOT NULL FROM users WHERE id = :id").param("id", id).query(Boolean.class)
+                .optional().orElse(false);
+    }
+
     /** Verteilt die Besatzung Leichtverletzte selbst? */
     public boolean distributesLightlyInjured(long id) {
         return db.sql("SELECT coalesce((settings_json ->> 'autoTransport')::boolean, false) FROM users WHERE id = :id")
@@ -346,8 +373,7 @@ public class UserService {
     public Map<Long, Integer> sessionVersions(Collection<Long> ids) {
         Map<Long, Integer> result = new HashMap<>();
         if (!ids.isEmpty()) {
-            db.sql("SELECT id, session_version FROM users WHERE id IN (:ids) "
-                            + "AND (banned_until IS NULL OR banned_until < now())")
+            db.sql("SELECT u.id, u.session_version FROM users u WHERE u.id IN (:ids) AND " + USABLE)
                     .param("ids", ids).query(rs -> {
                         result.put(rs.getLong(1), rs.getInt(2));
                     });

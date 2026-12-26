@@ -75,7 +75,7 @@ public class Deployments {
     private static final String ITEM_JOB = "deployment.item";
     private static final int MAX_ITEMS = 2000;
     /** Hinweis zu einer globalen Lage: alle, die gerade im Spiel sind. */
-    private static final String PRESENT = "SELECT id FROM users WHERE last_seen >= :since ORDER BY id";
+    private static final String PRESENT = "SELECT id FROM users WHERE last_seen >= :since AND session_owner_id IS NULL ORDER BY id";
     private static final int AREA_ATTEMPTS = 25;
 
     private final JdbcClient db;
@@ -226,11 +226,11 @@ public class Deployments {
         return switch (r.audience) {
             case PLAYER -> ids("SELECT id FROM users u WHERE id = :id" + stationFilter(r), Map.of("id", target(r)));
             case ALLIANCE -> ids("SELECT id FROM alliances WHERE id = :id", Map.of("id", target(r)));
-            case REGION -> ids("SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM buildings b "
+            case REGION -> ids("SELECT u.id FROM users u WHERE u.session_owner_id IS NULL AND EXISTS (SELECT 1 FROM buildings b "
                     + "WHERE b.user_id = u.id AND ST_Covers(ST_GeomFromGeoJSON(:region), b.geom::geometry))"
                     + stationFilter(r) + activeFilter(r) + " ORDER BY u.id",
                     Map.of("region", geoJson(r.region), "since", activeSince()));
-            case ALL -> ids("SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM vehicles v WHERE v.user_id = u.id)"
+            case ALL -> ids("SELECT u.id FROM users u WHERE u.session_owner_id IS NULL AND EXISTS (SELECT 1 FROM vehicles v WHERE v.user_id = u.id)"
                     + stationFilter(r) + activeFilter(r) + " ORDER BY u.id", Map.of("since", activeSince()));
             // Ein einziger Einsatz ohne eigenen Empfänger
             case GLOBAL -> List.of(0L);

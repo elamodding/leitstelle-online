@@ -144,6 +144,7 @@
   "feature.milestones": true,
   "creator.asks": 3,
   "discord.reminderDays": 7,
+  "social.sessionMinutes": 240,
   "feature.dispatchCenter": true,
   "feature.allianceBuildings": true,
   "feature.allianceMap": true,

@@ -97,7 +97,8 @@ public class GraphicsService {
     public Overview of(long userId) {
         List<OwnPack> packs = db.sql("""
                         SELECT p.*, s.state AS submission, s.reason AS answer, g.id IS NOT NULL AS published,
-                            (SELECT count(*) FROM graphic_adoptions a WHERE a.pack_id = g.id) AS users
+                            (SELECT count(*) FROM graphic_adoptions a JOIN users x ON x.id = a.user_id
+                                WHERE a.pack_id = g.id AND NOT x.social) AS users
                         FROM graphic_packs p
                         LEFT JOIN graphic_packs s ON s.origin_id = p.id AND s.state IN ('PENDING', 'REJECTED')
                         LEFT JOIN graphic_packs g ON g.origin_id = p.id AND g.state = 'APPROVED'

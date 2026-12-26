@@ -10,7 +10,7 @@ import OrgIcon from './OrgIcon.vue'
 /** Auswahl der Organisation, mit der ein Spieler anfängt oder weitermacht. */
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const credits = computed(() => game.me?.credits ?? 0)
+const credits = computed(() => game.funds)
 const starts = computed(() => availableStarts(game.buildingTypes).map(({ option, type }) => {
   const areas = startAreas(type, game.vehicleTypes, ![...game.buildings.values()].some((b) => !b.allianceId && b.typeId === type.id))
   const vehicles = type.capacity.startAreas.length ? areas.flatMap((a) => a.vehicles) : starterVehicles(type, game.vehicleTypes)
