@@ -5,6 +5,7 @@ import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.missions.MissionControl;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.ranks.RankService;
@@ -21,30 +22,31 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Aktionen für viele Spieler auf einmal. Ein Job bearbeitet sie der Reihe nach, je Spieler in einer eigenen
- * Transaktion samt Fortschritt. Nach einem Neustart geht es beim nächsten Spieler weiter, niemand wird doppelt bedacht.
+ * Aktionen für viele Spieler oder Einsätze auf einmal. Ein Job bearbeitet sie der Reihe nach, je Spieler oder Einsatz in einer eigenen
+ * Transaktion samt Fortschritt. Nach einem Neustart geht es beim nächsten weiter, niemand wird doppelt bedacht.
  */
 @Service
 public class BulkService implements JobHandler {
 
-    public enum Action { CREDITS, TRAINING, MESSAGE }
+    public enum Action { CREDITS, TRAINING, MESSAGE, MISSIONS }
 
     /**
-     * @param allianceId nur dessen Mitglieder, {@code null} = alle Spieler
+     * @param allianceId nur dessen Mitglieder, bei Einsätzen auch die Großlagen des Verbunds, {@code null} = alle
      * @param rankFrom   nur Spieler ab diesem Rang, {@code null} = ohne Grenze
      * @param rankTo     nur Spieler bis zu diesem Rang, {@code null} = ohne Grenze
      * @param userIds    nur diese Spieler, {@code null} = alle
-     * @param text       Begründung der Buchung oder Text der Nachricht
+     * @param text       Begründung oder Text der Nachricht
+     * @param reward     beendete Einsätze werden voll vergütet, {@code null} bei anderen Aktionen
      */
     public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
-                          Long rankFrom, Long rankTo, List<Long> userIds) {
+                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward) {
     }
 
     public record Overview(long id, String createdBy, Request request, int done, int skipped, int total,
                            Instant createdAt, Instant finishedAt) {
     }
 
-    private record Progress(Request request, long lastUserId) {
+    private record Progress(Request request, long last) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(BulkService.class);
@@ -56,26 +58,36 @@ public class BulkService implements JobHandler {
             + "AND " + RankService.between("CAST(:rankFrom AS bigint)", "CAST(:rankTo AS bigint)") + " "
             + "AND (CAST(:users AS text) IS NULL OR u.id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
 
+    /** Bei Großlagen ist {@code user_id} nur, wer sie gestartet hat. Sie zählen deshalb allein zu ihrem Verbund, globale zu keinem. */
+    private static final String OPEN_MISSIONS = " FROM missions m WHERE m.state = 'OPEN' AND (CAST(:alliance AS bigint) IS NULL "
+            + "OR m.alliance_id = :alliance OR NOT m.major AND EXISTS (SELECT 1 FROM alliance_members a WHERE a.user_id = m.user_id "
+            + "AND a.alliance_id = :alliance))";
+
     private final JdbcClient db;
     private final Json json;
     private final PlayerService players;
     private final PersonnelService personnel;
     private final InboxService inbox;
+    private final MissionControl missions;
     private final JobService jobs;
     private final TransactionTemplate tx;
 
     BulkService(JdbcClient db, Json json, PlayerService players, PersonnelService personnel, InboxService inbox,
-                JobService jobs, TransactionTemplate tx) {
+                MissionControl missions, JobService jobs, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
         this.players = players;
         this.personnel = personnel;
         this.inbox = inbox;
+        this.missions = missions;
         this.jobs = jobs;
         this.tx = tx;
     }
 
     public int count(Request r) {
+        if (r.action == Action.MISSIONS) {
+            return db.sql("SELECT count(*)" + OPEN_MISSIONS).param("alliance", r.allianceId, Types.BIGINT).query(Integer.class).single();
+        }
         return audience(db.sql("SELECT count(*)" + AUDIENCE), r).query(Integer.class).single();
     }
 
@@ -90,7 +102,8 @@ public class BulkService implements JobHandler {
     public long create(long adminId, Request request) {
         int total = count(request);
         if (total == 0) {
-            throw ApiException.conflict("Diese Auswahl trifft niemanden.");
+            throw ApiException.conflict(request.action == Action.MISSIONS ? "Gerade ist kein passender Einsatz offen."
+                    : "Diese Auswahl trifft niemanden.");
         }
         long id = db.sql("INSERT INTO bulk_actions (created_by, request_json, total) "
                         + "VALUES (:admin, :request::jsonb, :total) RETURNING id")
@@ -124,49 +137,63 @@ public class BulkService implements JobHandler {
             return null;
         }
         Request r = progress.request;
-        // Wer sich erst nach dem Start angemeldet hat, gehört nicht mehr dazu.
-        List<Long> users = audience(db.sql("SELECT u.id" + AUDIENCE + " AND u.id > :last AND u.created_at <= "
-                        + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY u.id LIMIT :limit"), r)
-                .param("last", progress.lastUserId).param("id", id)
-                .param("limit", STEP).query(Long.class).list();
-        for (long userId : users) {
-            step(id, userId, r);
+        List<Long> batch = r.action == Action.MISSIONS ? nextMissions(id, progress) : nextUsers(id, progress);
+        for (long target : batch) {
+            step(id, target, r);
         }
-        if (users.size() < STEP) {
-            db.sql("UPDATE bulk_actions SET finished_at = :now WHERE id = :id").param("now", Sql.ts(Sql.now()))
+        if (batch.size() < STEP) {
+            // Was sich inzwischen von selbst erledigt hat, zählt am Ende nicht mehr mit.
+            db.sql("UPDATE bulk_actions SET finished_at = :now, total = done + skipped WHERE id = :id").param("now", Sql.ts(Sql.now()))
                     .param("id", id).update();
             return null;
         }
         return Sql.now();
     }
 
-    private void step(long id, long userId, Request r) {
+    /** Einsätze, die erst nach dem Start dazukamen, bleiben offen. Sonst liefe die Aktion den neuen hinterher. */
+    private List<Long> nextMissions(long id, Progress progress) {
+        return db.sql("SELECT m.id" + OPEN_MISSIONS + " AND m.id > :last AND m.created_at <= "
+                        + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY m.id LIMIT :limit")
+                .param("alliance", progress.request.allianceId, Types.BIGINT).param("last", progress.last).param("id", id)
+                .param("limit", STEP).query(Long.class).list();
+    }
+
+    /** Wer sich erst nach dem Start angemeldet hat, gehört nicht mehr dazu. */
+    private List<Long> nextUsers(long id, Progress progress) {
+        return audience(db.sql("SELECT u.id" + AUDIENCE + " AND u.id > :last AND u.created_at <= "
+                        + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY u.id LIMIT :limit"), progress.request)
+                .param("last", progress.last).param("id", id)
+                .param("limit", STEP).query(Long.class).list();
+    }
+
+    private void step(long id, long target, Request r) {
         try {
             tx.executeWithoutResult(status -> {
-                if (advance(id, userId, "done")) {
-                    apply(userId, r);
+                if (advance(id, target, "done")) {
+                    apply(target, r);
                 }
             });
         } catch (TransientDataAccessException e) {
-            // Der Job läuft gleich noch einmal, bei diesem Spieler geht es dann weiter.
+            // Der Job läuft gleich noch einmal, an dieser Stelle geht es dann weiter.
             throw e;
         } catch (RuntimeException e) {
-            log.warn("Massenaktion {}: Spieler {} übersprungen: {}", id, userId, e.toString());
-            tx.executeWithoutResult(status -> advance(id, userId, "skipped"));
+            log.warn("Massenaktion {}: {} {} übersprungen: {}", id, r.action == Action.MISSIONS ? "Einsatz" : "Spieler", target, e.toString());
+            tx.executeWithoutResult(status -> advance(id, target, "skipped"));
         }
     }
 
-    /** Falsch, wenn dieser Spieler schon an der Reihe war. */
-    private boolean advance(long id, long userId, String counter) {
-        return db.sql("UPDATE bulk_actions SET last_user_id = :user, " + counter + " = " + counter + " + 1 "
-                + "WHERE id = :id AND last_user_id < :user").param("user", userId).param("id", id).update() == 1;
+    /** Falsch, wenn dieser Spieler oder Einsatz schon an der Reihe war. Beide merkt sich {@code last_user_id}. */
+    private boolean advance(long id, long target, String counter) {
+        return db.sql("UPDATE bulk_actions SET last_user_id = :target, " + counter + " = " + counter + " + 1 "
+                + "WHERE id = :id AND last_user_id < :target").param("target", target).param("id", id).update() == 1;
     }
 
-    private void apply(long userId, Request r) {
+    private void apply(long target, Request r) {
         switch (r.action) {
-            case CREDITS -> players.bookCredits(userId, r.amount, r.text);
-            case TRAINING -> personnel.teach(userId, r.training, null);
-            case MESSAGE -> inbox.send(userId, r.title, r.text);
+            case CREDITS -> players.bookCredits(target, r.amount, r.text);
+            case TRAINING -> personnel.teach(target, r.training, null);
+            case MESSAGE -> inbox.send(target, r.title, r.text);
+            case MISSIONS -> missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward));
         }
     }
 }

@@ -156,6 +156,14 @@ public class MissionControl {
         }
     }
 
+    /** Wie {@link #finish}, ein inzwischen beendeter Einsatz bleibt, wie er ist. */
+    @Transactional
+    public void finishIfOpen(long missionId, boolean reward) {
+        if (missions.lock(missionId).filter(m -> m.state() == State.OPEN).isPresent()) {
+            finish(missionId, reward);
+        }
+    }
+
     /** Entfernt den Einsatz spurlos. Mit laufenden Transporten geht das nicht, sie gehören noch dazu. */
     @Transactional
     public void delete(long missionId) {

@@ -106,7 +106,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Live-Leitstand | Leitstand ansehen | Lage aller Spieler, Einsätze erzeugen und steuern |
 | Spieler | Spieler ansehen | Suche, Spielerakte, Eingriffe |
 | Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
-| Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele |
+| Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden |
 | Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
 | Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole |
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
@@ -296,11 +296,16 @@ Empfänger: alle Spieler (einschließlich Teamkonten) oder die Mitglieder eines 
 | Credits | 1 bis 100.000.000 je Spieler, Begründung (höchstens 200 Zeichen, im Kontoauszug sichtbar) |
 | Ausbildung | Lehrgang, geht an das gesamte passende Personal |
 | Nachricht | Betreff und Text ins Postfach |
+| Einsätze beenden | mit voller Vergütung wie nach regulärer Abarbeitung oder ohne Belohnung, Begründung (steht nur im Audit-Log) |
 
 Ablauf: Eingaben, „Vorschau“ mit Zahl der Betroffenen, „Jetzt starten“. Der Lauf arbeitet im Hintergrund,
 übersteht Neustarts und bedenkt niemanden doppelt. Später registrierte Konten zählen nicht. Spieler, bei
-denen die Aktion scheitert, stehen unter „Übersprungen“. Ein Lauf lässt sich nicht abbrechen oder rückgängig
-machen.
+denen die Aktion scheitert, stehen unter „Übersprungen“.
+Ein Lauf lässt sich nicht abbrechen oder rückgängig machen.
+
+Bei Einsätzen heißt „alle Spieler“ jeder offene Einsatz, auch Großlagen und globale Lagen. Mit einem Verbund sind es die Einsätze seiner
+Mitglieder und seine Großlagen. Alle Fahrzeuge rücken ein, wer noch vor Ort versorgt wird, wird entlassen. Einsätze, die nach dem Start
+dazukommen, bleiben offen.
 
 ## Inhalte
 

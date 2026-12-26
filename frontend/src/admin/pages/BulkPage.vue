@@ -10,9 +10,9 @@ import { useAdmin } from '../store'
 import type { BulkOverview, BulkRequest, Named } from '../types'
 
 const POLL_MS = 2000
-const LABELS: Record<BulkRequest['action'], string> = { CREDITS: 'Credits', TRAINING: 'Ausbildung', MESSAGE: 'Nachricht' }
+const LABELS: Record<BulkRequest['action'], string> = { CREDITS: 'Credits', TRAINING: 'Ausbildung', MESSAGE: 'Nachricht', MISSIONS: 'Einsätze beenden' }
 const admin = useAdmin()
-const form = reactive({ action: 'CREDITS' as BulkRequest['action'], audience: 'all', amount: 10000, training: '', title: '', text: '' })
+const form = reactive({ action: 'CREDITS' as BulkRequest['action'], audience: 'all', amount: 10000, training: '', title: '', text: '', reward: true })
 const alliance = ref<Named>()
 const preview = ref<{ count: number; request: BulkRequest; audience: string }>()
 const runs = ref<BulkOverview[]>()
@@ -24,13 +24,15 @@ const valid = computed(() => {
   if (form.audience === 'alliance' && !alliance.value) return false
   if (!form.text.trim()) return false
   if (form.action === 'CREDITS') return Number.isInteger(form.amount) && form.amount >= 1 && form.amount <= 100_000_000
+  if (form.action === 'MISSIONS') return true
   return form.action === 'TRAINING' ? form.training !== '' : form.title.trim() !== ''
 })
 
-/** Beschreibt, was verteilt wird. */
+/** Beschreibt, was passiert. */
 function summary(request: BulkRequest): string {
   if (request.action === 'CREDITS') return `${formatNumber(request.amount ?? 0)} Credits`
   if (request.action === 'TRAINING') return `Ausbildung ${trainingName(request.training ?? '', admin.choices?.trainings ?? [])}`
+  if (request.action === 'MISSIONS') return `Offene Einsätze beenden, ${request.reward ? 'mit' : 'ohne'} Belohnung`
   return `Nachricht „${request.title ?? ''}“`
 }
 
@@ -62,10 +64,11 @@ async function check() {
     training: form.action === 'TRAINING' ? form.training : undefined,
     title: form.action === 'MESSAGE' ? form.title.trim() : undefined,
     text: form.text.trim(),
+    reward: form.action === 'MISSIONS' ? form.reward : undefined,
   }
   const audience = allianceId === undefined ? 'alle Spieler' : `Verbund ${alliance.value?.name ?? ''}`
   busy.value = true
-  const result = await admin.attempt(() => adminApi.bulkCount(allianceId))
+  const result = await admin.attempt(() => adminApi.bulkCount(request.action, allianceId))
   busy.value = false
   if (result) preview.value = { count: result.count, request, audience }
 }
@@ -92,7 +95,7 @@ async function start() {
         <label class="field">Aktion
           <select v-model="form.action" class="input"><option v-for="(label, key) in LABELS" :key="key" :value="key">{{ label }}</option></select>
         </label>
-        <label class="field">Empfänger
+        <label class="field">{{ form.action === 'MISSIONS' ? 'Einsätze von' : 'Empfänger' }}
           <select v-model="form.audience" class="input"><option value="all">Alle Spieler</option><option value="alliance">Ein Verbund</option></select>
         </label>
         <TargetSearch v-if="form.audience === 'alliance'" v-model="alliance" kind="alliances" label="Verbund" />
@@ -104,6 +107,13 @@ async function start() {
           </select>
         </label>
         <label v-if="form.action === 'MESSAGE'" class="field">Betreff <input v-model="form.title" class="input" maxlength="100" required /></label>
+        <label v-if="form.action === 'MISSIONS'" class="field">Belohnung
+          <select v-model="form.reward" class="input">
+            <option :value="true">Mit voller Vergütung</option>
+            <option :value="false">Ohne Belohnung</option>
+          </select>
+        </label>
+        <p v-if="form.action === 'MISSIONS'" class="muted full">Beendet jeden Einsatz, der beim Start offen ist, auch Großlagen{{ form.audience === 'all' ? ' und globale Lagen' : ' des Verbunds' }}. Alle Fahrzeuge rücken ein. Neue Einsätze kommen danach wie gewohnt.</p>
         <label class="field full">{{ form.action === 'MESSAGE' ? 'Nachricht' : 'Begründung' }}
           <textarea v-model="form.text" class="input" :maxlength="form.action === 'CREDITS' ? 200 : 4000" rows="3" required />
         </label>
@@ -115,9 +125,9 @@ async function start() {
       <form class="form" @submit.prevent="start">
         <dl class="facts">
           <dt>Aktion</dt><dd>{{ summary(preview.request) }}</dd>
-          <dt>Empfänger</dt><dd>{{ preview.audience }}</dd>
+          <dt>{{ preview.request.action === 'MISSIONS' ? 'Einsätze von' : 'Empfänger' }}</dt><dd>{{ preview.audience }}</dd>
           <dt>Anzahl</dt><dd><strong>{{ formatNumber(preview.count) }}</strong></dd>
-          <dt>Text</dt><dd>{{ preview.request.text }}</dd>
+          <dt>{{ preview.request.action === 'MESSAGE' ? 'Text' : 'Begründung' }}</dt><dd>{{ preview.request.text }}</dd>
         </dl>
         <div class="actions">
           <button class="btn btn-primary" :disabled="busy || !preview.count">Jetzt starten</button>

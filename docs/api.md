@@ -1655,11 +1655,12 @@ Recht `BULK`.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /bulk` | letzte 30 Läufe: `id`, `createdBy`, `request`, `done`, `skipped`, `total`, `createdAt`, `finishedAt` |
-| `GET /bulk/count?allianceId=` | `{ "count" }` |
+| `GET /bulk/count?allianceId=&action=` | `{ "count" }`, mit `action=MISSIONS` offene Einsätze statt Konten |
 | `POST /bulk` | `{ "action": "CREDITS", "allianceId": 2, "amount": 1000, "text": "..." }`, Antwort `{ "id" }` |
 
 `action`: `CREDITS` (`amount` 1 bis 100.000.000, `text` höchstens 200 Zeichen), `TRAINING` (`training`),
-`MESSAGE` (`title`, `text`). Ohne `allianceId` alle Konten. `amount` wird immer mitgeschickt. Niemand betroffen:
+`MESSAGE` (`title`, `text`), `MISSIONS` (`reward`: alle beim Start offenen Einsätze mit oder ohne Vergütung beenden, mit `allianceId` die der
+Mitglieder und die Großlagen des Verbunds). Ohne `allianceId` alle Konten. `amount` wird immer mitgeschickt. Niemand betroffen:
 409.
 
 ### Inhalte
