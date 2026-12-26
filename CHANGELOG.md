@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.52.0
+
+50 neue Großlagen und mehr Arbeit für jede Fachgruppe des THW.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **50 neue Großlagen:** Vom Erdbeben über den Hochhausbrand und die festsitzende Seilbahn bis zum Bombenfund. Bei vielen arbeiten Feuerwehr, THW,
+  Rettungsdienst und Polizei zusammen, mehr als die Hälfte braucht das THW. Im Verbandsmenü sucht ihr nach Lage, Fahrzeug oder Organisation
+- **56 neue Einsätze für das THW:** Jede Fachgruppe bekommt eigene, von der Ortung unter Trümmern über den Brückenbau bis zur Drohne. Sie kommen,
+  sobald die passende Fachgruppe gebaut ist und du die nötigen Fahrzeuge und Ausbildungen hast. Drei neue für die Bergung brauchen keine Erweiterung
+
 ## 0.51.0
 
 Dein Verbund bekommt ein großes Fenster, ein eigenes Gesicht und eigene Ränge.

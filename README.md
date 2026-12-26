@@ -35,7 +35,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   1–9 die nächsten freien Fahrzeuge auswählen
 - 20 Spielerränge mit Prämien, Punkte aus verdienten Credits, Rollen auf Discord; 17 Teamränge mit eigenen Rechten
 - Verbünde mit eigenen Rängen, Logo und Banner, Bewerbungen und Einladungen, Verbundskasse und Abgabe
-- Einsätze für den Verbund freigeben und gemeinsam bearbeiten; sieben Großlagen
+- Einsätze für den Verbund freigeben und gemeinsam bearbeiten; 57 Großlagen
 - Verbundsgebäude: Krankenhaus, Schulen und Zentralgewahrsam
 - Notrufabfrage: Es klingelt, der Spieler hebt ab, fragt den Anrufer aus, führt das Einsatzprotokoll und wählt das
   Stichwort. Die wahre Lage zeigt sich erst vor Ort. Wählbar für alle, einen Teil oder keinen der Einsätze
