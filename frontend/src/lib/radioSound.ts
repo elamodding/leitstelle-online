@@ -171,6 +171,7 @@ export function transmit(context: BaseAudioContext, target: AudioNode, { clips, 
       passing.gain[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](level * (approach.horn ? APPROACH_LEVEL : SCENE_LEVEL * 1.6), time)
       distance.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](900 + level * 3000, time)
     }
+    passing.gain.linearRampToValueAtTime(0, end + 0.01)
     passing.connect(distance).connect(input)
     if (approach.horn) hornTones(context, passing, approach.horn, start + 0.05, Math.min(end, start + approach.arrival))
     else if (rotor) loop(context, passing, rotor, start + 0.05, end, 1)

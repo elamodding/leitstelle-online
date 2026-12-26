@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { AUDIBLE_SECONDS, loudness } from '@/lib/radioSound'
-import { clipsFor, sceneOf, voiceOf, type Voice, type Voices } from '@/lib/voice'
+import { clipsFor, speakerOf, type Voice, type Voices } from '@/lib/voice'
 import recorded from '@/lib/voices.json'
 
 const voices = recorded as unknown as Voices
@@ -39,9 +39,15 @@ describe('Gesprochene Funksprüche', () => {
     const files = readdirSync('public/funk/umgebung').map((f) => f.replace('.mp3', ''))
     expect(files.sort()).toEqual([...new Set([...scenes, 'rotor'])].sort())
     const fire = { org: 'fire', keyword: 'Küchenbrand' }
-    expect(sceneOf(voices, fire)).toContain('fire')
-    expect(sceneOf(voices, fire, true)).not.toContain('fire')
-    expect(sceneOf(voices)).toEqual(['engine'])
+    expect(speakerOf(voices, '', fire).scene).toContain('fire')
+    expect(speakerOf(voices, '').scene).toEqual(['engine'])
+  })
+  it('kennen Stimme und Geräusche einer Lagemeldung auch nach dem Einsatz', () => {
+    reports.topics.forEach((topic, i) => {
+      const { voice, scene } = voices.topics[i]!
+      for (const text of topic.first) expect(speakerOf(voices, `Hier die Einsatzstelle Am Markt 3. ${text}`)).toEqual({ voice, scene: scene.first })
+      for (const text of topic.progress) expect(speakerOf(voices, text, { org: 'ems', keyword: 'Sturz' })).toEqual({ voice, scene: scene.progress })
+    })
   })
   it('sprechen auch die Frage nach einem Transportziel', () => {
     for (const kind of ['Patiententransport', 'Gefangenentransport, 2 Personen']) {
@@ -67,8 +73,8 @@ describe('Gesprochene Funksprüche', () => {
   })
   it('schweigen bei fremden Texten und behalten je Einsatz eine Stimme', () => {
     expect(clipsFor(voices, 'Hier ist alles anders als sonst.', 'a')).toEqual([])
-    expect(voiceOf(voices, { org: 'fire', keyword: 'Müllcontainer brennt' })).toBe('a')
-    expect(voiceOf(voices, { org: 'fire', keyword: 'Rauchmelder in Wohnung' })).toBe('d')
-    expect(voiceOf(voices)).toBe('a')
+    expect(speakerOf(voices, '', { org: 'fire', keyword: 'Müllcontainer brennt' }).voice).toBe('a')
+    expect(speakerOf(voices, '', { org: 'fire', keyword: 'Rauchmelder in Wohnung' }).voice).toBe('d')
+    expect(speakerOf(voices, '').voice).toBe('a')
   })
 })

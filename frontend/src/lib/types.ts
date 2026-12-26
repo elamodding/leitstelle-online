@@ -1075,7 +1075,7 @@ export interface Limits {
   vehicleFactor: number
   /** So viele erste Wachen sind kostenlos. */
   freeStations: number
-  /** Höchste wählbare Häufigkeit neuer Einsätze und höchstes Arbeitstempo. */
+  /** Höchste wählbare Häufigkeit neuer Einsätze. */
   maxSpeed: number
   /** Mittlerer Abstand neuer Einsätze bei normaler Häufigkeit, ohne Nacht und Events. */
   missionSeconds: number

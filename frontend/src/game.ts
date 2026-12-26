@@ -79,7 +79,7 @@ type Dialog =
   | { kind: 'intro' }
   | { kind: 'events' }
   | { kind: 'rewards' }
-  /** Häufigkeit neuer Einsätze und Arbeitstempo. */
+  /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
   | { kind: 'settings' }
   | { kind: 'layout' }
@@ -756,6 +756,9 @@ export const useGame = defineStore('game', () => {
 
   /** Beendet Verbindung und Abfragen. Eine noch laufende Abfrage wird durch die neue ID verworfen. */
   function stop() {
+    silence()
+    accepted.clear()
+    heard.clear()
     loadId++
     pending = null
     lastTransactionId = 0
@@ -830,9 +833,9 @@ export const useGame = defineStore('game', () => {
   }
 
   /** Angenommene Sprechwünsche, deren Lagemeldung noch unterwegs ist. */
-  const accepted = new Map<number, { until: number; progress: boolean }>()
+  const accepted = new Map<number, number>()
   const heard = new Set<number>()
-  const listenToControl = () => say('Hier Leitstelle, kommen.', { control: true }, true)
+  const listenToControl = () => say('Hier Leitstelle, kommen.', { control: true })
 
   /** Gesprochen wird nur, was der Spieler angenommen hat. Ein neuer Sprechwunsch meldet sich bloß mit einem Ton. */
   function hearRadio(message: RadioMessage) {
@@ -840,16 +843,16 @@ export const useGame = defineStore('game', () => {
       if (sound.value && !viewedPlayer) playCall()
       return
     }
-    const answer = accepted.get(message.vehicleId)
-    if (!answer || message.control || message.status === 5) return
+    const until = accepted.get(message.vehicleId)
+    if (!until || message.control || message.status === 5) return
     accepted.delete(message.vehicleId)
-    if (answer.until > Date.now()) say(message.text, { missionId: message.missionId, vehicleId: message.vehicleId, progress: answer.progress })
+    if (until > Date.now()) say(message.text, { missionId: message.missionId, vehicleId: message.vehicleId })
   }
 
   /** Antwortet auf eine angekündigte Lagemeldung mit „Kommen“. */
   async function answerReport(message: RadioMessage) {
     // Die Meldung kann vor der Antwort des Servers eintreffen.
-    accepted.set(message.vehicleId, { until: Date.now() + ANSWER_MS, progress: message.request === 'PROGRESS' })
+    accepted.set(message.vehicleId, Date.now() + ANSWER_MS)
     listenToControl()
     if (!(await attempt(() => api.answerRadio(message.id).then(() => true)))) accepted.delete(message.vehicleId)
   }

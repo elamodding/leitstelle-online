@@ -452,9 +452,10 @@ public class MissionService {
             missions.setVehicleState(vehicle.missionId(), vehicleId, "RELEASED");
             dropNext(vehicle);
             vehicles.update(vehicle, 2, null, station.position(), null, null, null);
+            // Vor der Funkmeldung, damit sie nicht wie ein Sprechwunsch wirkt.
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
             pause(vehicle, now);
             personnel.refresh(vehicleId);
-            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
             evaluate(vehicle.missionId(), now);
         });
     }

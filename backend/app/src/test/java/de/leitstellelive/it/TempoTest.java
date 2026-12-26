@@ -82,6 +82,21 @@ class TempoTest extends AdminFixtures {
         assertThat(workSpeed(mission)).isEqualTo(3);
     }
 
+    /** Wie in der Migration V57: Wer schneller gearbeitet hat, macht mit dem gemeinsamen Tempo weiter. */
+    @Test
+    void runningWorkSwitchesToTheCommonPace() {
+        settings.set("missions.workFactor", 3);
+        Client player = player();
+        long mission = mission(player, 600, 100);
+        player.alarm(mission, vehicle(player, station(player)));
+        eventually().until(() -> workEndsAt(mission) != null);
+        double before = Duration.between(Instant.now(), workEndsAt(mission)).toMillis();
+        settings.set("missions.workFactor", 1);
+        db.sql("INSERT INTO jobs (type, ref_id, run_at) VALUES ('mission.pace', :id, now())").param("id", player.id).update();
+        eventually().until(() -> workSpeed(mission) == 1);
+        assertThat(Duration.between(Instant.now(), workEndsAt(mission)).toMillis() / before).isBetween(2.8, 3.1);
+    }
+
     @Test
     void theIntervalFollowsTheChosenSpeed() {
         Client player = player();

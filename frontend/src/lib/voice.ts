@@ -3,26 +3,34 @@ import type { Scene } from './radioSound'
 /** `c` ist die Leitstelle, alle anderen sind Besatzungen. */
 export type Voice = 'a' | 'b' | 'c' | 'd' | 'e'
 
+interface Topic<T> {
+  first: T
+  /** Die Arbeiten sind schon fortgeschritten, dann klingt auch die Einsatzstelle anders. */
+  progress: T
+}
+
 export interface Voices {
   /** Wie in `seed/situation-reports.json`: Das erste passende Thema bestimmt, wer spricht und was man dabei hört. */
-  topics: { orgs: string[]; words: string[]; voice: Voice; scene: { first: Scene[]; progress: Scene[] } }[]
+  topics: { orgs: string[]; words: string[]; voice: Voice; scene: Topic<Scene[]>; clips: Topic<string[]> }[]
   /** Textvorlage mit Platzhaltern → Aufnahme je Stimme */
   clips: Record<string, Partial<Record<Voice, string>>>
 }
 
 type Place = { org: string; keyword: string }
 
-const topicOf = (voices: Voices, place: Place) => {
-  const keyword = place.keyword.toLowerCase()
-  return voices.topics.find((t) => t.orgs.includes(place.org) && (!t.words.length || t.words.some((w) => keyword.includes(w))))
+/**
+ * Wer den Text spricht und was dabei zu hören ist. Ein Satz zu einem Thema verrät beides, auch wenn der Einsatz schon
+ * vorbei ist. Sonst entscheidet das Stichwort, damit eine Besatzung ihre Stimme den ganzen Einsatz lang behält.
+ */
+export function speakerOf(voices: Voices, text: string, place?: Place): { voice: Voice; scene: Scene[] } {
+  const clips = clipsFor(voices, text, 'a')
+  for (const { voice, scene, clips: own } of voices.topics) {
+    for (const part of ['first', 'progress'] as const) if (own[part].some((c) => clips.includes(c))) return { voice, scene: scene[part] }
+  }
+  const keyword = place?.keyword.toLowerCase() ?? ''
+  const topic = place && voices.topics.find((t) => t.orgs.includes(place.org) && (!t.words.length || t.words.some((w) => keyword.includes(w))))
+  return { voice: topic?.voice ?? 'a', scene: topic?.scene.first ?? ['engine'] }
 }
-
-/** Eine Besatzung behält ihre Stimme während des ganzen Einsatzes. */
-export const voiceOf = (voices: Voices, place?: Place): Voice => (place && topicOf(voices, place)?.voice) ?? 'a'
-
-/** Was an der Einsatzstelle zu hören ist. @param progress die Arbeiten sind schon fortgeschritten */
-export const sceneOf = (voices: Voices, place?: Place, progress = false): Scene[] =>
-  (place && topicOf(voices, place)?.scene[progress ? 'progress' : 'first']) ?? ['engine']
 
 const patterns = new Map<string, RegExp>()
 /** Ein Platzhalter am Anfang passt auf alles davor, der Vergleich beginnt deshalb erst dahinter. */
