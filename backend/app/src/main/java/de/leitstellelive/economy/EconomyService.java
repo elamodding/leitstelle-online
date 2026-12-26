@@ -46,8 +46,26 @@ public class EconomyService {
         book(userId, -amount, reason, refType, refId, true);
     }
 
+    /**
+     * Belohnung aus Credits und Rangpunkten. Die Punkte bleiben auch, wenn der Spieler gerade in der Übungsstadt ist.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void award(long userId, long credits, long points, String reason, String refType, Long refId) {
+        if (points > 0) {
+            db.sql("UPDATE users SET practice_json = jsonb_set(practice_json, '{rankPoints}', "
+                            + "to_jsonb((practice_json ->> 'rankPoints')::bigint + :points)) WHERE id = :id AND practice_json IS NOT NULL")
+                    .param("points", points).param("id", userId).update();
+        }
+        if (credits > 0 || points > 0) {
+            book(userId, credits, points, reason, refType, refId, true);
+        }
+    }
+
     private void book(long userId, long amount, String reason, String refType, Long refId, boolean overdraw) {
-        long points = RankService.points(amount, refType);
+        book(userId, amount, RankService.points(amount, refType), reason, refType, refId, overdraw);
+    }
+
+    private void book(long userId, long amount, long points, String reason, String refType, Long refId, boolean overdraw) {
         Balance balance = db.sql("UPDATE users SET credits = credits + :amount, rank_points = rank_points + :points "
                         + "WHERE id = :id AND (credits + :amount >= 0 OR :free) RETURNING credits, rank_points")
                 .param("amount", amount).param("points", points).param("free", overdraw || amount >= 0).param("id", userId).query(Balance.class).optional()
@@ -63,7 +81,8 @@ public class EconomyService {
     }
 
     /** Wer mit dieser Buchung aufsteigt, bekommt die Prämie jedes neuen Rangs, für dieselben Punkte nie zweimal. */
-    private void promote(long userId) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void promote(long userId) {
         List<Rank> fresh = ranks.claim(userId);
         for (Rank rank : fresh) {
             if (rank.reward() > 0) {

@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, Article, Booster, Building, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
@@ -133,6 +133,13 @@ export const adminApi = {
   grantBoosters: (grant: BoosterGrant) => post<{ players: number }>('/boosters', grant),
   withdrawBooster: (id: number) => remove(`/boosters/${id}`),
   saveSpecial: (id: number, reward: Omit<SpecialReward, 'id'>) => put<SpecialReward>(`/boosters/specials/${id}`, reward),
+  creators: () => get<CreatorOverview>('/creators'),
+  saveCreator: (id: number, code: Pick<CreatorAdminCode, 'code' | 'userId' | 'active' | 'note' | 'plan'>) => put<CreatorAdminCode>(`/creators/${id}`, code),
+  activateCreator: (id: number, active: boolean) => put<CreatorAdminCode>(`/creators/${id}/active`, { active }),
+  deleteCreator: (id: number) => remove(`/creators/${id}`),
+  saveCreatorPlan: (plan: CreatorPlan) => put<CreatorPlan>('/creators/plan', plan),
+  creatorPlayers: (id: number) => get<CreatorPlayer[]>(`/creators/${id}/players`),
+  discountCreator: (id: number, userId: number) => remove(`/creators/${id}/players/${userId}`),
   deleteSpecial: (id: number) => remove(`/boosters/specials/${id}`),
   events: () => get<{ events: EventRow[]; templates: EventTemplate[] }>('/events'),
   /** Mit Nummer 0 entsteht ein neues Event. Das gilt ebenso für Ankündigungen und Neuigkeiten. */

@@ -2,6 +2,7 @@ package de.leitstellelive.users;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.creators.CreatorService;
 import de.leitstellelive.moderation.TextFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,7 +39,8 @@ class AuthController {
             String email,
             @NotNull(message = "Bitte gib ein Passwort ein.")
             @Size(min = 10, message = "Das Passwort braucht mindestens 10 Zeichen.")
-            String password) {
+            String password,
+            @Size(max = 40, message = "Der Creator-Code ist zu lang.") String creator) {
     }
 
     record LoginRequest(@NotBlank(message = "Bitte gib Name oder E-Mail-Adresse ein.")
@@ -72,11 +74,13 @@ class AuthController {
     private final GameSettings settings;
     private final LoginLog logins;
     private final TextFilter filter;
+    private final CreatorService creators;
     /** Vergleichswert für unbekannte Namen, damit die Antwortzeit nichts verrät. */
     private final String dummyHash;
 
     AuthController(PasswordReset resets, UserService users, PasswordEncoder passwords, SignIn signIn, EmailConfirm confirm,
-                   RateLimiter limiter, GameSettings settings, LoginLog logins, TextFilter filter) {
+                   RateLimiter limiter, GameSettings settings, LoginLog logins, TextFilter filter,
+                   CreatorService creators) {
         this.resets = resets;
         this.users = users;
         this.passwords = passwords;
@@ -86,6 +90,7 @@ class AuthController {
         this.settings = settings;
         this.logins = logins;
         this.filter = filter;
+        this.creators = creators;
         this.dummyHash = passwords.encode("unbekanntes-konto");
     }
 
@@ -98,7 +103,7 @@ class AuthController {
         checkPasswordLength(body.password);
         filter.requireClean(body.name);
         limiter.check("register:" + RateLimiter.network(request.getRemoteAddr()), 10, Duration.ofHours(1));
-        SessionUser user = users.register(body.name, body.email, body.password, Role.PLAYER);
+        SessionUser user = creators.join(body.creator, () -> users.register(body.name, body.email, body.password, Role.PLAYER));
         logins.add(user.id(), LoginLog.Kind.REGISTER, request);
         signIn.start(user, request, response);
         confirm.welcome(user.id(), body.email);

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.45.0
+
+Creator-Codes: Neue Spieler bekommen etwas zum Start, Creator für jede Stufe eine größere Belohnung.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Creator-Code bei der Registrierung:** Gib den Code eines Creators ein oder öffne seinen Link, dann ist er schon ausgefüllt. Du siehst vorher, von wem er
+  ist und was du bekommst. Nach der Registrierung geht es nicht mehr
+- **Schon dabei?** Hast du dich vor diesem Update registriert, fragt dich das Spiel beim Öffnen der Seite höchstens dreimal, ob du einen Code nachtragen
+  möchtest. Die Belohnung ist dieselbe
+- **Für Creator:** Das Team verknüpft einen Code mit deinem Konto. Links in der Leiste öffnet „Creator“ dann dein eigenes Fenster mit der Zahl deiner
+  Registrierungen, deinem Link und allen Stufen von 1 bis 1.000. Erreichst du eine, bekommst du Credits, Punkte für deinen Rang und Booster von selbst
+
 ## 0.44.1
 
 Behebt stehende und verschwundene Fahrzeuge auf iPad, Tablet und Handy.

@@ -2,6 +2,7 @@ package de.leitstellelive.users;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.creators.CreatorService;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.users.IdentityProvider.Identity;
 import jakarta.servlet.http.HttpServletRequest;
@@ -10,6 +11,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -55,7 +57,8 @@ public class ExternalAuthController {
     record RegisterRequest(@NotNull(message = "Bitte gib einen Spielernamen ein.")
                            @Pattern(regexp = "[\\p{L}\\p{N}_.-]{3,24}",
                                    message = "Der Name braucht 3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich.")
-                           String name) {
+                           String name,
+                           @Size(max = 40, message = "Der Creator-Code ist zu lang.") String creator) {
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(ExternalAuthController.class);
@@ -71,10 +74,11 @@ public class ExternalAuthController {
     private final RateLimiter limiter;
     private final GameSettings settings;
     private final TextFilter filter;
+    private final CreatorService creators;
     private final SecureRandom random = new SecureRandom();
 
     ExternalAuthController(List<IdentityProvider> providers, ExternalLogins links, UserService users, SignIn signIn, LoginLog logins,
-                           RateLimiter limiter, GameSettings settings, TextFilter filter) {
+                           RateLimiter limiter, GameSettings settings, TextFilter filter, CreatorService creators) {
         this.providers = providers;
         this.links = links;
         this.users = users;
@@ -83,6 +87,7 @@ public class ExternalAuthController {
         this.limiter = limiter;
         this.settings = settings;
         this.filter = filter;
+        this.creators = creators;
     }
 
     private IdentityProvider provider(String key) {
@@ -219,7 +224,7 @@ public class ExternalAuthController {
         filter.requireClean(body.name);
         limiter.check("register:" + RateLimiter.network(request.getRemoteAddr()), 10, Duration.ofHours(1));
         provider(identity.provider()).checkNew(identity);
-        SessionUser user = links.register(body.name, identity);
+        SessionUser user = creators.join(body.creator, () -> links.register(body.name, identity));
         logins.add(user.id(), LoginLog.Kind.REGISTER, request);
         signIn.start(user, request, response);
         try {

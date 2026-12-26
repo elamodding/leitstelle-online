@@ -1,17 +1,41 @@
 <script setup lang="ts">
 import logo from '@branding/logo.png'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { forgetInvite, invitedBy, rewardText } from '@/creator'
 import { externalWaits, PROVIDERS } from '@/externalLogin'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
-import type { ExternalOutcome, LoginProvider } from '@/lib/types'
+import type { CreatorReward, ExternalOutcome, LoginProvider } from '@/lib/types'
 
 const emit = defineEmits<{ done: [] }>()
 const game = useGame()
 type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'name'
-const mode = ref<Mode>('login')
-const form = reactive({ name: '', email: '', password: '', code: '' })
+const invite = invitedBy()
+/** Wer über den Link eines Creators kommt, landet gleich bei der Registrierung. */
+const mode = ref<Mode>(invite && game.config?.registrationOpen && game.config.creatorCodes ? 'register' : 'login')
+const form = reactive({ name: '', email: '', password: '', code: '', creator: invite })
+const joining = computed(() => mode.value === 'register' || mode.value === 'name')
+const offer = ref<{ code: string; creator: string; reward: CreatorReward }>()
+const creatorError = ref('')
+/** Ohne gültige Codes gibt es das Feld nicht, dann darf auch ein gemerkter Code aus einem alten Link niemanden aufhalten. */
+const creatorCode = () => (game.config?.creatorCodes ? form.creator.trim() : '')
+/** Prüft den Code schon vor dem Abschicken, damit man sieht, wem er gehört und was er bringt. */
+async function checkCreator() {
+  const code = form.creator.trim()
+  if (!code || !game.config?.creatorCodes) return
+  try {
+    const found = await api.creatorOffer(code)
+    if (form.creator.trim() === code) offer.value = found
+  } catch (e) {
+    if (form.creator.trim() === code) creatorError.value = e instanceof Error ? e.message : ''
+  }
+}
+watch(() => form.creator, () => {
+  offer.value = undefined
+  creatorError.value = ''
+})
+watch(joining, (now) => { if (now) void checkCreator() }, { immediate: true })
 const TITLES: Record<Mode, string> = { login: 'Anmelden', register: 'Konto erstellen', forgot: 'Passwort vergessen', reset: 'Neues Passwort', name: 'Fast geschafft' }
 const SUBMIT: Record<Mode, string> = { login: 'Anmelden', register: 'Konto erstellen', forgot: 'Code schicken', reset: 'Passwort speichern', name: 'Konto erstellen' }
 /** Wege, auf denen der Code kommt. */
@@ -57,9 +81,13 @@ async function submit() {
   error.value = ''
   try {
     if (mode.value === 'login') await api.login(form.name, form.password)
-    else if (mode.value === 'register') await api.register(form.name, form.email, form.password)
+    else if (mode.value === 'register') {
+      await api.register(form.name, form.email, form.password, creatorCode())
+      forgetInvite()
+    }
     else if (mode.value === 'name') {
-      await api.registerExternal(form.name)
+      await api.registerExternal(form.name, creatorCode())
+      forgetInvite()
       const account = await api.account().catch(() => undefined)
       if (account?.reward && account.available) game.toast(`Bestätige in den Einstellungen deine E-Mail-Adresse und bekomme ${formatNumber(account.reward)} Credits.`)
     }
@@ -128,6 +156,13 @@ function switchTo(next: Mode) {
         />
         <small v-if="mode !== 'login'" class="muted">Mindestens 10 Zeichen</small>
       </label>
+      <label v-if="joining && game.config?.creatorCodes">
+        Creator-Code (freiwillig)
+        <input v-model="form.creator" class="input" name="creator" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" @change="checkCreator" />
+        <small v-if="offer" class="offer" role="status">Code von {{ offer.creator }}. Du bekommst zum Start: {{ rewardText(offer.reward) }}</small>
+        <small v-else-if="creatorError" class="wrong" role="alert">{{ creatorError }}</small>
+        <small v-else class="muted">Bringt dir eine Belohnung. Nach der Registrierung geht es nicht mehr.</small>
+      </label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button v-if="mode !== 'forgot' || ways.length" class="btn btn-primary" :disabled="busy">{{ SUBMIT[mode] }}</button>
       <p v-if="mode === 'login'" class="muted"><button type="button" class="link switch" @click="switchTo('forgot')">Passwort vergessen?</button></p>
@@ -159,6 +194,9 @@ label { display: grid; gap: 5px; font-weight: 600; }
 .or { display: flex; align-items: center; gap: 10px; margin: 0; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line, #333); }
 .error { background: #3a1214; border: 1px solid var(--brand-red); border-radius: var(--radius); padding: 8px 10px; color: #fff; }
+.offer, .wrong { font-weight: 400; }
+.offer { color: var(--credits, #7ddc8a); }
+.wrong { color: #ff8f8f; }
 .code { font-family: ui-monospace, monospace; letter-spacing: 0.15em; text-transform: uppercase; }
 .switch { text-decoration: underline; color: #fff; }
 </style>

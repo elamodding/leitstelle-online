@@ -17,6 +17,7 @@ public enum Permission {
     ECONOMY("Wirtschaft einstellen und auswerten"),
     EVENTS("Events planen"),
     BOOSTERS("Booster vergeben und besondere Belohnungen planen"),
+    CREATORS("Creator-Codes anlegen und ihre Belohnungen festlegen"),
     MODERATION("Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren"),
     COMMUNICATION("Ankündigungen, Neuigkeiten und Rundnachrichten"),
     TICKETS("Tickets bearbeiten"),

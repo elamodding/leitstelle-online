@@ -125,7 +125,7 @@ public class HardReset implements ApplicationRunner {
                         "newsletters WHERE source LIKE 'news:%'");
                 case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
-                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "discord_link_rewards WHERE user_id IS NULL");
+                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "creator_claims", "discord_link_rewards WHERE user_id IS NULL");
                 case TEAM -> clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
                 case CONTENT -> clear("aao_presets", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
@@ -134,7 +134,7 @@ public class HardReset implements ApplicationRunner {
                     clear("events", "newsletters WHERE source IS NULL OR source LIKE 'event:%' OR source LIKE 'update:%'", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
-                            "discord_giveaway_entries", "discord_giveaways",
+                            "discord_giveaway_entries", "discord_giveaways", "creator_plan",
                             "radio_lines", "staff_ranks");
                     db.sql("UPDATE newsletter_state SET imprint = ''").update();
                     ranks.restore();
@@ -183,7 +183,7 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void credits(long startCredits) {
-        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims",
+        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims", "creator_claims",
                 "discord_link_rewards");
         // Diese Credits sind schon weg, beim Abbestellen gibt es nichts mehr zurückzuholen.
         db.sql("UPDATE newsletter_subscribers SET paid = 0").update();

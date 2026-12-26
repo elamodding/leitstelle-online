@@ -53,6 +53,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     >
       <UiIcon name="bolt" :size="20" /><span>Booster</span><b v-if="stock" class="stock">{{ stock }}</b>
     </button>
+    <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
     <AllianceMenu v-if="all || game.alliance || game.allianceRequests.length" />
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
     <button v-if="all" class="item" title="Hilfsfrist, Auslastung und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>

@@ -1,4 +1,6 @@
 import type {
+  CreatorCode,
+  CreatorReward,
   Duty,
   School,
   AdOffer,
@@ -132,14 +134,20 @@ const site = (building: Building) => `/api/v1/${building.allianceId ? 'alliance/
 
 export const api = {
   config: () => request<PublicConfig>('GET', '/api/v1/config'),
-  register: (name: string, email: string, password: string) =>
-    request<Profile>('POST', '/api/v1/auth/register', { name, email, password }),
+  register: (name: string, email: string, password: string, creator: string) =>
+    request<Profile>('POST', '/api/v1/auth/register', { name, email, password, creator }),
+  /** Wem ein Creator-Code gehört und was er bringt, vor der Registrierung. */
+  creatorOffer: (code: string) => request<{ code: string; creator: string; reward: CreatorReward }>('GET', `/api/v1/auth/creator?code=${encodeURIComponent(code)}`),
+  creatorCodes: () => request<CreatorCode[]>('GET', '/api/v1/creator'),
+  askCreator: () => request<{ ask: boolean }>('POST', '/api/v1/creator/ask'),
+  declineCreator: () => request<void>('DELETE', '/api/v1/creator/ask'),
+  redeemCreator: (code: string) => request<CreatorReward>('POST', '/api/v1/creator/redeem', { code }),
   forgotPassword: (login: string) => request<{ request: string }>('POST', '/api/v1/auth/forgot', { login }),
   resetPassword: (login: string, ticket: string, code: string, password: string) => request<void>('POST', '/api/v1/auth/reset', { login, request: ticket, code, password }),
   login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
   external: () => request<ExternalOutcome>('GET', '/api/v1/auth/external'),
   startExternal: (provider: LoginProvider) => request<{ url: string }>('POST', `/api/v1/auth/external/${provider.toLowerCase()}`),
-  registerExternal: (name: string) => request<Profile>('POST', '/api/v1/auth/register/external', { name }),
+  registerExternal: (name: string, creator: string) => request<Profile>('POST', '/api/v1/auth/register/external', { name, creator }),
   account: () => request<EmailState>('GET', '/api/v1/me/account'),
   setEmail: (email: string, password: string) => request<EmailState>('PUT', '/api/v1/me/email', { email, password }),
   confirmEmail: (code: string) => request<{ account: EmailState; credits: number }>('POST', '/api/v1/me/email/confirm', { code }),
