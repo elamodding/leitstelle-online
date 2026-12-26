@@ -191,13 +191,13 @@ class DiscordTest extends AdminFixtures {
         assertThat(hidden(discord.channel("allgemein"))).isFalse();
         int channels = discord.channels.size();
         int roles = discord.roles.size();
-        long messages = discord.messages.values().stream().mapToLong(List::size).sum();
 
         setup();
 
         assertThat(discord.channels).hasSize(channels);
         assertThat(discord.roles).hasSize(roles);
-        assertThat(discord.messages.values().stream().mapToLong(List::size).sum()).isEqualTo(messages);
+        // Dazwischen kann der Bot im Minutentakt etwas Neues veröffentlichen. Doppelt darf nichts stehen.
+        discord.messages.values().forEach(m -> assertThat(m.stream().map(x -> x.path("content") + " " + x.path("embeds")).toList()).doesNotHaveDuplicates());
     }
 
     @Test

@@ -51,6 +51,8 @@
     {"key": "aorta", "name": "Verdacht auf Riss der Hauptschlagader", "departments": ["Kardiochirurgie"], "severity": 1, "findings": "Reißender Schmerz zwischen den Schulterblättern, der Blutdruck ist an beiden Armen verschieden.", "right": ["pain", "ecg"], "wrong": ["legs", "adrenaline", "sugar"], "course": "GO", "pulse": [98, 116], "pressure": [175, 205], "oxygen": [93, 96], "pain": [9, 10]}
   ],
   "templates": {
+    "seg-tus-heizung": ["hypothermia"],
+    "seg-boot-badestelle": ["near-drowning", "heat"],
     "rd-kreislaufstillstand": ["cardiac-arrest"],
     "rd-schlaganfall": ["stroke"],
     "rd-brustschmerz": ["heart-attack"],

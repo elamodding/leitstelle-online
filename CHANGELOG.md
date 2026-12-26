@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.54.0
+
+Der Ortsverband Rettungsdienst bekommt neue Fahrzeuge, Rettungsboote und eine eigene Wasserwacht.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Neue Fahrzeuge im Ortsverband Rettungsdienst:** Kommandowagen, Mehrzweckfahrzeug, Einsatzkrad und Gerätewagen Technik und Sicherheit. GW-San, RTW und
+  KTW gibt es dort wie bisher
+- **Rettungsboote:** RTB 1 und RTB 2 stehen auf Anhängern und fahren hinter GW-San, GW-TuS, MZF und anderen Fahrzeugen des Ortsverbands mit. Für das
+  größere RTB 2 braucht die Besatzung einen Bootsführer
+- **Wasserwacht:** Bau deinen Ortsverband am Wasser zur Wasserwacht aus. Dann kaufst du dort auch die Fahrzeuge der Wasserrettung und das
+  Mehrzweckboot und bekommst ihre Einsätze
+- **Neun neue Einsätze:** vom Krad im Stau über die Notunterkunft ohne Heizung bis zu gekenterten Drachenbooten
+
 ## 0.53.0
 
 Dein Verbund zieht auf Discord ein, das Tagesquiz bekommt immer neue Fragen und das Kaufmenü eine Suche.
