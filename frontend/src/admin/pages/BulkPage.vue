@@ -10,7 +10,7 @@ import { useAdmin } from '../store'
 import type { BulkOverview, BulkRequest, Named } from '../types'
 
 const POLL_MS = 2000
-const LABELS: Record<BulkRequest['action'], string> = { CREDITS: 'Credits', TRAINING: 'Ausbildung', MESSAGE: 'Nachricht', MISSIONS: 'Offene Einsätze beenden' }
+const LABELS: Record<BulkRequest['action'], string> = { CREDITS: 'Credits', TRAINING: 'Ausbildung', MESSAGE: 'Nachricht', MISSIONS: 'Einsätze beenden' }
 const admin = useAdmin()
 const form = reactive({ action: 'CREDITS' as BulkRequest['action'], audience: 'all', amount: 10000, training: '', title: '', text: '', reward: true })
 const alliance = ref<Named>()

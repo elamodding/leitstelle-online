@@ -309,6 +309,14 @@ class AdminPlayerTest extends AdminFixtures {
         assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "x", "reward", true))
                 .status()).as("nichts offen").isEqualTo(409);
 
+        // Eine Großlage gehört ihrem Verbund und eine globale niemandem, auch wenn ein Mitglied sie gestartet hat.
+        long world = mission(group.get(0), 300, 1000);
+        db.sql("UPDATE missions SET major = true WHERE id = :id").param("id", world).update();
+        assertThat(admin.get(count + "&allianceId=" + alliance).body().get("count").asInt()).isZero();
+        db.sql("UPDATE missions SET alliance_id = :alliance WHERE id = :id").param("alliance", alliance).param("id", world).update();
+        assertThat(admin.get(count + "&allianceId=" + alliance).body().get("count").asInt()).as("Großlage des Verbunds").isEqualTo(1);
+        db.sql("DELETE FROM missions WHERE id = :id").param("id", world).update();
+
         mission(group.get(1), 300, 1000);
         endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", false), 1);
         assertThat(openMissions(alliance)).isZero();

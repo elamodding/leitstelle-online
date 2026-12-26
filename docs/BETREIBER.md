@@ -6,7 +6,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ### Für Betreiber
 
-- Neue Massenaktion „Offene Einsätze beenden“: für alle Spieler oder einen Verbund, mit voller Vergütung oder ohne Belohnung. Sie braucht das Recht
+- Neue Massenaktion „Einsätze beenden“ schließt alle offenen Einsätze: für alle Spieler oder einen Verbund, mit voller Vergütung oder ohne Belohnung. Sie braucht das Recht
   „Massenaktionen“ und steht mit deiner Begründung im Audit-Log
 
 ## 0.38.0

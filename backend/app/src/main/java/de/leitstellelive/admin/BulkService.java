@@ -58,8 +58,9 @@ public class BulkService implements JobHandler {
             + "AND " + RankService.between("CAST(:rankFrom AS bigint)", "CAST(:rankTo AS bigint)") + " "
             + "AND (CAST(:users AS text) IS NULL OR u.id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
 
+    /** Bei Großlagen ist {@code user_id} nur, wer sie gestartet hat. Sie zählen deshalb allein zu ihrem Verbund, globale zu keinem. */
     private static final String OPEN_MISSIONS = " FROM missions m WHERE m.state = 'OPEN' AND (CAST(:alliance AS bigint) IS NULL "
-            + "OR m.alliance_id = :alliance OR EXISTS (SELECT 1 FROM alliance_members a WHERE a.user_id = m.user_id "
+            + "OR m.alliance_id = :alliance OR NOT m.major AND EXISTS (SELECT 1 FROM alliance_members a WHERE a.user_id = m.user_id "
             + "AND a.alliance_id = :alliance))";
 
     private final JdbcClient db;

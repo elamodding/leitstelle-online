@@ -296,7 +296,7 @@ Empfänger: alle Spieler (einschließlich Teamkonten) oder die Mitglieder eines 
 | Credits | 1 bis 100.000.000 je Spieler, Begründung (höchstens 200 Zeichen, im Kontoauszug sichtbar) |
 | Ausbildung | Lehrgang, geht an das gesamte passende Personal |
 | Nachricht | Betreff und Text ins Postfach |
-| Offene Einsätze beenden | mit voller Vergütung wie nach regulärer Abarbeitung oder ohne Belohnung, Begründung (steht nur im Audit-Log) |
+| Einsätze beenden | mit voller Vergütung wie nach regulärer Abarbeitung oder ohne Belohnung, Begründung (steht nur im Audit-Log) |
 
 Ablauf: Eingaben, „Vorschau“ mit Zahl der Betroffenen, „Jetzt starten“. Der Lauf arbeitet im Hintergrund,
 übersteht Neustarts und bedenkt niemanden doppelt. Später registrierte Konten zählen nicht. Spieler, bei
