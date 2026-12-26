@@ -321,6 +321,14 @@ public class BuildingService {
         return find(buildingId).orElseThrow();
     }
 
+    /** Benennt ein Gebäude um. Der Aufrufer hat das Recht geprüft. */
+    @Transactional
+    public Building rename(Building building, String name) {
+        db.sql("UPDATE buildings SET name = :name WHERE id = :id").param("name", name.strip()).param("id", building.id()).update();
+        changed(building);
+        return find(building.id()).orElseThrow();
+    }
+
     /** Legt ein Gebäude ohne Bezahlung an (Admin-Bereich). */
     @Transactional
     public Building grant(Plan plan, String name, Long userId, Long allianceId) {

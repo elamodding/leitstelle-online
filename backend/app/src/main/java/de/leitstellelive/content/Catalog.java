@@ -136,12 +136,14 @@ public class Catalog {
      * @param staff    so viele Personen fangen an, sobald die Erweiterung fertig ist
      * @param teaches  Schlüssel eines Gebäudetyps: Die Schule bietet damit auch dessen Lehrgänge an
      * @param controlCenter Leitstelle in der Wache, mit allem, was auch ein eigenes Leitstellengebäude kann
+     * @param extraRadius um so viele Meter liegen die Einsätze der Wache weiter weg
+     * @param extraMissions so viele Einsätze mehr kann die Wache zugleich haben
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
-                            boolean controlCenter) {
+                            boolean controlCenter, int extraRadius, int extraMissions) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;

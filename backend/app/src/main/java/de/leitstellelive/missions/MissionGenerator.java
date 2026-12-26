@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.BuildingType;
+import de.leitstellelive.content.Catalog.Extension;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.DayNight;
@@ -145,7 +146,7 @@ public class MissionGenerator implements JobHandler {
         return all.stream().filter(b -> b.userId() == userId && b.slots() > 0).toList();
     }
 
-    /** So viele Einsätze darf jede Wache zugleich haben: ein Grundwert und einer mehr je volle Zahl an Fahrzeugen. */
+    /** So viele Einsätze darf jede Wache zugleich haben: ein Grundwert, einer mehr je volle Zahl an Fahrzeugen und die aus Erweiterungen. */
     public Map<Long, Long> limits(List<Building> stations) {
         if (stations.isEmpty()) {
             return Map.of();
@@ -155,7 +156,21 @@ public class MissionGenerator implements JobHandler {
         Map<Long, Long> counts = counts("SELECT building_id, count(*) FROM vehicles WHERE building_id IN (:ids) "
                 + "GROUP BY building_id", "ids", stations.stream().map(Building::id).toList());
         return stations.stream().collect(Collectors.toMap(Building::id,
-                b -> base + (step == 0 ? 0 : counts.getOrDefault(b.id(), 0L) / step)));
+                b -> base + (step == 0 ? 0 : counts.getOrDefault(b.id(), 0L) / step) + built(b).mapToLong(Extension::extraMissions).sum()));
+    }
+
+    /** Fertige Erweiterungen einer Wache. */
+    private Stream<Extension> built(Building station) {
+        return catalog.buildingType(station.typeId()).extensions().stream().filter(e -> station.extensions().contains(e.key()));
+    }
+
+    /**
+     * Um so viel weiter weg darf der nächste Einsatz höchstens liegen, mal mehr, mal weniger, sonst lägen fast alle am Rand. Nur für
+     * Einsätze der eigenen Organisation: Zu einem Brand mit dem THW müssten sonst auch die Löschfahrzeuge so weit fahren.
+     */
+    public double extraRadius(Building station, MissionTemplate template) {
+        return template.org().equals(catalog.buildingType(station.typeId()).org())
+                ? built(station).mapToInt(Extension::extraRadius).sum() * ThreadLocalRandom.current().nextDouble() : 0;
     }
 
     /** Offene Einsätze je Wache, bei der sie entstanden sind. */
@@ -241,7 +256,7 @@ public class MissionGenerator implements JobHandler {
         List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
         String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
-        return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), locationType)
+        return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), extraRadius(station, template), locationType)
                 .map(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }

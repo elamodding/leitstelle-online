@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.47.0
+
+Mehr Statistik für deine Leitstelle, du siehst, wer gerade online ist, und das THW fährt weiter hinaus.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Größeres Einsatzgebiet für das THW:** Deinen Ortsverband baust du unter „Ausbau“ in fünf Stufen aus, von 3 auf bis zu 60 km. Jede Stufe bringt außerdem
+  2 Einsätze mehr zugleich
+- **Gebäude umbenennen:** Den Namen deiner Wachen, Schulen und Krankenhäuser änderst du jederzeit im Gebäude unter „Übersicht“. Für Gebäude des Verbunds geht
+  das mit dem passenden Recht genauso
+- **Verbundseinsätze auf einen Blick:** In der Einsatzliste tragen freigegebene Einsätze anderer ein helles Schild mit dem Namen, dazu einen hellen Rand. Deine
+  eigenen Einsätze zeigen „Von dir freigegeben“, sobald der Verbund mithelfen kann. Auch Großlagen erkennst du so sofort
+- **Online:** Der neue Knopf im Menü zeigt, wer gerade spielt, mit Rang und Verbund. Leute aus deinem Verbund stehen oben. Dazu siehst du, wie viele in den
+  letzten 24 Stunden zugleich im Spiel waren
+- Möchtest du nicht namentlich in der Liste stehen, schalte es unter „Einstellungen“ ab
+- **Statistik mit Reitern:** Die Übersicht vergleicht Einsätze und Verdienst mit dem Zeitraum davor und zeigt sie Tag für Tag
+- Du siehst, womit du Credits verdienst und wofür du sie ausgibst
+- Unter „Einsätze“ steht, zu welcher Uhrzeit deine Einsätze eingehen, welche am häufigsten waren und welche Fahrzeuge am meisten fahren
+- **Deine Bilanz seit der Registrierung:** alle Einsätze, dein bester Tag und deine längste Serie
+
 ## 0.46.0
 
 Zugführer auf jedem Einsatzleitwagen, Schulen warten bis zu einem Tag, Meilensteine belohnen alle, und beim MTF Drohne hast du die Wahl.

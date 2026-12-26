@@ -228,6 +228,7 @@ class SettingsService {
             system("Newsletter", "newsletter.perMinute", "So viele E-Mails je Minute, dein Mailanbieter hat eigene Grenzen", Kind.INTEGER, 1, 200),
             system("Funktionen", "feature.milestones", "Meilensteine feiern: Danke auf Discord und Belohnung für alle", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.creatorCodes", "Creator-Codes eingeben und Belohnungen dafür", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.onlineList", "Liste, wer gerade im Spiel ist", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.boosters", "Booster einsetzen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.dispatchCenter", "Disponenten arbeiten, solange der Spieler nicht da ist", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.callTalk", "Eigene Fragen an den Anrufer", Kind.BOOLEAN, 0, 1),

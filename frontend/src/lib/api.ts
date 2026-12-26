@@ -46,7 +46,7 @@ import type {
   Snapshot,
   StationDetail,
   StationSummary,
-  Statistics,
+  Statistics, Activity, Online,
   Ticket,
   TicketCategory,
   TicketThread,
@@ -212,6 +212,7 @@ export const api = {
   skipConstruction: (building: Building, id: number) => request<Building>('POST', `${site(building)}/constructions/${id}/skip`),
   relocation: (building: Building) => request<Relocation>('GET', `${site(building)}/relocation`),
   /** `fee`: Kosten, die dem Spieler angezeigt wurden. */
+  renameBuilding: (building: Building, name: string) => request<Building>('PUT', `${site(building)}/name`, { name }),
   moveBuilding: (building: Building, lat: number, lon: number, fee: number) => request<Building>('PUT', `${site(building)}/position`, { lat, lon, fee }),
   demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),
   /** `fee`: Kosten, die der Spieler gesehen und bestätigt hat. */
@@ -366,6 +367,8 @@ export const api = {
     request<void>('POST', `/api/v1/missions/${missionId}/call/classification`, { template }),
   stationSummaries: (days: 1 | 7 | 30) => request<StationSummary[]>('GET', `/api/v1/statistics/stations?days=${days}`),
   stationStatistics: (id: number, days: 1 | 7 | 30) => request<StationDetail>('GET', `/api/v1/statistics/stations/${id}?days=${days}`),
+  activity: (days: 1 | 7 | 30) => request<Activity>('GET', `/api/v1/statistics/activity?days=${days}`),
+  online: () => request<Online>('GET', '/api/v1/online'),
   statistics: (days: 1 | 7 | 30) => request<Statistics>('GET', `/api/v1/statistics?days=${days}`),
   coverage: (minutes: number, org: Org | '') =>
     request<Coverage>('GET', `/api/v1/coverage?minutes=${minutes}${org && `&org=${org}`}`),

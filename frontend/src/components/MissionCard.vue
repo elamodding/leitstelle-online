@@ -33,11 +33,20 @@ const drive = computed(() => {
   const [from, to] = [new Date(first.departAt!).getTime(), new Date(first.arriveAt!).getTime()]
   return { share: Math.min(1, Math.max(0, (game.now - from) / Math.max(1, to - from))), left: Math.max(0, (to - game.now) / 1000), org: game.typeOf(first)?.org ?? 'fire' }
 })
+/** Woran man Einsätze erkennt, bei denen der Verbund oder alle mithelfen. Eigene ohne Freigabe bleiben schlicht. */
+const tag = computed(() => {
+  const { global, major, allianceId, ownerId, ownerName } = props.mission
+  if (global) return { kind: 'foreign', text: 'Für alle Spieler' }
+  if (major) return { kind: 'foreign', text: 'Großlage des Verbunds' }
+  if (ownerId !== game.me?.id) return { kind: 'foreign', text: `Verbund: ${ownerName}` }
+  return allianceId ? { kind: 'given', text: 'Von dir freigegeben' } : undefined
+})
 const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !props.mission.workEndsAt)
 </script>
 
 <template>
-  <article class="card" :class="[`phase-${phase}`, { ringing }]">
+  <article class="card" :class="[`phase-${phase}`, tag?.kind, { ringing }]">
+    <p v-if="tag" class="tag"><MissionOwner :mission="mission" :size="14" /><span>{{ tag.text }}</span></p>
     <header>
       <span class="org"><OrgIcon :org="mission.org" :size="22" /></span>
       <button class="link title" title="Auf der Karte zeigen" @click="game.focusOn(mission.lat, mission.lon)">
@@ -51,7 +60,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
     </header>
     <div class="state">
       <span class="phase">{{ label }}<template v-if="drive">, {{ formatDuration(drive.left) }}</template></span>
-      <MissionOwner :mission="mission" />
+      <MissionOwner v-if="!tag" :mission="mission" />
       <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
       <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es ${Math.round(game.limits.dispatchCredits * 100)} % der Credits`">Automatisch</span>
       <p v-if="ringing" class="interrupted">{{ isUnanswered(mission) ? 'Es klingelt …' : `„${mission.description}“` }}</p>
@@ -72,7 +81,15 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 <style scoped>
 .card { display: grid; gap: 8px; padding: 11px 12px 12px; border-bottom: 1px solid var(--line); }
 .card:hover { background: var(--surface-2); }
-.ringing { background: color-mix(in srgb, var(--brand-red) 16%, var(--surface-2)); }
+/* Hell statt farbig, denn die Farben sagen schon, wie es um den Einsatz steht. */
+.foreign, .given { box-shadow: inset 4px 0 0 var(--shared); padding-left: 16px; }
+.foreign { --shared: #eae8e4; background: var(--surface-2); }
+.foreign:hover { background: var(--surface-3); }
+.given { --shared: #7d7a75; }
+.tag { display: flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; margin: 0; padding: 2px 9px 2px 6px; border: 1px solid var(--shared); border-radius: var(--radius); font-size: 13px; font-weight: 600; }
+.tag span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foreign .tag { background: var(--shared); color: #1c1c1d; }
+.ringing, .ringing:hover { background: color-mix(in srgb, var(--brand-red) 16%, var(--surface-2)); }
 header { display: flex; gap: 10px; align-items: flex-start; }
 /* Die Farbe des Kastens sagt, wie es um den Einsatz steht. */
 .org { flex: none; }

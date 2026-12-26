@@ -71,7 +71,7 @@ const shown = computed(() => (active.value === undefined ? undefined : props.day
 </template>
 
 <style scoped>
-.frame { position: relative; }
+.frame { position: relative; min-width: 0; }
 svg { display: block; touch-action: pan-y; }
 text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .grid { stroke: var(--line); }

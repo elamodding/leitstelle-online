@@ -207,6 +207,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
 | `autoTransport` | Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus mit freiem Bett | `true`, `false` | `false` |
+| `showOnline` | steht namentlich in der [Liste, wer gerade spielt](#wer-gerade-spielt) | `true`, `false` | `true` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `setup` | die Fragen zur Spielweise stehen noch aus. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
 | `learning` | nach der Einführung das nächste Ziel anzeigen. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
@@ -311,6 +312,7 @@ geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler 
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
 auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
 ein Leitstellengebäude. Je Spieler geht nur eines von beidem.
+`extraRadius` vergrößert den Umkreis der Einsätze dieser Wache um so viele Meter, `extraMissions` erhöht, wie viele sie zugleich haben kann.
 `controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
 dort trotzdem kein Gehalt.
@@ -652,6 +654,7 @@ passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbeka
 | `POST /api/v1/buildings/{id}/level` | Beginnt die nächste Ausbaustufe. Antwort: Gebäude. Höchste Stufe, schon eine Stufe oder zwei Arbeiten im Bau: 409 |
 | `POST /api/v1/buildings/{id}/constructions/{construction}/skip` | Stellt sofort fertig: `limits.skipPerMinute` je angefangener Minute Restzeit, der Bau des ersten eigenen Gebäudes ist frei. Antwort: Gebäude |
 | `GET /api/v1/buildings/{id}/demolition` | `{ "refund", "fee", "freeUntil" }`, beide Beträge in Credits |
+| `PUT /api/v1/buildings/{id}/name` | `{ "name" }` benennt um, höchstens 60 Zeichen. Antwort: Gebäude |
 | `GET /api/v1/buildings/{id}/relocation` | `{ "fee", "freeUntil", "nextAt" }`. `nextAt` nur, wenn das Gebäude erst dann wieder verschoben werden kann |
 | `PUT /api/v1/buildings/{id}/position` | `{ "lat", "lon", "fee" }` verschiebt das Gebäude samt Fahrzeugen. `fee` ist der bestätigte Preis, ist er inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind oder ein Lehrgang läuft |
 | `DELETE /api/v1/buildings/{id}?fee=0` | Reißt ab. `fee` ist die bestätigte Gebühr, ist sie inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind, Transporte dorthin laufen, ein Lehrgang läuft oder (vor `freeUntil`) Grundpersonal auf eine andere Wache verlegt ist |
@@ -1050,6 +1053,41 @@ Alle eigenen Wachen mit Stellplätzen. `open`/`limit`: offene und höchstens zug
 - `ranking`: die ersten 20 nach abgeschlossenen eigenen Einsätzen, höchstens eine Minute alt. `own` fehlt ohne
   abgeschlossenen Einsatz.
 
+### GET /api/v1/statistics/activity?days={1|7|30}
+
+```json
+{ "now": { "finished": 42, "expired": 3, "credits": 38200 }, "before": { "finished": 30, "expired": 1, "credits": 25000 },
+  "perDay": [ { "day": "2026-01-10", "missions": 6, "credits": 5400 } ], "hours": [ 0, 0, 1 ],
+  "orgs": [ { "name": "fire", "count": 30 } ], "keywords": [ { "name": "Mülleimerbrand", "count": 9 } ],
+  "vehicles": [ { "name": "Florian Berlin 1/44/1 (LF 20)", "count": 21 } ],
+  "money": [ { "source": "mission", "income": 38200, "expense": 0 } ],
+  "career": { "since": "2026-01-01T10:00:00Z", "totals": { "finished": 210, "expired": 9, "credits": 190000 },
+    "bestDay": { "day": "2026-01-05", "missions": 40, "credits": 36000 }, "longestStreak": 9,
+    "buildings": 6, "vehicles": 14, "personnel": 88 } }
+```
+
+- `before`: der gleich lange Zeitraum davor. `credits`: Einnahmen aus Einsätzen und Transporten.
+- `hours`: 24 Werte, eingegangene Einsätze nach Stunde des Tages. Tage und Stunden nach deutscher Zeit.
+- `orgs`, `keywords`, `vehicles`: abgeschlossene Einsätze, bei Fahrzeugen erreichte. Höchstens zehn Einträge bei den beiden letzten.
+- `money`: alle Buchungen, `source` ist `mission`, `person` (Transporte), `reward`, `build`, `staff` oder `other`.
+- Großlagen und Testeinsätze zählen bei den Einsätzen nicht. `bestDay` fehlt ohne abgeschlossenen Einsatz.
+
+### Wer gerade spielt
+
+`GET /api/v1/online`, höchstens 30 Abfragen je Minute. 404, wenn das Team die Liste abgeschaltet hat (`world.features.onlineList`).
+
+```json
+{ "count": 14, "hidden": 1,
+  "list": [ { "userId": 7, "name": "Florian_1", "points": 5200, "staff": "MODERATOR", "alliance": "FWB", "comrade": true } ],
+  "today": 25, "players": 31, "peak": { "online": 17, "at": "2026-01-09T19:20:00Z" },
+  "hours": [ { "at": "2026-01-10T18:00:00Z", "online": 12 } ] }
+```
+
+- `list`: erst man selbst, dann der eigene Verbund (`comrade`), höchstens 500. `staff` und `alliance` (Kürzel) können fehlen.
+- `hidden`: Spieler, die `showOnline` abgeschaltet haben. Sie zählen in `count` mit.
+- `today`: verschiedene Spieler in den letzten 24 Stunden. `peak`: Höchstwert der letzten 30 Tage.
+- `hours`: höchster Wert je Stunde, `online` fehlt ohne Messung.
+
 ### GET /api/v1/coverage?minutes={1–20}&org={fire}
 
 Was die Fahrzeuge erreichen, die jetzt in Status 2 auf eigenen Wachen stehen. `org` ist optional.
@@ -1258,7 +1296,7 @@ und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. `member` fehlt, wenn e
 |---|---|
 | `POST /api/v1/alliance/buildings` | `{ "type", "name", "lat", "lon" }`; Antwort: Gebäude |
 | `POST /api/v1/alliance/buildings/{id}/extensions` | `{ "key" }`; Antwort: Gebäude |
-| `/level`, `/constructions/{construction}/skip`, `/demolition`, `/relocation`, `/position`, `DELETE` | wie bei [eigenen Gebäuden](#ausbaustufen-überspringen-und-abriss), es zahlt die Kasse |
+| `/name`, `/level`, `/constructions/{construction}/skip`, `/demolition`, `/relocation`, `/position`, `DELETE` | wie bei [eigenen Gebäuden](#ausbaustufen-überspringen-und-abriss), es zahlt die Kasse |
 
 Baubar sind Typen mit `owner` `ALLIANCE` oder `BOTH`: `krankenhaus`, `feuerwehrschule`, `rettungsschule`,
 `polizeischule` und `zentralgewahrsam` (85.000 Credits, 12 Zellen, Erweiterungen `gewahrsamstrakt` und

@@ -63,6 +63,8 @@ export interface ExtensionData {
   countsAs?: string
   teaches?: string
   controlCenter?: boolean
+  extraRadius?: number
+  extraMissions?: number
   specialization?: string
   staff?: number
 }

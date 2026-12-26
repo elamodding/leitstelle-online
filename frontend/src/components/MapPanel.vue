@@ -3,7 +3,7 @@ import L from 'leaflet'
 import 'leaflet.markercluster'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
-import { isUnfinished } from '@/lib/construction'
+import { isUnfinished, missionRadius } from '@/lib/construction'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { api } from '@/lib/api'
@@ -663,8 +663,7 @@ watch(ready, () => {
 const touch = window.matchMedia('(hover: none)').matches
 /** Am Handy angetippte Stelle, die noch bestätigt werden muss. */
 const spot = ref<{ lat: number; lon: number }>()
-/** @param building ein Gebäude, das erst durch Erweiterungen Stellplätze hat, etwa ein Krankenhaus mit Rettungswache, zählt mit */
-const radiusOf = (type?: BuildingType, building?: Building) => (!type || !type.baseSlots && !(building?.slots && !building.allianceId) ? 0 : type.capacity.terrain ? game.limits.terrainRadius : game.limits.missionRadius)
+const radiusOf = (type?: BuildingType, building?: Building) => missionRadius(type, building, game.limits)
 /** Einsatzradius des Gebäudes, das gerade platziert wird. 0 bei Gebäuden ohne eigene Einsätze. */
 const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : game.placing?.kind === 'move' ? radiusOf(game.placing.type, game.placing.building) : 0))
 const reachLayer = L.layerGroup()

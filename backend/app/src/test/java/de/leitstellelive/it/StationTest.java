@@ -141,6 +141,36 @@ class StationTest extends StaffFixtures {
         assertThat(player().get("/api/v1/buildings/" + volunteers + "/duties").status()).isEqualTo(404);
     }
 
+    @Test
+    void thwGrowsItsAreaAndGetsMoreMissions() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "Ortsverband");
+        long before = limit(player, station);
+        assertThat(player.post("/api/v1/buildings/" + station + "/extensions", Map.of("key", "einsatzgebiet-2")).status()).as("erst Stufe 1").isEqualTo(409);
+        db.sql("UPDATE buildings SET extensions_json = '[\"einsatzgebiet-1\", \"einsatzgebiet-2\"]' WHERE id = :id").param("id", station).update();
+
+        assertThat(limit(player, station)).isEqualTo(before + 4);
+        long fire = station(player);
+        List<Double> reach = java.util.stream.DoubleStream.generate(() -> extraRadius(player, station, "thw")).limit(200).boxed().toList();
+        assertThat(reach).allMatch(r -> r >= 0 && r <= 17_000).anyMatch(r -> r > 10_000);
+        assertThat(extraRadius(player, station, "fire")).as("Brand mit dem THW").isZero();
+        assertThat(extraRadius(player, fire, "fire")).isZero();
+    }
+
+    private double extraRadius(Client client, long station, String org) {
+        return generator.extraRadius(generator.generating(client.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow(),
+                catalog.missionTemplates().stream().filter(t -> t.org().equals(org)).findFirst().orElseThrow());
+    }
+
+    private long limit(Client client, long station) {
+        for (JsonNode row : client.get("/api/v1/statistics/stations?days=1").body()) {
+            if (row.get("buildingId").asLong() == station) {
+                return row.get("limit").asLong();
+            }
+        }
+        throw new AssertionError("Wache fehlt");
+    }
+
     /** Mit Drohne reichen zwei Piloten, auch ohne Atemschutz. Ohne sie braucht niemand die Ausbildung. */
     @Test
     void volunteersTakeTheDroneCarrierEitherWay() {

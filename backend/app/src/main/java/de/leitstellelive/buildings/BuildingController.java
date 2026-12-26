@@ -48,6 +48,11 @@ class BuildingController {
                         @Pattern(regexp = "ILS|IRLS", message = "Bitte wähle ILS oder IRLS.") String control) {
     }
 
+    record NameRequest(@NotBlank(message = "Bitte gib dem Gebäude einen Namen.")
+                       @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
+                       @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String name) {
+    }
+
     record ControlRequest(@NotNull(message = "Die Bezeichnung fehlt.") @Pattern(regexp = "ILS|IRLS", message = "Bitte wähle ILS oder IRLS.") String kind) {
     }
 
@@ -95,6 +100,12 @@ class BuildingController {
                         body.vehicle));
         return body.control == null || building.control() == null ? building
                 : buildings.setControlKind(user.id(), building.id(), body.control);
+    }
+
+    @PutMapping("/{id}/name")
+    BuildingService.Building rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody NameRequest body) {
+        filter.requireClean(body.name);
+        return constructions.rename(user.id(), id, body.name);
     }
 
     @PutMapping("/{id}/staffing")

@@ -107,6 +107,39 @@ class WebSocketTest extends AdminFixtures {
     }
 
     @Test
+    void theListShowsWhoIsPlayingUnlessTheyHide() throws Exception {
+        Client player = player();
+        Client other = player();
+        Client away = player();
+        connect(player, new Errors());
+        connect(other, new Errors());
+        eventually().untilAsserted(() -> assertThat(online(player).findValuesAsText("userId")).startsWith(Long.toString(player.id))
+                .contains(Long.toString(other.id)).doesNotContain(Long.toString(away.id)));
+        var before = online(player);
+        assertThat(before.get("hours")).hasSize(24);
+        assertThat(before.at("/peak/online").asInt()).isGreaterThanOrEqualTo(before.get("count").asInt());
+
+        db.sql("UPDATE users SET settings_json = settings_json || '{\"showOnline\": false}' WHERE id = :id").param("id", other.id).update();
+        var after = online(player);
+        assertThat(after.findValuesAsText("userId")).doesNotContain(Long.toString(other.id));
+        assertThat(after.get("hidden").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(online(other).findValuesAsText("userId")).as("sich selbst sieht man").contains(Long.toString(other.id));
+
+        settings.set("feature.onlineList", false);
+        try {
+            assertThat(player.get("/api/v1/online").status()).isEqualTo(404);
+        } finally {
+            settings.set("feature.onlineList", true);
+        }
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode online(Client client) {
+        Response response = client.get("/api/v1/online");
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+        return response.body();
+    }
+
+    @Test
     void sendIsRejected() throws Exception {
         Errors errors = new Errors();
         StompSession session = connect(player(), errors);

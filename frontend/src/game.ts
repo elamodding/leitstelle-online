@@ -91,7 +91,7 @@ type Dialog =
   | { kind: 'tempo' }
   | { kind: 'settings' }
   | { kind: 'layout' }
-  | { kind: 'statistics' }
+  | { kind: 'statistics'; tab?: 'online' }
   | { kind: 'ranks' }
   | { kind: 'graphics' }
   /** Gestaltung eines Verbundsmitglieds melden. */
@@ -149,7 +149,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [],
   })
   const limits = computed(() => world.value.limits)

@@ -65,13 +65,14 @@ public class UserService {
      * @param lessons          Schlüssel der erledigten Lektionen
      * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
      * @param autoTransport    Leichtverletzte bringt die Besatzung ohne Sprechwunsch ins nächste passende Krankenhaus
+     * @param showOnline       steht namentlich in der Liste, wer gerade spielt
      * @param simple           einfache Ansicht, die nur das Nötigste für die ersten Einsätze zeigt
      * @param layout           eigene Anordnung der Fenster, {@code null} für die Vorgabe. Fehlt sie beim Speichern, bleibt die bisherige
      */
     public record Settings(Integer maxDistanceKm, Boolean allianceRadio,
                            String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
                            Boolean setup, Boolean foreignDesigns, Boolean learning, List<String> lessons,
-                           Boolean autoTransport, Boolean simple, WindowLayout layout) {
+                           Boolean autoTransport, Boolean showOnline, Boolean simple, WindowLayout layout) {
         private static final int MAX_DISTANCE = 250;
         private static final int MAX_LESSONS = 30;
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, MAX_DISTANCE);

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.leitstellelive.geo.PlaceService;
@@ -46,6 +47,13 @@ class LocationFinderTest {
         when(places.addressNear(any(), anyDouble())).thenReturn(address(FAR));
         assertThat(finder.find(STATION, 3000, "ADDRESS")).get()
                 .extracting(LocationFinder.Location::position).isEqualTo(FAR);
+    }
+
+    /** Am Wasser reicht der Grundradius weiter, der Zuschlag aus Erweiterungen kommt nur einmal dazu. */
+    @Test
+    void addsTheExtraRadiusOnlyOnceOnTerrain() {
+        finder.find(STATION, 4000, 50_000, "WATER");
+        verify(places).terrainNear("WATER", STATION, PlaceService.terrainReach(4000) + 50_000, 40);
     }
 
     private static Optional<Address> address(LatLon position) {
