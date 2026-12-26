@@ -9,6 +9,7 @@ import { formatNumber } from './lib/format'
 import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { isEmergency, poseAt } from './lib/route'
+import { isInReach } from './lib/mission'
 import { playAlert } from './lib/sound'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
@@ -87,12 +88,16 @@ type Dialog =
   | { kind: 'creator' }
   /** Nachfrage, ob ein schon registrierter Spieler einen Code nachtragen möchte. */
   | { kind: 'creatorAsk' }
+  /** Erinnerung an das Verknüpfen mit Discord. */
+  | { kind: 'discordAsk' }
   /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
   | { kind: 'settings' }
   | { kind: 'layout' }
   | { kind: 'statistics'; tab?: 'online' }
   | { kind: 'ranks' }
+  /** Schulen des Teams, `id`: gleich diese. */
+  | { kind: 'globalSchools'; id?: number }
   | { kind: 'graphics' }
   /** Gestaltung eines Verbundsmitglieds melden. */
   | { kind: 'graphicsReport'; id: number; name: string }
@@ -123,7 +128,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
-  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
   majorMinMembers: 0, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
@@ -150,7 +155,7 @@ export const useGame = defineStore('game', () => {
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
     features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true },
-    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [],
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [],
   })
   const limits = computed(() => world.value.limits)
   const has = (feature: Feature) => world.value.features[feature]
@@ -341,6 +346,13 @@ export const useGame = defineStore('game', () => {
   })
   const findVehicle = (id: number) => vehicles.value.get(id) ?? comrades.value.get(id)
   /** Alle Fahrzeuge eines Einsatzes, eigene und fremde. */
+  const ownStations = computed(() => [...buildings.value.values()].filter((b) => !b.allianceId && b.slots > 0))
+  /** Als Text, damit nicht jede Fahrzeugmeldung Karte und Liste neu rechnen lässt. */
+  const ownTargets = computed(() => [...new Set([...vehicles.value.values()].map((v) => v.missionId).filter((id) => id !== undefined && id !== null))].sort().join())
+  const involved = computed(() => new Set(ownTargets.value.split(',').filter(Boolean).map(Number)))
+  const reaches = (mission: Mission) => isInReach(mission, me.value?.id, limits.value.allianceMissionKm, ownStations.value, (id) => involved.value.has(id))
+  /** Was Liste und Karte zeigen: ohne freigegebene Einsätze am anderen Ende des Landes. */
+  const shownMissions = computed(() => new Map([...missions.value].filter(([, m]) => reaches(m))))
   const vehiclesAt = (mission: Mission) => {
     const others = mission.vehicleIds.map((id) => comradeVehicles.value.get(id)).filter((v) => v !== undefined)
     return [...[...vehicles.value.values()].filter((v) => v.missionId === mission.id), ...others]
@@ -607,7 +619,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'mission.shared':
         withdrawn.delete(event.data.id)
-        if (!finished.has(event.data.id) && putNewer(missions, event.data) && event.data.ownerId !== me.value?.id) {
+        if (!finished.has(event.data.id) && putNewer(missions, event.data) && event.data.ownerId !== me.value?.id && reaches(event.data)) {
           toast(`${event.data.ownerName} gibt einen Einsatz frei: ${event.data.keyword}, ${event.data.address}`)
         }
         break
@@ -637,6 +649,9 @@ export const useGame = defineStore('game', () => {
         if (missions.value.delete(event.data.id)) triggerRef(missions)
         if (dialog.value?.kind === 'mission' && dialog.value.id === event.data.id) dialog.value = null
         break
+      case 'moderation.waiting':
+        toast(`Für das Team: ${event.data.text}. Entscheiden kannst du im Admin-Bereich.`)
+        break
       case 'admin.notice':
         notice.value = event.data.text
         if (sound.value) playAlert()
@@ -648,6 +663,14 @@ export const useGame = defineStore('game', () => {
       case 'world.changed':
         void loadWorld()
         break
+      case 'globalSchool.updated':
+      case 'globalSchool.removed': {
+        const changed = event.data
+        const others = world.value.globalSchools.filter((s) => s.id !== changed.id)
+        world.value = { ...world.value, globalSchools: 'name' in changed ? [...others, changed].sort((a, b) => a.name.localeCompare(b.name, 'de') || a.id - b.id) : others }
+        renewWorld()
+        break
+      }
       case 'events.updated':
         world.value = { ...world.value, events: event.data }
         renewWorld()
@@ -1068,7 +1091,7 @@ export const useGame = defineStore('game', () => {
     beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
   }

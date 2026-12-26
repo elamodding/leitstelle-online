@@ -65,7 +65,11 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
       <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es ${Math.round(game.limits.dispatchCredits * 100)} % der Credits`">Automatisch</span>
       <p v-if="ringing" class="interrupted">{{ isUnanswered(mission) ? 'Es klingelt …' : `„${mission.description}“` }}</p>
       <div v-else-if="drive" class="road" role="img" :aria-label="`Erstes Fahrzeug in ${formatDuration(drive.left)} da`">
-        <svg :class="`org-${drive.org}`" :style="{ left: `calc(${drive.share} * (100% - 26px))` }" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path class="body" d="M0 2h17v9H0zM18 4h4l4 4v3h-8z" /><path class="lamp" d="M18 1h4v2h-4z" /><circle cx="5" cy="11.5" r="2.2" /><circle cx="20.5" cy="11.5" r="2.2" /></svg>
+        <svg :class="`org-${drive.org}`" :style="{ left: `calc(${drive.share} * (100% - 46px))` }" viewBox="0 0 40 20" width="40" height="20" aria-hidden="true">
+          <path class="body" d="M2 4.5h23.5V6H31q1.6 0 2.5 1.3l3.8 5.2q.7 1 .7 2.2V16H2z" /><path class="stripe" d="M2 11.6h23.5v1.7H2z" />
+          <path class="glass" d="M27.5 7.8h3.3l3.3 4.4h-6.6z" /><path class="lamp" d="M26.5 3.2q0-1.2 1.2-1.2h2.6q1.2 0 1.2 1.2V6h-5z" />
+          <circle cx="9" cy="16" r="3" /><circle cx="31" cy="16" r="3" />
+        </svg>
       </div>
       <div v-else-if="phase === 'working' || progress > 0" class="bar" :class="{ busy: mission.workEndsAt }" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
         <div :style="{ width: `${progress * 100}%` }" />
@@ -109,13 +113,15 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .bar div { position: relative; overflow: hidden; }
 .bar.busy div::after { content: ''; position: absolute; inset: 0 0 0 -20px; background: repeating-linear-gradient(90deg, transparent 0 10px, rgb(255 255 255 / 16%) 10px 20px); transform: skewX(-35deg); animation: work 0.9s linear infinite; }
 @keyframes work { from { transform: translateX(0) skewX(-35deg); } to { transform: translateX(20px) skewX(-35deg); } }
-.road { position: relative; flex: 1; height: 16px; border-bottom: 2px solid var(--border); }
+.road { position: relative; flex: 1; min-width: 56px; height: 22px; border-bottom: 2px solid var(--border); }
 .road::after { content: ''; position: absolute; right: 0; bottom: 0; width: 3px; height: 12px; background: var(--brand-red); }
 .road svg { position: absolute; bottom: 0; transition: left 0.6s linear; }
 .road .body { fill: var(--org); }
-.road circle { fill: #000; stroke: #ddd; stroke-width: 0.8; }
+.road .stripe { fill: #fff; opacity: 0.85; }
+.road .glass { fill: #17212b; }
+.road circle { fill: #111; stroke: #cfcdc8; stroke-width: 1.4; }
 .lamp { fill: #6ab7ff; animation: flash 0.7s steps(1) infinite; }
-@keyframes flash { 50% { opacity: 0.15; } }
+@keyframes flash { 50% { fill: #2f5d8c; } }
 .interrupted { color: var(--text-muted); }
 .missing { margin: 0; padding: 5px 9px; border-left: 3px solid var(--phase); background: var(--surface-3); overflow-wrap: anywhere; }
 /* Zweites Zeichen neben der Farbe. */

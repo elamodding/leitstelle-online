@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowReactive } from 'vue'
 import { formatMoment } from '@/lib/format'
-import { arrangeMissions, type MissionPhase, type MissionSort } from '@/lib/mission'
+import { arrangeMissions, isInReach, type MissionPhase, type MissionSort } from '@/lib/mission'
 import { useSorting } from '@/lib/sorting'
 import type { Building, Mission, RequirementStatus, Vehicle, VehicleType } from '@/lib/types'
 import {
@@ -18,7 +18,7 @@ import {
 import { useMissionList } from '@/missionList'
 
 // Der Store braucht vom Spielzustand nur Einsätze und Gebäude. Der echte verlangt ein DOM.
-const game = shallowReactive({ missions: new Map<number, Mission>(), buildings: new Map<number, Building>() })
+const game = shallowReactive({ missions: new Map<number, Mission>(), get shownMissions() { return this.missions }, buildings: new Map<number, Building>() })
 vi.mock('@/game', () => ({ useGame: () => game }))
 
 const open: RequirementStatus = { type: 'vehicle', key: 'LF', category: 'Fahrzeuge', label: 'Löschfahrzeug', required: 1, present: 0 }
@@ -279,5 +279,26 @@ describe('missionList store', () => {
     list.sort = 'newest'
     await Promise.resolve()
     expect(stored.get('missionSort')).toBe('newest')
+  })
+})
+
+describe('isInReach', () => {
+  const near = { lat: 52, lon: 13 }
+  const shared = (extra: Partial<Mission> = {}) => mission(9, { lat: 48, lon: 11, allianceId: 4, ownerId: 7, queued: [], ...extra })
+  const shown = (m: Mission, km = 250, stations = [near], involved = false) => isInReach(m, 1, km, stations, () => involved)
+
+  it('hides only distant missions shared by others', () => {
+    expect(shown(shared())).toBe(false)
+    expect(shown(shared({ lat: 53.9, lon: 13 }))).toBe(true)
+    expect(shown(shared(), 250, [near, { lat: 48.1, lon: 11 }])).toBe(true)
+    expect(shown(shared({ ownerId: 1 }))).toBe(true)
+    expect(shown(shared({ major: true }))).toBe(true)
+  })
+
+  it('keeps missions with own vehicles and shows everything without a limit or station', () => {
+    expect(shown(shared(), 250, [near], true)).toBe(true)
+    expect(shown(shared({ queued: [{ id: 3, userId: 1, typeId: 1, callsign: 'x' }] }))).toBe(true)
+    expect(shown(shared(), 0)).toBe(true)
+    expect(shown(shared(), 250, [])).toBe(true)
   })
 })

@@ -131,7 +131,7 @@ class PersonnelController {
     }
 
     private static ResponseEntity<Building> own(SessionUser user, Building school) {
-        return school.allianceId() != null || school.userId() == user.id() ? ResponseEntity.ok(school)
+        return school != null && (school.allianceId() != null || school.userId() == user.id()) ? ResponseEntity.ok(school)
                 : ResponseEntity.noContent().build();
     }
 

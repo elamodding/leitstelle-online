@@ -5,9 +5,11 @@ import MessagePage from '@/components/MessagePage.vue'
 import './admin.css'
 import FactorPage from './FactorPage.vue'
 import { useAdmin, type PageKey } from './store'
+import { useWaiting } from './waiting'
 
 const admin = useAdmin()
 onMounted(admin.load)
+const { open: waiting } = useWaiting()
 
 const VIEWS: Record<PageKey, Component> = {
   dashboard: defineAsyncComponent(() => import('./pages/DashboardPage.vue')),
@@ -22,6 +24,7 @@ const VIEWS: Record<PageKey, Component> = {
   booster: defineAsyncComponent(() => import('./pages/BoostersPage.vue')),
   meilensteine: defineAsyncComponent(() => import('./pages/MilestonesPage.vue')),
   creator: defineAsyncComponent(() => import('./pages/CreatorsPage.vue')),
+  schulen: defineAsyncComponent(() => import('./pages/SchoolsPage.vue')),
   events: defineAsyncComponent(() => import('./pages/EventsPage.vue')),
   moderation: defineAsyncComponent(() => import('./pages/ModerationPage.vue')),
   kommunikation: defineAsyncComponent(() => import('./pages/CommunicationPage.vue')),
@@ -50,7 +53,7 @@ const VIEWS: Record<PageKey, Component> = {
         <a
           v-for="item in admin.pages" :key="item.key" :href="`/admin/${item.key}`"
           :aria-current="admin.page === item.key ? 'page' : undefined" @click.exact.prevent="admin.go(item.key)"
-        >{{ item.label }}</a>
+        >{{ item.label }} <b v-if="item.key === 'moderation' && waiting" class="count" :aria-label="`${waiting} offen`">{{ waiting }}</b></a>
       </nav>
       <div class="foot">
         <span class="muted">{{ admin.session?.name }}</span>
@@ -71,6 +74,7 @@ nav { flex: 1; overflow: auto; }
 nav a { display: block; padding: 9px 12px; border-left: 3px solid transparent; color: var(--text); text-decoration: none; }
 nav a:hover { background: var(--surface-2); }
 nav a[aria-current] { border-color: var(--accent); background: var(--surface-3); color: #fff; font-weight: 600; }
+.count { float: right; min-width: 21px; margin-left: 6px; padding: 0 6px; border-radius: 11px; background: var(--brand-red); color: #fff; font: 700 13px/21px var(--font-body); text-align: center; }
 .foot { display: grid; gap: 6px; padding: 12px; }
 main { min-width: 0; min-height: 0; overflow: auto; background: var(--surface-1); }
 @media (max-width: 800px) {

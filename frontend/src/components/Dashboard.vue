@@ -20,10 +20,12 @@ import DialogOverlay from './DialogOverlay.vue'
 import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
 import CheerCard from './CheerCard.vue'
+import DiscordAsk from './DiscordAsk.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
 import GraphicsReport from './GraphicsReport.vue'
 import PracticeDialog from './PracticeDialog.vue'
+import GlobalSchools from './GlobalSchools.vue'
 import GoalsDialog from './GoalsDialog.vue'
 import HelpDialog from './HelpDialog.vue'
 import IntroDialog from './IntroDialog.vue'
@@ -110,21 +112,19 @@ watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occup
   history.replaceState(history.state, '', location.pathname)
 }, { immediate: true })
 
-/** Wer schon vor den Creator-Codes dabei war, wird höchstens einmal je Öffnen der Seite gefragt. Ob und wie oft, zählt der Server. */
-const asking = ref(false)
+/** Höchstens eine Frage je Öffnen der Seite: nach einem Creator-Code oder nach Discord. Ob und wie oft, zählt der Server. */
+const question = ref<'creatorAsk' | 'discordAsk'>()
+async function nextQuestion() {
+  if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return 'creatorAsk'
+  return (await api.askDiscord().catch(() => undefined))?.ask ? 'discordAsk' : undefined
+}
 watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.placing || game.dialog || invited.value, () => game.me], async ([occupied, me]) => {
-  if (occupied || !me || viewedPlayer || !game.config?.creatorCodes) return
-  if (asking.value) {
-    asking.value = false
-    game.dialog = { kind: 'creatorAsk' }
-  } else if (firstLook()) {
-    asking.value = (await api.askCreator().catch(() => undefined))?.ask ?? false
-    // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
-    if (asking.value && !game.dialog && !game.placing) {
-      asking.value = false
-      game.dialog = { kind: 'creatorAsk' }
-    }
-  }
+  if (occupied || !me || viewedPlayer) return
+  if (!question.value && firstLook()) question.value = await nextQuestion()
+  // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
+  if (!question.value || game.dialog || game.placing) return
+  game.dialog = { kind: question.value }
+  question.value = undefined
 }, { immediate: true })
 
 const menu = ref(false)
@@ -265,12 +265,14 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <EventDialog v-else-if="game.dialog?.kind === 'events'" @close="game.dialog = null" />
     <BoosterDialog v-else-if="game.dialog?.kind === 'boosters'" @close="game.dialog = null" />
     <CreatorDialog v-else-if="game.dialog?.kind === 'creator'" @close="game.dialog = null" />
+    <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
     <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />
+    <GlobalSchools v-else-if="game.dialog?.kind === 'globalSchools'" :start="game.dialog.id" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" :start="game.dialog.tab" @close="game.dialog = null" />
     <GraphicsDialog v-else-if="game.dialog?.kind === 'graphics'" @close="game.dialog = null" />
     <GraphicsReport v-else-if="game.dialog?.kind === 'graphicsReport'" :target="{ userId: game.dialog.id }" :name="`Gestaltung von ${game.dialog.name}`" @close="game.dialog = null" />

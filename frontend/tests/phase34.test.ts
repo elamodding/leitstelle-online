@@ -15,10 +15,10 @@ describe('Lehrgänge', () => {
   })
   it('nennen fehlende Voraussetzungen und nehmen bis zum Beginn auf', () => {
     expect(missingFor(training('lna', ['notarzt', 'zugfuehrer']), { trainings: ['notarzt'] })).toEqual(['zugfuehrer'])
-    const course = { training: 'lna', startsAt: '2026-12-31T10:00:00Z', endsAt: '2026-12-31T20:00:00Z' } as Course
+    const course = { id: 7, training: 'lna', startsAt: '2026-12-31T10:00:00Z', endsAt: '2026-12-31T20:00:00Z' } as Course
     expect(isOpen(course, at('2026-12-31T09:59:00Z'))).toBe(true)
     expect(isOpen(course, at('2026-12-31T10:00:00Z'))).toBe(false)
-    const members = [{ id: 1, course: 'lna', courseEndsAt: course.endsAt }, { id: 2, course: 'lna', courseEndsAt: 'andere' }] as Member[]
+    const members = [{ id: 1, course: 'lna', courseEndsAt: course.endsAt, courseId: 7 }, { id: 2, course: 'lna', courseEndsAt: course.endsAt, courseId: 8 }] as Member[]
     expect(ownIn(course, members).map((m) => m.id)).toEqual([1])
   })
   it('zeigen auch, was nur als Voraussetzung gebraucht wird', () => {

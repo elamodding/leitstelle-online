@@ -27,7 +27,15 @@ class ReleaseCheckTest {
     void remembersTheAnswerAndReportsAnUnusableOne() throws IOException {
         AtomicInteger calls = new AtomicInteger();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/latest", exchange -> {
+        String list = "[{\"tag_name\":\"v0.12.0\",\"body\":\"Neu\"},{\"tag_name\":\"v0.11.1\",\"body\":\"Davor\"},"
+                + "{\"tag_name\":\"v0.11.2\",\"body\":\"Entwurf\",\"draft\":true},{\"tag_name\":\"v0.11.0\",\"body\":\"Alt\"}]";
+        server.createContext("/releases", exchange -> {
+            byte[] body = list.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.createContext("/releases/latest", exchange -> {
             byte[] body = (calls.incrementAndGet() < 3 ? "{\"tag_name\":\"v0.12.0\",\"body\":\"Neu\","
                     + "\"published_at\":\"2026-12-24T10:00:00Z\"}" : "{}").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
@@ -37,11 +45,11 @@ class ReleaseCheckTest {
         server.start();
         try {
             ReleaseCheck check = new ReleaseCheck(new ObjectMapper(),
-                    "http://127.0.0.1:" + server.getAddress().getPort() + "/latest", "0.11.0");
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/releases/latest", "0.11.0");
             ReleaseCheck.Release release = check.latest(false);
             assertThat(release.latest()).isEqualTo("0.12.0");
             assertThat(release.newer()).isTrue();
-            assertThat(release.notes()).isEqualTo("Neu");
+            assertThat(release.notes()).isEqualTo("## Version 0.12.0\n\nNeu\n\n## Version 0.11.1\n\nDavor");
             check.latest(false);
             assertThat(calls).hasValue(1);
             check.latest(true);

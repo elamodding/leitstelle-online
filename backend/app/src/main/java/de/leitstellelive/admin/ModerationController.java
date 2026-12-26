@@ -5,6 +5,8 @@ import de.leitstellelive.admin.ModerationService.Measure;
 import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.graphics.GalleryService;
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Meldungen bearbeiten, Maßnahmen gegen Spieler und Wortfilter. */
@@ -55,13 +58,38 @@ public class ModerationController {
     private final PlayerService players;
     private final GameSettings settings;
     private final AuditService audit;
+    private final GalleryService gallery;
+    private final ModerationNews news;
 
     ModerationController(ModerationService moderation, PlayerService players, GameSettings settings,
-                         AuditService audit) {
+                         AuditService audit, GalleryService gallery, ModerationNews news) {
+        this.gallery = gallery;
+        this.news = news;
         this.moderation = moderation;
         this.players = players;
         this.settings = settings;
         this.audit = audit;
+    }
+
+    /** @param text wie {@link ModerationNews.Item#text()} */
+    record Fresh(long id, ModerationNews.Kind kind, String text) {
+    }
+
+    /**
+     * @param open   offene Einreichungen und Meldungen
+     * @param latest neuester Eintrag, der nächste Aufruf nennt ihn als {@code after}
+     */
+    record Waiting(long open, long latest, List<Fresh> fresh) {
+    }
+
+    /** Fragt der Admin-Bereich immer wieder ab. Ohne {@code after} nur der Stand. */
+    @GetMapping("/waiting")
+    Waiting waiting(@AuthenticationPrincipal SessionUser admin, @RequestParam(required = false) Long after) {
+        List<ModerationNews.Item> items = news.after(after == null ? 0 : after);
+        return new Waiting(moderation.countOpen(admin.role()) + gallery.countOpen(ModerationService.below(admin.role())),
+                items.isEmpty() ? after == null ? 0 : after : items.get(0).id(),
+                after == null ? List.of() : items.stream().filter(i -> ModerationNews.concerns(i, admin.id(), admin.role()))
+                        .map(i -> new Fresh(i.id(), i.kind(), i.text())).toList());
     }
 
     @GetMapping("/reports")

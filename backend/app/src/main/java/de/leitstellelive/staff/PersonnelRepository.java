@@ -21,7 +21,7 @@ public class PersonnelRepository {
      * @param tripVehicleId Fahrzeug, das sie zur Schule bringt und wieder heim
      */
     public record Member(long id, long userId, long buildingId, String name, Long vehicleId, List<String> trainings,
-                         String course, Instant courseEndsAt, Long tripVehicleId) {
+                         String course, Instant courseEndsAt, Long tripVehicleId, Long courseId) {
         boolean inCourse() {
             return course != null;
         }
@@ -34,7 +34,7 @@ public class PersonnelRepository {
 
     private static final String SELECT = """
             SELECT p.id, p.user_id, p.building_id, p.name, p.vehicle_id, p.trainings_json, t.key AS course,
-                   c.ends_at, p.trip_vehicle_id
+                   c.ends_at, p.trip_vehicle_id, p.course_id
             FROM personnel p LEFT JOIN courses c ON c.id = p.course_id LEFT JOIN trainings t ON t.id = c.training_id
             """;
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
@@ -131,6 +131,6 @@ public class PersonnelRepository {
     private Member map(ResultSet rs, int row) throws SQLException {
         return new Member(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getString("name"),
                 Sql.nullableLong(rs, "vehicle_id"), json.read(rs.getString("trainings_json"), STRINGS),
-                rs.getString("course"), Sql.instant(rs, "ends_at"), Sql.nullableLong(rs, "trip_vehicle_id"));
+                rs.getString("course"), Sql.instant(rs, "ends_at"), Sql.nullableLong(rs, "trip_vehicle_id"), Sql.nullableLong(rs, "course_id"));
     }
 }

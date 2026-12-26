@@ -237,7 +237,7 @@ class NewsletterTest extends AdminFixtures {
 
     private static Class<?> changelog() {
         try {
-            return Class.forName("de.leitstellelive.newsletter.Changelog");
+            return Class.forName("de.leitstellelive.system.Changelog");
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException(e);
         }

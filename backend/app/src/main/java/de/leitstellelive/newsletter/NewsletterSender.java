@@ -9,6 +9,7 @@ import de.leitstellelive.mail.Bulletin;
 import de.leitstellelive.mail.Mailer;
 import de.leitstellelive.news.NewsService;
 import de.leitstellelive.rewards.RewardService;
+import de.leitstellelive.system.Changelog;
 import de.leitstellelive.users.SiteAddress;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -24,7 +25,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -183,8 +183,7 @@ public class NewsletterSender {
             return;
         }
         Changelog.Section newest = fresh.get(0);
-        String text = fresh.size() == 1 ? newest.text() : fresh.stream().map(s -> "## Version " + s.version() + "\n\n" + s.text())
-                .collect(Collectors.joining("\n\n"));
+        String text = Changelog.join(fresh);
         tx.executeWithoutResult(s -> {
             newsletter.publish(Topic.UPDATES, "update:" + newest.version(), "Neues Update: Version " + newest.version(), text, null,
                     Sql.now().plus(NewsletterService.KEEP));

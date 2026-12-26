@@ -92,6 +92,7 @@ public class DiscordSettings {
      * @param news    Neuigkeiten des Spiels in den Kanal für Ankündigungen übernehmen
      * @param events  Beginn und Ende von Events melden
      * @param globals Beginn und Ergebnis globaler Großschadenslagen melden
+     * @param moderation Neues in der Moderation im Teamkanal melden
      * @param ads     Verbünde dürfen aus ihrer Kasse Werbung schalten
      * @param roles   Rollen, die sich jeder selbst geben kann, siehe {@link Pick}
      * @param layout  freie Kanäle, siehe {@link DiscordLayout}
@@ -101,7 +102,7 @@ public class DiscordSettings {
      * @param roleNames Namen und Farben der festen Rollen, geschrieben wie {@code roles}, siehe {@link DiscordSetup#OWN_ROLES}
      * @param rights  Rechte für {@code everyone} und die Rollen des Teams, siehe {@link DiscordRights}
      */
-    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups,
+    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups, boolean moderation,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,

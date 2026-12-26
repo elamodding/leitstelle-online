@@ -57,6 +57,7 @@ const layers = {
 }
 type LookMarker = L.Marker & { look?: string }
 const buildingMarkers = new Map<number, LookMarker>()
+const schoolMarkers = new Map<number, LookMarker>()
 const memberMarkers = new Map<number, LookMarker>()
 type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
 const missionMarkers = new Map<number, MissionMarker>()
@@ -141,6 +142,7 @@ onMounted(async () => {
   observer.observe(container.value!)
 
   syncBuildings()
+  syncSchools()
   syncMemberBuildings()
   syncMissions()
   syncVehicles()
@@ -225,6 +227,30 @@ function syncBuildings() {
 const pinOf = (custom: string | undefined, classes: string, symbol: string | undefined, org: Org) =>
   `<div class="marker-pin marker-building ${classes}${custom ? ' marker-custom' : ''}">${custom ? `<img src="${imageUrl(custom)}" alt="">` : buildingIcon(symbol, org)}</div>`
 
+/** Schulen des Teams, für alle Spieler. */
+function syncSchools() {
+  const schools = game.world.globalSchools
+  for (const [id, marker] of schoolMarkers) {
+    if (schools.some((s) => s.id === id)) continue
+    layers.buildings.removeLayer(marker)
+    schoolMarkers.delete(id)
+  }
+  for (const school of schools) {
+    const type = game.buildingType.get(school.typeId)
+    const look = [school.name, school.lat, school.lon, school.typeId].join('|')
+    const old = schoolMarkers.get(school.id)
+    if (old?.look === look) continue
+    if (old) layers.buildings.removeLayer(old)
+    const org = type?.org ?? 'fire'
+    const marker: LookMarker = L.marker([school.lat, school.lon], { icon: icon(pinOf(undefined, `marker-global org-${org}`, type?.icon, org), '', 34), title: `${school.name}, für alle Spieler` })
+      .bindTooltip(label(`${school.name}, für alle Spieler`), { direction: 'top', offset: [0, -14] })
+      .on('click', () => (game.dialog = { kind: 'globalSchools', id: school.id }))
+    marker.look = look
+    schoolMarkers.set(school.id, marker)
+    layers.buildings.addLayer(marker)
+  }
+}
+
 /** Die Gebäude der anderen Mitglieder sind kleiner und lassen sich nur ansehen. */
 function syncMemberBuildings() {
   removeMissing(memberMarkers, game.memberBuildings, layers.memberBuildings)
@@ -271,10 +297,10 @@ let started = false
 function syncMissions() {
   for (const layer of [layers.missions, layers.alliance]) {
     const markers = new Map([...missionMarkers].filter(([, marker]) => layer.hasLayer(marker)))
-    removeMissing(markers, game.missions, layer)
+    removeMissing(markers, game.shownMissions, layer)
   }
-  for (const id of missionMarkers.keys()) if (!game.missions.has(id)) missionMarkers.delete(id)
-  for (const mission of game.missions.values()) {
+  for (const id of missionMarkers.keys()) if (!game.shownMissions.has(id)) missionMarkers.delete(id)
+  for (const mission of game.shownMissions.values()) {
     const phase = phaseOf(mission)
     let marker = missionMarkers.get(mission.id)
     // Beim Abfragen und Klären eines Notrufs ändern sich auch Organisation, Stichwort und Ort.
@@ -734,7 +760,8 @@ watch(() => game.looks, () => {
   syncVehicles()
 })
 watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
-watch(() => [...game.missions.values()], syncMissions)
+watch(() => game.world.globalSchools, syncSchools)
+watch(() => [...game.shownMissions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], () => {
   syncVehicles()
   noticeArrivals()

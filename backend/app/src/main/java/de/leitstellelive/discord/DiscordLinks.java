@@ -95,6 +95,14 @@ public class DiscordLinks {
         return db.sql("SELECT count(*) FROM discord_links").query(Long.class).single();
     }
 
+    /** Merkt sich eine Erinnerung an das Verknüpfen. @return ob seit der letzten genug Zeit vergangen ist */
+    boolean remind(long userId) {
+        long days = game.getLong("discord.reminderDays");
+        return days > 0 && db.sql("UPDATE users SET discord_reminded_at = now() WHERE id = :id "
+                        + "AND (discord_reminded_at IS NULL OR discord_reminded_at < now() - make_interval(days => :days))")
+                .param("id", userId).param("days", (int) days).update() > 0;
+    }
+
     public Optional<Link> ofUser(long userId) {
         return db.sql(SELECT + "WHERE l.user_id = :id").param("id", userId).query(DiscordLinks::link).optional();
     }

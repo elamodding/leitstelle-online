@@ -130,6 +130,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `person.handover` | Ende der Übergabe am Transportziel |
 | `person.leave` | Bett oder Zelle wird wieder frei |
 | `course.finish` | Ende eines Lehrgangs |
+| `course.open` | nächster Termin einer globalen Schule beginnt, danach öffnet der folgende |
 | `mission.crewcall`, `mission.crewcall.end` | Einzelruf einer Besatzung, sein Ende ohne Antwort |
 | `deployment.start` | Auftrag des Teams starten: Empfänger bestimmen |
 | `deployment.item` | einen Einsatz daraus erzeugen |

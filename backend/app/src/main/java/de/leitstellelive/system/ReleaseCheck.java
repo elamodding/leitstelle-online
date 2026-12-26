@@ -10,6 +10,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +23,7 @@ public class ReleaseCheck {
 
     /**
      * @param newer ist {@code latest} neuer als die laufende Version?
-     * @param notes Änderungen in Markdown
+     * @param notes Änderungen aller Versionen, die auf die laufende folgen, in Markdown
      */
     public record Release(String current, String latest, boolean newer, String notes, Instant publishedAt,
                           Instant checkedAt) {
@@ -49,16 +51,14 @@ public class ReleaseCheck {
             return known;
         }
         try {
-            HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(10)).header("Accept", "application/vnd.github+json").build(),
-                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = get(url);
             JsonNode release = response.statusCode() == 200 ? mapper.readTree(response.body()) : mapper.missingNode();
             String tag = release.path("tag_name").asText();
             if (!VERSION.matcher(tag).matches()) {
                 throw ApiException.conflict("GitHub nennt gerade keine Version (Antwort " + response.statusCode() + ").");
             }
             known = new Release(current, tag.replaceFirst("^v", ""), compare(tag, current) > 0,
-                    release.path("body").asText(), Instant.parse(release.path("published_at").asText()), Instant.now());
+                    notes(tag, release.path("body").asText()), Instant.parse(release.path("published_at").asText()), Instant.now());
             return known;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -66,6 +66,29 @@ public class ReleaseCheck {
             // Gleiche Meldung wie bei einer unterbrochenen Abfrage.
         }
         throw ApiException.conflict("GitHub ist gerade nicht erreichbar. Versuche es später noch einmal.");
+    }
+
+    private HttpResponse<String> get(String address) throws IOException, InterruptedException {
+        return http.send(HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/vnd.github+json").build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** Auch die Änderungen übersprungener Versionen. Gibt GitHub die Liste nicht her, bleibt es bei der neuesten. */
+    private String notes(String latest, String newest) throws InterruptedException {
+        List<Changelog.Section> all = new ArrayList<>();
+        try {
+            HttpResponse<String> response = get(url.replaceFirst("/latest$", "") + "?per_page=100");
+            for (JsonNode release : response.statusCode() == 200 ? mapper.readTree(response.body()) : mapper.createArrayNode()) {
+                String tag = release.path("tag_name").asText();
+                if (!release.path("draft").asBoolean() && !release.path("prerelease").asBoolean() && VERSION.matcher(tag).matches()) {
+                    all.add(new Changelog.Section(tag.replaceFirst("^v", ""), release.path("body").asText().strip()));
+                }
+            }
+        } catch (IOException e) {
+            return newest;
+        }
+        List<Changelog.Section> fresh = Changelog.between(all, current, latest).stream().sorted((a, b) -> compare(b.version(), a.version())).toList();
+        return fresh.size() < 2 ? newest : Changelog.join(fresh);
     }
 
     /** Vergleicht Versionen der Form 1.2.3. Eine Vorabversion (1.2.3-SNAPSHOT) liegt vor der fertigen. */

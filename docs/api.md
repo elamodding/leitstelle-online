@@ -127,6 +127,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `GET /api/v1/creator` | eigene Creator-Codes: `code`, `active`, `registrations`, `welcome` und `steps` (`count`, `reward`, `reachedAt`). Belohnungen sind `{ "credits", "points", "boosters" }` |
 | `POST /api/v1/creator/ask` | `{ "ask" }`: ob das Spiel jetzt nach einem Code fragt. Zählt mit, nur für vor Version 0.45.0 Registrierte |
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
+| `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
 | `POST /api/v1/creator/redeem` | `{ "code" }` nachtragen, Antwort: die Belohnung. Nicht in den letzten 24 Stunden gefragt, eigener Code oder schon einer eingegeben: 409 |
 | `GET /api/v1/newsletter` | `active`, `verified` (Adresse bestätigt), `available` (Mailversand eingerichtet), `reward` (Credits fürs erste Aktivieren), `keepHours`, `loss` und `lossUntil` (so viel kostet das Abbestellen bis dahin) |
 | `PUT /api/v1/newsletter` | `{ "active" }`, Antwort `{ "newsletter", "credits" }`, `credits` negativ, wenn sie zurückgehen. Aktivieren ohne bestätigte Adresse oder Mailversand: 409 |
@@ -882,6 +883,27 @@ nicht: 409.
 | `DELETE /api/v1/courses/{id}` | vor Beginn: Der Veranstalter sagt ab, andere melden nur ihre Leute ab. Alle Beteiligten bekommen ihr Geld zurück, die Fahrzeuge kehren um |
 | `PUT /api/v1/buildings/{id}/sharing` | `{ "rooms": 2, "fee": 500 }`: Lehrsäle der eigenen Schule für den Verbund freigeben. `limits.courseSharing` sagt, ob das geht, `limits.courseMaxFee` nennt die Höchstgebühr |
 | `GET /api/v1/alliance/schools` | Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen, Felder wie beim Gebäude, dazu `owner` |
+
+### Globale Schulen
+
+Schulen des Teams stehen in `world.globalSchools` von [GET /api/v1/world](#get-apiv1world). Änderungen kommen als `globalSchool.updated` und
+`globalSchool.removed` an alle.
+
+```json
+{ "id": 1, "typeId": 12, "name": "Landesschule", "place": "Neudrossenfeld", "lat": 50.0, "lon": 11.5, "active": true,
+  "plans": [{ "id": 4, "training": "gefahrgut", "seats": 20, "price": 25000, "firstMinute": 0, "everyMinutes": 120, "durationMinutes": 180 }],
+  "courses": [{ "id": 77, "training": "gefahrgut", "startsAt": "…", "endsAt": "…", "participants": 3, "seats": 20, "price": 25000 }] }
+```
+
+- Je Lehrgang im Plan ist immer der nächste Termin offen. `firstMinute` ist eine Minute des Tages nach deutscher Zeit
+- Anmelden und abmelden geht wie bei anderen Lehrgängen mit `POST /api/v1/courses/{id}/participants` und `DELETE /api/v1/courses/{id}`, Antwort `204`
+- Kommt das Fahrzeug erst nach dem Beginn an, bucht der Server den nächsten Termin nach der Ankunft mit genug freien Plätzen
+- `409` in der Übungsstadt und wenn der Unterricht schon läuft
+
+**Verwaltung** (Recht `CONTENT`): `GET`, `POST /api/v1/admin/global-schools`, `PUT` und `DELETE /api/v1/admin/global-schools/{id}`. Der Body hat
+`type` (Schlüssel eines Gebäudetyps mit Lehrsälen), `name`, `lat`, `lon`, `active` und `plans` wie oben, `id` fehlt bei neuen Lehrgängen.
+`everyMinutes` liegt zwischen 15 und 1440 und teilt einen Tag ohne Rest, `durationMinutes` geht bis 720. `409`, solange ein entfernter Lehrgang oder
+eine abgerissene Schule noch Teilnehmer hat.
 
 ## Alarm- und Ausrückeordnung (AAO)
 
@@ -1840,6 +1862,7 @@ Recht `MODERATION`.
 
 | Aufruf | Wirkung |
 |---|---|
+| `GET /moderation/waiting?after={id}` | `{ "open", "latest", "fresh": [{ "id", "kind", "text" }] }`: Zahl der offenen Fälle und was seit `after` dazukam, ohne `after` bleibt `fresh` leer |
 | `GET /moderation/reports` | `{ "messages", "profiles" }`: offene Fälle, älteste zuerst, je höchstens 50; Fälle zu gleichem oder höherem Rang sieht nur der Owner |
 | `POST /moderation/messages/{id}/resolve` | Meldung zu einer Chatnachricht abschließen |
 | `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
@@ -2031,6 +2054,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
 | `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |
 | `creator.asks` | 0 bis 20, 0 = nie fragen |
+| `discord.reminderDays` | 0 bis 365, 0 = nie erinnern |
 | `newsletter.updates`, `newsletter.events`, `newsletter.news` | `true`, `false` |
 | `newsletter.updateHours` / `newsletter.perMinute` | 0 bis 720 / 1 bis 200 |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
@@ -2046,6 +2070,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `radio.ai` / `radio.aiHours` / `radio.aiShare` / `radio.aiKeep` | Schalter / 1 bis 168 / 0 bis 100 / 5 bis 200 |
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |
+| `alliance.missionKm` | 0 bis 2.000 km, 0 = alle. Freigegebene Einsätze anderer blendet die Oberfläche darüber aus |
 | `alliance.maxMajors` / `alliance.majorMinMembers` | 1 bis 10 / 1 bis 50 |
 | `alliance.majorCooldownMinutes` | 0 bis 10.080 |
 | `map.south`, `map.north` / `map.west`, `map.east` | 47 bis 56 / 5 bis 16; Süden unter Norden, Westen unter Osten |

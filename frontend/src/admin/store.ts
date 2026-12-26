@@ -8,7 +8,7 @@ import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type PageKey =
   | 'dashboard' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'booster' | 'meilensteine' | 'creator' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
+  | 'events' | 'booster' | 'meilensteine' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
 
 /** `permission` fehlt bei Seiten, die nur der Owner sieht. */
 export const PAGES: { key: PageKey; label: string; permission?: Permission }[] = [
@@ -25,6 +25,7 @@ export const PAGES: { key: PageKey; label: string; permission?: Permission }[] =
   { key: 'booster', label: 'Booster und Belohnungen', permission: 'BOOSTERS' },
   { key: 'meilensteine', label: 'Meilensteine', permission: 'BOOSTERS' },
   { key: 'creator', label: 'Creator-Codes', permission: 'CREATORS' },
+  { key: 'schulen', label: 'Globale Schulen', permission: 'CONTENT' },
   { key: 'moderation', label: 'Moderation', permission: 'MODERATION' },
   { key: 'kommunikation', label: 'Kommunikation', permission: 'COMMUNICATION' },
   { key: 'tickets', label: 'Tickets', permission: 'TICKETS' },

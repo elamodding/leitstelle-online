@@ -17,7 +17,7 @@ export const WAITS = [
 const LONGEST_SECONDS = 12 * 3600
 
 /** Der Unterricht hat noch nicht begonnen. */
-export const isOpen = (course: Course, now: number) => new Date(course.startsAt).getTime() > now
+export const isOpen = (course: Pick<Course, 'startsAt'>, now: number) => new Date(course.startsAt).getTime() > now
 
 /** Unterrichtszeit in Sekunden, wie der Server sie rechnet: nie länger als 12 Stunden. */
 export const courseSeconds = (training: Training, factor: number, boost: number) =>
@@ -28,8 +28,8 @@ export const missingFor = (training: Training, member: Pick<Member, 'trainings'>
   training.requires.filter((key) => !member.trainings.includes(key))
 
 /** Eigene Leute in einem Lehrgang. */
-export const ownIn = (course: Course, members: Member[]) =>
-  members.filter((m) => m.course === course.training && m.courseEndsAt === course.endsAt)
+export const ownIn = (course: Pick<Course, 'id'>, members: Member[]) =>
+  members.filter((m) => m.courseId === course.id)
 
 /** Steht auf der Wache, einsatzbereit oder nicht. */
 export const isHome = (vehicle: Pick<Vehicle, 'status' | 'schoolTrip'> | undefined) =>

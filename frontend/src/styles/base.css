@@ -176,6 +176,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   color: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
 }
+/* Schulen des Teams gehören allen. */
+.marker-global { outline: 2px solid #fff; outline-offset: 2px; }
 .marker-mission { border-radius: 50% 50% 50% 4px; background: var(--phase); color: var(--phase-text); }
 /* Nicht nur die Farbe sagt, dass hier noch etwas fehlt. */
 .marker-mission.phase-short::before { content: '!'; position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border: 2px solid #111; border-radius: 50%; background: #fff; color: #111; font: 800 12px/12px var(--font-body); text-align: center; }

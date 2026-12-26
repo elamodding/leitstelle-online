@@ -84,6 +84,15 @@ export function airDistance(a: Point, b: Point): number {
   return Math.hypot(x, (b.lat - a.lat) * rad) * 6_371_000
 }
 
+/**
+ * Blendet freigegebene Einsätze anderer aus, die weiter als `km` von jeder eigenen Wache weg sind. Großlagen, eigene Einsätze und solche mit
+ * eigenen Fahrzeugen bleiben, ohne Wache oder ohne Grenze alles.
+ */
+export function isInReach(mission: Mission, me: number | undefined, km: number, stations: Point[], involved: (id: number) => boolean): boolean {
+  return !km || !stations.length || mission.major || mission.global || mission.ownerId === me || !mission.allianceId
+    || stations.some((s) => airDistance(s, mission) <= km * 1000) || mission.queued.some((q) => q.userId === me) || involved(mission.id)
+}
+
 /** Filtert und sortiert die Einsatzliste. Ohne Statusfilter erscheinen alle Einsätze, `persons` zeigt nur solche mit Personen. */
 export function arrangeMissions(
   missions: Mission[],

@@ -64,7 +64,7 @@ class DiscordTest extends AdminFixtures {
     private void clearAll() {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
-        for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+        for (String table : List.of("moderation_news", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
@@ -274,18 +274,22 @@ class DiscordTest extends AdminFixtures {
         setup();
         // Der Minutentakt kann sich die laufende Version schon gemerkt haben.
         db.sql("DELETE FROM discord_posts WHERE kind = 'release'").update();
-        db.sql("INSERT INTO discord_posts (kind, ref) VALUES ('release', '0.0.1')").update();
+        db.sql("INSERT INTO discord_posts (kind, ref) VALUES ('release', '0.46.0'), ('release', '0.9.0')").update();
         db.sql("INSERT INTO news (title, text, author, published_at) VALUES ('Früher', 'Alt', 'Team', now() - interval '1 day'), "
                 + "('Wartung am Abend', 'Um 22 Uhr', 'Team', now())").update();
+        Object running = ReflectionTestUtils.getField(bot, "version");
+        ReflectionTestUtils.setField(bot, "version", "0.48.0");
         try {
             ReflectionTestUtils.invokeMethod(bot, "post");
             ReflectionTestUtils.invokeMethod(bot, "post");
         } finally {
+            ReflectionTestUtils.setField(bot, "version", running);
             db.sql("DELETE FROM news WHERE title IN ('Früher', 'Wartung am Abend')").update();
         }
 
         assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Wartung am Abend"));
-        assertThat(posts("updates")).singleElement().satisfies(m -> assertThat(m.toString()).contains("ist da"));
+        assertThat(posts("updates")).singleElement().satisfies(m -> assertThat(m.toString()).contains("ist da", "Version 0.48.0", "Version 0.47.0")
+                .doesNotContain("Version 0.46.0"));
     }
 
     private void round() {
@@ -1429,6 +1433,39 @@ class DiscordTest extends AdminFixtures {
             }
             assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), "name", "staff:lead"), true).status()).isEqualTo(400);
         }
+    }
+
+    @Test
+    void theTeamHearsWhatIsNewInTheModeration() {
+        connect();
+        setup();
+        Client bad = player();
+        ok(player().post("/api/v1/players/" + bad.id + "/report", Map.of("reason", "Vertraulich")));
+        eventually().untilAsserted(() -> assertThat(posts("moderation")).singleElement().satisfies(m ->
+                assertThat(m.toString()).contains("Profil gemeldet", bad.name, "<@&" + roleId("Moderation") + ">").doesNotContain("Vertraulich")));
+        Client colleague = admin(Role.MODERATOR);
+        ok(player().post("/api/v1/players/" + colleague.id + "/report", Map.of("reason", "Vertraulich")));
+        eventually().untilAsserted(() -> assertThat(posts("moderation")).hasSize(2));
+        assertThat(posts("moderation").toString()).contains("Teammitglied").doesNotContain(colleague.name);
+        round();
+        assertThat(posts("moderation")).hasSize(2);
+    }
+
+    /** Einmal in sieben Tagen, und nur ohne Verknüpfung. */
+    @Test
+    void theGameRemindsOfLinkingOnceAWeek() throws Exception {
+        String path = "/api/v1/discord/reminder";
+        Client client = player();
+        assertThat(client.post(path, null).body().get("ask").asBoolean()).as("ohne Bot").isFalse();
+        connect();
+        setup();
+        assertThat(client.post(path, null).body().get("ask").asBoolean()).isTrue();
+        assertThat(client.post(path, null).body().get("ask").asBoolean()).isFalse();
+        db.sql("UPDATE users SET discord_reminded_at = now() - interval '6 days 23 hours' WHERE id = :id").param("id", client.id).update();
+        assertThat(client.post(path, null).body().get("ask").asBoolean()).isFalse();
+        db.sql("UPDATE users SET discord_reminded_at = now() - interval '7 days 1 minute' WHERE id = :id").param("id", client.id).update();
+        assertThat(client.post(path, null).body().get("ask").asBoolean()).isTrue();
+        assertThat(linked(LENA).post(path, null).body().get("ask").asBoolean()).isFalse();
     }
 
     @Test

@@ -1,10 +1,10 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
-  MeasureRequest, MessageCase, MissionContent, MissionDetail, Named, Permission, PlayerDetail, PlayerRow,
+  MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
   RankDraft, RankOverview, StaffRole, Team, TextList, TicketOptions, UploadedImage,
 } from './types'
@@ -133,6 +133,10 @@ export const adminApi = {
   grantBoosters: (grant: BoosterGrant) => post<{ players: number }>('/boosters', grant),
   withdrawBooster: (id: number) => remove(`/boosters/${id}`),
   saveSpecial: (id: number, reward: Omit<SpecialReward, 'id'>) => put<SpecialReward>(`/boosters/specials/${id}`, reward),
+  globalSchools: () => get<GlobalSchool[]>('/global-schools'),
+  saveGlobalSchool: (id: number | undefined, school: GlobalSchoolDraft) =>
+    id === undefined ? post<GlobalSchool>('/global-schools', school) : put<GlobalSchool>(`/global-schools/${id}`, school),
+  deleteGlobalSchool: (id: number) => remove<void>(`/global-schools/${id}`),
   milestones: () => get<MilestoneOverview>('/milestones'),
   saveMilestones: (plan: MilestonePlan) => put<MilestoneOverview>('/milestones', plan),
   resetMilestones: () => remove<MilestoneOverview>('/milestones'),
@@ -149,6 +153,7 @@ export const adminApi = {
   saveEvent: (id: number, event: EventDraft) => put<GameEvent>(`/events/${id}`, event),
   deleteEvent: (id: number) => remove(`/events/${id}`),
 
+  waiting: (after?: number) => get<ModerationWaiting>(`/moderation/waiting${after === undefined ? '' : `?after=${after}`}`),
   reports: () => get<{ messages: MessageCase[]; profiles: ProfileCase[] }>('/moderation/reports'),
   resolveMessage: (id: number, body: MeasureRequest) => post(`/moderation/messages/${id}/resolve`, body),
   resolveProfile: (userId: number, body: MeasureRequest) => post(`/moderation/profiles/${userId}/resolve`, body),

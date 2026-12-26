@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.48.0
+
+Schulen für alle Spieler, und in der Einsatzliste steht nur noch, was du erreichen kannst.
+
+Stand 2026-12-26.
+
+### Für Spieler
+
+- **Schulen für alle:** Das Team kann Schulen bauen, an denen jeder lernen darf, auch ohne eigene Schule. Du findest sie im Menü unter „Schulen“ und auf der
+  Karte. Ihre Lehrgänge beginnen von selbst zur angegebenen Uhrzeit
+- Du wählst Leute und Fahrzeug aus und zahlst je Person den angezeigten Preis. Bis zum Beginn meldest du sie kostenlos wieder ab. Dauert der Weg zu lange für
+  den nächsten Termin, kommen sie in den nächsten passenden
+- **Verbundseinsätze in deiner Nähe:** Freigegebene Einsätze anderer siehst du nur noch, wenn sie höchstens 250 km von einer deiner Wachen entfernt sind.
+  Großlagen und Einsätze, bei denen du schon mithilfst, siehst du weiterhin alle
+- **Discord:** Ist dein Konto noch nicht verknüpft, erinnert dich das Spiel höchstens alle 7 Tage daran. Für das Verknüpfen gibt es einmalig Credits
+- **Änderungen im Überblick:** Kommen mehrere Versionen auf einmal, zeigt die Meldung im Discord auch, was die übersprungenen gebracht haben
+- Das kleine Fahrzeug in der Einsatzliste ist neu gezeichnet und wirkt nicht mehr abgeschnitten
+
 ## 0.47.0
 
 Mehr Statistik für deine Leitstelle, du siehst, wer gerade online ist, und das THW fährt weiter hinaus.
