@@ -6,6 +6,7 @@ import DiscordGate from './components/DiscordGate.vue'
 import MessagePage from './components/MessagePage.vue'
 import ToastList from './components/ToastList.vue'
 import { discordResult } from './discordLink'
+import { externalResult } from './externalLogin'
 import { useGame } from './game'
 
 /** Der Admin-Bereich wird erst bei Bedarf geladen, Spieler brauchen seinen Code nicht. */
@@ -15,7 +16,7 @@ const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('
 const game = useGame()
 onMounted(() => {
   if (isAdmin) return
-  const result = discordResult(location.search)
+  const result = discordResult(location.search) ?? externalResult(location.search)
   if (result) {
     game.toast(result.text, result.kind)
     history.replaceState(history.state, '', location.pathname)

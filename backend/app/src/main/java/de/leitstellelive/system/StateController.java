@@ -1,8 +1,10 @@
 package de.leitstellelive.system;
 
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.users.IdentityProvider;
 import de.leitstellelive.users.PasswordReset;
 import de.leitstellelive.users.SessionUser;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,14 +18,16 @@ class StateController {
     private final WorldService worlds;
     private final GameSettings settings;
     private final PasswordReset resets;
+    private final List<IdentityProvider> providers;
     private final String version;
 
-    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings, PasswordReset resets,
+    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings, PasswordReset resets, List<IdentityProvider> providers,
                     @Value("${app.version}") String version) {
         this.snapshots = snapshots;
         this.worlds = worlds;
         this.settings = settings;
         this.resets = resets;
+        this.providers = providers;
         this.version = version;
     }
 
@@ -33,6 +37,7 @@ class StateController {
         return Map.of("version", version,
                 "registrationOpen", settings.getBoolean("system.registrationOpen"),
                 "passwordReset", resets.channels(),
+                "logins", providers.stream().filter(IdentityProvider::ready).map(IdentityProvider::key).sorted().toList(),
                 "maintenance", settings.getBoolean("system.maintenance"));
     }
 

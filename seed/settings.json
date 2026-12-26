@@ -1,6 +1,7 @@
 {
   "economy.startCredits": 150000,
   "economy.discordLinkCredits": 15000,
+  "economy.emailCredits": 10000,
   "economy.missionCreditsFactor": 1.0,
   "economy.patientCredits": 300,
   "economy.wrongDepartmentFactor": 0.5,

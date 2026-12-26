@@ -1,7 +1,7 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type { Booster, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
-  GalleryEntry, ImageKind,
+  GalleryEntry, ImageKind, LoginProvider,
 } from '@/lib/types'
 
 /** Von unten nach oben wie in Role.java. */
@@ -230,7 +230,7 @@ export interface Deployment {
 export interface PlayerRow {
   id: number
   name: string
-  email: string
+  email?: string
   role: Role
   credits: number
   rankPoints: number
@@ -245,7 +245,7 @@ export interface PlayerRow {
 export interface Account {
   id: number
   name: string
-  email: string
+  email?: string
   role: Role
   credits: number
   rankPoints: number
@@ -256,6 +256,9 @@ export interface Account {
   mutedUntil?: string
   notes: string
   secondFactor: boolean
+  emailVerified: boolean
+  password: boolean
+  logins: LoginProvider[]
 }
 
 /** Vom Team gesetzte Einschränkungen und Notizen eines Kontos. */
@@ -687,6 +690,17 @@ export interface AiAttempt {
   at: string
   rating?: { strength: number; reason: string }
   error?: string
+}
+
+export interface LoginsState {
+  discord: boolean
+  google: boolean
+  googleId: string
+  hasSecret: boolean
+  /** Weiterleitungs-URI für die Google Cloud Console, fehlt ohne Adresse des Spiels. */
+  redirect?: string
+  /** Anbieter, die auf der Anmeldeseite gerade erscheinen. */
+  ready: LoginProvider[]
 }
 
 export interface MailState {

@@ -122,9 +122,9 @@ public class IpBlocks extends OncePerRequestFilter {
         // Ohne Sitzung bleibt der Weg zur Anmeldung offen, sonst käme auch das Team nicht hinein. Spieler weist sie ab.
         boolean player = auth != null && auth.getPrincipal() instanceof SessionUser user && !user.role().isStaff()
                 && !path.equals("/api/v1/auth/login") && !path.equals("/api/v1/auth/logout");
-        boolean register = path.equals("/api/v1/auth/register");
+        boolean register = path.startsWith("/api/v1/auth/register");
         if ((player || register) && isBlocked(request.getRemoteAddr())) {
-            if (path.equals(DiscordLogin.CALLBACK)) {
+            if ((path.equals(DiscordLogin.CALLBACK) || path.equals(GoogleIdentity.CALLBACK))) {
                 DiscordLogin.toGame(response);
                 return;
             }

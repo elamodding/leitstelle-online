@@ -85,7 +85,6 @@ public class PlayerController {
     record LoginRequest(@NotNull(message = "Der Name fehlt.") @Pattern(regexp = "[\\p{L}\\p{N}_.-]{3,24}",
             message = "Der Name braucht 3 bis 24 Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich.")
                         String name,
-                        @NotBlank(message = "Die E-Mail-Adresse fehlt.")
                         @Email(message = "Die E-Mail-Adresse ist ungültig.")
                         @Size(max = 200, message = "Die E-Mail-Adresse ist zu lang.") String email) {
     }
@@ -209,7 +208,7 @@ public class PlayerController {
         Account before = manage(admin, id);
         players.rename(id, body.name, body.email);
         audit.log(admin, "Zugangsdaten geändert", target(before), null,
-                Map.of("name", before.name(), "email", before.email()), body);
+                Map.of("name", before.name(), "email", before.email() == null ? "" : before.email()), body);
         return players.account(id);
     }
 

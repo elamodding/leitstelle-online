@@ -10,6 +10,8 @@ app:
   release-url: ${RELEASE_URL:https://api.github.com/repos/elamodding/leitstelle-online/releases/latest}
   # Discord-Bot, eingerichtet wird er im Admin-Bereich.
   discord-url: ${DISCORD_URL:https://discord.com/api}
+  google-token-url: ${GOOGLE_TOKEN_URL:https://oauth2.googleapis.com/token}
+  google-user-url: ${GOOGLE_USER_URL:https://openidconnect.googleapis.com/v1/userinfo}
   discord-gateway: ${DISCORD_GATEWAY:wss://gateway.discord.gg/}
   # Profil-Einbettung für Meldungen über neue Videos.
   tiktok-url: ${TIKTOK_URL:https://www.tiktok.com}

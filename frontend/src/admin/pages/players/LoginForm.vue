@@ -15,9 +15,9 @@ const password = ref<string>()
 const busy = ref(false)
 watch(() => `${props.account.name}\n${props.account.email}`, () => {
   name.value = props.account.name
-  email.value = props.account.email
+  email.value = props.account.email ?? ''
 }, { immediate: true })
-const changed = computed(() => name.value !== props.account.name || email.value !== props.account.email)
+const changed = computed(() => name.value !== props.account.name || email.value !== (props.account.email ?? ''))
 
 async function save() {
   busy.value = true
@@ -42,7 +42,7 @@ async function reset() {
     <form v-if="admin.can('PLAYERS_LOGIN')" class="login" @submit.prevent="save">
       <div class="fields">
         <label class="field">Name <input v-model.trim="name" class="input" minlength="3" maxlength="24" autocomplete="off" required /></label>
-        <label class="field">E-Mail <input v-model.trim="email" class="input" type="email" maxlength="200" autocomplete="off" required /></label>
+        <label class="field">E-Mail <input v-model.trim="email" class="input" type="email" maxlength="200" autocomplete="off" :required="!!account.email" /></label>
       </div>
       <div class="actions"><button class="btn btn-primary" :disabled="busy || !changed">Speichern</button></div>
     </form>

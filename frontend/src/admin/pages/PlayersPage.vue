@@ -61,7 +61,7 @@ watch(() => admin.id, (id) => id === undefined && load())
               <button type="button" class="link" @click="admin.go('spieler', row.id)">{{ row.name }}</button>
               <span v-if="row.bannedUntil && isActive(row.bannedUntil)" class="tag tag-bad" :title="formatUntil(row.bannedUntil)">gesperrt</span>
             </td>
-            <td>{{ row.email }}</td>
+            <td>{{ row.email ?? '–' }}</td>
             <td>{{ admin.roleName(row.role) }}</td>
             <td :title="`${formatNumber(row.rankPoints)} Punkte`">{{ rankAt(admin.ranks, row.rankPoints)?.name }}</td>
             <td class="num">{{ formatNumber(row.credits) }}</td>

@@ -93,7 +93,8 @@ class AdminSessionController {
             throw ApiException.conflict("Der zweite Faktor ist schon eingerichtet.");
         }
         if (!users.isPassword(user.id(), body.password)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Das Passwort ist falsch.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Das Passwort ist falsch. Hast du noch keins, bestätige in den Einstellungen "
+                    + "des Spiels eine E-Mail-Adresse und lege es mit „Passwort vergessen?“ fest, oder lass dir vom Owner eins geben.");
         }
         String secret = Totp.newSecret();
         session.setAttribute(PENDING_SECRET, secret);

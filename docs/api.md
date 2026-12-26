@@ -88,8 +88,10 @@ Bei einem Ausfall ist `status` `"gestört"`.
 Öffentliche Angaben für die Anmeldeseite.
 
 ```json
-{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "maintenance": false }
+{ "version": "0.9.3", "registrationOpen": true, "passwordReset": ["DISCORD", "MAIL"], "logins": ["DISCORD", "GOOGLE"], "maintenance": false }
 ```
+
+`logins`: Anbieter, mit denen man sich gerade registrieren und anmelden kann.
 
 `passwordReset`: Wege, auf denen ein Code für ein neues Passwort kommt. Leer: Das kann nur das Team.
 
@@ -108,6 +110,20 @@ Legt ein Konto an, bucht das Startkapital und meldet an. Antwort: Profil.
 
 Name: 3 bis 24 Zeichen (Buchstaben, Ziffern, `_ . -`), ohne Wörter aus dem [Wortfilter](#moderation) (400).
 Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
+
+### Anmelden mit Discord und Google
+
+| Aufruf | Wirkung |
+| --- | --- |
+| `POST /api/v1/auth/external/{discord,google}` | `{ "url" }`: Seite des Anbieters. Nicht eingerichtet: 409 |
+| `GET /api/v1/auth/google/callback` | Hierher schickt Google den Browser zurück, Discord nach `/api/v1/discord/callback`. Leitet nach `/` (angemeldet) oder `/?anmeldung=` mit `neu` (Spielername fehlt), `verbunden`, `grund` (siehe nächste Zeile), `geschlossen`, `abgebrochen` oder `fehler` |
+| `GET /api/v1/auth/external` | `error`: Grund einer Ablehnung, nur einmal. `pending`: `provider`, `name` (Vorschlag), `email`, wenn das Konto noch fehlt |
+| `POST /api/v1/auth/register/external` | `{ "name" }` legt das Konto an und meldet an. Ohne vorherigen Weg über den Anbieter oder bei vergebenem Namen: 409 |
+| `GET /api/v1/me/account` | `email`, `verified`, `waiting` (dorthin ist ein Code unterwegs), `available` (Mailversand eingerichtet), `reward` (Credits für das Bestätigen), `password` (Konto hat eins), `logins` |
+| `PUT /api/v1/me/email` | `{ "email", "password" }` schickt einen Code, 30 Minuten gültig. Für eine andere Adresse als bisher braucht es das Passwort (400) oder bei Konten ohne Passwort eine höchstens 30 Minuten alte Anmeldung (409). Antwort wie `account` |
+| `POST /api/v1/me/email/confirm` | `{ "code" }`, Antwort `{ "account", "credits" }`. Erst jetzt gilt die Adresse. Falsch oder abgelaufen: 400 |
+| `POST /api/v1/me/logins/{discord,google}` | `{ "password" }` verbindet den Anbieter mit dem eigenen Konto (Passwort oder frische Anmeldung wie bei `/me/email`), Antwort `{ "url" }` |
+| `DELETE /api/v1/me/logins/{discord,google}` | Trennen. Ohne Passwort muss ein anderer Weg bleiben, sonst 409 |
 
 ### POST /api/v1/auth/forgot und /reset
 
@@ -1850,6 +1866,8 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /server/update` | Auftrag: neueste Version installieren. Läuft sie schon: 409 |
 | `POST /server/setup` | `{ "domain": "spiel.example.de", "email": "...", "port": 80 }`: Auftrag, Server neu einrichten. Leere Domain: nur IP-Adresse |
 | `POST /server/memory` | `{ "app": 4, "routing": 6 }` in GB |
+| `GET /login-setup` | `discord`, `google` (anbieten), `googleId`, `hasSecret`, `redirect` (Weiterleitungs-URI für Google), `ready` (wie `logins`) |
+| `PUT /login-setup` | `{ "discord", "google", "googleId", "googleSecret" }`, leeres `googleSecret` behält das gespeicherte, solange die Client-ID gleich bleibt. Es wird nie zurückgegeben |
 | `GET /mail` | `active`, `host`, `port`, `security` (`TLS`, `STARTTLS`, `NONE`), `username`, `hasPassword`, `sender`, `channels` (wie `passwordReset`) |
 | `PUT /mail` | `{ "host", "port", "security", "username", "password", "sender" }`, leeres `password` behält das gespeicherte, solange Server und Benutzername gleich bleiben |
 | `DELETE /mail` | schaltet den Mailversand ab |

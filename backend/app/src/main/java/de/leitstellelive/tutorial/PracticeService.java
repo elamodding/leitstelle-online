@@ -25,7 +25,7 @@ public class PracticeService {
     }
 
     /** Geschenke während der Übung behält der Spieler, denn abholen kann er sie nur einmal. */
-    private static final List<String> GIFTS = List.of("daily", "special", "admin", "discord", "event");
+    private static final List<String> GIFTS = List.of("daily", "special", "admin", "discord", "email", "event");
 
     private final JdbcClient db;
     private final Json json;

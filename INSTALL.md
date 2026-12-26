@@ -250,6 +250,8 @@ Verknüpfte
 Spieler speichert es mit Name und Kennung, bis sie die Verknüpfung lösen, Eingriffe der Moderation 180 Tage. Den Namen jedes
 neu registrierten Spielers schickt es in einen Kanal nur für das Team, abschaltbar. Nenne das in deiner Datenschutzerklärung.
 
+Melden sich Spieler mit Google an, braucht der Server ausgehend `oauth2.googleapis.com` und `openidconnect.googleapis.com` auf Port 443.
+
 ### KI für die Öffentlichkeitsarbeit
 
 Freiwillige Feuerwehren gewinnen Mitglieder mit selbst beschriebenen Aktionen. Ohne weitere Einrichtung bewertet das

@@ -5,7 +5,6 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.moderation.TextFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -14,18 +13,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -75,27 +66,26 @@ class AuthController {
     private final PasswordReset resets;
     private final UserService users;
     private final PasswordEncoder passwords;
-    private final SecurityContextRepository contexts;
+    private final SignIn signIn;
+    private final EmailConfirm confirm;
     private final RateLimiter limiter;
     private final GameSettings settings;
     private final LoginLog logins;
     private final TextFilter filter;
-    private final IpBlocks blocks;
     /** Vergleichswert für unbekannte Namen, damit die Antwortzeit nichts verrät. */
     private final String dummyHash;
 
-    AuthController(PasswordReset resets, UserService users, PasswordEncoder passwords, SecurityContextRepository contexts,
-                   RateLimiter limiter, GameSettings settings, LoginLog logins, TextFilter filter,
-                   IpBlocks blocks) {
+    AuthController(PasswordReset resets, UserService users, PasswordEncoder passwords, SignIn signIn, EmailConfirm confirm,
+                   RateLimiter limiter, GameSettings settings, LoginLog logins, TextFilter filter) {
         this.resets = resets;
         this.users = users;
         this.passwords = passwords;
-        this.contexts = contexts;
+        this.signIn = signIn;
+        this.confirm = confirm;
         this.limiter = limiter;
         this.settings = settings;
         this.logins = logins;
         this.filter = filter;
-        this.blocks = blocks;
         this.dummyHash = passwords.encode("unbekanntes-konto");
     }
 
@@ -110,7 +100,8 @@ class AuthController {
         limiter.check("register:" + RateLimiter.network(request.getRemoteAddr()), 10, Duration.ofHours(1));
         SessionUser user = users.register(body.name, body.email, body.password, Role.PLAYER);
         logins.add(user.id(), LoginLog.Kind.REGISTER, request);
-        startSession(user, request, response);
+        signIn.start(user, request, response);
+        confirm.welcome(user.id(), body.email);
         return users.profile(user.id());
     }
 
@@ -122,28 +113,15 @@ class AuthController {
         String attempts = "login-name:" + network + ":" + body.login.trim().toLowerCase(Locale.ROOT);
         limiter.check(attempts, 8, Duration.ofMinutes(15));
         var login = users.findLogin(body.login);
-        String hash = login.map(UserService.Login::passwordHash).orElse(dummyHash);
+        String hash = login.map(UserService.Login::passwordHash).filter(h -> !h.isEmpty()).orElse(dummyHash);
         boolean matches = body.password.getBytes(StandardCharsets.UTF_8).length <= 72
                 && passwords.matches(body.password, hash);
         if (!matches || login.isEmpty()) {
             logins.add(login.map(UserService.Login::id).orElse(null), LoginLog.Kind.FAILED, request);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Name oder Passwort ist falsch.");
         }
-        Instant bannedUntil = login.get().bannedUntil();
-        if (bannedUntil != null && bannedUntil.isAfter(Instant.now())) {
-            String reason = login.get().banReason();
-            throw new ApiException(HttpStatus.FORBIDDEN, "Dein Konto ist "
-                    + (bannedUntil.isBefore(UserService.FOREVER) ? "gesperrt bis "
-                    + DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Berlin"))
-                    .format(bannedUntil) + " Uhr." : "dauerhaft gesperrt.")
-                    + (reason == null ? "" : " Grund: " + reason));
-        }
-        if (!login.get().role().isStaff() && blocks.isBlocked(request.getRemoteAddr())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, IpBlocks.MESSAGE);
-        }
+        signIn.login(login.get(), request, response);
         limiter.reset(attempts);
-        logins.add(login.get().id(), LoginLog.Kind.LOGIN, request);
-        startSession(new SessionUser(login.get().id(), login.get().role(), login.get().sessionVersion()), request, response);
         return users.profile(login.get().id());
     }
 
@@ -170,18 +148,5 @@ class AuthController {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw ApiException.badRequest("Das Passwort ist zu lang (höchstens 72 Zeichen).");
         }
-    }
-
-    private void startSession(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
-        // Immer eine neue Sitzung: gegen Session-Fixation, und die Bestätigung des zweiten Faktors gilt nicht weiter.
-        HttpSession previous = request.getSession(false);
-        if (previous != null) {
-            previous.invalidate();
-        }
-        request.getSession(true);
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
-        SecurityContextHolder.setContext(context);
-        contexts.saveContext(context, request, response);
     }
 }

@@ -120,6 +120,7 @@ class SettingsService {
             system("Start", "system.registrationOpen", "Registrierung offen", Kind.BOOLEAN, 0, 1),
             system("Start", "economy.startCredits", "Startkapital neuer Spieler", Kind.INTEGER, 0, 1_000_000_000),
             system("Start", "economy.discordLinkCredits", "Einmalige Credits für das Verknüpfen mit Discord, 0 = keine", Kind.INTEGER, 0, 1_000_000_000),
+            system("Start", "economy.emailCredits", "Credits für die bestätigte E-Mail-Adresse nach dem Registrieren mit Discord, 0 = keine", Kind.INTEGER, 0, 1_000_000_000),
             system("Start", "game.freeStations", "Kostenlose erste Wachen", Kind.INTEGER, 0, 10),
             system("Einsatztempo", "game.maxSpeed", "Häufigkeit neuer Einsätze: höchste Stufe für Spieler, 1 = normal", Kind.DECIMAL, 1, 10),
             system("Einsatztempo", "missions.workFactor", "Arbeitstempo am Einsatzort für alle, gilt ab dem nächsten Arbeitsbeginn", Kind.FACTOR, 0.25, 10),

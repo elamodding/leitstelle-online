@@ -1329,11 +1329,36 @@ export interface Place {
   lon: number
 }
 
+export type LoginProvider = 'DISCORD' | 'GOOGLE'
+
+/** Adresse, Passwort und Anbieter des eigenen Kontos. */
+export interface EmailState {
+  email?: string
+  verified: boolean
+  /** An diese Adresse ist ein Code unterwegs. */
+  waiting?: string
+  /** Das Spiel kann zurzeit E-Mails verschicken. */
+  available: boolean
+  /** Credits, die das Bestätigen diesem Konto noch bringt. */
+  reward: number
+  password: boolean
+  logins: LoginProvider[]
+}
+
+/** Was nach dem Weg über einen Anbieter noch offen ist. */
+export interface ExternalOutcome {
+  error?: string
+  /** Neues Konto, dem noch der Spielername fehlt. */
+  pending?: { provider: LoginProvider; name: string; email?: string }
+}
+
 export interface PublicConfig {
   version: string
   registrationOpen: boolean
   /** Wege, auf denen ein Code für ein neues Passwort kommt. Leer: Das kann nur das Team. */
   passwordReset: ('DISCORD' | 'MAIL')[]
+  /** Anbieter, mit denen man sich registrieren und anmelden kann. */
+  logins: LoginProvider[]
   maintenance: boolean
 }
 

@@ -6,6 +6,7 @@ import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp, formatUntil } from '../../dates'
 import { useAdmin } from '../../store'
+import { PROVIDERS } from '@/externalLogin'
 import type { PlayerDetail } from '../../types'
 import LoginForm from './LoginForm.vue'
 import MessageForm from './MessageForm.vue'
@@ -30,7 +31,8 @@ async function remove() {
       <h2>Fakten</h2>
       <dl class="facts">
         <dt>Nummer</dt><dd>{{ account.id }}</dd>
-        <dt>E-Mail</dt><dd>{{ account.email }}</dd>
+        <dt>E-Mail</dt><dd>{{ account.email ? `${account.email} (${account.emailVerified ? 'bestätigt' : 'nicht bestätigt'})` : '–' }}</dd>
+        <dt>Anmeldung</dt><dd>{{ [account.password && 'Passwort', ...account.logins.map((l) => PROVIDERS[l])].filter(Boolean).join(', ') }}</dd>
         <dt>Credits</dt><dd>{{ formatNumber(account.credits) }}</dd>
         <dt>Rangpunkte</dt><dd>{{ formatNumber(account.rankPoints) }}</dd>
         <dt>Registriert</dt><dd>{{ formatStamp(account.createdAt) }}</dd>

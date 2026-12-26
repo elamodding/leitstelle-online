@@ -63,7 +63,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
-                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards")) {
+                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff_ranks").update();
@@ -742,6 +742,14 @@ class DiscordTest extends AdminFixtures {
         Thread.sleep(500);
         assertThat(discord.messages.values().stream().flatMap(List::stream).map(Object::toString)).noneMatch(m -> m.matches("(?s).*`[A-Z0-9]{8}`.*"));
         db.sql("UPDATE discord_links SET linked_at = now() - interval '8 days'").update();
+        // Ohne Passwort bliebe eine Übernahme unbemerkt, deshalb zählt dort nur die Anmeldung über Discord.
+        String hash = db.sql("SELECT password_hash FROM users WHERE id = :id").param("id", player.id).query(String.class).single();
+        db.sql("UPDATE users SET password_hash = '' WHERE id = :id").param("id", player.id).update();
+        ok(other.post("/api/v1/auth/forgot", Map.of("login", player.name)));
+        eventually().until(() -> db.sql("SELECT count(*) FROM password_resets WHERE user_id = :id").param("id", player.id).query(Long.class).single() == 1);
+        Thread.sleep(500);
+        assertThat(discord.messages.values().stream().flatMap(List::stream).map(Object::toString)).noneMatch(m -> m.matches("(?s).*`[A-Z0-9]{8}`.*"));
+        db.sql("UPDATE users SET password_hash = :hash WHERE id = :id").param("hash", hash).param("id", player.id).update();
         String request = other.post("/api/v1/auth/forgot", Map.of("login", player.name)).body().get("request").asText();
         String[] code = new String[1];
         eventually().until(() -> discord.messages.values().stream().flatMap(List::stream)
@@ -787,6 +795,59 @@ class DiscordTest extends AdminFixtures {
         links.rewardEarlier();
         assertThat(credits(second)).isEqualTo(before + 15_000);
         assertThat(credits(first)).isEqualTo(rich + 15_000);
+    }
+
+    private String through(Client client) throws Exception {
+        Response page = client.post("/api/v1/auth/external/discord", null);
+        ok(page);
+        return location(client, "/api/v1/discord/callback?code=gut&state=" + page.body().get("url").asText().replaceAll(".*[?&]state=([^&]+).*", "$1"));
+    }
+
+    @Test
+    void playersRegisterWithDiscord() throws Exception {
+        connect();
+        setup();
+        assertThat(new Client().get("/api/v1/config").body().get("logins").toString()).isEqualTo("[]");
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("gameUrl", "https://spiel.example.org");
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        ok(owner.send("PUT", PATH + "/secret", Map.of("secret", FakeDiscord.SECRET), true));
+        assertThat(new Client().get("/api/v1/config").body().get("logins").toString()).isEqualTo("[\"DISCORD\"]");
+
+        Client client = new Client();
+        assertThat(through(client)).isEqualTo("/?anmeldung=neu");
+        assertThat(client.get("/api/v1/auth/external").body().at("/pending/name").asText()).isEqualTo("lena.funk");
+        Response done = client.post("/api/v1/auth/register/external", Map.of("name", client.name));
+        ok(done);
+        client.id = done.body().get("id").asLong();
+        var account = client.get("/api/v1/me/account").body();
+        assertThat(account.has("email")).isFalse();
+        assertThat(account.get("reward").asLong()).isEqualTo(10_000);
+        assertThat(client.get("/api/v1/discord").body().get("name").asText()).as("gleich verknüpft").isEqualTo("lena.funk");
+        assertThat(db.sql("SELECT count(*) FROM transactions WHERE user_id = :id AND ref_type = 'discord'").param("id", client.id)
+                .query(Long.class).single()).isEqualTo(1);
+
+        Client again = new Client();
+        assertThat(through(again)).isEqualTo("/");
+        assertThat(again.get("/api/v1/me").body().get("name").asText()).isEqualTo(client.name);
+
+        // Eine Verknüpfung allein genügt nicht, ein zweites Konto entsteht daraus aber auch nicht.
+        db.sql("DELETE FROM external_logins").update();
+        Client linked = new Client();
+        assertThat(through(linked)).isEqualTo("/?anmeldung=grund");
+        assertThat(linked.get("/api/v1/auth/external").body().get("error").asText()).contains("schon mit einem Spielkonto");
+        // Mit demselben Discord noch einmal von vorn: keine zweite Belohnung für die Adresse.
+        db.sql("DELETE FROM discord_links").update();
+        Client twice = new Client();
+        assertThat(through(twice)).isEqualTo("/?anmeldung=neu");
+        ok(twice.post("/api/v1/auth/register/external", Map.of("name", twice.name)));
+        assertThat(twice.get("/api/v1/me/account").body().get("reward").asLong()).isZero();
+        // Nicht auf dem Server: Das Konto entsteht, verknüpft wird später.
+        discord.account = FakeDiscord.ABSENT;
+        Client absent = new Client();
+        assertThat(through(absent)).isEqualTo("/?anmeldung=neu");
+        ok(absent.post("/api/v1/auth/register/external", Map.of("name", absent.name)));
+        assertThat(absent.get("/api/v1/discord").body().path("name").isTextual()).isFalse();
     }
 
     private void command(String user, List<String> roles, String name, String... options) throws Exception {
