@@ -182,14 +182,13 @@ class AdminContentTest extends AdminFixtures {
 
     /** Sonst arbeiten Disponenten weiter, die niemand mehr entlassen kann. */
     @Test
-    void aStaffedControlCenterStaysOne() {
+    void aStaffedControlCenterStaysAmongSeveral() {
         Client editor = admin(Role.ADMIN);
         Client player = player();
         long station = station(player);
         String path = ADMIN + "/buildings/" + station;
         ok(put(editor, path, Map.of("name", "Wache 1", "level", 0, "extensions", List.of("ils"))));
-        assertThat(put(editor, ADMIN + "/buildings/" + station(player), Map.of("name", "Wache 2", "level", 0, "extensions", List.of("ils"))).status())
-                .as("eine je Spieler").isEqualTo(409);
+        ok(put(editor, ADMIN + "/buildings/" + station(player), Map.of("name", "Wache 2", "level", 0, "extensions", List.of("ils"))));
         db.sql("INSERT INTO dispatchers (building_id, name, hired_at, trained_at) VALUES (:id, 'Test', now(), now())").param("id", station).update();
         assertThat(put(editor, path, Map.of("name", "Wache 1", "level", 0, "extensions", List.of())).status()).isEqualTo(409);
 
