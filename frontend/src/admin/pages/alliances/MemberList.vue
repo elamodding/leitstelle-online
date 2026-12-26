@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RANKS, rankLabel } from '@/lib/alliance'
+import { computed, ref } from 'vue'
 import { formatDate, formatDateTime } from '@/lib/format'
-import type { Rank } from '@/lib/types'
+import AllianceRank from '@/components/AllianceRank.vue'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import TargetSearch from '../../components/TargetSearch.vue'
@@ -14,7 +13,7 @@ const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
 const added = ref<Named>()
 /** Die Leitung wird nur über den eigenen Knopf übertragen. */
-const assignable = RANKS.filter((r) => r !== 'LEADER')
+const assignable = computed(() => props.alliance.ranks.filter((r) => r.kind !== 'LEADER'))
 
 async function change(success: string, action: () => Promise<unknown>) {
   const done = await admin.run(success, action)
@@ -22,9 +21,9 @@ async function change(success: string, action: () => Promise<unknown>) {
   return done
 }
 
-async function setRank(event: Event, userId: number, previous: Rank) {
+async function setRank(event: Event, userId: number, previous: number) {
   const select = event.target as HTMLSelectElement
-  if (!(await change('Rang geändert.', () => adminApi.setRank(userId, select.value as Rank)))) select.value = previous
+  if (!(await change('Rang geändert.', () => adminApi.setRank(userId, Number(select.value))))) select.value = String(previous)
 }
 
 async function add() {
@@ -54,20 +53,20 @@ async function add() {
             </td>
             <td>
               <select
-                v-if="member.rank !== 'LEADER'" class="input rank" :value="member.rank"
-                :aria-label="`Rang von ${member.name}`" @change="setRank($event, member.id, member.rank)"
+                v-if="member.rank.kind !== 'LEADER'" class="input rank" :value="member.rank.id"
+                :aria-label="`Rang von ${member.name}`" @change="setRank($event, member.id, member.rank.id)"
               >
-                <option v-for="rank in assignable" :key="rank" :value="rank">{{ rankLabel(rank) }}</option>
+                <option v-for="rank in assignable" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
               </select>
-              <template v-else>{{ rankLabel(member.rank) }}</template>
+              <AllianceRank v-else :rank="member.rank" />
             </td>
             <td>{{ formatDate(member.joinedAt) }}</td>
             <td>{{ member.lastSeen ? formatDateTime(member.lastSeen) : '–' }}</td>
             <td>
-              <div v-if="member.rank !== 'LEADER'" class="actions">
+              <div v-if="member.rank.kind !== 'LEADER'" class="actions">
                 <ConfirmButton
-                  small title="Leitung übertragen" :text="`${member.name} übernimmt die Leitung. Die bisherige Leitung wird Co-Leitung.`"
-                  @confirm="change('Leitung übertragen.', () => adminApi.setRank(member.id, 'LEADER'))"
+                  small title="Leitung übertragen" :text="`${member.name} übernimmt die Leitung. Die bisherige Leitung bekommt den Rang „${alliance.ranks[1]?.name}“.`"
+                  @confirm="change('Leitung übertragen.', () => adminApi.setRank(member.id, alliance.ranks[0]!.id))"
                 >Leitung übertragen</ConfirmButton>
                 <ConfirmButton
                   small title="Entfernen" :text="`${member.name} aus dem Verbund entfernen?`"

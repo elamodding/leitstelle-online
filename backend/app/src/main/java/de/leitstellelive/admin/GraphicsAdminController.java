@@ -2,6 +2,7 @@ package de.leitstellelive.admin;
 
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.PlayerService.Account;
+import de.leitstellelive.alliances.AllianceImages;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.graphics.GalleryService.Entry;
 import de.leitstellelive.graphics.GalleryService;
@@ -45,11 +46,13 @@ public class GraphicsAdminController {
     }
 
     private final GalleryService gallery;
+    private final AllianceImages allianceImages;
     private final PlayerService players;
     private final AuditService audit;
 
-    GraphicsAdminController(GalleryService gallery, PlayerService players, AuditService audit) {
+    GraphicsAdminController(GalleryService gallery, AllianceImages allianceImages, PlayerService players, AuditService audit) {
         this.gallery = gallery;
+        this.allianceImages = allianceImages;
         this.players = players;
         this.audit = audit;
     }
@@ -100,6 +103,20 @@ public class GraphicsAdminController {
         requireMayJudge(admin, gallery.ownerOf(id));
         GalleryService.UploadedImage image = gallery.deleteImage(id, body.reason.trim());
         audit.log(admin, "Bild eines Spielers gelöscht", new Target("player", image.userId(), image.user()), body.reason.trim(), image, null);
+    }
+
+    /** Logos und Banner der Verbünde. */
+    @GetMapping("/alliance-images")
+    List<AllianceImages.Entry> allianceImages(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page) {
+        return allianceImages.newest(q, Math.max(0, page));
+    }
+
+    @PostMapping("/alliance-images/{id}/delete")
+    @Transactional
+    public void deleteAllianceImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
+        allianceImages.uploader(id).ifPresent(uploader -> requireMayJudge(admin, uploader));
+        AllianceImages.Entry image = allianceImages.judge(id, body.reason.trim());
+        audit.log(admin, "Verbundsbild entfernt", new Target("alliance", image.allianceId(), image.alliance()), body.reason.trim(), image, null);
     }
 
     @PutMapping("/players/{id}/block")

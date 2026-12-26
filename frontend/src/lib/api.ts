@@ -6,6 +6,10 @@ import type {
   AdOffer,
   AaoPreset,
   Alliance,
+  AllianceImageKind,
+  AllianceOverviewData,
+  AllianceProfile,
+  RankDraft,
   AllianceSummary,
   Article,
   Building,
@@ -42,7 +46,6 @@ import type {
   Tempo,
   Protocol,
   PublicConfig,
-  Rank,
   Snapshot,
   StationDetail,
   StationSummary,
@@ -208,6 +211,8 @@ export const api = {
     request<Building>('PUT', `/api/v1/buildings/${id}/staffing`, { volunteer }),
   advertise: (id: number, strength: number, days: number) =>
     request<Building>('POST', `/api/v1/buildings/${id}/advertising`, { strength, days }),
+  planCampaign: (id: number, strength: number, days: number) =>
+    request<Building>('POST', `/api/v1/buildings/${id}/public-relations/planned`, { strength, days }),
   publicRelations: (id: number, description: string, days: number) =>
     request<CampaignOutcome>('POST', `/api/v1/buildings/${id}/public-relations`, { description, days }),
   answerRelations: (id: number, answers: string[]) =>
@@ -303,17 +308,22 @@ export const api = {
   /** Bewerbung zurückziehen oder Einladung ablehnen. */
   withdrawRequest: (id: number) => request<OwnRequest[]>('DELETE', `/api/v1/alliances/${id}/request`),
   joinAlliance: (id: number) => request<Alliance>('POST', `/api/v1/alliances/${id}/join`),
+  allianceOverview: () => request<AllianceOverviewData>('GET', '/api/v1/alliance/overview'),
   allianceMap: () => request<{ buildings: MemberBuilding[]; vehicles: Vehicle[] }>('GET', '/api/v1/alliance/map'),
   dissolveAlliance: () => request<void>('DELETE', '/api/v1/alliance'),
-  saveAllianceProfile: (profile: { name: string; tag: string; description: string; rules: string }) =>
+  saveAllianceProfile: (profile: AllianceProfile) =>
     request<Alliance>('PUT', '/api/v1/alliance/profile', profile),
   saveNotice: (text: string) => request<Alliance>('PUT', '/api/v1/alliance/notice', { text }),
   invite: (name: string) => request<Alliance>('POST', '/api/v1/alliance/invitations', { name }),
   acceptRequest: (userId: number) => request<Alliance>('POST', `/api/v1/alliance/requests/${userId}/accept`),
   /** Bewerbung ablehnen oder Einladung zurückziehen. */
   rejectRequest: (userId: number) => request<Alliance>('DELETE', `/api/v1/alliance/requests/${userId}`),
-  setRank: (userId: number, rank: Rank) =>
-    request<Alliance>('PUT', `/api/v1/alliance/members/${userId}/rank`, { rank }),
+  setRank: (userId: number, rankId: number) =>
+    request<Alliance>('PUT', `/api/v1/alliance/members/${userId}/rank`, { rankId }),
+  /** Alle Ränge auf einmal, von oben nach unten. */
+  saveRanks: (ranks: RankDraft[], known: number[]) => request<Alliance>('PUT', '/api/v1/alliance/ranks', { ranks, known }),
+  uploadAllianceImage: (kind: AllianceImageKind, file: File) => upload<Alliance>(`/api/v1/alliance/images/${kind}`, file),
+  removeAllianceImage: (kind: AllianceImageKind) => request<Alliance>('DELETE', `/api/v1/alliance/images/${kind}`),
   /** Mitglied entfernen, mit der eigenen Nummer austreten. */
   removeMember: (userId: number) => request<void>('DELETE', `/api/v1/alliance/members/${userId}`),
   setTax: (percent: number) => request<Alliance>('PUT', '/api/v1/alliance/tax', { percent }),

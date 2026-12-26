@@ -5,7 +5,6 @@ import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { readyRewards } from '@/lib/rewards'
-import AllianceMenu from './AllianceMenu.vue'
 import UiIcon from './UiIcon.vue'
 
 /** Hauptmenü: am großen Bildschirm eine Leiste am linken Rand, sonst eine Liste unter „Menü“. */
@@ -22,11 +21,14 @@ const ready = computed(() => readyRewards(game.world.rewards, game.now))
 const stock = computed(() => game.world.rewards.boosters.length)
 /** In einer temporären Sitzung geht nur das Spielen selbst, Belohnungen und Ähnliches gehören zum eigenen Account. */
 const own = computed(() => !game.me?.session)
+/** Bewerbungen, die auf eine Entscheidung warten. Ohne Verbund zählen die Einladungen. */
+const pending = computed(() => (game.alliance
+  ? game.can('MEMBERS') ? game.alliance.requests.filter((r) => r.kind === 'APPLICATION').length : 0
+  : game.allianceRequests.filter((r) => r.kind === 'INVITATION').length))
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 
-/** Das Untermenü des Verbunds hält das Menü offen, alles andere öffnet ein Fenster. */
 function choose(event: MouseEvent) {
-  if (!(event.target as Element).closest('[aria-expanded], .more')) open.value = false
+  if (!(event.target as Element).closest('.more')) open.value = false
 }
 function outside(event: MouseEvent) {
   if (!(event.target as Element).closest('.rail, .menu-toggle')) open.value = false
@@ -57,7 +59,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     </button>
     <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
     <button v-if="game.me?.social && !viewedPlayer" class="item" title="Mit den Wachen eines anderen Accounts spielen" @click="game.dialog = { kind: 'social' }"><UiIcon name="people" :size="20" /><span>Sitzung</span></button>
-    <AllianceMenu v-if="!game.me?.social && (all || game.alliance || game.allianceRequests.length)" />
+    <button
+      v-if="!game.me?.social && (all || game.alliance || game.allianceRequests.length)" class="item" data-guide="alliance-open"
+      :aria-label="pending ? `Verbund, ${pending} ${game.alliance ? 'offene Bewerbungen' : 'Einladungen'}` : 'Verbund'" @click="game.dialog = { kind: 'alliance' }"
+    >
+      <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
+    </button>
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
     <button v-if="all" class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
     <button v-if="own && all && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>

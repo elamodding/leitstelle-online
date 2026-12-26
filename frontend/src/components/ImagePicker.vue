@@ -45,7 +45,7 @@ async function send(picture: File, name: string) {
       </ul>
       <p v-else class="empty">Hier stehen später deine schon hochgeladenen Bilder.</p>
     </div>
-    <ImageCropper v-if="file" :file="file" :kind="kind" @close="file = undefined" @done="send" />
+    <ImageCropper v-if="file" :file="file" :kind="kind" @close="file = undefined" @done="send" @fail="game.toast($event, 'error')" />
   </BaseDialog>
 </template>
 

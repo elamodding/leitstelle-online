@@ -28,8 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Personalwerbung. Neue Leute lassen sich nicht einstellen, sie melden sich über die Laufzeit einer Aktion verteilt.
- * Freiwillige Feuerwehren beschreiben ihre Öffentlichkeitsarbeit selbst, sie kostet nichts und wird bewertet. Alle
- * anderen Wachen schalten Werbung gegen Credits.
+ * Freiwillige Feuerwehren beschreiben ihre Öffentlichkeitsarbeit selbst, sie kostet nichts und wird bewertet, oder
+ * lassen sie gegen Credits planen. Alle anderen Wachen schalten Werbung gegen Credits.
  */
 @Service
 public class CampaignService implements JobHandler {
@@ -38,6 +38,14 @@ public class CampaignService implements JobHandler {
     static final String STEP_JOB = "campaign.step";
     /** So viele frühere Beschreibungen eines Spielers dürfen sich nicht wiederholen. */
     private static final int REMEMBERED = 20;
+    /** Geplante Aktionen nach Stärke, die schwächste zuerst. */
+    private static final List<List<String>> PLANS = List.of(
+            List.of("Aushänge beim Bäcker, im Supermarkt und im Rathaus", "Flyer in alle Briefkästen rund um die Wache"),
+            List.of("Infostand auf dem Wochenmarkt mit Fahrzeug zum Anfassen", "Beitrag im Ortsblatt und ein Schnupperabend auf der Wache"),
+            List.of("Besuche in Schulen und Vereinen, danach eine Übung zum Mitmachen", "Löschvorführung auf dem Stadtfest mit Infostand"),
+            List.of("Tag der offenen Tür mit Fahrzeugschau, Vorführungen und Probedienst", "Nacht der Technik auf der Wache mit Probesitzen und Schauübung"),
+            List.of("Aktionswoche mit Schulbesuchen, großer Schauübung, Videos und Tag der offenen Tür",
+                    "Gemeinsame Werbewoche mit Vereinen, Betrieben und Schulen, zum Abschluss ein Familienfest auf der Wache"));
 
     /**
      * @param questions Rückfragen, bevor es eine Bewertung gibt, sonst leer
@@ -106,6 +114,23 @@ public class CampaignService implements JobHandler {
         events.publishEvent(new BuildingChanged(userId, buildingId));
         economy.book(userId, -settings.getLong("campaigns.costPerDay") * strength * days,
                 "Personalwerbung: " + building.name(), "campaign", buildingId);
+        buildings.requireFirstVehicleAffordable(userId);
+        return buildings.find(buildingId).orElseThrow();
+    }
+
+    /** Lässt die Öffentlichkeitsarbeit einer ehrenamtlichen Wache gegen Credits planen, ohne eigene Beschreibung und Bewertung. */
+    @Transactional
+    public Building plan(long userId, long buildingId, int strength, int days) {
+        Building building = buildings.lock(buildingId).orElse(null);
+        requireReady(building, userId, true);
+        db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE building_id = :id AND state = 'ASKED'").param("id", buildingId).update();
+        List<String> plans = PLANS.get(strength - 1);
+        insert(userId, buildingId, "PUBLIC", "RUNNING", strength, days, null,
+                plans.get(ThreadLocalRandom.current().nextInt(plans.size())), null);
+        // Reihenfolge wie in advertise.
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+        economy.book(userId, -settings.getLong("campaigns.planCostPerDay") * strength * days,
+                "Geplante Werbeaktion: " + building.name(), "campaign", buildingId);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();
     }
@@ -223,7 +248,7 @@ public class CampaignService implements JobHandler {
     }
 
     private void requireNew(long userId, String text) {
-        boolean known = db.sql("SELECT description FROM campaigns WHERE user_id = :user AND kind = 'PUBLIC' "
+        boolean known = db.sql("SELECT description FROM campaigns WHERE user_id = :user AND description IS NOT NULL "
                         + "AND state NOT IN ('ASKED', 'ANSWERED') "
                         + "ORDER BY started_at DESC, id DESC LIMIT " + REMEMBERED).param("user", userId)
                 .query(String.class).list().stream().anyMatch(t -> normalized(t).equals(normalized(text)));

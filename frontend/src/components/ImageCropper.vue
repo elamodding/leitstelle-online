@@ -1,21 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { useGame } from '@/game'
-import { crop, cutOut, erase, finish, mirror, pixelsOf, type Point, readImage, rotate } from '@/lib/imaging'
-import type { ImageKind } from '@/lib/types'
+import { crop, cutOut, erase, finish, mirror, pixelsOf, type Point, readImage, rotate, type PictureKind } from '@/lib/imaging'
 import BaseDialog from './BaseDialog.vue'
 
 /** Bild vor dem Hochladen zuschneiden, drehen und freistellen. */
-const props = defineProps<{ file: File; kind: ImageKind }>()
-const emit = defineEmits<{ close: []; done: [file: File, name: string] }>()
+const props = defineProps<{ file: File; kind: PictureKind }>()
+const emit = defineEmits<{ close: []; done: [file: File, name: string]; fail: [text: string] }>()
 const HISTORY = 12
 const TOOLS = [
   { key: 'crop', label: 'Zuschneiden', hint: 'Zieh einen Rahmen um den Teil, der bleiben soll.' },
   { key: 'wand', label: 'Hintergrund löschen', hint: 'Tippe auf eine Fläche, zum Beispiel den Himmel. Ähnliche Farben daneben verschwinden mit.' },
-  { key: 'outline', label: 'Umriss zeichnen', hint: 'Setze rund um das Fahrzeug Punkte und schließe den Umriss ab. Alles außerhalb verschwindet.' },
+  { key: 'outline', label: 'Umriss zeichnen', hint: 'Setze rund um das Motiv Punkte und schließe den Umriss ab. Alles außerhalb verschwindet.' },
 ] as const
 
-const game = useGame()
+const forAlliance = computed(() => props.kind.startsWith('ALLIANCE'))
 const view = useTemplateRef<HTMLCanvasElement>('view')
 const name = ref(props.file.name.replace(/\.[^.]*$/, '').slice(0, 60) || 'Bild')
 const steps = shallowRef<HTMLCanvasElement[]>([])
@@ -31,7 +29,7 @@ onMounted(async () => {
   try {
     steps.value = [await readImage(props.file)]
   } catch {
-    game.toast('Dieses Bild lässt sich nicht öffnen. Nimm eine PNG- oder JPEG-Datei.', 'error')
+    emit('fail', 'Dieses Bild lässt sich nicht öffnen. Nimm eine PNG- oder JPEG-Datei.')
     emit('close')
   }
 })
@@ -130,7 +128,7 @@ async function save() {
   const file = await finish(picture.value, props.kind)
   busy.value = false
   if (file) emit('done', file, name.value.trim())
-  else game.toast('Auf dem Bild ist nichts mehr zu sehen.', 'error')
+  else emit('fail', 'Auf dem Bild ist nichts mehr zu sehen.')
 }
 </script>
 
@@ -156,9 +154,11 @@ async function save() {
           <button type="button" class="btn" @click="change(mirror)">Spiegeln</button>
         </div>
         <label>Gerade richten ({{ angle }}°) <input v-model.number="angle" type="range" min="-45" max="45" step="0.5" @change="straighten" /></label>
-        <label>Name <input v-model="name" class="input" maxlength="60" required /></label>
+        <label v-if="!forAlliance">Name <input v-model="name" class="input" maxlength="60" required /></label>
         <p v-if="kind === 'VEHICLE'" class="muted">Am besten wirkt ein Fahrzeug, das ganz zu sehen und freigestellt ist: gerade von der Seite, oder von oben mit der Front nach oben.</p>
         <p v-else-if="kind === 'BANNER'" class="muted">Banner sind breit, etwa fünfmal so breit wie hoch. Was darüber hinausgeht, schneidet das Fenster ab.</p>
+        <p v-else-if="kind === 'ALLIANCE_LOGO'" class="muted">Logos sind quadratisch und oft klein zu sehen. Was fehlt, füllt durchsichtiger Rand auf.</p>
+        <p v-else-if="kind === 'ALLIANCE_BANNER'" class="muted">Banner sind dreimal so breit wie hoch. Was darüber hinausgeht, fällt oben und unten oder an den Seiten weg.</p>
         <p v-else class="muted">Symbole sind auf der Karte klein. Wenige klare Formen sind dort am besten zu erkennen.</p>
       </form>
     </div>

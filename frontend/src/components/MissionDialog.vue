@@ -184,7 +184,11 @@ async function alarm(goOn = false) {
   // Inzwischen kann ein anderer Einsatz offen oder das Fenster geschlossen sein.
   if (game.dialog?.kind !== 'mission' || game.dialog.id !== id) return
   selected.value = new Map()
-  if (!goOn || !(result.alarmed.length + result.queued.length)) return
+  if (!(result.alarmed.length + result.queued.length)) return
+  if (!goOn) {
+    if (game.closeAfterAlarm) emit('close')
+    return
+  }
   const next = list.nextOpen(id)
   if (next === undefined) {
     game.toast('Kein weiterer offener Einsatz.')
@@ -333,6 +337,7 @@ function onClick(event: MouseEvent) {
       <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
       <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
+      <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button v-if="several" class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
       <button v-if="mission.major && !mission.global && game.can('MAJOR')" class="btn" :disabled="busy" @click="abortMajor">Großlage beenden</button>
@@ -364,6 +369,7 @@ h4 b { margin-left: 4px; color: var(--text-muted); }
 .other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; }
 .all { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .reports { margin-top: 22px; }
+.stay { display: flex; align-items: center; gap: 6px; }
 .keys { margin-left: auto; align-self: center; }
 .simple { grid-template: auto auto 1fr / minmax(0, 2fr) minmax(0, 3fr); height: auto; }
 .simple .situation { grid-row: 2; }

@@ -1,26 +1,33 @@
 package de.leitstellelive.alliances;
 
-import java.util.EnumSet;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 
-/** Ränge im Verbund und ihre Rechte. Neue Rechte werden nur hier zugeordnet. */
-public enum Rank {
-    LEADER("Leitung", 3, EnumSet.allOf(Right.class)),
-    CO_LEADER("Co-Leitung", 2, EnumSet.allOf(Right.class)),
-    TRAINING("Ausbildung", 1, EnumSet.of(Right.SCHOOLS, Right.MAJOR)),
-    FINANCE("Finanzen", 1, EnumSet.of(Right.FINANCE, Right.SCHOOLS)),
-    MODERATION("Moderation", 1, EnumSet.of(Right.NOTICE, Right.MEMBERS, Right.CHAT)),
-    MEMBER("Mitglied", 0, EnumSet.noneOf(Right.class));
+/**
+ * Rang in einem Verbund. Jeder Verbund legt seine Ränge selbst fest (siehe {@link AllianceRanks}).
+ *
+ * @param position 0 ist die Leitung, größere Zahlen stehen darunter
+ */
+public record Rank(long id, String name, String color, int position, Kind kind, List<Right> rights) {
+
+    public enum Kind {
+        /** Steht immer oben, darf alles und gehört genau einem Mitglied. */
+        LEADER,
+        CUSTOM,
+        /** Steht immer unten, damit fängt jedes neue Mitglied an. */
+        MEMBER
+    }
 
     public enum Right {
-        /** Name, Kürzel, Beschreibung und Regeln ändern. */
+        /** Name, Kürzel, Beschreibung, Regeln, Logo und Banner ändern. */
         PROFILE,
         /** Mitteilung der Leitung ändern. */
         NOTICE,
         /** Bewerbungen bearbeiten, einladen, Mitglieder entfernen. */
         MEMBERS,
-        /** Ränge vergeben. */
+        /** Ränge vergeben. Welche es gibt, bestimmt allein die Leitung. */
         RANKS,
         /** Abgabe festlegen, alle Verbundsgebäude bauen und erweitern. */
         FINANCE,
@@ -32,30 +39,27 @@ public enum Rank {
         CHAT
     }
 
-    private final String label;
-    private final int power;
-    private final Set<Right> rights;
+    /** Spalten für {@link #read}, die Tabelle heißt in der Abfrage {@code k}. */
+    public static final String COLUMNS = "k.id AS rank_id, k.name AS rank_name, k.color AS rank_color, k.position AS rank_position, "
+            + "k.kind AS rank_kind, k.rights AS rank_rights";
 
-    Rank(String label, int power, Set<Right> rights) {
-        this.label = label;
-        this.power = power;
-        this.rights = rights;
-    }
-
-    public String label() {
-        return label;
+    public static Rank read(ResultSet rs) throws SQLException {
+        Kind kind = Kind.valueOf(rs.getString("rank_kind"));
+        List<Right> rights = kind == Kind.LEADER ? List.of(Right.values())
+                : Arrays.stream((String[]) rs.getArray("rank_rights").getArray()).map(Right::valueOf).sorted().toList();
+        return new Rank(rs.getLong("rank_id"), rs.getString("rank_name"), rs.getString("rank_color"), rs.getInt("rank_position"), kind, rights);
     }
 
     public boolean has(Right right) {
         return rights.contains(right);
     }
 
-    public List<Right> rights() {
-        return List.copyOf(rights);
+    public boolean leads() {
+        return kind == Kind.LEADER;
     }
 
     /** Nur wer über dem anderen Rang steht, darf ihn vergeben oder seinen Inhaber entfernen. */
-    public boolean isAbove(Rank other) {
-        return power > other.power;
+    public boolean above(Rank other) {
+        return position < other.position;
     }
 }

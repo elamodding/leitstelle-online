@@ -1,10 +1,15 @@
 import type { ImageKind } from './types'
 
+/** Bilder für Grafikpacks und für Verbünde. */
+export type PictureKind = ImageKind | 'ALLIANCE_LOGO' | 'ALLIANCE_BANNER'
+
 /** Größe, auf die der Server höchstens verkleinert. Mehr zu schicken bringt nichts. */
-export const TARGET: Record<ImageKind, { width: number; height: number }> = {
+export const TARGET: Record<PictureKind, { width: number; height: number }> = {
   VEHICLE: { width: 640, height: 640 },
   ICON: { width: 128, height: 128 },
   BANNER: { width: 1200, height: 480 },
+  ALLIANCE_LOGO: { width: 256, height: 256 },
+  ALLIANCE_BANNER: { width: 1200, height: 400 },
 }
 /** Größer wird während der Bearbeitung nicht gerechnet, sonst stockt es am Handy. */
 const WORK = 1400
@@ -121,11 +126,22 @@ export function boundsOf(data: Uint8ClampedArray, width: number, height: number)
 
 export const pixelsOf = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
 
+/** Logos der Verbünde bekommen Rand, bis sie quadratisch sind, ihre Banner werden mittig auf 3:1 beschnitten. */
+export function shape(source: HTMLCanvasElement, kind: PictureKind): HTMLCanvasElement {
+  const { width, height } = source
+  if (kind !== 'ALLIANCE_LOGO' && kind !== 'ALLIANCE_BANNER') return source
+  const side = Math.max(width, height)
+  const [w, h] = kind === 'ALLIANCE_LOGO' ? [side, side] : [Math.min(width, height * 3), Math.min(height, width / 3)]
+  const [canvas, context] = canvasOf(w, h)
+  context.drawImage(source, (canvas.width - width) / 2, (canvas.height - height) / 2)
+  return canvas
+}
+
 /** Schneidet durchsichtige Ränder ab, verkleinert und verpackt das Bild für den Server. Leer, wenn nichts zu sehen ist. */
-export async function finish(source: HTMLCanvasElement, kind: ImageKind): Promise<File | undefined> {
+export async function finish(source: HTMLCanvasElement, kind: PictureKind): Promise<File | undefined> {
   const bounds = boundsOf(pixelsOf(source).data, source.width, source.height)
   if (!bounds) return undefined
-  const trimmed = crop(source, ...bounds)
+  const trimmed = shape(crop(source, ...bounds), kind)
   const result = scaled(trimmed, trimmed.width, trimmed.height, TARGET[kind])
   const blob = await new Promise<Blob | null>((resolve) => result.toBlob(resolve, 'image/png'))
   return blob ? new File([blob], 'bild.png', { type: 'image/png' }) : undefined

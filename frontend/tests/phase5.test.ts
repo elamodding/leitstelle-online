@@ -2,11 +2,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { isAbove, mergeEntries, rankLabel, RANKS, refreshEntries } from '@/lib/alliance'
+import { isAbove, mergeEntries, moveRank, refreshEntries } from '@/lib/alliance'
 import { mentions, splitMentions } from '@/lib/chat'
 import { arrangeMissions, scopesOf, type MissionScope } from '@/lib/mission'
 import { playAlert } from '@/lib/sound'
-import type { Alliance, ChatMessage, Mission, RadioMessage, TreasuryEntry, Vehicle } from '@/lib/types'
+import type { Alliance, ChatMessage, Mission, RadioMessage, Rank, RankDraft, TreasuryEntry, Vehicle } from '@/lib/types'
 
 vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
 vi.mock('@/speech', () => ({ playCall: vi.fn(), speak: vi.fn(), silence: vi.fn(), canSpeak: () => true }))
@@ -15,16 +15,18 @@ const mission = (id: number, extra: Partial<Mission> = {}) =>
   ({ id, version: 1, keyword: `Einsatz ${id}`, address: 'Teststraße 1', ownerId: 1, ownerName: 'Ich', major: false, persons: [], vehicleIds: [], vehiclesEnroute: 0, vehiclesOnSite: 0, ...extra }) as Mission
 
 describe('ranks', () => {
-  it('labels them like the server', () => {
-    expect(RANKS.map(rankLabel)).toEqual(['Leitung', 'Co-Leitung', 'Ausbildung', 'Finanzen', 'Moderation', 'Mitglied'])
-  })
   it('puts only higher ranks above others', () => {
-    expect(isAbove('LEADER', 'CO_LEADER')).toBe(true)
-    expect(isAbove('CO_LEADER', 'MODERATION')).toBe(true)
-    expect(isAbove('CO_LEADER', 'CO_LEADER')).toBe(false)
-    expect(isAbove('MODERATION', 'FINANCE')).toBe(false)
-    expect(isAbove('TRAINING', 'MEMBER')).toBe(true)
-    expect(isAbove('MEMBER', 'MEMBER')).toBe(false)
+    const at = (position: number) => ({ position }) as Rank
+    expect(isAbove(at(0), at(1))).toBe(true)
+    expect(isAbove(at(1), at(1))).toBe(false)
+    expect(isAbove(at(3), at(2))).toBe(false)
+  })
+  it('moves ranks but never the leader or the lowest one', () => {
+    const ranks = ['Leitung', 'A', 'B', 'Mitglied'].map((name) => ({ name }) as RankDraft)
+    const names = (index: number, by: -1 | 1) => moveRank(ranks, index, by).map((r) => r.name).join()
+    expect(names(1, 1)).toBe('Leitung,B,A,Mitglied')
+    expect(names(2, -1)).toBe('Leitung,B,A,Mitglied')
+    for (const [index, by] of [[0, 1], [1, -1], [2, 1], [3, -1]] as const) expect(moveRank(ranks, index, by)).toBe(ranks)
   })
 })
 

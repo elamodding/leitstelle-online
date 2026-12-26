@@ -834,6 +834,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände |
 | `campaigns.stepHours` | 12 | Laufzeitschritt der Werbung in Stunden, Spieler wählen einen bis drei |
 | `campaigns.costPerDay` | 400 | Preis der Werbung je Laufzeitschritt und Stärke |
+| `campaigns.planCostPerDay` | 800 | Preis einer geplanten Aktion ehrenamtlicher Wachen je Laufzeitschritt und Stärke |
 | `campaigns.membersPerDay` | 1.0 | neue Personen je Laufzeitschritt und Stärke im Mittel (± 30 %) |
 | `campaigns.aiPerDay` | 200 | Höchstzahl der KI-Bewertungen auf dem Server in 24 Stunden |
 | `volunteer.turnoutMinSeconds`, `volunteer.turnoutMaxSeconds` | 45, 120 | Ausrückzeit einer ehrenamtlichen Wache |

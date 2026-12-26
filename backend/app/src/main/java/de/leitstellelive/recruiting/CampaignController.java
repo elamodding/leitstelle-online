@@ -60,6 +60,11 @@ class CampaignController {
         return campaigns.advertise(user.id(), id, body.strength, body.days);
     }
 
+    @PostMapping("/public-relations/planned")
+    Building plan(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody AdvertisingRequest body) {
+        return campaigns.plan(user.id(), id, body.strength, body.days);
+    }
+
     @PostMapping("/public-relations")
     CampaignService.Outcome publicRelations(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                             @Valid @RequestBody PublicRequest body) {

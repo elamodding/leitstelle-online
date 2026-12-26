@@ -282,7 +282,8 @@ Liste mit Suche nach Name, Kürzel oder Nummer. Anlegen mit Name, Kürzel, Besch
 
 Verbundsakte:
 
-- Profil: Name, Kürzel, Beschreibung, Regeln, Aushang
+- Profil: Name, Kürzel, Motto, Farbe, Beschreibung, Regeln, Aushang, Begrüßung neuer Mitglieder, Bewerbungen an oder aus, Logo und Banner
+- Ränge: jeder Verbund hat eigene, höchstens 20. Name, Farbe, Reihenfolge und Rechte. Mitglieder eines gestrichenen Rangs bekommen den für neue Mitglieder
 - Mitglieder: aufnehmen (verlässt dabei den bisherigen Verbund), Rang ändern, Leitung übertragen, entfernen.
   Die Oberfläche verlangt dafür zusätzlich das Recht an Spielern. Wer leitet, wird erst nach Übertragung der Leitung entfernt
 - Kasse: gutschreiben, abziehen oder Stand setzen mit Begründung, Abgabe 0 bis 50 %
@@ -618,6 +619,11 @@ Anstößige. Der Spieler hat beim Einreichen bestätigt, dass er die Rechte hat.
 Gemeldete Gestaltungen stehen auf derselben Seite. Auch hier gilt der Rangschutz: Über Teammitglieder entscheiden nur höhere Ränge. Unter „Alle Bilder“ löschst du einzelne Bilder, sie verschwinden sofort überall. „Spieler
 sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
+
+### Logos und Banner der Verbünde
+
+Sie sind sofort für alle sichtbar. Jedes neue Bild erscheint als Hinweis für das Team, unter „Moderation“, „Grafiken“ stehen alle, die neuesten zuerst.
+„Entfernen“ verlangt eine Begründung, sie geht ins Postfach des Spielers, der das Bild hochgeladen hat. „Gestalten sperren“ gilt auch für diese Bilder. Es gelten dieselben Regeln wie bei Grafikpacks.
 
 ### Wortfilter
 

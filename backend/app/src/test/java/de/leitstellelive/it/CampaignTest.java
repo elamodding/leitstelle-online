@@ -256,4 +256,39 @@ class CampaignTest extends StaffFixtures {
         }
         assertThat(present(player, station, "völlig sinnfreier Text ohne Bezug Nummer zehn", 1).status()).isEqualTo(429);
     }
+
+    @Test
+    void volunteersCanHaveACampaignPlannedForCredits() {
+        Client player = rich();
+        long station = volunteerStation(player);
+        String path = "/api/v1/buildings/" + station + "/public-relations/planned";
+        present(player, station, "Wir verteilen Flyer und Plakate im ganzen Ort", 1);
+        long before = credits(player);
+
+        assertThat(player.post(path, Map.of("strength", 6, "days", 1)).status()).isEqualTo(400);
+        assertThat(rich().post(path, Map.of("strength", 1, "days", 1)).status()).isEqualTo(404);
+        Response planned = player.post(path, Map.of("strength", 4, "days", 2));
+
+        assertThat(planned.status()).as("%s", planned.body()).isEqualTo(200);
+        assertThat(planned.body().at("/campaign/kind").asText()).isEqualTo("PUBLIC");
+        assertThat(planned.body().at("/campaign/reason").asText()).isNotBlank();
+        assertThat(planned.body().at("/campaign").hasNonNull("ratedBy")).isFalse();
+        assertThat(credits(player)).isEqualTo(before - 800 * 4 * 2);
+        assertThat(answer(player, station, "Später").status()).as("offene Rückfragen sind erledigt").isEqualTo(409);
+        assertThat(player.post(path, Map.of("strength", 1, "days", 1)).status()).isEqualTo(409);
+
+        long campaign = campaign(station);
+        elapse(campaign, "24 hours");
+        assertThat(campaigns.run(campaign)).isNull();
+        assertThat(value("SELECT joined FROM campaigns WHERE id = :id", campaign, Integer.class)).isPositive();
+        // Eine geplante Aktion steht einer eigenen Beschreibung nicht im Weg.
+        assertThat(present(player, station, GOOD, 1).status()).isEqualTo(200);
+    }
+
+    @Test
+    void staffedStationsAdvertiseInsteadOfPlanning() {
+        Client player = rich();
+        assertThat(player.post("/api/v1/buildings/" + station(player) + "/public-relations/planned", Map.of("strength", 1, "days", 1)).status())
+                .isEqualTo(409);
+    }
 }

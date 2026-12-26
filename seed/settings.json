@@ -9,6 +9,7 @@
   "economy.prisonerCredits": 200,
   "campaigns.stepHours": 12,
   "campaigns.costPerDay": 400,
+  "campaigns.planCostPerDay": 800,
   "campaigns.membersPerDay": 1.0,
   "campaigns.aiPerDay": 200,
   "radio.ai": true,

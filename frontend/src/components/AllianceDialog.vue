@@ -1,32 +1,26 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame, type AllianceTab } from '@/game'
+import { PAGES } from '@/lib/alliance'
 import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
 import AllianceJoin from './AllianceJoin.vue'
 import AllianceMajors from './AllianceMajors.vue'
 import AllianceMembers from './AllianceMembers.vue'
 import AllianceOverview from './AllianceOverview.vue'
+import AllianceProfileForm from './AllianceProfileForm.vue'
 import AllianceRequests from './AllianceRequests.vue'
 import AllianceSearch from './AllianceSearch.vue'
 import AllianceTreasury from './AllianceTreasury.vue'
 import BaseDialog from './BaseDialog.vue'
+import UiIcon from './UiIcon.vue'
 
 const props = defineProps<{ initial?: AllianceTab; join?: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 
-const TABS: { key: AllianceTab; label: string }[] = [
-  { key: 'overview', label: 'Übersicht' },
-  { key: 'members', label: 'Mitglieder und Ränge' },
-  { key: 'requests', label: 'Bewerbungen' },
-  { key: 'treasury', label: 'Kasse' },
-  { key: 'buildings', label: 'Gebäude' },
-  { key: 'majors', label: 'Großlagen' },
-  { key: 'ads', label: 'Werbung' },
-  { key: 'rules', label: 'Regeln' },
-]
-const tabs = computed(() => TABS.filter((t) => (t.key !== 'requests' || game.can('MEMBERS')) && (t.key !== 'ads' || game.has('allianceAds'))))
+const tabs = computed(() => PAGES.filter((p) => (p.key !== 'requests' || game.can('MEMBERS')) && (p.key !== 'ads' || game.has('allianceAds'))
+  && (p.key !== 'profile' || game.can('PROFILE'))))
 const chosen = ref<AllianceTab>(props.initial ?? 'overview')
 /** Ohne das Recht zum gewählten Reiter bleibt die Übersicht. */
 const current = computed(() => (tabs.value.some((t) => t.key === chosen.value) ? chosen.value : 'overview'))
@@ -36,6 +30,16 @@ watch(() => game.alliance?.id, () => (chosen.value = 'overview'))
 /** Auch ein verlorenes Recht setzt zurück, damit der Reiter nicht später von selbst zurückspringt. */
 watch(current, (tab) => (chosen.value = tab))
 
+const page = useTemplateRef<HTMLElement>('page')
+const menu = useTemplateRef<HTMLElement>('menu')
+/** Am Handy liegt der gewählte Reiter sonst außerhalb des Bilds. */
+const showTab = () => menu.value?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+watch(current, () => {
+  page.value?.scrollTo(0, 0)
+  showTab()
+}, { flush: 'post' })
+onMounted(showTab)
+
 /** Verbund aus einem Link, bis die Seite verlassen wird. Im eigenen gibt es nichts beizutreten. */
 const joining = ref(props.join)
 watch(() => game.alliance?.id, (id) => id && (joining.value = undefined))
@@ -44,40 +48,53 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
 </script>
 
 <template>
-  <BaseDialog :title="title" @close="emit('close')">
+  <BaseDialog :title="title" :wide="!!game.alliance && !(joining && joining !== game.alliance.id)" @close="emit('close')">
     <AllianceJoin v-if="joining && joining !== game.alliance?.id" :id="joining" @leave="joining = undefined" />
     <AllianceSearch v-else-if="!game.alliance" />
     <!-- Der Schlüssel verwirft Eingaben, sobald es ein anderer Verbund ist. -->
-    <div v-else :key="game.alliance.id">
-      <nav class="tabs" aria-label="Verbundseiten">
+    <div v-else :key="game.alliance.id" class="shell" :style="{ '--own': game.alliance.color }">
+      <nav ref="menu" aria-label="Verbundseiten">
         <button v-for="tab in tabs" :key="tab.key" :aria-current="current === tab.key" @click="chosen = tab.key">
-          {{ tab.label }}<span v-if="tab.key === 'requests' && applications" class="count">{{ applications }}</span>
+          <UiIcon :name="tab.icon" :size="18" /><span>{{ tab.label }}</span><b v-if="tab.key === 'requests' && applications">{{ applications }}</b>
         </button>
       </nav>
-      <AllianceOverview v-if="current === 'overview'" />
-      <AllianceMembers v-else-if="current === 'members'" />
-      <AllianceRequests v-else-if="current === 'requests'" />
-      <AllianceTreasury v-else-if="current === 'treasury'" />
-      <AllianceBuildings v-else-if="current === 'buildings'" @close="emit('close')" />
-      <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
-      <AllianceAds v-else-if="current === 'ads'" />
-      <div v-else class="pane">
-        <p v-if="game.alliance.rules" class="multiline">{{ game.alliance.rules }}</p>
-        <p v-else class="empty">Dein Verbund hat noch keine Regeln hinterlegt.</p>
-      </div>
+      <main ref="page" tabindex="-1">
+        <AllianceOverview v-if="current === 'overview'" @open="chosen = $event" />
+        <AllianceMembers v-else-if="current === 'members'" />
+        <AllianceRequests v-else-if="current === 'requests'" />
+        <AllianceTreasury v-else-if="current === 'treasury'" />
+        <AllianceBuildings v-else-if="current === 'buildings'" @close="emit('close')" />
+        <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
+        <AllianceAds v-else-if="current === 'ads'" />
+        <AllianceProfileForm v-else-if="current === 'profile'" @saved="chosen = 'overview'" />
+        <div v-else class="pane">
+          <h3>Regeln</h3>
+          <p v-if="game.alliance.rules" class="multiline">{{ game.alliance.rules }}</p>
+          <p v-else class="empty">Dein Verbund hat noch keine Regeln hinterlegt.</p>
+        </div>
+      </main>
     </div>
   </BaseDialog>
 </template>
 
 <style scoped>
-.tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; background: var(--surface-2); border-bottom: 1px solid var(--line); }
-.tabs button { padding: 8px 10px; background: none; border: 0; border-bottom: 3px solid transparent; }
-.tabs button[aria-current='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
-.count { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; font-weight: 600; }
+.shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100%; }
+nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--surface-2); border-right: 1px solid var(--line); overflow: auto; }
+nav button { display: flex; flex: none; align-items: center; gap: 10px; min-height: 42px; padding: 8px 10px; background: none; border: 0; border-left: 3px solid transparent; border-radius: var(--radius); color: var(--text-muted); font-size: 15px; text-align: left; white-space: nowrap; }
+nav button:hover { background: var(--surface-3); color: #fff; }
+nav button[aria-current='true'] { border-color: var(--own); background: var(--surface-3); color: #fff; font-weight: 600; }
+nav b { min-width: 18px; margin-left: auto; padding: 0 5px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; text-align: center; }
+main { min-width: 0; overflow: auto; }
+/* Am Handy liegen die Seiten in einer Reihe zum Wischen. */
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  nav { flex-direction: row; padding: 0 6px; border-right: 0; border-bottom: 1px solid var(--line); }
+  nav button { padding: 8px 10px; border-left: 0; border-bottom: 3px solid transparent; border-radius: 0; }
+}
 
 /* Gemeinsame Bausteine der Verbundseiten. */
-:deep(.pane) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }
-:deep(.pane h3) { font-size: 15px; }
+:deep(.pane) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 1500px; padding: 18px; }
+:deep(.pane h3) { font-size: 17px; }
 :deep(.row) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 :deep(.field) { display: grid; gap: 4px; font-weight: 600; }
 :deep(.field .input) { font-weight: 400; }

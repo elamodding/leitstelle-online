@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.51.0
+
+- **Verbünde gestalten sich selbst:** Logo, Banner, Farbe, Motto und Begrüßung. Neue Bilder sind sofort sichtbar. Das Team bekommt einen Hinweis und
+  entfernt sie bei Bedarf unter „Moderation“ → „Grafiken“ mit Begründung
+- **Eigene Ränge je Verbund:** In der Verbundsakte änderst du Ränge, Aussehen und Bilder ebenfalls. Die bisherigen sechs Ränge bekommt jeder Verbund als Anfang
+- **Werbeaktion planen lassen:** Preis je Stärke und Schritt unter „Wirtschaft“ → „Personalwerbung“ (Vorgabe 800 Credits, doppelt so viel wie Werbung
+  hauptamtlicher Wachen)
+- Die Datenbankmigration V79 läuft automatisch
+
 ## 0.50.2
 
 - **Disponenten:** Einstellungen und Tagespensum bleiben gleich. Sie übernehmen jetzt auch begonnene Einsätze, denen etwas fehlt, und beantworten alle

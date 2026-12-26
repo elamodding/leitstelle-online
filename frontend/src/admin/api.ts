@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceAd, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Rank, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceAd, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -22,13 +22,8 @@ export function query(values: Record<string, string | number | boolean | undefin
   return text ? `?${text}` : ''
 }
 
-export interface AllianceProfile {
-  name: string
-  tag: string
-  description: string
-  rules: string
-  notice: string
-}
+/** Wie im Spiel, dazu der Aushang. */
+export type AllianceProfile = OwnProfile & { notice: string }
 
 export const adminApi = {
   session: () => get<AdminSession>('/session'),
@@ -100,7 +95,10 @@ export const adminApi = {
     post<{ id: number }>('/alliances', body),
   saveAlliance: (id: number, body: AllianceProfile) => put(`/alliances/${id}`, body),
   addMember: (id: number, userId: number) => post(`/alliances/${id}/members`, { userId }),
-  setRank: (userId: number, rank: Rank) => put(`/players/${userId}/rank`, { rank }),
+  setRank: (userId: number, rankId: number) => put(`/players/${userId}/rank`, { rankId }),
+  saveAllianceRanks: (id: number, ranks: AllianceRankDraft[], known: number[]) => put(`/alliances/${id}/ranks`, { ranks, known }),
+  uploadAllianceImage: (id: number, kind: AllianceImageKind, file: File) => upload<void>(`${ROOT}/alliances/${id}/images/${kind}`, file),
+  removeAllianceImage: (id: number, kind: AllianceImageKind) => remove(`/alliances/${id}/images/${kind}`),
   removeMember: (userId: number) => remove(`/players/${userId}/alliance`),
   bookTreasury: (id: number, amount: number, set: boolean, reason: string) =>
     post(`/alliances/${id}/treasury`, { amount, set, reason }),
@@ -166,6 +164,8 @@ export const adminApi = {
   removePack: (id: number, reason: string) => post(`/moderation/graphics/packs/${id}/remove`, { reason }),
   playerImages: (q: string, user: number, page: number) => get<UploadedImage[]>(`/moderation/graphics/images${query({ q, user, page })}`),
   deletePlayerImage: (id: string, reason: string) => post(`/moderation/graphics/images/${id}/delete`, { reason }),
+  allianceImages: (q: string, page: number) => get<AllianceImage[]>(`/moderation/graphics/alliance-images${query({ q, page })}`),
+  deleteAllianceImage: (id: string, reason: string) => post(`/moderation/graphics/alliance-images/${id}/delete`, { reason }),
   blockDesigner: (id: number, blocked: boolean, reason: string) => put(`/moderation/graphics/players/${id}/block`, { blocked, reason }),
   closeGraphicsReport: ({ userId, packId }: { userId?: number | null; packId?: number | null }) =>
     remove(`/moderation/graphics/reports${query({ user: userId ?? undefined, pack: packId ?? undefined })}`),

@@ -2,6 +2,7 @@ package de.leitstellelive.alliances;
 
 import de.leitstellelive.users.Role;
 import de.leitstellelive.alliances.AllianceService.Member;
+import de.leitstellelive.alliances.AllianceService.Profile;
 import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
@@ -10,12 +11,11 @@ import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,14 +33,13 @@ public class AllianceAdminService {
 
     public record Detail(long id, String name, String tag, String description, String rules, String notice,
                          long treasury, int taxPercent, Instant createdAt, List<Member> members,
-                         List<Building> buildings, List<TreasuryService.Entry> transactions) {
-    }
-
-    public record Profile(String name, String tag, String description, String rules, String notice) {
+                         List<Building> buildings, List<TreasuryService.Entry> transactions, List<Rank> ranks, String color,
+                         String motto, String welcome, boolean applications, UUID logo, UUID banner) {
     }
 
     private final JdbcClient db;
     private final AllianceService alliances;
+    private final AllianceRanks ranks;
     private final Memberships memberships;
     private final TreasuryService treasury;
     private final AllianceAds ads;
@@ -48,10 +47,11 @@ public class AllianceAdminService {
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
 
-    AllianceAdminService(JdbcClient db, AllianceService alliances, Memberships memberships, TreasuryService treasury, AllianceAds ads,
+    AllianceAdminService(JdbcClient db, AllianceService alliances, AllianceRanks ranks, Memberships memberships, TreasuryService treasury, AllianceAds ads,
                          BuildingService buildings, GameSettings settings, ApplicationEventPublisher events) {
         this.db = db;
         this.alliances = alliances;
+        this.ranks = ranks;
         this.memberships = memberships;
         this.treasury = treasury;
         this.ads = ads;
@@ -64,7 +64,7 @@ public class AllianceAdminService {
         return db.sql("""
                         SELECT a.id, a.name, a.tag, a.treasury, a.tax_percent, a.created_at,
                                (SELECT u.name FROM alliance_members m JOIN users u ON u.id = m.user_id
-                                WHERE m.alliance_id = a.id AND m.rank = 'LEADER') AS leader,
+                                WHERE m.alliance_id = a.id AND m.leader) AS leader,
                                (SELECT count(*) FROM alliance_members m WHERE m.alliance_id = a.id) AS members,
                                (SELECT count(*) FROM alliance_members m JOIN users u ON u.id = m.user_id
                                 WHERE m.alliance_id = a.id AND u.last_seen > now() - interval '7 days') AS active,
@@ -79,17 +79,18 @@ public class AllianceAdminService {
 
     @Transactional(readOnly = true)
     public Optional<Detail> find(long id) {
-        List<Member> members = db.sql("SELECT u.id, u.name, m.rank, m.joined_at, u.last_seen, u.rank_points, u.role FROM alliance_members m "
-                        + "JOIN users u ON u.id = m.user_id WHERE m.alliance_id = :id ORDER BY lower(u.name)")
+        List<Member> members = db.sql("SELECT u.id, u.name, m.joined_at, u.last_seen, u.rank_points, u.role, " + Rank.COLUMNS + " FROM alliance_members m "
+                        + "JOIN users u ON u.id = m.user_id JOIN alliance_ranks k ON k.id = m.rank_id WHERE m.alliance_id = :id ORDER BY k.position, lower(u.name)")
                 .param("id", id).query((rs, i) -> new Member(rs.getLong(1), rs.getString(2),
-                        Rank.valueOf(rs.getString(3)), Sql.instant(rs, "joined_at"), Sql.instant(rs, "last_seen"),
-                        rs.getLong(6), Role.visible(rs.getString(7), true)))
-                .list().stream().sorted(Comparator.comparing(Member::rank)).toList();
-        return db.sql("SELECT * FROM alliances WHERE id = :id").param("id", id).query((rs, i) -> new Detail(id,
+                        Rank.read(rs), Sql.instant(rs, "joined_at"), Sql.instant(rs, "last_seen"),
+                        rs.getLong("rank_points"), Role.visible(rs.getString("role"), true))).list();
+        return db.sql("SELECT a.*, " + AllianceService.IMAGES + " FROM alliances a WHERE a.id = :id").param("id", id).query((rs, i) -> new Detail(id,
                 rs.getString("name"), rs.getString("tag"), rs.getString("description"), rs.getString("rules"),
                 rs.getString("notice"), rs.getLong("treasury"), rs.getInt("tax_percent"),
                 Sql.instant(rs, "created_at"), members, buildings.ofAlliance(id),
-                treasury.statementOf(id, Long.MAX_VALUE))).optional();
+                treasury.statementOf(id, Long.MAX_VALUE), ranks.of(id), rs.getString("color"), rs.getString("motto"),
+                rs.getString("welcome"), rs.getBoolean("applications"), rs.getObject("logo", UUID.class),
+                rs.getObject("banner", UUID.class))).optional();
     }
 
     @Transactional
@@ -104,18 +105,17 @@ public class AllianceAdminService {
         } catch (DuplicateKeyException e) {
             throw AllianceService.taken();
         }
-        alliances.addMember(id, leaderId, Rank.LEADER);
+        ranks.createDefaults(id);
+        alliances.addMember(id, leaderId, Rank.Kind.LEADER);
         return id;
     }
 
     @Transactional
-    public void update(long id, Profile p) {
+    public void update(long id, Profile p, String notice) {
         lock(id);
         try {
-            db.sql("UPDATE alliances SET name = :name, tag = :tag, description = :description, rules = :rules, "
-                            + "notice = :notice WHERE id = :id")
-                    .params(Map.of("name", p.name.trim(), "tag", p.tag.trim(), "description", p.description.trim(),
-                            "rules", p.rules.trim(), "notice", p.notice.trim(), "id", id)).update();
+            alliances.store(id, p);
+            db.sql("UPDATE alliances SET notice = :notice WHERE id = :id").param("notice", notice.trim()).param("id", id).update();
         } catch (DuplicateKeyException e) {
             throw AllianceService.taken();
         }
@@ -138,7 +138,7 @@ public class AllianceAdminService {
         if (previous != null) {
             leave(userId, previous);
         }
-        alliances.addMember(id, userId, Rank.MEMBER);
+        alliances.addMember(id, userId, Rank.Kind.MEMBER);
     }
 
     @Transactional
@@ -149,7 +149,7 @@ public class AllianceAdminService {
     }
 
     private void leave(long userId, long id) {
-        if (member(id, userId).rank() == Rank.LEADER) {
+        if (member(id, userId).rank().leads()) {
             throw ApiException.conflict("Der Spieler leitet seinen Verbund. Übertrage zuerst die Leitung oder löse "
                     + "den Verbund auf.");
         }
@@ -157,24 +157,31 @@ public class AllianceAdminService {
         alliances.touch(id);
     }
 
-    /** Mit {@link Rank#LEADER} wird die bisherige Leitung zur Co-Leitung. */
+    /** Mit dem obersten bekommt die bisherige Leitung den nächsten darunter. */
     @Transactional
-    public void setRank(long userId, Rank rank) {
+    public void setRank(long userId, long rankId) {
         long id = memberships.require(userId).allianceId();
         lock(id);
         Membership member = member(id, userId);
-        if (member.rank() == rank) {
+        Rank rank = ranks.find(id, rankId);
+        if (member.rank().id() == rankId) {
             return;
         }
-        if (member.rank() == Rank.LEADER) {
+        if (member.rank().leads()) {
             throw ApiException.conflict("Übertrage die Leitung, indem du sie einem anderen Mitglied gibst.");
         }
-        if (rank == Rank.LEADER) {
-            db.sql("UPDATE alliance_members SET rank = 'CO_LEADER' WHERE alliance_id = :id AND rank = 'LEADER'")
-                    .param("id", id).update();
+        if (rank.leads()) {
+            db.sql("UPDATE alliance_members SET rank_id = :rank, leader = false WHERE alliance_id = :id AND leader")
+                    .param("rank", ranks.second(id).id()).param("id", id).update();
         }
         alliances.storeRank(userId, rank);
         alliances.touch(id);
+    }
+
+    @Transactional
+    public void setRanks(long id, AllianceRanks.Request request) {
+        lock(id);
+        ranks.store(id, request);
     }
 
     @Transactional
@@ -221,7 +228,7 @@ public class AllianceAdminService {
                 .single();
         // Erst auflösen, denn dabei folgen die Einsatzsperren. Die Kassen kommen wie überall zuletzt.
         long amount = ads.close(source) + alliances.dissolveLocked(source);
-        moving.forEach(userId -> alliances.addMember(target, userId, Rank.MEMBER));
+        moving.forEach(userId -> alliances.addMember(target, userId, Rank.Kind.MEMBER));
         if (amount > 0) {
             treasury.bookByTeam(target, amount, "Zusammenlegung mit " + name);
         }

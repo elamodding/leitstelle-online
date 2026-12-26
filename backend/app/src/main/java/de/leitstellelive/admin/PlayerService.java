@@ -133,10 +133,10 @@ public class PlayerService {
     @Transactional(readOnly = true)
     public Detail detail(long id) {
         Account account = account(id);
-        AllianceRef alliance = db.sql("SELECT a.id, a.name, a.tag, m.rank FROM alliance_members m "
+        AllianceRef alliance = db.sql("SELECT a.id, a.name, a.tag, " + Rank.COLUMNS + " FROM alliance_members m JOIN alliance_ranks k ON k.id = m.rank_id "
                         + "JOIN alliances a ON a.id = m.alliance_id WHERE m.user_id = :id").param("id", id)
                 .query((rs, i) -> new AllianceRef(rs.getLong(1), rs.getString(2), rs.getString(3),
-                        Rank.valueOf(rs.getString(4)))).optional().orElse(null);
+                        Rank.read(rs))).optional().orElse(null);
         List<ModerationService.Warning> warnings = db.sql("SELECT * FROM warnings WHERE user_id = :id ORDER BY id DESC")
                 .param("id", id).query((rs, i) -> new ModerationService.Warning(rs.getLong("id"),
                         rs.getString("admin_name"), rs.getString("reason"), Sql.instant(rs, "created_at"))).list();
@@ -228,7 +228,7 @@ public class PlayerService {
         db.sql("SELECT id FROM creator_codes WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
         boosters.endAll(id);
         memberships.of(id).ifPresent(m -> {
-            if (m.rank() == Rank.LEADER && memberships.memberIds(m.allianceId()).size() == 1) {
+            if (m.rank().leads() && memberships.memberIds(m.allianceId()).size() == 1) {
                 alliances.dissolve(m.allianceId());
             } else {
                 alliances.removeMember(id);
@@ -267,7 +267,7 @@ public class PlayerService {
                 + "ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
         for (long mission : majors) {
             long leader = db.sql("SELECT a.user_id FROM alliance_members a JOIN missions m "
-                            + "ON m.alliance_id = a.alliance_id WHERE m.id = :mission AND a.rank = 'LEADER'")
+                            + "ON m.alliance_id = a.alliance_id WHERE m.id = :mission AND a.leader")
                     .param("mission", mission).query(Long.class).single();
             db.sql("UPDATE missions SET user_id = :leader, version = version + 1 WHERE id = :mission")
                     .param("leader", leader).param("mission", mission).update();
