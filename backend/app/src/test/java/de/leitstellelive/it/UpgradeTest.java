@@ -99,6 +99,9 @@ class UpgradeTest extends StaffFixtures {
                         + "WHERE table_schema = :schema AND table_name = :table").param("schema", schema)
                 .param("table", table).query(String.class).single();
         old.sql("INSERT INTO " + table + " (" + columns + ") SELECT " + columns + " FROM public." + table).update();
+        // Der Zähler zieht nicht von selbst mit, sonst stößt eine Migration mit neuen Zeilen an die kopierten Kennungen.
+        old.sql("SELECT setval(pg_get_serial_sequence(:table, 'id'), (SELECT max(id) FROM " + table + "))")
+                .param("table", schema + "." + table).query(Long.class).single();
     }
 
     /** V15 überschreibt ein bearbeitetes Krankenhaus nicht, ergänzt aber die neuen Abteilungen. */
