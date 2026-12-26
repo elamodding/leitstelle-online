@@ -100,7 +100,7 @@ public class GraphicsAdminController {
     @PostMapping("/images/{id}/delete")
     @Transactional
     public void deleteImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
-        requireMayJudge(admin, gallery.ownerOf(id));
+        gallery.peopleOf(id).forEach(person -> requireMayJudge(admin, person));
         GalleryService.UploadedImage image = gallery.deleteImage(id, body.reason.trim());
         audit.log(admin, "Bild eines Spielers gelöscht", new Target("player", image.userId(), image.user()), body.reason.trim(), image, null);
     }

@@ -1,13 +1,14 @@
 import { computed, ref } from 'vue'
 import { useGame } from './game'
 import { api } from './lib/api'
-import type { GraphicsOverview, PackContent } from './lib/types'
+import type { PackState } from './lib/graphics'
+import type { GraphicsOverview } from './lib/types'
 
 const overview = ref<GraphicsOverview>()
 let owner: number | undefined
 const busy = ref(false)
-/** Ungespeicherte Packs. Sie überstehen auch, dass ein Notruf das Fenster ersetzt. */
-export const packDrafts = new Map<number, { name: string; description: string; content: PackContent }>()
+/** Ungespeicherte Packs mit dem Stand, auf dem sie beruhen. Sie überstehen auch, dass ein Notruf das Fenster ersetzt. */
+export const packDrafts = new Map<number, PackState & { base: PackState & { updatedAt: string } }>()
 
 /** Eigene Packs, Bilder und die Gestaltung der Wachen. Jede Änderung antwortet mit dem neuen Gesamtstand. */
 export function useGraphics() {
@@ -35,8 +36,12 @@ export function useGraphics() {
   /** Was sich für Konto und Wachen auswählen lässt. */
   const usable = computed(() => [
     ...(overview.value?.packs ?? []).map((p) => ({ id: p.id, name: p.name })),
+    ...(overview.value?.shared ?? []).map((p) => ({ id: p.id, name: `${p.name} von ${p.author}` })),
     ...(overview.value?.adopted ?? []).map((p) => ({ id: p.id, name: `${p.name} von ${p.author}` })),
   ])
 
-  return { overview, busy, usable, load, run }
+  /** Bilder, die sich in einem Pack verwenden lassen. Bei dem eines anderen sind das nur die des Packs. */
+  const imagesFor = (pack: number | undefined) => overview.value?.shared.find((p) => p.id === pack)?.images ?? overview.value?.images ?? []
+
+  return { overview, busy, usable, imagesFor, load, run }
 }

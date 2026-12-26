@@ -171,6 +171,72 @@ class GraphicsTest extends AdminFixtures {
         assertThat(player.post(API + "/packs", Map.of("name", "Noch eins")).status()).isEqualTo(409);
     }
 
+    private Response uploadTo(Client client, long pack) throws Exception {
+        return upload(client, "VEHICLE&pack=" + pack, image(300, 100, true, "png"));
+    }
+
+    @Test
+    void membersWorkOnAPackTogether() throws Exception {
+        Client owner = player();
+        Client helper = settled();
+        Client stranger = player();
+        long pack = filled(owner);
+        String secret = uploaded(owner, "VEHICLE");
+        String members = API + "/packs/" + pack + "/members";
+        assertThat(helper.post(members, Map.of("name", stranger.name)).status()).isEqualTo(404);
+        assertThat(owner.post(members, Map.of("name", "gibt es nicht")).status()).isEqualTo(404);
+        assertThat(owner.post(members, Map.of("name", owner.name)).status()).isEqualTo(409);
+        ok(owner.post(members, Map.of("name", helper.name.toUpperCase())));
+        assertThat(owner.post(members, Map.of("name", helper.name)).status()).isEqualTo(409);
+        assertThat(helper.get("/api/v1/inbox").body().toString()).contains("Mitarbeit an einem Grafikpack", owner.name);
+
+        JsonNode shared = helper.get(API).body().get("shared").get(0);
+        assertThat(shared.get("author").asText()).isEqualTo(owner.name);
+        assertThat(shared.get("images").toString()).as("nur Bilder des Packs").doesNotContain(secret);
+        assertThat(save(helper, pack, content(secret)).status()).as("Bild außerhalb des Packs").isEqualTo(400);
+        assertThat(save(helper, pack, content(uploaded(helper, "VEHICLE"))).status()).as("eigenes Bild").isEqualTo(400);
+        assertThat(uploadTo(stranger, pack).status()).isEqualTo(404);
+        Response sent = uploadTo(helper, pack);
+        ok(sent);
+        String image = sent.body().get("id").asText();
+        ok(save(helper, pack, content(image)));
+        assertThat(owner.get(API).body().get("packs").get(0).get("content").toString()).contains(image);
+        assertThat(delete(owner, API + "/images/" + image).status()).as("steckt im Pack").isEqualTo(409);
+
+        Map<String, Object> outdated = Map.of("name", "Alt", "description", "", "content", content(image), "base",
+                shared.get("updatedAt").asText());
+        assertThat(put(owner, API + "/packs/" + pack, outdated).status()).as("inzwischen geändert").isEqualTo(409);
+        Map<String, Object> current = new HashMap<>(outdated);
+        current.put("base", owner.get(API).body().get("packs").get(0).get("updatedAt").asText());
+        ok(put(owner, API + "/packs/" + pack, current));
+
+        assertThat(submit(helper, pack).status()).isEqualTo(404);
+        assertThat(delete(helper, API + "/packs/" + pack).status()).isEqualTo(404);
+        ok(choose(helper, pack));
+        ok(put(helper, API + "/stations/" + home(helper), Map.of("packId", pack)));
+        assertThat(designs(helper).get("packs")).hasSize(1);
+
+        Client admin = admin(Role.MODERATOR);
+        JsonNode seen = admin.get(TEAM + "/images?user=" + helper.id + "&q=" + helper.name).body();
+        assertThat(seen.findValuesAsText("id")).contains(image);
+        ok(put(admin, TEAM + "/players/" + helper.id + "/block", Map.of("blocked", true, "reason", "Test")));
+        assertThat(save(helper, pack, content(image)).status()).isEqualTo(403);
+        assertThat(uploadTo(helper, pack).status()).isEqualTo(403);
+
+        assertThat(delete(stranger, members + "/" + helper.id).status()).isEqualTo(404);
+        ok(delete(helper, members + "/" + helper.id));
+        assertThat(designs(helper).get("packs")).isEmpty();
+        assertThat(choose(helper, pack).status()).isEqualTo(404);
+        assertThat(save(helper, pack, content(image)).status()).isEqualTo(404);
+        assertThat(owner.get(API).body().get("packs").get(0).get("content").toString()).as("Bilder bleiben").contains(image);
+        ok(owner.post(members, Map.of("name", helper.name)));
+        ok(choose(helper, pack));
+        ok(delete(owner, API + "/packs/" + pack));
+        assertThat(designs(helper).get("packs")).isEmpty();
+        assertThat(helper.get(API).body().get("shared")).isEmpty();
+        ok(delete(owner, API + "/images/" + image));
+    }
+
     @Test
     void manyImagesDoNotUseUpTheOtherRequests() throws Exception {
         Client player = player();

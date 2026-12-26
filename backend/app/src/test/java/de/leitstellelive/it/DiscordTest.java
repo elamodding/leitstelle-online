@@ -399,7 +399,7 @@ class DiscordTest extends AdminFixtures {
             db.sql("UPDATE alliance_ads SET next_at = now() WHERE alliance_id = :id").param("id", alliance).update();
             round();
         }
-        assertThat(posts("verbandswerbung")).hasSize(4);
+        eventually().untilAsserted(() -> assertThat(posts("verbandswerbung")).hasSize(4));
         assertThat(leader.get("/api/v1/alliance/ads").body().at("/ads/0/state").asText()).isEqualTo("DONE");
 
         // Mit der Adresse des Spiels bekommen auch die früheren den Knopf zum Beitreten.
@@ -413,7 +413,7 @@ class DiscordTest extends AdminFixtures {
         ok(book(leader, text, 1, 10_000));
         db.sql("UPDATE alliance_ads SET next_at = now() WHERE alliance_id = :id AND state = 'RUNNING'").param("id", alliance).update();
         round();
-        assertThat(posts("verbandswerbung")).hasSize(5).allMatch(m -> m.toString().contains(link));
+        eventually().untilAsserted(() -> assertThat(posts("verbandswerbung")).hasSize(5).allMatch(m -> m.toString().contains(link)));
         assertThat(member.get("/api/v1/alliances/" + alliance).body().get("members").asInt()).isEqualTo(2);
         assertThat(member.get("/api/v1/alliances/999999").status()).isEqualTo(404);
     }

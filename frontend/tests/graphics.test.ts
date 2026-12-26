@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fieldsOf } from '@/lib/call'
-import { looksOf, mapWidth, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
+import { looksOf, mapWidth, mergePacks, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
 import { boundsOf, erase } from '@/lib/imaging'
 import type { Designs, PackContent, Picture } from '@/lib/types'
 
@@ -18,6 +18,37 @@ const DESIGNS: Designs = {
     pack(12, { vehicles: { rtw: { top: picture('fremd') } } }),
   ],
 }
+
+describe('Gemeinsames Bearbeiten', () => {
+  const stand = (name: string, content: Partial<PackContent>) => ({ name, description: '', content: { vehicles: {}, icons: {}, banners: {}, ...content } })
+  const base = stand('Pack', { vehicles: { rtw: { side: picture('a') }, lf: { side: picture('b') } }, icons: { wache: 'x' } })
+
+  it('behält die Änderungen von beiden', () => {
+    const mine = stand('Pack', { vehicles: { rtw: { side: picture('neu') }, lf: { side: picture('b') } } })
+    const theirs = stand('Neuer Name', { vehicles: { rtw: { side: picture('a'), top: picture('oben') }, elw: { side: picture('c') } }, icons: { wache: 'x', ils: 'y' } })
+    const merged = mergePacks(base, mine, theirs)
+    expect(merged.name).toBe('Neuer Name')
+    expect(merged.content.vehicles.rtw?.side?.image).toBe('neu')
+    expect(merged.content.vehicles.rtw?.top?.image).toBe('oben')
+    expect(Object.keys(merged.content.vehicles).sort()).toEqual(['elw', 'rtw'])
+    expect(merged.content.icons).toEqual({ ils: 'y' })
+  })
+
+  it('zieht bei derselben Stelle die eigene Änderung vor', () => {
+    const merged = mergePacks(base, stand('Meins', { icons: { wache: 'ich' } }), stand('Deins', { icons: { wache: 'du' } }))
+    expect(merged.name).toBe('Meins')
+    expect(merged.content.icons.wache).toBe('ich')
+    expect(merged.content.vehicles).toEqual({})
+  })
+
+  it('nimmt statt eines Bildes, das es im Pack nicht mehr gibt, das der anderen', () => {
+    const mine = stand('Pack', { vehicles: { ...base.content.vehicles, rtw: { side: { ...picture('a'), size: 2 } } }, icons: { wache: 'weg' } })
+    const theirs = stand('Pack', { vehicles: { ...base.content.vehicles, rtw: { side: picture('neu') } }, icons: {} })
+    const merged = mergePacks(base, mine, theirs, (image) => image !== 'a' && image !== 'weg')
+    expect(merged.content.vehicles.rtw?.side?.image).toBe('neu')
+    expect(merged.content.icons).toEqual({})
+  })
+})
 
 describe('Gestaltung', () => {
   const looks = looksOf(DESIGNS, 1, true)

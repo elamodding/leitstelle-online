@@ -56,7 +56,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 </script>
 
 <template>
-  <BasePanel title="Einsätze" :count="`${list.scopeCounts.own}/${game.maxMissions}`">
+  <BasePanel title="Einsätze" :count="`${list.ownCount}/${game.maxMissions}`">
     <template #actions>
       <button v-if="game.me" class="btn btn-small" :class="{ paused: !game.me.gameSpeed }" :title="game.me.gameSpeed ? 'Neue Einsätze anhalten' : 'Neue Einsätze wieder zulassen'" :aria-label="game.me.gameSpeed ? 'Neue Einsätze anhalten' : 'Neue Einsätze wieder zulassen'" @click="game.togglePause">
         <UiIcon :name="game.me.gameSpeed ? 'pause' : 'play'" />
@@ -104,11 +104,16 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
         </div>
       </div>
     </template>
+    <div v-if="list.hiddenMissions.length" class="hidden">
+      <span>{{ list.showsHidden ? 'Du siehst nur ausgeblendete Einsätze.' : `${list.hiddenMissions.length} ${list.hiddenMissions.length === 1 ? 'Einsatz' : 'Einsätze'} ausgeblendet` }}</span>
+      <button class="btn btn-small" :aria-pressed="list.showsHidden" @click="list.showsHidden = !list.showsHidden">{{ list.showsHidden ? 'Zurück zur Liste' : 'Anzeigen' }}</button>
+    </div>
     <TransitionGroup name="mission" tag="div" class="list">
       <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
     </TransitionGroup>
     <p v-if="!list.all.length" class="empty">
-      <template v-if="!game.maxMissions">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
+      <template v-if="list.hiddenMissions.length">Alle Einsätze sind ausgeblendet.</template>
+      <template v-else-if="!game.maxMissions">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>
       <template v-else-if="!game.vehicles.size">Kaufe dein erstes Fahrzeug unter „Details“, dann kommen passende Einsätze.</template>
       <template v-else-if="game.me?.gameSpeed === 0">Das Spiel ist pausiert. Es entstehen keine neuen Einsätze.</template>
       <template v-else-if="!anyReady && anyOffDuty">Gerade ist kein Fahrzeug im Dienst. Mit der nächsten Dienstzeit kommen wieder Einsätze.</template>
@@ -138,6 +143,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 .controls .input { padding: 5px 8px; }
 .sort { flex: 0 1 auto; width: auto; }
 .search { flex: 1 1 130px; min-width: 0; }
+.hidden { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 13px; }
 .reset { margin-top: 8px; }
 .list { position: relative; display: grid; }
 .mission-enter-active { transition: opacity 0.3s, transform 0.35s var(--ease); animation: arrive 1.6s; }

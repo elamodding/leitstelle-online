@@ -123,10 +123,10 @@ async function act(action: () => Promise<unknown>, text: string) {
         <li v-for="image in images" :key="image.id">
           <img :src="imageUrl(image.id)" alt="" loading="lazy" />
           <strong>{{ image.name }}</strong>
-          <span class="muted">{{ image.user }}{{ image.blocked ? ' (gesperrt)' : '' }}<br />{{ KINDS[image.kind] }}, {{ Math.ceil(image.bytes / 1024) }} KB, {{ image.used ? 'in Verwendung' : 'unbenutzt' }}<br />{{ formatDateTime(image.createdAt) }}</span>
+          <span class="muted">{{ image.uploader ?? 'Gelöschtes Konto' }}{{ image.blocked ? ' (gesperrt)' : '' }}<template v-if="image.uploaderId !== image.userId">, Mitarbeiter bei {{ image.user }}</template><br />{{ KINDS[image.kind] }}, {{ Math.ceil(image.bytes / 1024) }} KB, {{ image.used ? 'in Verwendung' : 'unbenutzt' }}<br />{{ formatDateTime(image.createdAt) }}</span>
           <div class="actions">
             <ReasonButton title="Bild löschen" text="Das Bild verschwindet sofort überall, auch aus Packs in der Galerie." :disabled="busy" @confirm="act(() => adminApi.deletePlayerImage(image.id, $event), 'Bild gelöscht')">Löschen</ReasonButton>
-            <ReasonButton :title="image.blocked ? 'Gestalten erlauben' : 'Gestalten sperren'" :text="image.blocked ? `${image.user} darf danach wieder Bilder hochladen.` : `${image.user} kann danach nichts mehr hochladen, ändern oder einreichen.`" :disabled="busy" @confirm="act(() => adminApi.blockDesigner(image.userId, !image.blocked, $event), image.blocked ? 'Gestalten erlaubt' : 'Gestalten gesperrt')">{{ image.blocked ? 'Entsperren' : 'Spieler sperren' }}</ReasonButton>
+            <ReasonButton v-if="image.uploaderId" :title="image.blocked ? 'Gestalten erlauben' : 'Gestalten sperren'" :text="image.blocked ? `${image.uploader} darf danach wieder Bilder hochladen.` : `${image.uploader} kann danach nichts mehr hochladen, ändern oder einreichen.`" :disabled="busy" @confirm="act(() => adminApi.blockDesigner(image.uploaderId!, !image.blocked, $event), image.blocked ? 'Gestalten erlaubt' : 'Gestalten gesperrt')">{{ image.blocked ? 'Entsperren' : 'Spieler sperren' }}</ReasonButton>
           </div>
         </li>
       </ul>

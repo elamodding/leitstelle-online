@@ -22,6 +22,7 @@ import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,6 +39,8 @@ public class SharedMissions {
     public record MajorTemplate(String key, String keyword, String description, String org, long credits,
                                 int durationSeconds, List<RequirementRule.Status> requirements) {
     }
+
+    private static final Duration SHARE_PAUSE = Duration.ofMinutes(1);
 
     private final MissionService service;
     private final MissionRepository missions;
@@ -76,7 +79,7 @@ public class SharedMissions {
         this.filter = filter;
     }
 
-    /** Gibt einen eigenen Einsatz für den Verbund frei. Das lässt sich nicht zurücknehmen. */
+    /** Gibt einen eigenen Einsatz für den Verbund frei. */
     @Transactional
     public void share(long userId, long missionId) {
         Membership member = memberships.hold(userId)
@@ -88,9 +91,43 @@ public class SharedMissions {
         }
         EmergencyCalls.requireClassified(mission);
         if (mission.allianceId() == null) {
+            // Jede Freigabe meldet sich bei allen Mitgliedern.
+            if (missions.sharedChangedAt(missionId).filter(at -> at.plus(SHARE_PAUSE).isAfter(Sql.now())).isPresent()) {
+                throw ApiException.conflict("Du hast die Freigabe gerade erst zurückgenommen. Warte einen Moment.");
+            }
             missions.setAlliance(missionId, member.allianceId());
             events.publishEvent(new MissionShared(userId, missionId));
         }
+    }
+
+    /** Stellt einen freigegebenen Einsatz wieder privat. Fahrzeuge anderer rücken ein. */
+    @Transactional
+    public void unshare(long userId, long missionId) {
+        memberships.hold(userId);
+        Mission mission = missions.lock(missionId).filter(m -> m.userId() == userId && !m.major())
+                .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
+        if (mission.state() != State.OPEN) {
+            throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");
+        }
+        if (mission.allianceId() != null) {
+            if (service.isOwedToOthers(mission)) {
+                throw ApiException.conflict("Andere haben hier schon geholfen und bekommen dafür ihren Anteil. Der Einsatz bleibt deshalb freigegeben.");
+            }
+            Instant now = Sql.now();
+            withdraw(mission, now);
+            service.evaluate(missionId, now);
+        }
+    }
+
+    /** Beendet die Freigabe eines gesperrten Einsatzes und schickt fremde Fahrzeuge zurück. */
+    private void withdraw(Mission mission, Instant now) {
+        if (mission.allianceId() != null) {
+            missions.setAlliance(mission.id(), null);
+            events.publishEvent(new MissionWithdrawn(mission.allianceId(), mission.id()));
+        }
+        // Vor dem Einrücken, denn dabei verlieren fremde Fahrzeuge die Bindung an ihre Person.
+        care.dropImpossibleTransports(mission.userId(), mission.id());
+        service.release(mission.id(), now, v -> v.userId() != mission.userId());
     }
 
     /** Rückmeldung für den Einsatzverlauf, auf Wunsch auch für den Verbundschat. */
@@ -180,13 +217,7 @@ public class SharedMissions {
                 continue;
             }
             if (!mission.major() && e.userIds().contains(mission.userId())) {
-                if (mission.allianceId() != null) {
-                    missions.setAlliance(mission.id(), null);
-                    events.publishEvent(new MissionWithdrawn(e.allianceId(), mission.id()));
-                }
-                // Vor dem Einrücken, denn dabei verlieren fremde Fahrzeuge die Bindung an ihre Person.
-                care.dropImpossibleTransports(mission.userId(), mission.id());
-                service.release(mission.id(), now, v -> v.userId() != mission.userId());
+                withdraw(mission, now);
             } else {
                 service.release(mission.id(), now, v -> e.userIds().contains(v.userId()));
             }

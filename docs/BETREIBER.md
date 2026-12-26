@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.55.0
+
+- **Weihnachten:** Deko und Schnee laufen vom 1. Dezember bis zum 6. Januar und enden von selbst. Unter „System“ → „Weihnachten“ schaltest du beides
+  einzeln ab oder änderst die Dauer
+- **Mitarbeiter an Grafikpacks:** Unter „Moderation“ → „Grafiken“ → „Alle Bilder“ steht jetzt, wer ein Bild hochgeladen hat, wenn es nicht der Besitzer
+  des Packs war. „Spieler sperren“ trifft den, der hochgeladen hat
+- **Ablauf von Einsätzen:** Unter „System“ → „Spielablauf“ stehen die Fristen für eigene (12 Stunden) und freigegebene Einsätze (48 Stunden). Sie zählen ab
+  der letzten Bearbeitung, Änderungen greifen innerhalb einer Stunde. Großlagen eines Verbunds haben ihre eigene Frist, globale enden wie bisher
+- Die Datenbankmigrationen V82 und V83 laufen automatisch
+
 ## 0.54.0
 
 - **Ortsverband Rettungsdienst:** Die Erweiterung „Wasserwacht“ kostet 200.000 Credits und dauert acht Stunden. Ändern kannst du das unter „Inhalte“ →

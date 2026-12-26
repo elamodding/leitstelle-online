@@ -616,7 +616,8 @@ alle kommt ein Pack erst durch das Team.
 Nicht freigeben: echte Logos und Wappen ohne Erlaubnis, lesbare Kennzeichen, erkennbare Personen, Bilder aus anderen Spielen, alles
 Anstößige. Der Spieler hat beim Einreichen bestätigt, dass er die Rechte hat.
 
-Gemeldete Gestaltungen stehen auf derselben Seite. Auch hier gilt der Rangschutz: Über Teammitglieder entscheiden nur höhere Ränge. Unter „Alle Bilder“ löschst du einzelne Bilder, sie verschwinden sofort überall. „Spieler
+Gemeldete Gestaltungen stehen auf derselben Seite. Auch hier gilt der Rangschutz: Über Teammitglieder entscheiden nur höhere Ränge. Unter „Alle Bilder“ löschst du einzelne Bilder, sie verschwinden sofort überall. Arbeiten mehrere Spieler an einem
+Pack, steht dort, wer ein Bild hochgeladen hat und wem es gehört, und die Sperre trifft den, der es hochgeladen hat. „Spieler
 sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
 

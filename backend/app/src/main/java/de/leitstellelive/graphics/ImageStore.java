@@ -6,6 +6,7 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.graphics.PackContent.Known;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -66,17 +67,38 @@ public class ImageStore {
                 .query((rs, i) -> new File(rs.getString(1), rs.getBytes(2))).optional();
     }
 
+    /** Mitarbeiter sehen nur, was schon im Pack steckt oder dafür hochgeladen wurde, nicht alle Bilder des Besitzers. */
+    private static final String IN_PACK = "i.user_id = (SELECT user_id FROM graphic_packs WHERE id = :key) AND (i.pack_id = :key OR EXISTS (SELECT 1 "
+            + "FROM graphic_packs p WHERE p.id = :key AND strpos(p.content_json::text, i.id::text) > 0))";
+
     List<Image> ofUser(long userId) {
+        return list("i.user_id = :key", userId);
+    }
+
+    List<Image> ofPack(long packId) {
+        return list(IN_PACK, packId);
+    }
+
+    private List<Image> list(String condition, long key) {
         return db.sql("SELECT i.id, i.kind, i.name, i.width, i.height, i.bytes, i.created_at, " + USED
-                        + " AS used FROM graphic_images i WHERE i.user_id = :user ORDER BY i.created_at DESC, i.id")
-                .param("user", userId).query((rs, i) -> new Image(rs.getObject("id", UUID.class), Kind.valueOf(rs.getString("kind")),
+                        + " AS used FROM graphic_images i WHERE " + condition + " ORDER BY i.created_at DESC, i.id")
+                .param("key", key).query((rs, i) -> new Image(rs.getObject("id", UUID.class), Kind.valueOf(rs.getString("kind")),
                         rs.getString("name"), rs.getInt("width"), rs.getInt("height"), rs.getInt("bytes"), rs.getBoolean("used"),
                         Sql.instant(rs, "created_at"))).list();
     }
 
     Map<UUID, Known> known(long userId) {
+        return known("i.user_id = :key", userId);
+    }
+
+    /** Was ein Mitarbeiter in dieses Pack aufnehmen darf. */
+    Map<UUID, Known> knownOf(long packId) {
+        return known(IN_PACK, packId);
+    }
+
+    private Map<UUID, Known> known(String condition, long key) {
         Map<UUID, Known> result = new HashMap<>();
-        db.sql("SELECT id, kind, width, height FROM graphic_images WHERE user_id = :user").param("user", userId)
+        db.sql("SELECT i.id, i.kind, i.width, i.height FROM graphic_images i WHERE " + condition).param("key", key)
                 .query(rs -> {
                     result.put(rs.getObject(1, UUID.class), new Known(rs.getString(2), (double) rs.getInt(4) / rs.getInt(3)));
                 });
@@ -92,19 +114,22 @@ public class ImageStore {
         return image;
     }
 
+    /** @param packId Pack, für das ein Mitarbeiter hochgeladen hat, sonst {@code null} */
     @Transactional(propagation = Propagation.MANDATORY)
-    public UUID add(long userId, Kind kind, String name, Images.Encoded image) {
+    public UUID add(long userId, Long packId, long uploader, Kind kind, String name, Images.Encoded image) {
         long[] used = db.sql("SELECT count(*), coalesce(sum(bytes), 0) FROM graphic_images WHERE user_id = :user").param("user", userId)
                 .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
         if (used[0] >= settings.getLong("graphics.maxImages")) {
-            throw ApiException.conflict("Du hast schon " + used[0] + " Bilder. Lösche zuerst eines, das du nicht mehr brauchst.");
+            throw ApiException.conflict(packId == null ? "Du hast schon " + used[0] + " Bilder. Lösche zuerst eines, das du nicht mehr brauchst."
+                    : "Der Besitzer des Packs hat schon " + used[0] + " Bilder und muss zuerst welche löschen.");
         }
         if (used[1] + image.data().length > settings.getLong("graphics.maxMegabytes") * 1_000_000) {
-            throw ApiException.conflict("Dein Speicherplatz für Bilder ist voll. Lösche zuerst Bilder, die du nicht mehr brauchst.");
+            throw ApiException.conflict(packId == null ? "Dein Speicherplatz für Bilder ist voll. Lösche zuerst Bilder, die du nicht mehr brauchst."
+                    : "Der Speicherplatz des Besitzers ist voll. Er muss zuerst Bilder löschen, die er nicht mehr braucht.");
         }
-        return db.sql("INSERT INTO graphic_images (user_id, kind, name, media_type, width, height, bytes, data) "
-                        + "VALUES (:user, :kind, :name, :type, :width, :height, :bytes, :data) RETURNING id")
-                .param("user", userId).param("kind", kind.name()).param("name", name).param("type", image.mediaType())
+        return db.sql("INSERT INTO graphic_images (user_id, pack_id, uploader_id, kind, name, media_type, width, height, bytes, data) "
+                        + "VALUES (:user, :pack, :uploader, :kind, :name, :type, :width, :height, :bytes, :data) RETURNING id")
+                .param("user", userId).param("pack", packId, Types.BIGINT).param("uploader", uploader).param("kind", kind.name()).param("name", name).param("type", image.mediaType())
                 .param("width", image.width()).param("height", image.height()).param("bytes", image.data().length)
                 .param("data", image.data()).query(UUID.class).single();
     }

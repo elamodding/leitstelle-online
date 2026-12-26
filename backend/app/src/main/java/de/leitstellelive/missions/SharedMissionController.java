@@ -41,6 +41,12 @@ class SharedMissionController {
         missions.share(user.id(), id);
     }
 
+    @DeleteMapping("/missions/{id}/share")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void unshare(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        missions.unshare(user.id(), id);
+    }
+
     @PostMapping("/alliance/major-missions")
     Map<String, Long> start(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody MajorRequest body) {
         return Map.of("id", missions.startMajor(user.id(), body.template, new LatLon(body.lat, body.lon)));

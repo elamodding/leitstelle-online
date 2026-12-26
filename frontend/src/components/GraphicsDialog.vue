@@ -8,6 +8,7 @@ import type { ImageKind, OwnPack } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import GraphicsGallery from './GraphicsGallery.vue'
 import PackEditor from './PackEditor.vue'
+import PackMembers from './PackMembers.vue'
 import PackPicture from './PackPicture.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -22,7 +23,8 @@ const tabs = computed(() => ([
 ] as { key: Tab; label: string }[]).filter((t) => t.key !== 'gallery' || game.has('graphicGallery')))
 const name = ref('')
 const editing = ref<number>()
-const edited = computed(() => overview.value?.packs.find((p) => p.id === editing.value))
+const editable = computed(() => [...overview.value?.packs ?? [], ...overview.value?.shared ?? []])
+const edited = computed(() => editable.value.find((p) => p.id === editing.value))
 const dirty = ref(false)
 /** Rückfragen stehen beim Pack selbst, das Einreichen braucht außerdem die Zusage zu den Rechten. */
 const asking = ref<{ id: number; what: 'delete' | 'submit' | 'withdraw' }>()
@@ -35,7 +37,7 @@ async function alignStations() {
 const used = computed(() => (overview.value?.images ?? []).reduce((sum, i) => sum + i.bytes, 0) / 1_000_000)
 onMounted(async () => {
   await load()
-  editing.value = overview.value?.packs.find((p) => packDrafts.has(p.id))?.id
+  editing.value = editable.value.find((p) => packDrafts.has(p.id))?.id
 })
 
 function mayLeave() {
@@ -122,6 +124,14 @@ const stateOf = (pack: OwnPack) => [
               <button v-if="pack.published || pack.submission === 'PENDING'" class="btn" @click="ask(pack.id, 'withdraw')">Zurückziehen</button>
               <button class="btn btn-quiet" @click="ask(pack.id, 'delete')">Löschen</button>
             </div>
+            <PackMembers :pack="pack" own />
+          </li>
+          <li v-for="pack in overview.shared" :key="pack.id">
+            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
+            <h3>{{ pack.name }}</h3>
+            <p class="muted">von {{ pack.author }}, du arbeitest mit · {{ summaryOf(pack.content) }}</p>
+            <div class="row"><button class="btn" :disabled="overview.blocked" @click="edit(pack.id)">Bearbeiten</button></div>
+            <PackMembers :pack="pack" />
           </li>
           <li v-for="pack in overview.adopted" :key="pack.id">
             <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
@@ -130,7 +140,7 @@ const stateOf = (pack: OwnPack) => [
             <div class="row"><button class="btn btn-quiet" :disabled="busy" @click="run(() => api.dropPack(pack.id))">Nicht mehr verwenden</button></div>
           </li>
         </ul>
-        <p v-if="!overview.packs.length && !overview.adopted.length" class="empty">Mit einem Grafikpack bekommen deine Fahrzeuge echte Bilder mit eigenem Blaulicht. Leg eins an oder sieh dich in der Galerie um.</p>
+        <p v-if="!overview.packs.length && !overview.shared.length && !overview.adopted.length" class="empty">Mit einem Grafikpack bekommen deine Fahrzeuge echte Bilder mit eigenem Blaulicht. Leg eins an oder sieh dich in der Galerie um.</p>
       </div>
       <GraphicsGallery v-else-if="tab === 'gallery'" />
       <div v-else class="body">

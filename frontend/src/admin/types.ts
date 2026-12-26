@@ -1011,9 +1011,12 @@ export interface UploadedImage {
   name: string
   userId: number
   user: string
+  /** Hat das Bild hochgeladen, bei Mitarbeitern an einem Pack nicht der Besitzer. Fehlt, wenn es das Konto nicht mehr gibt. */
+  uploaderId?: number | null
+  uploader?: string | null
   bytes: number
   used: boolean
-  /** Der Spieler darf gerade nichts gestalten. */
+  /** Wer es hochgeladen hat, darf gerade nichts gestalten. */
   blocked: boolean
   createdAt: string
 }
