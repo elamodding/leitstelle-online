@@ -11,6 +11,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,29 +51,33 @@ public class PasswordReset {
     /**
      * Schickt einen Code, wenn es das Konto gibt. Der Aufrufer erfährt nicht, ob es so ist: Alles, was davon abhängt, läuft
      * danach im Hintergrund, auch die Antwortzeit verrät deshalb nichts.
+     *
+     * @return Kennung der Anforderung, ohne die der Code nicht gilt
      */
-    void request(String nameOrEmail) {
+    String request(String nameOrEmail, String network) {
+        String request = UUID.randomUUID().toString();
         CompletableFuture.runAsync(() -> {
             try {
-                deliver(nameOrEmail);
+                deliver(nameOrEmail, network, request);
             } catch (RuntimeException e) {
                 LOG.warn("Code für ein neues Passwort nicht verschickt: {}", e.getMessage());
             }
         });
+        return request;
     }
 
-    private void deliver(String nameOrEmail) {
+    private void deliver(String nameOrEmail, String network, String request) {
         Optional<UserService.Login> login = users.findLogin(nameOrEmail);
         if (login.isEmpty()) {
             return;
         }
         long id = login.get().id();
-        // Niemand soll mit fremden Namen Postfächer füllen.
-        limiter.check("reset-user:" + id, 5, Duration.ofHours(1));
+        // Niemand soll mit fremden Namen Postfächer füllen. Die Grenze je Anschluss lässt dem echten Spieler seinen Anteil.
+        limiter.check("reset-user:" + id + ":" + network, 5, Duration.ofHours(1));
+        limiter.check("reset-user:" + id, 30, Duration.ofHours(1));
         String code = create();
-        db.sql("INSERT INTO password_resets (user_id, code_hash, expires_at) VALUES (:user, :hash, :until) ON CONFLICT (user_id) "
-                        + "DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0")
-                .param("user", id).param("hash", hash(code)).param("until", Sql.ts(Sql.now().plus(VALID))).update();
+        db.sql("INSERT INTO password_resets (request, user_id, code_hash, expires_at) VALUES (:request, :user, :hash, :until)")
+                .param("request", hash(request)).param("user", id).param("hash", hash(code)).param("until", Sql.ts(Sql.now().plus(VALID))).update();
         ResetChannel.Message message = db.sql("SELECT name, email FROM users WHERE id = :id").param("id", id).query((rs, i) ->
                 new ResetChannel.Message(id, rs.getString(1), rs.getString(2), code, VALID.toMinutes())).single();
         for (ResetChannel channel : channels) {
@@ -88,15 +93,15 @@ public class PasswordReset {
     }
 
     /** Setzt das Passwort und beendet alle Sitzungen des Kontos. Jeder Code geht einmal und verträgt nur wenige Fehlversuche. */
-    long redeem(String nameOrEmail, String entered, String password) {
+    long redeem(String nameOrEmail, String request, String entered, String password) {
         String hash = hash(entered.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", ""));
         Optional<UserService.Login> login = users.findLogin(nameOrEmail);
         // Zählt den Versuch auch dann, wenn er scheitert, deshalb keine gemeinsame Transaktion.
-        boolean right = login.isPresent() && db.sql("UPDATE password_resets SET tries = tries + 1 WHERE user_id = :user "
-                        + "AND expires_at > now() AND tries < :max RETURNING code_hash").param("user", login.get().id())
+        boolean right = login.isPresent() && db.sql("UPDATE password_resets SET tries = tries + 1 WHERE request = :request AND user_id = :user "
+                        + "AND expires_at > now() AND tries < :max RETURNING code_hash").param("request", hash(request)).param("user", login.get().id())
                 .param("max", MAX_TRIES).query(String.class).optional().filter(hash::equals).isPresent();
-        if (!right || db.sql("DELETE FROM password_resets WHERE user_id = :user AND code_hash = :hash")
-                .param("user", login.get().id()).param("hash", hash).update() == 0) {
+        if (!right || db.sql("DELETE FROM password_resets WHERE request = :request")
+                .param("request", hash(request)).update() == 0) {
             throw ApiException.badRequest("Der Code stimmt nicht oder ist abgelaufen. Fordere sonst einen neuen an.");
         }
         users.setPassword(login.get().id(), password);

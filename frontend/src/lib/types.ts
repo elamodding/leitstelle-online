@@ -1439,6 +1439,8 @@ export interface DiscordAccount {
   login: boolean
   /** Link zum Server, leer ohne. */
   invite: string
+  /** Credits, die das Verknüpfen noch bringt, 0 ohne. */
+  reward: number
   /** Name des verknüpften Discord-Kontos. */
   name?: string
 }

@@ -687,7 +687,10 @@ final class DiscordSetup {
         OptionalLong known = settings.object(guild.getIdLong(), key);
         Category category = known.isPresent() ? guild.getCategoryById(known.getAsLong()) : null;
         if (category == null && adopt && !reset) {
-            category = guild.getCategories().stream().filter(c -> DiscordLayout.alike(c.getName(), plain)).findFirst().orElse(null);
+            Collection<Long> taken = settings.objects(guild.getIdLong(), "section:").values();
+            category = guild.getCategories().stream().filter(c -> DiscordLayout.alike(c.getName(), plain))
+                    // Was schon zu einem eigenen Bereich des Teams gehört, bleibt dort.
+                    .filter(c -> !taken.contains(c.getIdLong())).findFirst().orElse(null);
         }
         if (category == null) {
             category = restrict(guild.createCategory(name), access).complete();

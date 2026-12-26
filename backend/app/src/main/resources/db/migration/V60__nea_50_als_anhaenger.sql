@@ -1,5 +1,13 @@
 -- Die NEA 50 des THW ist ein Anhänger hinter dem MzGW. Den eigenen Lkw dafür gibt es nicht mehr: Vorhandene werden zu
 -- Zugfahrzeug und Anhänger, auch mitten im Einsatz. Neue Datenbanken kennen den Lkw nicht.
+-- Datenbanken aus der Zeit vor den Anhängern kennen ihn noch nicht, die Vorlagen kommen erst nach den Migrationen.
+INSERT INTO equipment_types (key, name, short_name, kind, cost, size, carriers_json, capabilities_json, min_crew,
+    required_trainings_json, allowed_building_types_json)
+SELECT 'thw-anh-nea-50', 'Netzersatzanlage 50 kVA auf Anhänger', 'NEA 50 (Anhänger)', 'TRAILER', 16000, 0, '["mzgw"]',
+    '{"roles": ["NEA"], "category": "Fachgruppe Notversorgung", "order": 3002}', 0, '[]', '["thw-ortsverband"]'
+WHERE EXISTS (SELECT 1 FROM vehicle_types WHERE key = 'nea-50')
+ON CONFLICT (key) DO NOTHING;
+
 INSERT INTO equipment (user_id, building_id, type_id, vehicle_id, bought_in)
 SELECT v.user_id, v.building_id, e.id, v.id, v.bought_in
 FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id JOIN equipment_types e ON e.key = 'thw-anh-nea-50'

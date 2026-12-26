@@ -105,7 +105,7 @@ public class Turnout {
                 continue;
             }
             try {
-                buildings.setHomes(station.id(), findHomes(station.position()));
+                buildings.setHomes(station.id(), station.position(), findHomes(station.position()));
             } catch (ApiException e) {
                 log.warn("Anfahrtswege der Wache {} sind gerade nicht berechenbar: {}", station.id(), e.getMessage());
             }

@@ -122,8 +122,8 @@ export const api = {
   config: () => request<PublicConfig>('GET', '/api/v1/config'),
   register: (name: string, email: string, password: string) =>
     request<Profile>('POST', '/api/v1/auth/register', { name, email, password }),
-  forgotPassword: (login: string) => request<void>('POST', '/api/v1/auth/forgot', { login }),
-  resetPassword: (login: string, code: string, password: string) => request<void>('POST', '/api/v1/auth/reset', { login, code, password }),
+  forgotPassword: (login: string) => request<{ request: string }>('POST', '/api/v1/auth/forgot', { login }),
+  resetPassword: (login: string, ticket: string, code: string, password: string) => request<void>('POST', '/api/v1/auth/reset', { login, request: ticket, code, password }),
   login: (login: string, password: string) => request<Profile>('POST', '/api/v1/auth/login', { login, password }),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
   me: () => request<Profile>('GET', '/api/v1/me'),

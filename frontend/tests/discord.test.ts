@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { joinRole, LINES, PINGS, ROLE_GROUPS, splitRole, tiktokName } from '@/admin/discord'
 import { gigabytes, memoryAdvice, memoryRows, size } from '@/admin/server'
 import type { ServerFacts } from '@/admin/types'
-import { discordResult } from '@/discordLink'
+import { discordResult, linkedText } from '@/discordLink'
 import defaults from '../../backend/app/src/main/resources/discord-defaults.json'
 
 describe('Discord-Verwaltung', () => {
@@ -36,6 +36,12 @@ describe('Verknüpfen über Discord', () => {
     expect(discordResult('?discord=fehler')?.text).toContain('Code')
     expect(discordResult('?discord=<b>')).toBeUndefined()
     expect(discordResult('')).toBeUndefined()
+  })
+  it('nennt die Belohnung nur, wenn es sie gerade gab', () => {
+    const state = (reward: number, name?: string) => ({ available: true, required: false, login: true, invite: '', reward, name })
+    expect(linkedText(state(0, 'lena'), state(15_000))).toBe('Mit Discord verknüpft: lena. Du bekommst 15.000 Credits.')
+    expect(linkedText(state(0, 'lena'), state(0))).toBe('Mit Discord verknüpft: lena')
+    expect(linkedText(state(15_000, 'lena'), state(15_000))).toBe('Mit Discord verknüpft: lena')
   })
 })
 

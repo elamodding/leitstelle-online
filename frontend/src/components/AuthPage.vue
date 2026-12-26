@@ -15,8 +15,10 @@ const SUBMIT: Record<Mode, string> = { login: 'Anmelden', register: 'Konto erste
 const ways = computed(() => game.config?.passwordReset ?? [])
 const sentTo = computed(() => [
   ways.value.includes('MAIL') && 'an die E-Mail-Adresse deines Kontos',
-  ways.value.includes('DISCORD') && 'als Discord-Nachricht, wenn dein Discord-Konto verknüpft ist',
+  ways.value.includes('DISCORD') && 'als Discord-Nachricht, wenn dein Discord-Konto seit mindestens sieben Tagen verknüpft ist',
 ].filter(Boolean).join(' und '))
+/** Der Code gilt nur zusammen mit der Anforderung, die ihn ausgelöst hat. */
+let ticket = ''
 const error = ref('')
 const busy = ref(false)
 
@@ -27,11 +29,12 @@ async function submit() {
     if (mode.value === 'login') await api.login(form.name, form.password)
     else if (mode.value === 'register') await api.register(form.name, form.email, form.password)
     else if (mode.value === 'forgot') {
-      await api.forgotPassword(form.name)
+      const { request } = await api.forgotPassword(form.name)
       switchTo('reset')
+      ticket = request
       return
     } else {
-      await api.resetPassword(form.name, form.code, form.password)
+      await api.resetPassword(form.name, ticket, form.code, form.password)
       // Ab hier gilt das neue Passwort. Scheitert die Anmeldung, etwa wegen einer Sperre, steht der Grund im normalen Formular.
       mode.value = 'login'
       await api.login(form.name, form.password)

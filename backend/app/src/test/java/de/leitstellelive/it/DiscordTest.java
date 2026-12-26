@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.discord.DiscordBot;
+import de.leitstellelive.discord.DiscordLinks;
 import de.leitstellelive.it.FakeDiscord.Call;
 import de.leitstellelive.users.Role;
 import java.net.URI;
@@ -32,6 +33,8 @@ class DiscordTest extends AdminFixtures {
     String gateway;
     @Value("${app.tiktok-url}")
     String tiktokUrl;
+    @Autowired
+    DiscordLinks links;
     @Autowired
     DiscordBot bot;
     private FakeDiscord discord;
@@ -692,7 +695,11 @@ class DiscordTest extends AdminFixtures {
         discord.account = FakeDiscord.OAUTH;
         nonce = client.post("/api/v1/discord/login", null).body().get("url").asText().replaceAll(".*[?&]state=([^&]+).*", "$1");
         assertThat(location(client, path + "veraltet")).as("älterer Tab").isEqualTo("/?discord=fehler");
-        assertThat(location(client, path + nonce)).isEqualTo("/?discord=verknuepft");
+        long before = credits(client);
+        assertThat(client.get("/api/v1/discord").body().get("reward").asLong()).isEqualTo(15_000);
+        assertThat(location(client, path + nonce)).isEqualTo("/?discord=belohnt");
+        assertThat(credits(client)).isEqualTo(before + 15_000);
+        assertThat(client.get("/api/v1/discord").body().get("reward").asLong()).isZero();
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("lena.funk");
         assertThat(location(client, path + nonce)).as("nur einmal").isEqualTo("/?discord=fehler");
 
@@ -715,17 +722,23 @@ class DiscordTest extends AdminFixtures {
         Client player = linked(LENA);
         assertThat(new Client().get("/api/v1/config").body().get("passwordReset").toString()).contains("DISCORD");
         Client other = new Client();
+        // Eine frische Verknüpfung reicht nicht, sie könnte aus einer fremden Hand stammen.
         ok(other.post("/api/v1/auth/forgot", Map.of("login", player.name)));
+        eventually().until(() -> db.sql("SELECT count(*) FROM password_resets WHERE user_id = :id").param("id", player.id).query(Long.class).single() == 1);
+        Thread.sleep(500);
+        assertThat(discord.messages.values().stream().flatMap(List::stream).map(Object::toString)).noneMatch(m -> m.matches("(?s).*`[A-Z0-9]{8}`.*"));
+        db.sql("UPDATE discord_links SET linked_at = now() - interval '8 days'").update();
+        String request = other.post("/api/v1/auth/forgot", Map.of("login", player.name)).body().get("request").asText();
         String[] code = new String[1];
         eventually().until(() -> discord.messages.values().stream().flatMap(List::stream)
                 .map(m -> java.util.regex.Pattern.compile("`([A-Z0-9]{8})`").matcher(m.toString())).filter(java.util.regex.Matcher::find)
                 .peek(m -> code[0] = m.group(1)).findFirst().isPresent());
 
-        ok(other.post("/api/v1/auth/reset", Map.of("login", player.name, "code", code[0], "password", "ganz-neues-passwort")));
+        ok(other.post("/api/v1/auth/reset", Map.of("login", player.name, "request", request, "code", code[0], "password", "ganz-neues-passwort")));
 
         assertThat(player.get("/api/v1/me").status()).as("alte Sitzung").isEqualTo(401);
         ok(other.post("/api/v1/auth/login", Map.of("login", player.name, "password", "ganz-neues-passwort")));
-        assertThat(other.post("/api/v1/auth/reset", Map.of("login", player.name, "code", code[0], "password", "noch-ein-passwort"))
+        assertThat(other.post("/api/v1/auth/reset", Map.of("login", player.name, "request", request, "code", code[0], "password", "noch-ein-passwort"))
                 .status()).as("nur einmal").isEqualTo(400);
     }
 
@@ -735,6 +748,31 @@ class DiscordTest extends AdminFixtures {
         command(discordId, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"" + code.get("code").asText().toLowerCase() + "\"}");
         expectReply("Verknüpft mit dem Spielkonto **" + client.name);
         return client;
+    }
+
+    /** Jedes Spielkonto und jedes Discord-Konto zählt nur einmal, auch nach dem Lösen. */
+    @Test
+    void linkingIsRewardedOnce() throws Exception {
+        connect();
+        setup();
+        Client first = linked(LENA);
+        long rich = credits(first);
+        assertThat(db.sql("SELECT amount FROM transactions WHERE user_id = :id AND reason = 'Discord verknüpft'").param("id", first.id)
+                .query(Long.class).list()).containsExactly(15_000L);
+        first.send("DELETE", "/api/v1/discord", null, true);
+        Client second = player();
+        long before = credits(second);
+        links.link(second.id, Long.parseLong(LENA), "lena");
+        assertThat(credits(second)).as("Discord-Konto schon belohnt").isEqualTo(before);
+        links.link(first.id, Long.parseLong(MOD), "mod");
+        assertThat(credits(first)).as("Spielkonto schon belohnt").isEqualTo(rich);
+
+        // Wer vor der Belohnung verknüpft war, bekommt sie beim Start, und nur einmal.
+        db.sql("DELETE FROM discord_link_rewards").update();
+        links.rewardEarlier();
+        links.rewardEarlier();
+        assertThat(credits(second)).isEqualTo(before + 15_000);
+        assertThat(credits(first)).isEqualTo(rich + 15_000);
     }
 
     private void command(String user, List<String> roles, String name, String... options) throws Exception {

@@ -640,9 +640,11 @@ public class BuildingService {
                 .map(h -> json.read(h, ROUTES)).orElse(null);
     }
 
-    public void setHomes(long id, List<Route> homes) {
-        db.sql("UPDATE buildings SET homes_json = :homes::jsonb WHERE id = :id AND homes_json IS NULL")
-                .param("homes", json.write(homes)).param("id", id).update();
+    /** @param position für diesen Ort sind sie berechnet. Ist die Wache inzwischen umgezogen, gelten sie nicht. */
+    public void setHomes(long id, LatLon position, List<Route> homes) {
+        db.sql("UPDATE buildings SET homes_json = :homes::jsonb WHERE id = :id AND homes_json IS NULL "
+                        + "AND ST_Y(geom::geometry) = :lat AND ST_X(geom::geometry) = :lon")
+                .param("lat", position.lat()).param("lon", position.lon()).param("homes", json.write(homes)).param("id", id).update();
     }
 
     /** Das Gebäude muss gesperrt sein. */

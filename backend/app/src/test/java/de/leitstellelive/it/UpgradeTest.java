@@ -408,6 +408,8 @@ class UpgradeTest extends StaffFixtures {
             old.sql("UPDATE mission_templates SET unlock_json = '{\"buildings\": {\"thw-ortsverband\": 1}, \"vehicles\": 2}' "
                     + "WHERE key = 'thw-kuehlhaus-strom'").update();
             old.sql("DELETE FROM vehicle_types WHERE key = 'nea-50'").update();
+            // So alt, dass es den Anhänger noch nicht gibt.
+            old.sql("DELETE FROM equipment_types WHERE key = 'thw-anh-nea-50'").update();
             old.sql("INSERT INTO vehicle_types (id, key, name, short_name, org, min_crew, max_crew, radio_code, cost, "
                     + "allowed_building_types_json, icon) VALUES (900000, 'nea-50', 'Lkw', 'Lkw NEA 50', 'thw', 2, 3, '24/43', 1, "
                     + "'[\"thw-ortsverband\"]', 'truck')").update();

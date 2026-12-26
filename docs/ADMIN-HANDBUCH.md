@@ -660,7 +660,10 @@ Spiel dabei neu, meldet die Seite das und verbindet sich von selbst wieder.
 ### E-Mail und „Passwort vergessen“
 
 Spieler fordern auf der Anmeldeseite einen Code an und setzen damit selbst ein neues Passwort. Er kommt als Discord-Nachricht, wenn der Bot
-verbunden und das Konto verknüpft ist, und per E-Mail, wenn du den Reiter „E-Mail“ ausfüllst:
+verbunden und das Konto seit mindestens sieben Tagen verknüpft ist, und per E-Mail, wenn du den Reiter „E-Mail“ ausfüllst:
+
+Die sieben Tage schützen vor Fremden, die kurz an eine offene Sitzung kommen und dort ihr eigenes Discord verknüpfen. Team-Konten bekommen den
+Code über Discord nur mit eingerichtetem zweitem Faktor.
 
 1. Beim Mailanbieter ein Postfach anlegen und die Angaben zum Postausgang (SMTP) heraussuchen
 2. Server, Verschlüsselung, Port, Benutzername, Passwort und Absenderadresse eintragen, „Speichern“
@@ -753,7 +756,7 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Ticket öffnen | Knopf in „ticket-eröffnen“, Formular, danach ein eigener Kanal für Mitglied und Team |
 | Übernehmen, Schließen | Knöpfe im Ticket. Schließen darf auch, wer es eröffnet hat |
 | Verlauf | Beim Schließen als Textdatei in „ticket-protokoll“, danach verschwindet der Kanal. Bilder werden nur mit Dateinamen genannt |
-| Konto verknüpfen | Der Spieler drückt im Spiel auf „Mit Discord verknüpfen“ und bestätigt auf der Seite von Discord, sobald unter „Bot und Aufbau“ das Client-Secret hinterlegt ist. Oder er holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht |
+| Konto verknüpfen | Der Spieler drückt im Spiel auf „Mit Discord verknüpfen“ und bestätigt auf der Seite von Discord, sobald unter „Bot und Aufbau“ das Client-Secret hinterlegt ist. Oder er holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht. Für das Verknüpfen gibt es einmalig 15.000 Credits, je Spielkonto und je Discord-Konto nur einmal. Den Betrag änderst du unter „Einstellungen“ im Bereich „Start“, mit 0 schaltest du die Belohnung ab |
 | Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team und den verknüpften Spieler. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
 | Rollen für Ränge | legt der Bot selbst an und hält Name, Farbe und Reihenfolge aktuell. Sie haben keine Rechte: Wer moderieren soll, braucht weiter „Leitung“, „Moderation“ oder „Support“ |
 | Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |

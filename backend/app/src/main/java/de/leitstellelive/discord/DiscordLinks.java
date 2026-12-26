@@ -2,6 +2,7 @@ package de.leitstellelive.discord;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.statistics.StatisticsService;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.core.GameSettings;
@@ -23,9 +24,12 @@ import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.ErrorResponse;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Verknüpft Spielkonto und Discord-Konto. Den Code holt der Spieler im angemeldeten Spiel und gibt ihn auf Discord ein, so ist beides
@@ -48,6 +52,7 @@ public class DiscordLinks {
     /** Ohne Zeichen, die sich leicht verwechseln lassen. */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     private static final int LENGTH = 8;
+    private static final String REWARD = "economy.discordLinkCredits";
     private static final Duration VALID = Duration.ofMinutes(10);
     private static final int BATCH = 20;
     private static final int RANKING_DAYS = 7;
@@ -61,9 +66,12 @@ public class DiscordLinks {
     private final GameSettings game;
     private final RateLimiter limiter;
     private final StatisticsService statistics;
+    private final EconomyService economy;
+    private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
-    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter, StatisticsService statistics) {
+    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter,
+                 StatisticsService statistics, EconomyService economy, TransactionTemplate tx) {
         this.db = db;
         this.settings = settings;
         this.ranks = ranks;
@@ -71,6 +79,8 @@ public class DiscordLinks {
         this.game = game;
         this.limiter = limiter;
         this.statistics = statistics;
+        this.economy = economy;
+        this.tx = tx;
     }
 
     public List<Link> list(int limit) {
@@ -142,18 +152,53 @@ public class DiscordLinks {
         if (user.isEmpty()) {
             return "Dieser Code stimmt nicht oder ist abgelaufen. Hol dir im Spiel einen neuen.";
         }
-        link(user.get(), discordId, discordName);
-        return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich.";
+        long credits = link(user.get(), discordId, discordName);
+        return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich."
+                + (credits == 0 ? "" : " Dafür bekommst du **" + String.format(Locale.GERMANY, "%,d", credits) + " Credits**.");
     }
 
-    /** Eine frühere Verknüpfung eines der beiden Konten endet damit. */
+    /**
+     * Eine frühere Verknüpfung eines der beiden Konten endet damit.
+     *
+     * @return Belohnung in Credits, 0 ohne
+     */
     @Transactional
-    public void link(long userId, long discordId, String discordName) {
+    public long link(long userId, long discordId, String discordName) {
         db.sql("DELETE FROM discord_links WHERE discord_id = :discord OR user_id = :user").param("discord", discordId)
                 .param("user", userId).update();
         db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :discord, :name)")
                 .param("user", userId).param("discord", discordId).param("name", discordName).update();
         db.sql("DELETE FROM discord_link_codes WHERE user_id = :user").param("user", userId).update();
+        return reward(userId, discordId);
+    }
+
+    /** So viele Credits bringt dem Konto das Verknüpfen noch. */
+    long open(long userId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM discord_link_rewards WHERE user_id = :id)").param("id", userId)
+                .query(Boolean.class).single() ? 0 : game.getLong(REWARD);
+    }
+
+    /** Jedes Spielkonto und jedes Discord-Konto zählt nur einmal. Braucht eine laufende Transaktion. */
+    private long reward(long userId, long discordId) {
+        long credits = game.getLong(REWARD);
+        if (credits <= 0 || db.sql("INSERT INTO discord_link_rewards (discord_id, user_id) VALUES (:discord, :user) ON CONFLICT DO NOTHING")
+                .param("discord", discordId).param("user", userId).update() == 0) {
+            return 0;
+        }
+        economy.book(userId, credits, "Discord verknüpft", "discord", null);
+        return credits;
+    }
+
+    /** Wer schon verknüpft war, bevor es die Belohnung gab, bekommt sie beim nächsten Start. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void rewardEarlier() {
+        if (game.getLong(REWARD) <= 0) {
+            return;
+        }
+        db.sql("SELECT user_id FROM discord_links l WHERE NOT EXISTS (SELECT 1 FROM discord_link_rewards r "
+                        + "WHERE r.user_id = l.user_id OR r.discord_id = l.discord_id) ORDER BY user_id").query(Long.class).list()
+                .forEach(user -> tx.executeWithoutResult(s -> db.sql("SELECT discord_id FROM discord_links WHERE user_id = :id FOR UPDATE")
+                        .param("id", user).query(Long.class).optional().ifPresent(discord -> reward(user, discord))));
     }
 
     /**

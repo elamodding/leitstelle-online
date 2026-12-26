@@ -6,10 +6,12 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ### Für Betreiber
 
-- „Passwort vergessen?“ verschickt Codes über den Discord-Bot (Direktnachricht an verknüpfte Konten) und per E-Mail. Der Bot reicht, wenn er schon
+- „Passwort vergessen?“ verschickt Codes über den Discord-Bot (Direktnachricht an Konten, die seit mindestens sieben Tagen verknüpft sind) und per E-Mail. Der Bot reicht, wenn er schon
   verbunden ist. Für E-Mails trägst du unter „Server und KI“ → „E-Mail“ den Postausgang deines Mailanbieters ein und schickst dir eine Probe
 - Der Server braucht dafür ausgehend den Port des Mailanbieters, meist 587 oder 465
 - Ohne beide Wege nennt die Anmeldeseite das Team. Ein neues Passwort erzeugst du wie bisher in der Spielerakte
+- Für das Verknüpfen mit Discord gibt es einmalig 15.000 Credits. Wer schon verknüpft ist, bekommt sie beim ersten Start nach dem Update. Betrag und
+  Abschalten: Einstellung „Einmalige Credits für das Verknüpfen mit Discord“ unter „Start“
 - Neue Einstellungen unter „Bauen“: Stunden, in denen das Verschieben von Gebäuden kostenlos ist, Preis danach und Abstand zwischen zwei Umzügen
 - Der Lkw NEA 50 ist abgeschaltet. Vorhandene werden beim Update zu MzGW mit Anhänger, die Alarmvorlagen passen sich an. Hast du die beiden THW-Einsätze
   für Pflegeheim und Kühlhaus selbst geändert, prüfe ihre Freischaltung: Die NEA 50 gibt es nur mit der Fachgruppe Notversorgung

@@ -124,8 +124,8 @@ public class HardReset implements ApplicationRunner {
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news");
                 case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
-                case PLAYERS -> clear("users WHERE role = 'PLAYER'");
-                case TEAM -> clear("users WHERE role <> 'PLAYER'");
+                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
+                case TEAM -> clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
                 case CONTENT -> clear("aao_presets", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
@@ -181,7 +181,8 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void credits(long startCredits) {
-        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims");
+        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims",
+                "discord_link_rewards");
         db.sql("UPDATE alliances SET treasury = 0").update();
         db.sql("UPDATE users SET credits = :start, rank_points = 0, rank_rewarded = 0, practice_json = CASE WHEN practice_json IS NULL THEN NULL ELSE "
                 + "jsonb_build_object('credits', :start, 'rankPoints', 0, 'rankRewarded', 0, 'transaction', 0) END").param("start", startCredits).update();

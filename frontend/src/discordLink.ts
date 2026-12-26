@@ -1,12 +1,14 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from './game'
 import { api } from './lib/api'
+import { formatNumber } from './lib/format'
 import type { DiscordAccount, DiscordCode } from './lib/types'
 
 const PAUSE_MS = 4_000
 
 const RESULTS: Record<string, { text: string; kind: 'success' | 'error' }> = {
   verknuepft: { text: 'Dein Discord-Konto ist verknüpft. Deine Rollen kommen gleich.', kind: 'success' },
+  belohnt: { text: 'Dein Discord-Konto ist verknüpft. Die Credits dafür sind schon auf deinem Konto.', kind: 'success' },
   abgebrochen: { text: 'Du hast auf Discord abgebrochen. Dein Konto ist nicht verknüpft.', kind: 'error' },
   abgemeldet: { text: 'Melde dich hier an und versuche das Verknüpfen dann noch einmal.', kind: 'error' },
   server: { text: 'Du bist noch nicht auf unserem Discord-Server. Tritt ihm zuerst bei und verknüpfe dann noch einmal.', kind: 'error' },
@@ -15,11 +17,17 @@ const RESULTS: Record<string, { text: string; kind: 'success' | 'error' }> = {
 /** Womit Discord den Spieler zurückgeschickt hat, steht in der Adresse. */
 export const discordResult = (search: string) => RESULTS[new URLSearchParams(search).get('discord') ?? '']
 
+/** Meldung nach dem Verknüpfen. `before` ist der Stand davor. */
+export function linkedText(now: DiscordAccount, before?: DiscordAccount) {
+  const credits = now.reward ? 0 : before?.reward ?? 0
+  return `Mit Discord verknüpft: ${now.name}` + (credits ? `. Du bekommst ${formatNumber(credits)} Credits.` : '')
+}
+
 /**
  * Verknüpfung des eigenen Kontos mit Discord. Solange ein Code gilt, fragt die Seite nach, ob er schon eingegeben
  * wurde. Mit `always` fragt sie durchgehend, dann fällt auch auf, wenn die Pflicht endet.
  */
-export function useDiscordLink(changed: (account: DiscordAccount) => void, always = false) {
+export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAccount) => void, always = false) {
   const game = useGame()
   const account = ref<DiscordAccount>()
   const code = ref<DiscordCode>()
@@ -33,9 +41,10 @@ export function useDiscordLink(changed: (account: DiscordAccount) => void, alway
     const now = await api.discord().catch(() => undefined)
     if (closed) return
     if (now) {
+      const before = account.value
       account.value = now
       if (now.name) code.value = undefined
-      changed(now)
+      changed(now, before)
     }
     if (!closed && (always || code.value)) timer = setTimeout(look, PAUSE_MS)
   }

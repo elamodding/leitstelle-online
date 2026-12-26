@@ -112,7 +112,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 ### POST /api/v1/auth/forgot und /reset
 
 `forgot` mit `{ "login": "Name oder E-Mail" }` schickt einen Code über die Wege aus `passwordReset` und antwortet immer mit 200, ob es das Konto
-gibt oder nicht. `reset` mit `{ "login", "code", "password" }` setzt das Passwort und beendet alle Sitzungen des Kontos, sonst 400. Der Code gilt
+gibt oder nicht, mit `{ "request" }`. Der Code gilt nur zusammen mit dieser Kennung. `reset` mit `{ "login", "request", "code", "password" }` setzt das Passwort und beendet alle Sitzungen des Kontos, sonst 400. Der Code gilt
 15 Minuten, einmal und für höchstens fünf Versuche. Der zweite Faktor des Teams bleibt bestehen.
 
 ### POST /api/v1/auth/login
@@ -1377,9 +1377,9 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages" }`; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
 | `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
-| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `name` des verknüpften Discord-Kontos |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `name` des verknüpften Discord-Kontos |
 | `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
-| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
+| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
 | `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
 | `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
@@ -1922,6 +1922,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 |---|---|
 | `system.registrationOpen` | `true`, `false` |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
+| `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
 | `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |

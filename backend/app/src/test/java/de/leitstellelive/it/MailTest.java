@@ -87,8 +87,12 @@ class MailTest extends AdminFixtures {
         return code.group(1);
     }
 
-    private Response reset(String login, String code) {
-        return new Client().post("/api/v1/auth/reset", Map.of("login", login, "code", code, "password", FRESH));
+    private String ask(String login) {
+        return new Client().post("/api/v1/auth/forgot", Map.of("login", login)).body().get("request").asText();
+    }
+
+    private Response reset(String login, String request, String code) {
+        return new Client().post("/api/v1/auth/reset", Map.of("login", login, "request", request, "code", code, "password", FRESH));
     }
 
     @Test
@@ -128,33 +132,37 @@ class MailTest extends AdminFixtures {
         Response known = other.post("/api/v1/auth/forgot", Map.of("login", player.name + "@example.org"));
         assertThat(known.status()).isEqualTo(200).isEqualTo(unknown.status());
         String first = code(1);
-        ok(other.post("/api/v1/auth/forgot", Map.of("login", player.name)));
+        String request = ask(player.name);
         String code = code(2);
         assertThat(received).allMatch(m -> m.contains("To: " + player.name + "@example.org"));
 
-        assertThat(reset(player.name, first).status()).as("nur der neueste gilt").isEqualTo(400);
-        assertThat(reset(player().name, code).status()).as("fremdes Konto").isEqualTo(400);
+        assertThat(reset(player.name, request, first).status()).as("Code einer anderen Anforderung").isEqualTo(400);
+        assertThat(reset(player().name, request, code).status()).as("fremdes Konto").isEqualTo(400);
         assertThat(player.get("/api/v1/me").status()).isEqualTo(200);
-        ok(reset(player.name, code.substring(0, 4).toLowerCase() + " " + code.substring(4)));
+        ok(reset(player.name, request, code.substring(0, 4).toLowerCase() + " " + code.substring(4)));
         assertThat(player.get("/api/v1/me").status()).as("alte Sitzung").isEqualTo(401);
         assertThat(other.post("/api/v1/auth/login", Map.of("login", player.name, "password", PASSWORD)).status()).isEqualTo(401);
         ok(other.post("/api/v1/auth/login", Map.of("login", player.name, "password", FRESH)));
-        assertThat(reset(player.name, code).status()).as("nur einmal").isEqualTo(400);
+        assertThat(reset(player.name, known.body().get("request").asText(), first).status()).as("ältere Codes verfallen").isEqualTo(400);
+        assertThat(reset(player.name, request, code).status()).as("nur einmal").isEqualTo(400);
     }
 
     @Test
     void codesExpireAndTolerateFewTries() {
         mail.save(new MailSettings.Config("127.0.0.1", server.getLocalPort(), MailSettings.Security.NONE, "", "", "spiel@example.org"));
         Client player = player();
-        ok(new Client().post("/api/v1/auth/forgot", Map.of("login", player.name)));
+        String request = ask(player.name);
         String code = code(1);
+        String foreign = ask(player.name);
+        String second = code(2);
         for (int i = 0; i < 5; i++) {
-            assertThat(reset(player.name, "FALSCH22").status()).isEqualTo(400);
+            assertThat(reset(player.name, foreign, "FALSCH22").status()).isEqualTo(400);
         }
-        assertThat(reset(player.name, code).status()).as("zu viele Versuche").isEqualTo(400);
-        db.sql("UPDATE password_resets SET tries = 0, expires_at = now() - interval '1 second' WHERE user_id = :id").param("id", player.id).update();
-        assertThat(reset(player.name, code).status()).as("abgelaufen").isEqualTo(400);
+        assertThat(reset(player.name, foreign, second).status()).as("zu viele Versuche").isEqualTo(400);
+        db.sql("UPDATE password_resets SET expires_at = now() - interval '1 second' WHERE user_id = :id").param("id", player.id).update();
+        assertThat(reset(player.name, request, code).status()).as("abgelaufen").isEqualTo(400);
         db.sql("UPDATE password_resets SET expires_at = now() + interval '1 minute' WHERE user_id = :id").param("id", player.id).update();
-        ok(reset(player.name, code));
+        // Wer nur den Namen kennt, stört die Anforderung des Spielers nicht.
+        ok(reset(player.name, request, code));
     }
 }

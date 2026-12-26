@@ -15,6 +15,7 @@ Stand 2026-12-26.
 - Fahrzeugbilder im Alarmierungsfenster sind nicht mehr verzerrt
 - Falsch platziert? In der Wache gibt es jetzt „Gebäude verschieben“. Am ersten Tag ist das kostenlos, danach kostet es einen Teil des Baupreises
   und geht einmal am Tag. Fahrzeuge, Personal und Ausbau ziehen mit um
+- Wer sein Discord-Konto verknüpft, bekommt einmalig 15.000 Credits. Bist du schon verknüpft, sind sie nach dem Update auf deinem Konto
 - „Passwort vergessen?“ auf der Anmeldeseite: Du bekommst einen Code per E-Mail oder Discord und setzt damit ein neues Passwort
 - Die NEA 50 des THW gibt es nur noch als Anhänger für den MzGW. Dein Lkw NEA 50 wird dabei zu einem MzGW mit angehängter NEA 50. Einsätze, die sie
   brauchen, kommen erst mit der Fachgruppe Notversorgung
