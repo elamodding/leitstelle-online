@@ -1,4 +1,4 @@
-import type { Designs, EquipmentLook, Light, PackContent, Picture, Rotor, VehicleLook } from './types'
+import type { Designs, EquipmentLook, Light, PackContent, Picture, Rotor, Tune, VehicleLook } from './types'
 
 /** So viele Takte hat ein Blitzmuster. */
 export const STEPS = 16
@@ -7,8 +7,11 @@ const TOP_LENGTH = 30
 const SIDE_WIDTH = 44
 /** Dieselben Maße für Anhänger und Abrollbehälter. */
 export const EQUIPMENT_WIDTHS = { TRAILER: { top: 26, side: 34 }, CONTAINER: { top: 16, side: 27 } }
-/** So weit lassen sich Anhänger und Behälter verschieben. */
-export const MAX_SHIFT = 20
+/** So weit lassen sich Anhänger und Behälter verschieben, und so klein und groß wird ein Bild auf der Karte. */
+export const MAX_SHIFT = 40
+export const MIN_SIZE = 0.2
+export const MAX_SIZE = 4
+export const PLAIN: Tune = { stretch: 1, turn: 0, bright: 1, contrast: 1, saturation: 1, hue: 0 }
 
 export const imageUrl = (id: string) => `/api/v1/graphics/images/${id}`
 export const emptyContent = (): PackContent => ({ vehicles: {}, equipment: {}, icons: {}, banners: {} })
@@ -94,7 +97,20 @@ function animationOf(pattern: string): string {
 export const lightStyle = (light: Light, cycle: number) =>
   `left:${light.x * 100}%;top:${light.y * 100}%;width:${light.size * 100}%;--size:${light.size};color:${light.color};`
   + `animation:${animationOf(light.pattern)} ${cycle}ms steps(1) infinite`
-export const lightClass = (light: Light) => `light light-${light.shape.toLowerCase()}`
+export const lightClass = (light: Light) => `light light-${light.shape.toLowerCase()}${light.when ? ` on-${light.when.toLowerCase()}` : ''}`
+
+/** Ist es in Deutschland gerade dunkel? Dann brennen die Leuchten, die nur nachts an sind. */
+const CLOCK = new Intl.DateTimeFormat('de-DE', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Berlin' })
+export function isNight(now: number): boolean {
+  const hour = Number(CLOCK.formatToParts(now).find((p) => p.type === 'hour')?.value)
+  return hour < 7 || hour >= 19
+}
+
+/** Farben und gestreckte Höhe eines nachbearbeiteten Bildes. */
+export const tuneStyle = ({ tune }: Picture) =>
+  (tune ? `object-fit:fill;filter:brightness(${tune.bright}) contrast(${tune.contrast}) saturate(${tune.saturation}) hue-rotate(${tune.hue}deg);` : '')
+/** Höhe im Verhältnis zur Breite, so wie das Bild zu sehen ist. */
+export const tallness = (picture: Picture) => picture.ratio * (picture.tune?.stretch ?? 1)
 
 /** Alle Bilder, aus denen eine Ansicht besteht. */
 export const imagesOf = (picture: Picture) =>
@@ -128,21 +144,31 @@ function rotorSvg(rotor: Rotor): string {
 export function motionHtml(picture: Picture): string {
   const motion = picture.motion
   if (!motion) return ''
-  return motion.frames.map((id, i) => `<img class="frame" src="${imageUrl(id)}" alt="" draggable="false" style="${frameStyle(picture, i + 1)}">`).join('')
+  return motion.frames.map((id, i) => `<img class="frame" src="${imageUrl(id)}" alt="" draggable="false" style="${tuneStyle(picture)}${frameStyle(picture, i + 1)}">`).join('')
     + motion.rotors.map((r) => `<span class="rotor${r.flat ? ' flat' : ''}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.size * 100}%;color:${r.color};--turn:${r.turnMs}ms">`
       + `${r.flat ? '' : '<i class="disc"></i>'}${r.image ? `<img src="${imageUrl(r.image)}" alt="" draggable="false">` : rotorSvg(r)}</span>`).join('')
 }
 /** Das erste Bild macht bei einer Bildfolge mit. */
-export const baseStyle = (picture: Picture) => (picture.motion?.frames.length ? frameStyle(picture, 0) : '')
+export const baseStyle = (picture: Picture) => tuneStyle(picture) + (picture.motion?.frames.length ? frameStyle(picture, 0) : '')
 
 /** @param inside liegt auf dem Bild und wird mit ihm gespiegelt */
 export const pictureHtml = (picture: Picture, width: number, inside = '') =>
-  `<div class="pack-picture" style="width:${width.toFixed(1)}px;aspect-ratio:1/${picture.ratio}"><img src="${imageUrl(picture.image)}" alt="" draggable="false" class="base" style="${baseStyle(picture)}">`
-  + `${motionHtml(picture)}${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}${inside}</div>`
+  `<div class="pack-picture" style="width:${width.toFixed(1)}px;aspect-ratio:1/${tallness(picture)}">${picture.tune?.turn ? `<div class="turned" style="rotate:${picture.tune.turn}deg">` : ''}<img src="${imageUrl(picture.image)}" alt="" draggable="false" class="base" style="${baseStyle(picture)}">`
+  + `${motionHtml(picture)}${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}${picture.tune?.turn ? '</div>' : ''}${inside}</div>`
 
 /** Breite auf der Karte. Falsch herum fotografierte Bilder werden nicht größer als ein Fahrzeug lang ist. */
 export const mapWidth = (picture: Picture, view: keyof VehicleLook, size = { top: TOP_LENGTH, side: SIDE_WIDTH }) =>
   size[view] * Math.min(1, 1 / picture.ratio) * picture.size
+
+/** Platz, den ein Bild auf der Karte einnimmt, gestreckt und gedreht. */
+export function extentOf(picture: Picture, view: keyof VehicleLook, size?: { top: number; side: number }) {
+  const width = mapWidth(picture, view, size)
+  const height = width * tallness(picture)
+  const angle = ((picture.tune?.turn ?? 0) * Math.PI) / 180
+  if (!angle) return { width, height }
+  const [sin, cos] = [Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))]
+  return { width: width * cos + height * sin, height: width * sin + height * cos }
+}
 
 /** Fahrzeug auf der Karte. Von oben dreht es sich mit, von der Seite steht es aufrecht und wird nur gespiegelt. @param load Abrollbehälter darauf */
 export function packVehicleIcon(look: VehicleLook, load = ''): string {
@@ -152,7 +178,7 @@ export function packVehicleIcon(look: VehicleLook, load = ''): string {
 }
 
 /** Abstand der Anhängerkupplung von der Mitte des Bildes. */
-export const packHitch = (look: VehicleLook) => (look.top ? (mapWidth(look.top, 'top') * look.top.ratio) / 2 - 1.5 : undefined)
+export const packHitch = (look: VehicleLook) => (look.top ? extentOf(look.top, 'top').height / 2 - 1.5 : undefined)
 
 /**
  * Soll ein Bild von der Seite gespiegelt sein? Fast genau nach Norden oder Süden bleibt es, wie es war, sonst klappte es in

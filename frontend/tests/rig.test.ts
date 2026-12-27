@@ -4,7 +4,7 @@ import { rigOf, type RigParts } from '@/lib/rig'
 import type { EquipmentLook, Picture } from '@/lib/types'
 
 const picture = (image: string, more: Partial<Picture> = {}): Picture => ({ image, ratio: 0.5, right: true, size: 1, cycle: 1000, lights: [], ...more })
-const gear = (more: Partial<EquipmentLook>): EquipmentLook => ({ shift: 0, sideShift: 0, lift: 0, ...more })
+const gear = (more: Partial<EquipmentLook>): EquipmentLook => ({ shift: 0, sideShift: 0, lift: 0, aside: 0, ...more })
 const truck = (more: Partial<RigParts>) => rigOf({ icon: 'swap', org: 'fire', ...more })
 
 describe('Gespann aus dem Grafikpack', () => {
@@ -44,6 +44,16 @@ describe('Gespann aus dem Grafikpack', () => {
     expect(rig.html).toContain('seite')
     // Hinter einem Fahrzeug von oben zählt das Bild von oben.
     expect(truck({ trailer: { key: 'a', look: both } }).html).toContain('oben')
+  })
+
+  it('rechnet gestreckte und gedrehte Bilder in den Platz ein', () => {
+    const tune = { stretch: 1, turn: 0, bright: 1, contrast: 1, saturation: 1, hue: 0 }
+    const top = (more: object) => gear({ top: picture('anh', { ratio: 2, tune: { ...tune, ...more } }) })
+    expect(truck({ trailer: { key: 'a', look: top({ stretch: 2 }) } }).middle).toBe(26)
+    expect(truck({ trailer: { key: 'a', look: top({ turn: 90 }) } }).middle).toBeCloseTo(6.5)
+    const html = truck({ container: { key: 'ab', look: { ...top({ turn: 90 }), aside: 3 } } }).html
+    expect(html).toContain('rotate:90deg')
+    expect(html).toContain('calc(-50% + 3.00px)')
   })
 
   it('legt einen Behälter nur in derselben Ansicht auf ein Bild', () => {

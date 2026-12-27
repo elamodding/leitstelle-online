@@ -4,6 +4,8 @@ import de.leitstellelive.content.Images;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.graphics.GraphicsService.Overview;
 import de.leitstellelive.graphics.ImageStore.Kind;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.routing.Route;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -80,8 +82,10 @@ class GraphicsController {
     private final GalleryService gallery;
     private final ImageStore images;
     private final RateLimiter limiter;
+    private final TestDrives drives;
 
-    GraphicsController(GraphicsService graphics, GalleryService gallery, ImageStore images, RateLimiter limiter) {
+    GraphicsController(GraphicsService graphics, GalleryService gallery, ImageStore images, RateLimiter limiter, TestDrives drives) {
+        this.drives = drives;
         this.graphics = graphics;
         this.gallery = gallery;
         this.images = images;
@@ -96,6 +100,13 @@ class GraphicsController {
     @GetMapping("/designs")
     GraphicsService.Designs designs(@AuthenticationPrincipal SessionUser user) {
         return graphics.designs(user.id());
+    }
+
+    /** Strecke für die Simulation auf der Karte: von hier los und wieder zurück, wie es dieses Fahrzeug mit Blaulicht fährt. */
+    @GetMapping("/drive")
+    Route drive(@AuthenticationPrincipal SessionUser user, @RequestParam double lat, @RequestParam double lon, @RequestParam String vehicle) {
+        limiter.check("graphicdrive:" + user.id(), 30, Duration.ofMinutes(10));
+        return drives.around(user.id(), new LatLon(lat, lon), vehicle);
     }
 
     /** Die Nummer ist zufällig, sie kennt nur, wer das Bild sehen darf. Inhalte ändern sich nie. */

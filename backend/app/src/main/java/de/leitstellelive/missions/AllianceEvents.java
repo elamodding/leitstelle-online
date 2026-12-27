@@ -66,7 +66,7 @@ public class AllianceEvents implements JobHandler {
     private static final int PAST = 10;
     /** So viele Einsätze lang kommt dieselbe Vorlage nicht noch einmal. */
     private static final int WITHOUT_REPEAT = 15;
-    private static final int TEMPLATE_ATTEMPTS = 6;
+    private static final int TEMPLATE_ATTEMPTS = 15;
     private static final Duration SWEEP = Duration.ofMinutes(10);
     private static final int MIN_RADIUS = 1000;
     private static final int MIN_MINUTES = 10;

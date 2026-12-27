@@ -638,6 +638,8 @@ wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine 
 
 Fahrzeug, Anhänger und Abrollbehälter zeichnet und bewegt `frontend/src/lib/rig.ts`: `rigOf` baut das Bild, `poseRig` bringt es in jedem Bild in seine Lage. Karte und Probefahrt im Packeditor
 (`RigPreview.vue`) nutzen beides, deshalb zeigt die Probefahrt genau das, was später auf der Karte fährt.
+`MapTrial.vue` lässt den Entwurf auf einer eigenen Leaflet-Karte fahren. Die Strecke kommt von `GET graphics/drive` (`TestDrives`), gespeichert wird nichts.
+`Picture.tune` (Farben, Strecken, Drehung) setzt `tuneStyle` als CSS-Filter um. Maße für Kupplung und Ladefläche liefert `extentOf`, denn sie hängen von Streckung und Drehung ab.
 Hubschrauber bewegen sich über `Picture.motion`: Rotoren und Bildfolgen laufen als CSS-Animation, sobald die Karte dem Zeichen die Klasse `flying` gibt.
 
 ## Soundpacks

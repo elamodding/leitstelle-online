@@ -15,7 +15,7 @@ const images = computed(() => [...inFlight.value, ...Object.entries(props.conten
 
 <template>
   <div class="contents">
-    <figure v-for="(v, i) in vehicles" :key="i"><PackPicture :picture="v.picture" :height="150" lit flying /><figcaption>{{ v.key }}</figcaption></figure>
+    <figure v-for="(v, i) in vehicles" :key="i"><PackPicture :picture="v.picture" :height="150" all flying /><figcaption>{{ v.key }}</figcaption></figure>
     <figure v-for="([key, image], i) in images" :key="`i${i}`"><img :src="imageUrl(image)" alt="" loading="lazy" /><figcaption>{{ key }}</figcaption></figure>
   </div>
 </template>

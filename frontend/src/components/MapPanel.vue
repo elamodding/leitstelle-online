@@ -13,12 +13,12 @@ import { BORDER_KINDS, useBorders } from '@/lib/borders'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { LOADED, loadingAt, type Loading } from '@/lib/container'
-import { imageUrl, pictureHtml, pictureOf } from '@/lib/graphics'
+import { imageUrl, isNight, pictureHtml, pictureOf, tallness } from '@/lib/graphics'
 import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/icons'
 import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
-import { partsOf, poseRig, type Rig, rigOf } from '@/lib/rig'
+import { partsOf, poseRig, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
@@ -361,13 +361,13 @@ function syncContainers() {
     const type = game.equipmentType.get(container.typeId)
     const name = type?.shortName ?? 'Abrollbehälter'
     const picture = game.me && pictureOf(game.looks.equipment(game.me.id, container.buildingId, type?.key))
-    const look = [container.lat, container.lon, place, name, container.fetchedBy, picture?.image].join('|')
+    const look = [container.lat, container.lon, place, name, container.fetchedBy, JSON.stringify(picture)].join('|')
     const old = containerMarkers.get(container.id)
     if (old?.look === look) continue
     if (old) layers.vehicles.removeLayer(old)
     const title = `${name}, ${container.fetchedBy ? 'wird abgeholt' : 'zum Abholen anklicken'}`
     const marker: LookMarker = L.marker([container.lat, container.lon], {
-      icon: L.divIcon({ className: 'marker', html: picture ? `<div class="marker-container drawn">${pictureHtml(picture, Math.min(34, 30 / picture.ratio))}</div>` : '<div class="marker-container"></div>', iconSize: [34, 18], iconAnchor: [17 - place * 38, -14] }), title,
+      icon: L.divIcon({ className: 'marker', html: picture ? `<div class="marker-container drawn">${pictureHtml(picture, Math.min(34, 30 / tallness(picture)))}</div>` : '<div class="marker-container"></div>', iconSize: [34, 18], iconAnchor: [17 - place * 38, -14] }), title,
     })
       .bindTooltip(label(title), { direction: 'bottom', offset: [place * 38, 32] })
       .on('click', () => (game.dialog = { kind: 'container', id: container.id }))
@@ -624,9 +624,8 @@ watch(followed, (id) => {
   map.options.scrollWheelZoom = map.options.touchZoom = id === undefined ? true : 'center'
 })
 
-/** Aus der Nähe sind Fahrzeuge größer zu sehen. */
 function scaleVehicles() {
-  vehicleScale = Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))
+  vehicleScale = vehicleScaleAt(map.getZoom())
   container.value?.style.setProperty('--vehicle-scale', String(vehicleScale))
   // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
   container.value?.style.setProperty('--sign-scale', String(Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14))))
@@ -714,6 +713,7 @@ function draw(time: number) {
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
     sound(horn?.kind, horn?.volume, horn?.sample)
+    container.value?.classList.toggle('night', isNight(game.serverNow()))
     lastSlow = time
   }
   lastFrame = time

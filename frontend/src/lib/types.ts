@@ -1602,6 +1602,18 @@ export interface Light {
   shape: LightShape
   color: string
   pattern: string
+  /** Wann sie an ist: immer, beim Bremsen oder nachts. Fehlt es, nur mit Blaulicht. */
+  when?: 'ALWAYS' | 'BRAKE' | 'NIGHT'
+}
+
+/** Nachbearbeitung eines Bildes. Alles ein Verhältnis zum Original, `turn` und `hue` in Grad. */
+export interface Tune {
+  stretch: number
+  turn: number
+  bright: number
+  contrast: number
+  saturation: number
+  hue: number
 }
 
 export interface Picture {
@@ -1617,6 +1629,8 @@ export interface Picture {
   lights: Light[]
   /** Bewegung im Flug, nur bei Hubschraubern. */
   motion?: Motion
+  /** Fehlt, wenn das Bild so bleibt, wie es hochgeladen wurde. */
+  tune?: Tune
 }
 
 export interface Motion {
@@ -1652,6 +1666,8 @@ export interface EquipmentLook extends VehicleLook {
   /** Von der Seite: so viel weiter hinten und so viel höher. */
   sideShift: number
   lift: number
+  /** Von oben: so viel weiter rechts. */
+  aside: number
 }
 
 /** Inhalt eines Grafikpacks, jeweils je Schlüssel des Fahrzeug-, Ausrüstungs- oder Gebäudetyps. */

@@ -310,7 +310,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .pack-picture .light { position: absolute; display: none; aspect-ratio: 1; translate: -50% -50%; min-width: 3px; border-radius: 50%; background: radial-gradient(#fff 10%, currentColor 70%); box-shadow: 0 0 max(6px, var(--size) * 90cqw) max(2.5px, var(--size) * 35cqw) currentColor; pointer-events: none; }
 .pack-picture .light-bar { aspect-ratio: 3.2; border-radius: 25%; }
 .pack-picture .light-flash { aspect-ratio: 1.8; border-radius: 20%; }
-.pack-picture.lit .light, .marker-vehicle.emergency .light { display: block; }
+/* Leuchten mit eigenem Anlass: immer, beim Bremsen oder nachts. Alle anderen gehören zum Blaulicht. */
+.pack-picture.all .light, .pack-picture.lit .light:not(.on-brake, .on-night), .marker-vehicle.emergency .light:not(.on-brake, .on-night), .marker-vehicle .on-always, .marker-vehicle.braking .on-brake, .night .marker-vehicle .on-night { display: block; }
+.pack-picture .turned { position: absolute; inset: 0; }
 .marker-vehicle > .pack > .pack-picture { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
 .rig-part { position: absolute; left: 50%; top: 50%; }
 .marker-vehicle > .pack > .mirrored { transform: scaleX(-1); }

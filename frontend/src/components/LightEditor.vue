@@ -14,6 +14,9 @@ const COLORS = [
 const SHAPES: { key: LightShape; label: string }[] = [
   { key: 'ROUND', label: 'rund' }, { key: 'BAR', label: 'Lichtbalken' }, { key: 'FLASH', label: 'Frontblitzer' },
 ]
+const WHEN: { key: NonNullable<Light['when']> | ''; label: string }[] = [
+  { key: '', label: 'mit Blaulicht' }, { key: 'BRAKE', label: 'beim Bremsen' }, { key: 'NIGHT', label: 'nachts (19 bis 7 Uhr)' }, { key: 'ALWAYS', label: 'immer, sobald es fährt' },
+]
 
 const game = useGame()
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -85,7 +88,7 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
   <div class="lights">
     <div class="scene">
       <div ref="stage" class="stage" :class="view" @pointerdown.self="place">
-        <PackPicture :picture="picture" :lit="lit" />
+        <PackPicture :picture="picture" :all="lit" />
         <button
           v-for="(l, i) in lights" :key="i" type="button" class="handle" :aria-pressed="i === chosen" :aria-label="`Leuchte ${i + 1}, mit den Pfeiltasten verschieben`"
           :style="{ left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `max(22px, ${l.size * 100}%)` }"
@@ -95,14 +98,12 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
       <p class="muted">{{ lights.length ? 'Tippe ins Bild für eine weitere Leuchte. Vorhandene lassen sich ziehen.' : equipment ? 'Hat er eigene Leuchten, tippe im Bild auf ihre Stelle.' : 'Tippe im Bild auf die Stelle, an der das Blaulicht sitzt.' }} {{ lights.length }} von {{ game.limits.graphicLights }} Leuchten.</p>
       <div class="road" aria-hidden="true">
         <span class="muted">So groß auf der Karte</span>
-        <span class="mini" :style="{ width: `${mapWidth(picture, view, equipment && EQUIPMENT_WIDTHS[equipment])}px` }"><PackPicture :picture="picture" :lit="lit" /></span>
+        <span class="mini" :style="{ width: `${mapWidth(picture, view, equipment && EQUIPMENT_WIDTHS[equipment])}px` }"><PackPicture :picture="picture" :all="lit" /></span>
       </div>
     </div>
 
     <div class="settings">
-      <label class="check"><input v-model="lit" type="checkbox" /> Blaulicht in der Vorschau an</label>
-      <label v-if="view === 'side'" class="check"><input type="checkbox" :checked="picture.right" @change="change({ right: !picture.right })" /> {{ equipment === 'TRAILER' ? 'Die Deichsel zeigt nach rechts' : equipment ? 'Der Bügel für den Haken ist rechts' : 'Das Fahrzeug schaut nach rechts' }}</label>
-      <label>Größe auf der Karte ({{ Math.round(picture.size * 100) }} %) <input type="range" min="0.5" max="2.5" step="0.05" :value="picture.size" @input="change({ size: number($event) })" /></label>
+      <label class="check"><input v-model="lit" type="checkbox" /> Leuchten in der Vorschau an</label>
       <label>Ein Durchgang dauert {{ (picture.cycle / 1000).toLocaleString('de-DE') }} Sekunden <input type="range" min="800" max="4000" step="50" :value="picture.cycle" @input="change({ cycle: number($event) })" /></label>
       <fieldset v-if="light">
         <legend>Leuchte {{ chosen + 1 }}</legend>
@@ -112,6 +113,9 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
         </div>
         <label>Form
           <select class="input" :value="light.shape" @change="edit({ shape: ($event.target as HTMLSelectElement).value as LightShape })"><option v-for="s in SHAPES" :key="s.key" :value="s.key">{{ s.label }}</option></select>
+        </label>
+        <label>Leuchtet
+          <select class="input" :value="light.when ?? ''" @change="edit({ when: (($event.target as HTMLSelectElement).value || undefined) as Light['when'] })"><option v-for="w in WHEN" :key="w.key" :value="w.key">{{ w.label }}</option></select>
         </label>
         <label>Größe <input type="range" min="0.01" max="0.4" step="0.005" :value="light.size" @input="edit({ size: number($event) })" /></label>
         <label>Blitzmuster

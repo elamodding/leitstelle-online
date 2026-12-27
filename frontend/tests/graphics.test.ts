@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fieldsOf } from '@/lib/call'
-import { imagesOf, looksOf, mapWidth, mergePacks, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
+import { imagesOf, isNight, lightClass, looksOf, mapWidth, mergePacks, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
 import { boundsOf, erase } from '@/lib/imaging'
 import type { Designs, PackContent, Picture } from '@/lib/types'
 
@@ -50,8 +50,8 @@ describe('Gemeinsames Bearbeiten', () => {
   })
 
   it('behält die Abstände der anderen, wenn man selbst die Ansicht entfernt', () => {
-    const before = stand('Pack', { equipment: { anh: { side: picture('a'), shift: 0, sideShift: 0, lift: 0 } } })
-    const theirs = stand('Pack', { equipment: { anh: { side: picture('a'), top: picture('oben'), shift: 5, sideShift: 0, lift: 0 } } })
+    const before = stand('Pack', { equipment: { anh: { side: picture('a'), shift: 0, sideShift: 0, lift: 0, aside: 0 } } })
+    const theirs = stand('Pack', { equipment: { anh: { side: picture('a'), top: picture('oben'), shift: 5, sideShift: 0, lift: 0, aside: 0 } } })
     expect(mergePacks(before, stand('Pack', {}), theirs).content.equipment.anh).toMatchObject({ top: { image: 'oben' }, shift: 5, sideShift: 0, lift: 0 })
   })
 })
@@ -153,5 +153,14 @@ describe('Bewegung im Flug', () => {
     expect(without('c')).toMatchObject({ frames: ['b'], rotors: [{ image: 'r' }] })
     expect(without('r')).toMatchObject({ frames: ['b', 'c'], rotors: [{ blades: 2, image: undefined }] })
     expect(mergePacks(state(still), state(picture), state(still)).content.vehicles.rth!.side!.motion?.frames).toHaveLength(2)
+  })
+
+  it('kennt Leuchten für Nacht und Bremse', () => {
+    const light = { x: 0, y: 0, size: 0.1, shape: 'ROUND', color: '#ff2a1f', pattern: '1'.repeat(16) } as const
+    expect(lightClass(light)).toBe('light light-round')
+    expect(lightClass({ ...light, when: 'BRAKE' })).toBe('light light-round on-brake')
+    expect(isNight(Date.UTC(2026, 11, 27, 18))).toBe(true)
+    expect(isNight(Date.UTC(2026, 5, 27, 16, 59))).toBe(false)
+    expect(isNight(Date.UTC(2026, 11, 27, 5))).toBe(true)
   })
 })

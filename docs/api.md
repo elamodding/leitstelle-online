@@ -1663,6 +1663,7 @@ antworten mit der Übersicht.
 |---|---|
 | `GET /` | Übersicht: `packs` (eigene, mit `members`), `shared` (Packs anderer, an denen man mitarbeitet, mit `author`, `members` und den verwendbaren `images`), `adopted` (aus der Galerie), `images`, `packId` (für das ganze Konto), `stations`, `blocked` |
 | `GET /designs` | `{ "players", "packs" }`: angewendete Gestaltung von sich und dem Verbund, für die Karte |
+| `GET /drive?lat=&lon=&vehicle=` | Strecke hin und zurück für die Probefahrt auf der Karte, `vehicle` ist der Schlüssel des Fahrzeugtyps. Ohne Straße in der Nähe: 404 |
 | `GET /images/{id}` | Bild, dauerhaft im Cache |
 | `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG, höchstens zehnmal so lang wie breit. `kind`: `VEHICLE`, `ICON`, `BANNER`. `pack`: Pack eines anderen, für das ein Mitarbeiter hochlädt. Das Bild gehört dann dessen Besitzer. Antwort: `{ "id", "overview" }` |
 | `DELETE /images/{id}` | eigenes Bild löschen, verwendet: 409 |
