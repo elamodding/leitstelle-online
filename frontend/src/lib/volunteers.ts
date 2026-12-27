@@ -8,7 +8,7 @@ export function staffingNames(org: Org | undefined): { volunteer: string; profes
 
 /** Ausrückzeit einer hauptamtlich besetzten Wache als Text. */
 export function professionalTurnout(org: Org | undefined, limits: Limits): string {
-  const key = org === 'fire' || org === 'ems' || org === 'police' ? org : 'other'
+  const key = org === 'fire' || org === 'ems' || org === 'police' ? org : org === 'federal-police' || org === 'customs' ? 'police' : 'other'
   const min = limits[`${key}TurnoutMin`]
   const max = Math.max(min, limits[`${key}TurnoutMax`])
   if (!max) return 'Rückt sofort aus'

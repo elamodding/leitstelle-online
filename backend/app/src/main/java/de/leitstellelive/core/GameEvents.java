@@ -229,8 +229,20 @@ public final class GameEvents {
     public record RewardsChanged(long userId) {
     }
 
+    /** Termine, Umfragen oder Forum eines Verbunds. */
+    public record BoardChanged(long allianceId) {
+    }
+
+    /** @param names neu verliehene Auszeichnungen */
+    public record MedalsEarned(long userId, java.util.List<String> names, long credits) {
+    }
+
     /** Fortschritt, Abholung oder neue Missionen. */
     public record QuestsChanged(long userId) {
+    }
+
+    /** Freundesliste oder Anfragen haben sich geändert. {@code request}: Name, wenn eine Anfrage dazukam. */
+    public record FriendsChanged(long userId, String request) {
     }
 
     /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */

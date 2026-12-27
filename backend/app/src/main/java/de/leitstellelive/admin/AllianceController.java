@@ -1,6 +1,7 @@
 package de.leitstellelive.admin;
 
 import de.leitstellelive.admin.AuditService.Target;
+import de.leitstellelive.alliances.AllianceBoard;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.AllianceAdminService.Detail;
 import de.leitstellelive.alliances.AllianceAds;
@@ -114,9 +115,11 @@ public class AllianceController {
     private final Memberships memberships;
     private final PlayerService players;
     private final AuditService audit;
+    private final AllianceBoard board;
 
     AllianceController(AllianceAdminService alliances, AllianceImages images, AllianceAds ads, AllianceEvents events, Memberships memberships, PlayerService players,
-                       AuditService audit) {
+                       AuditService audit, AllianceBoard board) {
+        this.board = board;
         this.alliances = alliances;
         this.images = images;
         this.ads = ads;
@@ -273,6 +276,29 @@ public class AllianceController {
         Detail alliance = detail(id);
         audit.log(admin, "Verbandsevent beendet", target(alliance), Map.of("name", events.stopFor(id).name()));
         return events.ofAlliance(id);
+    }
+
+    /** Termine, Umfragen und Themen des Forums, damit das Team nachsehen kann, wenn sich jemand beschwert. */
+    @GetMapping("/alliances/{id}/board")
+    AllianceBoard.View board(@PathVariable long id) {
+        detail(id);
+        return board.ofAlliance(id);
+    }
+
+    @GetMapping("/alliances/{id}/board/topics/{topic}")
+    List<AllianceBoard.Post> posts(@PathVariable long id, @PathVariable long topic) {
+        detail(id);
+        return board.postsFor(id, topic);
+    }
+
+    /** @param kind dates, polls, topics oder posts */
+    @DeleteMapping("/alliances/{id}/board/{kind}/{item}")
+    @Transactional
+    public AllianceBoard.View removeFromBoard(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable String kind, @PathVariable long item) {
+        Detail alliance = detail(id);
+        String text = board.removeAsTeam(id, kind, item);
+        audit.log(admin, "Beitrag im Verbund gelöscht", target(alliance), Map.of("kind", kind, "text", text));
+        return board.ofAlliance(id);
     }
 
     @PutMapping("/alliances/{id}/tax")

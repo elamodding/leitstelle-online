@@ -54,6 +54,9 @@ import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
 import PlanDialog from './PlanDialog.vue'
 import PossibleDialog from './PossibleDialog.vue'
+import FriendsDialog from './FriendsDialog.vue'
+import MedalDialog from './MedalDialog.vue'
+import PlayerDialog from './PlayerDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
@@ -288,6 +291,9 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <PlanDialog v-else-if="game.dialog?.kind === 'plan'" :start="game.dialog.tab" @close="game.dialog?.kind === 'plan' && (game.dialog = null)" />
     <PossibleDialog v-else-if="game.dialog?.kind === 'possible'" @close="game.dialog = null" />
+    <PlayerDialog v-else-if="game.dialog?.kind === 'player'" :id="game.dialog.id" @close="game.dialog = null" />
+    <MedalDialog v-else-if="game.dialog?.kind === 'medals'" @close="game.dialog = null" />
+    <FriendsDialog v-else-if="game.dialog?.kind === 'friends'" @close="game.dialog = null" />
     <QuestDialog v-else-if="game.dialog?.kind === 'quests'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />

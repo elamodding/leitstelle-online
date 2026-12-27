@@ -173,7 +173,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

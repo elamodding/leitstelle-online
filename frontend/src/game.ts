@@ -17,6 +17,8 @@ import { notifyHidden } from './lib/desktop'
 import { playAlert } from './lib/sound'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
+import { useBoard } from './board'
+import { useFriends } from './friends'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import type {
@@ -61,7 +63,7 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'ads' | 'rules' | 'profile'
+export type AllianceTab = 'overview' | 'calendar' | 'polls' | 'forum' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'ads' | 'rules' | 'profile'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
@@ -101,6 +103,10 @@ type Dialog =
   | { kind: 'events' }
   | { kind: 'rewards' }
   | { kind: 'quests' }
+  /** Profil eines Spielers */
+  | { kind: 'player'; id: number }
+  | { kind: 'medals' }
+  | { kind: 'friends' }
   /** Alle Einsätze, die es gibt, mit dem, was dafür fehlt. */
   | { kind: 'possible' }
   /** Streifen, Kontrollstellen und Übungen */
@@ -179,7 +185,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -290,7 +296,7 @@ export const useGame = defineStore('game', () => {
   const updating = computed(() => isRecent(phase.value === 'game' ? world.value.updateAt : rememberedUpdate(), now.value))
   watch(() => world.value.updateAt, (at) => phase.value === 'game' && rememberUpdate(at))
   /** Was beim Neuladen verloren ginge, zum Beispiel ein angefangener Chattext. */
-  const unsaved = reactive(new Set<'chat' | 'layout'>())
+  const unsaved = reactive(new Set<'chat' | 'layout' | 'forum'>())
   /** Neu laden, sobald gerade kein Fenster offen ist, niemand tippt und alles gespeichert ist. */
   watch([outdated, now], ([old]) => {
     const typing = document.activeElement?.matches('input, textarea, select')
@@ -796,6 +802,19 @@ export const useGame = defineStore('game', () => {
       case 'quests.changed':
         useQuests().renew()
         break
+      case 'board.changed':
+        useBoard().renew()
+        break
+      case 'friends.changed':
+        useFriends().renew()
+        if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Übersicht“, „Freunde“.`)
+        break
+      case 'medals.earned': {
+        const { names, credits } = event.data
+        const title = names.length === 1 ? 'Neue Auszeichnung!' : `${names.length} neue Auszeichnungen!`
+        cheer.value = { title, text: names.slice(0, 4).join(', ') + (names.length > 4 ? ` und ${names.length - 4} weitere` : ''), credits }
+        break
+      }
       case 'ticket.updated':
         if (event.data.unread > world.value.unreadTickets) toast('In einem Ticket gibt es etwas Neues')
         world.value = { ...world.value, unreadTickets: event.data.unread }

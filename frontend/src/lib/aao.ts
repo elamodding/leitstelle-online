@@ -114,6 +114,18 @@ export const STARTERS: Omit<AaoPreset, 'id'>[] = [
   starter('THW Bergung', '#4a5560', ['thw'], [], roles(['GKW', 1], ['MZGW', 1])),
   starter('Wasserrettung', '#3f8c94', ['water'], [], roles(['GWW', 1], ['BOOT', 1])),
   starter('Bergrettung', '#8a5a3c', ['mountain'], [], roles(['BRF', 1])),
+  starter('Feldjäger', '#5b6b2f', ['bundeswehr'], ['kaserne', 'militär', 'kolonne'], roles(['FJG', 1])),
+  starter('Pionierzug', '#4a5727', ['bundeswehr'], ['hochwasser', 'deich', 'brücke'], roles(['BWPIO', 2], ['BWLKW', 1], ['BWMANN', 1])),
+  starter('Sanitätszug', '#3e4a21', ['bundeswehr'], ['verletzte', 'sanität'], roles(['BWARZT', 1], ['BWSAN', 2])),
+  starter('Bundespolizei Streife', '#2b6e63', ['federal-police'], [], roles(['BPOL', 1])),
+  starter('Bundespolizei Bahn', '#1f554c', ['federal-police'], ['gleis', 'zug', 'bahn'], roles(['BAHNB', 1], ['BPOL', 1])),
+  starter('Zollstreife', '#5d6b52', ['customs'], [], roles(['ZOLL', 1])),
+  starter('Zollkontrolle', '#48553f', ['customs'], ['kontrolle', 'schmuggel'], roles(['ZOLLK', 1], ['ZHUND', 1])),
+  starter('Bombenfund', '#8c4a1a', ['eod'], [], roles(['KMRD', 1], ['KMTRANS', 1])),
+  starter('Panne', '#b88a00', ['towing'], ['panne', 'batterie'], roles(['PANNE', 1])),
+  starter('Abschleppen', '#8f6b00', ['towing'], [], roles(['ABSCHLEPP', 1])),
+  starter('Krisenintervention', '#7a5c86', ['ems'], ['angehörige', 'betreuung'], roles(['PSNV', 1])),
+  starter('Betreuungszug', '#5f476a', ['ems'], ['evakuierung', 'notunterkunft', 'räumung'], roles(['BTFUE', 1], ['BTLKW', 1], ['BTMTW', 1])),
 ]
 
 /** Was der Fuhrpark besetzen kann und was es unter diesem Namen noch nicht gibt. */

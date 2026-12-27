@@ -2,6 +2,7 @@ package de.leitstellelive.admin;
 
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.BoosterAdminController.GiftRequest;
+import de.leitstellelive.content.Organization;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.quests.QuestPlan;
 import de.leitstellelive.quests.QuestPlan.Bonus;
@@ -38,7 +39,7 @@ public class QuestAdminController {
 
     record QuestRequest(@Size(max = 80, message = "Der Text darf höchstens 80 Zeichen haben.") String title,
                         @NotNull(message = "Das Ziel fehlt.") Metric metric,
-                        @Pattern(regexp = "fire|ems|police|thw|water|mountain|sea", message = "Diese Organisation gibt es nicht.") String org,
+                        @Pattern(regexp = Organization.PATTERN, message = "Diese Organisation gibt es nicht.") String org,
                         @Min(value = 1, message = "Die Anzahl muss mindestens 1 sein.")
                         @Max(value = 1_000_000_000, message = "Die Anzahl ist zu groß.") long target,
                         @Min(value = 0, message = "Die Credits dürfen nicht negativ sein.")

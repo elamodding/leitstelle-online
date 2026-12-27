@@ -9,7 +9,9 @@ import NumberField from './NumberField.vue'
 const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn', 'category'])
 /** Fähigkeiten mit fester Bedeutung im Spiel. */
 const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)',
-  foam: 'Sonderlöschmittel in Litern (foam)', waterBonus: 'Mehr Löschwasser in Prozent (waterBonus)', load: 'Ladefläche für Rollcontainer (load)',
+  foam: 'Schaummittel in Litern (foam)', powder: 'Löschpulver in Kilogramm (powder)', co2: 'Kohlendioxid in Kilogramm (co2)',
+  search: 'Suchleistung (search)', tow: 'Plätze zum Abschleppen (tow)', care: 'Betreuungsplätze (care)', evac: 'Plätze zur Evakuierung (evac)', meals: 'Warme Mahlzeiten (meals)', drinkwater: 'Trinkwasser in Litern (drinkwater)',
+  fuel: 'Kraftstoff in Litern (fuel)', bridge: 'Brücke in Metern (bridge)', checkpoint: 'Kann eine Kontrollstelle einrichten (checkpoint)', waterBonus: 'Mehr Löschwasser in Prozent (waterBonus)', load: 'Ladefläche für Rollcontainer (load)',
   persons: 'Patienten oder Gefangene gleichzeitig (persons)', droneSeats: 'Plätze neben der Drohne, dann ist sie beim Alarmieren abwählbar (droneSeats)', order: 'Platz in der Kaufübersicht (order), kleine Zahlen zuerst' }
 /** `equipment`: ohne Angaben, die es nur bei Fahrzeugen gibt. */
 defineProps<{ equipment?: boolean }>()

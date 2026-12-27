@@ -6,7 +6,7 @@ import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib
 import { formatFactor, formatNumber } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
 import { isStill } from '@/lib/motion'
-import { bestOffer, byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, searchOffers, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
+import { amountsOf, bestOffer, byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, searchOffers, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { hornChoice } from '@/lib/siren'
 import { requiredText } from '@/lib/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -189,6 +189,7 @@ async function buy(offer: Offer) {
         </template>
         <p v-if="roleNames(selected)"><span class="muted">Zählt als:</span> {{ roleNames(selected) }}</p>
         <p v-if="(selected.capabilities.persons ?? 1) > 1"><span class="muted">Transport:</span> bis zu {{ selected.capabilities.persons }} Personen gleichzeitig</p>
+        <p v-if="amountsOf(selected).length"><span class="muted">Bringt mit:</span> {{ amountsOf(selected).join(', ') }}</p>
         <p v-if="selected.capabilities.waterBonus"><span class="muted">Löschwasser:</span> +{{ selected.capabilities.waterBonus }} % auf das Wasser aller Fahrzeuge vor Ort</p>
         <p v-if="selected.capabilities.load"><span class="muted">Ladefläche:</span> {{ selected.capabilities.load }} Plätze für Rollcontainer</p>
         <template v-if="isEquipment(selected)">

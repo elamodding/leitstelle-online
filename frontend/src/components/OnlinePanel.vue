@@ -52,7 +52,7 @@ const hours = computed(() => (data.value?.hours ?? []).map((h) => ({ label: cloc
       <input v-if="data.list.length > 12" v-model="text" class="input" type="search" placeholder="Name oder Verbund" aria-label="Spieler suchen" />
       <ul>
         <li v-for="p in list" :key="p.userId" :class="{ own: p.userId === game.me?.id }">
-          <i aria-hidden="true" /><span class="name">{{ p.name }}</span> <RankMark :points="p.points" :staff="p.staff" named />
+          <i aria-hidden="true" /><button class="link name" :title="`Profil von ${p.name}`" @click="game.dialog = { kind: 'player', id: p.userId }">{{ p.name }}</button> <RankMark :points="p.points" :staff="p.staff" named />
           <span v-if="p.alliance" class="muted">[{{ p.alliance }}]{{ p.comrade && p.userId !== game.me?.id ? ' dein Verbund' : '' }}</span>
         </li>
       </ul>

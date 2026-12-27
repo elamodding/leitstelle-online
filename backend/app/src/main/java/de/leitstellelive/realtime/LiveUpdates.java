@@ -11,6 +11,7 @@ import de.leitstellelive.core.GameEvents.AaoChanged;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
+import de.leitstellelive.core.GameEvents.BoardChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.BuildingRemoved;
 import de.leitstellelive.core.GameEvents.CampaignFinished;
@@ -34,6 +35,8 @@ import de.leitstellelive.core.GameEvents.MissionWithdrawn;
 import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RankReached;
+import de.leitstellelive.core.GameEvents.FriendsChanged;
+import de.leitstellelive.core.GameEvents.MedalsEarned;
 import de.leitstellelive.core.GameEvents.QuestsChanged;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
@@ -506,6 +509,22 @@ class LiveUpdates {
     }
 
     /** Jeder Client lädt seine Missionen selbst, sie entstehen erst beim Ansehen. */
+    /** Den Inhalt holt sich jeder selbst, denn die eigenen Antworten stehen darin. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(BoardChanged e) {
+        sendAll(memberships.memberIds(e.allianceId()), "board.changed", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(FriendsChanged e) {
+        send(e.userId(), "friends.changed", e.request() == null ? Map.of() : Map.of("request", e.request()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MedalsEarned e) {
+        send(e.userId(), "medals.earned", Map.of("names", e.names(), "credits", e.credits()));
+    }
+
     @TransactionalEventListener(fallbackExecution = true)
     void on(QuestsChanged e) {
         send(e.userId(), "quests.changed", Map.of());

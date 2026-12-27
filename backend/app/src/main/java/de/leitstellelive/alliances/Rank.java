@@ -37,8 +37,10 @@ public record Rank(long id, String name, String color, int position, Kind kind, 
         MAJOR,
         /** Verbandsevents starten und beenden. */
         EVENTS,
-        /** Fremde Chatnachrichten löschen. */
-        CHAT
+        /** Fremde Chatnachrichten und Beiträge im Forum löschen. */
+        CHAT,
+        /** Termine und Umfragen anlegen, Themen im Forum anheften und schließen. */
+        BOARD
     }
 
     /** Spalten für {@link #read}, die Tabelle heißt in der Abfrage {@code k}. */

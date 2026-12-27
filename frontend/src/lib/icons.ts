@@ -87,7 +87,13 @@ const CONTAINER_LOADS = {
 }
 
 /** @param key Schlüssel des Behälters, danach richtet sich das Aussehen */
+/** Panzer auf dem Tieflader, olivgrün mit Ketten. */
+const ARMOUR = '<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">'
+  + '<path d="M7 9.4h1.8v12.4H7zM15.2 9.4H17v12.4h-1.8z" fill="#23261c" stroke="#fff" stroke-width=".7"/><rect x="8.6" y="9" width="6.8" height="13" rx=".8" fill="#5c6839" stroke="#fff" stroke-width=".9"/>'
+  + '<rect x="10" y="13" width="4" height="4.6" rx=".8" fill="#465029"/><path d="M12 13V8.4" stroke="#465029" stroke-width="1.4"/></svg></div>'
+
 export function containerIcon(key: string): string {
+  if (key.startsWith('pz-')) return ARMOUR
   const load = /tank|loesch|wasser|waldbrand/.test(key) ? 'tank' : /mzb/.test(key) ? 'boat' : /nea/.test(key) ? 'power' : /wfs/.test(key) ? 'hose'
     : /^ab-(l|schiene|telestapler|schlauch)$/.test(key) ? 'flat' : 'box'
   return `<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${CONTAINER_LOADS[load]}${CONTAINER_FRAME}</svg></div>`
@@ -117,7 +123,7 @@ const TRAILER_LOADS = {
 
 /** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
 export function trailerIcon(key: string, org: Org): string {
-  const load = /mzb|mzab|schlb|srb/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima/.test(key) ? 'light' : 'box'
+  const load = /mzb|mzab|schlb|srb|boot/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima|strom/.test(key) ? 'light' : 'box'
   return `<div class="trailer org-${org}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
     + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
 }

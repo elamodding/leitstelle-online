@@ -23,6 +23,9 @@ public enum Organization {
     EOD("eod", "Kampfmittelräumdienst", "Kräfte des Kampfmittelräumdienstes", true, true),
     TOWING("towing", "Abschleppdienst", "Kräfte des Abschleppdienstes", false, true);
 
+    /** Alle Schlüssel, zum Prüfen von Eingaben. */
+    public static final String PATTERN = "fire|ems|police|thw|water|mountain|sea|bundeswehr|federal-police|customs|eod|towing";
+
     /** Einstellung, mit der das Team die Organisation abschaltet. */
     public static final String SETTING = "feature.org.";
     private static final Map<String, Organization> BY_KEY = Arrays.stream(values())

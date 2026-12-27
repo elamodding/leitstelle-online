@@ -245,8 +245,12 @@ export interface Capabilities {
   water?: number
   /** Liter pro Minute. */
   pump?: number
-  /** Liter Sonderlöschmittel. */
+  /** Liter Schaummittel. */
   foam?: number
+  /** Kilogramm Löschpulver. */
+  powder?: number
+  /** Kilogramm Kohlendioxid. */
+  co2?: number
   /** So viel Prozent mehr bringt das Löschwasser aller Fahrzeuge vor Ort. */
   waterBonus?: number
   /** Ladefläche für Rollcontainer. */
@@ -944,7 +948,7 @@ export interface CrewCall {
   createdAt: string
 }
 
-export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT'
+export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT' | 'BOARD'
 
 /** Rang im Verbund, jeder Verbund legt seine selbst fest. */
 export interface Rank {
@@ -1544,7 +1548,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1893,6 +1897,9 @@ export type LiveEvent =
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }
   | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'quests.changed'; at: string; data: object }
+  | { type: 'board.changed'; at: string; data: object }
+  | { type: 'friends.changed'; at: string; data: { request?: string } }
+  | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
   | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }
 
@@ -2013,3 +2020,123 @@ export interface DiscordAccount {
 }
 
 export interface DiscordCode { code: string; expiresAt: string }
+
+export type DateAnswer = 'YES' | 'MAYBE' | 'NO'
+
+/** Termin im Verbund. In den Listen stehen Namen. */
+export interface AllianceDate {
+  id: number
+  title: string
+  text: string
+  startsAt: string
+  endsAt: string
+  minutes: number
+  authorId?: number
+  author?: string
+  yes: string[]
+  maybe: string[]
+  no: string[]
+  mine?: DateAnswer
+}
+
+export interface AlliancePoll {
+  id: number
+  question: string
+  multiple: boolean
+  endsAt: string
+  open: boolean
+  authorId?: number
+  author?: string
+  options: { text: string; votes: number; mine: boolean }[]
+  voters: number
+}
+
+export interface ForumTopic {
+  id: number
+  title: string
+  pinned: boolean
+  closed: boolean
+  author?: string
+  posts: number
+  postedAt: string
+  lastAuthor?: string
+  unread: boolean
+}
+
+export interface ForumPost {
+  id: number
+  authorId?: number
+  author?: string
+  text: string
+  createdAt: string
+  editedAt?: string
+  mine: boolean
+}
+
+export interface ForumThread {
+  topic: ForumTopic
+  posts: ForumPost[]
+}
+
+export interface AllianceBoard {
+  dates: AllianceDate[]
+  polls: AlliancePoll[]
+  topics: ForumTopic[]
+  open: number
+}
+
+export type MedalMetric = 'MISSIONS' | 'HELPED' | 'MAJORS' | 'SHARED' | 'PERSONS' | 'CALLS' | 'BEST_DAY' | 'STREAK' | 'MEMBER_DAYS' | 'ALLIANCE_DAYS' | 'POINTS' | 'BUILDINGS' | 'VEHICLES' | 'STAFF' | 'ORGS' | 'MANUAL'
+export type MedalShape = 'CROSS' | 'STAR' | 'SHIELD' | 'ROUND'
+export type MedalMetal = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'
+
+export interface Medal {
+  key: string
+  name: string
+  text: string
+  metric: MedalMetric
+  org?: Org
+  target: number
+  shape: MedalShape
+  metal: MedalMetal
+  ribbon: string
+  credits: number
+}
+
+export interface EarnedMedal {
+  medal: Medal
+  earnedAt: string
+}
+
+export interface MedalProgress {
+  medal: Medal
+  earnedAt?: string
+  value: number
+}
+
+/** Was andere von einem Spieler sehen. `online` fehlt, wenn er es nicht zeigt. */
+export interface PlayerCard {
+  id: number
+  name: string
+  points: number
+  staff?: string
+  since: string
+  online?: boolean
+  allianceId?: number
+  alliance?: string
+  allianceTag?: string
+  missions: number
+  buildings: number
+  vehicles: number
+  medals: EarnedMedal[]
+}
+
+export interface Friend {
+  userId: number
+  name: string
+  points: number
+  alliance?: string
+  state: 'FRIEND' | 'INCOMING' | 'OUTGOING'
+  online?: boolean
+  lastSeen?: string
+  since: string
+}

@@ -1915,7 +1915,7 @@ class DiscordTest extends AdminFixtures {
         String role = part(alliance, "role");
         eventually().until(() -> discord.memberRoles.getOrDefault(LENA, List.of()).contains(role) && discord.memberRoles.getOrDefault(MOD, List.of()).contains(role));
         assertThat(discord.roles.get(role).get("permissions").asLong()).isZero();
-        for (String key : List.of("category", "rules", "news", "chat", "overview", "missions", "requests", "voice")) {
+        for (String key : List.of("category", "rules", "news", "chat", "overview", "missions", "board", "requests", "voice")) {
             assertThat(hidden(discord.channels.get(part(alliance, key)))).as(key).isTrue();
         }
         // Bewerbungen sieht nur, wer sie bearbeiten darf.
@@ -2132,6 +2132,39 @@ class DiscordTest extends AdminFixtures {
     private void reconnectWithout(String member, String role) throws Exception {
         discord.memberRoles.put(member, new java.util.ArrayList<>(discord.memberRoles.get(member).stream().filter(r -> !r.equals(role)).toList()));
         reconnect();
+    }
+
+    @Test
+    void datesAndPollsAreAnsweredOnDiscord() throws Exception {
+        connect();
+        setup();
+        List<Client> group = alliance(2);
+        Client leader = group.get(0);
+        long alliance = allianceOf(leader);
+        link(leader, LENA);
+        eventually().until(() -> part(alliance, "board") != null);
+        String path = "/api/v1/alliance/board";
+        Response date = leader.post(path + "/dates", Map.of("title", "Gemeinsame Übung", "text", "", "startsAt", java.time.Instant.now().plusSeconds(7200).toString(), "minutes", 60));
+        ok(date);
+        long id = date.body().at("/dates/0/id").asLong();
+        eventually().until(() -> shown(alliance, "board").contains("Gemeinsame Übung"));
+        click(MOD, List.of(), part(alliance, "board"), "ally:date:" + id + ":YES");
+        expectReply("Das kannst du in diesem Verbund nicht");
+        click(LENA, List.of(), part(alliance, "board"), "ally:date:" + id + ":YES");
+        expectReply("du bist dabei");
+        assertThat(leader.get(path).body().at("/dates/0/mine").asText()).isEqualTo("YES");
+        eventually().until(() -> shown(alliance, "board").contains("Dabei (1)"));
+
+        List<String> options = java.util.stream.IntStream.rangeClosed(1, 7).mapToObj(n -> "Tag " + n).toList();
+        Response poll = leader.post(path + "/polls", Map.of("question", "Welcher Tag?", "options", options, "multiple", true, "hours", 24));
+        ok(poll);
+        long vote = poll.body().at("/polls/0/id").asLong();
+        eventually().until(() -> shown(alliance, "board").contains("Welcher Tag?"));
+        click(LENA, List.of(), part(alliance, "board"), "ally:vote:" + vote + ":6");
+        expectReply("Deine Stimme ist gezählt");
+        assertThat(leader.get(path).body().at("/polls/0/options/6/votes").asInt()).isEqualTo(1);
+        ok(leader.send("DELETE", path + "/dates/" + id, null, true));
+        eventually().until(() -> !shown(alliance, "board").contains("Gemeinsame Übung"));
     }
 
     @Test

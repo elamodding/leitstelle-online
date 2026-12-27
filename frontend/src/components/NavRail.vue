@@ -5,6 +5,8 @@ import { useGuide } from '@/guide'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { readyRewards } from '@/lib/rewards'
+import { useBoard } from '@/board'
+import { useFriends } from '@/friends'
 import { useQuests } from '@/quests'
 import NavGroup from './NavGroup.vue'
 import UiIcon from './UiIcon.vue'
@@ -14,6 +16,8 @@ const open = defineModel<boolean>('open', { required: true })
 const game = useGame()
 const guide = useGuide()
 const quests = useQuests()
+const board = useBoard()
+const friends = useFriends()
 /** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
 const more = ref(false)
 const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
@@ -26,7 +30,7 @@ const stock = computed(() => game.world.rewards.boosters.length)
 const own = computed(() => !game.me?.session)
 /** Bewerbungen, die auf eine Entscheidung warten. Ohne Verbund zählen die Einladungen. */
 const pending = computed(() => (game.alliance
-  ? game.can('MEMBERS') ? game.alliance.requests.filter((r) => r.kind === 'APPLICATION').length : 0
+  ? (game.can('MEMBERS') ? game.alliance.requests.filter((r) => r.kind === 'APPLICATION').length : 0) + board.open
   : game.allianceRequests.filter((r) => r.kind === 'INVITATION').length))
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 const hasRewards = computed(() => (own.value && (game.world.events.length > 0 || game.has('dailyRewards') || game.world.rewards.specials.length > 0 || game.world.rewards.boostersEnabled)) || game.world.creator)
@@ -85,16 +89,18 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     <button v-if="game.me?.social && !viewedPlayer" class="item" title="Mit den Wachen eines anderen Accounts spielen" @click="game.dialog = { kind: 'social' }"><UiIcon name="people" :size="20" /><span>Sitzung</span></button>
     <button
       v-if="!game.me?.social && (all || game.alliance || game.allianceRequests.length)" class="item" data-guide="alliance-open"
-      :aria-label="pending ? `Verbund, ${pending} ${game.alliance ? 'offene Bewerbungen' : 'Einladungen'}` : 'Verbund'" @click="game.dialog = { kind: 'alliance' }"
+      :aria-label="pending ? `Verbund, ${pending} ${game.alliance ? 'offene Punkte' : 'Einladungen'}` : 'Verbund'" @click="game.dialog = { kind: 'alliance' }"
     >
       <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
     </button>
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
     <button v-if="all && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Ansetzen</span></button>
-    <NavGroup v-if="all" icon="chart" label="Übersicht" :open="group === 'overview'" @update:open="toggle('overview')($event)">
+    <NavGroup v-if="all" icon="chart" label="Übersicht" :count="friends.incoming" counted="Anfragen" :open="group === 'overview'" @update:open="toggle('overview')($event)">
       <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
       <button class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
       <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
+      <button v-if="friends.available" class="item" title="Freunde und Anfragen" @click="game.dialog = { kind: 'friends' }"><UiIcon name="people" :size="20" /><span>Freunde</span><b v-if="friends.incoming">{{ friends.incoming }}</b></button>
+      <button v-if="own && game.has('medals') && !viewedPlayer" class="item" title="Deine Auszeichnungen und was noch fehlt" @click="game.dialog = { kind: 'medals' }"><UiIcon name="star" :size="20" /><span>Auszeichnungen</span></button>
       <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
     </NavGroup>
     <button v-if="own && (all || game.inboxUnread)" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>

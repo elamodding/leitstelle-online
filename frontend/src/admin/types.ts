@@ -1,5 +1,5 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
-import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
+import type { Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
@@ -1089,4 +1089,11 @@ export interface ModerationWaiting {
   open: number
   latest: number
   fresh: { id: number; kind: string; text: string }[]
+}
+
+export interface MedalOverview {
+  enabled: boolean
+  medals: Medal[]
+  /** So viele Spieler haben sie, nach Schlüssel. */
+  holders: Record<string, number>
 }

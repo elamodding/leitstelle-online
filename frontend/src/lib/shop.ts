@@ -7,6 +7,13 @@ export const isEquipment = (offer: Offer): offer is EquipmentType => 'kind' in o
 
 export const waterOf = (offer: Offer) => Number(offer.capabilities.water ?? 0)
 export const pumpOf = (offer: Offer) => Number(offer.capabilities.pump ?? 0)
+/** Weitere Mengen und Plätze, die ein Fahrzeug zum Bedarf eines Einsatzes beiträgt. */
+const AMOUNTS: Record<string, string> = {
+  foam: 'l Schaummittel', powder: 'kg Löschpulver', co2: 'kg Kohlendioxid', search: 'Punkte Suchleistung', tow: 'Plätze zum Abschleppen', care: 'Betreuungsplätze',
+  evac: 'Plätze zur Evakuierung', meals: 'warme Mahlzeiten', drinkwater: 'l Trinkwasser', fuel: 'l Kraftstoff', bridge: 'm Brücke',
+}
+export const amountsOf = (offer: Offer) => Object.entries(AMOUNTS)
+  .flatMap(([key, label]) => (Number(offer.capabilities[key as keyof Offer['capabilities']] ?? 0) > 0 ? [`${formatNumber(Number(offer.capabilities[key as keyof Offer['capabilities']]))} ${label}`] : []))
 export const crewOf = (offer: Offer) => (isEquipment(offer) ? 0 : offer.maxCrew)
 const orderOf = (offer: Offer) => offer.capabilities.order ?? Infinity
 
