@@ -1,5 +1,7 @@
 package de.leitstellelive.realtime;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.aao.AaoService;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.alliances.Memberships;
@@ -91,11 +93,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
+import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.util.MimeTypeUtils;
 
 /**
  * Übersetzt Ereignisse des Event-Busses nach dem Commit in WebSocket-Nachrichten. Gesendet wird immer der
@@ -110,6 +117,8 @@ class LiveUpdates {
     }
 
     private final SimpMessagingTemplate messaging;
+    private final SimpUserRegistry registry;
+    private final ObjectMapper mapper;
     private final MissionService missions;
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
@@ -143,8 +152,10 @@ class LiveUpdates {
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
-                InboxService inbox, EventService gameEvents, TicketService tickets,
+                InboxService inbox, SimpUserRegistry registry, ObjectMapper mapper, EventService gameEvents, TicketService tickets,
                 AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic, ModerationNews news, AdminAccess access, JdbcClient db) {
+        this.registry = registry;
+        this.mapper = mapper;
         this.news = news;
         this.access = access;
         this.db = db;
@@ -183,7 +194,7 @@ class LiveUpdates {
         sendMission(e.missionId(), "mission.shared");
         // Von diesen Fahrzeugen wissen die anderen Mitglieder noch nichts.
         vehicles.ofMission(e.missionId()).forEach(v ->
-                sendAll(vehicles.comradesAt(e.missionId(), v.userId()), "alliance.vehicle", v));
+                sendAll(vehicles.comradesAt(e.missionId(), v.userId()), "alliance.vehicle", v.shared()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -235,10 +246,14 @@ class LiveUpdates {
                 return;
             }
             List<Long> partners = v.missionId() == null ? List.of() : vehicles.comradesAt(v.missionId(), e.userId());
-            sendAll(partners, "alliance.vehicle", v);
+            if (!partners.isEmpty()) {
+                sendAll(partners, "alliance.vehicle", v.shared());
+            }
             Set<Long> others = new HashSet<>(allianceMap.watchers(e.userId()));
             partners.forEach(others::remove);
-            sendAll(others, "alliance.vehicle", allianceMap.onMap(v));
+            if (!others.isEmpty()) {
+                sendAll(others, "alliance.vehicle", allianceMap.onMap(v));
+            }
         });
     }
 
@@ -561,11 +576,27 @@ class LiveUpdates {
         messaging.convertAndSend("/topic/global", new Envelope(type, Sql.now(), data));
     }
 
+    /** Alle bekommen dieselben Bytes. Je Empfänger neu geschrieben, füllten viele Fahrten zugleich den ganzen Speicher. */
     private void sendAll(Collection<Long> userIds, String type, Object data) {
-        userIds.forEach(id -> send(id, type, data));
+        List<String> online = userIds.stream().map(id -> Long.toString(id)).filter(id -> registry.getUser(id) != null).toList();
+        if (online.isEmpty()) {
+            return;
+        }
+        byte[] text;
+        try {
+            text = mapper.writeValueAsBytes(new Envelope(type, Sql.now(), data));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        for (String id : online) {
+            SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+            headers.setContentType(MimeTypeUtils.APPLICATION_JSON);
+            headers.setLeaveMutable(true);
+            messaging.send("/user/" + id + "/queue/state", MessageBuilder.createMessage(text, headers.getMessageHeaders()));
+        }
     }
 
     private void send(long userId, String type, Object data) {
-        messaging.convertAndSendToUser(Long.toString(userId), "/queue/state", new Envelope(type, Sql.now(), data));
+        sendAll(List.of(userId), type, data);
     }
 }

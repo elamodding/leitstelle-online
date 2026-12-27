@@ -378,7 +378,7 @@ public class RefitService implements JobHandler {
     private void finished(Vehicle vehicle) {
         if (vehicle.schoolTrip()) {
             if (vehicle.courseId() == null) {
-                vehicleService.leaveSchool(vehicle.id(), Sql.now());
+                vehicleService.leaveSchool(vehicle.id(), Sql.now(), 0);
             }
             return;
         }

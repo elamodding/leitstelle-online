@@ -40,7 +40,7 @@ public class AllianceMap {
     public View of(long userId) {
         Set<Long> globals = vehicles.openGlobals();
         List<Vehicle> shared = vehicles.ofComrades(userId).stream()
-                .map(v -> globals.contains(v.missionId()) ? forEveryone(v) : v).toList();
+                .map(v -> globals.contains(v.missionId()) ? forEveryone(v) : v.shared()).toList();
         if (!active()) {
             return new View(List.of(), shared);
         }

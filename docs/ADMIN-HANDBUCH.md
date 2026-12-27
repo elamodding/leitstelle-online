@@ -894,6 +894,8 @@ für den Krankentransport nach dem Auflösen stehen unter „Wirtschaft“ → �
 gilt der kleinere der beiden Werte und dazu das Tempolimit der Straße. „Staus und Sperrungen“ regelt, wie viel Prozent der Ampeln rot sind und wie lange Fahrzeuge ohne Blaulicht dort höchstens warten. Mit 0
 Prozent halten sie nirgends.
 
+Ebenfalls dort steht, in welchem Abstand mehrere Fahrzeuge nacheinander losfahren (Vorgabe 1 Sekunde, 0 = alle zugleich). Das entlastet den Server, wenn eine große Lage endet.
+
 ### Klinikbetrieb
 
 Krankenhäuser behandeln ihre Patienten von selbst Schritt für Schritt. „System“ → „Klinikbetrieb“ regelt, wie viele Patienten je Stunde von selbst kommen, welchen Anteil der Plätze sie höchstens belegen, wie

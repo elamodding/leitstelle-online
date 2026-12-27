@@ -182,6 +182,7 @@
   "site.indexed": true,
   "routing.speedFactor": 1.0,
   "routing.emergencyFactor": 1.3,
+  "speed.departGap": 1,
   "speed.capped": true,
   "speed.car": 150,
   "speed.carNormal": 130,

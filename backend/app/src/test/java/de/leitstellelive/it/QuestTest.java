@@ -139,11 +139,13 @@ class QuestTest extends AdminFixtures {
 
     @Test
     void refundedPurchasesNoLongerCount() {
-        Client player = settled();
+        calm();
+        Client player = rich();
         fix(player, "DAY", "VEHICLES", null, 1);
         fix(player, "WEEK", "BUILT", null, 3);
         settings.set("construction.timeFactor", 0);
-        long home = home(player);
+        // Erst jetzt bauen: Wird die Wache vorher fertig, zählt sie für die alten Missionen.
+        long home = station(player);
         vehicle(player, home);
         assertThat(progress(player, "DAY")).isEqualTo(1);
         // Fertig wird der Bau in einem anderen Thread, die Meldung kann einen Moment später kommen.

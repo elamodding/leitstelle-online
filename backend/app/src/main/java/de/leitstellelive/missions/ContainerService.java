@@ -225,7 +225,7 @@ public class ContainerService {
             }
             equipment.pickUp(container.id(), vehicle);
             vehicles.update(vehicle, 1, null, vehicle.positionAt(vehicle.arriveAt()), null, null, null);
-            jobs.schedule(VehicleService.RETURN_JOB, vehicle.id(), now.plusSeconds(settings.getLong("turnout.containerSeconds")));
+            jobs.replaceUnique(VehicleService.RETURN_JOB, vehicle.id(), now.plusSeconds(settings.getLong("turnout.containerSeconds")));
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
             events.publishEvent(new ContainersChanged(vehicle.userId()));
             mission.filter(m -> m.state() == State.OPEN).ifPresent(m -> service.evaluate(m.id(), now));

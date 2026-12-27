@@ -316,10 +316,11 @@ public class Turnout {
         return new Range(kind, min, Math.max(min, settings.getLong(key + "MaxSeconds")));
     }
 
-    /** Umgeleitet oder beim Verlegen alarmiert, bevor es abgefahren ist: Der Rest der Wartezeit bleibt. */
+    /** Umgeleitet oder beim Verlegen alarmiert, bevor es abgefahren ist: Der Rest der Wartezeit bleibt. Fern der Wache ist die Besatzung schon an Bord. */
     private static Map<Long, Delay> waiting(Collection<Vehicle> vehicles, Map<Long, Building> stations, Instant now) {
         Map<Long, Delay> result = new HashMap<>();
         vehicles.stream().filter(v -> (v.status() == 3 || v.status() == 1) && v.departAt() != null && v.departAt().isAfter(now))
+                .filter(v -> !stations.containsKey(v.buildingId()) || near(v.positionAt(now), stations.get(v.buildingId()).position()))
                 .forEach(v -> result.put(v.id(), new Delay(Duration.between(now, v.departAt()),
                         stations.containsKey(v.buildingId()) && stations.get(v.buildingId()).volunteer() ? Kind.HOME
                                 : Kind.CREW)));

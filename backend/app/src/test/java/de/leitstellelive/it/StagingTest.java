@@ -111,6 +111,48 @@ class StagingTest extends AdminFixtures {
         assertThat(client.get("/api/v1/state").body().get("stagingAreas")).isEmpty();
     }
 
+    /** Sonst entstehen alle Fahrten im selben Augenblick, und bei einer großen Lage bricht der Server zusammen. */
+    @Test
+    void vehiclesLeaveOneAfterTheOther() {
+        settings.set("speed.departGap", 2);
+        try {
+            Client player = settled();
+            long station = home(player);
+            Long[] cars = {vehicle(player, station), vehicle(player, station), vehicle(player, station)};
+            long mission = mission(player, 60, 100);
+            long area = area(player);
+
+            travelMillis = 600_000;
+            ok(player.alarm(mission, cars));
+            assertThat(gaps("SELECT depart_at FROM vehicles WHERE current_mission_id = :id ORDER BY depart_at", mission)).containsExactly(2L, 2L);
+
+            // Noch auf der Wache: Der Abbruch hält sie nicht zusätzlich auf.
+            ok(player.recall(mission, cars));
+            eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE building_id = :id AND (status = 2 OR arrive_at IS NOT NULL)", station, Long.class) == 3);
+
+            travelMillis = 100;
+            ok(player.alarm(mission, cars));
+            eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE building_id = :id AND status = 4", station, Long.class) == 3);
+            travelMillis = 600_000;
+            ok(player.recall(mission, cars));
+            assertThat(gaps("SELECT run_at FROM jobs WHERE type = 'vehicle.return' AND ref_id IN (SELECT id FROM vehicles WHERE building_id = :id) ORDER BY run_at", station))
+                    .hasSizeGreaterThanOrEqualTo(1).containsOnly(2L);
+            eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE building_id = :id AND arrive_at IS NOT NULL", station, Long.class) == 3);
+
+            // Auf der Rückfahrt rollen sie schon und halten nicht noch einmal an.
+            ok(send(player, area, cars));
+            assertThat(gaps("SELECT depart_at FROM vehicles WHERE staging_id = :id ORDER BY depart_at", area)).containsExactly(0L, 0L);
+        } finally {
+            settings.set("speed.departGap", 0);
+        }
+    }
+
+    /** Ganze Sekunden zwischen aufeinanderfolgenden Zeitpunkten. */
+    private List<Long> gaps(String sql, long id) {
+        List<Instant> times = db.sql(sql).param("id", id).query((rs, i) -> rs.getTimestamp(1).toInstant()).list();
+        return java.util.stream.IntStream.range(1, times.size()).mapToObj(i -> Math.round(Duration.between(times.get(i - 1), times.get(i)).toMillis() / 1000.0)).toList();
+    }
+
     @Test
     void theStationCannotUseVehiclesThatAreAway() {
         Client client = settled();

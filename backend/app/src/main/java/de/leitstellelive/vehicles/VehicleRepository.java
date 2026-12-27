@@ -84,12 +84,25 @@ public class VehicleRepository {
         }
 
         /**
+         * Mit einer Strecke für die Karten der anderen. Eine Fahrt quer durch das Land hat sonst ein halbes Megabyte, und das je Zuschauer.
+         */
+        public Vehicle shared() {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, sharedRoute(), departAt, arriveAt, lat, lon, version, trainings, outOfService,
+                    nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
+                    standby, partnerId, refits, refitUntil, postAt);
+        }
+
+        private Route sharedRoute() {
+            return route == null ? null : route.simplified(SHARED_ROUTE_POINTS);
+        }
+
+        /**
          * Für andere Mitglieder: nur, was die Karte zeigt, ohne Besatzung, Dienstzeit und eigene Einsätze.
          *
          * @param visible welche Ausrüstung auf der Karte zu sehen ist
          */
         public Vehicle forMembers(LongPredicate visible) {
-            return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
+            return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, sharedRoute(), departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
                     equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt);
         }
@@ -102,7 +115,7 @@ public class VehicleRepository {
          */
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
-                    route == null ? null : route.simplified(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
+                    sharedRoute(), departAt, arriveAt, lat, lon, version, trainings,
                     false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt);
         }
 
