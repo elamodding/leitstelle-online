@@ -8,7 +8,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Abstand beim Losfahren:** „System“ → „Einsatztempo“ → „Sekunden Abstand, in dem mehrere Fahrzeuge nacheinander losfahren“, Vorgabe 1, mit 0 fahren alle zugleich
 - **Schutz des Servers:** Spiel und Routing-Dienst geben bei Überlast anderen Programmen Vorrang. Geht einem der beiden der Speicher aus, startet er sofort neu, statt hängen zu bleiben. Wird der Arbeitsspeicher des ganzen Servers
   knapp, beendet Linux zuerst diese beiden, sie starten von selbst wieder
-- **Umleitungen:** Der Routing-Dienst rechnet höchstens zwei Umfahrungen von Sperrungen zugleich, weitere warten kurz
+- **Umleitungen:** Der Routing-Dienst rechnet höchstens zwei Umfahrungen von Sperrungen zugleich, weitere warten bis zu drei Sekunden. Klappt es dann nicht, nimmt das Fahrzeug die normale Strecke und wird an der Sperrung vorbeigelotst
 
 ## 0.80.0
 

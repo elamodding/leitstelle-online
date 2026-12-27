@@ -794,6 +794,12 @@ function moveAmbulances(now: number, passed: number) {
   }
 }
 
+/** Auf der eigenen Wache steht schon ein Symbol. Vom Einsatzort oder aus einem Bereitstellungsraum wartet es sichtbar auf seine Abfahrt. */
+function startsAtHome(vehicle: Vehicle, start: { lat: number; lon: number }) {
+  const home = game.buildings.get(vehicle.buildingId) ?? game.memberBuildings.get(vehicle.buildingId)
+  return !home || Math.abs(home.lat - start.lat) < 0.002 && Math.abs(home.lon - start.lon) < 0.002
+}
+
 function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed: number) {
   if (!vehicle.route || !vehicle.departAt) {
     const position = marker.getLatLng()
@@ -806,7 +812,7 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   const drive = driveAt(vehicle.route, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
   // Beim Verfolgen rückt die Karte erst danach nach.
-  const visible = elapsed >= -loadingMs && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
+  const visible = (elapsed >= -loadingMs || !startsAtHome(vehicle, drive)) && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
   show(marker, visible)
   if (!visible) return undefined
   const element = marker.getElement()

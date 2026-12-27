@@ -2453,6 +2453,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `newsletter.updates`, `newsletter.events`, `newsletter.news` | `true`, `false` |
 | `newsletter.updateHours` / `newsletter.perMinute` | 0 bis 720 / 1 bis 200 |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |
+| `speed.departGap` | 0 bis 30, Sekunden zwischen zwei Abfahrten |
 | `missions.workFactor`, `routing.speedFactor` / `routing.emergencyFactor` | 0,25 bis 10 / 1 bis 3 |
 | `missions.radiusMeters` | 1000 bis 50.000 |
 | `missions.expireHours` / `missions.sharedExpireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 336 / 1 bis 1440 |

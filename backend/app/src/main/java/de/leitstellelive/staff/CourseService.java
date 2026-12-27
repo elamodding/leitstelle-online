@@ -541,7 +541,9 @@ public class CourseService implements JobHandler {
 
     private void sendHome(List<Vehicle> carriers) {
         Instant now = Sql.now();
-        carriers.forEach(v -> trips.leaveSchool(v.id(), now));
+        for (int i = 0; i < carriers.size(); i++) {
+            trips.leaveSchool(carriers.get(i).id(), now, i);
+        }
     }
 
     private static final String STRANDED = """
@@ -568,7 +570,7 @@ public class CourseService implements JobHandler {
             if (vehicle.arriveAt() != null) {
                 jobs.schedule(VehicleService.ARRIVE_JOB, id, Sql.now());
             } else {
-                trips.leaveSchool(id, Sql.now());
+                trips.leaveSchool(id, Sql.now(), 0);
             }
         }));
     }

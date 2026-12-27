@@ -479,7 +479,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         } else {
             Instant depart = now.plus(delay.untilDeparture());
             vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, depart, null);
-            jobs.schedule(RETURN_JOB, vehicleId, depart);
+            jobs.replaceUnique(RETURN_JOB, vehicleId, depart);
             events.publishEvent(new VehicleChanged(userId, vehicleId));
         }
         vehicles.setBuilding(vehicleId, targetId);
@@ -586,21 +586,29 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         release(vehicle, now, 0);
     }
 
-    /** @param before so viele Fahrzeuge fahren vorher los, eins nach dem anderen */
+    /**
+     * @param before so viele Fahrzeuge fahren vorher los, eins nach dem anderen
+     * @return ob es sich anstellen musste. Wer schon fährt oder ausrückt, hält dafür nicht an
+     */
     @Transactional
-    public void release(Vehicle vehicle, Instant now, int before) {
+    public boolean release(Vehicle vehicle, Instant now, int before) {
+        boolean waits = vehicle.arriveAt() == null;
+        boolean home = vehicle.nextMissionIds().isEmpty();
         vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, null, null);
-        jobs.schedule(vehicle.nextMissionIds().isEmpty() ? RETURN_JOB : NEXT_JOB, vehicle.id(), now.plusSeconds(before * settings.getLong("speed.departGap")));
+        // Ein älterer Termin darf es nicht heimschicken, wenn inzwischen ein Folgeeinsatz wartet.
+        jobs.cancelUnique(home ? NEXT_JOB : RETURN_JOB, vehicle.id());
+        jobs.replaceUnique(home ? RETURN_JOB : NEXT_JOB, vehicle.id(), now.plusSeconds(waits ? before * settings.getLong("speed.departGap") : 0));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+        return waits;
     }
 
     /** Der Lehrgang ist vorbei oder abgesagt. Das Fahrzeug bleibt im Status 6, bis alle wieder auf der Wache sind. */
     @Transactional
-    public void leaveSchool(long vehicleId, Instant now) {
+    public void leaveSchool(long vehicleId, Instant now, int before) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
         vehicles.update(vehicle, 6, null, vehicle.positionAt(now), null, null, null);
         vehicles.setSchoolTrip(vehicleId, true, null);
-        jobs.schedule(RETURN_JOB, vehicleId, now);
+        jobs.replaceUnique(RETURN_JOB, vehicleId, now.plusSeconds(before * settings.getLong("speed.departGap")));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
     }
 

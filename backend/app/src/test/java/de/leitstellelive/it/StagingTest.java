@@ -126,6 +126,14 @@ class StagingTest extends AdminFixtures {
             ok(player.alarm(mission, cars));
             assertThat(gaps("SELECT depart_at FROM vehicles WHERE current_mission_id = :id ORDER BY depart_at", mission)).containsExactly(2L, 2L);
 
+            // Noch auf der Wache: Der Abbruch hält sie nicht zusätzlich auf.
+            ok(player.recall(mission, cars));
+            eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE building_id = :id AND (status = 2 OR arrive_at IS NOT NULL)", station, Long.class) == 3);
+
+            travelMillis = 100;
+            ok(player.alarm(mission, cars));
+            eventually().until(() -> value("SELECT count(*) FROM vehicles WHERE building_id = :id AND status = 4", station, Long.class) == 3);
+            travelMillis = 600_000;
             ok(player.recall(mission, cars));
             assertThat(gaps("SELECT run_at FROM jobs WHERE type = 'vehicle.return' AND ref_id IN (SELECT id FROM vehicles WHERE building_id = :id) ORDER BY run_at", station))
                     .hasSizeGreaterThanOrEqualTo(1).containsOnly(2L);

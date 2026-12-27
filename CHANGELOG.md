@@ -12,12 +12,12 @@ Stand 2026-12-27.
 
 - **Was los war:** Am Ende einer globalen Großschadenslage machten sich alle Fahrzeuge im selben Augenblick auf den Heimweg. Gleichzeitig bekam jedes Verbundmitglied die komplette Strecke jedes Fahrzeugs geschickt, bei langen
   Wegen quer durch Deutschland riesige Datenmengen. Das hat den Server überlastet, das Spiel hing oder war ganz weg
-- **Was jetzt anders ist:** Strecken der anderen kommen verkleinert bei dir an. Auf der Karte siehst du weiter jede Kurve, es sind nur viel weniger Daten. Das hilft auch auf dem Handy und bei langsamer Verbindung
+- **Was jetzt anders ist:** Strecken der anderen kommen verkleinert bei dir an. Auf der Karte folgen sie weiter der Straße, nur bei sehr langen Fahrten siehst du ganz nah herangezoomt kleine Abweichungen. Das hilft auch auf dem Handy und bei langsamer Verbindung
 
 **Fahrzeuge fahren nacheinander los**
 
-- **Abstand:** Schickst du mehrere Fahrzeuge zugleich los, rollt jede Sekunde eins an, statt alle im selben Moment. Das sieht auf der Karte aus wie ein echter Verband
-- **Gilt überall:** beim Alarmieren, auf dem Weg in den Bereitstellungsraum und zurück, wenn zum Beginn einer Lage alle aus dem Bereitstellungsraum anrücken, und auf dem Heimweg nach dem Einsatz
+- **Abstand:** Schickst du mehrere Fahrzeuge zugleich los, rollt jede Sekunde eines an, statt alle im selben Moment. Das sieht auf der Karte aus wie ein echter Verband
+- **Gilt überall:** beim Alarmieren (das Fahrzeug mit der kürzesten Anfahrt zuerst), auf dem Weg in den Bereitstellungsraum und zurück, wenn zum Beginn einer Lage alle aus dem Bereitstellungsraum anrücken, auf dem Heimweg nach dem Einsatz und nach einem Lehrgang
 - **Große Lagen:** Bei 100 Fahrzeugen dauert es gut anderthalb Minuten, bis das letzte unterwegs ist. Wer noch wartet, steht so lange am Einsatzort und lässt sich von dort schon wieder alarmieren
 - **Ausnahme:** Fahrzeuge, die gerade schon fahren und nur ein neues Ziel bekommen, halten dafür nicht an
 

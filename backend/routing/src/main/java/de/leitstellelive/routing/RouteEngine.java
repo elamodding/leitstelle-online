@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -134,6 +135,15 @@ class RouteEngine {
         return hopper.getProperties().get("datareader.data.date");
     }
 
+    private static boolean acquire() {
+        try {
+            return DETOURS.tryAcquire(3, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     private ResponsePath calculate(GHPoint from, GHPoint to, boolean withPoints, List<GHPoint> closed) {
         GHRequest request = new GHRequest(from, to).setProfile(GraphFactory.PROFILE);
         request.putHint(Parameters.Routing.INSTRUCTIONS, false);
@@ -146,7 +156,10 @@ class RouteEngine {
             response = hopper.route(request);
         } else {
             avoid(request, closed);
-            DETOURS.acquireUninterruptibly();
+            if (!acquire()) {
+                // Das Spiel nimmt dann die normale Strecke und lässt an der Sperrung kurz warten.
+                return null;
+            }
             try {
                 response = hopper.route(request);
             } finally {

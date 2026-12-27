@@ -275,23 +275,24 @@ public class StagingService {
         if (mine.isEmpty()) {
             throw ApiException.conflict("Diese Fahrzeuge gehören nicht mehr zu diesem Bereitstellungsraum.");
         }
-        for (int i = 0; i < mine.size(); i++) {
-            sendHome(mine.get(i), id, i);
+        int before = 0;
+        for (long vehicle : mine) {
+            before += sendHome(vehicle, id, before) ? 1 : 0;
         }
     }
 
-    private void sendHome(long vehicleId, long areaId, int before) {
+    private boolean sendHome(long vehicleId, long areaId, int before) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElse(null);
         if (vehicle == null || !Long.valueOf(areaId).equals(vehicle.stagingId())) {
-            return;
+            return false;
         }
         vehicles.setStaging(vehicleId, null);
         // Im Einsatz oder beim Transport ändert sich nur, wohin es danach fährt.
         if (vehicle.missionId() == null && (vehicle.status() == 1 || vehicle.status() == 2)) {
-            vehicleService.release(vehicles.find(vehicleId).orElseThrow(), Sql.now(), before);
-        } else {
-            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+            return vehicleService.release(vehicles.find(vehicleId).orElseThrow(), Sql.now(), before);
         }
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+        return false;
     }
 
     private void close(long id) {
@@ -301,7 +302,7 @@ public class StagingService {
         }
         int before = 0;
         for (Vehicle vehicle : vehicles.ofStaging(id)) {
-            sendHome(vehicle.id(), id, before++);
+            before += sendHome(vehicle.id(), id, before) ? 1 : 0;
         }
         areas.delete(id);
         events.publishEvent(new StagingChanged(area.userId(), id));
