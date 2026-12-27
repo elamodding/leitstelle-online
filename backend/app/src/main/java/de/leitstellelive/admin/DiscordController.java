@@ -3,6 +3,7 @@ package de.leitstellelive.admin;
 import de.leitstellelive.discord.DiscordGate;
 import de.leitstellelive.discord.DiscordGiveaways;
 import org.springframework.web.bind.annotation.PathVariable;
+import de.leitstellelive.discord.DiscordQuestions;
 import de.leitstellelive.discord.DiscordRights;
 import de.leitstellelive.discord.DiscordModeration;
 import de.leitstellelive.discord.DiscordLinks;
@@ -37,6 +38,9 @@ class DiscordController {
     /** @param rights vergebbare Rechte mit ihren deutschen Namen */
     record State(DiscordBot.State bot, DiscordLogin.State login, DiscordSettings.Options options, DiscordSettings.Options defaults,
                  List<DiscordTickets.Ticket> tickets, List<DiscordRights.Right> rights) {
+    }
+
+    record TrialRequest(String question) {
     }
 
     record TokenRequest(String token) {
@@ -82,11 +86,12 @@ class DiscordController {
     private final DiscordGate gate;
     private final DiscordLogin login;
     private final DiscordGiveaways giveaways;
+    private final DiscordQuestions questions;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
-                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, AuditService audit, TransactionTemplate tx) {
+                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, DiscordQuestions questions, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
@@ -95,6 +100,7 @@ class DiscordController {
         this.gate = gate;
         this.login = login;
         this.giveaways = giveaways;
+        this.questions = questions;
         this.audit = audit;
         this.tx = tx;
     }
@@ -228,6 +234,27 @@ class DiscordController {
         DiscordGiveaways.Giveaway ended = bot.cancelGiveaway(id);
         tx.executeWithoutResult(s -> audit.log(admin, "Gewinnspiel auf Discord abgesagt", TARGET, null, Map.of("title", ended.title()), null));
         return giveaways.list();
+    }
+
+    /** Was Mitglieder die KI gefragt haben, neueste zuerst. */
+    @GetMapping("/questions")
+    List<DiscordQuestions.Entry> questions() {
+        return questions.list();
+    }
+
+    /** Probiert eine Frage aus, ohne dass sie auf Discord erscheint. */
+    @PostMapping("/questions/trial")
+    DiscordQuestions.Trial trial(@RequestBody TrialRequest body) {
+        return questions.trial(body.question());
+    }
+
+    @DeleteMapping("/questions/{id}")
+    List<DiscordQuestions.Entry> deleteQuestion(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        tx.executeWithoutResult(s -> {
+            questions.delete(id);
+            audit.log(admin, "Frage an die KI gelöscht", TARGET, null, Map.of("id", id), null);
+        });
+        return questions.list();
     }
 
     @DeleteMapping("/links/{userId}")

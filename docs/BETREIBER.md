@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.67.0
+
+- **Fragen-Kanal auf Discord:** Der Kanal „frag-die-ki“ entsteht auf eingerichteten Servern von selbst. Nötig ist ein Schlüssel unter „KI“, jede Frage ist eine Anfrage beim Anbieter
+- **Einstellen:** „Server und KI“ → „Discord“ → „Fragen-Kanal“. Dort stehen der Schalter, die Grenzen (Vorgabe 10 Fragen je Mitglied und Stunde, 400 am Tag), eigene Hinweise für die KI, ein Feld
+  zum Ausprobieren und alles, was gefragt wurde. Unter „Zu prüfen“ findest du unsichere und als falsch gemeldete Antworten. Berichtige sie mit einem Hinweis, er geht vor allem anderen vor
+- **Datenschutz:** Der Text der Frage geht ohne Namen an den Anbieter der KI. Frage, Antwort und Discord-Name liegen 90 Tage in der Datenbank. Nenne beides in deiner Datenschutzerklärung
+- Ohne „Message Content Intent“ kann der Bot im Kanal nicht mitlesen, dann bleiben der Knopf „Frage stellen“ und `/frage`
+- Die Datenbankmigration V113 läuft automatisch
+
 ## 0.65.0
 
 - **Absicherungen:** Theaterwachen, Sanitätsdienste und ähnliche Einsätze kommen doppelt so oft. Sechs von zehn dauern 60 bis 180 Minuten und bringen 10 Credits je nötigem Fahrzeug und Minute dazu.

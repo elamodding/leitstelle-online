@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.67.0
+
+Auf Discord beantwortet eine KI deine Fragen zum Spiel.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Frag die KI:** Im neuen Kanal „frag-die-ki“ schreibst du deine Frage einfach hinein, zum Beispiel „Löschen sich Einsätze von allein wieder?“ oder „Was kostet ein ELW 2?“. Die KI kennt das
+  Handbuch, alle Preise und die aktuellen Einstellungen
+- **Nur für dich:** Mit `/frage` erscheint die Antwort nur bei dir und nicht im Kanal
+- **Wenn sie nicht weiterweiß:** Dann steht unter der Antwort ein Knopf für ein Ticket. Stimmt etwas nicht, sag es mit „Stimmt nicht“, das Team bessert nach
+
 ## 0.66.0
 
 Anhänger und Abrollbehälter bekommen im Grafikpack eigene Bilder, mit Probefahrt zum Ansehen.

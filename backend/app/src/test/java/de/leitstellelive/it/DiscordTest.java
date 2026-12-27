@@ -66,7 +66,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("moderation_news", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
-                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
+                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff_ranks").update();
@@ -626,8 +626,8 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(discord.channel("willkommen").get("name").asText()).isEqualTo("👋┃willkommen");
         assertThat(discord.role("Feuerwehr").toString()).contains("🚒 Feuerwehr", String.valueOf(0xE53935));
-        // Das Tagesquiz kann schon dazwischen erscheinen, es hat keinen Banner.
-        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz")).forEach(m -> {
+        // Tagesquiz und Fragen-Kanal können schon dazwischen erscheinen, sie haben keinen Banner.
+        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz") && !m.toString().contains("Frag die KI")).forEach(m -> {
             assertThat(m.get("content").asText()).isEmpty();
             assertThat(m.get("embeds")).hasSize(2);
         });
@@ -1378,7 +1378,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
                 .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Tickets", "Protokolle");
         assertThat(places(2)).startsWith("spiel.example.org", "Im Spiel", "Einsätze", "Mitglieder");
-        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "ankündigungen", "updates");
+        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "frag-die-ki", "ankündigungen", "updates");
         assertThat(discord.channel("ankündigungen").get("id").asText()).as("umgezogen, nicht neu").isEqualTo(news);
         assertThat(discord.channel("ankündigungen").get("parent_id").asText()).isEqualTo(id("Neuigkeiten"));
         assertThat(discord.channel("spiel.example.org").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);
@@ -2242,6 +2242,118 @@ class DiscordTest extends AdminFixtures {
             db.sql("DELETE FROM ai_settings").update();
             ReflectionTestUtils.invokeMethod(ReflectionTestUtils.getField(ai, "cache"), "forget");
             provider.stop(0);
+        }
+    }
+
+    /** Ein Anbieter, der sich merkt, was er gefragt wird. */
+    private com.sun.net.httpserver.HttpServer provider(List<String> asked, java.util.function.Function<String, Map<String, Object>> reply) throws Exception {
+        com.sun.net.httpserver.HttpServer provider = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        provider.createContext("/v1/chat/completions", exchange -> {
+            String text = mapper.readTree(exchange.getRequestBody()).at("/messages/1/content").asText();
+            asked.add(text);
+            Map<String, Object> answer = reply.apply(text.substring(text.indexOf("FRAGE\n") + 6));
+            byte[] body = answer == null ? new byte[] {'{', '}'} : mapper.writeValueAsBytes(Map.of("choices", List.of(Map.of("finish_reason", "stop", "message",
+                    Map.of("content", mapper.writeValueAsString(answer))))));
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(answer == null ? 500 : 200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        provider.start();
+        ai.save("test-schluessel-1234567890", "modell", "http://127.0.0.1:" + provider.getAddress().getPort() + "/v1");
+        return provider;
+    }
+
+    private void withoutAi(com.sun.net.httpserver.HttpServer provider) {
+        db.sql("DELETE FROM ai_settings").update();
+        ReflectionTestUtils.invokeMethod(ReflectionTestUtils.getField(ai, "cache"), "forget");
+        provider.stop(0);
+    }
+
+    @Test
+    void theAiAnswersQuestionsWithWhatTheGameKnows() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var provider = provider(asked, q -> q.contains("kaputt") ? null : q.contains("Kaffee") ? Map.of("answer", "Das weiß ich nicht. https://boese.example/x", "sure", false)
+                : Map.of("answer", "Nach zwölf Stunden verschwinden sie.", "sure", true));
+        try {
+            connect();
+            setup();
+            String channel = id("frag-die-ki");
+            minute();
+            assertThat(posts("frag-die-ki").toString()).contains("ask:new").contains("90 Tage");
+            String everyone = discord.channel("frag-die-ki").get("permission_overwrites").toString();
+            assertThat(everyone).contains("2048");
+
+            discord.write(channel, LENA, "Danke!");
+            discord.write(channel, LENA, "Löschen sich Einsätze alleine wieder?");
+            eventually().until(() -> posts("frag-die-ki").toString().contains("Nach zwölf Stunden"));
+            assertThat(asked).hasSize(1);
+            assertThat(asked.get(0)).contains("# Handbuch").contains("Löschen sich Einsätze von selbst").contains("48 Stunden").doesNotContain("Lena");
+            ObjectNode sent = posts("frag-die-ki").get(posts("frag-die-ki").size() - 1);
+            assertThat(sent.toString()).contains("ask:yes:").doesNotContain("ticket:open:");
+            long first = db.sql("SELECT max(id) FROM discord_questions").query(Long.class).single();
+            click(MOD, List.of(), channel, "ask:no:" + first);
+            expectReply("Bewerten kann nur");
+            click(LENA, List.of(), channel, "ask:no:" + first);
+            expectReply("sieht sich die Antwort an");
+
+            // Unsicher: ohne Link, dafür mit dem Weg zum Team. Die Rückfrage kennt die vorige.
+            discord.write(channel, LENA, "Und Kaffee?");
+            eventually().until(() -> posts("frag-die-ki").toString().contains("Das weiß ich nicht"));
+            assertThat(asked.get(1)).contains("VERLAUF").contains("Nach zwölf Stunden");
+            assertThat(posts("frag-die-ki").toString()).contains("ticket:open:").doesNotContain("boese.example");
+
+            discord.write(channel, LENA, "Ist das Spiel kaputt?");
+            eventually().until(() -> posts("frag-die-ki").toString().contains("gerade nicht antworten"));
+
+            JsonNode list = owner.get(PATH + "/questions").body();
+            assertThat(list).hasSize(3);
+            assertThat(list.get(0).has("answer")).isFalse();
+            assertThat(db.sql("SELECT count(*) FROM discord_questions WHERE counts").query(Integer.class).single()).as("Störungen zählen nicht").isEqualTo(2);
+            assertThat(list.get(1).get("sure").asBoolean()).isFalse();
+            assertThat(list.get(2).get("helpful").asBoolean()).isFalse();
+            assertThat(delete(owner, PATH + "/questions/" + first).body()).hasSize(2);
+            assertThat(delete(owner, PATH + "/questions/" + first).status()).isEqualTo(404);
+
+            JsonNode trial = owner.post(PATH + "/questions/trial", Map.of("question", "Was kostet ein ELW 2?")).body();
+            assertThat(trial.get("sources").toString()).contains("ELW 2");
+            assertThat(owner.get(PATH + "/questions").body()).hasSize(2);
+        } finally {
+            withoutAi(provider);
+        }
+    }
+
+    @Test
+    void questionsHaveALimitAndCanStayPrivate() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var provider = provider(asked, q -> Map.of("answer", "Antwort auf " + q, "sure", true));
+        try {
+            connect();
+            setup();
+            life(l -> ((ObjectNode) l.get("questions")).put("perHour", 2).putArray("notes").add("Freitags ist Bastelabend im Funkkreis."));
+            String channel = id("frag-die-ki");
+            command(LENA, List.of(), "frage", "{\"name\": \"text\", \"type\": 3, \"value\": \"Wann ist Bastelabend?\"}");
+            expectReply("Antwort auf Wann ist Bastelabend?");
+            assertThat(asked.get(0)).contains("# Hinweise des Teams").contains("Freitags ist Bastelabend");
+            assertThat(posts("frag-die-ki").toString()).doesNotContain("Antwort auf");
+
+            click(LENA, List.of(), channel, "ask:new");
+            discord.interact(5, LENA, List.of(), channel, "{\"custom_id\": \"ask:text\", \"components\": [{\"type\": 18, \"id\": 1, \"component\": "
+                    + "{\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Was ist ein RTW?\"}}]}");
+            eventually().until(() -> posts("frag-die-ki").toString().contains("Antwort auf Was ist ein RTW?"));
+            assertThat(posts("frag-die-ki").toString()).contains("fragt:");
+
+            // Auch wenn aus der Antwort nichts wurde: Die KI hat gearbeitet, also zählt die Frage.
+            db.sql("UPDATE discord_questions SET answer = NULL, created_at = now() - interval '10 minutes'").update();
+            discord.write(channel, LENA, "Und noch eine Frage?");
+            eventually().until(() -> posts("frag-die-ki").toString().contains("schon 2 Fragen"));
+            assertThat(asked).hasSize(2);
+
+            life(l -> ((ObjectNode) l.get("questions")).put("on", false));
+            command(MOD, List.of(), "frage", "{\"name\": \"text\", \"type\": 3, \"value\": \"Was ist ein RTW?\"}");
+            expectReply("zurzeit abgeschaltet");
+        } finally {
+            withoutAi(provider);
         }
     }
 

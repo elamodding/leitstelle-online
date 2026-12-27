@@ -21,9 +21,10 @@ import java.util.stream.Stream;
  * @param weekly      montags die Besten der letzten Woche
  * @param polls       Befehl für Umfragen
  * @param creators    Kanal mit allen Creator-Codes und kurzen Zahlen
+ * @param questions   Kanal, in dem eine KI Fragen zum Spiel beantwortet
  */
 public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, boolean suggestions, boolean counters, boolean weekly,
-                          boolean polls, boolean creators) {
+                          boolean polls, boolean creators, Questions questions) {
 
     /**
      * Eigene Sprachkanäle.
@@ -102,6 +103,14 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
     public record Alarm(boolean on, int perDay, int points, List<String> texts) {
     }
 
+    /**
+     * @param perHour so viele Fragen kann ein Mitglied in einer Stunde stellen
+     * @param perDay  so viele Fragen beantwortet die KI am Tag auf dem ganzen Server
+     * @param notes   Wissen des Teams, je Zeile ein Hinweis. Es geht vor allem anderen vor
+     */
+    public record Questions(boolean on, int perHour, int perDay, List<String> notes) {
+    }
+
     static final String LEVEL_ROLE = "xp:";
 
     static void check(DiscordLife l) {
@@ -109,7 +118,7 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         require(between(l.rooms.size, 0, 99) && between(l.rooms.max, 1, 50), "Eigene Sprachkanäle haben 0 bis 99 Plätze, höchstens 50 zur selben Zeit.");
         require(between(l.levels.message, 0, 100) && between(l.levels.pause, 0, 3600) && between(l.levels.voice, 0, 100)
                 && between(l.levels.credits, 0, 1_000_000), "Eine Zahl für die Stufen liegt außerhalb des Erlaubten.");
-        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
+        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts, l.questions.notes).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(l.levels.roles.size() <= 20, "Mehr als 20 Rollen für Stufen sind nicht möglich.");
         Set<Integer> levels = new HashSet<>();
         Set<String> names = new HashSet<>();
@@ -124,6 +133,9 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         l.quiz.questions.forEach(Question::of);
         require(l.alarm.texts.size() <= 200 && (!l.alarm.on || !l.alarm.texts.isEmpty())
                 && l.alarm.texts.stream().allMatch(t -> !t.isBlank() && t.length() <= 200), "Der Blitzalarm braucht 1 bis 200 Meldungen mit je höchstens 200 Zeichen.");
+        require(between(l.questions.perHour, 1, 100) && between(l.questions.perDay, 1, 10_000), "Eine Zahl für den Fragen-Kanal liegt außerhalb des Erlaubten.");
+        require(l.questions.notes.size() <= 200 && l.questions.notes.stream().allMatch(n -> !n.isBlank() && n.length() <= 800),
+                "Für den Fragen-Kanal sind höchstens 200 Hinweise mit je höchstens 800 Zeichen möglich.");
     }
 
     private static boolean between(int value, int min, int max) {

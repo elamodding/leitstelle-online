@@ -1,0 +1,164 @@
+# Wissen für den Fragen-Kanal auf Discord. Jeder Abschnitt steht für sich.
+# {schlüssel} setzt den aktuellen Wert der Einstellung ein, {schlüssel%} den Anteil in Prozent.
+
+## Was ist Leitstelle-Live und was kostet es?
+Leitstelle-Live ist ein Browserspiel. Du baust Wachen auf einer echten Karte, kaufst Fahrzeuge und schickst sie auf echten Straßen zu Einsätzen. Es ist kostenlos, eine Premiumwährung gibt es nicht. Es läuft im Browser am PC, Tablet und Handy, eine App zum Herunterladen gibt es nicht.
+
+## Wie fange ich an? Erste Schritte, Anfänger, Tutorial, Startkapital
+Neue Spieler beginnen mit {economy.startCredits} Credits. Das Tutorial führt durch die ersten Schritte, wahlweise in einer Übungsstadt oder gleich in deiner eigenen Stadt. Du wählst Feuerwehr, Rettungsdienst, Polizei oder THW, baust deine erste Wache, kaufst ein Startfahrzeug und nimmst den ersten Einsatz an. Weitere Organisationen kommen später dazu. Mehr Credits zum Start bringen das Verknüpfen mit Discord, der Newsletter, ein Creator-Code und die täglichen Belohnungen.
+
+## Wie verdiene ich Credits? Geld, Einnahmen
+Credits bekommst du für abgeschlossene Einsätze, versorgte Patienten, transportierte Gefangene, richtig abgefragte Notrufe, Missionen, tägliche Belohnungen, Ränge und Auszeichnungen. Patienten bringen je {economy.patientCredits} Credits, Gefangene je {economy.prisonerCredits}. Einmalig gibt es {economy.discordLinkCredits} Credits für das Verknüpfen mit Discord und {economy.newsletterCredits} für den Newsletter. Wer den Newsletter innerhalb von {newsletter.keepHours} Stunden wieder abbestellt, gibt diese Credits zurück. Wird das Geld knapp, hilft die Bank.
+
+## Wie alarmiere ich Fahrzeuge? Einsatz annehmen, Alarmierungsfenster
+Klicke in der Einsatzliste oder auf der Karte auf den Einsatz. Im Fenster siehst du, was gebraucht wird. Hake Fahrzeuge an oder drücke „Passende auswählen“ (Taste 0), dann „Alarmieren“. „Alarmieren und nächster“ springt gleich weiter. Ob sich das Fenster danach schließt, stellst du neben dem Knopf ein. Bodenfahrzeuge fahren höchstens {missions.maxRoadKm} km weit, THW, Bundeswehr, Kampfmittelräumdienst und Hubschrauber helfen bundesweit.
+
+## Was bedeuten die Farben eines Einsatzes? Rot, orange, gelb, grün, Verstärkung nötig
+Rot heißt, es ist noch niemand alarmiert. Orange mit Ausrufezeichen heißt „Verstärkung nötig“: Es sind schon Kräfte dabei, aber es fehlt noch etwas. Gelb heißt, alles Nötige ist unterwegs. Grün heißt, alles ist vor Ort und es wird gearbeitet. Bei Rot und Orange bist du gefragt, im Einsatzfenster steht genau, was fehlt.
+
+## Warum geht mein Einsatz nicht weiter? Einsatz hängt, wird nicht fertig, bleibt stehen
+Meist fehlt noch etwas. Öffne den Einsatz und sieh unter dem Bedarf nach, was fehlt: ein Fahrzeug, Personal mit einer Ausbildung, Löschwasser oder andere Ausstattung. Es kann auch ein Sprechwunsch offen sein (Status 5), dann beantworte ihn im Funk. Patienten brauchen einen RTW und manchmal einen Notarzt, Gefangene einen Funkstreifenwagen. Bei der Bundeswehr dauert zuerst die Amtshilfe.
+
+## Löschen sich Einsätze von selbst? Einsatz verschwindet, läuft ab
+Ja. Kümmert sich {missions.expireHours} Stunden lang niemand um einen Einsatz, verschwindet er. Für den Verbund freigegebene Einsätze bleiben {missions.sharedExpireHours} Stunden. Die Zeit beginnt neu, sobald Fahrzeuge alarmiert werden oder abrücken. Globale Großschadenslagen haben eigene Zeiten. Willst du einen Einsatz nur nicht sehen, blende ihn mit dem Auge in der Einsatzliste aus.
+
+## Wie viele Einsätze bekomme ich? Keine neuen Einsätze, zu wenige Einsätze
+Jede Wache bringt eigene Einsätze, mit mehr Fahrzeugen werden es mehr: ab {missions.perStation} gleichzeitig je Wache, und je {missions.vehiclesPerExtra} weitere Fahrzeuge einer mehr. Es entstehen nur Einsätze, die zu deinen Wachen, Erweiterungen und Fahrzeugen passen. Neue kommen nur, solange du im Spiel bist und bis {missions.activeMinutes} Minuten danach. Offene Einsätze zählen mit, auch ausgeblendete, arbeite sie also ab. Nachts kommen weniger. Über der Einsatzliste stellst du mit „Einsatztempo einstellen“ die Häufigkeit bis zum {game.maxSpeed}-Fachen ein. Kommt gar nichts, sieh dort nach: Steht das Tempo auf „Pause“, warten schon so viele Einsätze, wie du dort höchstens erlaubst, oder ist „Anhalten, sobald ich das Spiel verlasse“ angehakt? Manche Wachen, zum Beispiel das THW, vergrößern ihr Gebiet und ihre Zahl an Einsätzen mit den Erweiterungen „Größeres Einsatzgebiet“.
+
+## Wo entstehen Einsätze? Orte, Umkreis, Radius
+Einsätze entstehen im Umkreis von {missions.radiusMeters} Metern um deine Wachen, an passenden echten Orten der Karte, etwa ein Schulbrand an einer Schule. Gibt es so einen Ort nicht in deiner Nähe, bekommst du andere Einsätze.
+
+## Welche Einsätze kann ich schaffen? Mögliche Einsätze, was fehlt mir
+Unter „Übersicht“, „Mögliche Einsätze“ steht jeder Einsatz mit dem, was du dafür brauchst und was dir noch fehlt. Es gibt die Reiter „Schon möglich“, „Fast geschafft“ und „Alle“ und eine Suche.
+
+## Was bedeuten die Statuszahlen? FMS, Status 1 bis 8
+Status 1: frei und über Funk erreichbar. Status 2: einsatzbereit auf der Wache. Status 3: auf der Fahrt zum Einsatz. Status 4: am Einsatzort. Status 5: Sprechwunsch, das Fahrzeug braucht eine Antwort von dir. Status 6: außer Dienst oder nicht besetzt. Status 7: Patient oder Gefangener an Bord. Status 8: am Krankenhaus oder an der Zelle.
+
+## Sprechwunsch, Status 5, Funk, Lagemeldung
+Bei Status 5 will das Fahrzeug mit dir sprechen. Öffne im Fenster „Funk“ den Sprechwunsch: Bei einem Transport wählst du das Krankenhaus oder die Zellen, bei einer Lagemeldung hörst du zu und bestätigst. Mit einem Leitstellengebäude übernehmen Disponenten einen Teil. Im Verbund darf auch die Leitung für dich antworten, wenn du das in den Einstellungen erlaubst.
+
+## Warum fährt mein Fahrzeug nicht los? Fahrzeug nicht ausrückefähig, Status 6, Personal fehlt
+Das Fahrzeug braucht Personal auf der Wache, manche brauchen Ausbildungen. Auf ehrenamtlichen Wachen ist nicht immer jemand da, dort rückt bei zu wenig Leuten niemand aus. Auch eine Dienstzeit oder „außer Dienst“ hält ein Fahrzeug zurück, ebenso ein Lehrgang, zu dem es die Teilnehmer bringt. In den Fahrzeugdetails steht der Grund.
+
+## Wie bekomme ich Personal? Personalwerbung, Werbeaktion
+Öffne die Wache und starte unter „Personal“ eine Werbeaktion. Sie läuft 12, 24 oder 36 Stunden, ein Schritt dauert {campaigns.stepHours} Stunden und kostet {campaigns.costPerDay} Credits je Stärke. Bei ehrenamtlichen Wachen schreibst du einen eigenen Text, der bewertet wird, oder lässt die Aktion für {campaigns.planCostPerDay} Credits je Schritt und Stärke planen. Der Booster „Personalgewinnung“ halbiert die Zeit und verdoppelt die Zahl der Leute.
+
+## Wie bilde ich Personal aus? Lehrgang, Schule, Ausbildung
+Lehrgänge gibt es in den Schulen: Feuerwehrschule, Rettungsdienstschule, Polizeischule, Katastrophenschutzschule (THW) und weitere. Baue eine eigene, nutze die deines Verbunds oder eine Globale Schule unter „Übersicht“, „Schulen“. Wähle Lehrgang und Leute, ein Fahrzeug bringt sie hin und wieder zurück. Ein Lehrgang dauert höchstens 12 Stunden. Alle offenen Lehrgänge des Verbunds stehen im Verbandsmenü unter „Lehrgänge“.
+
+## Ehrenamtliche und hauptamtliche Wachen, Freiwillige Feuerwehr, Berufsfeuerwehr
+Bei Feuerwache, Rettungswache und den Ortsverbänden wählst du beim Bau. Ehrenamtliche kosten kein Gehalt, brauchen aber {volunteer.turnoutMinSeconds} bis {volunteer.turnoutMaxSeconds} Sekunden bis zum Ausrücken und sind nicht immer da. Im geplanten Dienst geht es schneller. Hauptamtliche rücken sofort aus und kosten {staff.salaryPerHour} Credits je Person und Stunde, nur auf Rettungswachen kostet das Personal nichts. Umstellen kannst du eine Wache später alle {volunteer.switchHours} Stunden.
+
+## Wie baue ich eine Wache oder ein Gebäude? Bauen, Bauzeit, vorplanen
+Drücke auf „Bauen“, wähle das Gebäude und klicke auf die Karte. Preis und Bauzeit stehen dabei. Bauten dauern höchstens {construction.maxHours} Stunden. Überspringen kostet {construction.skipPerMinute} Credits je restlicher Minute, ein Bau-Booster verkürzt sie. Mit „Nur vorplanen“ merkst du dir einen Platz kostenlos vor.
+
+## Gebäude verschieben, umbenennen, abreißen
+Öffne das Gebäude. Umbenennen geht jederzeit und kostenlos unter „Übersicht“. Verschieben ist in den ersten {relocation.freeHours} Stunden kostenlos, danach kostet es {relocation.feePercent} Prozent des Baupreises und geht alle {relocation.waitHours} Stunden. Beim Abriss bekommst du in den ersten {demolition.refundHours} Stunden alles zurück. Danach gibt es kein Geld zurück, sondern der Abriss kostet {demolition.feePercent} Prozent des Baupreises.
+
+## Erweiterungen, Ausbau, Stellplätze, mehr Platz
+Auf der Seite „Ausbau“ eines Gebäudes stehen alle Erweiterungen mit Preis, Bauzeit und Nutzen. Mehr Stellplätze bringen die Ausbaustufen und der Gebäudekomplex mit 15 Plätzen für Fahrzeuge, Anhänger und Abrollbehälter. Gebaute Erweiterungen kannst du zurückbauen und bekommst {demolition.extensionPercent} Prozent des Preises zurück. Einen laufenden Bau brichst du mit voller Erstattung ab.
+
+## Fahrzeug kaufen, warum kann ich ein Fahrzeug nicht kaufen?
+Öffne die Wache und drücke auf „Fahrzeug kaufen“. Es gibt eine Suche, und bis zu 20 gleiche kaufst du auf einmal. Geht es nicht, fehlt ein freier Stellplatz, eine Erweiterung oder Geld. Der Grund steht beim Fahrzeug. Manche gibt es nur in bestimmten Gebäuden.
+
+## Fahrzeug verkaufen, umsetzen, umbenennen
+Ein Fahrzeug, das auf der Wache steht, verkaufst du in seinem Fenster für {economy.resalePercent} Prozent des bezahlten Preises. Geschenkte bringen nichts. Dort kannst du es auch umbenennen und auf eine andere passende Wache mit freiem Platz umsetzen. An Mitglieder deines Verbunds verkaufst oder verleihst du über den Fahrzeugmarkt.
+
+## Anhänger und Abrollbehälter, WLF, Rollcontainer
+Anhänger ziehst du mit einem passenden Zugfahrzeug, das beim Alarmieren gewählt wird. Abrollbehälter fährt ein Wechselladerfahrzeug (WLF). Es kann den Behälter am Einsatzort absetzen und den nächsten holen. Bleibt der Behälter nach dem Einsatz stehen, klicke ihn auf der Karte an und schicke ein WLF zum Abholen. Abrollbehälter brauchen eigene Plätze auf der Wache.
+
+## AAO, Alarm- und Ausrückeordnung, Alarmvorlage
+Unter „AAO“ in der linken Leiste legst du Vorlagen an, die mit einem Klick die richtigen Fahrzeuge auswählen. Es gibt fertige Vorschläge für deinen Fuhrpark, Alternativen mit „oder“, Vorgaben für eine bestimmte Wache und „Sofort alarmieren“. Eine Auswahl im Einsatzfenster kannst du auch direkt als Vorlage speichern.
+
+## Patienten, Krankenhaus, Fachabteilung, Transport
+Patienten versorgt ein RTW, bei schweren Fällen mit Notarzt. Der Notarzt kommt mit NEF oder Hubschrauber oder wird vom Krankenhaus abgeholt. Beim Transport wählst du das Krankenhaus. Hat es die nötige Fachabteilung nicht, gibt es nur {economy.wrongDepartmentFactor%} Prozent der Vergütung für den Patienten. Leichte Fälle werden vor Ort versorgt.
+
+## Gefangene, Zellen, Polizei
+Festgenommene bringt ein Funkstreifenwagen in freie Zellen eines Polizeireviers. Zellen baust du als Erweiterung. Bei manchen Polizeieinsätzen sind Verletzte festgenommen, dann fährt eine Streife mit ins Krankenhaus.
+
+## Verfolgungsjagd, Verfolgungsfahrt
+Bei Verfolgungsfahrten flüchtet ein Auto auf echten Straßen, sobald die erste Streife da ist. Deine Streifenwagen fahren auf der Karte hinterher. Sind genug dabei, wird der Wagen nach etwa {procedure.chaseSeconds} Sekunden gestoppt. Spätestens nach {procedure.chaseMaxSeconds} Sekunden gibt der Fahrer auf.
+
+## Absicherung, Theaterwache, Sanitätsdienst, Fahrzeuge lange gebunden
+Absicherungen wie Theaterwachen oder Sanitätsdienste binden Fahrzeuge manchmal {guard.minMinutes} bis {guard.maxMinutes} Minuten. Dafür gibt es zusätzlich {guard.creditsPerMinute} Credits je nötigem Fahrzeug und Minute. Lange dauern sie nur, wenn du viel mehr Fahrzeuge hast, als dafür nötig sind. Schneller geht es auch mit einem Booster nicht.
+
+## Leitstelle, Disponenten, Einsätze ohne mich, offline
+Baue ein Leitstellengebäude oder auf einer Berufsfeuerwehr die Erweiterung ILS. Dort stellst du Disponenten für je {dispatch.hireCost} Credits ein, die Ausbildung dauert {dispatch.trainingMinutes} Minuten. Bist du nicht im Spiel, übernehmen sie je {dispatch.perDay} Einsätze am Tag und Disponent mit {dispatch.creditsFactor%} Prozent der Credits und beantworten Sprechwünsche. Sie arbeiten für die Wachen, die ihrer Leitstelle zugeordnet sind. Du kannst beliebig viele Leitstellen bauen.
+
+## Notruf, Notrufabfrage, Anrufer
+Klingelt es, nimm den Notruf an und frage den Anrufer nach Ort, Lage und Verletzten. Wählst du das richtige Stichwort, gibt es {calls.bonus%} Prozent mehr Credits. Nicht jeder Einsatz kommt über einen Notruf.
+
+## Verbund gründen oder beitreten, Verband
+Unter „Verbund“ suchst du einen Verbund und bewirbst dich oder gründest einen eigenen für {alliance.foundingCost} Credits. Bis zu {alliance.maxMembers} Mitglieder sind möglich. Es gibt Chat, Kasse, gemeinsame Gebäude, Ränge mit Rechten, Kalender, Umfragen, Forum und einen eigenen Bereich auf Discord. Als letzter Besitzer musst du die Leitung übergeben, bevor du austrittst.
+
+## Einsatz für den Verbund freigeben, teilen, wieder privat stellen
+Im Einsatzfenster drückst du auf „Freigeben“. Andere können dann mitfahren und bekommen einen Anteil, der Besitzer behält mindestens {alliance.ownerShare%} Prozent. Freigegebene Einsätze sieht man bis {alliance.missionKm} km von der eigenen Wache, THW-Einsätze ohne Grenze. „Wieder privat stellen“ nimmt die Freigabe zurück, solange noch niemand einen Anteil verdient hat.
+
+## Großlagen im Verbund
+Mitglieder mit dem Recht dazu starten im Verbandsmenü Großlagen. Nötig sind {alliance.majorMinMembers} Mitglieder, zwischen zwei Großlagen liegen {alliance.majorCooldownMinutes} Minuten. Die Liste lässt sich durchsuchen und beginnt mit den kleinsten.
+
+## Verbandsevents
+Unter „Events“ im Verbandsmenü startet die Leitung ein Event in einer Region. Alle {alliance.eventIntervalSeconds} Sekunden entsteht dort ein Einsatz, höchstens {alliance.eventMaxMinutes} Minuten lang, mit {alliance.eventBonusPercent} Prozent mehr Credits. Es kostet {alliance.eventCostPerMinute} Credits je Minute aus der Kasse. Nach einem Event sind {alliance.eventCooldownHours} Stunden Pause.
+
+## Globale Großschadenslage
+Sie gilt für alle Spieler. Jeder schickt Fahrzeuge und bekommt seinen Anteil. Vorher öffnet meist ein gemeinsamer Bereitstellungsraum, in dem man auch die Fahrzeuge der anderen sieht.
+
+## Bereitstellungsraum
+Ganz oben unter „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst.
+
+## Booster
+Booster beschleunigen Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.
+
+## Missionen, täglich, wöchentlich, monatlich
+Unter „Missionen“ stehen 3 tägliche, 7 wöchentliche und 10 monatliche Aufgaben, die zu deinen Wachen passen. Dafür gibt es Credits und manchmal Booster, und einen Bonus, wenn alle geschafft sind. Einsätze, die allein die Disponenten erledigen, zählen nicht.
+
+## Tägliche Belohnung, Boni, Serie
+Unter „Belohnungen“, „Boni“ holst du dir jeden Tag Credits: am ersten Tag {daily.credits}, mit jedem Tag in Folge {daily.step} mehr. Am siebten Tag kommt ein zufälliger Booster dazu.
+
+## Rang, Punkte, Rangliste, Auszeichnungen
+Für Einsätze bekommst du Punkte und steigst im Rang auf, mit Belohnung je Stufe. Auszeichnungen stehen unter „Übersicht“, „Auszeichnungen“. Einsätze, die nur Disponenten erledigt haben, zählen dafür nicht. Die Rangliste steht in der Statistik und auf Discord mit /rangliste.
+
+## Bank, Kredit
+Unter „Übersicht“, „Bank“ leihst du dir ab {bank.minStations} Gebäuden und {bank.minDays} Tagen nach der Registrierung Geld: {bank.perStation} Credits je fertigem Gebäude, höchstens {bank.maxCredit}. Die Zinsen betragen {bank.interest7} Prozent für 7 Tage, {bank.interest14} für 14 und {bank.interest30} für 30. Zurückgezahlt wird täglich in Raten, eher ist möglich und spart Zinsen. Fahrzeuge und Gebäude werden nie weggenommen.
+
+## Fahrzeugmarkt, Fahrzeuge verleihen, verkaufen im Verbund
+Im Verbandsmenü unter „Fahrzeugmarkt“ und im Fenster eines Fahrzeugs bietest du es Mitgliedern an. Der Preis liegt zwischen {trade.minPercent} und {trade.maxPercent} Prozent des heutigen Kaufpreises, aber nie über dem, was du bezahlt hast. Beide müssen {trade.minDays} Tage im Verbund sein. Verleihen ist kostenlos, höchstens {trade.loanDays} Tage, danach kommt das Fahrzeug von selbst zurück.
+
+## Grafikpacks, eigene Bilder, Symbole, Banner
+Unter „Einstellungen“, „Grafikpacks“ gestaltest du Fahrzeuge, Anhänger, Abrollbehälter, Symbole der Wachen und Banner mit eigenen Bildern, auch mit blinkenden Leuchten. Du kannst Packs aus der Galerie benutzen, eigene einreichen und bis zu 10 Mitarbeiter einladen. Je Spieler sind {graphics.maxPacks} Packs und {graphics.maxMegabytes} MB Bilder möglich.
+
+## Discord mit dem Spiel verknüpfen
+Im Spiel findest du unter „Einstellungen“ den Knopf „Mit Discord verknüpfen“, oder du holst dort einen Code und gibst ihn auf Discord mit /verknuepfen ein. Einmalig gibt es {economy.discordLinkCredits} Credits. Danach bekommst du die Rolle deines Rangs, siehst den Bereich deines Verbunds und deine Tickets erscheinen auch auf Discord.
+
+## Passwort vergessen, Anmelden, E-Mail, Konto löschen
+Auf der Anmeldeseite führt „Passwort vergessen?“ zu einem neuen Passwort, per E-Mail oder über das verknüpfte Discord-Konto. Anmelden geht auch mit Discord oder Google, wenn es dort angeboten wird. Willst du dein Passwort ändern, geht das auf demselben Weg. Die E-Mail-Adresse änderst du in den Einstellungen. Dein Konto löscht das Team, wenn du es in einem Ticket darum bittest. Gib dein Passwort niemandem, auch nicht dem Team.
+
+## Hilfe, Ticket, Fehler melden, Kontakt zum Team
+Unter „Hilfe“ im Spiel oder auf Discord im Kanal für Tickets erreichst du das Team. Ist dein Konto verknüpft, siehst du das Ticket an beiden Stellen. Bei Fehlern hilft es, wenn du schreibst, was du gemacht hast, was passiert ist und welchen Browser du nutzt.
+
+## Fenster anordnen, dunkle Karte, zweiter Monitor, Einstellungen, Ton
+Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern.
+
+## Karte steht still, Fahrzeuge bewegen sich nicht, Verbindung verloren, Update
+Steht oben „Verbindung wird wiederhergestellt“ oder „Keine Verbindung“, heißt das meist, dass gerade ein Update läuft, dann geht es nach wenigen Minuten von selbst weiter. Hilft das nicht, lade die Seite neu. Fertige Updates kommen in der Regel nachts ab {updates.hour} Uhr. Bleibt der Fehler, öffne ein Ticket.
+
+## Bundeswehr, Amtshilfe
+Die Bundeswehr hilft in zivilen Einsätzen erst nach genehmigter Amtshilfe. Das dauert {aid.seconds} Sekunden, mit eigenem Verbindungskommando {aid.liaisonSeconds}, bei Großlagen und Verbundseinsätzen {aid.majorSeconds}. Eigene Einsätze der Bundeswehr und Rettungsflieger brauchen keine Genehmigung. Kaserne und Erweiterungen stehen unter „Bauen“.
+
+## THW, Fachgruppe, Technischer Zug, MTW-TZ
+Beim ersten Ortsverband wählst du eine Fachgruppe, sie ist gleich gebaut. Weitere baust du auf der Seite „Ausbau“. Den MTW-TZ gibt es nur mit der Erweiterung „Zugtrupp“ des 1. oder 2. Technischen Zuges, den MTW-OV immer. THW-Fahrzeuge helfen bundesweit.
+
+## Wetter, Staus und Sperrungen, Nacht
+Das Wetter wechselt je Region, macht Straßen langsamer und bringt passende Einsätze. Staus und Sperrungen stehen auf der Karte. Um Sperrungen fahren deine Fahrzeuge herum, im Stau kommst du mit Blaulicht viel besser durch. Betroffen sind nur Fahrten, die danach beginnen. Nachts von {night.from} bis {night.to} Uhr kommen weniger Einsätze.
+
+## Streifenfahrt, Kontrollstelle, Übung selbst ansetzen
+Unter „Ansetzen“ in der linken Leiste schickst du Fahrzeuge auf eigene Strecken, richtest mit Polizei, Bundespolizei oder Zoll Kontrollstellen ein oder setzt Übungen an. Kontrollstellen bringen {checkpoint.creditsPerMinute} Credits je Fahrzeug und Minute. Übungen gibt es {exercise.perDay} am Tag, sie bringen keine Credits.
+
+## Creator-Code
+Einen Creator-Code gibst du bei der Registrierung ein. Er bringt dir eine Belohnung zum Start und unterstützt den Creator. Wer selbst Creator werden möchte, fragt das Team in einem Ticket.
+
+## Laufbahn, Dienstgrad, Alter, Ruhestand
+Dein Personal sammelt Einsätze und wird befördert, je Beförderung gibt es {staff.promotionCredits} Credits. Ein Lebensjahr dauert {staff.yearDays} Tage, mit {staff.retireAge} geht jemand in den Ruhestand. Ein fertig ausgebildeter Nachfolger übernimmt sofort den Platz.
+
+## Echter Notfall
+Leitstelle-Live ist nur ein Spiel. Bei einem echten Notfall wähle sofort 112 oder 110.

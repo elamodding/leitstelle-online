@@ -211,6 +211,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordGiveaways giveaways;
     private final DiscordPulse pulse;
     private final DiscordCreators creatorList;
+    private final DiscordQuestions questions;
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
     private final GameAddress address;
@@ -263,7 +264,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -279,6 +280,7 @@ public class DiscordBot extends ListenerAdapter {
         this.giveaways = giveaways;
         this.pulse = pulse;
         this.creatorList = creatorList;
+        this.questions = questions;
         this.alliances = alliances;
         this.allianceChat = allianceChat;
         this.address = address;
@@ -854,6 +856,8 @@ public class DiscordBot extends ListenerAdapter {
                                 new OptionData(OptionType.STRING, "antworten", "2 bis 10 Antworten, getrennt mit |", true).setMaxLength(600),
                                 new OptionData(OptionType.INTEGER, "stunden", "Wie lange? Sonst 24 Stunden", false).setRequiredRange(1, 168),
                                 new OptionData(OptionType.BOOLEAN, "mehrfach", "Mehrere Antworten erlauben?", false)),
+                Commands.slash("frage", "Stell der KI eine Frage zum Spiel, die Antwort steht nicht im Kanal")
+                        .addOptions(new OptionData(OptionType.STRING, "text", "Was willst du wissen?", true).setMaxLength(DiscordQuestions.LONGEST)),
                 Commands.slash("profil", "Zeigt dein verknüpftes Spielkonto"),
                 Commands.slash("verknuepfen", "Verknüpft Discord mit deinem Spielkonto")
                         .addOption(OptionType.STRING, "code", "Der Code aus dem Spiel", true),
@@ -952,6 +956,11 @@ public class DiscordBot extends ListenerAdapter {
         } else if (event.getGuild().getPublicRole().hasPermission(event.getGuildChannel(), Permission.VIEW_CHANNEL)) {
             // Tickets und Kanäle des Teams zählen nicht.
             levels.message(event.getMessage());
+            if (questions.here(event.getGuildChannel())) {
+                Application app = application;
+                questions.received(event.getMessage(), app != null && app.content);
+                return;
+            }
             games.active(event.getGuildChannel());
             pulse.suggestion(event.getMessage());
         }
@@ -1100,6 +1109,11 @@ public class DiscordBot extends ListenerAdapter {
             answer(event, () -> alliances.respond(event.getUser().getIdLong(), event.getChannel().getIdLong(), id));
         } else if (id.startsWith("room:") && event.getChannelType() == ChannelType.VOICE) {
             room(event, member, id);
+        } else if (id.equals("ask:new")) {
+            event.replyModal(questions.form()).queue();
+        } else if (id.startsWith("ask:yes:") || id.startsWith("ask:no:")) {
+            boolean yes = id.startsWith("ask:yes:");
+            answer(event, () -> questions.rate(event.getUser().getIdLong(), Long.parseLong(id.substring(yes ? 8 : 7)), yes));
         } else if (id.startsWith("role:")) {
             answer(event, () -> toggle(event.getGuild(), member, options, id.substring("role:".length())));
         }
@@ -1185,6 +1199,8 @@ public class DiscordBot extends ListenerAdapter {
                     .orElse("Dieses Thema gibt es nicht mehr."));
         } else if (id.equals("link:code")) {
             answer(event, () -> link(event, event.getValue("code").getAsString()));
+        } else if (id.equals("ask:text")) {
+            answer(event, () -> questions.asked(event.getGuild(), event.getUser(), event.getValue("text").getAsString()));
         } else if (id.equals("room:naming") && event.getChannelType() == ChannelType.VOICE) {
             answer(event, () -> rooms.rename(member, event.getChannel().asVoiceChannel(), event.getValue("name").getAsString()));
         } else if (id.equals("room:sizing") && event.getChannelType() == ChannelType.VOICE) {
@@ -1259,6 +1275,7 @@ public class DiscordBot extends ListenerAdapter {
             case "level" -> card(event);
             case "bestenliste" -> best(event);
             case "umfrage" -> poll(event);
+            case "frage" -> questions.privately(event, event.getOption("text").getAsString());
             case "profil" -> profile(event);
             case "verknuepfen" -> answer(event, () -> link(event, event.getOption("code").getAsString()));
             case "verwarnen" -> answer(event, () -> moderation.warn(member, event.getOption("mitglied").getAsMember(),
@@ -1359,11 +1376,12 @@ public class DiscordBot extends ListenerAdapter {
         moderation.cleanup();
         links.forgetCodes();
         games.cleanup();
+        questions.cleanup();
     }
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, questions::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {
