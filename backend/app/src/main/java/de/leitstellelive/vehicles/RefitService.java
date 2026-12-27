@@ -181,9 +181,11 @@ public class RefitService implements JobHandler {
     @Transactional
     public Overview cancel(long userId, long vehicleId) {
         Vehicle vehicle = lock(own(userId, vehicleId));
+        // Bis zur Sperre kann es im Verbund verkauft worden sein.
+        own(userId, vehicleId);
         Row row = rows("vehicle_id", vehicleId).stream().findFirst().orElseThrow(() -> ApiException.conflict("Dieses Fahrzeug wird gerade nicht umgerüstet."));
         delete(vehicleId);
-        ready(vehicle);
+        finished(vehicle);
         if (row.cost > 0) {
             economy.book(userId, row.cost, "Abgebrochen: " + title(row.kind, row.level) + ", " + vehicle.callsign(), "refit", vehicleId);
         }
@@ -209,7 +211,7 @@ public class RefitService implements JobHandler {
         });
         delete(vehicleId);
         vehicles.setRefits(vehicleId, result);
-        ready(vehicle);
+        finished(vehicle);
         return vehicles.find(vehicleId).orElseThrow();
     }
 
@@ -229,7 +231,7 @@ public class RefitService implements JobHandler {
             Row row = rows("vehicle_id", vehicleId).stream().findFirst().orElse(null);
             if (row == null) {
                 // Die Werkstatt gibt es nicht mehr, das Fahrzeug soll trotzdem wieder fahren.
-                ready(vehicle);
+                finished(vehicle);
                 return null;
             }
             if (row.endsAt.isAfter(Sql.now())) {
@@ -240,7 +242,7 @@ public class RefitService implements JobHandler {
             refits.put(row.kind, row.level);
             delete(vehicleId);
             vehicles.setRefits(vehicleId, refits);
-            ready(vehicle);
+            finished(vehicle);
             events.publishEvent(new ConstructionFinished(vehicle.userId(), vehicle.buildingId(), vehicle.callsign(), title(row.kind, row.level)));
             return null;
         });
@@ -250,6 +252,12 @@ public class RefitService implements JobHandler {
     private void ready(Vehicle vehicle) {
         personnel.refresh(vehicle.id());
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+    }
+
+    /** Während der Arbeit hat es niemand neu besetzt, vielleicht ist inzwischen jemand Passendes frei. */
+    private void finished(Vehicle vehicle) {
+        ready(vehicle);
+        personnel.crewWaiting(vehicle.buildingId());
     }
 
     private Vehicle lock(Vehicle known) {

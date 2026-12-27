@@ -6,12 +6,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.sql.Statement;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 import javax.sql.DataSource;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyIn;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -58,6 +61,19 @@ class GeodataImporter implements ApplicationRunner {
         }
     }
 
+    /** Kaputte Grenzen in den Kartendaten dürfen nicht verhindern, dass die Orte ins Spiel kommen. Dann gilt der alte Stand weiter. */
+    private static void borders(Connection connection, Statement sql) throws SQLException {
+        Savepoint before = connection.setSavepoint();
+        try {
+            sql.execute("DELETE FROM borders");
+            sql.executeUpdate(BORDERS);
+            connection.releaseSavepoint(before);
+        } catch (SQLException e) {
+            connection.rollback(before);
+            LoggerFactory.getLogger(GeodataImporter.class).error("Die Grenzen für die Karte ließen sich nicht übernehmen", e);
+        }
+    }
+
     long importFile(Path file) throws Exception {
         try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
             connection.setAutoCommit(false);
@@ -94,8 +110,7 @@ class GeodataImporter implements ApplicationRunner {
             long pois = sql.executeUpdate("INSERT INTO pois (kind, name, geom) "
                     + "SELECT a, b, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'O'");
-            sql.execute("DELETE FROM borders");
-            sql.executeUpdate(BORDERS);
+            borders(connection, sql);
             // Sortiert viele Millionen Zeilen, mit mehr Speicher geht das deutlich schneller.
             sql.execute("SET LOCAL work_mem = '256MB'");
             long streets = sql.executeUpdate("INSERT INTO streets (key, name, postcode, city, geom, houses) "

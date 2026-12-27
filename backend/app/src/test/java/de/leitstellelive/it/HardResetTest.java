@@ -51,14 +51,21 @@ class HardResetTest extends AdminFixtures {
         long vehicle = vehicle(player, station);
         player.alarm(mission(player, 600, 100), vehicle);
         awaitStatus(vehicle, 4);
-        long before = credits(player);
         // Ein Behälter, der noch an einer Einsatzstelle steht, ist danach wieder auf der Wache.
         db.sql("INSERT INTO equipment (user_id, building_id, type_id) SELECT :user, :id, id FROM equipment_types WHERE kind = 'CONTAINER' LIMIT 1").param("user", player.id).param("id", station).update();
         db.sql("INSERT INTO dropped_containers (equipment_id, geom, address, usable_types, dropped_at) SELECT e.id, b.geom, 'Weg 1', '{}', now() "
                 + "FROM equipment e JOIN buildings b ON b.id = e.building_id WHERE b.id = :id").param("id", station).update();
 
+        // Und eines wird gerade umgerüstet, obwohl seine Leute noch eine Pause haben.
+        long refitted = vehicle(player, station);
+        db.sql("INSERT INTO refits (vehicle_id, user_id, building_id, kind, level, cost, started_at, ends_at) VALUES (:v, :u, :b, 'TANK', 1, 500, now(), now() + interval '1 hour')")
+                .param("v", refitted).param("u", player.id).param("b", station).update();
+        long before = credits(player);
+        db.sql("UPDATE vehicles SET status = 6, unavailable_until = now() + interval '1 minute' WHERE id = :v").param("v", refitted).update();
+
         hardReset.reset(HardReset.parse(List.of("missions")));
 
+        assertThat(status(refitted)).isEqualTo(6);
         assertThat(count("dropped_containers")).isZero();
         assertThat(count("equipment")).isEqualTo(1);
 
@@ -66,6 +73,8 @@ class HardResetTest extends AdminFixtures {
         assertThat(count("radio_messages")).isZero();
         assertThat(status(vehicle)).isEqualTo(2);
         assertThat(credits(player)).isEqualTo(before);
+        hardReset.reset(HardReset.parse(List.of("credits")));
+        assertThat(value("SELECT cost FROM refits WHERE vehicle_id = :id", refitted, Long.class)).as("nichts mehr zu erstatten").isZero();
         assertThat(count("buildings")).isPositive();
         assertThat(player.alarm(mission(player, 600, 100), vehicle).status()).isEqualTo(200);
     }

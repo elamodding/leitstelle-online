@@ -536,7 +536,7 @@ public class PersonnelService implements ApplicationRunner {
         }
         // Wen ein anderes Fahrzeug zum Ausrücken braucht, der bleibt frei, solange es ohne ihn geht.
         Set<Long> reserved = Specialists.reserve(free.stream().filter(m -> !crew.contains(m)).toList(), others.stream()
-                .filter(v -> v.status() == 6 && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
+                .filter(v -> v.status() == 6 && v.refitUntil() == null && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
         pool.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).limit(Math.max(0, seats - crew.size())).toList()
                 .forEach(crew::add);
         pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, Math.min(type.minCrew(), seats) - crew.size())).toList().forEach(crew::add);

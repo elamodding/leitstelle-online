@@ -75,7 +75,7 @@ public class DoctorPickup {
 
     /** Weg über das am schnellsten erreichbare Krankenhaus. Leer, wenn es in der Nähe keines gibt. */
     public Optional<Detour> route(Vehicle vehicle, LatLon start, LatLon target, boolean lights) {
-        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        VehicleType type = catalog.typeOf(vehicle);
         long halt = settings.getLong("transport.doctorSeconds") * 1000;
         return hospitals(vehicle.userId(), start).flatMap(h -> leg(vehicle.userId(), type, start, h, lights).stream().map(r -> Map.entry(h, r)))
                 .min(Comparator.comparingLong(e -> e.getValue().timeMs()))

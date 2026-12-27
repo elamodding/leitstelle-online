@@ -987,7 +987,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'construction.finished': {
         const { building, work } = event.data
-        toast(work ? `${building}: ${work} ist fertig gebaut` : `${building} ist fertig gebaut`, 'success')
+        toast(work ? `${building}: ${work} ist fertig` : `${building} ist fertig gebaut`, 'success')
         break
       }
       case 'campaign.finished': {

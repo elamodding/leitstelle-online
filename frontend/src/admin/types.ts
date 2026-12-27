@@ -72,6 +72,8 @@ export interface Choices {
   globalScale: number
   /** So viele Stunden vor Beginn öffnet der globale Bereitstellungsraum, 0 = erst mit dem Beginn. */
   globalStagingHours: number
+  /** So viel Prozent mehr Ladefläche bringt jede Stufe im Feuerwehrtechnischen Zentrum. */
+  refitLoad: number
 }
 
 export interface Named {

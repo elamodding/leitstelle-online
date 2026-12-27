@@ -129,6 +129,17 @@ class FireDepotTest extends AdminFixtures {
     }
 
     @Test
+    void afterwardsSomeoneFittingGetsOn() {
+        depot("[\"fahrzeugwerkstatt\"]");
+        long special = player.buy(station, "gw-mess").body().get("id").asLong();
+        assertThat(status(special)).as("noch keine Fachkräfte").isEqualTo(6);
+        ok(refit(player, special, "SPEED", option(overview(special), "SPEED").get("cost").asLong()));
+        db.sql("UPDATE personnel SET trainings_json = trainings_json || '[\"gefahrgut\"]' WHERE building_id = :id").param("id", station).update();
+        finish(special);
+        assertThat(status(special)).isEqualTo(2);
+    }
+
+    @Test
     void onlyFireEnginesAtHomeAreRefitted() {
         depot("[\"fahrzeugwerkstatt\"]");
         long medics = building(player, "rettungswache", "RW");
