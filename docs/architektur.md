@@ -309,7 +309,7 @@ letzte Ergebnis jedes Spielers liegt zwei Minuten in Redis.
 
 ## Tag und Nacht
 
-`core/DayNight` liefert zwei Faktoren nach deutscher Zeit: `night.speedFactor` für alle Fahrten und
+`core/DayNight` liefert zwei Faktoren nach deutscher Zeit: `night.speedFactor` für alle Fahrten (ohne Blaulicht nie schneller als am Tag, dort gilt das Tempolimit) und
 `night.missionsFactor` für die Häufigkeit neuer Einsätze. Gleicher Beginn und gleiches Ende schalten beides ab.
 
 ## Patienten und Gefangene

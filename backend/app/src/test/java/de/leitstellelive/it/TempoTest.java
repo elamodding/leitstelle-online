@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.missions.MissionGenerator;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
@@ -201,5 +202,38 @@ class TempoTest extends AdminFixtures {
             long seconds = journeys.times(0, List.of(new Journeys.Start(type, SCENE)), SCENE, false).get(0).seconds();
             assertThat(50_000 * 3.6 / seconds).as(key).isBetween(79.0, 101.0);
         }
+    }
+
+    /** Bezahltes Umrüsten kommt auf das Höchsttempo obendrauf, auch wenn das Fahrzeug schon am Anschlag fährt. */
+    @Test
+    void refitsMakeEvenTheFastestTripsFaster() {
+        settings.set("speed.capped", true);
+        settings.set("weather.slowdown", 0);
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(50_000, 3_600_000)).toList();
+        var nef = catalog.vehicleTypes().stream().filter(t -> t.key().equals("nef")).findFirst().orElseThrow();
+        var refitted = catalog.typeOf(new Catalog.Fitted() {
+            @Override
+            public long typeId() {
+                return nef.id();
+            }
+
+            @Override
+            public boolean drone() {
+                return false;
+            }
+
+            @Override
+            public Map<Catalog.Refit, Integer> refits() {
+                return Map.of(Catalog.Refit.SPEED, 10);
+            }
+
+            @Override
+            public boolean post() {
+                return false;
+            }
+        });
+        double before = journeys.times(0, List.of(new Journeys.Start(nef, SCENE)), SCENE, true).get(0).seconds();
+        double after = journeys.times(0, List.of(new Journeys.Start(refitted, SCENE)), SCENE, true).get(0).seconds();
+        assertThat(before / after).isBetween(1.08, 1.12);
     }
 }

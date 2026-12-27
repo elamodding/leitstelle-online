@@ -203,7 +203,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             double y = points[i][1] - points[from][1];
             double near = length == 0 ? 0 : Math.min(1, Math.max(0, (x * dx + y * dy) / length));
             double due = span <= 0 ? near : (double) (times[i] - times[from]) / span;
-            double error = Math.max(Math.hypot(x - near * dx, y - near * dy), Math.hypot(x - due * dx, y - due * dy) / 10);
+            double error = Math.max(Math.hypot(x - near * dx, y - near * dy), Math.hypot(x - due * dx, y - due * dy) / 3);
             if (error > most) {
                 most = error;
                 at = i;

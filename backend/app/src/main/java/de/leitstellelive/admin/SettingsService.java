@@ -305,7 +305,7 @@ class SettingsService implements KnowledgeSource {
                     "Stunden zwischen zwei Wechseln zwischen Ehrenamt und Hauptamt", Kind.INTEGER, 0, 720),
             system("Nacht", "night.from", "Beginn (Stunde)", Kind.INTEGER, 0, 23),
             system("Nacht", "night.to", "Ende (Stunde)", Kind.INTEGER, 0, 23),
-            system("Nacht", "night.speedFactor", "Fahrtempo nachts im Vergleich zum Tag", Kind.FACTOR, 0.5, 2),
+            system("Nacht", "night.speedFactor", "Fahrtempo nachts im Vergleich zum Tag (ohne Blaulicht nie schneller als am Tag)", Kind.FACTOR, 0.5, 2),
             system("Nacht", "night.missionsFactor", "Häufigkeit neuer Einsätze nachts im Vergleich zum Tag",
                     Kind.FACTOR, 0.1, 3),
             system("Verbünde", "alliance.maxMembers", "Höchstzahl der Mitglieder", Kind.INTEGER, 2, 500),

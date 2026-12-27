@@ -128,7 +128,9 @@ public class Journeys {
         if (!emergency || !settings.getBoolean("speed.smooth")) {
             return speed;
         }
-        return Math.max(WITHIN_LIMIT, Math.min(Math.max(FASTEST, settings.getDouble("routing.emergencyFactor")), speed));
+        // Bezahlte Umrüstungen sollen sich immer lohnen und zählen deshalb erst nach der Grenze.
+        double tuned = tuned(type);
+        return tuned * Math.max(WITHIN_LIMIT, Math.min(Math.max(FASTEST, settings.getDouble("routing.emergencyFactor")), speed / tuned));
     }
 
     /** Tempo für die Abdeckungskarte: wie weit dieses Fahrzeug mit Blaulicht kommt, Anfahren und Bremsen eingerechnet. */
@@ -147,7 +149,7 @@ public class Journeys {
 
     /** Dieselbe Fahrt eines gewöhnlichen Wagens, der an roten Ampeln wartet. */
     public Route ordinary(Route route) {
-        return lights.through(route);
+        return settings.getBoolean("speed.smooth") ? Motion.of("van", false).drive(lights.through(route.faster(WITHIN_LIMIT))) : lights.through(route);
     }
 
     /** Schneller fährt dieses Fahrzeug auch auf freier Autobahn nicht, in km/h. Umrüstungen zählen mit. */
@@ -158,7 +160,11 @@ public class Journeys {
         String size = type.size();
         double plain = settings.getDouble("speed." + size + "Normal");
         double own = type.capabilities().path("topSpeed").asDouble(settings.getDouble("speed." + size));
-        return emergency ? own * (1 + type.capabilities().path("tuned").asDouble() / 100) : Math.min(own, plain);
+        return emergency ? own * tuned(type) : Math.min(own, plain);
+    }
+
+    private static double tuned(VehicleType type) {
+        return 1 + type.capabilities().path("tuned").asDouble() / 100;
     }
 
     /** Fahrtempo auf dem ganzen Server, es gilt zusätzlich zum Höchsttempo. */
@@ -182,6 +188,6 @@ public class Journeys {
             return free * settings.getDouble("routing.emergencyFactor");
         }
         // Wer anfährt, bremst und an Ampeln steht, darf dazwischen so schnell fahren wie erlaubt.
-        return settings.getBoolean("speed.smooth") ? WITHIN_LIMIT : Math.min(free, WITHIN_LIMIT);
+        return settings.getBoolean("speed.smooth") ? WITHIN_LIMIT * Math.min(1, free) : Math.min(free, WITHIN_LIMIT);
     }
 }

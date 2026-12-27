@@ -120,6 +120,35 @@ class MotionTest {
         }
     }
 
+    /** Zwei Punkte an derselben Stelle sind kein Halt, auch wenn dazwischen ein paar Millisekunden liegen. */
+    @Test
+    void doubledPointsAreNoStop() {
+        Route plain = road(50, new int[0], false, new double[] {0, 0}, new double[] {1000, 0});
+        Route plan = road(50, new int[0], false, new double[] {0, 0}, new double[] {500, 0}, new double[] {500, 0}, new double[] {1000, 0});
+        long[] times = plan.times().clone();
+        times[2] += 5;
+        times[3] += 5;
+        Route doubled = Motion.of("van", false).drive(new Route(plan.distance(), times[3], plan.points(), times, plan.junctions(), false));
+        assertThat(doubled.timeMs() - Motion.of("van", false).drive(plain).timeMs()).isBetween(-500L, 1000L);
+    }
+
+    private static double at(Route route, long millis) {
+        return route.positionAt(java.time.Instant.EPOCH, java.time.Instant.EPOCH.plusMillis(millis)).lon();
+    }
+
+    @Test
+    void startAndStopSurviveSimplifying() {
+        double[][] xy = new double[400][];
+        for (int i = 0; i < 400; i++) {
+            xy[i] = new double[] {i * 100, 40 * Math.sin(i / 3.0)};
+        }
+        Route driven = Motion.of("truck", true).drive(road(80, new int[0], true, xy));
+        Route sent = driven.simplified(500);
+        for (long at : new long[] {2_000, 5_000, driven.timeMs() - 5_000, driven.timeMs() - 2_000}) {
+            assertThat(at(sent, at)).as("nach " + at + " ms").isCloseTo(at(driven, at), org.assertj.core.data.Offset.offset(15 * METERS));
+        }
+    }
+
     @Test
     void toleratesStrangeRoutes() {
         Route dense = road(50, new int[] {1, 2}, true, new double[] {0, 0}, new double[] {0.5, 0}, new double[] {0.5, 0}, new double[] {1, 0}, new double[] {0, 0});

@@ -13,6 +13,8 @@ import java.util.List;
  */
 public record Motion(double pull, double brake, double lateral) {
 
+    /** Kürzere Stücke ohne Strecke sind Rundungsreste der Karte und kein Halt. */
+    private static final long HALT_MS = 500;
     private static final double METERS_PER_DEGREE = 111_195;
     /** Abstand der Rechenpunkte in Metern, abhängig vom Tempo. */
     private static final double FINEST = 4;
@@ -74,13 +76,13 @@ public record Motion(double pull, double brake, double lateral) {
             int parts = length == 0 ? 1 : (int) Math.ceil(length / Math.min(COARSEST, Math.max(FINEST, speed / 2)));
             for (int k = 1; k <= parts; k++) {
                 double share = (double) k / parts;
-                track.pieces.add(new double[] {length / parts, speed, length == 0 ? millis : 0});
+                track.pieces.add(new double[] {length / parts, speed, length == 0 && millis >= HALT_MS ? millis : 0});
                 track.points.add(k == parts ? p[i] : new double[] {p[i - 1][0] + (p[i][0] - p[i - 1][0]) * share, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * share});
                 track.source.add(k == parts ? i : -1);
             }
             at[i] = track.points.size() - 1;
             if (length > 0) {
-                usual = speed;
+                usual = Math.max(1, speed);
             }
         }
         double[] speeds = limits(track);

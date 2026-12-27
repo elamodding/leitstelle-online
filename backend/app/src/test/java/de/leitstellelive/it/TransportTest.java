@@ -53,8 +53,8 @@ class TransportTest extends PersonFixtures {
         assertThat(target.get("credits").asLong()).isEqualTo(345);
         assertThat(target.get("free").asInt()).isEqualTo(8);
         assertThat(target.get("capacity").asInt()).isEqualTo(8);
-        // 130 s Grundfahrzeit, RTW (1,05) mit Sonderrechten (1,3).
-        assertThat(target.get("seconds").asLong()).isEqualTo(Math.round(130 / (1.05 * 1.3)));
+        // 130 s Grundfahrzeit, RTW (1,05) mit Sonderrechten (1,5).
+        assertThat(target.get("seconds").asLong()).isEqualTo(Math.round(130 / (1.05 * 1.5)));
         assertThat(target.get("meters").asLong()).isEqualTo(1000);
 
         travelMillis = 2_000;
