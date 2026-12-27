@@ -1,5 +1,5 @@
 import { request, requestFile, upload } from '@/lib/api'
-import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
+import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
 import type { AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
@@ -122,6 +122,10 @@ export const adminApi = {
     post(`/alliances/${id}/treasury`, { amount, set, reason }),
   allianceEvents: (id: number) => get<AllianceEvents>(`/alliances/${id}/events`),
   startAllianceEvent: (id: number, plan: { name: string; lat: number; lon: number; radius: number; minutes: number }) => post<AllianceEvents>(`/alliances/${id}/events`, plan),
+  allianceFunds: (id: number) => get<AllianceFunds>(`/alliances/${id}/funds`),
+  setProjectStage: (id: number, kind: ProjectKind, stage: number) => put(`/alliances/${id}/funds/projects/${kind}`, { stage }),
+  cancelGrant: (id: number, grant: number) => remove(`/alliances/${id}/funds/grants/${grant}`),
+  cancelGoal: (id: number, goal: number) => remove(`/alliances/${id}/funds/goals/${goal}`),
   stopAllianceEvent: (id: number) => remove(`/alliances/${id}/events/running`),
   allianceBoard: (id: number) => get<AllianceBoard>(`/alliances/${id}/board`),
   alliancePosts: (id: number, topic: number) => get<ForumPost[]>(`/alliances/${id}/board/topics/${topic}`),

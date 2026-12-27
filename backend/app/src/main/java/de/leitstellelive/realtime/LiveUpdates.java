@@ -13,6 +13,7 @@ import de.leitstellelive.core.GameEvents.AaoChanged;
 import de.leitstellelive.core.GameEvents.SoundsChanged;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.core.GameEvents.AllianceFundsChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.BoardChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
@@ -342,6 +343,11 @@ class LiveUpdates {
     void on(AllianceChanged e) {
         memberships.memberIds(e.allianceId()).forEach(id ->
                 alliances.view(id).ifPresent(view -> send(id, "alliance.updated", view)));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(AllianceFundsChanged e) {
+        sendAll(memberships.memberIds(e.allianceId()), "list.changed", Map.of("list", "funds"));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

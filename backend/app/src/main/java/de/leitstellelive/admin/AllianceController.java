@@ -6,10 +6,14 @@ import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.AllianceAdminService.Detail;
 import de.leitstellelive.alliances.AllianceAds;
 import de.leitstellelive.alliances.AllianceImages;
+import de.leitstellelive.alliances.AllianceProjects;
 import de.leitstellelive.alliances.AllianceRanks;
 import de.leitstellelive.alliances.AllianceService.Profile;
 import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.VehicleGrants;
+import de.leitstellelive.alliances.WeeklyGoals;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.funds.FundsService;
 import de.leitstellelive.missions.AllianceEvents;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.SessionUser;
@@ -79,6 +83,9 @@ public class AllianceController {
                          @Size(max = 200, message = "Die Begründung darf höchstens 200 Zeichen haben.") String reason) {
     }
 
+    record StageRequest(@Min(value = 0, message = "Die Stufe darf nicht negativ sein.") @Max(value = 20, message = "Mehr als 20 Stufen gibt es nicht.") int stage) {
+    }
+
     record MemberRequest(@NotNull(message = "Der Spieler fehlt.") Long userId) {
     }
 
@@ -116,10 +123,18 @@ public class AllianceController {
     private final PlayerService players;
     private final AuditService audit;
     private final AllianceBoard board;
+    private final FundsService funds;
+    private final AllianceProjects projects;
+    private final VehicleGrants grants;
+    private final WeeklyGoals goals;
 
     AllianceController(AllianceAdminService alliances, AllianceImages images, AllianceAds ads, AllianceEvents events, Memberships memberships, PlayerService players,
-                       AuditService audit, AllianceBoard board) {
+                       AuditService audit, AllianceBoard board, FundsService funds, AllianceProjects projects, VehicleGrants grants, WeeklyGoals goals) {
         this.board = board;
+        this.funds = funds;
+        this.projects = projects;
+        this.grants = grants;
+        this.goals = goals;
         this.alliances = alliances;
         this.images = images;
         this.ads = ads;
@@ -283,6 +298,44 @@ public class AllianceController {
         Detail alliance = detail(id);
         audit.log(admin, "Verbandsevent beendet", target(alliance), Map.of("name", events.stopFor(id).name()));
         return events.ofAlliance(id);
+    }
+
+    /** Projekte, Zuschüsse und Wochenziele, wie sie die Mitglieder sehen. */
+    @GetMapping("/alliances/{id}/funds")
+    public FundsService.View funds(@PathVariable long id) {
+        detail(id);
+        return funds.ofAlliance(id);
+    }
+
+    @PutMapping("/alliances/{id}/funds/projects/{kind}")
+    @Transactional
+    public void stage(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable AllianceProjects.Kind kind,
+                      @Valid @RequestBody StageRequest body) {
+        Detail alliance = detail(id);
+        int before = projects.of(id).stream().filter(p -> p.kind() == kind).findFirst().orElseThrow().stage();
+        projects.setStage(id, kind, body.stage);
+        audit.log(admin, "Verbandsprojekt geändert", target(alliance), null, Map.of("project", kind.label(), "stage", before),
+                Map.of("project", kind.label(), "stage", body.stage));
+    }
+
+    /** Lehnt einen offenen Antrag ab oder nimmt eine Zusage zurück, das Geld geht wieder in die Kasse. */
+    @DeleteMapping("/alliances/{id}/funds/grants/{grant}")
+    @Transactional
+    public void cancelGrant(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long grant) {
+        Detail alliance = detail(id);
+        if (grants.find(grant).filter(g -> g.allianceId() == id).isEmpty()) {
+            throw ApiException.notFound("Diesen Antrag gibt es nicht.");
+        }
+        VehicleGrants.Grant ended = grants.cancel(grant);
+        audit.log(admin, "Zuschuss beendet", target(alliance), Map.of("userId", ended.userId(), "vehicle", ended.vehicle(), "amount", ended.amount()));
+    }
+
+    @DeleteMapping("/alliances/{id}/funds/goals/{goal}")
+    @Transactional
+    public void cancelGoal(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long goal) {
+        Detail alliance = detail(id);
+        WeeklyGoals.Goal ended = goals.abort(goal, id);
+        audit.log(admin, "Wochenziel beendet", target(alliance), Map.of("goal", ended.label(), "pool", ended.pool()));
     }
 
     /** Termine, Umfragen und Themen des Forums, damit das Team nachsehen kann, wenn sich jemand beschwert. */

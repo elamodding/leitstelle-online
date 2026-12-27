@@ -1,5 +1,7 @@
 import type { MissionContent } from '@/admin/types'
-import type { RealStationGroup, OwnVideos } from './types'
+import type { RealStationGroup, OwnVideos,
+  AllianceFunds, BoosterKind, GoalKind, ProjectKind,
+} from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Bank, PlanOverview, BoardSummary, MissionBoard, Puzzle, PuzzleOutcome, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
@@ -457,6 +459,16 @@ export const api = {
   /** `price`: der angezeigte Preis, hat er sich geändert, lehnt der Server ab. */
   bookAd: (text: string, days: number, price: number) => request<AdOffer>('POST', '/api/v1/alliance/ads', { text, days, price }),
   stopAd: (id: number) => request<AdOffer>('DELETE', `/api/v1/alliance/ads/${id}`),
+  allianceFunds: () => request<AllianceFunds>('GET', '/api/v1/alliance/funds'),
+  /** `stage`: die Stufe, auf die eingezahlt werden soll. Ist sie inzwischen fertig, lehnt der Server ab. */
+  payProject: (kind: ProjectKind, stage: number, amount: number) => request<AllianceFunds>('POST', `/api/v1/alliance/funds/projects/${kind}`, { stage, amount }),
+  buyAllianceBooster: (kind: BoosterKind, hours: number, price: number) => request<AllianceFunds>('POST', '/api/v1/alliance/funds/boosters', { kind, hours, price }),
+  askGrant: (vehicleType: string, amount: number, reason: string) => request<AllianceFunds>('POST', '/api/v1/alliance/funds/grants', { vehicleType, amount, reason }),
+  decideGrant: (id: number, approve: boolean) => request<AllianceFunds>('PUT', `/api/v1/alliance/funds/grants/${id}`, { approve }),
+  withdrawGrant: (id: number) => request<AllianceFunds>('DELETE', `/api/v1/alliance/funds/grants/${id}`),
+  setStarter: (credits: number) => request<AllianceFunds>('PUT', '/api/v1/alliance/funds/starter', { credits }),
+  startGoal: (kind: GoalKind, minimum: number, pool: number, places: number) => request<AllianceFunds>('POST', '/api/v1/alliance/funds/goals', { kind, minimum, pool, places }),
+  cancelGoal: (id: number) => request<AllianceFunds>('DELETE', `/api/v1/alliance/funds/goals/${id}`),
   buildForAlliance: (type: string, name: string, lat: number, lon: number) =>
     request<Building>('POST', '/api/v1/alliance/buildings', { type, name, lat, lon }),
   extendAllianceBuilding: (id: number, key: string) =>

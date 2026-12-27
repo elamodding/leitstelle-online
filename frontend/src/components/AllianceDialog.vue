@@ -2,12 +2,14 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame, type AllianceTab } from '@/game'
 import { useBoard } from '@/board'
-import { useMarket } from '@/lists'
+import { useFunds, useMarket } from '@/lists'
 import { PAGES } from '@/lib/alliance'
 import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
 import AllianceCalendar from './AllianceCalendar.vue'
 import AllianceForum from './AllianceForum.vue'
+import AllianceFunds from './AllianceFunds.vue'
+import AllianceGrants from './AllianceGrants.vue'
 import AlliancePolls from './AlliancePolls.vue'
 import AllianceCourses from './AllianceCourses.vue'
 import AllianceEvents from './AllianceEvents.vue'
@@ -31,8 +33,9 @@ const game = useGame()
 const BOARD: string[] = ['calendar', 'polls', 'forum']
 const board = useBoard()
 const market = useMarket()
-const count = (key: AllianceTab) => (key === 'requests' ? applications.value : key === 'calendar' ? board.dates : key === 'polls' ? board.polls : key === 'forum' ? board.topics : key === 'market' ? market.incoming.length : 0)
-const tabs = computed(() => PAGES.filter((p) => (p.key !== 'requests' || game.can('MEMBERS')) && (p.key !== 'market' || market.available) && (p.key !== 'ads' || game.has('allianceAds'))
+const funds = useFunds()
+const count = (key: AllianceTab) => (key === 'requests' ? applications.value : key === 'calendar' ? board.dates : key === 'polls' ? board.polls : key === 'forum' ? board.topics : key === 'market' ? market.incoming.length : key === 'grants' ? funds.waiting.length : 0)
+const tabs = computed(() => PAGES.filter((p) => (p.key !== 'requests' || game.can('MEMBERS')) && (p.key !== 'market' || market.available) && (p.key !== 'funds' && p.key !== 'grants' || funds.available) && (p.key !== 'ads' || game.has('allianceAds'))
   && (!BOARD.includes(p.key) || game.has('allianceBoard'))
   && (p.key !== 'profile' || game.can('PROFILE'))))
 const chosen = ref<AllianceTab>(props.initial ?? 'overview')
@@ -85,6 +88,8 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
         <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
         <AllianceEvents v-else-if="current === 'events'" @close="emit('close')" />
         <AllianceMarket v-else-if="current === 'market'" />
+        <AllianceFunds v-else-if="current === 'funds'" />
+        <AllianceGrants v-else-if="current === 'grants'" />
         <AllianceAds v-else-if="current === 'ads'" />
         <AllianceProfileForm v-else-if="current === 'profile'" @saved="chosen = 'overview'" />
         <div v-else class="pane">
@@ -113,7 +118,7 @@ main { min-width: 0; overflow: auto; }
 }
 
 /* Gemeinsame Bausteine der Verbundseiten. */
-:deep(.pane) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 1500px; padding: 18px; }
+:deep(.pane) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 1500px; padding: 18px 18px 130px; }
 :deep(.pane h3) { font-size: 17px; }
 :deep(.row) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 :deep(.field) { display: grid; gap: 4px; font-weight: 600; }

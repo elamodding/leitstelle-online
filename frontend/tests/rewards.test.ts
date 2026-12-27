@@ -11,7 +11,7 @@ const booster = (change: Partial<Booster>): Booster => ({
 })
 const rewards = (change: Partial<Rewards>): Rewards => ({
   daily: { enabled: true, streak: 0, day: 1, claimed: false, nextAt: at(60), credits: [] },
-  specials: [], boostersEnabled: true, boosters: [], active: [], ...change,
+  specials: [], boostersEnabled: true, boosters: [], active: [], projects: {}, ...change,
 })
 
 describe('Booster', () => {
@@ -34,6 +34,9 @@ describe('Booster', () => {
     expect(factorOf(rewards({ active: active.slice(0, 1) }), 'BUILD', NOW, true)).toBe(1)
     expect(factorOf(rewards({ active }), 'SPEED', NOW)).toBe(1)
     expect(factorOf(rewards({ active, boostersEnabled: false }), 'BUILD', NOW)).toBe(1)
+    // Ein Verbandsprojekt gilt immer, auch ohne Booster und für Gebäude des Verbunds.
+    expect(factorOf(rewards({ active, boostersEnabled: false, projects: { BUILD: 1.04 } }), 'BUILD', NOW, true)).toBe(1.04)
+    expect(factorOf(rewards({ active, projects: { BUILD: 1.1 } }), 'BUILD', NOW)).toBeCloseTo(3.3)
   })
 
   it('fasst gleiche zusammen und setzt den ältesten zuerst ein', () => {

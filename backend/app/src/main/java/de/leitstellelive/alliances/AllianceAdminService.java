@@ -47,11 +47,12 @@ public class AllianceAdminService {
     private final Memberships memberships;
     private final TreasuryService treasury;
     private final AllianceAds ads;
+    private final AllianceProjects projects;
     private final BuildingService buildings;
     private final GameSettings settings;
     private final ApplicationEventPublisher events;
 
-    AllianceAdminService(JdbcClient db, AllianceService alliances, AllianceRanks ranks, Memberships memberships, TreasuryService treasury, AllianceAds ads,
+    AllianceAdminService(JdbcClient db, AllianceService alliances, AllianceRanks ranks, Memberships memberships, TreasuryService treasury, AllianceAds ads, AllianceProjects projects,
                          BuildingService buildings, GameSettings settings, ApplicationEventPublisher events) {
         this.db = db;
         this.alliances = alliances;
@@ -59,6 +60,7 @@ public class AllianceAdminService {
         this.memberships = memberships;
         this.treasury = treasury;
         this.ads = ads;
+        this.projects = projects;
         this.buildings = buildings;
         this.settings = settings;
         this.events = events;
@@ -263,7 +265,11 @@ public class AllianceAdminService {
         String name = db.sql("SELECT name FROM alliances WHERE id = :id").param("id", source).query(String.class)
                 .single();
         // Erst auflösen, denn dabei folgen die Einsatzsperren. Die Kassen kommen wie überall zuletzt.
-        long amount = ads.close(source) + alliances.dissolveLocked(source);
+        projects.merge(target, source);
+        long amount = ads.close(source) + projects.close(source) + alliances.dissolveLocked(source);
+        // Wer nur mit seinem Verbund umzieht, bekommt kein Startpaket.
+        moving.forEach(userId -> db.sql("INSERT INTO alliance_starters (alliance_id, user_id, amount) VALUES (:alliance, :user, 0) ON CONFLICT DO NOTHING")
+                .param("alliance", target).param("user", userId).update());
         moving.forEach(userId -> alliances.addMember(target, userId, Rank.Kind.MEMBER));
         if (amount > 0) {
             treasury.bookByTeam(target, amount, "Zusammenlegung mit " + name);

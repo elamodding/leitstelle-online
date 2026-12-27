@@ -136,6 +136,9 @@ Im Einsatzfenster drückst du auf „Freigeben“. Andere können dann mitfahren
 ## Großlagen im Verbund
 Mitglieder mit dem Recht dazu starten im Verbandsmenü Großlagen. Nötig sind {alliance.majorMinMembers} Mitglieder, zwischen zwei Großlagen liegen {alliance.majorCooldownMinutes} Minuten. Die Liste lässt sich durchsuchen und beginnt mit den kleinsten.
 
+## Verbundskasse ausgeben, Verbandsprojekte, Verbandsbooster, Zuschuss, Startpaket, Wochenziel
+Wer im Verbund das Recht „Finanzen“ hat, gibt das Geld der Kasse im Verbandsmenü aus. Unter „Projekte und Booster“ zahlt er in vier Projekte ein: Jede fertige Stufe macht alle Mitglieder dauerhaft um {alliance.projectPercent} Prozent schneller, bei Lehrgängen, Bauarbeiten, Personalwerbung oder Einsatzarbeit, höchstens {alliance.projectStages} Stufen. Die erste Stufe kostet {alliance.projectPrice} Credits, jede weitere mehr. Dort startet er auch Booster für alle, aber keine Credits-Booster, bis {alliance.boosterMaxHours} Stunden lang. Unter „Zuschüsse und Ziele“ beantragt jedes Mitglied Geld für ein bestimmtes Fahrzeug. Nach der Zusage wird es {alliance.grantDays} Tage lang beim Kauf abgezogen, sonst geht es zurück. Neue Mitglieder können ein Startpaket bekommen, bis {alliance.starterMax} Credits. Beim Wochenziel teilen sich die fleißigsten Mitglieder nach {alliance.goalDays} Tagen eine Prämie.
+
 ## Verbandsevents
 Unter „Events“ im Verbandsmenü startet die Leitung ein Event in einer Region. Alle {alliance.eventIntervalSeconds} Sekunden entsteht dort ein Einsatz, höchstens {alliance.eventMaxMinutes} Minuten lang, mit {alliance.eventBonusPercent} Prozent mehr Credits. Es kostet {alliance.eventCostPerMinute} Credits je Minute aus der Kasse. Nach einem Event sind {alliance.eventCooldownHours} Stunden Pause.
 

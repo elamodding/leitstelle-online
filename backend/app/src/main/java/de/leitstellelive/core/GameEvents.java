@@ -191,6 +191,14 @@ public final class GameEvents {
     public record TreasuryChanged(long allianceId) {
     }
 
+    /** Projekte, Zuschüsse, Startpaket oder Wochenziel eines Verbunds haben sich geändert. */
+    public record AllianceFundsChanged(long allianceId) {
+    }
+
+    /** Ein Verbandsprojekt wirkt jetzt anders. {@code kind} heißt wie die Art der Booster. */
+    public record AllianceProjectRaised(long allianceId, String kind) {
+    }
+
     /** Der Spieler ist einem Verbund beigetreten oder gehört keinem mehr an. */
     public record MembershipChanged(long userId) {
     }
