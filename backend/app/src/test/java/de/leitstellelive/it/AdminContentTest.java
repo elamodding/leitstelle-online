@@ -194,7 +194,7 @@ class AdminContentTest extends AdminFixtures {
 
         ObjectNode original = item(editor, "building-types", "feuerwache").deepCopy();
         ObjectNode changed = original.deepCopy();
-        changed.withArray("extensions").forEach(e -> ((ObjectNode) e).remove("controlCenter"));
+        changed.withArray("extensions").forEach(e -> ((ObjectNode) e).remove(List.of("controlCenter", "control")));
         assertThat(save(editor, "building-types", changed, true).status()).isEqualTo(409);
         ok(save(editor, "building-types", original, true));
         db.sql("DELETE FROM buildings WHERE id = :id").param("id", station).update();

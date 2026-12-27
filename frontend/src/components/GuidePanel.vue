@@ -99,7 +99,7 @@ async function start() {
       </details>
       <details>
         <summary>Was machen Disponenten?</summary>
-        <p>In jeder Leitstelle stellst du bis zu {{ game.limits.dispatchers }} Disponenten ein. Du kannst beliebig viele Leitstellen bauen, je mehr davon besetzt sind, desto schneller folgt der nächste Einsatz. Nach ihrer Ausbildung übernimmt jeder bis zu {{ game.limits.dispatchPerDay }} Einsätze am Tag, aber nur, wenn du nicht im Spiel bist und deine freien Fahrzeuge alles abdecken. Dafür gibt es {{ Math.round(game.limits.dispatchCredits * 100) }} % der Credits. Gehalt bekommen sie wie hauptamtliche Kräfte.</p>
+        <p>In jeder Leitstelle stellst du bis zu {{ game.limits.dispatchers }} Disponenten ein. Du kannst beliebig viele Leitstellen bauen, je mehr davon besetzt sind, desto schneller folgt der nächste Einsatz. Nach ihrer Ausbildung übernimmt jeder bis zu {{ game.limits.dispatchPerDay }} Einsätze am Tag, wenn du nicht im Spiel bist und deine freien Fahrzeuge alles abdecken. Dafür gibt es anfangs {{ Math.round(game.limits.dispatchCredits * 100) }} % der Credits, mit Erfahrung, Fachlehrgängen und Erweiterungen mehr. Unter „Übersicht“ → „Leitstellen“ legst du fest, was sie übernehmen und ob sie auch helfen, während du spielst. Gehalt bekommen sie wie hauptamtliche Kräfte.</p>
       </details>
       <details>
         <summary>Warum fliegt der Hubschrauber geradeaus?</summary>

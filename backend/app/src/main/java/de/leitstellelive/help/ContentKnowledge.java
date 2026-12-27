@@ -5,6 +5,7 @@ import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.Care;
 import de.leitstellelive.content.Catalog.Clinic;
+import de.leitstellelive.content.Catalog.Control;
 import de.leitstellelive.content.Catalog.EquipmentType;
 import de.leitstellelive.content.Catalog.Extension;
 import de.leitstellelive.content.Catalog.MissionTemplate;
@@ -94,7 +95,7 @@ class ContentKnowledge implements KnowledgeSource {
         return Stream.of("Preis " + credits(prices.building(e.cost())), "Bauzeit " + building(e.minutes()), e.slots() > 0 ? "Bringt " + e.slots() + " Stellplätze" : "",
                 e.refitPlaces() > 0 ? "Rüstet " + e.refitPlaces() + " Fahrzeug der Feuerwehr zugleich um" : "",
                 e.care() == Care.HOSES ? "Eigene Feuerwehreinsätze in der Umgebung gehen schneller" : e.care() == Care.BREATHING ? "Eigene Feuerwehreinsätze in der Umgebung bringen mehr Credits" : "",
-                e.clinic() == null ? "" : clinic(e.clinic()),
+                e.clinic() == null ? "" : clinic(e.clinic()), e.control() == null ? "" : control(e.control()),
                 e.requires().isEmpty() ? "" : "Braucht vorher: " + e.requires().stream().map(names::extension).distinct().collect(Collectors.joining(", ")),
                 e.unlocks().isEmpty() ? "" : "Schaltet frei: " + e.unlocks().stream().map(names::goods).distinct().collect(Collectors.joining(", ")));
     }
@@ -103,6 +104,13 @@ class ContentKnowledge implements KnowledgeSource {
         return "Klinikbetrieb: " + Stream.concat(c.stations().entrySet().stream().map(s -> s.getKey().label() + " +" + s.getValue()),
                 Stream.of(c.ambulances() > 0 ? c.ambulances() + " Krankenwagen für Verlegungen" : "", c.speed() > 0 ? "Behandlung " + c.speed() + " Prozent schneller" : "",
                         c.walkIns() > 0 ? c.walkIns() + " Prozent mehr Patienten, die von selbst kommen" : "")).filter(t -> !t.isEmpty()).collect(Collectors.joining(", "));
+    }
+
+    private static String control(Control c) {
+        return "Leitstelle: " + Stream.of(c.desks() > 0 ? c.desks() + " Arbeitsplätze mehr für Disponenten" : "", c.perDay() > 0 ? "jeder Disponent schafft " + c.perDay() + " Einsätze mehr am Tag" : "",
+                c.speed() > 0 ? "Pause zwischen zwei Einsätzen " + c.speed() + " Prozent kürzer" : "", c.credits() > 0 ? c.credits() + " Prozentpunkte mehr von den Credits" : "",
+                c.training() > 0 ? "Ausbildung " + c.training() + " Prozent kürzer" : "", c.courses() ? "Fachlehrgänge für Disponenten" : "",
+                c.turnout() > 0 ? "hauptamtliche Wachen rücken " + c.turnout() + " Prozent schneller aus" : "").filter(t -> !t.isEmpty()).collect(Collectors.joining(", "));
     }
 
     private Stream<String> equipment(EquipmentType e, Names names) {

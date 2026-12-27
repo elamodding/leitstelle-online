@@ -320,7 +320,7 @@ function onClick(event: MouseEvent) {
       <OrgIcon :org="mission.org" :size="26" />
       <MissionOwner class="owner" :mission="mission" :size="20" />
       <div class="head">
-        <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }} <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span> <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es ${Math.round(game.limits.dispatchCredits * 100)} % der Credits`">Automatisch</span></h2>
+        <h2><s v-if="mission.previousKeyword">{{ mission.previousKeyword }}</s> {{ mission.keyword }} <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span> <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es nur einen Teil der Credits`">Automatisch</span></h2>
         <p class="muted">{{ mission.address }} | {{ formatMoment(mission.createdAt, game.now) }}</p>
       </div>
     </template>

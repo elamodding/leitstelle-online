@@ -84,7 +84,7 @@ export type Placing =
 
 type Dialog =
   | { kind: 'mission'; id: number }
-  | { kind: 'building'; id: number; tab?: 'statistics' }
+  | { kind: 'building'; id: number; tab?: 'statistics' | 'expansion' }
   /** `from`: Wache, zu der es nach dem Schließen zurückgeht. */
   | { kind: 'vehicle'; id: number; from?: number }
   /** Fahrzeugkauf für eine Wache. */
@@ -94,6 +94,7 @@ type Dialog =
   | { kind: 'site'; id: number }
   | { kind: 'bank' }
   | { kind: 'clinics' }
+  | { kind: 'centers' }
   /** Abgesetzter Abrollbehälter. */
   | { kind: 'container'; id: number }
   | { kind: 'crewCall' }
@@ -172,6 +173,8 @@ const DEFAULT_LIMITS: World['limits'] = {
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
   majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, soundPacks: 0, soundFiles: 0, soundMegabytes: 0, soundSeconds: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   updateNoticeMinutes: 60, stagingAreas: 3, plannedSites: 100, loanDays: 14, refitTank: 15, refitPump: 10, refitLoad: 20, refitSpeed: 5, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
+  dispatchInterval: 10, dispatchLevel2: 15, dispatchLevel3: 50, dispatchLevel4: 120, dispatchLevel5: 250, dispatchLevelMissions: 1, dispatchLevelCredits: 0.02, dispatchLeadMissions: 1,
+  dispatchFocusCredits: 0.1, dispatchFocusCost: 0, dispatchFocusMinutes: 240,
 }
 const NO_REWARDS: Rewards = {
   daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },

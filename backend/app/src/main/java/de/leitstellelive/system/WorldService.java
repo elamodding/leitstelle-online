@@ -177,6 +177,16 @@ public class WorldService {
         limits.put("dispatchPerDay", settings.getLong("dispatch.perDay"));
         limits.put("dispatchTrainingMinutes", settings.getDouble("dispatch.trainingMinutes") * settings.getDouble("trainings.durationFactor"));
         limits.put("dispatchCredits", settings.getDouble("dispatch.creditsFactor"));
+        limits.put("dispatchInterval", settings.getLong("dispatch.intervalMinutes"));
+        for (int level = 2; level <= 5; level++) {
+            limits.put("dispatchLevel" + level, settings.getLong("dispatch.level" + level));
+        }
+        limits.put("dispatchLevelMissions", settings.getLong("dispatch.levelMissions"));
+        limits.put("dispatchLevelCredits", settings.getDouble("dispatch.levelCredits"));
+        limits.put("dispatchLeadMissions", settings.getLong("dispatch.leadMissions"));
+        limits.put("dispatchFocusCredits", settings.getDouble("dispatch.focusCredits"));
+        limits.put("dispatchFocusCost", settings.getLong("dispatch.focusCost"));
+        limits.put("dispatchFocusMinutes", settings.getDouble("dispatch.focusMinutes") * settings.getDouble("trainings.durationFactor"));
         limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
         limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { clinicGains } from '@/lib/clinic'
+import { controlGains } from '@/lib/dispatchers'
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
@@ -31,7 +32,7 @@ const gains = (e: BuildingExtension) => [
   e.personnel && count(e.personnel, 'Personalplatz', 'Personalplätze'), e.staff && `${e.staff} ${e.staff === 1 ? 'Kraft fängt' : 'Kräfte fangen'} gleich an`,
   e.classrooms && count(e.classrooms, 'Lehrsaal', 'Lehrsäle'), e.extraRadius && `+${formatNumber(e.extraRadius / 1000)} km Einsatzradius`,
   e.extraMissions && count(e.extraMissions, 'Einsatz zugleich', 'Einsätze zugleich'), e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
-  ...clinicGains(e.clinic),
+  ...clinicGains(e.clinic), ...controlGains(e.control),
 ].filter(Boolean) as string[]
 /** Was sie außerdem kann, in ganzen Sätzen. */
 const abilities = (e: BuildingExtension) => [
@@ -48,7 +49,7 @@ const abilities = (e: BuildingExtension) => [
 const opened = ref(new Set<string>())
 const toggle = (key: string) => (opened.value.has(key) ? opened.value.delete(key) : opened.value.add(key))
 
-const icon = (e: BuildingExtension) => (e.flexible ? 'stations' : e.controlCenter ? 'radio' : e.departments.length || e.beds || e.clinic ? 'person' : e.classrooms || e.teaches ? 'school'
+const icon = (e: BuildingExtension) => (e.flexible ? 'stations' : e.controlCenter || e.control ? 'radio' : e.departments.length || e.beds || e.clinic ? 'person' : e.classrooms || e.teaches ? 'school'
   : e.extraRadius ? 'target' : e.refitPlaces ? 'wrench' : e.specialization ? 'filter' : e.cells ? 'shield' : e.countsAs ? 'missions' : e.unlocks.length ? 'bolt' : e.slots || e.bays.length || e.storage ? 'stations' : 'people')
 
 type State = 'building' | 'open' | 'locked' | 'built'

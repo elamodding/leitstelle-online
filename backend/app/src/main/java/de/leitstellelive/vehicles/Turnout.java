@@ -6,6 +6,7 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Muster;
 import de.leitstellelive.buildings.BuildingService.Responder;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.Centers;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
@@ -140,12 +141,14 @@ public class Turnout {
         Map<Long, Building> stations = stations(vehicles);
         Map<Long, Delay> result = waiting(vehicles, stations, now);
         Map<Long, List<Vehicle>> leaving = leaving(vehicles, stations, now);
+        Map<Long, Double> alarms = alarmFactors(stations.values());
         for (long id : new TreeSet<>(leaving.keySet())) {
             Building station = buildings.lock(id).orElseThrow();
             Range range = range(station);
+            double alarm = alarms.getOrDefault(id, 1.0);
             if (range.kind == Kind.CREW) {
                 for (Vehicle vehicle : leaving.get(id)) {
-                    Range own = range(station, vehicle);
+                    Range own = range(station, vehicle).faster(alarm);
                     if (own.max > 0) {
                         result.put(vehicle.id(), new Delay(own.roll(), Kind.CREW));
                     }
@@ -232,8 +235,11 @@ public class Turnout {
         Map<Long, Building> stations = stations(vehicles);
         Map<Long, Duration> result = new HashMap<>();
         waiting(vehicles, stations, now).forEach((id, delay) -> result.put(id, delay.time));
+        Map<Long, Double> alarms = alarmFactors(stations.values());
         leaving(vehicles, stations, now).forEach((id, group) -> {
-            group.forEach(v -> result.put(v.id(), Duration.ofSeconds(range(stations.get(id), v).mean())));
+            Building station = stations.get(id);
+            double alarm = alarms.getOrDefault(id, 1.0);
+            group.forEach(v -> result.put(v.id(), Duration.ofSeconds(range(station, v).faster(alarm).mean())));
         });
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         containers(vehicles).forEach(id -> result.merge(id, load, Duration::plus));
@@ -253,7 +259,26 @@ public class Turnout {
         return (station.volunteer() ? range("volunteer.turnout", Kind.HOME) : range(station)).mean();
     }
 
+    /** Eine gut ausgestattete Leitstelle alarmiert digital, die Besatzungen auf den Wachen sind dann schneller am Fahrzeug. Fehlt = wie sonst. */
+    private static Map<Long, Double> alarmFactors(Collection<Building> own) {
+        Map<Long, Double> centers = new HashMap<>();
+        own.stream().filter(b -> b.control() != null && b.control().gear().turnout() > 0)
+                .forEach(b -> centers.put(b.id(), 1 - b.control().gear().turnout() / 100.0));
+        if (centers.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> assigned = Centers.assignments(List.copyOf(own));
+        Map<Long, Double> result = new HashMap<>();
+        own.stream().filter(b -> !b.volunteer() && assigned.get(b.id()) != null && centers.containsKey(assigned.get(b.id())))
+                .forEach(b -> result.put(b.id(), centers.get(assigned.get(b.id()))));
+        return result;
+    }
+
     private record Range(Kind kind, long min, long max) {
+        Range faster(double factor) {
+            return kind == Kind.CREW ? new Range(kind, Math.round(min * factor), Math.round(max * factor)) : this;
+        }
+
         Duration roll() {
             return Duration.ofSeconds(ThreadLocalRandom.current().nextLong(min, max + 1));
         }

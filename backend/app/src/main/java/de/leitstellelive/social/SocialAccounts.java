@@ -154,14 +154,14 @@ public class SocialAccounts {
                         FROM vehicles v JOIN copied_buildings b ON b.old = v.building_id WHERE v.user_id = CAST(%d AS bigint)""".formatted(sourceId)).update();
         db.sql("""
                         INSERT INTO buildings (id, user_id, type_id, name, place, geom, level, extensions_json, staffed, volunteer, volunteer_changed_at,
-                            bonus_slots, homes_json, duty_seed, specialization, control_kind, radio_number, center_id)
+                            bonus_slots, homes_json, duty_seed, specialization, control_kind, control_rules, radio_number, center_id)
                         SELECT c.id, :copy, b.type_id, b.name, b.place, b.geom, b.level, b.extensions_json, b.staffed, b.volunteer, b.volunteer_changed_at,
-                            b.bonus_slots, b.homes_json, b.duty_seed, b.specialization, b.control_kind, b.radio_number,
+                            b.bonus_slots, b.homes_json, b.duty_seed, b.specialization, b.control_kind, b.control_rules, b.radio_number,
                             (SELECT x.id FROM copied_buildings x WHERE x.old = b.center_id)
                         FROM copied_buildings c JOIN buildings b ON b.id = c.old""").param("copy", copy).update();
         db.sql("""
-                        INSERT INTO dispatchers (building_id, name, hired_at, trained_at, shift_day, handled)
-                        SELECT c.id, d.name, d.hired_at, d.trained_at, d.shift_day, d.handled
+                        INSERT INTO dispatchers (building_id, name, hired_at, trained_at, shift_day, handled, experience, focus, focus_until, shift, lead)
+                        SELECT c.id, d.name, d.hired_at, d.trained_at, d.shift_day, d.handled, d.experience, d.focus, d.focus_until, d.shift, d.lead
                         FROM copied_buildings c JOIN dispatchers d ON d.building_id = c.old""").update();
         // Was gerade unterwegs ist, steht in der Kopie auf der Wache.
         db.sql("""

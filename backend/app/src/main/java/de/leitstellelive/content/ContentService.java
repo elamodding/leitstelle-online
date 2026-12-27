@@ -604,6 +604,9 @@ public class ContentService {
                     "Ausbaustufen gibt es nur bei Gebäuden mit Stellplätzen.");
             require(data.path("capacity").path("beds").asInt() > 0 || !data.path("capacity").has("clinic") && stream(data.path("extensions")).noneMatch(x -> x.has("clinic")),
                     "Bereiche für den Klinikbetrieb gibt es nur bei Gebäuden mit Betten.");
+            require(data.path("capacity").path("controlCenter").asBoolean() || stream(data.path("extensions")).anyMatch(x -> x.path("controlCenter").asBoolean())
+                            || stream(data.path("extensions")).noneMatch(x -> x.has("control")),
+                    "Ausstattung für Disponenten gibt es nur bei Gebäuden mit Leitstelle.");
             // Nur Erweiterungen, die weiter oben stehen: So kann keine auf sich selbst warten.
             Set<String> earlier = new HashSet<>();
             for (JsonNode extension : data.path("extensions")) {
