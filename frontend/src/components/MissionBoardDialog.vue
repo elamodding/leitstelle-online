@@ -153,6 +153,7 @@ function back() {
 <style scoped>
 .board { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 330px; height: 100%; }
 .news { grid-column: 1 / -1; margin: 0; padding: 9px 14px; border-left: 4px solid var(--brand-red); background: var(--surface-2); }
+.plan, aside { grid-row: 2; }
 .plan { position: relative; min-height: 440px; overflow: hidden; }
 .map { position: absolute; inset: 0; }
 .zone { position: absolute; left: var(--x); top: var(--y); display: grid; width: clamp(150px, 25%, 230px); border: 2px solid var(--state); background: rgb(20 20 20 / 88%); transform: translate(-50%, -50%); transition: background-color var(--quick); }

@@ -2,6 +2,7 @@ package de.leitstellelive.missions;
 
 import de.leitstellelive.missions.MissionRepository.Mission;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Wie die Lagetafel eines Einsatzes aussieht: ihre Abschnitte und die Aufgaben, die dort vorkommen. */
 enum BoardTheme {
@@ -76,9 +77,11 @@ enum BoardTheme {
         return tasks.get(number % tasks.size());
     }
 
+    private static final Pattern PARADE = Pattern.compile("(?i)demo|umzug|kundgebung|versammlung|aufzug|marsch|festzug|blockade|protest|radtour|korso|fracht|fanzug");
+
     static BoardTheme of(Mission mission) {
         return switch (mission.org()) {
-            case "police", "federal-police", "customs" -> MARCH;
+            case "police", "federal-police", "customs" -> mission.guard() && !PARADE.matcher(mission.keyword()).find() ? VENUE : MARCH;
             case "ems" -> mission.guard() ? VENUE : MEDICAL;
             case "water", "sea" -> WATER;
             case "mountain" -> MOUNTAIN;
