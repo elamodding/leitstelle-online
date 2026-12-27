@@ -82,7 +82,7 @@ export const LESSONS: Lesson[] = [
     key: 'training', title: 'Lehrgänge', summary: 'Fachkräfte für besondere Fahrzeuge ausbilden.', picture: 'training',
     steps: [
       [info('staff-list', 'Wer kann was?', 'In der Spalte „Ausbildungen“ siehst du, was deine Leute gelernt haben. Manche Fahrzeuge und Einsätze verlangen Fachkräfte, zum Beispiel für Atemschutz bei Bränden.', 'training'), ...tab('staff', 'Personal')],
-      [info('build-menu', 'Eine Schule bauen', 'Lehrgänge finden in einer Schule statt. Sie steht im Baumenü bei ihrer Organisation und kostet mehr als eine Wache, das ist also ein Ziel für später. Bist du in einem Verbund, darfst du auch seine Schulen nutzen.'), panel('stations', 'Wachen')],
+      [info('build-menu', 'Eine Schule bauen', 'Lehrgänge finden in einer Schule statt. Sie steht im Baufenster bei ihrer Organisation und kostet mehr als eine Wache, das ist also ein Ziel für später. Bist du in einem Verbund, darfst du auch seine Schulen nutzen.'), panel('stations', 'Wachen')],
       [info('stations', 'Einen Lehrgang starten', 'Steht die Schule, öffnest du ihre „Details“ und dort „Lehrgänge“. Du wählst den Lehrgang, die Leute und ein Fahrzeug, das sie hinbringt. Es wartet dort im Status 6 und fährt sie wieder heim, bis dahin fahren alle keine Einsätze.'), panel('stations', 'Wachen')],
     ],
   },
@@ -98,7 +98,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'grow', title: 'Zweite Wache bauen', summary: 'Wann sich der nächste Standort lohnt und wo er hingehört.', picture: 'grow',
     steps: [
-      [info('build-menu', 'Neue Gebäude', 'Hier baust du weitere Wachen, auch von anderen Organisationen. Eine Rettungswache neben der Feuerwehr hilft zum Beispiel bei Einsätzen mit Verletzten. Jede Wache bringt dir mehr Einsätze zur gleichen Zeit.', 'grow'), panel('stations', 'Wachen')],
+      [info('build-menu', 'Neue Gebäude', 'Hier baust du weitere Wachen, auch von anderen Organisationen. Links wählst du die Organisation, oben suchst du nach Gebäuden, Fahrzeugen und Erweiterungen. Eine Rettungswache neben der Feuerwehr hilft zum Beispiel bei Einsätzen mit Verletzten. Jede Wache bringt dir mehr Einsätze zur gleichen Zeit.', 'grow'), panel('stations', 'Wachen')],
       [info('layers', 'Der richtige Platz', 'Unter „Ebenen“ schaltest du die Abdeckung ein. Sie färbt, was deine Fahrzeuge schnell erreichen. Wo noch nichts gefärbt ist, lohnt sich der nächste Standort. Einsätze entstehen im Umkreis der Wache.', 'station'), panel('map', 'Karte')],
     ],
   },
