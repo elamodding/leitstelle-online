@@ -12,7 +12,8 @@ import type { ContentData, ContentItem, LiveMission, LiveVehicle } from '@/admin
 import { useGame } from '@/game'
 import type { Mission } from '@/lib/types'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => undefined) }))
 vi.mock('@/lib/live', () => ({ connectLive: vi.fn(() => () => {}) }))
 
 const at = '2026-12-23T12:00:00Z'

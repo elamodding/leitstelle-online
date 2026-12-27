@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { PLACES } from '@/lib/soundpack'
 import type { SoundContent, SoundFile } from '@/lib/types'
 import { previewFile } from '@/sounds'
+import UiIcon from './UiIcon.vue'
 
 /** Alle Töne eines Packs zum Anhören, in der Galerie und bei den eigenen. */
 const props = defineProps<{ content: SoundContent; files?: SoundFile[] }>()

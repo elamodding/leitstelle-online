@@ -11,7 +11,8 @@ import { picture, PICTURE_NAMES } from '@/lib/pictures'
 import { tourChapters } from '@/lib/tour'
 import type { TutorialStep } from '@/lib/tutorial'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => undefined) }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 vi.stubGlobal('document', { addEventListener: () => {} })
 

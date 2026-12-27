@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { cut, headroom, MAX_STEPS, RATE, RECIPES, render, secondsOf, wave, type Recipe, type Waveform } from '@/lib/soundpack'
 import { decode, endPreview, previewSamples, useSounds } from '@/sounds'
 import BaseDialog from './BaseDialog.vue'
+import UiIcon from './UiIcon.vue'
 
 /** Neuer Ton: eine Aufnahme zuschneiden oder einen aus Tönen bauen. */
 const props = defineProps<{ title: string; pack: number }>()

@@ -9,7 +9,8 @@ import { change, dayName, inTimeShare, shortDay } from '@/lib/statistics'
 import type { Mission } from '@/lib/types'
 import { useMissionList } from '@/missionList'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => undefined) }))
 
 beforeEach(() => {
   setActivePinia(createPinia())

@@ -133,6 +133,9 @@ Im Verbandsmenü unter „Fahrzeugmarkt“ und im Fenster eines Fahrzeugs bietes
 ## Grafikpacks, eigene Bilder, Symbole, Banner
 Unter „Einstellungen“, „Grafikpacks“ gestaltest du Fahrzeuge, Anhänger, Abrollbehälter, Symbole der Wachen und Banner mit eigenen Bildern, auch mit blinkenden Leuchten. Du kannst Packs aus der Galerie benutzen, eigene einreichen und bis zu 10 Mitarbeiter einladen. Je Spieler sind {graphics.maxPacks} Packs und {graphics.maxMegabytes} MB Bilder möglich.
 
+## Soundpacks, eigene Töne, Klingelton, Sirene, Martinshorn ändern
+Unter „Einstellungen“, „Soundpacks“ gibst du dem Spiel eigene Töne: für neue Einsätze, Notrufe, Sprechwünsche, Chat, Alarmieren und das Ende eines Einsatzes, dazu Hörner je Hornart, Organisation und Fahrzeugtyp. Du lädst eine Aufnahme hoch und schneidest sie zu oder baust einen Ton selbst, höchstens {sounds.maxSeconds} Sekunden lang. Nur du hörst dein Pack. Fremde Packs gibt es in der Galerie, eigene kannst du nach Prüfung durch das Team dort anbieten und mit bis zu 10 Mitarbeitern bearbeiten. Je Spieler sind {sounds.maxPacks} Packs und {sounds.maxFiles} Töne möglich.
+
 ## Eigene Einsätze bauen, Einsatz-Creator, Einsatz erstellen, Galerie
 Unter „Übersicht“, „Eigene Einsätze“ baust du Einsätze selbst: Lage, Fahrzeuge, Personal, Verletzte, Nachforderungen, Notruf, nötige Wachen, Orte und Wetter. Entwürfe kannst du jederzeit speichern, höchstens {ownMissions.maxOwn}. Im Schritt „Prüfen“ startest du einen Probelauf an einer eigenen Wache, {ownMissions.testsPerDay} am Tag, ohne Credits. Die Vergütung rechnet das Spiel aus. Nach dem Einreichen prüft das Team, danach steht der Einsatz in der Galerie, und jeder kann ihn übernehmen, höchstens {ownMissions.maxAdopted}. Erlaubst du „Darf ins Spiel für alle“, kann das Team ihn fest ins Spiel aufnehmen, dafür bekommst du {ownMissions.reward} Credits.
 
@@ -146,7 +149,7 @@ Auf der Anmeldeseite führt „Passwort vergessen?“ zu einem neuen Passwort, p
 Unter „Hilfe“ im Spiel oder auf Discord im Kanal für Tickets erreichst du das Team. Ist dein Konto verknüpft, siehst du das Ticket an beiden Stellen. Bei Fehlern hilft es, wenn du schreibst, was du gemacht hast, was passiert ist und welchen Browser du nutzt.
 
 ## Fenster anordnen, dunkle Karte, zweiter Monitor, Einstellungen, Ton
-Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern.
+Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Unter „Lautstärke“ hat jede Art von Ton einen eigenen Regler: Einsätze, Telefon, Sprechwünsche, Funkstimmen, Hintergrund, Martinshörner und Chat. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern.
 
 ## Karte steht still, Fahrzeuge bewegen sich nicht, Verbindung verloren, Update
 Steht oben „Verbindung wird wiederhergestellt“ oder „Keine Verbindung“, heißt das meist, dass gerade ein Update läuft, dann geht es nach wenigen Minuten von selbst weiter. Hilft das nicht, lade die Seite neu. Fertige Updates kommen in der Regel nachts ab {updates.hour} Uhr. Bleibt der Fehler, öffne ein Ticket.

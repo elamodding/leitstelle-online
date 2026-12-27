@@ -67,6 +67,7 @@ Statustext als `message`.
 | [Grafikpacks](#grafikpacks): Bilder hochladen | 120 je Stunde und Spieler |
 | Grafikpacks: einreichen / melden | je 10 je Stunde und Spieler |
 | Grafikpacks: Mitarbeiter hinzufügen | 20 je 10 Minuten und Spieler |
+| [Soundpacks](#soundpacks) | wie Grafikpacks |
 | [Statistik](#statistik-und-abdeckung) / Abdeckung | 60 / 40 je Minute und Spieler |
 | zweiter Faktor (`session/setup`, `session/verify`) | 8 je 15 Minuten und Konto |
 
@@ -1673,6 +1674,29 @@ antworten mit der Übersicht.
 - `x`, `y`, `size` einer Leuchte sind Anteile der Bildbreite und -höhe. `pattern` sind 16 Takte, `cycle` deren Dauer zusammen in ms
 - Vorrang: Einstellung der Wache, Pack der Wache, Pack des Kontos, mitgelieferte Grafik
 
+## Soundpacks
+
+Eigene Töne und Hörner. Schalter `soundPacks` und `soundGallery`, Grenzen in `limits` (`soundPacks`, `soundFiles`, `soundMegabytes`, `soundSeconds`). Alle Pfade unter `/api/v1/sounds`. Aufrufe, die
+etwas ändern, antworten mit der Übersicht. Mitarbeiter, Einreichung, Übernahme und `base` arbeiten wie bei den [Grafikpacks](#grafikpacks).
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /` | Übersicht: `packs`, `shared`, `adopted`, `files`, `packId` (gewähltes Pack), `blocked` |
+| `GET /active` | `{ "packId", "content" }`: Töne, die gerade gelten |
+| `GET /files/{id}` | Ton als `audio/wav`, dauerhaft im Cache |
+| `POST /files?name=Horn` | WAV als Inhalt der Anfrage: PCM, ein Kanal, 16 Bit, 24.000 Hz. `pack`: Pack eines anderen, für das ein Mitarbeiter hochlädt. Antwort: `{ "id", "overview" }` |
+| `DELETE /files/{id}` | eigenen Ton löschen, verwendet: 409 |
+| `POST /packs`, `PUT`, `DELETE /packs/{id}` | anlegen, speichern, löschen |
+| `POST /packs/{id}/members`, `DELETE /packs/{id}/members/{userId}` | Mitarbeiter hinzufügen, entfernen |
+| `POST`, `DELETE /packs/{id}/submission` | einreichen mit `{ "rights": true }`, zurückziehen |
+| `PUT /choice` | `{ "packId": 3 }`, `null` = Töne des Spiels |
+| `GET /gallery?q=&page=` | freigegebene Packs, 24 je Seite, mit `files` |
+| `POST`, `DELETE /gallery/{id}/adoption` | Pack übernehmen oder abgeben |
+| `POST /reports` | `{ "packId", "reason" }`, höchstens 300 Zeichen. Antwort 204 |
+
+`content`: `{ "sounds": { "ring": { "file": "63f9…", "volume": 100 } }, "horns": { "rtw": { "file": "7c1e…", "volume": 80 } } }`. `volume` ist in Prozent, 10 bis 200. Schlüssel in `sounds`: `alert`,
+`ring`, `call`, `chat`, `alarm`, `done`, `horn-air`, `horn-electric` und `horn-` mit einer Organisation. Schlüssel in `horns` sind Fahrzeugtypen. Vorrang: Fahrzeugtyp, Organisation, Art des Horns.
+
 ## Symbole
 
 ### GET /api/v1/icons/{id}.png
@@ -2174,6 +2198,13 @@ Recht `MODERATION`.
 | `POST /moderation/graphics/alliance-images/{id}/delete` | `{ "reason" }`: entfernen, wer es hochgeladen hat, bekommt die Begründung ins Postfach |
 | `PUT /moderation/graphics/players/{id}/block` | `{ "blocked", "reason" }`: Gestalten sperren oder erlauben |
 | `DELETE /moderation/graphics/reports?user=` oder `?pack=` | Meldungen erledigen |
+| `GET /moderation/sounds` | Soundpacks: `pending`, `reports`, `usage` |
+| `GET /moderation/sounds/packs?q=&page=` | Galerie, 24 je Seite |
+| `POST /moderation/sounds/packs/{id}/approve` | freigeben |
+| `POST /moderation/sounds/packs/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
+| `GET /moderation/sounds/files?q=&page=` | Töne der Spieler, 60 je Seite |
+| `POST /moderation/sounds/files/{id}/delete` | `{ "reason" }`: Ton überall löschen |
+| `DELETE /moderation/sounds/reports/{pack}` | Meldungen erledigen |
 | `GET /moderation/own-missions` | Einsätze der Spieler: `pending`, `reports`, `blocked` (gesperrte Spieler darunter) |
 | `GET /moderation/own-missions/published?q=&org=&page=` | Galerie, 24 je Seite |
 | `POST /moderation/own-missions/{id}/approve` | `{ "base", "data"? }`: freigeben, mit `data` in geänderter Fassung. `base` ist `updatedAt` des geprüften Stands |
