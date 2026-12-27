@@ -604,7 +604,7 @@ export const useGame = defineStore('game', () => {
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
-    const [open, coming] = [true, false].map((state) => s.stagingAreas.filter((a) => isOpen(a, now.value) === state))
+    const [open, coming] = [true, false].map((state) => s.stagingAreas.filter((a) => isOpen(a, serverNow()) === state))
     stagingAreas.value = new Map(open!.map((a) => [a.id, a]))
     comingAreas.value = new Map(coming!.map((a) => [a.id, a]))
     containers.value = new Map(s.containers.map((c) => [c.id, c]))
@@ -819,7 +819,7 @@ export const useGame = defineStore('game', () => {
         void loadWorld()
         break
       case 'staging.updated':
-        if (!isOpen(event.data, now.value)) {
+        if (!isOpen(event.data, serverNow())) {
           comingAreas.value.set(event.data.id, event.data)
           triggerRef(comingAreas)
           break

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { announcedAreas } from '@/lib/staging'
+import { announcedAreas, isOpen } from '@/lib/staging'
 import type { StagingArea } from '@/lib/types'
 
 const NOW = Date.parse('2026-12-27T12:00:00Z')
@@ -14,6 +14,11 @@ describe('Hinweis auf eine globale Lage', () => {
       area(4, {}),
       area(5, { startsAt: '2026-12-27T18:00:00Z', userId: 7 }),
     ], NOW)
-    expect(list.map((a) => [a.area.id, a.open])).toEqual([[2, true], [1, false]])
+    expect(list.map((a) => a.area.id)).toEqual([2, 1])
+  })
+
+  it('kennt offene Räume, eigene sind es immer', () => {
+    const later = { opensAt: '2026-12-28T00:00:00Z' }
+    expect([isOpen(area(1, later), NOW), isOpen(area(1, { ...later, userId: 7 }), NOW), isOpen(area(1, {}), NOW)]).toEqual([false, true, true])
   })
 })
