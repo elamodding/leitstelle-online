@@ -80,10 +80,15 @@ class BorderController {
         out.append((char) (rest + 63));
     }
 
+    /** Nach einem Update liegt bis zum nächsten Einlesen noch der alte Stand vor, den soll kein Browser aufheben. */
+    private static boolean complete(String data) {
+        return data.contains("\"SEAT\"") || data.contains("\"TOWN\"");
+    }
+
     @GetMapping(value = "/api/v1/borders", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> borders() {
         var known = db.sql("SELECT data_json FROM borders LIMIT 1").query(String.class).optional();
-        return ResponseEntity.ok().cacheControl(known.isPresent() ? CacheControl.maxAge(Duration.ofDays(1)).cachePrivate() : CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(known.filter(BorderController::complete).isPresent() ? CacheControl.maxAge(Duration.ofDays(1)).cachePrivate() : CacheControl.noStore())
                 .body(known.orElse(states));
     }
 }

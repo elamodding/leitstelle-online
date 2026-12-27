@@ -5,10 +5,11 @@ import { hornTones } from '@/lib/siren'
 import { bus, playAlert, playChat, playEffect, sampleOf, startRinging, volumes } from '@/lib/sound'
 import { CHANNELS, MAX_VOLUME, type Channel } from '@/lib/volume'
 import { playCall, silence, speak } from '@/speech'
+import { hangUp, tell, unlock } from '@/telephone'
 
 /** Ein Regler je Art von Ton. Alles wirkt sofort und nur auf diesem Gerät. */
 const game = useGame()
-const shown = CHANNELS.filter(({ key }) => (key !== 'voice' && key !== 'ambience') || game.has('radioVoice'))
+const shown = CHANNELS.filter(({ key }) => (key === 'phone' ? game.has('phoneVoice') : (key !== 'voice' && key !== 'ambience') || game.has('radioVoice')))
 let stop: (() => void) | undefined
 const playing = ref<Channel>()
 
@@ -35,11 +36,16 @@ function test(channel: Channel) {
   else if (channel === 'chat') playChat()
   else if (channel === 'horn') horns()
   else if (channel === 'effects') playEffect(sampleOf('alarm') ? 'alarm' : 'done')
+  else if (channel === 'phone') {
+    unlock()
+    void tell([{ text: 'Hier brennt es, bitte kommen Sie schnell!', speaker: 'FEMALE', seed: 0 }], true)
+  }
   else if (channel === 'voice') void speak(CONTROL, { control: true }, true)
   else void speak(REPORT, { ambience: true }, true)
 }
 onUnmounted(() => {
   stop?.()
+  if (playing.value === 'phone') hangUp()
   if (playing.value === 'voice' || playing.value === 'ambience') silence()
 })
 const reset = () => { for (const { key } of CHANNELS) volumes[key] = 100 }

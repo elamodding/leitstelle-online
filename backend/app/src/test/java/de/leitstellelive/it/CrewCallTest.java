@@ -75,6 +75,7 @@ class CrewCallTest extends AllianceFixtures {
         long[] scene = waiting(player);
         calls.consider(scene[1]);
         JsonNode call = open(player);
+        assertThat(player.get("/api/v1/crew-calls/" + call.path("id").asLong() + "/voice/0").status()).as("klingelt noch").isEqualTo(404);
         assertThat(call.path("state").asText()).as("%s", missionView(player, scene[0]).get("requirements")).isEqualTo("RINGING");
         assertThat(call.get("opening").asText()).as("vor dem Abheben unbekannt").isEmpty();
         long id = call.get("id").asLong();
@@ -83,6 +84,9 @@ class CrewCallTest extends AllianceFixtures {
 
         call = player.post("/api/v1/crew-calls/" + id + "/answer", null).body();
         assertThat(call.get("opening").asText()).isNotBlank().doesNotContain("{");
+        assertThat(player.get("/api/v1/crew-calls/" + id + "/voice/0").status()).as("ohne echte Stimmen spricht der Browser").isEqualTo(204);
+        assertThat(player.get("/api/v1/crew-calls/" + id + "/voice/1").status()).isEqualTo(404);
+        assertThat(player().get("/api/v1/crew-calls/" + id + "/voice/0").status()).isEqualTo(404);
         assertThat(call.get("options")).hasSize(3);
         assertThat(say(player, id, "Moment, ich schaue nach.").body().get("state").asText()).isEqualTo("ACTIVE");
         assertThat(say(player, id, "In 5 Minuten").body().get("state").asText()).as("falsche Zeit").isEqualTo("ACTIVE");

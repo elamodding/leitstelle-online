@@ -108,6 +108,27 @@ export const request = <T>(method: string, path: string, body?: unknown): Promis
 /** Schickt eine Datei unverändert, die Art steht im Kopf der Anfrage. */
 export const upload = <T>(path: string, file: File): Promise<T> => send('POST', path, file, file.type)
 
+/** Wie `request`, die Antwort ist aber eine Datei. */
+export async function requestFile(path: string, body: unknown): Promise<ArrayBuffer> {
+  if (!csrfToken()) await fetch('/api/v1/config')
+  const response = await fetch(path, {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrfToken() ?? '') },
+  }).catch(() => {
+    throw new ApiError(0, 'Der Server ist nicht erreichbar.')
+  })
+  if (response.ok) return response.arrayBuffer()
+  const error = (await response.json().catch(() => ({}))) as { message?: string }
+  throw new ApiError(response.status, error.message ?? 'Der Server antwortet nicht richtig.')
+}
+
+/** Lädt eine Aufnahme. `undefined`, wenn der Server zu diesem Satz keine hat. */
+async function recording(path: string): Promise<ArrayBuffer | undefined> {
+  const response = await fetch(path, { signal: AbortSignal.timeout(RECORDING_MS) })
+  return response.status === 200 ? response.arrayBuffer() : undefined
+}
+/** Danach spricht lieber der Browser, als dass der Anrufer ewig schweigt. */
+const RECORDING_MS = 10_000
+
 /** Etwas länger, als der Webserver selbst auf eine Antwort wartet. */
 const GET_MS = 35_000
 
@@ -175,7 +196,7 @@ export const api = {
   disconnectLogin: (provider: LoginProvider) => request<void>('DELETE', `/api/v1/me/logins/${provider.toLowerCase()}`),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
   me: () => request<Profile>('GET', '/api/v1/me'),
-  borders: () => request<Borders>('GET', '/api/v1/borders'),
+  borders: () => request<Borders>('GET', '/api/v1/borders?stand=2'),
   state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
   world: () => request<World>('GET', '/api/v1/world'),
   newsletter: () => request<NewsletterState>('GET', '/api/v1/newsletter'),
@@ -474,6 +495,7 @@ export const api = {
   weather: (at: { lat: number; lon: number }) => request<WeatherNow>('GET', `/api/v1/weather?lat=${at.lat}&lon=${at.lon}`),
   pair: (vehicleId: number, partnerId?: number) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/partner`, { partnerId }),
   standby: (vehicleId: number, standby: boolean) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/standby`, { standby }),
+  recording,
   answerCall: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/call/answer`),
   saveProtocol: (missionId: number, fields: Protocol) =>
     request<void>('PUT', `/api/v1/missions/${missionId}/call/protocol`, { fields }),

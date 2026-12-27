@@ -76,7 +76,7 @@ class EmergencyCallTest extends AllianceFixtures {
         assertThat(view.at("/call/answers")).isEmpty();
         assertThat(view.at("/call/options")).hasSize(3);
         assertThat(view.get("call").properties()).extracting(Map.Entry::getKey)
-                .containsExactlyInAnyOrder("state", "answered", "opening", "answers", "options");
+                .containsExactlyInAnyOrder("state", "answered", "opening", "answers", "options", "speaker");
         assertThat(view.toString()).doesNotContain(template(TRUTH).description(), "Teststraße",
                 template(TRUTH).call().what());
 

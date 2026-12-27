@@ -1,5 +1,5 @@
 /** Lautstärken in Prozent, nur auf diesem Gerät. */
-export type Channel = 'master' | 'missions' | 'ring' | 'call' | 'voice' | 'ambience' | 'horn' | 'chat' | 'effects'
+export type Channel = 'master' | 'missions' | 'ring' | 'call' | 'voice' | 'ambience' | 'phone' | 'horn' | 'chat' | 'effects'
 
 export const CHANNELS: { key: Channel; label: string; hint?: string }[] = [
   { key: 'master', label: 'Gesamt', hint: 'Wirkt auf alles zusammen.' },
@@ -8,6 +8,7 @@ export const CHANNELS: { key: Channel; label: string; hint?: string }[] = [
   { key: 'call', label: 'Tonruf bei Sprechwünschen' },
   { key: 'voice', label: 'Stimmen im Funk' },
   { key: 'ambience', label: 'Hintergrund im Funk' },
+  { key: 'phone', label: 'Stimmen am Telefon', hint: 'Anrufer beim Notruf und Besatzungen im Einzelruf.' },
   { key: 'horn', label: 'Martinshörner auf der Karte' },
   { key: 'chat', label: 'Chatnachrichten' },
   { key: 'effects', label: 'Alarmieren und Einsatzende', hint: 'Nur zu hören, wenn dein Soundpack dafür einen Ton hat.' },

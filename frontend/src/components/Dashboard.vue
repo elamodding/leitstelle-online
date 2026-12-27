@@ -141,6 +141,7 @@ function closeBuild() {
 }
 
 // Karte zeigen, wenn dort etwas platziert oder zentriert werden soll.
+watch(() => game.layerMenu, (open) => open && (tab.value = 'map'))
 watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
   if (placing || focus !== oldFocus) tab.value = 'map'
 })

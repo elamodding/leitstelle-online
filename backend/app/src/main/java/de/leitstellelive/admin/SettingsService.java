@@ -420,6 +420,10 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.crewCalls", "Einzelruf: Besatzungen rufen bei schwierigen Lagen selten an", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.radioVoice", "Lagemeldungen und Einzelrufe mit Stimme vorlesen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.phoneVoice", "Anrufer und Besatzungen am Telefon sprechen lassen", Kind.BOOLEAN, 0, 1),
+            system("Stimmen am Telefon", "speech.monthlyCharacters", "ElevenLabs: höchstens so viele Zeichen im Monat, 0 = nur schon Aufgenommenes", Kind.INTEGER, 0, 50_000_000),
+            system("Stimmen am Telefon", "speech.perPlayerDay", "ElevenLabs: höchstens so viele neue Aufnahmen je Spieler und Tag", Kind.INTEGER, 1, 5_000),
+            system("Stimmen am Telefon", "speech.keepDays", "Aufnahmen löschen, die so viele Tage niemand gehört hat", Kind.INTEGER, 1, 3_650),
             system("Funktionen", "feature.practice", "Übungsstadt für neue Spieler, die Bauplätze stehen unter „Texte“", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.staffTags", "Teamränge neben den Namen von Teammitgliedern zeigen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));

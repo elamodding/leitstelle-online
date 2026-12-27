@@ -1,7 +1,7 @@
-import { request, upload } from '@/lib/api'
+import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { OwnMissionWork,
-  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -294,6 +294,12 @@ export const adminApi = {
   saveAi: (body: { key: string; url: string; model: string }) => put<AiState>('/ai', body),
   aiOff: () => remove<AiState>('/ai'),
   testAi: (text: string) => post<AiAttempt>('/ai/test', { text }),
+  speech: () => get<SpeechState>('/speech'),
+  speechChoices: (key: string) => post<SpeechChoices>('/speech/choices', { key }),
+  speechSample: (body: { key: string; model: string; voice: string; text: string }) => requestFile(`${ROOT}/speech/sample`, body),
+  saveSpeech: (body: { key: string; model: string; voices: SpeechState['voices'] }) => put<SpeechState>('/speech', body),
+  speechOff: () => remove<SpeechState>('/speech'),
+  clearSpeech: () => remove<SpeechState>('/speech/clips'),
   radioLines: () => get<RadioLines>('/ai/radio'),
   writeRadioLines: () => post<RadioLines>('/ai/radio'),
   deleteRadioLine: (id: number) => remove<RadioLines>(`/ai/radio/${id}`),

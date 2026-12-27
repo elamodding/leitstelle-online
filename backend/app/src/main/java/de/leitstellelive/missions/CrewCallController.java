@@ -1,5 +1,7 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.speech.Speaker;
+import de.leitstellelive.speech.SpeechService;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -7,9 +9,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,8 +34,10 @@ class CrewCallController {
 
     private final CrewCalls calls;
     private final RateLimiter limiter;
+    private final SpeechService speech;
 
-    CrewCallController(CrewCalls calls, RateLimiter limiter) {
+    CrewCallController(CrewCalls calls, RateLimiter limiter, SpeechService speech) {
+        this.speech = speech;
         this.calls = calls;
         this.limiter = limiter;
     }
@@ -37,6 +45,16 @@ class CrewCallController {
     @PostMapping("/answer")
     CrewCalls.View answer(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return calls.answer(user.id(), id);
+    }
+
+    /** Ein Satz der Besatzung als Aufnahme. 204, wenn es keine gibt, dann spricht der Browser. */
+    @GetMapping("/voice/{line}")
+    ResponseEntity<byte[]> voice(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable int line) {
+        CrewCalls.Spoken spoken = calls.spoken(user.id(), id, line);
+        return speech.say(user.id(), Speaker.CREW, spoken.vehicleId(), spoken.text())
+                .map(audio -> ResponseEntity.ok().contentType(MediaType.parseMediaType("audio/mpeg"))
+                        .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate()).body(audio))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PostMapping("/say")

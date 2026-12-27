@@ -19,8 +19,15 @@ const line = computed(() => lines.value[0])
 /** Einzelruf einer Besatzung. Er steht vor den Notrufen, denn er wartet nicht lange. */
 const crew = computed(() => (game.dialog?.kind !== 'crewCall' && (game.crewCall?.state === 'RINGING' || game.crewCall?.state === 'ACTIVE') ? game.crewCall : undefined))
 
+/** Auf dem Handy ist neben einem laufenden Gespräch und dem Menü der Karte kein Platz, danach steht die Zeile wieder da. */
+const covered = computed(() => {
+  const open = game.dialog?.kind === 'mission' ? game.missions.get(game.dialog.id) : undefined
+  return game.dialog?.kind === 'crewCall' || !!open && isRinging(open) || game.layerMenu
+})
+
 async function pickUpCrew(call: CrewCall) {
   if (call.state === 'RINGING') {
+    game.readyToTalk()
     const answered = await game.attempt(() => api.answerCrew(call.id))
     if (!answered) return
     game.adoptCrewCall(answered)
@@ -29,13 +36,16 @@ async function pickUpCrew(call: CrewCall) {
 }
 
 async function pickUp(mission: Mission) {
-  if (!mission.call?.answered) await game.attempt(() => api.answerCall(mission.id))
+  if (!mission.call?.answered) {
+    game.pickUp(mission.id)
+    await game.attempt(() => api.answerCall(mission.id))
+  }
   if (game.missions.has(mission.id)) game.dialog = { kind: 'mission', id: mission.id }
 }
 </script>
 
 <template>
-  <aside v-if="(line || crew) && !viewedPlayer" class="lines" :class="{ raised: game.dialog?.kind === 'mission' }" aria-label="Wartende Anrufe">
+  <aside v-if="(line || crew) && !viewedPlayer" class="lines" :class="{ raised: game.dialog?.kind === 'mission', covered }" aria-label="Wartende Anrufe">
     <p v-if="crew" class="crew" :class="{ held: crew.state === 'ACTIVE' }" role="status">
       <OrgIcon class="phone" org="call" />
       <span>{{ crew.state === 'ACTIVE' ? 'Einzelruf gehalten' : 'Einzelruf' }}<small>{{ crew.callsign }}</small></span>
@@ -65,5 +75,5 @@ small { display: block; font-weight: 400; }
 @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 @keyframes shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
-@media (max-width: 600px) { .lines { left: 10px; right: 10px; bottom: 76px; width: auto; translate: none; } .raised { bottom: 200px; } }
+@media (max-width: 600px) { .lines { left: 10px; right: 10px; bottom: 76px; width: auto; translate: none; } .raised { bottom: 200px; } .covered { display: none; } }
 </style>

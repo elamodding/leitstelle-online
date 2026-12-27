@@ -1,6 +1,7 @@
 package de.leitstellelive.missions;
 
 import de.leitstellelive.content.Extra;
+import de.leitstellelive.speech.Speaker;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -69,9 +70,10 @@ public record MissionView(long id, long version, String org, String keyword, Str
     /**
      * @param answered vorher klingelt es nur, {@code opening} ist dann leer
      * @param options  Stichworte zur Auswahl, nach der Einstufung leer
+     * @param speaker  wer am Apparat ist, damit die Stimme passt, vor dem Abheben {@code null}
      */
     public record CallView(EmergencyCalls.CallState state, boolean answered, String opening, List<Answer> answers,
-                           List<Choice> options) {
+                           List<Choice> options, Speaker speaker) {
     }
 
     /** @param topics worüber die Antwort Auskunft gibt @param said eigene Worte des Spielers statt einer vorgegebenen Frage */

@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import type { CrewCall } from '@/lib/types'
+import { silenceCall } from '@/speech'
+import { leaveCall } from '@/telephone'
 import BaseDialog from './BaseDialog.vue'
+import ListenButton from './ListenButton.vue'
+import PhoneVoice from './PhoneVoice.vue'
 
 /** Einzelruf: Eine Besatzung fragt nach ihrer Verstärkung, der Spieler gibt Auskunft. Der Einsatz lässt sich nebenher nachsehen. */
 const props = defineProps<{ call: CrewCall }>()
@@ -34,6 +38,7 @@ const missing = computed(() => (mission.value?.requirements ?? []).filter((r) =>
 async function say(text: string) {
   const said = text.trim()
   if (!said || busy.value) return
+  game.readyToTalk()
   busy.value = true
   pending.value = said
   words.value = ''
@@ -45,7 +50,14 @@ async function say(text: string) {
   await nextTick()
   field.value?.focus()
 }
+const callId = props.call.id
+function quiet() {
+  leaveCall('crew', callId)
+  silenceCall(`crew:${callId}`)
+}
+onUnmounted(quiet)
 async function hangUp() {
+  quiet()
   busy.value = true
   await game.attempt(() => api.hangUpCrew(props.call.id))
   busy.value = false
@@ -63,13 +75,14 @@ function toMission() {
       <section>
         <h3>Gespräch</h3>
         <dl class="transcript" aria-live="polite">
-          <dt class="crew">Besatzung</dt><dd class="crew">{{ call.opening }}</dd>
+          <dt class="crew">Besatzung</dt><dd class="crew">{{ call.opening }} <ListenButton :crew="call" :at="0" :text="call.opening" /></dd>
           <template v-for="(turn, i) in call.talk" :key="i">
             <dt>Leitstelle</dt><dd>{{ turn.said }}</dd>
-            <dt class="crew">Besatzung</dt><dd class="crew">{{ turn.reply }}</dd>
+            <dt class="crew">Besatzung</dt><dd class="crew">{{ turn.reply }} <ListenButton :crew="call" :at="i + 1" :text="turn.reply" /></dd>
           </template>
           <template v-if="pending"><dt>Leitstelle</dt><dd>{{ pending }}</dd><dt class="crew">Besatzung</dt><dd class="muted">überlegt …</dd></template>
         </dl>
+        <PhoneVoice />
         <template v-if="!ended">
           <form class="talk" @submit.prevent="say(words)">
             <input ref="field" v-model="words" class="input" :maxlength="LENGTH" :readonly="busy" autocomplete="off" autofocus aria-label="Deine Auskunft" placeholder="Antworte frei, z. B. „Der ist in vier Minuten bei Ihnen.“" />

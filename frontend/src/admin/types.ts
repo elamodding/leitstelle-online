@@ -1,6 +1,6 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type { OwnMissionEntry, Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
-  Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
+  Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Speaker, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, SoundGalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
   StagingArea, StagingGuest, WeatherKind,
@@ -892,6 +892,19 @@ export interface MailState {
   channels: ('DISCORD' | 'MAIL')[]
 }
 
+/** Echte Stimmen am Telefon über ElevenLabs. `voices`: Kennungen je Sprecher */
+export interface SpeechState {
+  active: boolean
+  model: string
+  voices: Partial<Record<Speaker, string[]>>
+  usage: { month: number; clips: number; bytes: number }
+  perMonth: number
+  last?: { at: string; error?: string }
+}
+export interface SpeechChoices {
+  models: { id: string; name: string }[]
+  voices: { id: string; name: string; gender: string; age: string; language: string }[]
+}
 export interface AiState {
   active: boolean
   hasKey: boolean

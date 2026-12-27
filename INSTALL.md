@@ -236,7 +236,7 @@ sudo leitstelle-live reset
 Ein Menü fragt ab, was gelöscht wird: Einsätze, Gebäude, Verbände, Kontostände, Chats, Tickets, Spielerkonten, Teamkonten,
 eigene Inhalte, Einstellungen, Protokolle oder alles. Zur Bestätigung tippst du LÖSCHEN. Vorher entsteht ein Backup, während
 des Löschens ist das Spiel kurz gestoppt. Danach müssen sich alle neu anmelden. Hast du die Teamkonten gelöscht, legst du mit
-`leitstelle-live create-admin` ein neues Admin-Konto an. Mit den Einstellungen verschwinden auch die Zugänge zu KI und Discord. Straßendaten und Adressen bleiben immer erhalten.
+`leitstelle-live create-admin` ein neues Admin-Konto an. Mit den Einstellungen verschwinden auch die Zugänge zu KI, echten Stimmen und Discord. Straßendaten und Adressen bleiben immer erhalten.
 
 ### Discord-Bot
 

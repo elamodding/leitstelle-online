@@ -1,24 +1,30 @@
 <script setup lang="ts">
-import { useAttrs } from 'vue'
+import { onUnmounted, useAttrs } from 'vue'
 import { questionLabel } from '@/lib/call'
-import type { CallQuestion, EmergencyCall } from '@/lib/types'
+import { GREETING } from '@/lib/callLines'
+import type { CallQuestion, EmergencyCall, Mission } from '@/lib/types'
+import { leaveCall } from '@/telephone'
+import ListenButton from './ListenButton.vue'
 
 /** Wer auf `adopt` hört, bekommt je Antwort einen Knopf zum Übernehmen ins Protokoll. */
 defineOptions({ inheritAttrs: false })
-defineProps<{ call: EmergencyCall }>()
+const props = defineProps<{ call: EmergencyCall; mission: Mission }>()
 const attrs = useAttrs()
 const adopt = (topics: CallQuestion[], text: string) => (attrs.onAdopt as (q: CallQuestion[], t: string) => void)(topics, text)
+// Mit dem Gespräch verschwindet auch die Stimme, egal in welchem Fenster es stand.
+onUnmounted(() => leaveCall('call', props.mission.id))
 </script>
 
 <template>
   <dl class="transcript" aria-live="polite">
-    <dt>Leitstelle</dt><dd>Notruf Feuerwehr, Rettungsdienst und Polizei, bitte sprechen.</dd>
-    <dt class="caller">Anrufer</dt><dd class="caller">{{ call.opening }}</dd>
+    <dt>Leitstelle</dt><dd>{{ GREETING }}</dd>
+    <dt class="caller">Anrufer</dt><dd class="caller">{{ call.opening }} <ListenButton :mission="mission" :at="0" :text="call.opening" /></dd>
     <template v-for="(answer, i) in call.answers" :key="i">
       <dt>Leitstelle</dt><dd>{{ answer.said ?? questionLabel(answer.topics[0]!) }}</dd>
       <dt class="caller">Anrufer</dt>
       <dd class="caller">
         {{ answer.text }}
+        <ListenButton :mission="mission" :at="i + 1" :text="answer.text" />
         <button v-if="$attrs.onAdopt" class="btn btn-small" title="Ins Protokoll übernehmen" :aria-label="`Ins Protokoll übernehmen: ${answer.said ?? questionLabel(answer.topics[0]!)}`" @click="adopt(answer.topics, answer.text)">+</button>
       </dd>
     </template>

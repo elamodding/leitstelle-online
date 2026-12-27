@@ -1,4 +1,4 @@
-/** Grenzen der Bundesländer, Landkreise und kreisfreien Städte auf der Karte. */
+/** Grenzen der Bundesländer, Landkreise und Städte auf der Karte. */
 import L from 'leaflet'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { api } from './api'
@@ -9,25 +9,29 @@ export const BORDER_KINDS: { key: BorderKind; name: string }[] = [
   { key: 'STATE', name: 'Bundesländer' },
   { key: 'DISTRICT', name: 'Landkreise' },
   { key: 'CITY', name: 'Kreisfreie Städte' },
+  { key: 'SEAT', name: 'Kreisstädte und Große Kreisstädte' },
+  { key: 'TOWN', name: 'Weitere Städte' },
 ]
 
 /** Ab dieser Zoomstufe ist Platz für die Namen. */
-const LABEL_ZOOM: Record<BorderKind, number> = { STATE: 6, DISTRICT: 9, CITY: 9 }
+const LABEL_ZOOM: Record<BorderKind, number> = { STATE: 6, DISTRICT: 9, CITY: 9, SEAT: 10, TOWN: 11 }
 const STORED = 'borders'
 
 const style = (kind: BorderKind, dark: boolean): L.PolylineOptions => ({
   STATE: { color: dark ? '#f2f2f2' : '#2b2b2e', weight: 3, opacity: 0.75 },
   DISTRICT: { color: dark ? '#c9c9cc' : '#5a5a5f', weight: 1.5, opacity: 0.8, dashArray: '6 4' },
   CITY: { color: dark ? '#ff6b70' : '#b8101a', weight: 1.8, opacity: 0.85 },
+  SEAT: { color: dark ? '#ffb066' : '#b35400', weight: 1.6, opacity: 0.85 },
+  TOWN: { color: dark ? '#a9a9ad' : '#77777c', weight: 1, opacity: 0.8, dashArray: '2 4' },
 })[kind]
 
 /** Was angezeigt wird, merkt sich das Gerät. Anfangs ist alles aus. */
 export function useBorders(map: () => L.Map | undefined, dark: Ref<boolean>) {
   const stored = (localStorage.getItem(STORED) ?? '').split(',')
-  const shown = reactive({ STATE: stored.includes('STATE'), DISTRICT: stored.includes('DISTRICT'), CITY: stored.includes('CITY') })
+  const shown = reactive(Object.fromEntries(BORDER_KINDS.map(({ key }) => [key, stored.includes(key)])) as Record<BorderKind, boolean>)
   const failed = ref(false)
-  /** Der Server hat die Kreise noch nicht eingelesen. */
-  const incomplete = ref(false)
+  /** Arten, die der Server noch nicht eingelesen hat. */
+  const missing = ref<BorderKind[]>([])
   const lines = new Map<BorderKind, L.Polyline>()
   const labels = new Map<BorderKind, L.LayerGroup>()
   const renderer = L.canvas({ padding: 0.3, pane: 'borders' })
@@ -49,7 +53,7 @@ export function useBorders(map: () => L.Map | undefined, dark: Ref<boolean>) {
 
   function build(data: Borders) {
     const paths = data.lines.map((l) => ({ kinds: l.kinds.split(' '), points: decodePath(l.path) }))
-    incomplete.value = !data.regions.some((r) => r.kind === 'DISTRICT')
+    missing.value = BORDER_KINDS.map((k) => k.key).filter((key) => !data.regions.some((r) => r.kind === key))
     for (const { key } of BORDER_KINDS) {
       lines.set(key, L.polyline(paths.filter((p) => p.kinds.includes(key)).map((p) => p.points), { ...style(key, dark.value), renderer, interactive: false, smoothFactor: 1.5 }))
       labels.set(key, L.layerGroup(data.regions.filter((r) => r.kind === key).map((r) => {
@@ -93,5 +97,5 @@ export function useBorders(map: () => L.Map | undefined, dark: Ref<boolean>) {
   })
   watch(dark, () => lines.forEach((line, key) => line.setStyle(style(key, dark.value))))
 
-  return { shown, failed, incomplete, start }
+  return { shown, failed, missing, start }
 }

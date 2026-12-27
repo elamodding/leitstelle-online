@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { transmit, callTone, type Approach, type Scene, type Transmission } from './lib/radioSound'
 import { audio, bus, playSample, sampleOf, volumes } from './lib/sound'
 import { clipsFor, speakerOf, type Voices } from './lib/voice'
@@ -11,11 +11,18 @@ export interface Speaker {
   approach?: () => Approach | undefined
   /** Geräusche der Umgebung mitsenden */
   ambience?: boolean
+  /** Kennzeichnet einen Satz im Einzelruf, solange er zu hören ist */
+  key?: string
 }
 
 /** Reden mehrere durcheinander, werden weitere Funksprüche nicht mehr vorgelesen. */
 const MAX_WAITING = 6
 const PAUSE_MS = 250
+/** Stockt das Netz, soll nicht das ganze Gespräch warten. */
+const LOAD_MS = 8000
+
+/** Satz eines Einzelrufs, der gerade als Funkspruch läuft. */
+export const reading = ref<string>()
 
 /** Verzeichnis der Aufnahmen, leer bis zum ersten Laden. */
 export const voices = shallowRef<Voices>()
@@ -33,8 +40,8 @@ let queue: { clips: string[]; scene: Scene[]; speaker: Speaker }[] = []
 let output: GainNode | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
-async function load(context: AudioContext, name: string): Promise<AudioBuffer> {
-  const response = await fetch(`/funk/${name}.mp3`)
+export async function loadRecording(context: AudioContext, name: string): Promise<AudioBuffer> {
+  const response = await fetch(`/funk/${name}.mp3`, { signal: AbortSignal.timeout?.(LOAD_MS) })
   if (!response.ok) throw new Error(`Aufnahme ${name} fehlt`)
   return context.decodeAudioData(await response.arrayBuffer())
 }
@@ -45,6 +52,7 @@ async function next() {
   const proceed = () => {
     if (queue[0] !== line) return
     queue.shift()
+    reading.value = undefined
     void next()
   }
   try {
@@ -52,15 +60,16 @@ async function next() {
     const near = () => (line.scene.length ? line.speaker.approach?.() : undefined)
     const helicopter = near()
     // Ohne Hintergrund bleibt der Funkspruch verständlich, eine fehlende Aufnahme davon ist kein Grund zu schweigen.
-    const background = (name: Scene) => load(context, `umgebung/${name}`).catch(() => undefined)
+    const background = (name: Scene) => loadRecording(context, `umgebung/${name}`).catch(() => undefined)
     const [clips, scene, rotor] = await Promise.all([
-      Promise.all(line.clips.map((c) => load(context, c))),
+      Promise.all(line.clips.map((c) => loadRecording(context, c))),
       Promise.all(line.scene.map(background)),
       helicopter && !helicopter.horn ? background('rotor') : undefined,
     ])
     if (queue[0] !== line) return
     // Ohne Eingabe des Nutzers verbietet der Browser den Ton, dann verfällt der Funkspruch.
     if (context.state !== 'running') return silence()
+    reading.value = line.speaker.key
     output = context.createGain()
     output.connect(bus('voice'))
     const transmission: Transmission = { clips, scene: scene.filter((s) => !!s), rotor, approach: near(), handheld: !line.speaker.control, ambience: gainOf(volumes.ambience) }
@@ -76,6 +85,19 @@ export function silence() {
   output?.disconnect()
   output = undefined
   queue = []
+  reading.value = undefined
+}
+
+/** Bricht nur die Sätze eines Gesprächs ab, andere Funksprüche gehen weiter. */
+export function silenceCall(conversation: string) {
+  const own = (line: (typeof queue)[number]) => !!line.speaker.key?.startsWith(`${conversation}:`)
+  if (!queue.some(own)) return
+  const rest = queue.filter((line) => !own(line))
+  if (own(queue[0]!)) {
+    silence()
+    queue = rest
+    void next()
+  } else queue = rest
 }
 
 /** Liest einen Funkspruch vor. @param urgent bricht ab, was gerade gesprochen wird */

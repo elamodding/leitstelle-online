@@ -50,7 +50,7 @@ function noiseOf(context: BaseAudioContext): AudioBuffer {
   return noise!
 }
 
-function filter(context: BaseAudioContext, type: BiquadFilterType, frequency: number, q = 0.7, gain = 0) {
+export function filter(context: BaseAudioContext, type: BiquadFilterType, frequency: number, q = 0.7, gain = 0) {
   const node = context.createBiquadFilter()
   node.type = type
   node.frequency.value = frequency
@@ -84,7 +84,7 @@ function radio(context: BaseAudioContext, target: AudioNode, handheld: boolean):
   return input
 }
 
-function hiss(context: BaseAudioContext, target: AudioNode, start: number, length: number, level: number) {
+export function hiss(context: BaseAudioContext, target: AudioNode, start: number, length: number, level: number) {
   const source = context.createBufferSource()
   source.buffer = noiseOf(context)
   source.loop = true
@@ -98,7 +98,7 @@ function hiss(context: BaseAudioContext, target: AudioNode, start: number, lengt
   source.stop(start + length)
 }
 
-function beep(context: BaseAudioContext, target: AudioNode, frequency: number, start: number, length: number, level: number) {
+export function beep(context: BaseAudioContext, target: AudioNode, frequency: number, start: number, length: number, level: number) {
   const oscillator = context.createOscillator()
   oscillator.frequency.value = frequency
   const gain = context.createGain()
@@ -111,7 +111,7 @@ function beep(context: BaseAudioContext, target: AudioNode, frequency: number, s
   oscillator.stop(start + length)
 }
 
-function loop(context: BaseAudioContext, target: AudioNode, buffer: AudioBuffer, start: number, end: number, level: AudioNode | number) {
+export function loop(context: BaseAudioContext, target: AudioNode, buffer: AudioBuffer, start: number, end: number, level: AudioNode | number) {
   const source = context.createBufferSource()
   source.buffer = buffer
   source.loop = true

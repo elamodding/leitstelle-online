@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { besideRail } from '@/lib/flyout'
 import UiIcon from './UiIcon.vue'
 
 /** Mehrere Punkte des Hauptmenüs hinter einem: am großen Bildschirm klappen sie neben der Leiste auf, sonst darunter. */
@@ -9,14 +10,12 @@ const button = useTemplateRef<HTMLButtonElement>('button')
 const panel = useTemplateRef<HTMLElement>('panel')
 const place = ref<Record<string, string>>({})
 const id = useId()
-const EDGE = 8
 
 /** Neben der Leiste, auf der Seite mit Platz und ganz im Bild. */
 function arrange() {
-  const [from, box] = [button.value?.getBoundingClientRect(), panel.value]
+  const [from, box] = [button.value, panel.value]
   if (!from || !box || !window.matchMedia('(min-width: 1200px)').matches) return void (place.value = {})
-  const left = from.left < window.innerWidth / 2 ? from.right + EDGE : from.left - EDGE - box.offsetWidth
-  place.value = { left: `${left}px`, top: `${Math.max(EDGE, Math.min(from.top, window.innerHeight - EDGE - box.offsetHeight))}px` }
+  place.value = besideRail(from, box)
 }
 watch(open, (now) => now && void nextTick(arrange))
 function escape(event: KeyboardEvent) {

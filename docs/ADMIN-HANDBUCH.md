@@ -611,6 +611,14 @@ Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System
   „Leitstellengebäude“ ein. Zu hören ist es erst, wenn der Spieler im Funk auf ▶ drückt
 - **Stimmen:** „Lagemeldungen und Einzelrufe mit Stimme vorlesen“ unter „System“, „Funktionen“. Gesprochen wird ein Sprechwunsch erst, wenn der Spieler
   ihn annimmt. Die Geräusche im Hintergrund schaltet er einzeln ab. Spieler schalten die Stimmen für sich im Funk oder in den Einstellungen ab
+- **Stimmen am Telefon:** Bei Notrufen und Einzelrufen sprechen Anrufer und Besatzungen. Ab Werk liest der Browser des Spielers vor. Schalter unter „System“, „Funktionen“
+- **Echte Stimmen:** Unter „Server und KI“, „KI“ richtet die Inhaberin oder der Inhaber ElevenLabs ein:
+  1. Schlüssel dort anlegen, mit Zugriff auf Sprachausgabe, Stimmen und Modelle, und passende deutsche Stimmen zu „My Voices“ hinzufügen
+  2. Schlüssel eintragen und „Schlüssel prüfen und Stimmen laden“ drücken
+  3. Modell wählen („Flash“ ist am schnellsten und verbraucht am wenigsten) und Stimmen für Anruferinnen, Anrufer, Kinder und Besatzungen ankreuzen. „Anhören“ spielt einen Probesatz
+  4. „Speichern und einschalten“
+- Jeder Satz wird je Stimme nur einmal aufgenommen und dann aufgehoben. Grenzen für Zeichen im Monat, neue Sätze je Spieler und Tag und die Aufbewahrung stehen unter „System“, „Stimmen am Telefon“.
+  Ist eine Grenze erreicht oder der Dienst gestört, liest der Browser vor. „Aufnahmen löschen“ leert den Vorrat, zum Beispiel nach einem Wechsel der Stimmen
 
 ## Leitstelle und Disponenten
 
@@ -1086,6 +1094,11 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 über die Kommandozeile.
 
 ## Datenschutz
+
+### Echte Stimmen
+
+- Nur mit eingerichtetem ElevenLabs. Dorthin geht der Text des Anrufers oder der Besatzung, auch Einsatzadresse, Funkrufname und Antworten der KI. Name, E-Mail und IP-Adresse des Spielers nicht
+- Die Aufnahmen liegen in der Datenbank, ohne Bezug zum Spieler, und verschwinden, wenn sie 60 Tage niemand gehört hat
 
 ### Anmeldeprotokoll
 

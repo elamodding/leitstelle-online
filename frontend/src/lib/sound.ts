@@ -6,8 +6,17 @@ let context: AudioContext | undefined
 /** Browser erlauben Ton erst nach einer Eingabe des Nutzers. */
 export function audio(): AudioContext {
   context ??= new AudioContext()
-  if (context.state === 'suspended') void context.resume()
+  // Safari kennt neben „suspended“ auch „interrupted“, etwa nach einem Anruf.
+  if (context.state !== 'running') void context.resume().catch(() => undefined)
   return context
+}
+
+/** Wartet kurz, bis der Browser den Ton freigibt. @return ob etwas zu hören sein wird */
+export async function ready(context: AudioContext): Promise<boolean> {
+  if (context.state !== 'running') {
+    await Promise.race([context.resume().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 400))])
+  }
+  return context.state === 'running'
 }
 
 const KEY = 'volumes'

@@ -46,7 +46,11 @@ const hasRewards = computed(() => (own.value && (game.world.events.length > 0 ||
 /** Aufgeklapptes Menü, immer nur eines. */
 type Group = 'rewards' | 'overview' | 'settings'
 const group = ref<Group>()
-const toggle = (key: Group) => (now: boolean) => (group.value = now ? key : undefined)
+const toggle = (key: Group) => (now: boolean) => {
+  group.value = now ? key : undefined
+  // Beide klappen an derselben Stelle auf.
+  if (now) game.layerMenu = false
+}
 watch(open, (now) => now || (group.value = undefined))
 
 function choose(event: MouseEvent) {
@@ -67,6 +71,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 
 <template>
   <nav id="menu" class="rail" :class="{ open }" aria-label="Hauptmenü" @click="choose" @keydown.esc="open = false">
+    <button v-if="second.parts.map" class="item" data-guide="layers" title="Wachen, Grenzen, Abdeckung und mehr auf der Karte ein- und ausblenden" :aria-expanded="game.layerMenu" @click="game.layerMenu = !game.layerMenu"><UiIcon name="map" :size="20" /><span>Ebenen</span></button>
     <button
       v-if="quests.available" class="item" title="Tägliche, wöchentliche und monatliche Missionen"
       :aria-label="quests.ready ? `Missionen, ${quests.ready} geschafft` : 'Missionen'" @click="game.dialog = { kind: 'quests' }"

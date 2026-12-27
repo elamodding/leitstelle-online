@@ -19,7 +19,9 @@ import { secondRole } from './lib/second'
 import { hornSample, hush, playAlert, playChat, playEffect } from './lib/sound'
 import { loadSamples } from './sounds'
 import { hornOf } from './lib/siren'
-import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
+import { canSpeak, loadVoices, playCall, silence, silenceCall, speak, type Speaker } from './speech'
+import { hangUp, tell, unlock } from './telephone'
+import { callLines, crewLine, type CallLine } from './lib/callLines'
 import { useBoard } from './board'
 import { useFriends } from './friends'
 import { useBank, useClinics, useMarket, useSites } from './lists'
@@ -198,7 +200,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -271,6 +273,8 @@ export const useGame = defineStore('game', () => {
   /** Geräusche der Einsatzstelle im Funkspruch, nur auf diesem Gerät */
   /** Das Alarmierungsfenster schließt sich nach dem Alarmieren. */
   const closeAfterAlarm = ref(localStorage.getItem('closeAfterAlarm') === 'on')
+  /** Anrufer und Besatzungen am Telefon sprechen. */
+  const phoneVoice = ref((localStorage.getItem('phoneVoice') ?? localStorage.getItem('sound')) !== 'off')
   const ambience = ref(localStorage.getItem('ambience') !== 'off')
   const now = ref(Date.now())
 
@@ -1051,6 +1055,8 @@ export const useGame = defineStore('game', () => {
   /** Beendet Verbindung und Abfragen. Eine noch laufende Abfrage wird durch die neue ID verworfen. */
   function stop() {
     silence()
+    hangUp()
+    callsHeard.clear()
     accepted.clear()
     heard.clear()
     loadId++
@@ -1113,6 +1119,8 @@ export const useGame = defineStore('game', () => {
   /** Der Chat ohne die Nachrichten ignorierter Spieler. */
   const shownChat = computed(() => chat.value.filter((m) => !ignored.value.has(m.userId)))
 
+  /** Das Menü „Ebenen“: Der Knopf sitzt in der Seitenleiste, die Karte zeigt es an. */
+  const layerMenu = ref(false)
   const darkMap = ref(localStorage.getItem('darkMap') === 'on')
   watch(darkMap, (on) => localStorage.setItem('darkMap', on ? 'on' : 'off'))
 
@@ -1134,6 +1142,52 @@ export const useGame = defineStore('game', () => {
     if (!voice.value || !has('radioVoice') || viewedPlayer) return
     const mission = missionId ? missions.value.get(missionId) : undefined
     void speak(text, { ...speaker, mission, ambience: ambience.value, approach: () => mission && approaching(mission.id, vehicleId) }, urgent)
+  }
+
+  const phoneOn = () => phoneVoice.value && has('phoneVoice') && !viewedPlayer
+  function togglePhoneVoice() {
+    phoneVoice.value = !phoneVoice.value
+    localStorage.setItem('phoneVoice', phoneVoice.value ? 'on' : 'off')
+    if (phoneVoice.value) unlock()
+    else {
+      hangUp()
+      if (crewCall.value) silenceCall(`crew:${crewCall.value.id}`)
+    }
+  }
+  /** Im Klick aufrufen, der ein Gespräch eröffnet: Später dürfte die Seite nicht mehr von selbst sprechen. */
+  const readyToTalk = () => void (phoneOn() && unlock())
+  /** Bis zu welcher Zeile ein Notruf in dieser Sitzung schon zu hören war. */
+  const callsHeard = new Map<number, number>()
+  /** Der Spieler nimmt ab. Erst damit spricht der Anrufer, ein wieder geöffnetes Gespräch wiederholt sich nicht. */
+  function pickUp(missionId: number) {
+    callsHeard.set(missionId, 0)
+    readyToTalk()
+  }
+  /** Spricht, was im offenen Gespräch neu dazugekommen ist. */
+  function followCall(mission: Mission) {
+    if (!mission.call?.answered) return
+    const total = mission.call.answers.length + 1
+    const from = callsHeard.get(mission.id) ?? total
+    callsHeard.set(mission.id, total)
+    if (from < total && phoneOn()) void tell(callLines(mission, has('realVoices')).filter((l) => l.at >= from))
+  }
+  const hearLine = (line: CallLine | undefined) => {
+    if (line && phoneOn()) void tell([line], true)
+  }
+  /** Einen Satz des Anrufers noch einmal hören, 0 ist die Begrüßung. */
+  const hearCaller = (mission: Mission, at: number) => {
+    readyToTalk()
+    hearLine(callLines(mission, has('realVoices')).find((l) => l.at === at && l.speaker !== 'CONTROL'))
+  }
+  /** Ein Satz der Besatzung im Einzelruf. Zu den festen Texten gibt es Aufnahmen aus dem Funk. */
+  async function hearCrew(call: CrewCall, at: number) {
+    if (has('phoneVoice') && !phoneVoice.value) return
+    const line = crewLine(call, at, has('realVoices'))
+    await loadVoices()
+    if (crewCall.value?.id !== call.id) return
+    hangUp()
+    if (voice.value && has('radioVoice') && canSpeak(line.text, false)) say(line.text, { missionId: call.missionId, vehicleId: call.vehicleId, key: line.key }, true)
+    else hearLine(line)
   }
 
   /** Das nächste andere Fahrzeug, das mit Blaulicht auf diese Einsatzstelle zufährt. */
@@ -1314,9 +1368,9 @@ export const useGame = defineStore('game', () => {
     if (before?.id === call.id && (ended(before) || before.talk.length > call.talk.length
       || (before.state === 'ACTIVE' && call.state === 'RINGING'))) return
     if (before?.id === call.id) {
-      const reply = call.talk.length > before.talk.length ? call.talk.at(-1)!.reply : before.opening ? undefined : call.opening
+      const news = call.talk.length > before.talk.length || (!before.opening && !!call.opening)
       // Mit zwei Fenstern spricht nur das, in dem das Gespräch offen ist.
-      if (reply && (!secondRole || dialog.value?.kind === 'crewCall')) say(reply, { missionId: call.missionId, vehicleId: call.vehicleId }, true)
+      if (news && (!secondRole || dialog.value?.kind === 'crewCall')) void hearCrew(call, call.talk.length)
     }
     crewCall.value = ended(call) && dialog.value?.kind !== 'crewCall' ? undefined : call
   }
@@ -1331,7 +1385,7 @@ export const useGame = defineStore('game', () => {
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
-    outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, patrols, traffic,
+    outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, layerMenu, patrols, traffic,
   }
 })

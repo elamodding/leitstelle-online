@@ -2,6 +2,7 @@ package de.leitstellelive.missions;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.missions.MissionService.Busy;
+import de.leitstellelive.speech.SpeechService;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
@@ -13,7 +14,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,8 +74,10 @@ class MissionController {
     private final EmergencyCalls calls;
     private final SharedMissions shared;
     private final RateLimiter limiter;
+    private final SpeechService speech;
 
-    MissionController(MissionService missions, EmergencyCalls calls, SharedMissions shared, RateLimiter limiter) {
+    MissionController(MissionService missions, EmergencyCalls calls, SharedMissions shared, RateLimiter limiter, SpeechService speech) {
+        this.speech = speech;
         this.missions = missions;
         this.calls = calls;
         this.shared = shared;
@@ -101,6 +107,16 @@ class MissionController {
     void talk(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody TalkRequest body) {
         limiter.check("calltalk:" + user.id(), 20, Duration.ofMinutes(1));
         calls.say(user.id(), id, body.text.replaceAll("\\p{Cntrl}+", " ").strip());
+    }
+
+    /** Ein Satz des Anrufers als Aufnahme. 204, wenn es keine gibt, dann spricht der Browser. */
+    @GetMapping("/call/voice/{line}")
+    ResponseEntity<byte[]> callVoice(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable int line) {
+        EmergencyCalls.Spoken spoken = calls.spoken(user.id(), id, line);
+        return speech.say(user.id(), spoken.speaker(), id, spoken.text())
+                .map(audio -> ResponseEntity.ok().contentType(MediaType.parseMediaType("audio/mpeg"))
+                        .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate()).body(audio))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PostMapping("/call/answer")

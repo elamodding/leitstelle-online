@@ -231,6 +231,19 @@ public class CrewCalls {
         return row(id, "").map(this::toView);
     }
 
+    /** Was die Besatzung zu Beginn ({@code line} 0) oder auf die so vielte Auskunft gesagt hat. */
+    public Spoken spoken(long userId, long id, int line) {
+        Row call = row(id, "").filter(c -> c.userId == userId && c.state != CallState.RINGING).orElseThrow(CrewCalls::notFound);
+        if (line < 0 || line > call.talk.size()) {
+            throw notFound();
+        }
+        return new Spoken(call.vehicleId, line == 0 ? call.opening : call.talk.get(line - 1).reply());
+    }
+
+    /** @param vehicleId damit ein Fahrzeug immer die gleiche Stimme hat */
+    public record Spoken(long vehicleId, String text) {
+    }
+
     /** Hebt ab. */
     public View answer(long userId, long id) {
         tx.executeWithoutResult(status -> {
