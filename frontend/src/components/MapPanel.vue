@@ -10,14 +10,15 @@ import { useSites } from '@/lists'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
-import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
-import { imageUrl, mirrored, packHitch, packVehicleIcon } from '@/lib/graphics'
-import { buildingIcon, carIcon, containerIcon, FLIGHT_SVG, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
+import { LOADED, loadingAt, type Loading } from '@/lib/container'
+import { imageUrl, pictureHtml, pictureOf } from '@/lib/graphics'
+import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon } from '@/lib/icons'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
+import { partsOf, poseRig, type Rig, rigOf } from '@/lib/rig'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
-import { hitchOf, pull, trailerOf, trailerTransform, type Tow } from '@/lib/trailer'
+import { pull, type Tow } from '@/lib/trailer'
 import type { Building, BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
@@ -70,7 +71,7 @@ const missionMarkers = new Map<number, MissionMarker>()
 const flightLayer = L.layerGroup()
 const flightMarkers = new Map<number, VehicleMarker>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
-type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; hitch?: number; loading?: Loading }
+type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; rig?: Rig }
 let vehicleScale = 1
 const vehicleMarkers = new Map<number, VehicleMarker>()
 /** Dieses Fahrzeug bleibt in der Kartenmitte. */
@@ -315,14 +316,16 @@ function syncContainers() {
     const spot = `${container.lat.toFixed(4)},${container.lon.toFixed(4)}`
     const place = spots.get(spot) ?? 0
     spots.set(spot, place + 1)
-    const name = game.equipmentType.get(container.typeId)?.shortName ?? 'Abrollbehälter'
-    const look = [container.lat, container.lon, place, name, container.fetchedBy].join('|')
+    const type = game.equipmentType.get(container.typeId)
+    const name = type?.shortName ?? 'Abrollbehälter'
+    const picture = game.me && pictureOf(game.looks.equipment(game.me.id, container.buildingId, type?.key))
+    const look = [container.lat, container.lon, place, name, container.fetchedBy, picture?.image].join('|')
     const old = containerMarkers.get(container.id)
     if (old?.look === look) continue
     if (old) layers.vehicles.removeLayer(old)
     const title = `${name}, ${container.fetchedBy ? 'wird abgeholt' : 'zum Abholen anklicken'}`
     const marker: LookMarker = L.marker([container.lat, container.lon], {
-      icon: L.divIcon({ className: 'marker', html: '<div class="marker-container"></div>', iconSize: [34, 18], iconAnchor: [17 - place * 38, -14] }), title,
+      icon: L.divIcon({ className: 'marker', html: picture ? `<div class="marker-container drawn">${pictureHtml(picture, Math.min(34, 30 / picture.ratio))}</div>` : '<div class="marker-container"></div>', iconSize: [34, 18], iconAnchor: [17 - place * 38, -14] }), title,
     })
       .bindTooltip(label(title), { direction: 'bottom', offset: [place * 38, 32] })
       .on('click', () => (game.dialog = { kind: 'container', id: container.id }))
@@ -485,11 +488,10 @@ function syncVehicles() {
     const type = game.vehicleType.get(vehicle.typeId)
     const pack = game.looks.vehicle(vehicle.userId, vehicle.buildingId, type?.key)
     const org = type?.org ?? 'fire'
-    const trailer = trailerOf(vehicle, game.equipmentType)
-    // Auf ein hochgeladenes Bild passt der gezeichnete Behälter nicht.
-    const box = pack || uploadedIcon(type?.icon) ? undefined : containerOf(vehicle, game.equipmentType)
+    const equipment = partsOf(vehicle, game.equipmentType, (key) => game.looks.equipment(vehicle.userId, vehicle.buildingId, key))
+    const rig = rigOf({ look: pack, icon: type?.icon, org, ...equipment })
     const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: icon((pack ? packVehicleIcon(pack) : vehicleIcon(type?.icon, org, box && containerIcon(box.key))) + (trailer ? trailerIcon(trailer.key, org) : ''), 'marker-vehicle', 26),
+      icon: icon(rig.html, 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
@@ -503,8 +505,7 @@ function syncVehicles() {
         // Sonst liegt der Rufname doppelt hinter dem Menü.
         marker.closeTooltip()
       })
-    if (trailer) marker.hitch = (pack && packHitch(pack)) ?? hitchOf(type?.icon)
-    if (box) marker.loading = LOADED
+    marker.rig = rig
     vehicleMarkers.set(vehicle.id, marker)
     layers[vehicleLayer(vehicle.id)].addLayer(marker)
   }
@@ -696,53 +697,37 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   }
   const elapsed = now - new Date(vehicle.departAt).getTime()
   // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
-  const loadingMs = marker.loading ? game.world.limits.containerSeconds * 1000 : 0
+  const loadingMs = marker.rig?.loads ? game.world.limits.containerSeconds * 1000 : 0
   const drive = driveAt(vehicle.route, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
   // Beim Verfolgen rückt die Karte erst danach nach.
   const visible = elapsed >= -loadingMs && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
   show(marker, visible)
   if (!visible) return undefined
-  if (marker.loading) showLoading(marker, elapsed < 0 ? loadingAt(1 + elapsed / loadingMs) : LOADED)
   const element = marker.getElement()
   element?.classList.toggle('emergency', elapsed >= 0 && isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)
   turnMarker(marker, drive.bearing, passed)
-  if (marker.hitch !== undefined) pullTrailer(marker, marker.hitch)
+  if (marker.rig && element) poseMarker(marker, marker.rig, element, elapsed < 0 && loadingMs ? loadingAt(1 + elapsed / loadingMs) : LOADED)
   return elapsed >= 0 ? drive : undefined
 }
 
-function showLoading(marker: VehicleMarker, now: Loading) {
-  const element = marker.getElement()
-  if (!element || (marker.loading === now && element.dataset.loaded)) return
-  marker.loading = now
-  // Leaflet baut das Symbol beim Ein- und Ausblenden der Ebene neu, dann fehlt die Marke.
-  element.dataset.loaded = now === LOADED ? '1' : ''
-  element.classList.toggle('reversing', now.reversing)
-  const box = element.querySelector<HTMLElement>('.container-load')
-  if (box) box.style.transform = `translateY(${now.box.toFixed(2)}px) scale(${now.scale.toFixed(3)})`
-  const arm = element.querySelector<SVGElement>('.hook-arm')
-  if (arm) arm.style.transform = `translateY(${(now.arm * 9).toFixed(2)}px)`
-}
-
-function pullTrailer(marker: VehicleMarker, hitch: number) {
+function poseMarker(marker: VehicleMarker, rig: Rig, element: HTMLElement, loading: Loading) {
   const heading = marker.heading ?? 0
-  const zoom = map.getZoom()
-  marker.tow = pull(marker.tow, map.project(marker.getLatLng(), zoom), heading, zoom, hitch, vehicleScale)
-  const trailer = marker.getElement()?.querySelector<HTMLElement>('.trailer')
-  if (trailer) trailer.style.transform = trailerTransform(marker.tow, heading, hitch)
+  if (rig.hitch !== undefined) {
+    const zoom = map.getZoom()
+    marker.tow = pull(marker.tow, map.project(marker.getLatLng(), zoom), heading, zoom, rig.hitch, vehicleScale, rig.axle)
+  }
+  poseRig(element, rig, { heading, loading, tow: marker.tow })
 }
 
 /** Kurven fährt das Symbol weich, auf dem kürzeren Weg. */
 function turnMarker(marker: VehicleMarker, bearing: number, passed: number) {
   const turn = ((bearing - (marker.heading ?? bearing) + 540) % 360) - 180
   marker.heading = (marker.heading ?? bearing) + turn * (1 - Math.exp(-passed / 120))
+  if (marker.rig) return
   const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
-  if (body?.dataset.right) {
-    const picture = body.firstElementChild!
-    picture.classList.toggle('mirrored', mirrored(marker.heading, body.dataset.right === '1', picture.classList.contains('mirrored')))
-  }
-  if (body && !body.classList.contains('upright')) body.style.transform = `rotate(${marker.heading}deg)${marker.loading?.truck ? ` translateY(${marker.loading.truck.toFixed(2)}px)` : ''}`
+  if (body) body.style.transform = `rotate(${marker.heading}deg)`
 }
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
@@ -933,6 +918,7 @@ watch(() => [...game.buildings.values()], () => {
 watch(() => game.looks, () => {
   syncBuildings()
   syncMemberBuildings()
+  syncContainers()
   for (const marker of vehicleMarkers.values()) for (const layer of [layers.vehicles, layers.memberVehicles]) layer.removeLayer(marker)
   vehicleMarkers.clear()
   syncVehicles()

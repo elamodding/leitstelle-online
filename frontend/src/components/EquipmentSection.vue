@@ -6,7 +6,9 @@ import { isHome as home } from '@/lib/courses'
 import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
 import { formatNumber } from '@/lib/format'
 import { requiredText } from '@/lib/staff'
+import { pictureOf } from '@/lib/graphics'
 import type { Building, BuildingType, Equipment, EquipmentType, Vehicle } from '@/lib/types'
+import PackPicture from './PackPicture.vue'
 
 /** Anhänger, Abrollbehälter und Rollcontainer einer Wache, auf Wunsch nur die für ein Fahrzeug. */
 const props = defineProps<{ building: Building; type?: BuildingType; vehicle?: Vehicle }>()
@@ -15,6 +17,7 @@ const busy = ref(false)
 const selling = ref<{ id: number; price: number }>()
 
 const typeOf = (item: Equipment) => game.equipmentType.get(item.typeId)
+const picture = (item: Equipment) => pictureOf(game.looks.equipment(props.building.userId, props.building.id, typeOf(item)?.key))
 const loadedOn = (vehicle: Vehicle, except?: Equipment) => props.building.equipment
   .filter((e) => e.vehicleId === vehicle.id && e.id !== except?.id).map(typeOf).filter((t): t is EquipmentType => !!t)
 const problem = (item: Equipment, vehicle: Vehicle) => {
@@ -63,6 +66,7 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
     <p v-if="!vehicle && (storage || stored)" class="muted">Lager: {{ stored }} von {{ storage }} Plätzen belegt</p>
     <ul v-if="items.length">
       <li v-for="item in items" :key="item.id">
+        <PackPicture v-if="picture(item)" class="thumb" :picture="picture(item)!" :height="40" />
         <span class="name"><strong>{{ typeOf(item)!.shortName }}</strong>
           <small class="muted">{{ KIND_NAMES[typeOf(item)!.kind] }}<template v-if="hint(typeOf(item)!)">, wirkt {{ hint(typeOf(item)!) }}</template></small>
           <small v-if="idle(item)" class="warn">Wirkt gerade nicht, der Besatzung fehlen Kräfte oder Ausbildungen.</small></span>
@@ -95,6 +99,7 @@ ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .name { flex: 1 1 200px; }
 .name small { display: block; }
+.thumb { flex: none; width: 72px; }
 .warn { color: var(--fms-3); }
 .input { width: auto; min-width: 220px; max-width: 100%; }
 </style>

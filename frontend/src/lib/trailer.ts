@@ -4,8 +4,8 @@ import type { EquipmentType, Vehicle } from './types'
 const HITCH_TRUCK = 11.5
 const HITCH_CAR = 9.5
 /** Vom Kupplungspunkt bis zur Achse und bis zur Mitte des Anhängersymbols. */
-const AXLE = 16
-const MIDDLE = 13
+export const AXLE = 16
+export const MIDDLE = 13
 /** Stärker knickt ein Gespann nicht ein. */
 const MAX_ANGLE = 75
 
@@ -35,14 +35,15 @@ export const hitchOf = (icon: string | undefined) => (icon === 'car' ? HITCH_CAR
  * @param center  Mitte des Zugfahrzeugs in Kartenpunkten, y nach unten
  * @param heading Richtung des Zugfahrzeugs in Grad
  * @param scale   Größe der Symbole
+ * @param axle    Abstand der Achse von der Kupplung
  */
-export function pull(tow: Tow | undefined, center: { x: number; y: number }, heading: number, zoom: number, hitch: number, scale: number): Tow {
+export function pull(tow: Tow | undefined, center: { x: number; y: number }, heading: number, zoom: number, hitch: number, scale: number, axle = AXLE): Tow {
   const x = center.x - Math.sin(radians(heading)) * hitch * scale
   const y = center.y + Math.cos(radians(heading)) * hitch * scale
   // Nach dem Zoomen passen die alten Kartenpunkte nicht mehr, die Richtung schon.
   if (!tow || tow.zoom !== zoom) return { heading: tow?.heading ?? heading, x, y, zoom }
-  const axleX = tow.x - Math.sin(radians(tow.heading)) * AXLE * scale
-  const axleY = tow.y + Math.cos(radians(tow.heading)) * AXLE * scale
+  const axleX = tow.x - Math.sin(radians(tow.heading)) * axle * scale
+  const axleY = tow.y + Math.cos(radians(tow.heading)) * axle * scale
   const dx = x - axleX
   const dy = y - axleY
   const rolled = dx || dy ? (Math.atan2(dx, -dy) * 180) / Math.PI : tow.heading
@@ -50,9 +51,14 @@ export function pull(tow: Tow | undefined, center: { x: number; y: number }, hea
   return { heading: heading + angle, x, y, zoom }
 }
 
-/** Lage des Anhängersymbols gegenüber der Mitte des Zugfahrzeugs, bei einfacher Größe. */
-export function trailerTransform(tow: Tow, heading: number, hitch: number): string {
-  const x = -Math.sin(radians(heading)) * hitch - Math.sin(radians(tow.heading)) * MIDDLE
-  const y = Math.cos(radians(heading)) * hitch + Math.cos(radians(tow.heading)) * MIDDLE
-  return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${tow.heading.toFixed(1)}deg)`
+/**
+ * Lage des Anhängersymbols gegenüber der Mitte des Zugfahrzeugs, bei einfacher Größe.
+ *
+ * @param middle Abstand seiner Mitte von der Kupplung
+ * @param turns  dreht sich mit, ein Bild von der Seite bleibt aufrecht
+ */
+export function trailerTransform(tow: Tow, heading: number, hitch: number, middle = MIDDLE, turns = true): string {
+  const x = -Math.sin(radians(heading)) * hitch - Math.sin(radians(tow.heading)) * middle
+  const y = Math.cos(radians(heading)) * hitch + Math.cos(radians(tow.heading)) * middle
+  return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)${turns ? ` rotate(${tow.heading.toFixed(1)}deg)` : ''}`
 }

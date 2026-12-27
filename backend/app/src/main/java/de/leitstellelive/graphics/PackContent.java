@@ -14,14 +14,17 @@ import java.util.regex.Pattern;
  * Inhalt eines Grafikpacks.
  *
  * @param vehicles Aussehen je Schlüssel eines Fahrzeugtyps
+ * @param equipment Aussehen je Schlüssel eines Anhängers oder Abrollbehälters
  * @param icons    Symbol auf der Karte je Schlüssel eines Gebäudetyps
  * @param banners  Banner im Fenster der Wache je Schlüssel eines Gebäudetyps
  */
-public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> icons, Map<String, UUID> banners) {
+public record PackContent(Map<String, VehicleLook> vehicles, Map<String, EquipmentLook> equipment, Map<String, UUID> icons,
+                          Map<String, UUID> banners) {
 
     /** So viele Takte hat ein Blitzmuster. */
     static final int STEPS = 16;
     private static final int MAX_ENTRIES = 1000;
+    private static final int MAX_SHIFT = 20;
     private static final Pattern PATTERN = Pattern.compile("[01]{" + STEPS + "}");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-f]{6}");
 
@@ -30,6 +33,16 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
      * @param top  von oben mit der Front nach oben: dreht sich auf der Karte in Fahrtrichtung
      */
     public record VehicleLook(Picture side, Picture top) {
+    }
+
+    /**
+     * Anhänger oder Abrollbehälter, Bilder wie bei {@link VehicleLook}. Abstände in Bildpunkten der Karte bei einfacher Größe.
+     *
+     * @param shift     von oben: so viel weiter hinten
+     * @param sideShift von der Seite: so viel weiter hinten
+     * @param lift      von der Seite: so viel höher
+     */
+    public record EquipmentLook(Picture side, Picture top, double shift, double sideShift, double lift) {
     }
 
     /**
@@ -60,12 +73,13 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
 
     public PackContent {
         vehicles = vehicles == null ? Map.of() : vehicles;
+        equipment = equipment == null ? Map.of() : equipment;
         icons = icons == null ? Map.of() : icons;
         banners = banners == null ? Map.of() : banners;
     }
 
     static PackContent empty() {
-        return new PackContent(null, null, null);
+        return new PackContent(null, null, null, null);
     }
 
     /**
@@ -74,8 +88,8 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
      *
      * @param images Bilder des Spielers
      */
-    PackContent checked(Set<String> vehicleTypes, Set<String> buildingTypes, Map<UUID, Known> images, long maxLights) {
-        if (vehicles.size() + icons.size() + banners.size() > MAX_ENTRIES) {
+    PackContent checked(Set<String> vehicleTypes, Set<String> equipmentTypes, Set<String> buildingTypes, Map<UUID, Known> images, long maxLights) {
+        if (vehicles.size() + equipment.size() + icons.size() + banners.size() > MAX_ENTRIES) {
             throw ApiException.badRequest("Das Pack enthält zu viele Einträge.");
         }
         Map<String, VehicleLook> looks = new TreeMap<>();
@@ -85,7 +99,15 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
                 looks.put(key, new VehicleLook(picture(look.side, images, maxLights), picture(look.top, images, maxLights)));
             }
         });
-        return new PackContent(looks, checked(icons, "ICON", buildingTypes, images), checked(banners, "BANNER", buildingTypes, images));
+        Map<String, EquipmentLook> gear = new TreeMap<>();
+        equipment.forEach((key, look) -> {
+            require(look != null && inReach(look.shift) && inReach(look.sideShift) && inReach(look.lift), "Der Abstand eines Anhängers oder Behälters ist ungültig.");
+            if (equipmentTypes.contains(key) && (look.side != null || look.top != null)) {
+                gear.put(key, new EquipmentLook(picture(look.side, images, maxLights), picture(look.top, images, maxLights),
+                        round(look.shift), round(look.sideShift), round(look.lift)));
+            }
+        });
+        return new PackContent(looks, gear, checked(icons, "ICON", buildingTypes, images), checked(banners, "BANNER", buildingTypes, images));
     }
 
     private static Map<String, UUID> checked(Map<String, UUID> source, String kind, Set<String> types, Map<UUID, Known> images) {
@@ -125,6 +147,10 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
         return new Light(round(light.x), round(light.y), round(light.size), light.shape, light.color, light.pattern);
     }
 
+    private static boolean inReach(double shift) {
+        return Math.abs(shift) <= MAX_SHIFT;
+    }
+
     private static double round(double value) {
         return Math.round(value * 10_000) / 10_000.0;
     }
@@ -145,10 +171,18 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, UUID> i
                 looks.put(key, left);
             }
         });
+        Map<String, EquipmentLook> gear = new TreeMap<>();
+        equipment.forEach((key, look) -> {
+            EquipmentLook left = new EquipmentLook(keep.test(look.side) ? look.side : null, keep.test(look.top) ? look.top : null,
+                    look.shift, look.sideShift, look.lift);
+            if (left.side != null || left.top != null) {
+                gear.put(key, left);
+            }
+        });
         Map<String, UUID> leftIcons = new HashMap<>(icons);
         leftIcons.values().removeIf(image::equals);
         Map<String, UUID> leftBanners = new HashMap<>(banners);
         leftBanners.values().removeIf(image::equals);
-        return new PackContent(looks, leftIcons, leftBanners);
+        return new PackContent(looks, gear, leftIcons, leftBanners);
     }
 }

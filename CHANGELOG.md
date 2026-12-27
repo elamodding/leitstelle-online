@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.66.0
+
+Anhänger und Abrollbehälter bekommen im Grafikpack eigene Bilder, mit Probefahrt zum Ansehen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Grafikpacks:** Im neuen Bereich „Anhänger und Abrollbehälter“ lädst du für jeden eigene Bilder hoch, von oben und von der Seite, auch mit Leuchten
+- **Probefahrt:** Direkt daneben fährt dein Entwurf hinter oder auf einem Fahrzeug deiner Wahl eine Runde. Bei Abrollbehältern siehst du auch das Aufladen. Größe, Abstand und Höhe stellst du ein, bis
+  es passt
+- **Überall zu sehen:** Die Bilder erscheinen auf der Karte, beim Kauf, in der Wache und bei abgesetzten Abrollbehältern
+
 ## 0.65.0
 
 Verfolgungsjagden auf echten Straßen, dazu mehr Theaterwachen, Sanitätsdienste und Krankentransporte.

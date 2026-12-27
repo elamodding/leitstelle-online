@@ -69,7 +69,7 @@ const max = computed(() => ({
 /** Das Horn lässt sich nur beim THW wählen. */
 const choosesHorn = (offer: Offer) => !isEquipment(offer) && hornChoice(offer)
 const priceOf = (offer: Offer) => game.vehiclePrice(offer) + (airHorn.value && choosesHorn(offer) ? game.limits.airHornCost : 0)
-const pictureOf = (offer: Offer) => packPicture(game.looks.vehicle(building.value?.userId ?? 0, props.id, offer.key))
+const pictureOf = (offer: Offer) => packPicture(game.looks[isEquipment(offer) ? 'equipment' : 'vehicle'](building.value?.userId ?? 0, props.id, offer.key))
 const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
 const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map(roleLabel).join(', ')
 const carriers = (offer: Offer) => (isEquipment(offer) ? nameList(offer.carriers, [...game.vehicleTypes.filter((t) => t.active), ...game.equipmentTypes], 12) : '')
@@ -169,7 +169,7 @@ async function buy(offer: Offer) {
 
     <div class="layout">
       <section v-if="selected" ref="detail" class="detail" data-guide="shop-detail" aria-label="Datenblatt">
-        <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" /><VehicleDrawing v-else :type="selected" :max-water="max.water" :picture="pictureOf(selected)" /></div>
+        <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" :picture="pictureOf(selected)" /><VehicleDrawing v-else :type="selected" :max-water="max.water" :picture="pictureOf(selected)" /></div>
         <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
         <dl class="bars">
           <div v-for="bar in bars(selected)" :key="bar.key" :class="bar.key">
@@ -219,7 +219,7 @@ async function buy(offer: Offer) {
       <ul class="cards" :aria-label="categories.length > 1 ? group.name : 'Fahrzeuge'">
         <li v-for="type in group.types" :key="type.key">
           <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits || lock(type).length }" :aria-pressed="type.key === selected?.key" @click="choose(type)">
-            <span class="picture"><EquipmentDrawing v-if="isEquipment(type)" :kind="type.kind" /><VehicleDrawing v-else :type="type" :max-water="max.water" :picture="pictureOf(type)" /></span>
+            <span class="picture"><EquipmentDrawing v-if="isEquipment(type)" :kind="type.kind" :picture="pictureOf(type)" /><VehicleDrawing v-else :type="type" :max-water="max.water" :picture="pictureOf(type)" /></span>
             <span class="name"><strong>{{ type.shortName }}</strong><small v-if="count(type)">{{ count(type) }} vorhanden</small></span>
             <span class="mini">
               <span v-for="bar in bars(type).filter((b) => b.key !== 'speed')" :key="bar.key" :class="bar.key" :title="bar.label">

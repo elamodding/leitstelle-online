@@ -5,7 +5,7 @@ import { boundsOf, erase } from '@/lib/imaging'
 import type { Designs, PackContent, Picture } from '@/lib/types'
 
 const picture = (image: string): Picture => ({ image, ratio: 0.5, right: true, size: 1, cycle: 1000, lights: [] })
-const pack = (id: number, content: Partial<PackContent>) => ({ id, content: { vehicles: {}, icons: {}, banners: {}, ...content } })
+const pack = (id: number, content: Partial<PackContent>) => ({ id, content: { vehicles: {}, equipment: {}, icons: {}, banners: {}, ...content } })
 
 const DESIGNS: Designs = {
   players: [
@@ -20,7 +20,7 @@ const DESIGNS: Designs = {
 }
 
 describe('Gemeinsames Bearbeiten', () => {
-  const stand = (name: string, content: Partial<PackContent>) => ({ name, description: '', content: { vehicles: {}, icons: {}, banners: {}, ...content } })
+  const stand = (name: string, content: Partial<PackContent>) => ({ name, description: '', content: { vehicles: {}, equipment: {}, icons: {}, banners: {}, ...content } })
   const base = stand('Pack', { vehicles: { rtw: { side: picture('a') }, lf: { side: picture('b') } }, icons: { wache: 'x' } })
 
   it('behält die Änderungen von beiden', () => {
@@ -101,7 +101,7 @@ describe('Gestaltung', () => {
 
   it('fasst ein Pack zusammen', () => {
     expect(summaryOf(DESIGNS.packs[0]!.content)).toBe('2 Fahrzeuge, 1 Symbol')
-    expect(summaryOf({ vehicles: {}, icons: {}, banners: {} })).toBe('noch leer')
+    expect(summaryOf({ vehicles: {}, equipment: {}, icons: {}, banners: {} })).toBe('noch leer')
     expect(previewOf(DESIGNS.packs[2]!.content)).toHaveLength(1)
   })
 })
