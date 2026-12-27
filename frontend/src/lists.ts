@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
-import type { Bank, Blueprint, ClinicOverview, Feature, Market, PlannedSite } from './lib/types'
+import type { Bank, Blueprint, ClinicOverview, Feature, Market, PlannedSite, PlanOverview } from './lib/types'
 
 /**
  * Eigene Liste, die sich neu lädt, sobald der Server eine Änderung meldet.
@@ -51,6 +51,8 @@ function liveList<T>(feature: Feature, fetch: () => Promise<T>, pending?: (data:
 export const useSites = defineStore('sites', () => liveList<PlannedSite[]>('sitePlans', () => api.plannedSites()))
 /** Laufende Baupläne. Auch bei abgeschalteter Funktion sichtbar, solange es welche gibt. */
 export const useBlueprints = defineStore('blueprints', () => liveList<Blueprint[]>('blueprints', () => api.blueprints(), (b) => b.length > 0))
+/** Aufträge mit festem Beginn und geplante Ablösungen. */
+export const usePlans = defineStore('plans', () => liveList<PlanOverview>('missionPlans', () => api.plans(), (p) => p.reliefs.length > 0 || p.plans.some((x) => x.accepted)))
 /** Fahrzeugmarkt im Verbund und verliehene Fahrzeuge. */
 export const useMarket = defineStore('market', () => {
   const game = useGame()

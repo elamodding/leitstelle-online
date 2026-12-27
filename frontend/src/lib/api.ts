@@ -1,7 +1,7 @@
 import type { MissionContent } from '@/admin/types'
 import type { RealStationGroup, OwnVideos } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
-  Bank, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
+  Bank, PlanOverview, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
   Route,
@@ -333,6 +333,11 @@ export const api = {
   createCheckpoint: (buildingId: number, guard: string, vehicles: number, minutes: number) =>
     request<{ id: number }>('POST', '/api/v1/operations/checkpoint', { buildingId, guard, vehicles, minutes }),
   createExercise: (buildingId: number, template: string) => request<{ id: number }>('POST', '/api/v1/operations/exercise', { buildingId, template }),
+  plans: () => request<PlanOverview>('GET', '/api/v1/plans'),
+  acceptPlan: (id: number, first: number[], second: number[]) => request<PlanOverview>('PUT', `/api/v1/plans/${id}`, { first, second }),
+  dropPlan: (id: number) => request<PlanOverview>('DELETE', `/api/v1/plans/${id}`),
+  planRelief: (missionId: number, leaving: number[], arriving: number[], minutes: number) => request<PlanOverview>('POST', '/api/v1/plans/reliefs', { missionId, leaving, arriving, minutes }),
+  cancelRelief: (id: number) => request<PlanOverview>('DELETE', `/api/v1/plans/reliefs/${id}`),
   endOperation: (missionId: number) => request<void>('DELETE', `/api/v1/operations/${missionId}`),
   previewPatrol: (points: PatrolRoute['points']) => request<{ points: [number, number][]; meters: number; seconds: number }>('POST', '/api/v1/patrols/preview', { points }),
   savePatrol: (id: number, name: string, points: PatrolRoute['points']) => request<void>('POST', `/api/v1/patrols/${id}`, { name, points }),

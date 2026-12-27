@@ -122,7 +122,7 @@ public class HardReset implements ApplicationRunner {
             switch (part) {
                 case MISSIONS -> {
                     missions();
-                    clear("traffic_events", "patrol_routes", "clinic_trips", "clinic_cases", "clinic_days", "clinics");
+                    clear("mission_plans", "mission_reliefs", "traffic_events", "patrol_routes", "clinic_trips", "clinic_cases", "clinic_days", "clinics");
                     medals.forgetMissions();
                 }
                 case BUILDINGS -> buildings(startCredits);

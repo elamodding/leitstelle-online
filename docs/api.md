@@ -1379,7 +1379,7 @@ Kasse, Gebäude und Chat verloren; solange Transporte zu Verbundsgebäuden unter
 
 Die Abgabe wird von jeder Einnahme eines Mitglieds aus Einsätzen, Großlagen und Transporten abgezogen (auf ganze
 Credits abgerundet) und steht im eigenen Kontoauszug als eigene Buchung. In der Verbundskasse gibt es je Mitglied
-und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. `member` fehlt, wenn es das Konto nicht mehr gibt.
+und Tag (deutsche Zeit) eine Zeile, deren Betrag wächst. Mit jeder Einnahme bekommt sie eine neue `id` und die aktuelle Zeit, `taxDay` nennt den Tag. `member` fehlt, wenn es das Konto nicht mehr gibt.
 
 ### Verbundsgebäude
 
@@ -1753,6 +1753,20 @@ etwas ändern, antworten mit der Übersicht. Mitarbeiter, Einreichung, Übernahm
 
 Hochgeladenes Symbol, ohne Anmeldung, ein Jahr im Cache (`immutable`). Unbekannt: 404. Ein Gebäude- oder
 Fahrzeugtyp verweist mit `"icon": "img:{id}"` darauf.
+
+## Einsatzplanung
+
+Aufträge mit festem Beginn und Ablösungen. Schalter `missionPlans`, Grenzen unter `plans.*`. Neue Aufträge entstehen von selbst, solange der Spieler im Spiel ist. Jede Änderung antwortet wie `GET`.
+
+| Endpunkt unter `/api/v1/plans` | Bedeutung |
+|---|---|
+| `GET` | `{ "plans", "reliefs" }`. Ein Auftrag hat `id`, `keyword`, `description`, `org`, `address`, `lat`, `lon`, `buildingId`, `startsAt`, `minutes` (0 = Krankentransport), `credits`, `needs` wie die Anforderungen eines Einsatzes, `accepted`, `shifts` (Fahrzeuge der ersten Schicht und der Ablösung) und `reliefAt` (fehlt unter 60 Minuten). Eine Ablösung hat `id`, `missionId`, `dueAt`, `leaving`, `arriving` und `coming` |
+| `PUT /{id}` | `{ "first", "second" }`: zusagen oder die Einteilung ändern |
+| `DELETE /{id}` | ablehnen oder absagen |
+| `POST /reliefs` | `{ "missionId", "leaving", "arriving", "minutes" }`: eigene Fahrzeuge in einem laufenden Einsatz ablösen lassen, Abfahrt in höchstens 600 Minuten |
+| `DELETE /reliefs/{id}` | Ablösung streichen, wer schon fährt, bleibt beim Einsatz |
+
+Zum Beginn entsteht ein gewöhnlicher Einsatz, und die erste Schicht wird alarmiert. Wer gerade einen Patienten fährt, wird bis zu 30 Minuten lang jede Minute neu alarmiert, erst danach gibt es Zuschlag, Ablösung und gegebenenfalls die Nachricht über fehlende Fahrzeuge. Nicht zugesagte Aufträge verfallen.
 
 ## Eigene Einsätze und Streifen
 

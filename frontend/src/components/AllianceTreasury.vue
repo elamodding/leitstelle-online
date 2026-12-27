@@ -60,7 +60,7 @@ watch(() => game.alliance?.treasury, () => void refresh())
 <template>
   <div v-if="game.alliance" class="pane">
     <p>Stand der Verbundskasse: <strong class="balance">{{ formatNumber(game.alliance.treasury) }} Credits</strong></p>
-    <p class="muted">Von den Einnahmen jedes Mitglieds gehen {{ game.alliance.taxPercent }} % als Abgabe in die Kasse.</p>
+    <p class="muted"><template v-if="game.alliance.taxPercent">Von jeder Einnahme aus Einsätzen, Transporten und Kliniken gehen {{ game.alliance.taxPercent }} % als Abgabe in die Kasse.</template><template v-else>Es ist keine Abgabe eingestellt, die Kasse füllt sich nur durch Spenden und Verbundsgebäude.</template> Belohnungen, Missionen und Verkäufe behält jeder ganz. Im Auszug steht die Abgabe je Mitglied und Tag in einer Zeile, die mitwächst.</p>
 
     <form class="row" @submit.prevent="donate">
       <label class="row">Spende <input v-model.number="amount" class="input number" type="number" min="1" :max="game.me?.credits ?? 0" step="1" required /></label>

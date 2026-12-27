@@ -258,12 +258,9 @@ public class MissionService {
         long longest = Math.max(shortest, settings.getLong("guard.maxMinutes"));
         ThreadLocalRandom random = ThreadLocalRandom.current();
         Mission mission = missions.find(missionId).orElseThrow();
-        int needed = 0;
-        for (JsonNode need : mission.requirements()) {
-            needed += need.path("type").asText().equals("vehicle") ? need.path("count").asInt() : 0;
-        }
+        int needed = neededVehicles(mission.requirements());
         // Wer erst wenige Fahrzeuge hat, soll sie nicht über Stunden verlieren.
-        long fleet = settings.getLong("guard.fleet") * Math.max(1, needed);
+        long fleet = settings.getLong("guard.fleet") * needed;
         if (longest == 0 || random.nextDouble() >= settings.getDouble("guard.longShare")
                 || fleet > 0 && vehicles.ofUser(mission.userId()).size() < fleet) {
             missions.bind(missionId, template.durationSeconds(), reward(template.credits()));
@@ -271,11 +268,37 @@ public class MissionService {
         }
         long minutes = random.nextLong(shortest, longest + 1);
         missions.bind(missionId, (int) Math.max(60, 60 * minutes),
-                reward(template.credits() + minutes * Math.max(1, needed) * settings.getLong("guard.creditsPerMinute")));
+                reward(template.credits() + guardExtra(mission.requirements(), minutes)));
+    }
+
+    /** So viele Fahrzeuge verlangt die Lage, mindestens eins. */
+    private static int neededVehicles(JsonNode requirements) {
+        int needed = 0;
+        for (JsonNode need : requirements) {
+            needed += need.path("type").asText().equals("vehicle") ? need.path("count").asInt() : 0;
+        }
+        return Math.max(1, needed);
+    }
+
+    /** Was eine lange Absicherung für die Zeit zusätzlich bringt. */
+    long guardExtra(JsonNode requirements, long minutes) {
+        return minutes * neededVehicles(requirements) * settings.getLong("guard.creditsPerMinute");
     }
 
     public long reward(long credits) {
         return Math.round(credits * settings.getDouble("economy.missionCreditsFactor") * gameEvents.creditsFactor());
+    }
+
+    /** Meldung des Spiels für den Einsatzverlauf. */
+    void report(long missionId, String text) {
+        missions.addReport(missionId, null, text, Sql.now());
+        missions.touch(missionId);
+        events.publishEvent(new MissionUpdated(missions.find(missionId).orElseThrow().userId(), missionId));
+    }
+
+    /** Sperrt einen offenen Einsatz, auf den der Spieler Zugriff hat. */
+    Mission lockOpen(long userId, long missionId) {
+        return requireOpen(missions.lock(missionId), userId);
     }
 
     /** Rückmeldung des Spielers für den Einsatzverlauf. */
@@ -764,6 +787,28 @@ public class MissionService {
             if (!rest.isEmpty() && !helps && lacking(mission, requirements, needs, atScene, rest, transported)
                     <= lacking(mission, requirements, needs, atScene, staying, transported)) {
                 staying.remove(vehicle);
+                result.add(vehicle.id());
+            }
+        }
+        return result;
+    }
+
+    /** Wer von diesen gehen kann, ohne dass vor Ort danach mehr fehlt als jetzt. */
+    Set<Long> dispensable(Mission mission, List<Vehicle> leaving) {
+        List<PersonRepository.Person> people = persons.ofMission(mission.id());
+        List<PersonRepository.Person> atScene = people.stream().filter(p -> switch (p.state()) {
+            case WAITING, TREATING, READY -> true;
+            default -> false;
+        }).toList();
+        Map<String, Integer> needs = PersonCare.needs(atScene);
+        JsonNode requirements = PersonCare.withNeeds(mission.requirements(), needs);
+        List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
+        List<Vehicle> staying = vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene).toList();
+        Set<Long> result = new HashSet<>();
+        for (Vehicle vehicle : leaving) {
+            List<Vehicle> rest = staying.stream().filter(v -> v.id() != vehicle.id()).toList();
+            if (!vehicle.atScene() || lacking(mission, requirements, needs, atScene, rest, transported) <= lacking(mission, requirements, needs, atScene, staying, transported)) {
+                staying = rest;
                 result.add(vehicle.id());
             }
         }

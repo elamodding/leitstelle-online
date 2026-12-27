@@ -39,6 +39,11 @@ describe('treasury statement', () => {
     const merged = mergeEntries([entry(2), entry(1)], [entry(3), entry(2, 9)])
     expect(merged.map((e) => [e.id, e.amount])).toEqual([[3, 1], [2, 9], [1, 1]])
   })
+  it('drops the old line once the tax of a day moved up', () => {
+    const tax = (id: number, amount: number) => ({ ...entry(id, amount), member: 'Max', taxDay: '2026-12-27' })
+    const merged = mergeEntries([entry(3), tax(2, 100)], [tax(4, 200), entry(3)])
+    expect(merged.map((e) => [e.id, e.amount])).toEqual([[4, 200], [3, 1]])
+  })
   it('keeps older pages unless there would be a gap', () => {
     const kept = refreshEntries(page(100), page(110))
     expect(kept.restarted).toBe(false)

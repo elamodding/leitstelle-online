@@ -49,7 +49,10 @@ function together(need: RequirementStatus, vehicles: Vehicle[], types: Types): n
   return [...stations].reduce((sum, [id, people]) => sum + Math.min(people, types.peopleAt?.(id) ?? Infinity), 0)
 }
 
-export function needRows(mission: Mission, chosen: Vehicle[] = [], types?: Types): NeedRow[] {
+/** Was für die Rechnung nötig ist, auch ohne laufenden Einsatz. */
+type Demand = Pick<Mission, 'requirements' | 'withEnroute'>
+
+export function needRows(mission: Demand, chosen: Vehicle[] = [], types?: Types): NeedRow[] {
   return mission.requirements.map((now, i) => {
     const later = mission.withEnroute[i] ?? now
     const open = lack(later)
@@ -78,7 +81,7 @@ const ORDER = { vehicle: 0, training: 1, capability: 2, personnel: 3 }
  * Sucht aus `pool` (das nächste Fahrzeug zuerst) so viele heraus, bis zusammen mit den schon angehakten nichts mehr fehlt.
  * Was der Fuhrpark nicht hergibt, bleibt offen.
  */
-export function suggest(mission: Mission, chosen: Vehicle[], pool: Vehicle[], types: Types): Vehicle[] {
+export function suggest(mission: Demand, chosen: Vehicle[], pool: Vehicle[], types: Types): Vehicle[] {
   const found: Vehicle[] = []
   const wanted = needRows(mission).map((r) => r.need).sort((a, b) => ORDER[a.type] - ORDER[b.type])
   for (const need of wanted) {
