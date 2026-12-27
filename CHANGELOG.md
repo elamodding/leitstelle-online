@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.74.0
+
+Am Telefon wird jetzt gesprochen: Anrufer schildern dir ihren Notfall, und deine Besatzungen rufen dich hörbar an. Dazu gibt es mehr Grenzen auf der Karte und einen Rückblick auf die letzten
+zehn Updates.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Notrufe und Einzelrufe mit Stimme**
+
+- **Was ist neu?** Bisher hast du Notrufe nur gelesen. Nimmst du jetzt ab, meldet sich deine Leitstelle, und der Anrufer erzählt dir selbst, was los ist. Auf jede deiner Fragen antwortet er mit
+  seiner Stimme. Zum Lesen steht weiterhin alles da
+- **Wer spricht?** Frauen, Männer und Kinder klingen verschieden, passend zu dem, was sie sagen. Ein Anrufer behält seine Stimme das ganze Gespräch. Dazu hörst du das Rauschen der Leitung und
+  manchmal, was hinter ihm passiert, zum Beispiel Verkehr oder ein Feuer
+- **Einzelrufe:** Fehlt einer Besatzung Verstärkung und sie ruft dich an, hörst du auch sie, mit Funkrauschen und den Geräuschen der Einsatzstelle
+- **Noch einmal hören:** Neben jedem Satz steht ein Lautsprecher. Damit spielst du ihn ab, so oft du willst. Legst du auf oder schließt das Fenster, ist sofort Ruhe
+- **Woher kommen die Stimmen?** Meist von deinem Gerät. Wie echt sie klingen, hängt deshalb von deinem Browser und deinem System ab. Hat dein Browser auch Onlinestimmen, kannst du sie in den
+  Einstellungen dazuschalten. Sie klingen oft echter, dafür schickt der Browser den Text an seinen Hersteller
+- **Zu laut oder lieber still?** „Stimmen an“ schaltest du direkt im Gespräch um. Unter „Einstellungen“ → „Spiel und Konto“ hat „Stimmen am Telefon“ einen eigenen Lautstärkeregler
+- **Mehr Stimmen im Funk:** Auch Bundeswehr, Bundespolizei, Zoll, Kampfmittelräumdienst und Abschleppdienst sprechen ihre Lagemeldungen jetzt, mit 67 neuen Aufnahmen
+
+**Karte**
+
+- **„Ebenen“ immer zur Hand:** Der Knopf steht jetzt ganz oben in der Leiste am Rand und verschwindet nicht mehr. Am Handy findest du ihn auf der Karte und im „Menü“. Dort blendest du Wachen,
+  Fahrzeuge, Staus, Grenzen und mehr ein oder aus
+- **Kreisstädte:** Unter „Grenzen“ gibt es neu „Kreisstädte und Große Kreisstädte“, zum Beispiel Döbeln, und „Weitere Städte“ für alle übrigen. Die Karte zeigt ihre Umrisse mit Namen
+- **Wann sehe ich sie?** Der Server liest die neuen Grenzen nach dem Update ein. Das kann etwas dauern. Danach lädst du die Seite einmal neu, und sie sind da
+- **Handy:** Klingelnde Notrufe verdecken nicht mehr die Fragen im laufenden Gespräch und das Menü „Ebenen“
+
+**Rückblick: die letzten zehn Updates**
+
+Von 0.64.0 bis 0.73.0 ist sehr viel dazugekommen. Falls du etwas verpasst hast, hier das Wichtigste und wo du es findest.
+
+*Neue Organisationen und Gebäude*
+
+- **Bundeswehr, Bundespolizei, Zoll, Kampfmittelräumdienst und Abschleppdienst** haben eigene Wachen, Fahrzeuge und Schulen. Die Bundeswehr hilft in zivilen Einsätzen, sobald die Amtshilfe genehmigt
+  ist. Bomben entschärfst du Schritt für Schritt
+- **Feuerwehrtechnisches Zentrum:** Hier rüstest du Feuerwehrfahrzeuge um, mit mehr Löschwasser, stärkerer Pumpe, größerer Ladefläche oder mehr Tempo. Schlauch- und Atemschutzwerkstatt helfen allen
+  deinen Feuerwehreinsätzen im Umkreis von 50 Kilometern
+- **Kontrollstelle des BALM und Notfallmanagement der Bahn** sind eigene Gebäude mit eigenen Fahrzeugen. Du findest sie beim Bauen unter „Polizei“ und „Bundespolizei“
+- **THW:** Das WLF THW trägt 14 verschiedene Abrollbehälter. Jede Fachgruppe schaltet ihren eigenen frei
+- **Baufenster:** „Bauen“ öffnet ein großes Fenster mit allen Organisationen. Du suchst dort auch nach Fahrzeugen und Erweiterungen und siehst, was dir noch fehlt
+
+*Einsätze*
+
+- **Über 2.300 neue Einsätze**, viele davon für die neuen Organisationen. Was du schon schaffst und was dir fehlt, steht unter „Übersicht“ → „Mögliche Einsätze“
+- **Verfolgungsjagden:** Das Fluchtauto fährt auf echten Straßen davon, deine Streifen hinterher
+- **Absicherungen und Krankentransporte** kommen öfter. Lange Dienste binden deine Fahrzeuge ein bis drei Stunden und bringen dafür mehr Credits
+- **Wetter, Staus und Sperrungen** wirken auf Fahrten und Einsätze. Manche Meldung stellt sich vor Ort als Fehlalarm heraus oder als viel schlimmer
+- **Eigene Einsätze:** Unter „Übersicht“ → „Eigene Einsätze“ baust du selbst welche, probierst sie aus und reichst sie für die Galerie ein. Kommt einer fest ins Spiel, bekommst du 25.000 Credits
+- **Selbst ansetzen:** Unter „Ansetzen“ planst du Streifen, Kontrollstellen und Übungen
+
+*Leitstelle und Krankenhaus*
+
+- **Disponenten** sammeln Erfahrung, arbeiten in Schichten, spezialisieren sich und halten sich an deine Regeln. Alles dazu steht unter „Übersicht“ → „Leitstellen“, mit sieben Erweiterungen und einer
+  Statistik über 14 Tage
+- **Klinikbetrieb:** Patienten werden untersucht, operiert, verlegt und entlassen. Dein Krankenhaus hat einen Ruf, neun neue Erweiterungen und eigene Einnahmen. Du findest es unter „Übersicht“ → „Kliniken“
+
+*Fahrzeuge und Personal*
+
+- **Abrollbehälter absetzen:** Dein WLF stellt den Behälter am Einsatzort ab und ist wieder frei. Später klickst du ihn an und lässt ihn abholen
+- **Koppeln, bis zu 20 Fahrzeuge auf einmal kaufen und Wachen vorplanen** erleichtert den Aufbau. Erweiterungen kannst du wieder zurückbauen
+- **Laufbahn:** Dein Personal wird befördert und geht irgendwann in den Ruhestand, ein Nachfolger steht bereit
+- **Bank:** Unter „Übersicht“ → „Bank“ leihst du dir Credits und zahlst sie in täglichen Raten zurück
+
+*Verbund und Freunde*
+
+- **Kalender, Umfragen und Forum** stehen im Verbandsmenü. Auf dem **Fahrzeugmarkt** verkaufst oder verleihst du Fahrzeuge an Mitglieder
+- **Freundesliste, Profile und Auszeichnungen** zeigen, was ihr schon geschafft habt
+- **Frag die KI:** Im Discord-Kanal „frag-die-ki“ bekommst du Antworten zum Spiel. Weiß sie nicht weiter, öffnest du mit einem Klick ein Ticket
+
+*Aussehen, Ton und Bedienung*
+
+- **Lautstärke und Soundpacks:** Jede Art von Ton hat ihren eigenen Regler. Eigene Klingeltöne und Hörner lädst du unter „Einstellungen“ → „Soundpacks“ hoch
+- **Grafikpacks:** Auch Anhänger und Abrollbehälter bekommen eigene Bilder, mit Probefahrt zum Ansehen
+- **Zweiter Monitor, dunkle Karte, Notizen und Hinweise vom Browser** schaltest du in den Einstellungen ein oder benutzt sie direkt im Spiel
+- **Schneller alarmieren:** Ein Knopf alarmiert und öffnet den nächsten Einsatz. Überzählige Fahrzeuge schickst du mit einem Klick heim
+
 ## 0.73.0
 
 Das THW bekommt ein Wechselladerfahrzeug mit 14 Abrollbehältern, BALM und Notfallmanager der Bahn ziehen in eigene Gebäude, und beim Bauen findest du endlich alles wieder.

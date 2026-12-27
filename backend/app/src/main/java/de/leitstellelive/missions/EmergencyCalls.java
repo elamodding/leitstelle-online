@@ -17,6 +17,7 @@ import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.missions.PersonRepository.Kind;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.speech.Speaker;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongUnaryOperator;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,7 +183,7 @@ public class EmergencyCalls {
         answers.put(Question.INJURIES, injured == 0 ? settings.text("texts.call.nobody")
                 : script.injuries() == null ? settings.text("texts.call.unknown") : script.injuries());
         answers.put(Question.CALLER, script.caller());
-        answers.put(Question.CALLBACK, settings.text("texts.call.callback", "name", settings.randomName())
+        answers.put(Question.CALLBACK, settings.text("texts.call.callback", "name", nameFor(CallerProfile.of(script.caller(), script.opening())))
                 .replace("{nummer}", callbackNumber()));
         if (injured == 0) {
             PatientDetails.QUESTIONS.forEach(q -> answers.put(q, settings.text("texts.call.nobody")));
@@ -192,6 +194,34 @@ public class EmergencyCalls {
                 options.stream().map(t -> new Option(t.key(), t.keyword(), t.org(),
                         json.read(t.requirementsJson(), JsonNode.class), reward.applyAsLong(t.credits()),
                         t.durationSeconds())).toList(), null, escalation, false, Map.of(), List.of()), null);
+    }
+
+    private String nameFor(Speaker speaker) {
+        return Stream.generate(settings::randomName).limit(30).filter(n -> CallerProfile.fits(speaker, n)).findFirst()
+                .orElseGet(settings::randomName);
+    }
+
+    /** Wer am Apparat ist. Bleibt für einen Einsatz immer gleich. */
+    static Speaker speaker(long missionId, Call call) {
+        Speaker speaker = CallerProfile.of(call.answers().getOrDefault(Question.CALLER, ""), call.opening());
+        speaker = speaker != null ? speaker : CallerProfile.byName(call.answers().getOrDefault(Question.CALLBACK, ""));
+        return speaker != null ? speaker : missionId % 2 == 0 ? Speaker.FEMALE : Speaker.MALE;
+    }
+
+    /** @param text was der Anrufer sagt */
+    public record Spoken(Speaker speaker, String text) {
+    }
+
+    /** Was der Anrufer zur Begrüßung ({@code line} 0) oder auf die so vielte Frage gesagt hat. */
+    @Transactional(readOnly = true)
+    public Spoken spoken(long userId, long missionId, int line) {
+        Mission mission = missions.find(missionId).filter(m -> m.userId() == userId && m.call() != null && m.call().answered())
+                .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
+        Call call = mission.call();
+        if (line < 0 || line > call.talk().size()) {
+            throw ApiException.notFound("So weit ist das Gespräch noch nicht.");
+        }
+        return new Spoken(speaker(missionId, call), line == 0 ? call.opening() : call.reply(call.talk().get(line - 1)));
     }
 
     /** Aus dem Block, den die Bundesnetzagentur für erfundene Rufnummern freihält. */
@@ -357,7 +387,8 @@ public class EmergencyCalls {
         return new MissionView.CallView(mission.callState(), call.answered(), opening(call),
                 call.talk().stream().map(t -> new MissionView.Answer(t.topics(), t.said(), call.reply(t))).toList(),
                 mission.callState() == CallState.RINGING && call.answered() ? call.options().stream()
-                        .map(o -> new MissionView.Choice(o.key(), o.keyword(), o.org())).toList() : List.of());
+                        .map(o -> new MissionView.Choice(o.key(), o.keyword(), o.org())).toList() : List.of(),
+                call.answered() ? speaker(mission.id(), call) : null);
     }
 
     /** Solange es klingelt, ist noch nichts bekannt. */

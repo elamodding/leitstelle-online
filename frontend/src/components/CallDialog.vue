@@ -15,6 +15,7 @@ import type { CallQuestion, Mission } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import CallTranscript from './CallTranscript.vue'
 import OrgIcon from './OrgIcon.vue'
+import PhoneVoice from './PhoneVoice.vue'
 
 /** Notrufabfrage: abheben, fragen, mitschreiben und ein Stichwort vergeben. Danach folgt das Einsatzfenster. */
 const props = defineProps<{ mission: Mission }>()
@@ -81,8 +82,15 @@ async function run(action: () => Promise<unknown>) {
   const next = questions.value?.querySelector<HTMLElement>('button:enabled') ?? choices.value
   next?.focus()
 }
-const answer = () => run(() => api.answerCall(props.mission.id))
-const ask = (question: CallQuestion) => run(() => api.askCaller(props.mission.id, question))
+const answer = () => {
+  game.pickUp(props.mission.id)
+  return run(() => api.answerCall(props.mission.id))
+}
+watch(() => [props.mission.id, call.value.answered, call.value.answers.length], () => game.followCall(props.mission), { immediate: true })
+const ask = (question: CallQuestion) => {
+  game.readyToTalk()
+  return run(() => api.askCaller(props.mission.id, question))
+}
 const TALK_LENGTH = 200
 const words = ref('')
 /** Gerade Gesagtes steht schon im Gespräch, während der Anrufer noch überlegt. */
@@ -91,6 +99,7 @@ const talk = useTemplateRef<HTMLInputElement>('talk')
 async function say() {
   const text = words.value.trim()
   if (!text || busy.value) return
+  game.readyToTalk()
   busy.value = true
   pending.value = text
   words.value = ''
@@ -117,7 +126,8 @@ const classify = (key: string) => run(async () => {
     <div v-else class="call">
       <section>
         <h3>Gespräch</h3>
-        <CallTranscript :call="call" @adopt="adopt" />
+        <CallTranscript :call="call" :mission="mission" @adopt="adopt" />
+        <PhoneVoice />
         <p v-if="pending" class="pending" role="status"><span class="muted">Leitstelle</span> {{ pending }} <span class="muted">Der Anrufer antwortet …</span></p>
         <form v-if="game.has('callTalk')" class="talk" @submit.prevent="say">
           <input ref="talk" v-model="words" class="input" :maxlength="TALK_LENGTH" :readonly="busy" autocomplete="off" aria-label="Eigene Worte an den Anrufer" placeholder="Sprich mit dem Anrufer, z. B. „Können Sie die Person ansprechen?“" />

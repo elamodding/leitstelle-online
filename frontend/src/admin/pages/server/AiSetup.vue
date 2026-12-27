@@ -8,6 +8,7 @@ import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { AiAttempt, AiState } from '../../types'
 import AiRadio from './AiRadio.vue'
+import SpeechSetup from './SpeechSetup.vue'
 
 const admin = useAdmin()
 const state = ref<AiState>()
@@ -130,5 +131,6 @@ async function test() {
     </form>
 
     <AiRadio :active="state.active" />
+    <SpeechSetup />
   </div>
 </template>

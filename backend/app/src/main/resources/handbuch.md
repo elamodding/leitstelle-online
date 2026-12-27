@@ -62,7 +62,7 @@ Auf der Seite „Ausbau“ eines Gebäudes stehen alle Erweiterungen mit Preis, 
 Das FTZ ist ein eigenes Gebäude der Feuerwehr. Mit der Erweiterung „Fahrzeugwerkstatt“ rüstest du alle eigenen Feuerwehrfahrzeuge um, auch die anderer Wachen. Öffne das Fahrzeug und wähle unter „Umrüsten“ eine Stufe, es muss auf seiner Wache stehen. Jede Art hat {refit.levels} Stufen: Löschwassertank je {refit.tank} Prozent, Pumpe je {refit.pump}, Ladefläche je {refit.load} und Tempo je {refit.speed} Prozent. Stufe 1 kostet {refit.costPercent} Prozent des Fahrzeugpreises und dauert {refit.minutes} Minuten, jede weitere entsprechend mehr. Abbrechen erstattet alles. Schlauchwerkstatt und Atemschutzwerkstatt helfen deinen Feuerwehreinsätzen im Umkreis von {ftz.radiusKm} Kilometern: {ftz.hosePercent} Prozent schneller und {ftz.breathingPercent} Prozent mehr Credits.
 
 ## Landkreise, Bundesländer und Städte auf der Karte
-Drücke auf der Karte auf „Ebenen“. Unter „Grenzen“ blendest du Bundesländer, Landkreise und kreisfreie Städte ein. Das merkt sich dein Gerät.
+Drücke auf „Ebenen“: am PC in der Leiste am Rand, am Handy auf der Karte oder im „Menü“. Unter „Grenzen“ blendest du Bundesländer, Landkreise, kreisfreie Städte, Kreisstädte samt Großen Kreisstädten und alle weiteren Städte ein. Das merkt sich dein Gerät.
 
 ## Fahrzeug kaufen, warum kann ich ein Fahrzeug nicht kaufen?
 Öffne die Wache und drücke auf „Fahrzeug kaufen“. Es gibt eine Suche, und bis zu 20 gleiche kaufst du auf einmal. Geht es nicht, fehlt ein freier Stellplatz, eine Erweiterung oder Geld. Der Grund steht beim Fahrzeug. Manche gibt es nur in bestimmten Gebäuden.
@@ -102,6 +102,9 @@ Baue ein Leitstellengebäude oder auf einer Berufsfeuerwehr die Erweiterung ILS.
 
 ## Notruf, Notrufabfrage, Anrufer
 Klingelt es, nimm den Notruf an und frage den Anrufer nach Ort, Lage und Verletzten. Wählst du das richtige Stichwort, gibt es {calls.bonus%} Prozent mehr Credits. Nicht jeder Einsatz kommt über einen Notruf.
+
+## Stimmen am Telefon, Anrufer spricht nicht, Stimme klingt blechern
+Bei Notrufen und Einzelrufen hörst du Anrufer und Besatzungen sprechen. Neben jedem Satz steht ein Lautsprecher zum erneuten Anhören, mit „Stimmen an“ schaltest du sie im Gespräch ab. Die Stimmen kommen meist von deinem Gerät, deshalb klingen sie überall anders. Fehlt eine deutsche Stimme, bleibt es beim Text: Installiere eine in deinem System oder schalte in den Einstellungen die Onlinestimmen des Browsers ein. Dort steht auch der Lautstärkeregler „Stimmen am Telefon“.
 
 ## Verbund gründen oder beitreten, Verband
 Unter „Verbund“ suchst du einen Verbund und bewirbst dich oder gründest einen eigenen für {alliance.foundingCost} Credits. Bis zu {alliance.maxMembers} Mitglieder sind möglich. Es gibt Chat, Kasse, gemeinsame Gebäude, Ränge mit Rechten, Kalender, Umfragen, Forum und einen eigenen Bereich auf Discord. Als letzter Besitzer musst du die Leitung übergeben, bevor du austrittst.
@@ -158,7 +161,7 @@ Auf der Anmeldeseite führt „Passwort vergessen?“ zu einem neuen Passwort, p
 Unter „Hilfe“ im Spiel oder auf Discord im Kanal für Tickets erreichst du das Team. Ist dein Konto verknüpft, siehst du das Ticket an beiden Stellen. Bei Fehlern hilft es, wenn du schreibst, was du gemacht hast, was passiert ist und welchen Browser du nutzt.
 
 ## Fenster anordnen, dunkle Karte, zweiter Monitor, Einstellungen, Ton
-Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Unter „Lautstärke“ hat jede Art von Ton einen eigenen Regler: Einsätze, Telefon, Sprechwünsche, Funkstimmen, Hintergrund, Martinshörner und Chat. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern.
+Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Unter „Lautstärke“ hat jede Art von Ton einen eigenen Regler: Einsätze, Telefon, Sprechwünsche, Funkstimmen, Telefonstimmen, Hintergrund, Martinshörner und Chat. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern.
 
 ## Karte steht still, Fahrzeuge bewegen sich nicht, Verbindung verloren, Update
 Steht oben „Verbindung wird wiederhergestellt“ oder „Keine Verbindung“, heißt das meist, dass gerade ein Update läuft, dann geht es nach wenigen Minuten von selbst weiter. Hilft das nicht, lade die Seite neu. Fertige Updates kommen in der Regel nachts ab {updates.hour} Uhr. Bleibt der Fehler, öffne ein Ticket.

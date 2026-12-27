@@ -2,6 +2,22 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.74.0
+
+- **Stimmen am Telefon:** Anrufer und Besatzungen sprechen von selbst, ohne dass du etwas einrichten musst. Ohne weiteren Dienst liest der Browser der Spieler vor, mit den Stimmen ihres Geräts. Schalter:
+  „System“ → „Funktionen“ → „Anrufer und Besatzungen am Telefon sprechen lassen“
+- **Echte Stimmen, wenn du willst:** Unter „Server und KI“ → „KI“ → „Echte Stimmen einrichten“ hinterlegst du einen Schlüssel von ElevenLabs und wählst Stimmen für Anruferinnen, Anrufer, Kinder und
+  Besatzungen. Das kostet Zeichen aus deinem Tarif. Grenzen im Monat, je Spieler und Tag und die Aufbewahrung stehen unter „System“ → „Stimmen am Telefon“, voreingestellt sind 100.000 Zeichen im
+  Monat, 100 neue Sätze je Spieler und Tag und 60 Tage. Darüber hinaus und bei Störungen liest wieder der Browser vor
+- **Netz:** Der Server braucht für echte Stimmen ausgehend `api.elevenlabs.io` auf Port 443. Ohne Schlüssel ruft er nichts ab
+- **Datenschutz:** Mit echten Stimmen geht der Text des Anrufers oder der Besatzung an ElevenLabs, auch Einsatzadresse, Funkrufname und Antworten der KI, die sich auf eigene Worte des Spielers beziehen
+  können. Name und Adresse des Spielers sind nicht dabei. Nenne den Dienst in deiner Datenschutzerklärung und prüfe, ob dein Tarif die Nutzung erlaubt. Wählt ein Spieler Onlinestimmen seines Browsers,
+  geht der Text vom Browser an dessen Hersteller, das ist ab Werk aus
+- **Ortsdaten:** Das Update liest sie im Hintergrund einmal neu ein, wegen der Grenzen der Kreisstädte und übrigen Städte. Das Spiel läuft dabei weiter. Welche Städte Große Kreisstadt sind, steht in
+  `grosse-kreisstaedte.txt` im Routing-Dienst (Baden-Württemberg, Bayern, Sachsen). Eine Stadt, die dort fehlt, erscheint unter „Weitere Städte“
+- **Aufnahmen:** 79 neue Sätze liegen bei, erzeugt mit ElevenLabs. Der Server braucht dafür keinen Zugang
+- Die Datenbankmigration V121 läuft automatisch
+
 ## 0.73.0
 
 - **Neue Gebäude:** „Kontrollstelle des BALM“ (Polizei) und „Notfallmanagement der Bahn“ (Bundespolizei). Vorhandene Wachen mit den Erweiterungen „Güterverkehrskontrolle“, „Bahnpolizei“ und

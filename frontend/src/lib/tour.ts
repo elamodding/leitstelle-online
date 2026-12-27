@@ -38,7 +38,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'map', title: 'Karte und Einsatzliste', text: 'Auf der Karte siehst du Wachen, Einsätze und Fahrzeuge, die unterwegs sind.',
-      points: ['Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“, um mitzufahren.', 'Unter „Ebenen“ blendest du Wachen, Krankenhäuser und Fahrzeuge ein und aus.', 'Rot: niemand alarmiert. Orange: Es fehlt noch etwas. Gelb: alles unterwegs. Grün: alles vor Ort.', 'In der Einsatzliste filterst du nach Status und stellst das Tempo ein, auch auf Pause.'],
+      points: ['Klicke ein fahrendes Fahrzeug an und wähle „Verfolgen“, um mitzufahren.', 'Unter „Ebenen“ im Menü blendest du Wachen, Fahrzeuge, Grenzen und mehr ein und aus.', 'Rot: niemand alarmiert. Orange: Es fehlt noch etwas. Gelb: alles unterwegs. Grün: alles vor Ort.', 'In der Einsatzliste filterst du nach Status und stellst das Tempo ein, auch auf Pause.'],
       picture: 'map', lesson: 'screen',
     },
     {

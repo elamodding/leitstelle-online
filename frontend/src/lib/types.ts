@@ -1007,7 +1007,11 @@ export interface EmergencyCall {
   answers: { topics: CallQuestion[]; said?: string | null; text: string }[]
   /** Stichworte zur Auswahl, nach der Einstufung leer. */
   options: { key: string; keyword: string; org: Org }[]
+  /** Wer am Apparat ist. Fehlt, solange es klingelt. */
+  speaker?: Speaker
 }
+/** Wer am Telefon spricht. */
+export type Speaker = 'FEMALE' | 'MALE' | 'CHILD' | 'CREW'
 
 export type WeatherKind = 'CLEAR' | 'CLOUDY' | 'RAIN' | 'STORM' | 'THUNDER' | 'SNOW' | 'ICE' | 'FOG' | 'HEAT'
 
@@ -1949,7 +1953,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'soundGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2547,7 +2551,7 @@ export interface Friend {
   since: string
 }
 
-export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY'
+export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY' | 'SEAT' | 'TOWN'
 
 /** Eine Linie zwischen zwei Gebieten kommt nur einmal vor, `kinds` nennt die Arten beiderseits, mit Leerzeichen getrennt. */
 export interface Borders {

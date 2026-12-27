@@ -537,7 +537,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
                 "emergencyCalls": true, "callTalk": true, "aiRating": false, "graphicPacks": true,
                 "graphicGallery": true, "dailyRewards": true, "boosters": true, "dispatchCenter": true,
-                "radioVoice": true, "practice": true },
+                "radioVoice": true, "phoneVoice": true, "realVoices": false, "practice": true },
   "practiceSites": [ { "name": "Alexanderplatz", "lat": 52.5219, "lon": 13.4132 } ],
   "creator": false,
   "snippets": [ "Feuer aus." ],
@@ -1079,6 +1079,7 @@ zeigt die wahre Lage samt Personen. Bei richtiger Einstufung steigen die Credits
 | `POST /api/v1/missions/{id}/call/answer` | nimmt das Gespräch an. Vorher antworten die anderen Aufrufe mit 409. Antwort 204 |
 | `POST /api/v1/missions/{id}/call/questions` | `{ "question": "WHAT" }`: `LOCATION`, `WHAT`, `COUNT`, `INJURIES`, `AGE`, `CONSCIOUSNESS`, `BREATHING`, `HISTORY`, `MEDICATION`, `CALLER` oder `CALLBACK`. Antwort 204, die Antwort des Anrufers kommt mit `mission.updated`. Wiederholungen ändern nichts |
 | `POST /api/v1/missions/{id}/call/talk` | `{ "text": "Atmet er normal?" }`, 1 bis 200 Zeichen: eigene Worte. Es antwortet die KI oder ein fester Text. Antwort 204 nach höchstens rund 10 Sekunden. Schalter `callTalk` aus oder `calls.maxTurns` erreicht: 409 |
+| `GET /api/v1/missions/{id}/call/voice/{line}` | Aufnahme des Anrufers als `audio/mpeg`: `0` die ersten Worte, `1` die Antwort auf die erste Frage und so weiter. 204, wenn echte Stimmen nicht eingerichtet sind, eine Grenze erreicht ist oder der Dienst nicht antwortet, dann spricht der Browser. 404, solange es klingelt, bei fremden Einsätzen und Zeilen, die es noch nicht gibt. `call.speaker` (`FEMALE`, `MALE`, `CHILD`) nennt nach dem Abheben, wer spricht |
 | `POST /api/v1/missions/{id}/call/classification` | `{ "template": "b1-muellbehaelter" }`, ein `key` aus `options` (sonst 400). Ohne vorherige Frage `LOCATION`: 409 |
 | `PUT /api/v1/missions/{id}/call/protocol` | `{ "fields": { "ADDRESS": "Hauptstraße 4" } }`: ersetzt das Einsatzprotokoll. Felder `ADDRESS`, `CALLBACK`, `WHAT`, `COUNT`, `AGE`, `CONDITION`, `HISTORY`, `MEDICATION`, `NOTES`, je höchstens 300 Zeichen, höchstens 60-mal je Minute. Antwort 204 |
 
@@ -1267,6 +1268,7 @@ in Credits stehen erst am Ende. Neuer Stand: [`crew.call`](websocket.md).
 | `POST /api/v1/crew-calls/{id}/answer` | annehmen |
 | `POST /api/v1/crew-calls/{id}/say` | `{ "text": "Der RTW ist in vier Minuten bei euch." }`, höchstens 300 Zeichen, 20 je Minute |
 | `DELETE /api/v1/crew-calls/{id}` | auflegen oder ablehnen, 204 |
+| `GET /api/v1/crew-calls/{id}/voice/{line}` | Aufnahme der Besatzung, wie beim Notruf |
 
 Die ersten beiden antworten mit dem neuen Stand. Fremder oder unbekannter Anruf: 404, schon beendet: 409.
 
@@ -1790,7 +1792,7 @@ Fahrzeuge tragen `refits` (Stufe je Art) und `refitUntil`. Das Team setzt Stufen
 
 ## Grenzen
 
-`GET /api/v1/borders` liefert `regions` (`kind` `STATE`, `DISTRICT` oder `CITY`, `name`, `lat`, `lon`) und `lines` (`kinds`, `path`). `path` ist eine kodierte Polylinie mit vier Nachkommastellen, gemeinsame
+`GET /api/v1/borders` liefert `regions` (`kind` `STATE`, `DISTRICT`, `CITY` für kreisfreie Städte, `SEAT` für Kreisstädte und Große Kreisstädte oder `TOWN` für alle anderen Städte, `name`, `lat`, `lon`) und `lines` (`kinds`, `path`). `path` ist eine kodierte Polylinie mit vier Nachkommastellen, gemeinsame
 Grenzen kommen nur einmal. Vor dem ersten Einlesen enthält die Antwort nur die Länder.
 
 ## Bank
@@ -2343,6 +2345,12 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `GET /ai/radio` | Funksprüche der KI: `lines` (`id`, `key` der festen Texte zum selben Anlass, `text`, `createdAt`) und `last` (`at`, `added`, `error`) |
 | `POST /ai/radio` | sofort neue schreiben, ohne eingerichtete KI oder während eines anderen Laufs 409 |
 | `DELETE /ai/radio/{id}` | einen Funkspruch löschen |
+| `GET /speech` | echte Stimmen, wie alle `/speech` nur für `OWNER`: `active`, `model`, `voices` (Kennungen je `FEMALE`, `MALE`, `CHILD`, `CREW`), `usage` (`month` Zeichen, `clips`, `bytes`), `perMonth`, `last` (`at`, `error`) |
+| `POST /speech/choices` | `{ "key" }`, leer = gespeicherter: `models` und `voices` des Kontos, 409 mit der Ursache, wenn der Schlüssel nicht gilt |
+| `POST /speech/sample` | `{ "key", "model", "voice", "text" }`: Probesatz als `audio/mpeg` |
+| `PUT /speech` | `{ "key", "model", "voices" }`, leerer `key` behält den gespeicherten. Antwort wie `GET /speech` |
+| `DELETE /speech` | abschalten und Schlüssel löschen |
+| `DELETE /speech/clips` | gespeicherte Aufnahmen löschen |
 | `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source", "questions" } }` oder `{ "at", "error" }` |
 | `GET /discord` | `bot`, `login` (`secret` hinterlegt, `redirect` für das Entwicklerportal), `options`, `defaults`, `rights` (vergebbare Rechte: `key`, `label`, `team`), `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
@@ -2444,7 +2452,8 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `volunteer.minBreathing` | 0 bis 9 |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
-| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.allianceEvents`, `feature.tickets`, `feature.emergencyCalls`, `feature.crewCalls`, `feature.radioVoice`, `feature.practice` | `true`, `false` |
+| `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.allianceEvents`, `feature.tickets`, `feature.emergencyCalls`, `feature.crewCalls`, `feature.radioVoice`, `feature.phoneVoice`, `feature.practice` | `true`, `false` |
+| `speech.monthlyCharacters` (0 bis 50 Millionen), `speech.perPlayerDay` (1 bis 5000), `speech.keepDays` (1 bis 3650) | Zahl |
 
 ### Texte, Funkrufnamen und Symbole
 

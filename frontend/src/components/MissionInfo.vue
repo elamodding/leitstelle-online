@@ -50,7 +50,7 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
     <template v-if="open">
       <template v-if="mission.call">
         <p>Deine Einstufung nach dem Notruf. Was wirklich los ist, zeigt sich, sobald das erste Fahrzeug eintrifft.</p>
-        <details><summary>Gespräch nachlesen</summary><CallTranscript :call="mission.call" /></details>
+        <details><summary>Gespräch nachlesen</summary><CallTranscript :call="mission.call" :mission="mission" /></details>
       </template>
       <p v-else>{{ mission.description }}</p>
       <details v-if="notes.length">

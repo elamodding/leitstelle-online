@@ -13,6 +13,7 @@ import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
 import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.staff.GlobalSchools;
+import de.leitstellelive.speech.SpeechService;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.vehicles.CallsignService;
@@ -35,7 +36,8 @@ public class WorldService {
 
     /**
      * @param limits        Grenzwerte und Faktoren, nur zur Anzeige. Geprüft wird immer auf dem Server
-     * @param features      abschaltbare Funktionen, {@code aiRating}: eine KI bewertet Öffentlichkeitsarbeit
+     * @param features      abschaltbare Funktionen, {@code aiRating}: eine KI bewertet Öffentlichkeitsarbeit, {@code realVoices}: es gibt
+     *                      Aufnahmen der Stimmen am Telefon
      * @param snippets      Textbausteine für Rückmeldungen
      * @param maintenanceAt geplanter Beginn einer Wartung
      * @param updateAt      seit wann ein Update ansteht oder läuft
@@ -72,10 +74,12 @@ public class WorldService {
     private final GlobalSchools schools;
     private final UpdateNotice update;
     private final HolidayCalendar holidays;
+    private final SpeechService speech;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech) {
+        this.speech = speech;
         this.holidays = holidays;
         this.update = update;
         this.schools = schools;
@@ -195,10 +199,11 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics")) {
+                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());
+        features.put("realVoices", speech.active());
         features.put("practice", practice.available());
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),

@@ -99,7 +99,7 @@ export const LESSONS: Lesson[] = [
     key: 'grow', title: 'Zweite Wache bauen', summary: 'Wann sich der nächste Standort lohnt und wo er hingehört.', picture: 'grow',
     steps: [
       [info('build-menu', 'Neue Gebäude', 'Hier baust du weitere Wachen, auch von anderen Organisationen. Links wählst du die Organisation, oben suchst du nach Gebäuden, Fahrzeugen und Erweiterungen. Eine Rettungswache neben der Feuerwehr hilft zum Beispiel bei Einsätzen mit Verletzten. Jede Wache bringt dir mehr Einsätze zur gleichen Zeit.', 'grow'), panel('stations', 'Wachen')],
-      [info('layers', 'Der richtige Platz', 'Unter „Ebenen“ schaltest du die Abdeckung ein. Sie färbt, was deine Fahrzeuge schnell erreichen. Wo noch nichts gefärbt ist, lohnt sich der nächste Standort. Einsätze entstehen im Umkreis der Wache.', 'station'), panel('map', 'Karte')],
+      [info('layers', 'Der richtige Platz', 'Unter „Ebenen“ (am PC in der Leiste am Rand, am Handy auf der Karte) schaltest du die Abdeckung ein. Sie färbt, was deine Fahrzeuge schnell erreichen. Wo noch nichts gefärbt ist, lohnt sich der nächste Standort. Einsätze entstehen im Umkreis der Wache.', 'station'), panel('map', 'Karte')],
     ],
   },
   {

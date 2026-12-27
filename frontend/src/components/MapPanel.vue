@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import L from 'leaflet'
 import 'leaflet.markercluster'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
 import { isUnfinished, missionRadius } from '@/lib/construction'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
+import { useLayout } from '@/layout'
 import { useClinics, useSites } from '@/lists'
 import { api } from '@/lib/api'
 import { BORDER_KINDS, useBorders } from '@/lib/borders'
@@ -14,9 +15,11 @@ import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { LOADED, loadingAt, type Loading } from '@/lib/container'
 import { imageUrl, pictureHtml, pictureOf } from '@/lib/graphics'
 import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/icons'
+import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { partsOf, poseRig, type Rig, rigOf } from '@/lib/rig'
+import { secondRole } from '@/lib/second'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -32,7 +35,34 @@ const game = useGame()
 const guide = useGuide()
 const container = useTemplateRef<HTMLDivElement>('container')
 const wrapper = useTemplateRef<HTMLDivElement>('wrapper')
-const layerMenu = ref(false)
+const layout = useLayout()
+const fullscreen = ref(false)
+/** Am großen Bildschirm sitzt der Knopf in der Seitenleiste. Im Vollbild, am Handy und im zweiten Fenster gibt es sie nicht, dort bleibt er auf der Karte. */
+const docked = computed(() => layout.wide && !secondRole && !fullscreen.value)
+const layerBox = useTemplateRef<HTMLElement>('layerBox')
+const layerPlace = ref<Record<string, string>>({})
+function arrangeLayers() {
+  const button = docked.value ? document.querySelector<HTMLElement>('.rail [data-guide~="layers"]') : null
+  layerPlace.value = button && layerBox.value ? besideRail(button, layerBox.value) : {}
+}
+watch([() => game.layerMenu, docked], ([open], [before]) => open && void nextTick(() => {
+  arrangeLayers()
+  // Am PC hängt das Menü am Ende der Seite, mit der Tastatur wäre es sonst kaum zu erreichen.
+  if (!before && docked.value) layerBox.value?.focus()
+}))
+function closeLayers() {
+  game.layerMenu = false
+  document.querySelector<HTMLElement>(docked.value ? '.rail [data-guide~="layers"]' : '.map [data-guide~="layers"]')?.focus()
+}
+const noteFullscreen = () => (fullscreen.value = document.fullscreenElement === wrapper.value)
+onMounted(() => {
+  document.addEventListener('fullscreenchange', noteFullscreen)
+  window.addEventListener('resize', arrangeLayers)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', noteFullscreen)
+  window.removeEventListener('resize', arrangeLayers)
+})
 /** Fahrzeuge der anderen Mitglieder: alle, nur die in freigegebenen Einsätzen oder keine. */
 type MemberMode = 'always' | 'shared' | 'off'
 const storedMode = localStorage.getItem('memberVehicles')
@@ -45,7 +75,7 @@ const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
 const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidden.includes(key)])) as Record<(typeof LAYER_KEYS)[number], boolean>)
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
 
-const { shown: borders, failed: bordersFailed, incomplete: bordersIncomplete, start: startBorders } = useBorders(() => map, computed(() => game.darkMap))
+const { shown: borders, failed: bordersFailed, missing: bordersMissing, start: startBorders } = useBorders(() => map, computed(() => game.darkMap))
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -1020,8 +1050,9 @@ watch(visible, () => {
     <div ref="container" class="canvas" />
     <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
     <div class="control layers">
-      <button class="btn" data-guide="layers" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
-      <Transition name="menu"><div v-if="layerMenu" class="menu">
+      <button v-if="!docked" class="btn" data-guide="layers" :aria-expanded="game.layerMenu" @click="game.layerMenu = !game.layerMenu">Ebenen</button>
+      <Teleport to="body" :disabled="!docked"><Transition name="menu"><div v-if="game.layerMenu" ref="layerBox" class="menu" :class="{ docked }" :style="layerPlace" role="group" tabindex="-1" aria-label="Ebenen der Karte" @keydown.esc.stop="closeLayers">
+        <header><strong>Ebenen</strong><button type="button" class="close" aria-label="Ebenen schließen" @click="closeLayers"><UiIcon name="close" :size="16" /></button></header>
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
         <label v-if="sites.available"><input v-model="visible.sites" type="checkbox" /> Vorgeplante Wachen</label>
         <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
@@ -1041,11 +1072,11 @@ watch(visible, () => {
           <legend>Grenzen</legend>
           <label v-for="kind in BORDER_KINDS" :key="kind.key"><input v-model="borders[kind.key]" type="checkbox" /> {{ kind.name }}</label>
           <p v-if="bordersFailed" class="muted">Die Grenzen ließen sich nicht laden.</p>
-          <p v-else-if="bordersIncomplete && (borders.DISTRICT || borders.CITY)" class="muted">Kreise und Städte liest der Server gerade noch ein.</p>
+          <p v-else-if="bordersMissing.some((kind) => borders[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein.</p>
         </fieldset>
         <label><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte</label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
-      </div></Transition>
+      </div></Transition></Teleport>
     </div>
     <CoverageControl v-if="coverage.shown" v-model:minutes="coverage.minutes" v-model:org="coverage.org" :loading="coverage.loading" :empty="coverage.empty" :failed="coverage.failed" />
     <Transition name="hint"><div v-if="followed !== undefined && !game.placing" class="hint follow">
@@ -1083,12 +1114,15 @@ watch(visible, () => {
 .borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }
 .borders legend { float: left; width: 100%; padding: 0; font: 700 14px/1.6 var(--font-head); }
 .borders label { display: block; }
-.borders p { max-width: 210px; margin: 2px 0; font-size: 13px; }
+.borders p { max-width: 240px; margin: 2px 0; font-size: 13px; }
 .canvas :deep(.border-label span) { position: absolute; translate: -50% -50%; color: #3c3c40; font: 600 13px/1.1 var(--font-head); text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
 .canvas :deep(.border-label.state span) { font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8; }
 .canvas :deep(.border-label.city span) { color: #a30f18; }
+.canvas :deep(.border-label.seat span) { color: #8a4000; }
+.canvas :deep(.border-label.town span) { font-weight: 500; font-size: 12px; }
 .dark .canvas :deep(.border-label span) { color: #ececee; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000; }
 .dark .canvas :deep(.border-label.city span) { color: #ff9a9e; }
+.dark .canvas :deep(.border-label.seat span) { color: #ffc58f; }
 .canvas :deep(.site) { width: auto !important; height: auto !important; }
 .canvas :deep(.site span) { position: absolute; left: 0; bottom: 0; translate: -50% 0; padding: 9px 12px; background: var(--guide); border: 2px solid #111; border-radius: var(--radius); color: #111; font: 700 16px/1 var(--font-head); white-space: nowrap; box-shadow: 0 2px 6px #0008; }
 .canvas :deep(.site span::after) { content: ''; position: absolute; left: 50%; top: 100%; width: 4px; height: 12px; translate: -50% 0; background: #111; }
@@ -1101,6 +1135,13 @@ form.hint p { flex-basis: 100%; margin: 0; }
 .fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .layers { right: 10px; top: 10px; text-align: right; }
 .menu { width: max-content; margin: 4px 0 0 auto; padding: 8px 12px; display: grid; gap: 6px; text-align: left; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.menu header { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 600 15px var(--font-head); }
+.close { display: grid; place-items: center; width: 28px; height: 28px; margin-right: -6px; padding: 0; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); }
+.close:hover { background: var(--surface-2); color: #fff; }
+.menu:not(.docked) { max-height: calc(100vh - 190px); overflow-y: auto; }
+/* Am Handy endet das Menü über der unteren Leiste. */
+@media (max-width: 1023px) { .menu:not(.docked) { max-height: calc(100dvh - 255px); } }
+.menu.docked { position: fixed; outline: none; z-index: 1300; margin: 0; max-height: calc(100vh - 16px); overflow-y: auto; border-radius: var(--radius-large); box-shadow: var(--shadow); }
 .members { display: grid; gap: 4px; }
 .menu-enter-active, .menu-leave-active { transition: opacity var(--quick), translate var(--quick) var(--ease); }
 .menu-enter-from, .menu-leave-to { opacity: 0; translate: 0 -6px; }

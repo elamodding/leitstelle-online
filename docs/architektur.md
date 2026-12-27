@@ -239,6 +239,14 @@ sich mit einem Ton. Die Aufnahmen sind sauber, erst `lib/radioSound.ts` macht da
 Sprechtaste. Dazu mischt es die Geräusche aus `public/funk/umgebung`, die `scene` in `lib/voices.json` je Thema nennt, und das Horn des nächsten
 Fahrzeugs, das in weniger als 30 Sekunden eintrifft.
 
+**Am Telefon** spricht `telephone.ts` die Zeilen aus `lib/callLines.ts` nacheinander, `hangUp` bricht sofort ab. Die Leitstelle hat Aufnahmen, eigene Worte des Spielers liest niemand vor. Anrufer spricht der
+Browser (`speechSynthesis`), `lib/callVoice.ts` wählt eine deutsche Stimme passend zu `call.speaker`, ohne Zustimmung nur solche, die auf dem Gerät laufen. Besatzungen nutzen die Aufnahmen aus dem Funk, soweit es
+sie gibt. Wer am Apparat ist, leitet `CallerProfile` aus den Worten des Anrufers ab, der Name für den Rückruf passt dazu.
+
+**Echte Stimmen** liefert das Paket `speech` über ElevenLabs. Der Browser nennt nur Einsatz und Zeile, den Text nimmt der Server aus dem Gespräch, damit niemand fremde Texte auf Kosten des Betreibers sprechen lässt.
+`SpeechService` hebt jede Aufnahme unter dem Hash aus Stimme, Modell und Text in `speech_clips` auf, bucht die Zeichen vor der Anfrage in `speech_usage` und gibt sie bei Fehlern zurück. Grenze erreicht, gestört oder nicht
+eingerichtet heißt 204, dann spricht der Browser. Der Schlüssel steht in `speech_settings` und verlässt den Server nur in Richtung ElevenLabs.
+
 ## Notarzt vom Krankenhaus
 
 `vehicles.doctor_pickup` wählt der Spieler. Fehlt dann der eigene Notarzt, genügt ein Notfallsanitäter (`DoctorPickup.ready`).
@@ -777,7 +785,7 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 
 ## Kreisgrenzen
 
-`routing/BoundaryScan` liest beim Aufbereiten der Ortsdaten die Grenzrelationen der Ebenen 4 und 6, `geo/GeodataImporter` vereinfacht sie und legt sie fertig für den Browser in `borders` ab.
+`routing/BoundaryScan` liest beim Aufbereiten der Ortsdaten die Grenzrelationen der Ebenen 4, 6 und 8 (davon nur Städte, die Großen Kreisstädte stehen in `grosse-kreisstaedte.txt`), `geo/GeodataImporter` vereinfacht sie und legt sie fertig für den Browser in `borders` ab.
 
 ## Zweites Fenster
 
