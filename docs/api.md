@@ -1754,6 +1754,21 @@ etwas ändern, antworten mit der Übersicht. Mitarbeiter, Einreichung, Übernahm
 Hochgeladenes Symbol, ohne Anmeldung, ein Jahr im Cache (`immutable`). Unbekannt: 404. Ein Gebäude- oder
 Fahrzeugtyp verweist mit `"icon": "img:{id}"` darauf.
 
+## Lagetafel
+
+Bei Absicherungen (`guard`) ab 20 Minuten Dauer, Großlagen und globalen Lagen, sobald das erste Fahrzeug vor Ort ist. Schalter `feature.missionBoards`. Sehen und bearbeiten darf sie, wer den Einsatz sieht. Verteilen lassen sich nur eigene Fahrzeuge vor Ort.
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/v1/boards` | Kurzfassung aller sichtbaren Tafeln: `missionId`, `rate` (gedeckter Anteil des Bedarfs, 0 bis 1), `tasks` (freie Aufgaben) |
+| GET | `/api/v1/boards/{missionId}` | Ganze Tafel: `theme`, `sections` (`label`, `needed`, `vehicles`), `quality` (Stand beim Laden), `coveredMs`, `rate`, `since`, `startedAt` (damit rechnet der Client weiter), `nextShiftAt`, `news`, `bonusPercent`, `tasks`, `taskCredits`, `tasksLeft` |
+| PUT | `/api/v1/boards/{missionId}/units` | `{ "vehicles": [1, 2], "section": 0 }` teilt ein, `section: null` nimmt heraus. Antwort ist die ganze Tafel |
+| POST | `/api/v1/boards/tasks/{id}` | Aufgabe für drei Minuten übernehmen. Wer sie schon hat, bekommt den letzten Stand |
+| PUT | `/api/v1/boards/tasks/{id}` | `{ "answer": [ … ] }`: gesperrte Felder, Drehungen je Schlauchstück, Stufe je Person (1 rot, 2 gelb, 3 grün) oder ein Suchfeld. Antwort: `solved`, `over`, `task`, `credits` |
+| DELETE | `/api/v1/boards/tasks/{id}` | Aufgabe ungelöst zurückgeben |
+
+Die Lösung einer Aufgabe kennt nur der Server. Das gesuchte Feld einer Suche schickt er nie mit.
+
 ## Einsatzplanung
 
 Aufträge mit festem Beginn und Ablösungen. Schalter `missionPlans`, Grenzen unter `plans.*`. Neue Aufträge entstehen von selbst, solange der Spieler im Spiel ist. Jede Änderung antwortet wie `GET`.

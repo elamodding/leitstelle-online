@@ -2166,7 +2166,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2554,6 +2554,7 @@ export type LiveEvent =
   | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'quests.changed'; at: string; data: object }
   | { type: 'board.changed'; at: string; data: object }
+  | { type: 'mission.board'; at: string; data: BoardSummary }
   | { type: 'clinic.changed'; at: string; data: { id: number; trips: boolean } }
   | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' | 'blueprints' | 'plans' } }
   | { type: 'friends.changed'; at: string; data: { request?: string } }
@@ -2815,4 +2816,66 @@ export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY' | 'SEAT' | 'TOWN'
 export interface Borders {
   regions: { kind: BorderKind; name: string; lat: number; lon: number }[]
   lines: { kinds: string; path: string }[]
+}
+
+/** Kurzfassung einer Lagetafel. `rate`: Anteil des Bedarfs, der gerade gedeckt ist. `tasks`: Aufgaben, die niemand hat. */
+export interface BoardSummary {
+  missionId: number
+  rate: number
+  tasks: number
+}
+
+export type BoardTheme = 'MARCH' | 'VENUE' | 'FIRE' | 'MEDICAL' | 'TECHNICAL' | 'WATER' | 'MOUNTAIN'
+export type PuzzleKind = 'CORDON' | 'PIPES' | 'TRIAGE' | 'SEARCH'
+
+/** Lagetafel eines langen Einsatzes. */
+export interface MissionBoard {
+  missionId: number
+  theme: BoardTheme
+  sections: { label: string; needed: number; vehicles: number[] }[]
+  /** Bisher richtig besetzt, 0 bis 1, beim Laden. `boardQuality` rechnet weiter. */
+  quality: number
+  /** Richtig besetzte Zeit bis `since`, seitdem läuft sie mit `rate` weiter. */
+  coveredMs: number
+  rate: number
+  since: string
+  startedAt: string
+  nextShiftAt: string
+  news?: { section: number; text: string }
+  bonusPercent: number
+  tasks: BoardTask[]
+  taskCredits: number
+  /** So viele gelöste Aufgaben bringen heute noch Credits. */
+  tasksLeft: number
+}
+
+export interface BoardTask {
+  id: number
+  kind: PuzzleKind
+  label: string
+  done: boolean
+  by?: string
+  mine: boolean
+  until?: string
+}
+
+export interface Puzzle {
+  id: number
+  kind: PuzzleKind
+  label: string
+  /** Absperren: 0 Straße, 1 Haus, 2 Gefahr, 3 zu nah. Leitung: offene Seiten je Stück. */
+  cells: number[]
+  width: number
+  limit: number
+  people: { name: string; finding: string; walks: boolean; breaths: number; pulse: boolean; answers: boolean }[]
+  probes: { cell: number; distance: number }[]
+  attemptsLeft: number
+  until: string
+}
+
+export interface PuzzleOutcome {
+  solved: boolean
+  over: boolean
+  task?: Puzzle
+  credits: number
 }

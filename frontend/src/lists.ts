@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
-import type { Bank, Blueprint, ClinicOverview, Feature, Market, PlannedSite, PlanOverview } from './lib/types'
+import type { Bank, Blueprint, BoardSummary, ClinicOverview, Feature, Market, PlannedSite, PlanOverview } from './lib/types'
 
 /**
  * Eigene Liste, die sich neu lädt, sobald der Server eine Änderung meldet.
@@ -53,6 +53,17 @@ export const useSites = defineStore('sites', () => liveList<PlannedSite[]>('site
 export const useBlueprints = defineStore('blueprints', () => liveList<Blueprint[]>('blueprints', () => api.blueprints(), (b) => b.length > 0))
 /** Aufträge mit festem Beginn und geplante Ablösungen. */
 export const usePlans = defineStore('plans', () => liveList<PlanOverview>('missionPlans', () => api.plans(), (p) => p.reliefs.length > 0 || p.plans.some((x) => x.accepted)))
+/** Lagetafeln aller sichtbaren Einsätze. `changes` zählt die Meldungen je Einsatz, damit eine offene Tafel nachlädt. */
+export const useMissionBoards = defineStore('missionBoards', () => {
+  const base = liveList<BoardSummary[]>('missionBoards', () => api.missionBoards())
+  const changes = ref<Record<number, number>>({})
+  const byMission = computed(() => new Map((base.data.value ?? []).map((b) => [b.missionId, b])))
+  function changed(board: BoardSummary) {
+    changes.value[board.missionId] = (changes.value[board.missionId] ?? 0) + 1
+    if (base.data.value) base.data.value = [...base.data.value.filter((b) => b.missionId !== board.missionId), board]
+  }
+  return { ...base, changes, byMission, changed }
+})
 /** Fahrzeugmarkt im Verbund und verliehene Fahrzeuge. */
 export const useMarket = defineStore('market', () => {
   const game = useGame()

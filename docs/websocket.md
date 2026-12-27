@@ -89,6 +89,7 @@ dann aktuellen Datensatz.
 | `friends.changed` | persönlich | `{ "request" }`: Name bei einer neuen Anfrage, sonst leer |
 | `medals.earned` | persönlich | `{ "names", "credits" }`: neue Auszeichnungen |
 | `clinic.changed` | persönlich, bei Kliniken des Verbunds an alle Mitglieder | `{ "id", "trips" }`: In dieser Klinik hat sich etwas geändert. `trips`: Auch Verlegungen sind betroffen, die Karte lädt [`GET /api/v1/clinics`](api.md#kliniken) neu |
+| `mission.board` | wer den Einsatz sieht | Kurzfassung der [Lagetafel](api.md#lagetafel) nach Änderungen, je Einsatz höchstens einmal je Sekunde: `{ "missionId", "rate", "tasks" }`. Wer sie offen hat, lädt sie neu |
 | `list.changed` | persönlich | `{ "list": "sites" \| "market" \| "bank" \| "blueprints" \| "plans" }`: vorgeplante Wachen, Fahrzeugmarkt, Bank, Baupläne oder [Einsatzplanung](api.md#einsatzplanung) neu laden |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
