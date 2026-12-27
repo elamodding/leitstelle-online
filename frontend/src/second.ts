@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useGame, type Placing } from './game'
 import { useGuide } from './guide'
 import { viewedPlayer } from './lib/api'
-import { partsOf, secondAddress, secondMode, secondRole, type SecondView } from './lib/second'
+import { fullOn, otherScreen, partsOf, secondAddress, secondMode, secondRole, setSecondMode, type SecondView } from './lib/second'
 
 type Focus = { lat: number; lon: number; zoom: number; key: number; pin?: string }
 type Message = { from: 'main' | SecondView; user: number } & (
@@ -100,11 +100,24 @@ export const useSecond = defineStore('second', () => {
     game.toast('Weiter geht es auf der Karte im anderen Fenster')
   }, { flush: 'sync' })
 
-  function open() {
-    if (secondMode.value === 'off') return
-    popup = window.open(secondAddress(secondMode.value), 'leitstelle-zweites-fenster', 'popup,width=1280,height=860')
-    if (!popup) game.toast('Dein Browser hat das zweite Fenster blockiert. Erlaube für diese Seite Pop-ups.', 'error')
-    else popup.focus()
+  /** Öffnet das Fenster gleich auf dem anderen Monitor, wenn der Browser ihn verrät. Sonst zieht man es selbst hinüber. */
+  async function open() {
+    const view = secondMode.value === 'off' ? 'map' : secondMode.value
+    if (secondMode.value === 'off') setSecondMode(view)
+    const show = (features: string) => window.open(secondAddress(view), 'leitstelle-zweites-fenster', features)
+    const screen = await otherScreen()
+    popup = show(screen ? fullOn(screen) : 'popup,width=1280,height=860')
+    if (!popup) {
+      game.toast('Dein Browser hat das zweite Fenster blockiert. Erlaube für diese Seite Pop-ups und drücke noch einmal auf „Zweites Fenster“.', 'error')
+      return
+    }
+    popup.focus()
+    if (guide.running || guide.lesson) game.toast('Während der Einführung zeigt dieses Fenster weiter alles. Danach teilen sich beide auf.')
+    else if (!screen) game.toast('Zieh das neue Fenster auf deinen zweiten Monitor.')
   }
-  return { available, parts, orphan, other, open }
+  function close() {
+    popup?.close()
+    popup = null
+  }
+  return { available, parts, orphan, other, open, close }
 })

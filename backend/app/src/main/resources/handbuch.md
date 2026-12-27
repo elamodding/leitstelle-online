@@ -67,6 +67,9 @@ Jedes Fahrzeug hat ein Höchsttempo, du siehst es im Kaufmenü. Mit Blaulicht fa
 ## Landkreise, Bundesländer und Städte auf der Karte
 Drücke auf „Ebenen“: am PC in der Leiste am Rand, am Handy auf der Karte oder im „Menü“. Unter „Grenzen“ blendest du Bundesländer, Landkreise, kreisfreie Städte, Kreisstädte samt Großen Kreisstädten und alle weiteren Städte ein. Das merkt sich dein Gerät.
 
+## Echte Feuerwachen, Rettungswachen und Polizeiwachen auf der Karte finden
+Unter „Ebenen“, „Echte Wachen“ hebst du hervor, wo es in Wirklichkeit Feuerwachen, Rettungswachen, Polizeiwachen, THW, Wasserrettung, Bergrettung und Krankenhäuser gibt. Weit weg sind es farbige Punkte, näher dran Zeichen mit Namen. Baust du gerade ein Gebäude, setzt ein Klick auf so ein Zeichen den Bauplatz genau dorthin. Die Orte stammen aus OpenStreetMap, fehlende sind dort nicht eingetragen.
+
 ## Fahrzeug kaufen, warum kann ich ein Fahrzeug nicht kaufen?
 Öffne die Wache und drücke auf „Fahrzeug kaufen“. Es gibt eine Suche, und bis zu 20 gleiche kaufst du auf einmal. Geht es nicht, fehlt ein freier Stellplatz, eine Erweiterung oder Geld. Der Grund steht beim Fahrzeug. Manche gibt es nur in bestimmten Gebäuden.
 
@@ -170,7 +173,7 @@ Auf der Anmeldeseite führt „Passwort vergessen?“ zu einem neuen Passwort, p
 Unter „Hilfe“ im Spiel oder auf Discord im Kanal für Tickets erreichst du das Team. Ist dein Konto verknüpft, siehst du das Ticket an beiden Stellen. Bis jemand vom Team übernimmt, antwortet die KI-Hilfe, wenn sie eingeschaltet ist. Schreibst du, dass dein Problem gelöst ist, schließt sie das Ticket; eine neue Nachricht öffnet es wieder. Bei Fehlern hilft es, wenn du schreibst, was du gemacht hast, was passiert ist und welchen Browser du nutzt.
 
 ## Fenster anordnen, dunkle Karte, zweiter Monitor, Einstellungen, Ton
-Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Unter „Lautstärke“ hat jede Art von Ton einen eigenen Regler: Einsätze, Telefon, Sprechwünsche, Funkstimmen, Telefonstimmen, Hintergrund, Martinshörner und Chat. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern.
+Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Unter „Lautstärke“ hat jede Art von Ton einen eigenen Regler: Einsätze, Telefon, Sprechwünsche, Funkstimmen, Telefonstimmen, Hintergrund, Martinshörner und Chat. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern. Das zweite Fenster geht gleich auf, später über „Einstellungen“ → „Zweites Fenster“ in der Leiste. Öffnet sich nichts, erlaube im Browser Pop-ups für das Spiel.
 
 ## Karte steht still, Fahrzeuge bewegen sich nicht, Verbindung verloren, Update
 Steht oben „Verbindung wird wiederhergestellt“ oder „Keine Verbindung“, heißt das meist, dass gerade ein Update läuft, dann geht es nach wenigen Minuten von selbst weiter. Hilft das nicht, lade die Seite neu. Fertige Updates kommen in der Regel nachts ab {updates.hour} Uhr. Bleibt der Fehler, öffne ein Ticket.

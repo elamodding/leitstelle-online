@@ -27,3 +27,19 @@ export function partsOf(role: SecondView | undefined, other: SecondView | undefi
   if (role) return { map: role === 'map', lists: role === 'lists' }
   return { map: other !== 'map', lists: other !== 'lists' }
 }
+
+type Screen = { availLeft: number; availTop: number; availWidth: number; availHeight: number }
+type Screens = { screens: Screen[]; currentScreen: Screen }
+
+/** Der Monitor, auf dem dieses Fenster nicht liegt. Beim ersten Mal fragt der Browser um Erlaubnis, nicht jeder kann das. */
+export async function otherScreen(): Promise<Screen | undefined> {
+  const ask = (window as unknown as { getScreenDetails?: () => Promise<Screens> }).getScreenDetails
+  if (!ask || (window.screen as unknown as { isExtended?: boolean }).isExtended === false) return undefined
+  try {
+    const { screens, currentScreen } = await ask.call(window)
+    return screens.find((s) => s !== currentScreen)
+  } catch {
+    return undefined
+  }
+}
+export const fullOn = (s: Screen) => `popup,left=${s.availLeft},top=${s.availTop},width=${s.availWidth},height=${s.availHeight}`

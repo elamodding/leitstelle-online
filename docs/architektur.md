@@ -815,6 +815,13 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 
 `routing/BoundaryScan` liest beim Aufbereiten der Ortsdaten die Grenzrelationen der Ebenen 4, 6 und 8 (davon nur Städte, die Großen Kreisstädte stehen in `grosse-kreisstaedte.txt`), `geo/GeodataImporter` vereinfacht sie und legt sie fertig für den Browser in `borders` ab.
 
+## Echte Wachen auf der Karte
+
+`PoiKinds` im Routing-Modul erkennt Wachen, Ortsverbände und Krankenhäuser an ihren OpenStreetMap-Angaben und legt sie als eigene Arten in `pois` ab. `geo/RealStationController` gibt sie je Art aus, der Browser
+zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/realStations.ts`). Einsätze entstehen an Polizei-, Rettungs- und THW-Standorten dadurch nicht.
+
+Bauen geht bis rund 3 km jenseits der vereinfachten Landesgrenze (`PlayArea.isNear`), sonst wären Häfen und Inseln gesperrt. Im Ausland fehlen die Straßen, dort scheitert die Prüfung auf eine Straße in der Nähe.
+
 ## Zweites Fenster
 
 `?fenster=karte` und `?fenster=listen` öffnen dieselbe Anwendung mit nur einem Teil der Oberfläche. Beide Fenster haben ihre eigene Verbindung zum Server und reden über einen `BroadcastChannel`

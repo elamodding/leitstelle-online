@@ -1,4 +1,5 @@
 import type { MissionContent } from '@/admin/types'
+import type { RealStationGroup } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Bank, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
@@ -199,6 +200,7 @@ export const api = {
   disconnectLogin: (provider: LoginProvider) => request<void>('DELETE', `/api/v1/me/logins/${provider.toLowerCase()}`),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
   me: () => request<Profile>('GET', '/api/v1/me'),
+  realStations: (group: RealStationGroup) => request<[number, number, string][]>('GET', `/api/v1/real-stations/${group}`),
   borders: () => request<Borders>('GET', '/api/v1/borders?stand=2'),
   state: () => request<Snapshot>('GET', viewedPlayer ? `/api/v1/admin/players/${viewedPlayer}/state` : '/api/v1/state'),
   world: () => request<World>('GET', '/api/v1/world'),

@@ -33,6 +33,14 @@ class BuildingTest extends IntegrationTest {
     }
 
     @Test
+    void harboursAndIslandsCutOffByTheSimplifiedBorderAreBuildable() {
+        Client player = player();
+        // Warnemünde liegt knapp jenseits der vereinfachten Küstenlinie.
+        assertThat(player.build(new LatLon(54.18, 12.085)).status()).isEqualTo(200);
+        assertThat(count("buildings", player)).isEqualTo(1);
+    }
+
+    @Test
     void insufficientCreditsLeaveNothingBehind() {
         Client player = player();
         station(player);

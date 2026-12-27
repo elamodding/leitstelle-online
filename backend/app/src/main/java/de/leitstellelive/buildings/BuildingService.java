@@ -299,8 +299,9 @@ public class BuildingService {
     }
 
     private Plan plan(Catalog.BuildingType type, LatLon position) {
-        if (!area.contains(position)) {
-            throw ApiException.badRequest("Hier liegt kein Baugebiet. Gebäude gehen nur innerhalb der Spielkarte.");
+        // Jenseits der Grenze gibt es in den Straßendaten nichts, darauf achtet die Prüfung danach.
+        if (!area.isNear(position)) {
+            throw ApiException.badRequest("Hier kannst du nicht bauen: Die Stelle liegt außerhalb von Deutschland. Klick bitte näher ans Land.");
         }
         var road = routing.snap(position);
         if (road.isEmpty() || road.get().distance() > MAX_ROAD_DISTANCE) {

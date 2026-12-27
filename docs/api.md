@@ -1823,6 +1823,11 @@ Ohne Anmeldung. Nginx liefert die ersten vier unter kurzen Adressen aus.
 `GET /api/v1/borders` liefert `regions` (`kind` `STATE`, `DISTRICT`, `CITY` für kreisfreie Städte, `SEAT` für Kreisstädte und Große Kreisstädte oder `TOWN` für alle anderen Städte, `name`, `lat`, `lon`) und `lines` (`kinds`, `path`). `path` ist eine kodierte Polylinie mit vier Nachkommastellen, gemeinsame
 Grenzen kommen nur einmal. Vor dem ersten Einlesen enthält die Antwort nur die Länder.
 
+## Echte Wachen
+
+`GET /api/v1/real-stations/{art}` mit `fire`, `ems`, `police`, `thw`, `water`, `mountain` oder `hospital` liefert eine Liste aus `[lat, lon, name]`. Der Name kann leer sein. Leer ist die Liste, solange die
+Ortsdaten noch eingelesen werden.
+
 ## Bank
 
 `GET /api/v1/bank` zeigt Kreditrahmen, Zinsen und den laufenden Kredit. `POST /api/v1/bank/credit` `{ "amount", "days" }` nimmt einen auf (7, 14 oder 30 Tage), `POST /api/v1/bank/payoff`

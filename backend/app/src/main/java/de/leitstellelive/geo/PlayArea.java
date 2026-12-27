@@ -19,12 +19,12 @@ public class PlayArea {
         this.settings = settings;
     }
 
-    /** Ufer und Berge an der Grenze: Die vereinfachte Landesgrenze schneidet dort bis zu einigen Kilometern ab. */
+    /** Häfen, Inseln, Ufer und Berge an der Grenze: Die vereinfachte Landesgrenze schneidet dort bis zu einigen Kilometern ab. */
     public boolean isNear(LatLon p) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 16; i++) {
             double angle = i * Math.PI / 4;
-            if (contains(new LatLon(p.lat() + BORDER_TOLERANCE * Math.cos(angle),
-                    p.lon() + BORDER_TOLERANCE * 1.6 * Math.sin(angle)))) {
+            double reach = i < 8 ? BORDER_TOLERANCE / 3 : BORDER_TOLERANCE;
+            if (contains(new LatLon(p.lat() + reach * Math.cos(angle), p.lon() + reach * 1.6 * Math.sin(angle)))) {
                 return true;
             }
         }
