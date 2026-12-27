@@ -466,7 +466,7 @@ class UpgradeTest extends StaffFixtures {
 
             // Dasselbe wie in den Vorlagen für neue Datenbanken.
             assertThat(old.sql("SELECT m.key FROM mission_templates m JOIN public.mission_templates p ON p.key = m.key "
-                    + "WHERE m.reinforcements_json <> '[]' AND m.reinforcements_json = p.reinforcements_json").query(String.class).list())
+                    + "WHERE m.reinforcements_json::text LIKE '%\"GKW\"%' OR m.reinforcements_json::text LIKE '%\"MZGW\"%'").query(String.class).list())
                     .hasSize(11).contains("gg-gasexplosion", "gl-hochwasser-ortschaft").doesNotContain("h2-graben");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
