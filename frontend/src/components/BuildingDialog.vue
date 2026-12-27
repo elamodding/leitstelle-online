@@ -13,6 +13,7 @@ import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
+import CenterSection from './CenterSection.vue'
 import ConstructionList from './ConstructionList.vue'
 import CourseSection from './CourseSection.vue'
 import DemolitionSection from './DemolitionSection.vue'
@@ -150,6 +151,7 @@ const departments = computed(() => building.value?.departments
         <MusterLine :building="building" />
         <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
+      <CenterSection v-if="building.slots && building.userId === game.me?.id && !viewedPlayer" :building="building" />
       <RenameSection v-if="editable" :building="building" />
       <RelocationSection v-if="editable && !game.me?.practice" :building="building" :type="type" @chosen="emit('close')" />
       <DemolitionSection v-if="editable" :building="building" :vehicles="vehicles.length" @demolished="emit('close')" />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
+import { centersOf, nearestCenter } from '@/lib/dispatchers'
 import type { Building } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -54,6 +55,15 @@ async function move() {
   }
 }
 
+const centers = computed(() => (props.building.slots && !props.building.allianceId ? centersOf(props.buildings, props.building.userId) : []))
+const center = computed(() => centers.value.find((c) => c.id === props.building.centerId))
+async function assign(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const id = Number(select.value) || undefined
+  if (await change('Leitstelle zugeordnet', () => adminApi.assignCenter(props.building.id, id))) emit('changed')
+  else select.value = String(center.value?.id ?? 0)
+}
+
 async function remove() {
   if (await change('Gebäude gelöscht', () => adminApi.deleteBuilding(props.building.id))) emit('deleted')
 }
@@ -74,6 +84,12 @@ async function remove() {
       <button type="button" class="btn" :disabled="busy" @click="startMove">Verschieben</button>
     </div>
   </form>
+  <label v-if="editable && centers.length" class="field">Zuständige Leitstelle
+    <select class="input" :value="center?.id ?? 0" :disabled="busy" @change="assign">
+      <option :value="0">Automatisch die nächste ({{ nearestCenter(building, centers)!.name }})</option>
+      <option v-for="c in centers" :key="c.id" :value="c.id">{{ c.name }}</option>
+    </select>
+  </label>
   <!-- Außerhalb des Formulars: Die Rückfrage hat ihr eigenes, dessen Absenden sonst auch speichern würde. -->
   <div v-if="editable" class="actions">
     <ConfirmButton title="Gebäude löschen" :text="`„${building.name}“ mit Fahrzeugen und Personal löschen?`" :disabled="busy" @confirm="remove">Gebäude löschen</ConfirmButton>
@@ -81,6 +97,7 @@ async function remove() {
   <dl v-if="!editable" class="facts">
     <dt>Ausbaustufe</dt><dd>{{ building.level }}</dd>
     <dt>Erweiterungen</dt><dd>{{ extensionNames || 'keine' }}</dd>
+    <template v-if="centers.length"><dt>Leitstelle</dt><dd>{{ center?.name ?? `${nearestCenter(building, centers)!.name} (automatisch)` }}</dd></template>
   </dl>
   <BaseDialog v-if="moving" title="Gebäude verschieben" @close="moving = false">
     <form class="form" @submit.prevent="move">

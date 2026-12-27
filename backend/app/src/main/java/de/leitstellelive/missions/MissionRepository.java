@@ -152,11 +152,11 @@ class MissionRepository {
                 .param("since", ts(since)).query(Long.class).single();
     }
 
-    void markDispatched(long id, String dispatcher, Instant now, double factor) {
-        db.sql("UPDATE missions SET dispatcher = :dispatcher, dispatched_at = :now, credits_factor = :factor, "
+    void markDispatched(long id, String dispatcher, long centerId, Instant now, double factor) {
+        db.sql("UPDATE missions SET dispatcher = :dispatcher, center_id = :center, dispatched_at = :now, credits_factor = :factor, "
                         + "credits = round(credits * :factor), bonus_credits = round(bonus_credits * :factor), version = version + 1 "
                         + "WHERE id = :id")
-                .param("dispatcher", dispatcher).param("now", ts(now)).param("factor", factor).param("id", id).update();
+                .param("dispatcher", dispatcher).param("center", centerId).param("now", ts(now)).param("factor", factor).param("id", id).update();
     }
 
     /** Beginn der letzten globalen Lage, auch wenn sie schon beendet ist. */

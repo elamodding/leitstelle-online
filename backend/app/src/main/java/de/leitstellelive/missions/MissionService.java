@@ -1083,9 +1083,11 @@ public class MissionService {
     /**
      * Diese Einsätze, soweit ihnen etwas fehlt und alle freien eigenen Fahrzeuge zusammen dafür reichen. Fragt den Routing-Dienst
      * nicht. Freiwillige zählen so, als kämen alle, genau rechnet erst {@link #reinforcements}.
+     *
+     * @param stations nur Fahrzeuge dieser Wachen
      */
-    List<Long> coverable(long userId, List<Long> missionIds) {
-        List<Vehicle> fleet = vehicles.ofUser(userId);
+    List<Long> coverable(long userId, List<Long> missionIds, Set<Long> stations) {
+        List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> stations.contains(v.buildingId())).toList();
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN).map(m -> {
             List<Vehicle> there = join(vehicles.ofMission(id), vehicles.followersOf(id));
             return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m)) == 0;
@@ -1098,16 +1100,18 @@ public class MissionService {
         return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && inReach(v, v.positionAt(now), mission)).toList();
     }
 
-    private List<Vehicle> deployable(long userId, Mission mission) {
-        return crews.dependable(inReach(vehicles.ofUser(userId), mission)).stream().filter(v -> v.crew() > 0).toList();
+    private List<Vehicle> deployable(long userId, Mission mission, Set<Long> stations) {
+        List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> stations.contains(v.buildingId())).toList();
+        return crews.dependable(inReach(fleet, mission)).stream().filter(v -> v.crew() > 0).toList();
     }
 
     /**
      * Die nächsten freien Fahrzeuge, die ein Einsatz noch braucht, keines davon zu viel.
      *
+     * @param stations nur Fahrzeuge dieser Wachen
      * @param complete nur wenn sich damit alles abdecken lässt, sonst leer
      */
-    Set<Long> reinforcements(long userId, long missionId, boolean complete) {
+    Set<Long> reinforcements(long userId, long missionId, Set<Long> stations, boolean complete) {
         Mission mission = missions.find(missionId).filter(m -> m.state() == State.OPEN).orElse(null);
         if (mission == null || isWorkDone(mission) && !care.anyAtScene(missionId)) {
             return Set.of();
@@ -1118,7 +1122,7 @@ public class MissionService {
             return Set.of();
         }
         double open = lacking(mission, there, List.of());
-        Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission).stream()
+        Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission, stations).stream()
                 .collect(Collectors.toMap(Vehicle::id, v -> v));
         if (free.isEmpty()) {
             return Set.of();

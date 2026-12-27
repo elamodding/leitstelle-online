@@ -41,8 +41,11 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -56,6 +59,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class CourseService implements JobHandler {
 
     static final String FINISH_JOB = "course.finish";
+    private static final List<String> TRIPS = List.of(VehicleService.ARRIVE_JOB, VehicleService.RETURN_JOB);
+    private static final Logger log = LoggerFactory.getLogger(CourseService.class);
 
     /**
      * @param userId     Veranstalter, fehlt nach dem Löschen seines Kontos
@@ -534,6 +539,34 @@ public class CourseService implements JobHandler {
     private void sendHome(List<Vehicle> carriers) {
         Instant now = Sql.now();
         carriers.forEach(v -> trips.leaveSchool(v.id(), now));
+    }
+
+    private static final String STRANDED = """
+            SELECT v.id FROM vehicles v WHERE v.school_trip
+                AND (v.arrive_at IS NULL OR v.arrive_at < now() - interval '2 minutes')
+                AND (v.course_id IS NULL OR v.arrive_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM personnel p
+                    WHERE p.trip_vehicle_id = v.id AND p.course_id = v.course_id))
+                AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.ref_id = v.id AND j.type IN (:jobs))""";
+
+    /**
+     * Holt Fahrzeuge heim, die an einer Schule stehen, obwohl dort niemand mehr auf sie wartet: Der Lehrgang wurde abgesagt oder
+     * gestrichen, und es ist keine Rückfahrt mehr geplant.
+     */
+    @Scheduled(fixedDelay = 120_000, initialDelay = 30_000)
+    public void bringHome() {
+        db.sql(STRANDED + " ORDER BY v.id").param("jobs", TRIPS).query(Long.class).list().forEach(id -> tx.executeWithoutResult(status -> {
+            Vehicle vehicle = vehicles.lock(id).orElse(null);
+            // Erst unter der Sperre gilt der Stand.
+            if (vehicle == null || db.sql(STRANDED + " AND v.id = :id").param("jobs", TRIPS).param("id", id).query(Long.class).optional().isEmpty()) {
+                return;
+            }
+            log.info("Fahrzeug {} stand ohne Lehrgang an der Schule oder unterwegs fest", id);
+            if (vehicle.arriveAt() != null) {
+                jobs.schedule(VehicleService.ARRIVE_JOB, id, Sql.now());
+            } else {
+                trips.leaveSchool(id, Sql.now());
+            }
+        }));
     }
 
     /** Ein Fahrzeug ist an der Schule oder vom Lehrgang zurück auf der Wache. */

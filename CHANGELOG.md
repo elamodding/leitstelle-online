@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.61.0
+
+Das THW bekommt Schreitbagger, Gerüst und zwei neue Logistik-Einheiten, die Feuerwehr den RW 3 und eigene Rettungsboote. Und jede Leitstelle kümmert sich jetzt um ihre eigenen Wachen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Schreitbagger und Gerüst:** Vier neue Erweiterungen gibt es für den Ortsverband. Die Fachgruppe Räumen bekommt einen Schreitbagger, der auch am Steilhang und im Bach arbeitet, dazu kommt das
+  Einsatz-Gerüstsystem auf Anhänger
+- **Fachgruppe Logistik-Materialwirtschaft:** Lkw mit Ladekran, 12-Tonnen-Anhänger mit Werkstattcontainer, geländegängiger MTW und ein Werkzeuganhänger halten im Einsatz die Geräte am Laufen
+- **Trupp Logistik-Verbrauchsgüterversorgung:** MLW IV, Tandemanhänger und ein geländegängiger Gabelstapler bringen Paletten und Kraftstoff ins Einsatzgebiet
+- **Feuerwehr:** Neu sind der Rüstwagen 3 und der Anhänger Technische Hilfeleistung. Mit der Erweiterung „Wasserrettung“ kaufst du jetzt auch RTB 1 und RTB 2 für deine Feuerwache
+- **MTW TZ:** Den Mannschaftstransportwagen des Technischen Zugs kaufst du nur noch mit der Erweiterung „Zugtrupp“. Hast du schon einen, behältst du ihn.
+  Auch die drei Einsätze, die ihn brauchen, gibt es nur noch mit dieser Erweiterung
+- **24 neue Einsätze** für alle neuen Fahrzeuge, vom verstopften Bach bis zur Jugendgruppe, die auf einer Insel festsitzt
+- **Wachen und Leitstellen:** Jede Wache gehört zu einer Leitstelle, und deren Disponenten alarmieren nur noch die Fahrzeuge ihrer Wachen. Ohne dein Zutun ist die nächste Leitstelle zuständig, in der
+  schon ausgebildete Disponenten arbeiten. Ändern kannst du das in der Übersicht der Wache oder in der Leitstelle für viele Wachen auf einmal
+- **Booster für Bau und Personal:** Setzt du einen ein, wirkt er jetzt auch auf Bauarbeiten und Werbeaktionen, die schon laufen. Ein doppelter Booster halbiert die Restzeit, und bei der
+  Werbung kommen für den Rest der Aktion doppelt so viele Leute. Jeder Bau und jede Aktion bekommt das einmal
+- **Behoben:** Fahrzeuge, die nach einem abgesagten Lehrgang an der Schule stehen geblieben sind, fahren jetzt mit ihren Leuten von selbst nach Hause
+
 ## 0.60.0
 
 Sammle deine Fahrzeuge dort, wo du sie brauchst: Mit Bereitstellungsräumen stehen sie überall in Deutschland für dich bereit.

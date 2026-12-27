@@ -2,6 +2,7 @@ package de.leitstellelive.missions;
 
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.Centers;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
@@ -19,16 +20,22 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Disponenten im Leitstellengebäude. Ist ihr Spieler nicht da, alarmieren sie Fahrzeuge zu Einsätzen, die sich mit den
  * freien Kräften ganz abdecken lassen, auch zu solchen, die der Spieler begonnen hat und bei denen noch etwas fehlt. Sie fordern nach
  * und beantworten alle Sprechwünsche seiner Fahrzeuge. Jeder übernimmt nur eine feste Zahl an Einsätzen am Tag, und für diese
- * gibt es weniger Credits.
+ * gibt es weniger Credits. Jede Leitstelle kümmert sich nur um die Wachen, die ihr zugeordnet sind.
  */
 @Service
 @Order(2)
@@ -79,7 +86,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     private final GameSettings settings;
     private final JobService jobs;
     private final TransactionTemplate tx;
-    /** Vorher lohnt es nicht, wieder nach einem passenden Einsatz zu suchen. */
+    /** Je Leitstelle: Vorher lohnt es nicht, wieder nach einem passenden Einsatz zu suchen. */
     private final Map<Long, Instant> retries = new ConcurrentHashMap<>();
 
     Dispatchers(JdbcClient db, BuildingService buildings, MissionRepository missions, MissionService missionService,
@@ -170,7 +177,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         List<Worker> staff = staff(userId);
         Player player = db.sql("SELECT last_seen, game_speed = 0 AS paused FROM users WHERE id = :id").param("id", userId)
                 .query((rs, i) -> new Player(Sql.instant(rs, "last_seen"), rs.getBoolean("paused"))).optional().orElse(null);
-        List<Long> running = running(userId);
+        Map<Long, Long> running = running(userId);
         if (player == null || staff.isEmpty() && running.isEmpty()) {
             // Die nächste Einstellung plant den Job neu.
             return null;
@@ -180,7 +187,15 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         if (away.isAfter(now)) {
             return away.plusSeconds(1);
         }
-        running.forEach(id -> attempt(() -> support(userId, id), id));
+        List<Building> own = buildings.ofUser(userId);
+        Map<Long, Long> assigned = Centers.assignments(own);
+        Map<Long, Set<Long>> stations = new HashMap<>();
+        // Nur Gebäude mit Fahrzeugen, sonst zählte auch die Leitstelle selbst als ihre Wache.
+        db.sql("SELECT DISTINCT building_id FROM vehicles WHERE user_id = :user").param("user", userId).query(Long.class).list().stream()
+                .filter(assigned::containsKey).forEach(id -> stations.computeIfAbsent(assigned.get(id), c -> new HashSet<>()).add(id));
+        Set<Long> all = own.stream().map(Building::id).collect(Collectors.toSet());
+        // Hat die Leitstelle inzwischen keine Wachen mehr, helfen alle. Sonst bliebe der Einsatz ohne Verstärkung.
+        running.forEach((id, center) -> attempt(() -> support(userId, id, center == null ? all : stations.getOrDefault(center, all)), id));
         Instant watch = running.isEmpty() ? null : now.plus(WATCH);
 
         if (!settings.getBoolean("feature.dispatchCenter")) {
@@ -190,36 +205,64 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         if (player.lastSeen.plus(Duration.ofDays(settings.getLong("dispatch.maxDays"))).isBefore(now)) {
             return watch != null ? watch : now.plus(Duration.ofDays(1));
         }
-        if (staff.stream().anyMatch(w -> !w.trainedAt.isAfter(now))) {
-            answerRequests(userId, running);
+        Set<Long> manned = staff.stream().filter(w -> !w.trainedAt.isAfter(now)).map(Worker::buildingId).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!manned.isEmpty()) {
+            answerRequests(userId, running.keySet(), manned.stream().flatMap(c -> stations.getOrDefault(c, Set.of()).stream()).collect(Collectors.toSet()));
             watch = isOut(userId) ? now.plus(WATCH) : watch;
         }
-        long perDay = settings.getLong("dispatch.perDay");
-        Worker worker = staff.stream().filter(w -> !w.trainedAt.isAfter(now) && w.handled < perDay).findFirst().orElse(null);
-        if (worker == null || dispatchedToday(userId) >= perDay * settings.getLong("dispatch.maxPerCenter") * centers(userId)) {
-            Instant next = worker != null ? tomorrow() : staff.stream().map(Worker::trainedAt).filter(t -> t.isAfter(now)).min(Instant::compareTo)
-                    .filter(t -> t.isBefore(tomorrow())).orElseGet(Dispatchers::tomorrow);
-            return earliest(watch, next);
+        // Wer noch lernt, fängt vielleicht heute noch an.
+        Instant next = staff.stream().map(Worker::trainedAt).filter(t -> t.isAfter(now)).min(Instant::compareTo)
+                .filter(t -> t.isBefore(tomorrow())).orElseGet(Dispatchers::tomorrow);
+        Instant stop = now.plus(MAX_RUN);
+        for (long center : manned) {
+            long before = dispatchedToday(userId);
+            Instant again = work(player, userId, center, staff, stations.getOrDefault(center, Set.of()), Centers.of(own).size(), stop);
+            next = earliest(next, again);
+            if (dispatchedToday(userId) > before) {
+                // Auf den neuen Einsatz passt jemand auf, auch wenn der nächste erst später dran ist.
+                watch = earliest(watch, now.plus(WATCH));
+            }
         }
-        // Jede besetzte Leitstelle arbeitet für sich, mit zweien geht es also doppelt so schnell.
-        long manned = staff.stream().filter(w -> !w.trainedAt.isAfter(now)).map(Worker::buildingId).distinct().count();
-        Duration interval = Duration.ofMinutes(settings.getLong("dispatch.intervalMinutes")).dividedBy(manned);
-        Instant due = db.sql("SELECT max(dispatched_at) AS at FROM missions WHERE user_id = :user").param("user", userId)
+        return earliest(watch, next);
+    }
+
+    /** Eine Leitstelle ist an der Reihe. Jede arbeitet für sich und nur mit den Fahrzeugen ihrer Wachen. */
+    private Instant work(Player player, long userId, long center, List<Worker> staff, Set<Long> stations, int centers, Instant stop) {
+        Instant now = Sql.now();
+        long perDay = settings.getLong("dispatch.perDay");
+        Worker worker = staff.stream().filter(w -> w.buildingId == center && !w.trainedAt.isAfter(now) && w.handled < perDay).findFirst().orElse(null);
+        if (worker == null || dispatchedToday(userId) >= perDay * settings.getLong("dispatch.maxPerCenter") * centers) {
+            return tomorrow();
+        }
+        Duration interval = Duration.ofMinutes(settings.getLong("dispatch.intervalMinutes"));
+        if (stations.isEmpty()) {
+            // Bald wieder nachsehen, vielleicht bekommt sie inzwischen eine Wache.
+            return now.plus(interval.compareTo(WATCH) < 0 ? WATCH : interval);
+        }
+        Instant due = db.sql("SELECT max(dispatched_at) AS at FROM missions WHERE center_id = :center").param("center", center)
                 .query((rs, i) -> new Instant[] {Sql.instant(rs, "at")}).single()[0];
         if (due != null && due.plus(interval).isAfter(now)) {
-            return earliest(watch, due.plus(interval));
+            return due.plus(interval);
         }
-        Instant retry = retries.get(userId);
+        Instant retry = retries.get(center);
         if (retry != null && retry.isAfter(now)) {
-            return earliest(watch, retry);
+            return retry;
         }
-        retries.remove(userId);
-        if (dispatchNext(userId, worker, player)) {
-            return earliest(now.plus(WATCH), now.plus(interval.compareTo(SHORTEST) < 0 ? SHORTEST : interval));
+        if (now.isAfter(stop)) {
+            // Die Leitstellen davor haben die Zeit gebraucht, beim nächsten Mal warten sie.
+            return now.plus(SHORTEST);
+        }
+        retries.remove(center);
+        if (dispatchNext(userId, worker, player, stations, stop)) {
+            return now.plus(interval.compareTo(SHORTEST) < 0 ? SHORTEST : interval);
+        }
+        if (Sql.now().isAfter(stop) && now.isAfter(stop.minus(MAX_RUN.dividedBy(2)))) {
+            // Den Großteil der Zeit hatten die Leitstellen davor. Wer selbst zu lange braucht, wartet wie sonst auch, sonst kämen die anderen nie dran.
+            return now.plus(SHORTEST);
         }
         // Zwischendurch geht es nur um Sprechwünsche und Nachforderungen, alles durchzurechnen kostet viele Routen.
-        retries.put(userId, now.plus(interval));
-        return earliest(watch, now.plus(interval.compareTo(WATCH) < 0 ? WATCH : interval));
+        retries.put(center, now.plus(interval));
+        return now.plus(interval.compareTo(WATCH) < 0 ? WATCH : interval);
     }
 
     private static Instant earliest(Instant a, Instant b) {
@@ -245,29 +288,28 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
                 .param("start", Sql.ts(LocalDate.now(ZONE).atStartOfDay(ZONE).toInstant())).query(Long.class).single();
     }
 
-    private long centers(long userId) {
-        return buildings.ofUser(userId).stream().filter(b -> b.control() != null && !b.unfinished()).count();
-    }
-
-    private List<Long> running(long userId) {
-        return db.sql("SELECT id FROM missions WHERE user_id = :user AND state = 'OPEN' AND dispatched_at IS NOT NULL ORDER BY id")
-                .param("user", userId).query(Long.class).list();
+    /** Laufende Einsätze mit der Leitstelle, die sie übernommen hat. */
+    private Map<Long, Long> running(long userId) {
+        Map<Long, Long> result = new LinkedHashMap<>();
+        db.sql("SELECT id, center_id FROM missions WHERE user_id = :user AND state = 'OPEN' AND dispatched_at IS NOT NULL ORDER BY id")
+                .param("user", userId).query((RowCallbackHandler) rs -> result.put(rs.getLong(1), Sql.nullableLong(rs, "center_id")));
+        return result;
     }
 
     /** Sprechwünsche beantworten und nachfordern, wenn sich die Lage verschärft hat. */
-    private void support(long userId, long missionId) {
+    private void support(long userId, long missionId, Set<Long> stations) {
         transports.waitingAt(missionId, userId).forEach(vehicle -> answer(userId, vehicle, missionId));
-        Set<Long> more = missionService.reinforcements(userId, missionId, false);
+        Set<Long> more = missionService.reinforcements(userId, missionId, stations, false);
         if (!more.isEmpty()) {
             missionService.alarm(userId, missionId, more, Busy.REJECT);
         }
     }
 
     /** Auch bei Einsätzen, die der Spieler selbst begonnen hat. Sonst stünden seine Fahrzeuge dort, bis er zurückkommt. */
-    private void answerRequests(long userId, List<Long> supported) {
-        db.sql("SELECT id, current_mission_id FROM vehicles WHERE user_id = :user AND status = 5 AND current_mission_id IS NOT NULL ORDER BY id")
-                .param("user", userId).query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)}).list()
-                .stream().filter(v -> !supported.contains(v[1])).forEach(v -> answer(userId, v[0], v[1]));
+    private void answerRequests(long userId, Set<Long> supported, Set<Long> stations) {
+        db.sql("SELECT id, current_mission_id, building_id FROM vehicles WHERE user_id = :user AND status = 5 AND current_mission_id IS NOT NULL ORDER BY id")
+                .param("user", userId).query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3)}).list()
+                .stream().filter(v -> !supported.contains(v[1]) && stations.contains(v[2])).forEach(v -> answer(userId, v[0], v[1]));
     }
 
     private void answer(long userId, long vehicleId, long missionId) {
@@ -280,19 +322,18 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     }
 
     /** Erst die Einsätze, die es schon gibt. Passt keiner, entsteht ein neuer. */
-    private boolean dispatchNext(long userId, Worker worker, Player player) {
-        Instant stop = Sql.now().plus(MAX_RUN);
-        for (long id : missionService.coverable(userId, missions.dispatchable(userId))) {
+    private boolean dispatchNext(long userId, Worker worker, Player player, Set<Long> stations, Instant stop) {
+        for (long id : missionService.coverable(userId, missions.dispatchable(userId), stations)) {
             if (Sql.now().isAfter(stop)) {
                 return false;
             }
-            if (dispatch(userId, id, worker)) {
+            if (dispatch(userId, id, worker, stations)) {
                 return true;
             }
         }
         // Wer pausiert hat, will keine neuen Einsätze.
         for (int i = 0; !player.paused && i < DRAWS && Sql.now().isBefore(stop); i++) {
-            if (dispatchNew(userId, worker)) {
+            if (dispatchNew(userId, worker, stations)) {
                 return true;
             }
         }
@@ -300,10 +341,10 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     }
 
     /** Ein neuer Einsatz, für den gerade niemand frei ist, entsteht gar nicht erst. Sonst sammelten sich immer mehr an. */
-    private boolean dispatchNew(long userId, Worker worker) {
+    private boolean dispatchNew(long userId, Worker worker, Set<Long> stations) {
         AtomicBoolean done = new AtomicBoolean();
         attempt(() -> tx.executeWithoutResult(status -> {
-            done.set(generator.spawn(userId).map(id -> dispatch(userId, id, worker)).orElse(false));
+            done.set(generator.spawn(userId, stations).map(id -> dispatch(userId, id, worker, stations)).orElse(false));
             if (!done.get()) {
                 status.setRollbackOnly();
             }
@@ -328,11 +369,11 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
      * Einstufung, Alarm und Vermerk gelten nur zusammen. Sonst bliebe nach einem Fehler ein Einsatz zurück, um den sich
      * niemand kümmert oder der voll vergütet wird.
      */
-    private boolean dispatch(long userId, long missionId, Worker worker) {
+    private boolean dispatch(long userId, long missionId, Worker worker, Set<Long> stations) {
         AtomicBoolean done = new AtomicBoolean();
         attempt(() -> done.set(Boolean.TRUE.equals(tx.execute(status -> {
             boolean alarmed = missions.lock(missionId).filter(m -> m.state() == State.OPEN && m.dispatcher() == null)
-                    .map(m -> alarm(userId, m, worker)).orElse(false);
+                    .map(m -> alarm(userId, m, worker, stations)).orElse(false);
             if (!alarmed) {
                 status.setRollbackOnly();
             }
@@ -341,17 +382,17 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         return done.get();
     }
 
-    private boolean alarm(long userId, Mission mission, Worker worker) {
+    private boolean alarm(long userId, Mission mission, Worker worker, Set<Long> stations) {
         long id = mission.id();
         calls.classifyCorrectly(id);
-        Set<Long> chosen = missionService.reinforcements(userId, id, true);
+        Set<Long> chosen = missionService.reinforcements(userId, id, stations, true);
         // Lehnt ein Fahrzeug ab, etwa weil die Credits für den Notarzt fehlen, bliebe der Einsatz unvollständig.
         if (chosen.isEmpty() || !missionService.alarm(userId, id, chosen, Busy.REJECT).rejected().isEmpty()) {
             return false;
         }
         Instant now = Sql.now();
         double factor = settings.getDouble("dispatch.creditsFactor");
-        missions.markDispatched(id, worker.name, now, factor);
+        missions.markDispatched(id, worker.name, worker.buildingId, now, factor);
         missions.addReport(id, null, "Disponiert von " + worker.name + " (" + worker.kind + "). Dafür gibt es "
                 + Math.round(factor * 100) + " % der Credits.", now);
         db.sql("UPDATE dispatchers SET handled = CASE WHEN shift_day = :day THEN handled + 1 ELSE 1 END, shift_day = :day "

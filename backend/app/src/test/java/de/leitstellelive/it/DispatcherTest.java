@@ -366,4 +366,105 @@ class DispatcherTest extends StaffFixtures {
         dispatchers.run(player.id);
         assertThat(dispatcherOf(fits)).isNotEmpty();
     }
+
+    private Response assign(Client player, Long center, Long... stations) {
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("stations", List.of(stations)));
+        body.put("centerId", center);
+        return player.send("PUT", "/api/v1/stations/center", body, true);
+    }
+
+    /** Jede Leitstelle disponiert nur ihre Wachen. */
+    @Test
+    void everyCenterOnlyUsesItsOwnStations() {
+        Client player = rich();
+        long first = building(player, "feuerwache", "Eins");
+        long second = building(player, "feuerwache", "Zwei");
+        long one = vehicle(player, first);
+        long two = vehicle(player, second);
+        long north = center(player);
+        long south = post(player, "leitstelle", "Süd").body().get("id").asLong();
+        hire(player, north);
+        hire(player, south);
+        assertThat(assign(player, south, second).body().get(0).get("centerId").asLong()).isEqualTo(south);
+        assertThat(assign(player, north, first).status()).isEqualTo(200);
+        assertThat(assign(player, first, second).status()).as("keine Leitstelle").isEqualTo(404);
+        assertThat(assign(rich(), null, first).status()).as("fremde Wache").isEqualTo(404);
+
+        // Zusammen reicht es, aber nicht für eine Leitstelle allein.
+        long both = mission(player, "[{\"type\": \"vehicle\", \"role\": \"LF\", \"count\": 2}]", 600, 1000, List.of(), List.of());
+        long a = mission(player, 600, 1000);
+        long b = mission(player, 600, 1000);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(both)).isEmpty();
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", one, Long.class)).isIn(a, b);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", two, Long.class)).isIn(a, b);
+        assertThat(value("SELECT count(DISTINCT center_id) FROM missions WHERE user_id = :id", player.id, Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void withoutAChoiceTheNearestCenterWithStaffIsInCharge() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        long vehicle = vehicle(player, station);
+        long empty = center(player);
+        long manned = post(player, "leitstelle", "Besetzt").body().get("id").asLong();
+        hire(player, manned);
+        long mission = mission(player, 600, 1000);
+        readyAndAway(player);
+
+        // Die besetzte Leitstelle hat noch leere Wachen und sucht sonst erst in zehn Minuten wieder.
+        settings.set("dispatch.intervalMinutes", 0);
+        assign(player, empty, station);
+        away(player, "1 hour");
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("in der gewählten arbeitet niemand").isEmpty();
+
+        assertThat(assign(player, null, station).body().get(0).path("centerId").asLong()).isZero();
+        away(player, "1 hour");
+        dispatchers.run(player.id);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", vehicle, Long.class)).isEqualTo(mission);
+        assertThat(value("SELECT center_id FROM missions WHERE id = :id", mission, Long.class)).isEqualTo(manned);
+    }
+
+    /** Wer dort noch lernt, zieht keine Wache von der arbeitenden Leitstelle ab. Danach passt jemand auf den Einsatz auf. */
+    @Test
+    void aCenterWithTraineesTakesNoStations() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        vehicle(player, station);
+        long manned = center(player);
+        hire(player, manned);
+        long mission = mission(player, 600, 1000);
+        readyAndAway(player);
+        long school = post(player, "leitstelle", "Neu").body().get("id").asLong();
+        db.sql("UPDATE buildings SET geom = (SELECT geom FROM buildings WHERE id = :station) WHERE id = :id").param("station", station)
+                .param("id", school).update();
+        hire(player, school);
+        away(player, "1 hour");
+        Instant next = dispatchers.run(player.id);
+        assertThat(value("SELECT center_id FROM missions WHERE id = :id", mission, Long.class)).isEqualTo(manned);
+        assertThat(Duration.between(Instant.now(), next).toMinutes()).as("Kontrolle nach zwei Minuten").isLessThan(3);
+    }
+
+    /** Verliert die Leitstelle alle Wachen, hilft bei ihren Einsätzen trotzdem jemand. */
+    @Test
+    void aCenterWithoutStationsStillGetsReinforcements() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wache");
+        long vehicle = vehicle(player, station);
+        long first = center(player);
+        long second = post(player, "leitstelle", "Süd").body().get("id").asLong();
+        hire(player, first);
+        hire(player, second);
+        long mission = mission(player, 600, 1000);
+        db.sql("UPDATE missions SET center_id = :center, dispatcher = 'Test', dispatched_at = now() WHERE id = :id")
+                .param("center", first).param("id", mission).update();
+        // Auch die übrigen Wachen, sonst behielte die erste Leitstelle sie.
+        assertThat(assign(player, second, db.sql("SELECT b.id FROM buildings b WHERE b.user_id = :id AND b.id NOT IN (:centers)").param("id", player.id)
+                .param("centers", List.of(first, second)).query(Long.class).list().toArray(Long[]::new)).status()).isEqualTo(200);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", vehicle, Long.class)).isEqualTo(mission);
+    }
 }

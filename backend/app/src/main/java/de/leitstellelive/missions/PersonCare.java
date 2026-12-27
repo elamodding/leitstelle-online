@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -84,8 +85,9 @@ class PersonCare {
     record Ability(Set<String> roles, Map<String, Integer> trainings, boolean cells) {
     }
 
-    Ability ability(long userId) {
-        return new Ability(fleetRoles(userId), trainings(userId), hasCells(buildings.usableBy(userId)));
+    /** @param counts zählt dieses Fahrzeug mit? */
+    Ability ability(long userId, Predicate<Vehicle> counts) {
+        return new Ability(fleetRoles(userId, counts), trainings(userId, counts), hasCells(buildings.usableBy(userId)));
     }
 
     /**
@@ -131,7 +133,7 @@ class PersonCare {
      * @param major Großlage, sonst {@code null}
      */
     void create(long userId, MajorScope major, long missionId, MissionTemplate template) {
-        Set<String> roles = major == null ? fleetRoles(userId) : catalog.roles().stream()
+        Set<String> roles = major == null ? fleetRoles(userId, v -> true) : catalog.roles().stream()
                 .map(Catalog.VehicleRole::key).collect(Collectors.toSet());
         List<Building> places = major == null ? buildings.usableBy(userId)
                 : major.global() ? List.of() : buildings.ofAlliance(major.allianceId());
@@ -425,22 +427,22 @@ class PersonCare {
         return -1;
     }
 
-    private Set<String> fleetRoles(long userId) {
+    private Set<String> fleetRoles(long userId, Predicate<Vehicle> counts) {
         Set<String> roles = new HashSet<>();
-        staffed(userId).forEach(v -> type(v).capabilities().path("roles")
+        staffed(userId, counts).forEach(v -> type(v).capabilities().path("roles")
                 .forEach(r -> roles.add(r.asText())));
         return roles;
     }
 
-    private Map<String, Integer> trainings(long userId) {
+    private Map<String, Integer> trainings(long userId, Predicate<Vehicle> counts) {
         Map<String, Integer> result = new HashMap<>();
-        staffed(userId).forEach(v -> v.trainings().forEach((key, count) -> result.merge(key, count, Integer::sum)));
+        staffed(userId, counts).forEach(v -> v.trainings().forEach((key, count) -> result.merge(key, count, Integer::sum)));
         return result;
     }
 
     /** Fahrzeuge ohne Besatzung oder außer Dienst (Status 6, auch bald nach der Rückkehr) können nichts beitragen. */
-    private List<Vehicle> staffed(long userId) {
-        return vehicles.ofUser(userId).stream().filter(v -> v.status() != 6 && !v.offDuty()).toList();
+    private List<Vehicle> staffed(long userId, Predicate<Vehicle> counts) {
+        return vehicles.ofUser(userId).stream().filter(v -> v.status() != 6 && !v.offDuty()).filter(counts).toList();
     }
 
     private static boolean hasCells(List<Building> places) {

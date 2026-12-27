@@ -485,11 +485,13 @@ Verbandsbooster für alle Mitglieder seines Verbunds.
 | Fahrgeschwindigkeit | Fahrten, die währenddessen beginnen |
 | Einsatzgeschwindigkeit | Abarbeitung, auch laufender Einsätze. Nicht bei globalen Großschadenslagen |
 | Credits | Einsätze, Transporte und versorgte Patienten |
-| Baugeschwindigkeit, Lehrgangsgeschwindigkeit | Bauarbeiten und Lehrgänge, die währenddessen beginnen |
-| Personalgewinnung | Werbung und Öffentlichkeitsarbeit, die währenddessen beginnen: kürzere Laufzeit und mehr Leute |
+| Baugeschwindigkeit | Bauarbeiten, neue und schon laufende |
+| Lehrgangsgeschwindigkeit | Lehrgänge, die währenddessen beginnen |
+| Personalgewinnung | Werbung und Öffentlichkeitsarbeit, neue und schon laufende: kürzere Laufzeit und mehr Leute |
 
 Gleiche Booster laufen nacheinander. Wirken der eigene und einer des Verbunds zugleich, zählt der stärkere. Laufende kannst du beenden,
-ungenutzte unter „Booster eines Spielers“ zurücknehmen.
+ungenutzte unter „Booster eines Spielers“ zurücknehmen. Die Booster „Baugeschwindigkeit“ und „Personalgewinnung“ wirken einmalig auch auf laufende Bauarbeiten und
+Werbeaktionen. Was sie dabei verkürzt haben, bleibt so, auch wenn du sie danach beendest.
 
 **Besondere Belohnungen:** Credits und Booster, die jeder Spieler in einem festen Zeitraum einmal abholen kann. Angelegt ist „Silvester 2027“
 (1. Januar, 0 bis 12 Uhr).
@@ -602,11 +604,15 @@ Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System
 
 Jeder Spieler kann ab drei eigenen Gebäuden Leitstellen bauen und dort Disponenten ausbilden. Alternativ baut er in einer Berufsfeuerwehr die
 Erweiterung „Integrierte Leitstelle (ILS)“, sie kann dasselbe. Die Zahl ist nicht begrenzt, unter „Inhalte“ → „Leitstelle“ lässt sich eine
-Grenze je Spieler setzen. Die Pause zwischen zwei Einsätzen teilt sich durch die Zahl der besetzten Leitstellen. Preis und Bauzeit stehen unter „Inhalte“ beim
+Grenze je Spieler setzen. Jede Leitstelle arbeitet für sich, mit eigener Pause zwischen zwei Einsätzen. Preis und Bauzeit stehen unter „Inhalte“ beim
 Gebäude „Feuerwache“, dort lässt sich „Leitstelle in der Wache“ auch bei anderen Wachen setzen. Disponenten arbeiten nur, wenn er nicht im Spiel ist,
 und alarmieren nur Einsätze, die seine freien Fahrzeuge ganz abdecken. Zuerst nehmen sie begonnene Einsätze, denen
-etwas fehlt, dann wartende, sonst entsteht ein neuer. Sprechwünsche seiner Fahrzeuge beantworten sie immer, auch über das Tagespensum hinaus.
+etwas fehlt, dann wartende, sonst entsteht ein neuer. Sprechwünsche der Fahrzeuge ihrer Wachen beantworten sie immer, auch über das Tagespensum hinaus.
 Großlagen, freigegebene Einsätze und vom Team erzeugte bleiben liegen. Wer das Spiel pausiert hat, bekommt keine neuen.
+
+Jede Wache gehört zu genau einer Leitstelle, deren Disponenten nur Fahrzeuge dieser Wachen alarmieren. Ohne Festlegung ist es die nächste, in der Disponenten arbeiten.
+Der Spieler ändert das in der Übersicht der Wache oder in der Leitstelle. Du änderst es unter „Spieler“ → „Gebäude“ beim gewählten Gebäude („Zuständige Leitstelle“),
+das steht im Protokoll.
 
 | Einstellung unter „Wirtschaft“ | Vorgabe |
 |---|---|

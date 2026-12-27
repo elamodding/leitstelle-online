@@ -68,6 +68,7 @@ export const adminApi = {
   saveBuilding: (id: number, body: { name: string; level: number; extensions: string[] }) =>
     put<Building>(`/buildings/${id}`, body),
   moveBuilding: (id: number, position: Position) => put<Building>(`/buildings/${id}/position`, position),
+  assignCenter: (id: number, centerId?: number) => put<Building>(`/buildings/${id}/center`, { centerId }),
   deleteBuilding: (id: number) => remove(`/buildings/${id}`),
   addVehicle: (buildingId: number, type: string) => post<Vehicle>('/vehicles', { buildingId, type }),
   renameVehicle: (id: number, callsign: string) => put<Vehicle>(`/vehicles/${id}/callsign`, { callsign }),

@@ -33,7 +33,7 @@ class ThwRadioTest extends AllianceFixtures {
         Client first = rich();
         Client second = rich();
         long station = station(first, place);
-        db.sql("UPDATE buildings SET bonus_slots = 20 WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE buildings SET bonus_slots = 20, extensions_json = '[\"tz1-zugtrupp\"]' WHERE id = :id").param("id", station).update();
 
         assertThat(buy(first, station, "gkw", 5)).containsExactly("Heros " + place + " 22/51", "Heros " + place + " 23/51",
                 "Heros " + place + " 27/51", "Heros " + place + " 72/51", "Heros " + place + " 22/51-2");

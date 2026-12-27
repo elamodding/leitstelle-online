@@ -31,12 +31,16 @@ import de.leitstellelive.users.UserService;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -339,18 +343,79 @@ public class ConstructionService implements JobHandler {
         Instant now = Sql.now();
         long seconds = Math.min(Math.round(minutes * 60 * settings.getDouble("construction.timeFactor")),
                 settings.getLong("construction.maxHours") * 3600);
-        seconds = Math.round(seconds / (building.allianceId() == null ? boosters.factor(building.userId(), Kind.BUILD)
-                : boosters.allianceFactor(building.allianceId(), Kind.BUILD)));
+        double pace = pace(building);
+        seconds = Math.round(seconds / pace);
         Instant endsAt = now.plusSeconds(seconds);
-        long id = db.sql("INSERT INTO constructions (building_id, kind, key, vehicle_type_id, started_at, ends_at) "
-                        + "VALUES (:building, :kind, :key, :vehicle, :start, :end) RETURNING id")
+        long id = db.sql("INSERT INTO constructions (building_id, kind, key, vehicle_type_id, started_at, ends_at, pace) "
+                        + "VALUES (:building, :kind, :key, :vehicle, :start, :end, :pace) RETURNING id")
                 .param("building", building.id()).param("kind", kind.name()).param("key", key, Types.VARCHAR)
                 .param("vehicle", vehicle == null ? null : vehicle.id(), Types.BIGINT).param("start", Sql.ts(now))
-                .param("end", Sql.ts(endsAt)).query(Long.class).single();
+                .param("end", Sql.ts(endsAt)).param("pace", pace).query(Long.class).single();
         if (endsAt.isAfter(now)) {
             jobs.schedule(JOB, id, endsAt);
         } else {
             finish(building, new Construction(id, kind, key, vehicle == null ? null : vehicle.key(), now, endsAt));
+        }
+    }
+
+    private double pace(Building building) {
+        return building.allianceId() == null ? boosters.factor(building.userId(), Kind.BUILD)
+                : boosters.allianceFactor(building.allianceId(), Kind.BUILD);
+    }
+
+    /** Ein Booster beginnt: Die Restzeit laufender Bauarbeiten schrumpft. Jede bekommt das nur einmal, auch bei mehreren nacheinander. */
+    void applyBooster(long boosterId) {
+        BoosterService.Booster booster = boosters.running(boosterId).orElse(null);
+        if (booster == null) {
+            return;
+        }
+        List<Building> sites = new ArrayList<>();
+        boosters.reached(booster).forEach(id -> sites.addAll(buildings.ofUser(id)));
+        if (booster.allianceId() != null) {
+            sites.addAll(buildings.ofAlliance(booster.allianceId()));
+        }
+        sites.stream().filter(b -> !b.constructions().isEmpty()).map(Building::id).sorted()
+                .forEach(id -> tx.executeWithoutResult(status -> buildings.lock(id).ifPresent(this::hurry)));
+    }
+
+    private void hurry(Building building) {
+        double pace = pace(building);
+        Instant now = Sql.now();
+        Map<Long, Instant> ends = new TreeMap<>();
+        db.sql("SELECT id, ends_at, pace FROM constructions WHERE building_id = :id AND pace < :pace AND ends_at > :now")
+                .param("id", building.id()).param("pace", pace).param("now", Sql.ts(now)).query(rs -> {
+                    long left = Duration.between(now, Sql.instant(rs, "ends_at")).toMillis();
+                    ends.put(rs.getLong("id"), now.plusMillis(Math.round(left * rs.getDouble("pace") / pace)));
+                });
+        ends.forEach((id, end) -> {
+            db.sql("UPDATE constructions SET ends_at = :end, pace = :pace WHERE id = :id").param("end", Sql.ts(end)).param("pace", pace)
+                    .param("id", id).update();
+            // Der Job für das alte Ende findet den Bau dann nicht mehr.
+            jobs.schedule(JOB, id, end);
+        });
+        if (!ends.isEmpty()) {
+            buildings.changed(building);
+        }
+    }
+
+    @Component
+    static class BoosterHandler implements JobHandler {
+
+        private final ConstructionService constructions;
+
+        BoosterHandler(ConstructionService constructions) {
+            this.constructions = constructions;
+        }
+
+        @Override
+        public String type() {
+            return BoosterService.BUILD_JOB;
+        }
+
+        @Override
+        public Instant run(long boosterId) {
+            constructions.applyBooster(boosterId);
+            return null;
         }
     }
 

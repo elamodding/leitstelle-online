@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.61.0
+
+- **Wachen und Leitstellen:** Disponenten übernehmen nur Einsätze, die die Wachen ihrer Leitstelle allein schaffen. Braucht ein Einsatz Fahrzeuge aus zwei Leitstellen, bleibt er für den
+  Spieler liegen. Die Zuordnung änderst du auch im Adminbereich beim Gebäude eines Spielers, das steht im Protokoll
+- **MTW TZ:** Er steht nur noch mit „Zugtrupp“ (1. oder 2. Technischer Zug) zum Kauf. „Gebäudeteil eingestürzt“, „Deichsicherung“ und „Hausecke nach Fahrzeuganprall eingebrochen“ entstehen
+  ebenfalls nur noch mit dieser Erweiterung
+- **THW und Feuerwehr:** Neue Fahrzeuge, Anhänger, Erweiterungen, Lehrgänge und Einsätze stehen unter „Inhalte“ und lassen sich dort ändern. Neue Lehrgänge sind „Materialwirtschaft“ und „Gabelstapler“
+- **Booster:** „Baugeschwindigkeit“ und „Personalgewinnung“ verkürzen jetzt auch Bauarbeiten und Werbeaktionen, die schon laufen, jede einmal je Stärke. Gerade laufende und
+  eingereihte Booster wirken nach dem Update ebenfalls nach
+- Die Datenbankmigrationen V92 bis V94 laufen automatisch
+
 ## 0.60.0
 
 - **Bereitstellungsräume:** Wie viele ein Spieler gleichzeitig haben darf (3), steht unter „System“ → „Spielablauf“, abschalten lassen sie sich unter „Funktionen“. Bestehende Räume

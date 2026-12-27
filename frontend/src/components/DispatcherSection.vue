@@ -6,6 +6,7 @@ import { handledToday, inTraining, trainingShare } from '@/lib/dispatchers'
 import { formatDuration, formatMoment, formatNumber, formatSpan } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
 import type { Building, ControlKind, DispatchEntry } from '@/lib/types'
+import CenterStations from './CenterStations.vue'
 
 /** Disponenten einer Leitstelle: einstellen, Ausbildung, Pensum und was sie zuletzt erledigt haben. */
 const props = defineProps<{ building: Building }>()
@@ -51,7 +52,7 @@ const STATES: Record<string, string> = { OPEN: 'läuft', DONE: 'erledigt', EXPIR
 <template>
   <section class="center">
     <div class="intro">
-      <p><strong>Deine Disponenten arbeiten, wenn du nicht im Spiel bist.</strong> Jeder übernimmt bis zu {{ game.limits.dispatchPerDay }} Einsätze am Tag und alarmiert nur, wenn deine freien Fahrzeuge alles abdecken. Dafür bekommst du {{ share }} der Credits.</p>
+      <p><strong>Deine Disponenten arbeiten, wenn du nicht im Spiel bist.</strong> Jeder übernimmt bis zu {{ game.limits.dispatchPerDay }} Einsätze am Tag und alarmiert nur, wenn die freien Fahrzeuge der zugeordneten Wachen alles abdecken. Dafür bekommst du {{ share }} der Credits.</p>
       <fieldset :disabled="busy || !own">
         <legend>Bezeichnung</legend>
         <button v-for="kind in (['ILS', 'IRLS'] as const)" :key="kind" class="btn btn-small" :class="{ on: building.control!.kind === kind }" :aria-pressed="building.control!.kind === kind" :title="kind === 'ILS' ? 'Integrierte Leitstelle' : 'Integrierte Regionalleitstelle'" @click="setKind(kind)">{{ kind }}</button>
@@ -84,6 +85,8 @@ const STATES: Record<string, string> = { OPEN: 'läuft', DONE: 'erledigt', EXPIR
         <button v-if="own" class="btn btn-primary" :disabled="busy || game.funds < game.limits.dispatcherCost" @click="run(() => api.hireDispatcher(building.id))">Einstellen für {{ formatNumber(game.limits.dispatcherCost) }} Credits</button>
       </li>
     </ul>
+
+    <CenterStations :building="building" :editable="own" />
 
     <h3 v-if="own">Zuletzt automatisch disponiert</h3>
     <table v-if="entries?.length" class="table cards">

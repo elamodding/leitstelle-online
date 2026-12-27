@@ -44,20 +44,20 @@ class PersonCareTest {
     void certainPatientsNeedTheirVehicle() {
         var template = template(group(1, 1, null), PersonGroup.NONE);
         fleet();
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
         fleet("FUSTW");
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
         fleet("RTW");
-        assertThat(care.canHandle(care.ability(1), template)).isTrue();
-        assertThat(care.canHandle(care.ability(1), template(group(1, 1, "KTW"), PersonGroup.NONE))).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template(group(1, 1, "KTW"), PersonGroup.NONE))).isFalse();
     }
 
     @Test
     void optionalPersonsDoNotBlockAMission() {
         fleet();
-        assertThat(care.canHandle(care.ability(1), template(group(1, 0.99, null), group(1, 0.5, null)))).isTrue();
-        assertThat(care.canHandle(care.ability(1), template(group(0, 1, null), PersonGroup.NONE))).isTrue();
-        assertThat(care.canHandle(care.ability(1), template(PersonGroup.NONE, PersonGroup.NONE))).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template(group(1, 0.99, null), group(1, 0.5, null)))).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template(group(0, 1, null), PersonGroup.NONE))).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template(PersonGroup.NONE, PersonGroup.NONE))).isTrue();
     }
 
     @Test
@@ -65,11 +65,11 @@ class PersonCareTest {
         var template = template(PersonGroup.NONE, group(1, 1, null));
         fleet("FUSTW");
         cells(0);
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
         cells(3);
-        assertThat(care.canHandle(care.ability(1), template)).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isTrue();
         fleet("RTW");
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
     }
 
     @Test
@@ -79,9 +79,9 @@ class PersonCareTest {
                         + "{\"type\":\"personnel\",\"org\":\"police\",\"count\":99}]",
                 1, 1, null, List.of(), 1, List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);
         fleet("RTW");
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
         fleet("FUSTW");
-        assertThat(care.canHandle(care.ability(1), template)).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isTrue();
     }
 
     @Test
@@ -90,14 +90,14 @@ class PersonCareTest {
                 "[{\"type\":\"training\",\"key\":\"gefahrgut\",\"count\":3}]", 1, 1, null, List.of(), 1,
                 List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);
         fleet();
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
         trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(2, Map.of("taucher", 3)));
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
         trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(2, Map.of("gefahrgut", 1)));
-        assertThat(care.canHandle(care.ability(1), template)).isTrue();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isTrue();
         // Status 6: Das Fahrzeug kann nicht ausrücken, seine Ausbildungen zählen nicht.
         trainedFleet(vehicle(2, Map.of("gefahrgut", 2)), vehicle(6, Map.of("gefahrgut", 1)));
-        assertThat(care.canHandle(care.ability(1), template)).isFalse();
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
     }
 
     @Test

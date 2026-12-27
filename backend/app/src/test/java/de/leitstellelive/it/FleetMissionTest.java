@@ -66,6 +66,16 @@ class FleetMissionTest extends StaffFixtures {
         }
     }
 
+    @Test
+    void theCommandCarNeedsItsSquad() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "OV");
+        bought(player, station, "gkw");
+        assertThat(player.buy(station, "mtw-tz").status()).isEqualTo(409);
+        db.sql("UPDATE buildings SET extensions_json = '[\"tz1-zugtrupp\"]' WHERE id = :id").param("id", station).update();
+        assertThat(player.buy(station, "mtw-tz").status()).isEqualTo(200);
+    }
+
     /** Der Technische Zug bekommt eigene Einsätze, auch mit Freiwilligen, und rückt mit anderen Organisationen aus. */
     @Test
     void technicalPlatoonGetsItsOwnMissionsAndHelpsOthers() {
