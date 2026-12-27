@@ -161,6 +161,8 @@
   "alliance.starterPerDay": 5,
   "alliance.grantMaxPercent": 100,
   "alliance.grantDays": 7,
+  "alliance.grantMinDays": 3,
+  "alliance.grantPerWeek": 1000000,
   "alliance.goalDays": 7,
   "alliance.goalMinimum": 10,
   "alliance.goalMaxPool": 500000,

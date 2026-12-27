@@ -25,7 +25,6 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
-import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -113,6 +112,8 @@ public class VehicleGrants implements JobHandler {
         }
         Membership member = memberships.hold(userId).orElseThrow(Memberships::noAlliance);
         db.sql("SELECT id FROM users WHERE id = :id FOR UPDATE").param("id", userId).query(Long.class).single();
+        requireSettled(userId);
+        requireWeek(userId, amount);
         if (db.sql("SELECT EXISTS (SELECT 1 FROM alliance_grants WHERE user_id = :user AND state IN ('OPEN', 'APPROVED'))")
                 .param("user", userId).query(Boolean.class).single()) {
             throw ApiException.conflict("Du hast schon einen Antrag laufen. Danach kannst du den nächsten stellen.");
@@ -123,7 +124,33 @@ public class VehicleGrants implements JobHandler {
         events.publishEvent(new AllianceFundsChanged(member.allianceId()));
     }
 
-    /** Sagt einen Zuschuss zu oder lehnt ihn ab. Den eigenen Antrag entscheidet jemand anderes, außer die Leitung ist allein. */
+    /** Beides bremst Zweitkonten, die ihr Geld über die Kasse an ein Hauptkonto weiterreichen. */
+    private void requireSettled(long userId) {
+        long days = settings.getLong("alliance.grantMinDays");
+        if (!db.sql("SELECT joined_at <= now() - make_interval(days => CAST(:days AS int)) FROM alliance_members WHERE user_id = :user").param("days", days)
+                .param("user", userId).query(Boolean.class).single()) {
+            throw ApiException.conflict("Einen Zuschuss kannst du beantragen, sobald du " + days + (days == 1 ? " Tag" : " Tage") + " in diesem Verbund bist.");
+        }
+    }
+
+    private void requireWeek(long userId, long amount) {
+        long most = settings.getLong("alliance.grantPerWeek");
+        long given = db.sql("SELECT coalesce(sum(amount), 0) FROM alliance_grants WHERE user_id = :user AND state IN ('APPROVED', 'USED') "
+                + "AND decided_at > now() - interval '7 days'").param("user", userId).query(Long.class).single();
+        if (given + amount > most) {
+            throw ApiException.conflict("Je Mitglied sind in 7 Tagen höchstens " + credits(most) + " Credits Zuschuss möglich, zurzeit noch "
+                    + credits(Math.max(0, most - given)) + ".");
+        }
+    }
+
+    /** Was dem Spieler beim Kauf dieses Fahrzeugs zurzeit abgezogen wird, höchstens der Preis. */
+    public long granted(long userId, String typeKey, long price) {
+        return db.sql("SELECT least(g.amount, :price) FROM alliance_grants g JOIN vehicle_types t ON t.id = g.vehicle_type_id "
+                        + "WHERE g.user_id = :user AND g.state = 'APPROVED' AND t.key = :type").param("price", price).param("user", userId)
+                .param("type", typeKey).query(Long.class).optional().orElse(0L);
+    }
+
+    /** Sagt einen Zuschuss zu oder lehnt ihn ab. Den eigenen Antrag entscheidet jemand anderes, nur die Leitung darf ihn selbst zusagen. */
     @Transactional
     public void decide(long userId, long id, boolean approve) {
         requireEnabled();
@@ -170,6 +197,8 @@ public class VehicleGrants implements JobHandler {
         if (!end(id, State.REJECTED)) {
             throw ApiException.conflict("Dieser Antrag ist schon erledigt.");
         }
+        inbox.send(grant.userId, "Zuschuss beendet", "Das Spielteam hat " + (grant.state == State.APPROVED ? "deinen zugesagten Zuschuss" : "deinen Antrag auf einen Zuschuss")
+                + " für das Fahrzeug " + grant.vehicle + " beendet." + (grant.state == State.APPROVED ? " Das Geld ist wieder in der Verbundskasse." : ""));
         return grant;
     }
 
@@ -241,7 +270,8 @@ public class VehicleGrants implements JobHandler {
         long credits = Math.min(starter(member.allianceId()), settings.getLong("alliance.starterMax"));
         long today = db.sql("SELECT count(*) FROM alliance_starters WHERE alliance_id = :id AND amount > 0 AND created_at > now() - interval '1 day'")
                 .param("id", member.allianceId()).query(Long.class).single();
-        long balance = treasury.balance(member.allianceId()).map(TreasuryService.Balance::treasury).orElse(0L);
+        // Gesperrt, sonst gibt jemand das Geld dazwischen aus und der ganze Beitritt scheitert. Das Konto ist schon gesperrt.
+        long balance = db.sql("SELECT treasury FROM alliances WHERE id = :id FOR UPDATE").param("id", member.allianceId()).query(Long.class).single();
         if (credits <= 0 || balance < credits || today >= settings.getLong("alliance.starterPerDay")) {
             return;
         }
@@ -252,9 +282,8 @@ public class VehicleGrants implements JobHandler {
         inbox.send(event.userId(), "Startpaket", "Dein neuer Verbund schenkt dir zum Einstieg " + credits(credits) + " Credits.");
     }
 
-    /** Vor allen anderen, denn die sperren danach Einsätze und Fahrzeuge. */
+    /** Erst nach den Einsätzen: Das hier bucht in die Kasse, und die wird immer zuletzt gesperrt. */
     @EventListener
-    @Order(0)
     void on(AllianceMembersRemoved event) {
         db.sql("SELECT id FROM alliance_grants WHERE alliance_id = :alliance AND user_id IN (:users) AND state IN ('OPEN', 'APPROVED') ORDER BY id")
                 .param("alliance", event.allianceId()).param("users", event.userIds()).query(Long.class).list()

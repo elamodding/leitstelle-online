@@ -12,8 +12,8 @@ Im Verbandsmenü gibt es zwei neue Seiten: „Projekte und Booster“ und „Zus
 
 **Verbandsprojekte**
 
-- **Vier Projekte:** Gemeinsame Ausbildung macht Lehrgänge schneller, der Bauhof des Verbunds Bauarbeiten, die Nachwuchsarbeit die Personalwerbung und Gemeinsame Übungen die Arbeit an Einsätzen
-- **Dauerhaft für alle:** Jede fertige Stufe bringt allen Mitgliedern 2 % mehr Tempo, bei fünf Stufen also 10 %. Das wirkt zusätzlich zu Boostern und auch auf Gebäude des Verbunds
+- **Vier Projekte:** Gemeinsame Ausbildung macht Lehrgänge schneller, der Bauhof des Verbunds Bauarbeiten, die Nachwuchsarbeit die Personalwerbung, zu der dann auch mehr Leute kommen, und Gemeinsame Übungen die Arbeit an Einsätzen
+- **Dauerhaft für alle:** Jede fertige Stufe bringt allen Mitgliedern 2 % mehr Tempo, bei fünf Stufen also 10 %. Das wirkt zusätzlich zu Boostern und auch auf Gebäude des Verbunds. Laufende Einsätze werden sofort schneller, Bauarbeiten, Werbung und Lehrgänge ab dem nächsten Start
 - **Nach und nach bezahlen:** Die erste Stufe kostet 200.000 Credits, jede weitere mehr. Ihr zahlt aus der Kasse ein, so viel gerade da ist, und der Balken zeigt, was noch fehlt. Ist eine Stufe fertig, bekommen alle eine Nachricht
 - **Beim Austritt:** Wer den Verbund verlässt, hat den Vorteil nicht mehr
 
@@ -26,7 +26,8 @@ Im Verbandsmenü gibt es zwei neue Seiten: „Projekte und Booster“ und „Zus
 **Zuschuss für ein Fahrzeug**
 
 - **Antrag stellen:** Dir fehlt Geld für ein bestimmtes Fahrzeug? Wähle es aus, gib einen Betrag an und schreib dazu, wofür du es brauchst
-- **Zusage:** Sagt der Verbund zu, liegt der Betrag 7 Tage für dich bereit und wird beim Kauf dieses Fahrzeugs automatisch abgezogen
+- **Zusage:** Sagt der Verbund zu, liegt der Betrag 7 Tage für dich bereit und wird beim Kauf dieses Fahrzeugs automatisch abgezogen. Im Kaufmenü steht der Preis schon mit Abzug, auch „Echte Wache übernehmen“ rechnet ihn ein. Nur das erste Fahrzeug, das zu einem Neubau gehört, ist davon ausgenommen
+- **Grenzen:** Einen Antrag kannst du stellen, sobald du 3 Tage im Verbund bist. In 7 Tagen sind je Mitglied bis zu 1.000.000 Credits Zuschuss möglich
 - **Nichts geht verloren:** Kaufst du das Fahrzeug nicht, verzichtest du oder verlässt du den Verbund, geht das Geld zurück in die Kasse
 
 **Startpaket für neue Mitglieder**
@@ -35,7 +36,7 @@ Im Verbandsmenü gibt es zwei neue Seiten: „Projekte und Booster“ und „Zus
 
 **Wochenziel mit Prämie**
 
-- **Drei Ziele zur Wahl:** eigene Einsätze abschließen, bei Einsätzen anderer helfen oder Aufgaben der Lagetafel lösen
+- **Drei Ziele zur Wahl:** eigene Einsätze abschließen (Großlagen, Übungen und Probeläufe zählen nicht), bei Einsätzen anderer helfen oder Aufgaben der Lagetafel lösen
 - **Prämie:** Ihr legt bis zu 500.000 Credits aus der Kasse zurück und bestimmt, wie viele Plätze etwas bekommen und was man mindestens schaffen muss. Nach 7 Tagen wird automatisch ausgezahlt, weiter oben gibt es mehr. Bei Gleichstand wird geteilt
 - **Rangliste:** Den Zwischenstand sehen alle jederzeit. Was niemand erreicht, geht zurück in die Kasse
 

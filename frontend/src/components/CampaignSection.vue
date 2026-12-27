@@ -93,7 +93,7 @@ async function rate(call: () => Promise<CampaignOutcome>) {
         <button class="btn btn-primary" :disabled="busy || text.trim().length < MIN_LENGTH">{{ busy ? 'Wird bewertet …' : 'Aktion starten' }}</button>
       </div>
       <p class="muted">
-        Kostet nichts. Je sinnvoller die Idee, desto mehr Leute kommen.{{ boost > 1 ? ' Mit deinem Booster geht es schneller und es kommen mehr.' : '' }}
+        Kostet nichts. Je sinnvoller die Idee, desto mehr Leute kommen.{{ boost > 1 ? ' Durch Booster oder Verbandsprojekt geht es schneller und es kommen mehr.' : '' }}
         <template v-if="game.has('aiRating')">Eine KI bewertet sie, dafür geht nur dieser Text an einen KI-Dienst. Schreib keine persönlichen Daten hinein.</template>
         <template v-else>Bewertet wird nach festen Regeln auf diesem Server.</template>
       </p>
@@ -104,7 +104,7 @@ async function rate(call: () => Promise<CampaignOutcome>) {
         <label>Dauer <select v-model="days" class="input"><option v-for="n in 3" :key="n" :value="n">{{ formatSpan(n * step) }}</option></select></label>
         <button class="btn btn-primary" :disabled="busy || game.funds < cost">Für {{ formatNumber(cost) }} Credits {{ building.volunteer ? 'planen lassen' : 'werben' }}</button>
       </div>
-      <p class="muted"><template v-if="building.volunteer">Jemand plant die Aktion für dich, du musst nichts schreiben. </template>Bringt etwa {{ expected }} {{ expected === 1 ? 'Person' : 'Personen' }}, verteilt über die Laufzeit.<template v-if="boost > 1"> Dein Booster ist schon eingerechnet.</template></p>
+      <p class="muted"><template v-if="building.volunteer">Jemand plant die Aktion für dich, du musst nichts schreiben. </template>Bringt etwa {{ expected }} {{ expected === 1 ? 'Person' : 'Personen' }}, verteilt über die Laufzeit.<template v-if="boost > 1"> Booster und Verbandsprojekt sind schon eingerechnet.</template></p>
     </form>
     </template>
   </div>

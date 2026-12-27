@@ -22,7 +22,6 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
-import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -40,14 +39,15 @@ public class WeeklyGoals implements JobHandler {
     public static final List<Integer> PLACES = List.of(1, 3, 5, 10);
 
     public enum Kind {
-        /** Eigene abgeschlossene Einsätze. */
-        MISSIONS("Einsätze abschließen", "SELECT m.user_id, count(*) FROM missions m WHERE m.state = 'DONE' AND m.finished_at >= :from AND m.finished_at < :to "
+        /** Eigene abgeschlossene Einsätze, ohne Großlagen, Übungen und Probeläufe. */
+        MISSIONS("Einsätze abschließen", "SELECT m.user_id, count(*) FROM missions m WHERE m.state = 'DONE' AND NOT m.major AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') AND m.finished_at >= :from AND m.finished_at < :to "
                 + "AND m.user_id IN (:users) GROUP BY m.user_id"),
         /** Einsätze anderer, für die es eine Vergütung gab. */
         HELP("Bei Einsätzen anderer helfen", "SELECT t.user_id, count(DISTINCT t.ref_id) FROM transactions t JOIN missions m ON m.id = t.ref_id AND (m.user_id <> t.user_id OR m.major OR m.global) "
                 + "WHERE t.ref_type = 'mission' AND t.amount > 0 AND t.created_at >= :from AND t.created_at < :to AND t.user_id IN (:users) GROUP BY t.user_id"),
-        TASKS("Aufgaben der Lagetafel lösen", "SELECT t.user_id, count(*) FROM transactions t WHERE t.ref_type = 'board' AND t.created_at >= :from "
-                + "AND t.created_at < :to AND t.user_id IN (:users) GROUP BY t.user_id");
+        /** Alle gelösten, auch die über der Grenze für bezahlte. */
+        TASKS("Aufgaben der Lagetafel lösen", "SELECT t.user_id, count(*) FROM mission_tasks t JOIN missions m ON m.id = t.mission_id "
+                + "WHERE coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') AND t.done_at >= :from AND t.done_at < :to AND t.user_id IN (:users) GROUP BY t.user_id");
 
         private final String label;
         private final String count;
@@ -199,9 +199,8 @@ public class WeeklyGoals implements JobHandler {
         return goal;
     }
 
-    /** Mit dem Verbund endet auch sein Ziel. */
+    /** Mit dem Verbund endet auch sein Ziel. Erst nach den Einsätzen, denn die Kasse wird immer zuletzt gesperrt. */
     @EventListener
-    @Order(0)
     void on(AllianceMembersRemoved event) {
         if (event.dissolved()) {
             running(event.allianceId()).ifPresent(g -> abort(g, event.allianceId()));

@@ -30,9 +30,11 @@ public class FundsService {
 
     /**
      * @param grantPercent höchster Zuschuss in Prozent des Fahrzeugpreises
+     * @param grantMinDays so lange muss jemand vor dem ersten Antrag dabei sein
+     * @param grantPerWeek Höchstsumme je Mitglied in 7 Tagen
      * @param starter      Startpaket für neue Mitglieder, 0 ohne
      */
-    public record View(List<AllianceProjects.Project> projects, BoosterOffer boosters, List<VehicleGrants.Grant> grants, long grantPercent, long grantDays,
+    public record View(List<AllianceProjects.Project> projects, BoosterOffer boosters, List<VehicleGrants.Grant> grants, long grantPercent, long grantDays, long grantMinDays, long grantPerWeek,
                        long starter, long starterMax, long startersPerDay, List<WeeklyGoals.Goal> goals, long goalDays, long goalMinimum, long goalMaxPool) {
     }
 
@@ -62,7 +64,7 @@ public class FundsService {
     public View ofAlliance(long allianceId) {
         return new View(projects.of(allianceId), new BoosterOffer(boosters.enabled(), KINDS, settings.getDouble("booster.factor"), price(allianceId),
                 (int) settings.getLong("alliance.boosterMaxHours")), grants.of(allianceId), settings.getLong("alliance.grantMaxPercent"),
-                settings.getLong("alliance.grantDays"), grants.starter(allianceId), settings.getLong("alliance.starterMax"),
+                settings.getLong("alliance.grantDays"), settings.getLong("alliance.grantMinDays"), settings.getLong("alliance.grantPerWeek"), grants.starter(allianceId), settings.getLong("alliance.starterMax"),
                 settings.getLong("alliance.starterPerDay"), goals.of(allianceId), settings.getLong("alliance.goalDays"),
                 settings.getLong("alliance.goalMinimum"), settings.getLong("alliance.goalMaxPool"));
     }
@@ -92,7 +94,7 @@ public class FundsService {
             throw ApiException.conflict("Der Preis hat sich gerade geändert. Bitte prüfe ihn noch einmal.");
         }
         Gift gift = new Gift(kind, Scope.ALLIANCE, settings.getDouble("booster.factor"), hours * 60);
-        boosters.startForAlliance(allianceId, userId, gift, "Verbundskasse");
+        boosters.startForAlliance(allianceId, userId, gift, BoosterService.TREASURY);
         treasury.book(allianceId, userId, -price, "Verbandsbooster " + kind.label() + ", " + hours + (hours == 1 ? " Stunde" : " Stunden"));
     }
 }

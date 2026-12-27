@@ -25,17 +25,19 @@ public class AllianceProjects {
 
     /** Die Namen sind dieselben wie bei den Boostern. */
     public enum Kind {
-        TRAINING("Gemeinsame Ausbildung", "Lehrgänge"),
-        BUILD("Bauhof des Verbunds", "Bauarbeiten"),
-        STAFF("Nachwuchsarbeit", "Personalwerbung"),
-        WORK("Gemeinsame Übungen", "die Arbeit an Einsätzen");
+        TRAINING("Gemeinsame Ausbildung", "Lehrgänge", "gehen Lehrgänge"),
+        BUILD("Bauhof des Verbunds", "Bauarbeiten", "gehen Bauarbeiten"),
+        STAFF("Nachwuchsarbeit", "Personalwerbung", "geht die Personalwerbung"),
+        WORK("Gemeinsame Übungen", "die Arbeit an Einsätzen", "geht die Arbeit an Einsätzen");
 
         private final String label;
         private final String effect;
+        private final String verb;
 
-        Kind(String label, String effect) {
+        Kind(String label, String effect, String verb) {
             this.label = label;
             this.effect = effect;
+            this.verb = verb;
         }
 
         public String label() {
@@ -151,13 +153,16 @@ public class AllianceProjects {
         // Senkt das Team den Preis, kann schon genug eingezahlt sein.
         long paying = Math.max(0, Math.min(amount, price - row.paid));
         boolean done = row.paid + paying >= price;
-        store(allianceId, kind, done ? stage : row.stage, done ? Math.max(0, row.paid - price) : row.paid + paying);
+        store(allianceId, kind, done ? stage : row.stage, done ? 0 : row.paid + paying);
+        if (row.paid > price) {
+            treasury.bookBack(allianceId, row.paid - price, "Projekt „" + kind.label + "“, zu viel eingezahlt");
+        }
         if (paying > 0) {
             treasury.book(allianceId, userId, -paying, "Projekt „" + kind.label + "“, Stufe " + stage);
         }
         if (done) {
             memberships.memberIds(allianceId).forEach(id -> inbox.send(id, "Verbandsprojekt: " + kind.label,
-                    "Stufe " + stage + " ist fertig. Ab jetzt gehen bei allen Mitgliedern " + kind.effect + " dauerhaft um "
+                    "Stufe " + stage + " ist fertig. Ab jetzt " + kind.verb + " bei allen Mitgliedern dauerhaft um "
                             + number(percent(stage)) + " % schneller."));
             events.publishEvent(new AllianceProjectRaised(allianceId, kind.name()));
         }
@@ -174,11 +179,15 @@ public class AllianceProjects {
                 .param("id", allianceId).param("kind", kind.name()).param("stage", stage).param("paid", paid).update();
     }
 
-    /** Setzt die Stufe durch das Team. Schon Eingezahltes bleibt stehen. */
+    /** Setzt die Stufe durch das Team. Was auf die nächste Stufe eingezahlt war, passt danach nicht mehr und geht zurück in die Kasse. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void setStage(long allianceId, Kind kind, int stage) {
         memberships.lockAlliance(allianceId);
-        store(allianceId, kind, stage, row(allianceId, kind).paid);
+        long paid = row(allianceId, kind).paid;
+        store(allianceId, kind, stage, 0);
+        if (paid > 0) {
+            treasury.bookBack(allianceId, paid, "Projekt „" + kind.label + "“, Einzahlung zurück");
+        }
         events.publishEvent(new AllianceProjectRaised(allianceId, kind.name()));
         events.publishEvent(new AllianceFundsChanged(allianceId));
     }

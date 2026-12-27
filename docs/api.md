@@ -1409,7 +1409,7 @@ wenn schon eine Werbung läuft, die Kasse nicht reicht oder der Bot nicht bereit
 ## Ausgaben der Verbundskasse
 
 Projekte, Booster, Zuschüsse, Startpaket und Wochenziele. Lesen dürfen alle Mitglieder, ausgeben nur mit dem Recht `FINANCE` (sonst 403).
-Jeder Aufruf antwortet mit dem ganzen Stand: `projects`, `boosters`, `grants`, `grantPercent`, `grantDays`, `starter`, `starterMax`,
+Jeder Aufruf antwortet mit dem ganzen Stand: `projects`, `boosters`, `grants`, `grantPercent`, `grantDays`, `grantMinDays`, `grantPerWeek`, `starter`, `starterMax`,
 `startersPerDay`, `goals`, `goalDays`, `goalMinimum`, `goalMaxPool`. Ändert ihn jemand anderes, meldet
 [`list.changed`](websocket.md) mit `funds` das allen Mitgliedern.
 

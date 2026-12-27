@@ -2,6 +2,7 @@ package de.leitstellelive.blueprints;
 
 import de.leitstellelive.blueprints.StationPlanner.Draft;
 import de.leitstellelive.blueprints.StationPlanner.Item;
+import de.leitstellelive.alliances.VehicleGrants;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Construction;
@@ -111,6 +112,7 @@ public class BlueprintService {
     private final BuildingService buildings;
     private final ConstructionService constructions;
     private final VehicleService vehicles;
+    private final VehicleGrants grants;
     private final EquipmentService equipment;
     private final ShiftService shifts;
     private final Prices prices;
@@ -121,7 +123,7 @@ public class BlueprintService {
     private final TransactionTemplate tx;
 
     BlueprintService(JdbcClient db, Json json, Catalog catalog, StationPlanner planner, BuildingService buildings, ConstructionService constructions,
-                     VehicleService vehicles, EquipmentService equipment, ShiftService shifts, Prices prices, GameSettings settings, UserService users, InboxService inbox,
+                     VehicleService vehicles, VehicleGrants grants, EquipmentService equipment, ShiftService shifts, Prices prices, GameSettings settings, UserService users, InboxService inbox,
                      ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
@@ -130,6 +132,7 @@ public class BlueprintService {
         this.buildings = buildings;
         this.constructions = constructions;
         this.vehicles = vehicles;
+        this.grants = grants;
         this.equipment = equipment;
         this.shifts = shifts;
         this.prices = prices;
@@ -304,7 +307,8 @@ public class BlueprintService {
         int done = 0;
         for (Step step : steps(plan, building)) {
             for (int i = step.order == null ? 1 : step.order.left; i > 0 && shortage == null && done < MOST_AT_ONCE; i--) {
-                long missing = step.price + plan.keep - funds(plan.userId);
+                long grant = step.order != null && vehicle(step.order.key) != null ? grants.granted(plan.userId, step.order.key, step.price) : 0;
+                long missing = step.price - grant + plan.keep - funds(plan.userId);
                 if (step.price > 0 && missing > 0) {
                     shortage = step.label + ": Es fehlen noch " + NumberFormat.getIntegerInstance(Locale.GERMANY).format(missing) + " Credits.";
                     break;

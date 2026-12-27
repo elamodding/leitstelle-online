@@ -96,5 +96,7 @@ export const useFunds = defineStore('funds', () => {
   const available = computed(() => base.available.value && !!game.alliance)
   /** Anträge, über die ich entscheiden darf. */
   const waiting = computed(() => (game.can('FINANCE') ? base.data.value?.grants.filter((g) => g.state === 'OPEN' && (g.userId !== game.me?.id || game.alliance?.rank.kind === 'LEADER')) ?? [] : []))
-  return { ...base, available, waiting }
+  /** So viel zahlt der Verbund mir beim nächsten Kauf dieses Fahrzeugs dazu. */
+  const granted = (key: string, price: number) => (available.value ? Math.min(price, base.data.value?.grants.find((g) => g.userId === game.me?.id && g.state === 'APPROVED' && g.vehicleType === key)?.amount ?? 0) : 0)
+  return { ...base, available, waiting, granted }
 })

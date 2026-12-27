@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Projekte, Booster, Zuschüsse, Startpaket und Wochenziele aus der Verbundskasse. */
@@ -15,8 +16,16 @@ class AllianceFundsTest extends AdminFixtures {
 
     private static final String FUNDS = "/api/v1/alliance/funds";
 
+    @BeforeEach
+    void newcomersMayAsk() {
+        settings.set("alliance.grantMinDays", 0);
+    }
+
     @AfterEach
     void restore() {
+        settings.set("alliance.grantMinDays", 3);
+        settings.set("alliance.grantPerWeek", 1_000_000);
+        settings.set("alliance.projectPrice", 200_000);
         settings.set("feature.allianceFunds", true);
         settings.set("alliance.goalMinimum", 10);
     }
@@ -212,8 +221,12 @@ class AllianceFundsTest extends AdminFixtures {
 
         long[] done = {1, 3, 2};
         for (int i = 0; i < 3; i++) {
-            db.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) "
-                    + "SELECT :user, 750, 0, 'Aufgabe', 'board', n FROM generate_series(1, :n) n").param("user", members.get(i).id).param("n", done[i]).update();
+            // Auch unbezahlte Aufgaben zählen.
+            long mission = mission(members.get(i), 600, 100);
+            db.sql("INSERT INTO mission_boards (mission_id, theme, needs, since, started_at, next_shift_at) VALUES (:id, 'FIRE', '{1}', now(), now(), now() + interval '1 day')")
+                    .param("id", mission).update();
+            db.sql("INSERT INTO mission_tasks (mission_id, kind, state, user_id, done_at) SELECT :id, 'WATER', 'DONE', :user, now() FROM generate_series(1, :n)")
+                    .param("id", mission).param("user", members.get(i).id).param("n", done[i]).update();
         }
         long id = value("SELECT id FROM alliance_goals WHERE alliance_id = :id", alliance, Long.class);
         JsonNode running = funds(leader).at("/goals/0/standings");
@@ -279,5 +292,68 @@ class AllianceFundsTest extends AdminFixtures {
         assertThat(ask(leader, "lf-20", 1000).status()).isEqualTo(409);
         assertThat(put(leader, FUNDS + "/starter", Map.of("credits", 5)).status()).isEqualTo(409);
         assertThat(leader.post(FUNDS + "/goals", Map.of("kind", "HELP", "minimum", 10, "pool", 20_000, "places", 1)).status()).isEqualTo(409);
+    }
+
+    @Test
+    void grantsNeedSomeDaysInTheAllianceAndHaveAWeeklyLimit() {
+        List<Client> members = alliance(2);
+        Client leader = members.get(0);
+        Client member = members.get(1);
+        long alliance = allianceOf(leader);
+        fill(alliance, 50_000);
+        settings.set("alliance.grantMinDays", 3);
+        assertThat(ask(member, "lf-20", 5_000).status()).isEqualTo(409);
+        db.sql("UPDATE alliance_members SET joined_at = now() - interval '4 days' WHERE user_id = :id").param("id", member.id).update();
+        settings.set("alliance.grantPerWeek", 8_000);
+        long id = grant(member, leader, "lf-20", 5_000);
+        db.sql("UPDATE alliance_grants SET state = 'USED' WHERE id = :id").param("id", id).update();
+        assertThat(ask(member, "lf-20", 3_001).status()).isEqualTo(409);
+        ok(ask(member, "lf-20", 3_000));
+    }
+
+    @Test
+    void aCheaperProjectCanBeFinishedAndALevelSetByTheTeamReturnsTheMoney() {
+        Client leader = alliance(1).get(0);
+        long alliance = allianceOf(leader);
+        fill(alliance, 300_000);
+        ok(pay(leader, "BUILD", 1, 150_000));
+        settings.set("alliance.projectPrice", 100_000);
+        ok(pay(leader, "BUILD", 1, 1));
+        balanced(alliance, 200_000);
+        assertThat(funds(leader).at("/projects/1/stage").asInt()).isEqualTo(1);
+        ok(pay(leader, "BUILD", 2, 40_000));
+        ok(put(admin(Role.ADMIN), ADMIN + "/alliances/" + alliance + "/funds/projects/BUILD", Map.of("stage", 5)));
+        balanced(alliance, 200_000);
+    }
+
+    @Test
+    void exercisesDoNotCountForTheWeeklyGoal() {
+        Client leader = alliance(1).get(0);
+        long alliance = allianceOf(leader);
+        fill(alliance, 50_000);
+        ok(leader.post(FUNDS + "/goals", Map.of("kind", "MISSIONS", "minimum", 10, "pool", 1_000, "places", 1)));
+        long real = mission(leader, 600, 100);
+        long exercise = mission(leader, 600, 100);
+        db.sql("UPDATE missions SET state = 'DONE', finished_at = now(), special = CASE WHEN id = :exercise THEN 'EXERCISE' ELSE special END WHERE id IN (:real, :exercise)")
+                .param("real", real).param("exercise", exercise).update();
+        assertThat(funds(leader).at("/goals/0/standings/0/count").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void boostersOfTheTreasurySurviveTheirBuyer() {
+        List<Client> members = alliance(2);
+        Client leader = members.get(0);
+        Client buyer = members.get(1);
+        fill(allianceOf(leader), 100_000);
+        ok(leader.post(FUNDS + "/boosters", Map.of("kind", "WORK", "hours", 1, "price", 24_000)));
+        db.sql("UPDATE boosters SET user_id = :id WHERE user_id = :leader AND scope = 'ALLIANCE'").param("id", buyer.id).param("leader", leader.id).update();
+        assertThat(delete(admin(Role.OWNER), ADMIN + "/players/" + buyer.id).status()).isLessThan(300);
+        assertThat(leader.get("/api/v1/world").body().at("/rewards/active")).hasSize(1);
+    }
+
+    @Test
+    void leavingLocksMissionsBeforeTheTreasury() throws Exception {
+        var early = de.leitstellelive.missions.SharedMissions.class.getDeclaredMethod("onRemoved", de.leitstellelive.core.GameEvents.AllianceMembersRemoved.class);
+        assertThat(early.getAnnotation(org.springframework.core.annotation.Order.class).value()).isZero();
     }
 }

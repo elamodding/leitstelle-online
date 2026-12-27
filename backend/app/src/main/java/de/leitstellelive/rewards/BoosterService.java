@@ -35,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BoosterService {
 
+    /** Herkunft eines Boosters, den der Verbund bezahlt hat. */
+    public static final String TREASURY = "Verbundskasse";
     /** Mit diesem Job beginnt und endet die Wirkung auf Einsätze, die gerade abgearbeitet werden. */
     public static final String JOB = "mission.booster";
     /** Rechnet die laufenden Einsätze eines Spielers neu, wenn für ihn ab jetzt andere Booster gelten. */
@@ -310,6 +312,11 @@ public class BoosterService {
     /** Beendet die eingesetzten Booster eines Kontos, das gleich gelöscht wird. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void endAll(long userId) {
+        // Was die Verbundskasse bezahlt hat, gilt für die anderen weiter.
+        db.sql("UPDATE boosters b SET user_id = o.user_id FROM (SELECT DISTINCT ON (alliance_id) alliance_id, user_id FROM alliance_members "
+                        + "WHERE user_id <> :user ORDER BY alliance_id, leader DESC, joined_at) o "
+                        + "WHERE b.user_id = :user AND b.scope = 'ALLIANCE' AND b.source = :source AND b.ends_at > :now AND o.alliance_id = b.alliance_id")
+                .param("user", userId).param("source", TREASURY).param("now", Sql.ts(Sql.now())).update();
         db.sql("SELECT id FROM boosters WHERE user_id = :user AND ends_at > :now ORDER BY id").param("user", userId)
                 .param("now", Sql.ts(Sql.now())).query(Long.class).list().forEach(this::withdraw);
     }

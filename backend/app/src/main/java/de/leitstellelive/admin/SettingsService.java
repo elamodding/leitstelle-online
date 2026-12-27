@@ -344,6 +344,8 @@ class SettingsService implements KnowledgeSource {
             system("Verbünde", "alliance.starterPerDay", "Startpaket für neue Mitglieder: höchstens so viele je Verbund in 24 Stunden", Kind.INTEGER, 0, 500),
             system("Verbünde", "alliance.grantMaxPercent", "Zuschuss für ein Fahrzeug: höchstens so viel Prozent des Preises", Kind.INTEGER, 1, 100),
             system("Verbünde", "alliance.grantDays", "Zuschuss für ein Fahrzeug: Tage, bis er verfällt", Kind.INTEGER, 1, 60),
+            system("Verbünde", "alliance.grantMinDays", "Zuschuss für ein Fahrzeug: so viele Tage muss ein Mitglied im Verbund sein", Kind.INTEGER, 0, 90),
+            system("Verbünde", "alliance.grantPerWeek", "Zuschuss für ein Fahrzeug: höchstens so viele Credits je Mitglied in 7 Tagen", Kind.INTEGER, 1, 1_000_000_000),
             system("Verbünde", "alliance.goalDays", "Wochenziel: Laufzeit in Tagen", Kind.INTEGER, 1, 31),
             system("Verbünde", "alliance.goalMinimum", "Wochenziel: so viel muss ein Ziel mindestens verlangen", Kind.INTEGER, 1, 10_000),
             system("Verbünde", "alliance.goalMaxPool", "Wochenziel: höchste Prämie in Credits", Kind.INTEGER, 100, 1_000_000_000),

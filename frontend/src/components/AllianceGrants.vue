@@ -38,7 +38,7 @@ const mayDecide = (g: VehicleGrant) => funds.waiting.some((w) => w.id === g.id)
 const types = computed(() => [...game.vehicleTypes].filter((t) => t.active && t.cost > 0).sort((a, b) => a.name.localeCompare(b.name, 'de')))
 const wish = ref('')
 const type = computed(() => types.value.find((t) => t.name === wish.value))
-const most = computed(() => Math.floor(((type.value ? game.vehiclePrice(type.value) : 0) * (funds.data?.grantPercent ?? 0)) / 100))
+const most = computed(() => Math.min(funds.data?.grantPerWeek ?? 0, Math.floor(((type.value ? game.vehiclePrice(type.value) : 0) * (funds.data?.grantPercent ?? 0)) / 100)))
 const amount = ref<number>()
 const reason = ref('')
 async function ask() {
@@ -95,7 +95,7 @@ async function saveStarter() {
       <p class="row"><button v-if="mayDecide(own)" class="btn btn-small btn-primary" :disabled="busy || own.amount > treasury" @click="act(() => api.decideGrant(own!.id, true), 'Zugesagt')">Selbst zusagen</button> <button class="btn btn-small" :disabled="busy" @click="act(() => api.withdrawGrant(own!.id))">{{ own.state === 'OPEN' ? 'Antrag zurückziehen' : 'Verzichten' }}</button></p>
     </section>
     <form v-else class="card" @submit.prevent="ask">
-      <p>Dir fehlt Geld für ein bestimmtes Fahrzeug? Frag deinen Verbund. Bei einer Zusage liegt der Betrag {{ funds.data.grantDays }} Tage für dich bereit und wird beim Kauf abgezogen.</p>
+      <p>Dir fehlt Geld für ein bestimmtes Fahrzeug? Frag deinen Verbund. Bei einer Zusage liegt der Betrag {{ funds.data.grantDays }} Tage für dich bereit und wird beim Kauf abgezogen. Beantragen kannst du ihn ab {{ funds.data.grantMinDays }} Tagen im Verbund, höchstens {{ formatNumber(funds.data.grantPerWeek) }} Credits in 7 Tagen.</p>
       <div class="row">
         <label class="field grow">Fahrzeug <input v-model="wish" class="input" list="grant-types" placeholder="Name eingeben" required /></label>
         <datalist id="grant-types"><option v-for="t in types" :key="t.id" :value="t.name" /></datalist>

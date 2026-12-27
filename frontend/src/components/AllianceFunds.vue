@@ -19,9 +19,11 @@ const missing = (p: AllianceProject) => Math.max(0, (p.price ?? 0) - p.paid)
 const share = (p: AllianceProject) => `${p.price ? Math.min(100, (100 * p.paid) / p.price) : 100}%`
 const number = (value: number) => formatNumber(value)
 async function pay(p: AllianceProject, amount: number) {
-  if (!(amount > 0) || !confirm(`${number(amount)} Credits aus der Verbundskasse in „${p.label}“ einzahlen? Das Geld kommt nicht zurück.`)) return
+  // Nach einer Preissenkung kann schon genug eingezahlt sein, dann kostet der Abschluss nichts mehr.
+  const paid = missing(p) === 0
+  if (!paid && !(amount > 0 && confirm(`${number(amount)} Credits aus der Verbundskasse in „${p.label}“ einzahlen? Das Geld kommt nicht zurück.`))) return
   busy.value = true
-  if (await funds.change(() => api.payProject(p.kind, p.stage + 1, amount))) {
+  if (await funds.change(() => api.payProject(p.kind, p.stage + 1, paid ? 1 : amount))) {
     amounts[p.kind] = undefined
     game.toast(amount >= missing(p) ? `${p.label}: Stufe ${p.stage + 1} ist fertig` : 'Eingezahlt', 'success')
   }
@@ -55,7 +57,8 @@ async function buy() {
         <template v-if="p.price !== undefined">
           <p class="muted">Stufe {{ p.stage + 1 }}: {{ number(p.paid) }} von {{ number(p.price) }} Credits</p>
           <div class="meter" role="progressbar" :aria-label="`Stufe ${p.stage + 1} von ${p.label}`" :aria-valuenow="p.paid" aria-valuemin="0" :aria-valuemax="p.price"><i :style="{ width: share(p) }" /></div>
-          <form v-if="game.can('FINANCE')" class="row" @submit.prevent="pay(p, Math.min(amounts[p.kind] ?? 0, missing(p)))">
+          <button v-if="game.can('FINANCE') && !missing(p)" class="btn btn-small btn-primary" :disabled="busy" @click="pay(p, 0)">Stufe abschließen</button>
+          <form v-else-if="game.can('FINANCE')" class="row" @submit.prevent="pay(p, Math.min(amounts[p.kind] ?? 0, missing(p)))">
             <input v-model.number="amounts[p.kind]" class="input" type="number" min="1" :max="missing(p)" placeholder="Betrag" :aria-label="`Betrag für ${p.label}`" />
             <button class="btn btn-small btn-primary" :disabled="busy || !amounts[p.kind] || amounts[p.kind]! > treasury">Einzahlen</button>
             <button type="button" class="btn btn-small" :disabled="busy || treasury < missing(p)" @click="pay(p, missing(p))">Stufe fertig bezahlen</button>

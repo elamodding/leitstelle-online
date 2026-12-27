@@ -2930,6 +2930,8 @@ export interface AllianceFunds {
   grants: VehicleGrant[]
   grantPercent: number
   grantDays: number
+  grantMinDays: number
+  grantPerWeek: number
   starter: number
   starterMax: number
   startersPerDay: number
