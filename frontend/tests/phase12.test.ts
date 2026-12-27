@@ -57,8 +57,8 @@ describe('Abpumpen', () => {
 })
 
 describe('Blaulichtfahrt', () => {
-  // Gerade nach Norden, Kreuzungen nach 20 und 23 Sekunden, Ziel nach 60.
-  const times = [0, 20_000, 23_000, 60_000]
+  // Gerade nach Norden, Kreuzungen nach 20 und 40 Sekunden, Ziel nach 60.
+  const times = [0, 20_000, 40_000, 60_000]
   const route: Route = { distance: 0, timeMs: 60_000, times, points: times.map((t) => [11, 50 + t / 6_000_000]), junctions: [1, 2], emergency: true }
 
   it('slows down at junctions and keeps the timetable', () => {
@@ -68,6 +68,24 @@ describe('Blaulichtfahrt', () => {
     expect(driveAt(route, 18_000).braking).toBe(true)
     expect(driveAt(route, 25_000).braking).toBe(false)
     expect(driveAt(route, 20_000).kmh).toBeLessThan(driveAt(route, 10_000).kmh / 2)
+  })
+
+  it('does not race between junctions that lie close together', () => {
+    const at = Array.from({ length: 21 }, (_, i) => i * 3000)
+    const town: Route = { distance: 0, timeMs: 60_000, times: at, points: at.map((t) => [11, 50 + t / 6_000_000]), junctions: at.map((_, i) => i).slice(1, -1), emergency: true }
+    for (let t = 0; t < 60_000; t += 250) expect(brakeAtJunctions(town, t).pace).toBeLessThan(1.18)
+    expect(brakeAtJunctions(town, 30_000).pace).toBeLessThan(0.9)
+  })
+
+  it('shows the speed at which the vehicle really moves on the map', () => {
+    let meters = 0
+    for (let t = 0; t < 60_000; t += 100) {
+      const [a, b] = [driveAt(route, t), driveAt(route, t + 100)]
+      const moved = (b.lat - a.lat) * 111_195
+      meters += (a.kmh / 3.6) * 0.1
+      expect(Math.abs(moved - (a.kmh / 3.6) * 0.1)).toBeLessThan(0.2)
+    }
+    expect(meters).toBeCloseTo(0.01 * 111_195, -1)
   })
 
   it('never jumps or drives backwards', () => {

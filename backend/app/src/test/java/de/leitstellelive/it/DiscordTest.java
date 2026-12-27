@@ -2189,12 +2189,24 @@ class DiscordTest extends AdminFixtures {
 
         long mission = mission(leader, THREE_LF, 60, 1000, List.of(), List.of());
         ok(leader.post("/api/v1/missions/" + mission + "/share", null));
-        eventually().until(() -> part(alliance, "missions:" + mission) != null);
-        String message = part(alliance, "missions:" + mission);
+        java.util.function.Supplier<String> list = () -> {
+            // Als läge die letzte Änderung schon länger zurück.
+            db.sql("UPDATE discord_alliance_parts SET changed_at = now() - interval '1 minute' WHERE key = 'missions:list'").update();
+            minute();
+            return shown(alliance, "missions");
+        };
+        eventually().until(() -> list.get().contains("Offen (1)"));
+        String message = part(alliance, "missions:list");
+        assertThat(shown(alliance, "missions")).contains("In Bearbeitung (0)", leader.name, "seit <t:");
+        long car = vehicle(leader, station(leader));
+        db.sql("UPDATE vehicles SET status = 3, current_mission_id = :mission WHERE id = :id").param("mission", mission).param("id", car).update();
+        eventually().until(() -> list.get().contains("In Bearbeitung (1)"));
+        assertThat(shown(alliance, "missions")).contains("Offen (0)", "1 auf Anfahrt");
+        db.sql("UPDATE vehicles SET status = 2, current_mission_id = NULL WHERE id = :id").param("id", car).update();
         db.sql("UPDATE missions SET state = 'DONE', finished_at = now() WHERE id = :id").param("id", mission).update();
-        minute();
-        eventually().until(() -> part(alliance, "missions:" + mission) == null);
-        assertThat(shown(alliance, "missions")).contains(message, "Abgeschlossen");
+        eventually().until(() -> list.get().contains("In Bearbeitung (0)"));
+        assertThat(shown(alliance, "missions")).contains("Offen (0)").doesNotContain("auf Anfahrt");
+        assertThat(part(alliance, "missions:list")).as("immer dieselbe Nachricht").isEqualTo(message);
 
         // Aufgelöst, dann verschwindet alles.
         String role = part(alliance, "role");

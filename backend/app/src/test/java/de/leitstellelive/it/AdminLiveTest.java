@@ -72,6 +72,26 @@ class AdminLiveTest extends AdminFixtures {
     }
 
     @Test
+    void aDisguisedMissionLooksLikeAnyOther() {
+        Client admin = admin(Role.ADMIN);
+        Client player = settled();
+        Map<String, Object> request = request("PLAYER", player.id);
+        request.put("bonus", 5000);
+        request.put("special", "HIDDEN");
+        request.put("notice", "Achtung");
+        assertThat(admin.post(ADMIN + "/deployments", request).status()).as("ein Hinweis verrät es").isEqualTo(400);
+        request.remove("notice");
+        awaitDone(admin, deploy(admin, request), 1);
+        JsonNode mission = state(player).get("missions").get(0);
+        assertThat(mission.has("special")).isFalse();
+        assertThat(mission.toString()).doesNotContain("disguised").doesNotContain("HIDDEN");
+        assertThat(mission.get("credits").asLong()).isGreaterThan(5000);
+        long id = mission.get("id").asLong();
+        assertThat(admin.get(ADMIN + "/missions/" + id).body().get("disguised").asBoolean()).isTrue();
+        assertThat(admin.get(ADMIN + "/live").body().get("missions")).anyMatch(m -> m.get("id").asLong() == id && m.path("special").asText().equals("HIDDEN"));
+    }
+
+    @Test
     void customMissionsAreValidatedAndSpreadOverAnArea() {
         Client admin = admin(Role.ADMIN);
         Client player = settled();
@@ -100,6 +120,9 @@ class AdminLiveTest extends AdminFixtures {
         List<Client> group = alliance(2);
         awaitDone(admin, deploy(admin, request("ALLIANCE", allianceOf(group.get(0)))), 1);
         assertThat(state(group.get(1)).get("missions")).hasSize(1).allMatch(m -> m.get("major").asBoolean());
+        Map<String, Object> disguised = request("ALLIANCE", allianceOf(group.get(0)));
+        disguised.put("special", "HIDDEN");
+        awaitDone(admin, deploy(admin, disguised), 1);
         ok(startMajor(group.get(0), catalog.majorTemplates().get(0).key()));
     }
 

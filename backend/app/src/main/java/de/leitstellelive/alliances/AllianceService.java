@@ -146,7 +146,7 @@ public class AllianceService {
     /** Leer, wenn sofort eine Großlage gestartet werden darf. */
     public Optional<Instant> majorAvailableAt(long allianceId) {
         return db.sql("SELECT max(created_at) AS last FROM missions WHERE alliance_id = :id AND major "
-                        + "AND special IS NULL")
+                        + "AND special IS NULL AND NOT disguised")
                 .param("id", allianceId).query((rs, i) -> Optional.ofNullable(Sql.instant(rs, "last"))).single()
                 .map(last -> last.plus(Duration.ofMinutes(settings.getLong("alliance.majorCooldownMinutes"))))
                 .filter(next -> next.isAfter(Sql.now()));

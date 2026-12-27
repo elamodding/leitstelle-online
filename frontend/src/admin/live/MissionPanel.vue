@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import FmsBadge from '@/components/FmsBadge.vue'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import TemplatePicker from '../components/TemplatePicker.vue'
 import { isMajor, missingLines, SPECIAL_LABEL } from '@/lib/mission'
 import type { PersonKind } from '@/lib/types'
 import { adminApi } from '../api'
@@ -76,7 +77,8 @@ async function remove() {
   <div v-if="detail && mission" class="form">
     <div class="actions">
       <h2>{{ mission.keyword }}</h2>
-      <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
+      <span v-if="detail.disguised" class="special" title="Spieler sehen nicht, dass der Einsatz vom Team kommt">{{ SPECIAL_LABEL.HIDDEN }}</span>
+      <span v-else-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
       <button class="btn btn-small close" @click="emit('close')">Zurück</button>
     </div>
     <p v-if="mission.global"><strong>Globale Großschadenslage</strong>, alle Spieler arbeiten gemeinsam<template v-if="mission.expiresAt">, endet spätestens {{ formatDateTime(mission.expiresAt) }}</template></p>
@@ -109,7 +111,7 @@ async function remove() {
       <button v-else class="btn start" @click="edit">Anforderungen ändern</button>
 
       <form class="actions" @submit.prevent="escalate">
-        <label class="field grow">Eskalieren zu <select v-model="template" class="input" required><option v-for="t in templates" :key="t.key" :value="t.key">{{ t.keyword }}</option></select></label>
+        <TemplatePicker v-model="template" class="grow" :templates="templates" label="Eskalieren zu" />
         <button class="btn end" :disabled="!template">Eskalieren</button>
       </form>
 

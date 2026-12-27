@@ -1,6 +1,7 @@
 import { isHome, tripText } from './courses'
 import { offDutyText } from './duty'
 import { formatClock } from './format'
+import { refitState } from './refit'
 import type { BuildingType, Member, Training, Vehicle, VehicleType } from './types'
 
 export const trainingName = (key: string, trainings: Training[]) => trainings.find((t) => t.key === key)?.name ?? key
@@ -56,8 +57,8 @@ export const breathingNeed = (type: VehicleType, minimum: number) => {
 /** @param minimum nötige AGT, nur bei Fahrzeugen einer Freiwilligen Feuerwehr */
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[], minimum = 0): string {
   if (vehicle.status !== 6 || !type) return ''
+  if (vehicle.refitUntil) return refitState(vehicle)
   if (vehicle.schoolTrip) return tripText(vehicle)
-  if (vehicle.refitUntil) return `Wird umgerüstet bis ${formatClock(vehicle.refitUntil)}`
   if (vehicle.outOfService) return 'Außer Dienst'
   if (vehicle.offDuty) return offDutyText(vehicle)
   const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup)

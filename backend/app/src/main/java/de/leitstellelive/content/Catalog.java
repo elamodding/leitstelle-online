@@ -229,7 +229,7 @@ public class Catalog {
     /** HOSES = gepflegte Schläuche, die Arbeit geht schneller. BREATHING = gewartete Atemschutzgeräte, es gibt mehr Credits. */
     public enum Care { HOSES, BREATHING }
 
-    /** Was sich an einem Fahrzeug der Feuerwehr in Stufen verbessern lässt. */
+    /** Was sich an einem Fahrzeug der Feuerwehr verbessern lässt. */
     public enum Refit {
         TANK("water", "Löschwassertank"), PUMP("pump", "Pumpenleistung"), LOAD("load", "Ladefläche"), SPEED(null, "Tempo");
 
@@ -245,9 +245,9 @@ public class Catalog {
             return label;
         }
 
-        /** Zum Beispiel {@code refit.tank}: um so viel Prozent verbessert jede Stufe. */
-        public String setting() {
-            return "refit." + name().toLowerCase(Locale.ROOT);
+        /** Name dieser Umrüstung in Einstellungen und Fähigkeiten, zum Beispiel {@code Tank}. */
+        public String suffix() {
+            return name().charAt(0) + name().substring(1).toLowerCase(Locale.ROOT);
         }
 
         /** Der Wert ohne Umrüstung, beim Tempo in Prozent. 0: Das hat dieses Fahrzeug nicht. */
@@ -262,7 +262,7 @@ public class Catalog {
 
         boolean drone();
 
-        /** Stufen je Umrüstung, nur vorhandene. */
+        /** So viel Prozent mehr je Umrüstung, nur vorhandene. */
         Map<Refit, Integer> refits();
     }
 
@@ -345,6 +345,16 @@ public class Catalog {
         /** Mit Blaulicht und Horn, damit es Sonderrechte nutzen kann. */
         public boolean hasLights() {
             return !capabilities.path("noLights").asBoolean();
+        }
+
+        /** Größenklasse für das Höchsttempo, wie in {@code lib/speed.ts}. */
+        public String size() {
+            return switch (icon) {
+                case "car" -> "car";
+                case "bus", "command", "ambulance" -> "van";
+                case "ladder", "crane", "swap" -> "heavy";
+                default -> "truck";
+            };
         }
 
         /** Geschwindigkeit eines Luftfahrzeugs in km/h. */
@@ -707,7 +717,9 @@ public class Catalog {
         double speed = type.speedFactor;
         for (Map.Entry<Refit, Integer> refit : vehicle.refits().entrySet()) {
             if (refit.getKey() == Refit.SPEED) {
-                speed *= 1 + settings.getDouble(Refit.SPEED.setting()) * refit.getValue() / 100;
+                speed *= 1 + refit.getValue() / 100.0;
+                // Auch das Höchsttempo steigt, siehe Journeys.topSpeed.
+                changed.put("tuned", refit.getValue());
             } else if (refit.getKey().value(type) > 0) {
                 changed.put(refit.getKey().capability, improved(type, refit.getKey(), refit.getValue()));
             }
@@ -716,9 +728,14 @@ public class Catalog {
                 type.allowedBuildings, type.icon, type.requiredTrainings, type.active);
     }
 
-    /** Der Wert auf dieser Stufe, beim Tempo in Prozent. */
-    public long improved(VehicleType type, Refit refit, int level) {
-        return Math.round(refit.value(type) * (1 + settings.getDouble(refit.setting()) * level / 100));
+    /** Der Wert mit so viel Prozent mehr, beim Tempo selbst in Prozent. */
+    public static long improved(VehicleType type, Refit refit, int percent) {
+        return Math.round(refit.value(type) * (1 + percent / 100.0));
+    }
+
+    /** So viel Prozent mehr sind bei diesem Fahrzeugtyp höchstens möglich. 0: gar nichts. */
+    public int mostRefit(VehicleType type, Refit refit) {
+        return refit.value(type) == 0 ? 0 : type.capabilities.path("refit" + refit.suffix()).asInt((int) settings.getLong("refit.max" + refit.suffix()));
     }
 
     public List<EquipmentType> equipmentTypes() {

@@ -75,7 +75,7 @@ public class EconomyController {
                                count(m.id) FILTER (WHERE EXISTS (SELECT 1 FROM mission_vehicles v
                                    WHERE v.mission_id = m.id)) AS handled
                         FROM mission_templates t LEFT JOIN missions m ON m.template_id = t.id
-                            AND m.created_at > now() - interval '30 days' AND m.special IS NULL
+                            AND m.created_at > now() - interval '30 days' AND m.special IS NULL AND NOT m.disguised
                             AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)
                         WHERE t.active GROUP BY t.id ORDER BY created DESC, t.keyword""")
                 .query((rs, i) -> new TemplateUse(rs.getString("key"), rs.getString("keyword"), rs.getLong("created"),

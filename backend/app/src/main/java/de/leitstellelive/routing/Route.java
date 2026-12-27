@@ -50,6 +50,17 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         return new Route(distance, scaled[scaled.length - 1], points, scaled, junctions, emergency);
     }
 
+    /** Nirgends schneller als {@code kmh}. Das betrifft vor allem Autobahnen, in der Stadt ändert sich nichts. */
+    public Route capped(double kmh) {
+        long[] slower = new long[times.length];
+        for (int i = 1; i < times.length; i++) {
+            double meters = Math.hypot(points[i][1] - points[i - 1][1], (points[i][0] - points[i - 1][0]) * Math.cos(Math.toRadians(points[i][1])))
+                    * Math.toRadians(EARTH_RADIUS);
+            slower[i] = slower[i - 1] + Math.max(times[i] - times[i - 1], Math.round(meters / (kmh / 3.6) * 1000));
+        }
+        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency);
+    }
+
     /** Hängt nach einem Halt eine weitere Fahrt an. */
     public Route then(long haltMs, Route next) {
         double[][] all = Arrays.copyOf(points, points.length + next.points.length);

@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.76.0
+
+Fahrzeuge fahren so schnell, wie die Anzeige sagt, und ohne Blaulicht halten sie an roten Ampeln. Im Feuerwehrtechnischen Zentrum rüstest du frei um, Soundpacks wirken sofort, und auf Discord sieht dein
+Verbund alle offenen Einsätze in einer einzigen Übersicht.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Tempo auf der Straße**
+
+- **Was war falsch?** Es gab keine Höchstgeschwindigkeit. Sogar Lkw kamen auf der Autobahn auf fast 180 km/h, und die Anzeige sprang auf kurzen Stücken auf Werte, die das Fahrzeug auf der Karte gar
+  nicht fuhr
+- **Anzeige und Karte passen zusammen:** Die angezeigte Geschwindigkeit ist jetzt genau die Strecke, die das Fahrzeug auf der Karte zurücklegt
+- **Höchsttempo mit Blaulicht:** Pkw und Motorräder bis etwa 150 km/h, RTW und Transporter bis 130, Löschfahrzeuge und Lkw bis 100, Drehleitern und Kräne bis 90. Viele Fahrzeuge haben einen eigenen Wert.
+  Du findest ihn im Kaufmenü unter „Tempo“
+- **Ohne Blaulicht:** Fahrzeuge halten sich an das Tempolimit der Straße und an das, was ihre Klasse fahren darf. An roten Ampeln warten sie, bis es grün wird. Das gilt auch für die Heimfahrt, die
+  Anfahrt zum Bereitstellungsraum ohne Blaulicht und Verlegungen
+- **Mit Blaulicht** bremsen sie vor Kreuzungen nur ab und fahren weiter
+- **Booster:** Ein Tempo-Booster macht weiterhin alle Fahrten schneller
+
+**Umrüsten im Feuerwehrtechnischen Zentrum**
+
+- **Frei wählen statt Stufen:** Für Löschwassertank, Pumpe, Ladefläche und Tempo stellst du mit einem Regler genau ein, wie viel Prozent mehr es sein sollen. Mehrere Bereiche gehen in einem Auftrag
+- **Jeder Fahrzeugtyp hat eigene Grenzen:** Was höchstens geht, steht neben dem Regler. Ein Tempo wie 400 km/h ist nicht möglich
+- **Preis:** Jeder Bereich hat seine eigene Preisklasse, und jedes weitere Prozent kostet mehr als das davor. Du siehst den Preis, während du am Regler ziehst
+- **Das Fahrzeug fährt hin:** Es fährt mit seiner Besatzung zur nächsten eigenen Fahrzeugwerkstatt mit freiem Platz, steht dort je nach Umfang zwischen 15 Minuten und 12 Stunden und fährt danach
+  heim. So lange ist es im Status 6
+- **Abbrechen** geht jederzeit. Du bekommst alles zurück, und das Fahrzeug fährt heim
+- **Was ist mit meinen alten Stufen?** Sie bleiben erhalten und sind jetzt in Prozent angegeben. Auch Umrüstungen, die gerade laufen, werden fertig
+- **Wo?** Fahrzeug öffnen, Abschnitt „Umrüsten“
+
+**Soundpacks**
+
+- **Was war falsch?** Nach dem Erstellen oder Übernehmen musstest du dein Pack noch einmal extra auswählen. Das war leicht zu übersehen, und dann blieb alles beim Alten
+- **Jetzt wirkt es sofort:** Übernimmst du ein Pack aus der Galerie, ist es gleich eingestellt. Dein erstes eigenes auch. Hast du schon ein Pack mit Tönen, aber keines ausgewählt, ist das neueste jetzt
+  eingestellt
+- **Ein Pack für alles:** Es gilt für dich im ganzen Spiel, nicht je Wache. Wechseln kannst du unter „Einstellungen“ → „Soundpacks“ mit „Verwenden“
+- **Neu: „Horn für alle Fahrzeuge“:** Dieses Horn hörst du bei jedem Fahrzeug, für das du kein eigenes eingestellt hast, auch bei denen deines Verbunds
+- **Gut zu wissen:** Hörner hörst du, wenn du auf der Karte nah an ein Fahrzeug mit Blaulicht heranzoomst
+
+**Verbandseinsätze auf Discord**
+
+- **Eine Übersicht statt vieler Nachrichten:** Im Kanal „verbundseinsätze“ eures Bereichs steht jetzt eine einzige Nachricht. Unter „Offen“ findest du Einsätze, um die sich noch niemand kümmert, unter
+  „In Bearbeitung“ alle mit Fahrzeugen vor Ort oder auf Anfahrt
+- **Was steht dabei?** Ort, wer den Einsatz freigegeben hat, seit wann er wartet, wie viele Fahrzeuge und Spieler dabei sind und wann er ungefähr fertig ist. Großschadenslagen stehen ganz oben
+- **Fertige Einsätze verschwinden** von selbst. Die alten einzelnen Nachrichten räumt der Bot weg
+
+**Landespolizei**
+
+- Die Polizei heißt jetzt „Landespolizei“, damit sie sich klar von der Bundespolizei unterscheidet. Namen von Wachen und Fahrzeugen bleiben, wie sie sind
+
+**Startseite**
+
+- Unter der Anmeldung steht jetzt, worum es im Spiel geht. Unter `/neuigkeiten` kann jeder die letzten Updates nachlesen, auch ohne Konto
+
 ## 0.75.0
 
 Deine Fahrzeuge melden sich so, wie es in ihrem Bundesland üblich ist. Das Ausbaumenü zeigt auf einen Blick, wie weit eine Wache ist, auf den Autobahnen staut es sich wie in echt, und Hubschrauber

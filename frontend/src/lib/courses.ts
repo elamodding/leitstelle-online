@@ -38,10 +38,10 @@ export const isHome = (vehicle: Pick<Vehicle, 'status' | 'schoolTrip' | 'staging
 /** Im Lehrgang oder mit einem Fahrzeug dorthin oder von dort unterwegs. */
 export const isAway = (member: Pick<Member, 'course' | 'tripVehicleId'>) => !!member.course || !!member.tripVehicleId
 
-/** Was ein Fahrzeug gerade für einen Lehrgang tut. Leer, wenn es damit nichts zu tun hat. */
+/** Was ein Fahrzeug gerade für einen Lehrgang tut, auf dem Heimweg auch nach dem Umrüsten. Leer, wenn es damit nichts zu tun hat. */
 export function tripText(vehicle: Pick<Vehicle, 'schoolTrip' | 'courseId' | 'arriveAt'>): string {
   if (!vehicle.schoolTrip) return ''
-  if (!vehicle.courseId) return vehicle.arriveAt ? `Auf dem Heimweg vom Lehrgang, zurück um ${formatClock(vehicle.arriveAt)}` : 'Auf dem Heimweg vom Lehrgang'
+  if (!vehicle.courseId) return vehicle.arriveAt ? `Auf dem Heimweg, zurück um ${formatClock(vehicle.arriveAt)}` : 'Auf dem Heimweg'
   return vehicle.arriveAt ? `Fährt Teilnehmer zur Schule, Ankunft um ${formatClock(vehicle.arriveAt)}` : 'Wartet an der Schule auf das Ende des Lehrgangs'
 }
 

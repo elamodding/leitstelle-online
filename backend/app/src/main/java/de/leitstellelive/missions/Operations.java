@@ -54,7 +54,7 @@ public class Operations implements JobHandler {
 
     /** Wer eine Kontrollstelle einrichtet und welche Fahrzeuge mithelfen. */
     enum Guard {
-        POLICE("police", "FUSTW", "Verkehrskontrolle", "Die Polizei hält an dieser Stelle Fahrzeuge an und prüft Papiere, Ladung und Fahrtüchtigkeit."),
+        POLICE("police", "FUSTW", "Verkehrskontrolle", "Die Landespolizei hält an dieser Stelle Fahrzeuge an und prüft Papiere, Ladung und Fahrtüchtigkeit."),
         FEDERAL("federal-police", "BPOL", "Kontrollstelle der Bundespolizei", "Die Bundespolizei kontrolliert Reisende und Fahrzeuge im Grenzraum."),
         CUSTOMS("customs", "ZOLL", "Kontrollstelle des Zolls", "Der Zoll zieht Fahrzeuge aus dem Verkehr und sieht nach unversteuerter Ware."),
         FREIGHT("police", "BALM", "Güterverkehrskontrolle", "Lkw werden herausgewinkt: Lenkzeiten, Gewicht und Ladungssicherung stehen auf dem Prüfstand.");

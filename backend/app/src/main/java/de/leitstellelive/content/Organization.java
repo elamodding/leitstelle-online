@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 public enum Organization {
     FIRE("fire", "Feuerwehr", "Einsatzkräfte der Feuerwehr", false, false),
     EMS("ems", "Rettungsdienst", "Kräfte des Rettungsdienstes", false, false),
-    POLICE("police", "Polizei", "Polizeikräfte", false, false),
+    POLICE("police", "Landespolizei", "Kräfte der Landespolizei", false, false),
     THW("thw", "Katastrophenschutz", "Kräfte des Katastrophenschutzes", true, true),
     WATER("water", "Wasserrettung", "Kräfte der Wasserrettung", false, true),
     MOUNTAIN("mountain", "Bergrettung", "Kräfte der Bergrettung", false, true),

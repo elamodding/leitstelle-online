@@ -90,7 +90,7 @@ public class DiscordGate extends OncePerRequestFilter {
         if (user.role().isStaff() && (path.startsWith("/api/v1/graphics/images/") || path.startsWith("/api/v1/sounds/files/") || path.equals("/api/v1/places"))) {
             return false;
         }
-        return path.startsWith("/api/v1/") && !path.equals("/api/v1/config") && !path.equals("/api/v1/me")
+        return path.startsWith("/api/v1/") && !path.equals("/api/v1/config") && !path.startsWith("/api/v1/site/") && !path.equals("/api/v1/me")
                 && !path.equals(NewsletterController.UNSUBSCRIBE)
                 && !path.equals("/api/v1/discord") && !path.startsWith("/api/v1/discord/")
                 && !path.startsWith("/api/v1/auth/") && !path.startsWith("/api/v1/icons/")

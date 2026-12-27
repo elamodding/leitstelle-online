@@ -24,7 +24,7 @@ public record SoundContent(Map<String, Sound> sounds, Map<String, Sound> horns) 
     }
 
     /** Dieselben Schlüssel kennt der Client in {@code lib/soundpack.ts}. Dazu kommt {@code horn-} mit jeder Organisation. */
-    static final List<String> PLACES = List.of("alert", "ring", "call", "chat", "alarm", "done", "horn-air", "horn-electric");
+    static final List<String> PLACES = List.of("alert", "ring", "call", "chat", "alarm", "done", "horn-all", "horn-air", "horn-electric");
 
     static SoundContent empty() {
         return new SoundContent(Map.of(), Map.of());

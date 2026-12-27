@@ -29,7 +29,11 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @ConditionalOnWebApplication
 public class AdminLive {
 
-    /** @param working die Abarbeitung läuft @param done sie ist fertig, es warten noch Personen */
+    /**
+     * @param special {@code HIDDEN} bei getarnten Einsätzen, Spieler sehen ihnen das Team nicht an
+     * @param working die Abarbeitung läuft
+     * @param done    sie ist fertig, es warten noch Personen
+     */
     public record LiveMission(long id, long version, long userId, String owner, Long allianceId, String allianceTag,
                               boolean major, boolean global, String special, String org, String keyword, String address, double lat,
                               double lon, long credits, boolean working, boolean done, int enroute, int onSite,
@@ -48,7 +52,8 @@ public class AdminLive {
     private static final int ROUTE_POINTS = 60;
     /** Ohne die Kopien der Social-Media-Accounts. */
     private static final String MISSIONS = """
-            SELECT m.id, m.version, m.user_id, u.name AS owner, m.alliance_id, a.tag, m.major, m.global, m.special, m.org,
+            SELECT m.id, m.version, m.user_id, u.name AS owner, m.alliance_id, a.tag, m.major, m.global,
+                   CASE WHEN m.disguised THEN 'HIDDEN' ELSE m.special END AS special, m.org,
                    m.keyword, m.address, ST_Y(m.geom::geometry) AS lat, ST_X(m.geom::geometry) AS lon, m.credits,
                    m.work_ends_at IS NOT NULL AS working,
                    m.work_ends_at IS NULL AND m.work_remaining_ms = 0 AS done, m.created_at,

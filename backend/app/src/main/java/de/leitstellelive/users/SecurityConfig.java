@@ -48,7 +48,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot",
                                 "/api/v1/auth/reset", "/api/v1/auth/external/*", "/api/v1/auth/register/external",
                                 NewsletterController.UNSUBSCRIBE).permitAll()
-                        .requestMatchers("/internal/**", "/error").permitAll()
+                        .requestMatchers("/internal/**", "/error", "/api/v1/site/**").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(new SessionCheckFilter(users, signIn), AuthorizationFilter.class)

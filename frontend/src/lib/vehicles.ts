@@ -24,7 +24,7 @@ export const VEHICLE_TABS: VehicleTab[] = [
   { key: 'lf', label: 'LF', matches: (t) => hasRole(t, 'LF') },
   { key: 'fire', label: 'FW Andere', matches: (t) => t.org === 'fire' && !hasRole(t, 'LF') },
   orgTab('ems'),
-  { key: 'police', label: 'Polizei', matches: (t) => t.org === 'police' && !hasRole(t, 'RIOT') },
+  { key: 'police', label: 'Landespolizei', matches: (t) => t.org === 'police' && !hasRole(t, 'RIOT') },
   { key: 'riot', label: 'Bereitschaftspolizei', matches: (t) => hasRole(t, 'RIOT') },
   ...ORG_KEYS.filter((key) => key !== 'ems' && !SPLIT.has(key)).map(orgTab),
 ]

@@ -11,6 +11,7 @@ import KeyPicker from '../pages/content/KeyPicker.vue'
 import CallForm from './CallForm.vue'
 import PercentInput from './PercentInput.vue'
 import PersonGroupForm from './PersonGroupForm.vue'
+import TemplatePicker from './TemplatePicker.vue'
 import RequirementsEditor from './RequirementsEditor.vue'
 
 /**
@@ -99,7 +100,7 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
       <legend>Eskalationen</legend>
       <p v-if="choices.player" class="muted">Bleibt Hilfe zu lange aus, wird daraus ein anderer Einsatz.</p>
       <div v-for="(item, i) in model.escalations" :key="i" class="fields entry">
-        <label class="field">Wird zu <select v-model="item.template" class="input" required><option v-for="t in targets" :key="t.key" :value="t.key">{{ t.keyword }}</option></select></label>
+        <TemplatePicker v-model="item.template" class="full" :templates="targets" label="Wird zu" />
         <PercentInput v-model="item.probability" label="Wahrscheinlichkeit" :min="1" />
         <label class="field">Nach Sekunden <input v-model.number="item.afterSeconds" class="input" type="number" min="60" required /></label>
         <button type="button" class="btn btn-small remove" @click="model.escalations?.splice(i, 1)">Entfernen</button>

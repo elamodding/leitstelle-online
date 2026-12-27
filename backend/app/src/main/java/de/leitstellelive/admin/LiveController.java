@@ -75,7 +75,7 @@ public class LiveController {
                          @Min(value = 0, message = "Die Sonderbelohnung darf nicht negativ sein.")
                          @Max(value = 10_000_000, message = "Die Sonderbelohnung ist zu hoch.") long bonus,
                          @NotNull(message = "Die Kennzeichnung fehlt.")
-                         @Pattern(regexp = "ADMIN|EVENT", message = "Unbekannte Kennzeichnung.") String special,
+                         @Pattern(regexp = "ADMIN|EVENT|HIDDEN", message = "Unbekannte Kennzeichnung.") String special,
                          @Size(max = 200, message = "Der Hinweis darf höchstens 200 Zeichen haben.")
                          @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String notice,
                          boolean asCall, boolean activeOnly,
@@ -115,7 +115,7 @@ public class LiveController {
      * @param globalStagingHours so lange vorher öffnet ihr Bereitstellungsraum, 0 = erst mit dem Beginn
      */
     record Choices(List<Catalog.BuildingType> buildingTypes, List<Catalog.VehicleType> vehicleTypes,
-                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale, long globalStagingHours, long refitLoad) {
+                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale, long globalStagingHours) {
     }
 
     private final AdminLive live;
@@ -159,7 +159,7 @@ public class LiveController {
         return new Choices(catalog.buildingTypes(), catalog.vehicleTypes(), catalog.equipmentTypes(), catalog.roles(), catalog.trainings(),
                 Stream.concat(catalog.missionTemplates().stream().map(t -> reference(t, false)),
                         catalog.majorTemplates().stream().map(t -> reference(t, true))).toList(), globals.suggestedScale(),
-                settings.getLong("global.stagingHours"), settings.getLong("refit.load"));
+                settings.getLong("global.stagingHours"));
     }
 
     private static TemplateRef reference(Catalog.MissionTemplate t, boolean major) {

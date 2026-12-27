@@ -221,6 +221,7 @@ async function alarm(goOn = false) {
   }
 }
 
+const excluded = computed(() => !!mission.value?.global && !!game.me?.social)
 const shareable = computed(() =>
   !!game.alliance && !!mission.value && !mission.value.allianceId && mission.value.ownerId === game.me?.id
   && mission.value.special !== 'TEST' && mission.value.special !== 'EXERCISE')
@@ -331,7 +332,8 @@ function onClick(event: MouseEvent) {
       <div class="situation">
         <MissionInfo class="info" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
         <MissionNeeds class="needs" :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
-        <MissionStaging v-if="isMajor(mission)" :mission="mission" />
+        <p v-if="excluded" class="excluded" role="status">Social-Media-Accounts nehmen nicht an globalen Einsätzen teil. Du kannst die Lage ansehen, aber keine Fahrzeuge schicken.</p>
+        <MissionStaging v-if="isMajor(mission) && !excluded" :mission="mission" />
       </div>
 
       <section class="fleet">
@@ -390,8 +392,8 @@ function onClick(event: MouseEvent) {
 
     <template #footer>
       <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
-      <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
-      <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /> Alarmieren und nächster</button>
+      <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy || excluded" @click="alarm()">Alarmieren ({{ selected.size }})</button>
+      <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" :disabled="!selected.size || busy || excluded" @click="alarm(true)"><UiIcon name="next" /> Alarmieren und nächster</button>
       <label class="stay" title="Ohne Blaulicht fahren sie wie der übrige Verkehr"><input v-model="lights" type="checkbox" /> Blaulicht</label>
       <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
@@ -450,4 +452,5 @@ h4 b { margin-left: 4px; color: var(--text-muted); }
   .head { flex: 1; }
 }
 @media (max-width: 480px) { .share { display: none; } }
+.excluded { margin: 0; padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--brand-red); }
 </style>

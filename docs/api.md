@@ -1791,11 +1791,23 @@ Nur für eigene Feuerwehrfahrzeuge. Alle drei antworten mit derselben Übersicht
 
 | Aufruf | Zweck |
 |---|---|
-| `GET /api/v1/vehicles/{id}/refit` | `options` (je Art `level`, `max`, `now`, `next`, `cost`, `minutes`), `running`, Arbeitsplätze `places` und `used`, `freeAt` und `reason`, warum gerade nichts geht |
-| `POST /api/v1/vehicles/{id}/refit` | `{ "kind": "TANK" \| "PUMP" \| "LOAD" \| "SPEED", "cost" }`; `cost` ist der gesehene Preis, hat er sich geändert, kommt 409 |
-| `DELETE /api/v1/vehicles/{id}/refit` | laufende Umrüstung abbrechen, das Geld kommt ganz zurück |
+| `GET /api/v1/vehicles/{id}/refit` | `options` (je Art `label`, `base`, `now` und `max` in Prozent, `rate` als Preisklasse), `price`, `minutesPer10`, `minMinutes`, `maxMinutes`, `running`, Arbeitsplätze `places` und `used`, `freeAt` und `reason`, warum gerade nichts geht |
+| `POST /api/v1/vehicles/{id}/refit` | `{ "targets": { "TANK": 25, "PUMP": 10, "LOAD": 5, "SPEED": 5 }, "cost" }`, nur die gewünschten Bereiche, in Prozent über dem Serienwert. Das Fahrzeug fährt danach zur Werkstatt; `cost` ist der gesehene Preis, hat er sich geändert, kommt 409 |
+| `DELETE /api/v1/vehicles/{id}/refit` | Umrüstung abbrechen, das Geld kommt ganz zurück und das Fahrzeug fährt heim |
 
-Fahrzeuge tragen `refits` (Stufe je Art) und `refitUntil`. Das Team setzt Stufen mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 2, … }`.
+Fahrzeuge tragen `refits` (Prozent je Art) und `refitUntil`. Das Team setzt die Werte mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 20, … }`.
+
+## Suchmaschinen
+
+Ohne Anmeldung. Nginx liefert die ersten vier unter kurzen Adressen aus.
+
+| Aufruf | Zweck |
+|---|---|
+| `GET /api/v1/site/page` | Startseite `/` mit Titel, Beschreibung, Vorschau und lesbarem Text |
+| `GET /api/v1/site/news` | `/neuigkeiten`, die letzten Versionen aus dem Changelog |
+| `GET /api/v1/site/robots`, `GET /api/v1/site/sitemap` | `/robots.txt` und `/sitemap.xml`; die Sitemap gibt es erst mit bekannter Adresse |
+| `GET /api/v1/site/intro` | `text` unter der Anmeldung |
+| `GET`, `PUT /api/v1/admin/site` | `content` mit `title`, `description`, `text`, `code` und `indexed`, dazu `url` |
 
 ## Grenzen
 

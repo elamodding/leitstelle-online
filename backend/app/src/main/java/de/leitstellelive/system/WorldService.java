@@ -173,8 +173,8 @@ public class WorldService {
         limits.put("graphicRotors", settings.getLong("graphics.maxRotors"));
         limits.put("graphicFrames", settings.getLong("graphics.maxFrames"));
         limits.put("plannedSites", settings.getLong("sites.max"));
-        for (String kind : List.of("Tank", "Pump", "Load", "Speed")) {
-            limits.put("refit" + kind, settings.getDouble("refit." + kind.toLowerCase(Locale.ROOT)));
+        for (String size : List.of("Car", "Van", "Truck", "Heavy")) {
+            limits.put("speed" + size, settings.getLong("speed." + size.toLowerCase(Locale.ROOT)));
         }
         limits.put("loanDays", settings.getLong("trade.loanDays"));
         limits.put("stagingAreas", settings.getLong("staging.max"));

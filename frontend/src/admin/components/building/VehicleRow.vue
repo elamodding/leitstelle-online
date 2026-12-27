@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import FmsBadge from '@/components/FmsBadge.vue'
 import DutyFields from '@/components/DutyFields.vue'
 import { dutyText } from '@/lib/duty'
-import { REFIT_NAMES, refittable } from '@/lib/refit'
+import { REFIT_NAMES, refitText as describe, refittable } from '@/lib/refit'
 import type { Building, DutyHours, RefitKind, Vehicle } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -34,7 +34,7 @@ const type = computed(() => admin.vehicleType.get(props.vehicle.typeId))
 const kinds = computed(() => (refittable(type.value) ? (Object.keys(REFIT_NAMES) as RefitKind[]).filter((k) => ({ TANK: type.value!.capabilities.water, PUMP: type.value!.capabilities.pump, LOAD: type.value!.capabilities.load, SPEED: 1 })[k]) : []))
 const levels = ref<Partial<Record<RefitKind, number>>>({})
 watch(() => JSON.stringify(props.vehicle.refits), () => (levels.value = { ...props.vehicle.refits }), { immediate: true })
-const refitText = computed(() => kinds.value.filter((k) => props.vehicle.refits?.[k]).map((k) => `${REFIT_NAMES[k]} ${props.vehicle.refits![k]}`).join(', ') || 'keine')
+const refitText = computed(() => describe(props.vehicle.refits ?? {}) || 'keine')
 const saveRefits = () => change('Umrüstungen gespeichert', () => adminApi.refitVehicle(props.vehicle.id, Object.fromEntries(kinds.value.map((k) => [k, levels.value[k] || 0]))))
 const recall = () => change('Fahrzeug zurückgerufen', () => adminApi.recallVehicle(props.vehicle.id))
 const reset = () => change('Fahrzeug zurückgesetzt', () => adminApi.resetVehicle(props.vehicle.id))
@@ -61,7 +61,7 @@ const remove = () => change('Fahrzeug gelöscht', () => adminApi.deleteVehicle(p
       <details v-if="editable && kinds.length">
         <summary>Umrüstungen: {{ refitText }}<template v-if="vehicle.refitUntil"> (in der Werkstatt)</template></summary>
         <form class="refits" @submit.prevent="saveRefits">
-          <label v-for="k in kinds" :key="k">{{ REFIT_NAMES[k] }}, Stufe <input v-model.number="levels[k]" class="input" type="number" min="0" max="10" /></label>
+          <label v-for="k in kinds" :key="k">{{ REFIT_NAMES[k] }}, Prozent mehr <input v-model.number="levels[k]" class="input" type="number" min="0" max="300" /></label>
           <button class="btn btn-small" :disabled="busy">Umrüstungen speichern</button>
           <small v-if="vehicle.refitUntil" class="muted">Die laufende Umrüstung endet dabei ohne Erstattung.</small>
         </form>

@@ -3,7 +3,7 @@ import { isAirborne } from './vehicles'
 
 /** Wer Kontrollstellen einrichtet und welche Fahrzeuge dort gebraucht werden. Steht gleichlautend in `Operations.Guard`. */
 export const GUARDS = {
-  POLICE: { org: 'police', role: 'FUSTW', label: 'Polizei: Verkehrskontrolle' },
+  POLICE: { org: 'police', role: 'FUSTW', label: 'Landespolizei: Verkehrskontrolle' },
   FEDERAL: { org: 'federal-police', role: 'BPOL', label: 'Bundespolizei: Grenzraum' },
   CUSTOMS: { org: 'customs', role: 'ZOLL', label: 'Zoll: Waren und Verstecke' },
   FREIGHT: { org: 'police', role: 'BALM', label: 'Güterverkehrskontrolle' },

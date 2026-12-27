@@ -210,7 +210,7 @@ final class TerrainScan {
     }
 
     private void place(Mark mark, ReaderNode node, BufferedWriter out) throws IOException {
-        if (mark != null && fits(mark.kind, node, PoiKinds.isCommon(mark.kind) ? 1 : MAX_PER_CELL)) {
+        if (mark != null && (mark.kind.equals(PoiKinds.SIGNAL) || fits(mark.kind, node, PoiKinds.isCommon(mark.kind) ? 1 : MAX_PER_CELL))) {
             GeodataExtractor.write(out, "O", mark.kind, mark.name, "", "", node.getLat(), node.getLon());
             pois++;
         }

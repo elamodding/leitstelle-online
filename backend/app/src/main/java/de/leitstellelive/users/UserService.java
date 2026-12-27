@@ -351,10 +351,9 @@ public class UserService {
         return ids.isEmpty() ? Set.of() : db.sql("SELECT id FROM users WHERE id IN (:ids) AND social").param("ids", ids).query(Long.class).set();
     }
 
-    /** Läuft hier eine temporäre Sitzung mit der Kopie eines anderen Kontos? */
-    public boolean isCopy(long id) {
-        return db.sql("SELECT session_owner_id IS NOT NULL FROM users WHERE id = :id").param("id", id).query(Boolean.class)
-                .optional().orElse(false);
+    /** Ist das ein Social-Media-Account oder eine temporäre Sitzung von einem? */
+    public boolean isSocial(long id) {
+        return !social(List.of(id)).isEmpty();
     }
 
     /** Verteilt die Besatzung Leichtverletzte selbst? */

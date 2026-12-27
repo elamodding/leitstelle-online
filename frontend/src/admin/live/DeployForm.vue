@@ -5,6 +5,7 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
 import MissionForm from '../components/MissionForm.vue'
 import TargetSearch from '../components/TargetSearch.vue'
+import TemplatePicker from '../components/TemplatePicker.vue'
 import { useAdmin } from '../store'
 import type { DeployRequest, GlobalArea, MissionContent, Named } from '../types'
 import type { Drawing, Shapes } from './shapes'
@@ -24,7 +25,8 @@ const form = reactive({
   count: 1,
   scale: 0,
   bonus: 0,
-  special: 'ADMIN' as DeployRequest['special'],
+  special: 'ADMIN' as 'ADMIN' | 'EVENT',
+  disguised: false,
   notice: '',
   activeOnly: true,
   asCall: false,
@@ -63,6 +65,11 @@ const isBroad = computed(() => form.audience === 'REGION' || form.audience === '
 /** Ein gemeinsamer Einsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
 const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isMajor.value) ?? [])
 const chosen = computed(() => templates.value.find((t) => t.key === form.template))
+
+/** Eine globale Lage sehen ohnehin alle. */
+const hidden = computed(() => form.disguised && !isGlobal.value)
+// Gewöhnliche Einsätze gehen meist als Notruf ein, dann soll es der getarnte auch.
+watch(() => form.disguised, (now) => { if (now) form.asCall = true })
 
 /** Nur Vorlagen mit Meldebild lassen sich als Notruf senden, eine Großlage nie. */
 const canCall = computed(() => form.source === 'template' && !isMajor.value && !!chosen.value?.call)
@@ -114,8 +121,8 @@ async function send() {
     count: isGlobal.value ? 1 : form.count,
     scale: isGlobal.value ? form.scale : 0,
     bonus: form.bonus,
-    special: form.special,
-    notice: form.notice.trim() || undefined,
+    special: hidden.value ? 'HIDDEN' : form.special,
+    notice: hidden.value ? undefined : form.notice.trim() || undefined,
     asCall: canCall.value && form.asCall,
     activeOnly: isBroad.value && form.activeOnly,
     staging: newRoom.value ? props.shapes.staging : undefined,
@@ -191,16 +198,17 @@ async function send() {
       <label class="check"><input v-model="form.source" type="radio" value="template" /> Vorlage</label>
       <label class="check"><input v-model="form.source" type="radio" value="custom" /> Frei definiert</label>
     </div>
-    <label v-if="form.source === 'template'" class="field">Vorlage
-      <select v-model="form.template" class="input"><option v-for="t in templates" :key="t.key" :value="t.key">{{ t.keyword }}</option></select>
-      <small v-if="chosen">{{ formatNumber(chosen.credits) }} Credits</small>
-    </label>
+    <TemplatePicker v-if="form.source === 'template'" v-model="form.template" :templates="templates" label="Vorlage" />
     <MissionForm v-else v-model="custom" single :major="isMajor" />
 
     <div class="fields">
       <label class="field">Sonderbelohnung <input v-model.number="form.bonus" class="input" type="number" min="0" max="10000000" required /></label>
-      <label class="field">Kennzeichnung <select v-model="form.special" class="input"><option value="ADMIN">Admin-Einsatz</option><option value="EVENT">Event</option></select></label>
-      <label class="field full">Hinweis als Banner mit Ton (optional) <input v-model="form.notice" class="input" maxlength="200" /></label>
+      <label v-if="!hidden" class="field">Kennzeichnung <select v-model="form.special" class="input"><option value="ADMIN">Admin-Einsatz</option><option value="EVENT">Event</option></select></label>
+      <div v-if="!isGlobal" class="field full">
+        <label class="check"><input v-model="form.disguised" type="checkbox" /> Tarnen: sieht für Spieler aus wie ein ganz normaler Einsatz</label>
+        <small v-if="hidden">Kein Schild „Admin-Einsatz“, kein Hinweis, und eine Sonderbelohnung steckt einfach in der Vergütung. {{ isAlliance ? 'Für den Verbund sieht es aus, als hätte seine Leitung die Großlage gestartet. ' : '' }}Hier im Leitstand steht „Getarnt“, und im Protokoll bleibt, wer ihn erstellt hat.</small>
+      </div>
+      <label v-if="!hidden" class="field full">Hinweis als Banner mit Ton (optional) <input v-model="form.notice" class="input" maxlength="200" /></label>
       <label v-if="canCall" class="check"><input v-model="form.asCall" type="checkbox" /> Als Notruf, den der Spieler erst abfragen muss</label>
       <label v-if="isGlobal" class="field">Beginn
         <select v-model="form.begin" class="input">

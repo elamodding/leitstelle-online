@@ -246,9 +246,9 @@ public class AssetController {
     @PutMapping("/vehicles/{id}/refits")
     @Requires(PLAYERS_EDIT)
     @Transactional
-    public Vehicle refit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody Map<Refit, Integer> levels) {
+    public Vehicle refit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody Map<Refit, Integer> percents) {
         Vehicle before = vehicle(admin, id);
-        Vehicle after = refits.set(id, levels);
+        Vehicle after = refits.set(id, percents);
         log(admin, "Umrüstung geändert", after, before.refits(), after.refits());
         return after;
     }

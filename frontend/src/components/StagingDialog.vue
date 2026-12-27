@@ -166,6 +166,8 @@ function show() {
 
       <section>
         <h3>Fahrzeuge hierher schicken</h3>
+        <p v-if="!own && game.me?.social" class="muted">Social-Media-Accounts nehmen nicht an globalen Einsätzen teil und können hierher keine Fahrzeuge schicken.</p>
+        <template v-else>
         <p class="muted">Die Entfernung spielt keine Rolle. Unterwegs und im Raum sind die Fahrzeuge frei und jederzeit alarmierbar.</p>
         <template v-if="free.length">
           <div class="filters" role="group" aria-label="Fahrzeuge nach Art">
@@ -187,6 +189,7 @@ function show() {
           </ul>
         </template>
         <p v-else>Gerade ist kein weiteres Fahrzeug frei.</p>
+        </template>
       </section>
 
       <section v-if="own" class="manage">
@@ -202,7 +205,7 @@ function show() {
         </div>
       </section>
     </div>
-    <template v-if="free.length" #footer>
+    <template v-if="free.length && (own || !game.me?.social)" #footer>
       <label class="lights"><input v-model="emergency" type="checkbox" /> Mit Blaulicht fahren</label>
       <span v-if="chosen.length > MAX_SEND" class="muted">Höchstens {{ MAX_SEND }} auf einmal</span>
       <button class="btn btn-primary" :disabled="busy || !chosen.length || chosen.length > MAX_SEND" @click="send">{{ chosen.length ? `${count(chosen.length)} losschicken` : 'Fahrzeuge losschicken' }}</button>

@@ -34,7 +34,7 @@ async function toggle(entry: SoundGalleryEntry) {
   const had = adopted(entry)
   if (!await run(() => (had ? api.dropSoundPack(entry.id) : api.adoptSoundPack(entry.id)))) return
   entry.users += had ? -1 : 1
-  if (!had) game.toast(`„${entry.name}“ steht jetzt unter „Meine Packs“ zur Auswahl`, 'success')
+  if (!had) game.toast(`„${entry.name}“ ist jetzt dein Soundpack`, 'success')
 }
 </script>
 
@@ -51,7 +51,7 @@ async function toggle(entry: SoundGalleryEntry) {
         <p class="muted">von {{ entry.author }} · {{ summaryOf(entry.content) }} · {{ entry.users }}-mal übernommen</p>
         <p v-if="entry.description" class="text">{{ entry.description }}</p>
         <div class="row">
-          <button v-if="entry.authorId !== game.me?.id" class="btn" :class="{ 'btn-primary': !adopted(entry) }" :disabled="busy" @click="toggle(entry)">{{ adopted(entry) ? 'Nicht mehr verwenden' : 'Übernehmen' }}</button>
+          <button v-if="entry.authorId !== game.me?.id" class="btn" :class="{ 'btn-primary': !adopted(entry) }" :disabled="busy" @click="toggle(entry)">{{ adopted(entry) ? 'Nicht mehr verwenden' : 'Übernehmen und verwenden' }}</button>
           <span v-else class="muted">Dein eigenes Pack</span>
           <button v-if="entry.authorId !== game.me?.id" class="btn btn-quiet" @click="reported = entry">Melden</button>
         </div>

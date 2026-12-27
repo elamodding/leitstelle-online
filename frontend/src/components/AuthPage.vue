@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import logo from '@branding/logo.png'
+import FormattedText from './FormattedText.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { forgetInvite, invitedBy, rewardText } from '@/creator'
 import { externalWaits, PROVIDERS } from '@/externalLogin'
@@ -116,6 +117,9 @@ function switchTo(next: Mode) {
   mode.value = next
   error.value = ''
 }
+/** Beschreibung des Spiels für alle, die es noch nicht kennen. Fehlt sie, geht das Anmelden trotzdem. */
+const intro = ref('')
+onMounted(() => api.intro().then((r) => (intro.value = r.text)).catch(() => {}))
 </script>
 
 <template>
@@ -178,11 +182,16 @@ function switchTo(next: Mode) {
         <button type="button" class="link switch" @click="switchTo('login')">Anmelden</button>
       </p>
     </form>
+    <section v-if="intro && mode !== 'name'" class="intro" aria-label="Über das Spiel">
+      <FormattedText :text="intro" />
+      <p><a class="link" href="/neuigkeiten">Neuigkeiten und Updates</a></p>
+    </section>
   </main>
 </template>
 
 <style scoped>
-.page { height: 100%; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 26px; padding: 24px; }
+.page { height: 100%; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; justify-items: center; gap: 26px; padding: 24px; }
+.intro { width: min(760px, 100%); border-top: 1px solid var(--line); padding-top: 18px; line-height: 1.55; }
 img { mix-blend-mode: lighten; width: min(560px, 100%); }
 .card { width: min(380px, 100%); display: grid; gap: 14px; }
 h1 { font-size: 22px; }

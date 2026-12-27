@@ -771,10 +771,20 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 
 ## Feuerwehrtechnisches Zentrum
 
-- Umrüstungen stehen als Stufen am Fahrzeug (`refits_json`). `Catalog.typeOf(fahrzeug)` liefert den Fahrzeugtyp mit eingerechneten Stufen, alles, was Tank, Pumpe, Ladefläche oder Tempo braucht, geht darüber.
+- Umrüstungen stehen in Prozent am Fahrzeug (`refits_json`). `Catalog.typeOf(fahrzeug)` liefert den Fahrzeugtyp mit eingerechneter Umrüstung, alles, was Tank, Pumpe, Ladefläche oder Tempo braucht, geht darüber.
   Der Browser rechnet in `lib/refit.ts` genauso
-- `vehicles/RefitService` vergibt die Arbeitsplätze aller Zentren eines Spielers. Eine laufende Umrüstung ist eine Zeile in `refits` und ein Auftrag `refit.finish`
+- `vehicles/RefitService` vergibt die Arbeitsplätze aller Zentren eines Spielers. Eine laufende Umrüstung ist eine Zeile in `refits` und ein Auftrag `refit.finish`. Das Fahrzeug fährt dafür hin und zurück
 - `missions/FireDepot` rechnet Schlauch- und Atemschutzpflege ein. Mehrere Zentren wirken nicht mehrfach
+
+## Tempo und Ampeln
+
+- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, zuletzt ein Booster. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
+- `vehicles/TrafficLights` hält die Standorte der Ampeln aus `pois` (Art `SIGNAL`) sortiert im Speicher und legt Wartezeiten in die Strecke. Der Browser sieht nur die fertigen Zeiten
+- `lib/route.ts` rechnet die Geschwindigkeit aus der Bewegung, die das Fahrzeug auf der Karte wirklich macht
+
+## Suchmaschinen
+
+- `site/SearchSite` ergänzt die gebaute `index.html` um Titel, Beschreibung und Text. Vue ersetzt den Text beim Start. Antwortet das Spiel nicht, liefert Nginx die unveränderte Datei
 
 ## Klinikbetrieb
 

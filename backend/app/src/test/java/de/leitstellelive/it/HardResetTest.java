@@ -58,7 +58,7 @@ class HardResetTest extends AdminFixtures {
 
         // Und eines wird gerade umgerüstet, obwohl seine Leute noch eine Pause haben.
         long refitted = vehicle(player, station);
-        db.sql("INSERT INTO refits (vehicle_id, user_id, building_id, kind, level, cost, started_at, ends_at) VALUES (:v, :u, :b, 'TANK', 1, 500, now(), now() + interval '1 hour')")
+        db.sql("INSERT INTO refits (vehicle_id, user_id, building_id, targets_json, cost, started_at, ends_at) VALUES (:v, :u, :b, '{\"TANK\":10}', 500, now(), now() + interval '1 hour')")
                 .param("v", refitted).param("u", player.id).param("b", station).update();
         long before = credits(player);
         db.sql("UPDATE vehicles SET status = 6, unavailable_until = now() + interval '1 minute' WHERE id = :v").param("v", refitted).update();
