@@ -137,7 +137,7 @@
   "thw-anh-vla": ["Verkehrsleitanhänger", "VLA", "Verkehrssicherungsanhänger"],
   "thw-anh-fkh": ["Anh FKH", "FKH", "Feldkochherd"],
   "thw-anh-lima": ["LiMa", "Anh LiMa", "Lichtmastanhänger"],
-  "thw-anh-brmg-r": ["BRmG", "Radlader", "Bergungsräumgerät"],
+  "thw-anh-brmg-r": ["Anh Tieflader mit Radlader", "Tieflader mit Radlader", "BRmG auf Tieflader", "BRmG", "Radlader", "Bergungsräumgerät"],
   "thw-anh-mzb": ["MzB", "Mehrzweckboot"],
   "thw-anh-schlb": ["SchlB", "Schlauchboot"],
   "thw-anh-mzab": ["MzAB", "Mehrzweckarbeitsboot"],
