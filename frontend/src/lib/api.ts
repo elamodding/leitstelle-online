@@ -1,7 +1,7 @@
 import type { MissionContent } from '@/admin/types'
 import type { RealStationGroup, OwnVideos } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
-  Bank, PlanOverview, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
+  Bank, PlanOverview, BoardSummary, MissionBoard, Puzzle, PuzzleOutcome, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
   Route,
@@ -333,6 +333,12 @@ export const api = {
   createCheckpoint: (buildingId: number, guard: string, vehicles: number, minutes: number) =>
     request<{ id: number }>('POST', '/api/v1/operations/checkpoint', { buildingId, guard, vehicles, minutes }),
   createExercise: (buildingId: number, template: string) => request<{ id: number }>('POST', '/api/v1/operations/exercise', { buildingId, template }),
+  missionBoards: () => request<BoardSummary[]>('GET', '/api/v1/boards'),
+  missionBoard: (id: number) => request<MissionBoard>('GET', `/api/v1/boards/${id}`),
+  placeUnits: (id: number, vehicles: number[], section: number | null) => request<MissionBoard>('PUT', `/api/v1/boards/${id}/units`, { vehicles, section }),
+  takeTask: (id: number) => request<Puzzle>('POST', `/api/v1/boards/tasks/${id}`),
+  answerTask: (id: number, answer: number[]) => request<PuzzleOutcome>('PUT', `/api/v1/boards/tasks/${id}`, { answer }),
+  dropTask: (id: number) => request<void>('DELETE', `/api/v1/boards/tasks/${id}`),
   plans: () => request<PlanOverview>('GET', '/api/v1/plans'),
   acceptPlan: (id: number, first: number[], second: number[]) => request<PlanOverview>('PUT', `/api/v1/plans/${id}`, { first, second }),
   dropPlan: (id: number) => request<PlanOverview>('DELETE', `/api/v1/plans/${id}`),

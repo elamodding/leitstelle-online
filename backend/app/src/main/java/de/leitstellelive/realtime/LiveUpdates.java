@@ -49,6 +49,7 @@ import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.ContainersChanged;
 import de.leitstellelive.core.GameEvents.NotesChanged;
+import de.leitstellelive.core.GameEvents.MissionBoardChanged;
 import de.leitstellelive.core.GameEvents.OwnListChanged;
 import de.leitstellelive.core.GameEvents.PatrolsChanged;
 import de.leitstellelive.core.GameEvents.TrafficChanged;
@@ -60,7 +61,9 @@ import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
+import de.leitstellelive.missions.BoardDesk;
 import de.leitstellelive.missions.MissionService;
+import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.missions.CrewCalls;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.rewards.RewardService;
@@ -120,6 +123,7 @@ class LiveUpdates {
     private final SimpUserRegistry registry;
     private final ObjectMapper mapper;
     private final MissionService missions;
+    private final BoardDesk desk;
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
     private final RadioService radio;
@@ -149,11 +153,15 @@ class LiveUpdates {
     private final AdminAccess access;
     private final JdbcClient db;
 
+    /** Lagetafeln mit Änderungen, die noch niemand erfahren hat. */
+    private final Set<Long> boardChanges = ConcurrentHashMap.newKeySet();
+
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, SimpUserRegistry registry, ObjectMapper mapper, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic, ModerationNews news, AdminAccess access, JdbcClient db) {
+                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic, ModerationNews news, AdminAccess access, JdbcClient db, BoardDesk desk) {
+        this.desk = desk;
         this.registry = registry;
         this.mapper = mapper;
         this.news = news;
@@ -195,6 +203,7 @@ class LiveUpdates {
         // Von diesen Fahrzeugen wissen die anderen Mitglieder noch nichts.
         vehicles.ofMission(e.missionId()).forEach(v ->
                 sendAll(vehicles.comradesAt(e.missionId(), v.userId()), "alliance.vehicle", v.shared()));
+        boardChanges.add(e.missionId());
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -207,15 +216,38 @@ class LiveUpdates {
         sendMission(e.missionId(), "mission.updated");
     }
 
-    /** Freigegebene Einsätze und Großlagen gehen an den ganzen Verbund, globale an alle, sonst nur an den Besitzer. */
+    /** Nur eine Kurzfassung. Wer die Tafel offen hat, lädt sie danach selbst, denn sie zeigt jedem seine eigenen Aufgaben. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MissionBoardChanged e) {
+        boardChanges.add(e.missionId());
+    }
+
+    /** An einer großen Lage ändern viele zugleich etwas. Je Einsatz geht höchstens einmal je Sekunde eine Meldung hinaus. */
+    @Scheduled(fixedDelay = 1000)
+    void sendBoards() {
+        for (Long id : List.copyOf(boardChanges)) {
+            boardChanges.remove(id);
+            desk.summary(id).ifPresent(board -> desk.audience(id).ifPresent(to -> {
+                if (to.global()) {
+                    sendGlobal("mission.board", board);
+                } else {
+                    sendAll(to.allianceId() == null ? List.of(to.ownerId()) : memberships.memberIds(to.allianceId()), "mission.board", board);
+                }
+            }));
+        }
+    }
+
     private void sendMission(long missionId, String type) {
-        missions.view(missionId).ifPresent(m -> {
-            if (m.global()) {
-                sendGlobal(type, m);
-            } else {
-                sendAll(m.allianceId() == null ? List.of(m.ownerId()) : memberships.memberIds(m.allianceId()), type, m);
-            }
-        });
+        missions.view(missionId).ifPresent(m -> sendTo(m, type, m));
+    }
+
+    /** Freigegebene Einsätze und Großlagen gehen an den ganzen Verbund, globale an alle, sonst nur an den Besitzer. */
+    private void sendTo(MissionView mission, String type, Object data) {
+        if (mission.global()) {
+            sendGlobal(type, data);
+        } else {
+            sendAll(mission.allianceId() == null ? List.of(mission.ownerId()) : memberships.memberIds(mission.allianceId()), type, data);
+        }
     }
 
     @TransactionalEventListener(fallbackExecution = true)

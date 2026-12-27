@@ -137,13 +137,15 @@ public class MissionService {
     private final Chases chases;
     private final LocationFinder locations;
     private final FireDepot depot;
+    private final MissionBoards boards;
 
     MissionService(MissionRepository missions, DroppedContainers containers, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
-                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot) {
+                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot, MissionBoards boards) {
+        this.boards = boards;
         this.depot = depot;
         this.chases = chases;
         this.locations = locations;
@@ -821,6 +823,23 @@ public class MissionService {
                 .stream().mapToLong(RequirementRule.Status::missing).sum();
     }
 
+    /** Gute Arbeit auf der Lagetafel verkürzt den Rest um diesen Anteil. Der Einsatz muss gesperrt sein. */
+    void quicken(Mission mission, double part, Instant now) {
+        long remaining = Math.round(mission.remainingAt(now) * (1 - part));
+        if (mission.guard() || mission.inPhases() || remaining <= 0 || part <= 0) {
+            return;
+        }
+        if (mission.workEndsAt() == null) {
+            missions.pauseWork(mission.id(), remaining);
+        } else {
+            Instant endsAt = now.plusMillis(Math.round(remaining / mission.workSpeed()));
+            missions.startWork(mission.id(), now, remaining, mission.workSpeed(), endsAt);
+            // Der Job des früheren Endzeitpunkts läuft ins Leere.
+            jobs.schedule(FINISH_JOB, mission.id(), endsAt);
+        }
+        events.publishEvent(new MissionUpdated(mission.userId(), mission.id()));
+    }
+
     /** Lässt Fahrzeuge vor Abschluss einrücken und bestellt weiteralarmierte ab. Der Einsatz muss gesperrt sein. */
     boolean release(long missionId, Instant now, Predicate<Vehicle> filter) {
         List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
@@ -992,6 +1011,7 @@ public class MissionService {
      */
     void evaluate(long missionId, Instant now) {
         Mission mission = missions.find(missionId).orElseThrow();
+        boards.refresh(mission, now);
         if (!Chases.isPending(mission)) {
             care.update(missionId, now);
         }
@@ -1206,7 +1226,7 @@ public class MissionService {
         long missionId = mission.id();
         care.clearPosts(missionId, now);
         long led = leadership(mission);
-        long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now);
+        long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now) + boards.bonus(mission, now);
         Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0, early));
         int before = 0;
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
@@ -1686,7 +1706,7 @@ public class MissionService {
     }
 
     /** Zugriff haben der Besitzer, bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds, bei globalen alle. */
-    private Mission requireOpen(Optional<Mission> mission, long userId) {
+    Mission requireOpen(Optional<Mission> mission, long userId) {
         Mission m = mission.filter(x -> x.userId() == userId && !x.major() || x.global() || x.allianceId() != null
                         && memberships.of(userId).filter(a -> a.allianceId() == x.allianceId()).isPresent())
                 .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));

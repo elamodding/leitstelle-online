@@ -6,6 +6,7 @@ import { isRinging, isUnanswered } from '@/lib/call'
 import { PHASE_LABEL, phaseOf, progressOf, SPECIAL_LABEL, waitsForTransport } from '@/lib/mission'
 import { lacking, lackText } from '@/lib/needs'
 import type { Mission } from '@/lib/types'
+import { useMissionBoards } from '@/lists'
 import { useMissionList } from '@/missionList'
 import MissionOwner from './MissionOwner.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -15,6 +16,9 @@ import UiIcon from './UiIcon.vue'
 const props = defineProps<{ mission: Mission }>()
 const game = useGame()
 const list = useMissionList()
+const boards = useMissionBoards()
+/** Offene Aufgaben auf der Lagetafel, an denen ich mitarbeiten kann. */
+const board = computed(() => (boards.available && !game.me?.social ? boards.byMission.get(props.mission.id) : undefined))
 const hidden = computed(() => list.hidden.has(props.mission.id))
 const phase = computed(() => phaseOf(props.mission))
 const ringing = computed(() => isRinging(props.mission))
@@ -83,6 +87,10 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
     <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>
     <p v-if="waitsForTransport(mission) && phase !== 'short'" class="interrupted">Die Personen werden noch versorgt oder abtransportiert</p>
     <p v-if="missing" class="missing"><b>{{ phase === 'open' ? 'Gebraucht:' : 'Es fehlen noch:' }}</b> {{ missing }}</p>
+    <p v-if="board && mission.vehiclesOnSite" class="board">
+      <button class="btn btn-small" @click="game.dialog = { kind: 'missionBoard', id: mission.id }">Lagetafel<b v-if="board.tasks">{{ board.tasks }} {{ board.tasks === 1 ? 'Aufgabe' : 'Aufgaben' }}</b></button>
+      <span v-if="board.rate < 1" class="muted">Abschnitte zu {{ Math.round(board.rate * 100) }} % besetzt</span>
+    </p>
     <p v-if="game.noteOf('MISSION', mission.id)" class="interrupted">Notiz: {{ game.noteOf('MISSION', mission.id) }}</p>
     <PersonRows :mission="mission" />
   </article>
@@ -133,6 +141,8 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .lamp { fill: #6ab7ff; animation: flash 0.7s steps(1) infinite; }
 @keyframes flash { 50% { fill: #2f5d8c; } }
 .interrupted { color: var(--text-muted); }
+.board { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.board b { margin-left: 7px; padding: 0 6px; background: var(--brand-red); color: #fff; }
 .missing { margin: 0; padding: 5px 9px; border-left: 3px solid var(--phase); background: var(--surface-3); overflow-wrap: anywhere; }
 /* Zweites Zeichen neben der Farbe. */
 .org { position: relative; }

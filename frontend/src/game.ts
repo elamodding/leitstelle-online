@@ -25,7 +25,7 @@ import { hangUp, tell, unlock } from './telephone'
 import { callLines, crewLine, type CallLine } from './lib/callLines'
 import { useBoard } from './board'
 import { useFriends } from './friends'
-import { useBank, useBlueprints, useClinics, useMarket, usePlans, useSites } from './lists'
+import { useBank, useBlueprints, useClinics, useMarket, useMissionBoards, usePlans, useSites } from './lists'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import { isOpen } from './lib/staging'
@@ -131,6 +131,8 @@ type Dialog =
   | { kind: 'plan'; tab?: 'patrol' | 'checkpoint' | 'exercise' }
   /** Aufträge mit festem Beginn, `id`: gleich dieser. */
   | { kind: 'plans'; id?: number }
+  /** Lagetafel dieses Einsatzes. */
+  | { kind: 'missionBoard'; id: number }
   /** Gesammelte Booster zum Einlösen. */
   | { kind: 'boosters' }
   /** Eigene Creator-Codes und ihre Stufen. */
@@ -210,7 +212,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], popups: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -897,6 +899,9 @@ export const useGame = defineStore('game', () => {
         break
       case 'board.changed':
         useBoard().renew()
+        break
+      case 'mission.board':
+        useMissionBoards().changed(event.data)
         break
       case 'clinic.changed':
         useClinics().touched(event.data.id, event.data.trips)

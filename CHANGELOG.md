@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.94.0
+
+Bei langen Einsätzen gibt es jetzt wirklich etwas zu tun: Auf der neuen Lagetafel verteilst du deine Fahrzeuge auf die Abschnitte der Einsatzstelle, reagierst auf Lagemeldungen und löst kleine Aufgaben. Das gilt für Absicherungen ab 20 Minuten, für Großlagen im Verbund und für globale Lagen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+**Lagetafel**
+
+Sobald das erste Fahrzeug vor Ort ist, steht im Einsatzfenster der neue Abschnitt „Lagetafel“. Auch in der Einsatzliste führt ein Knopf direkt dorthin.
+
+- **Lageplan mit Abschnitten:** Du siehst einen gezeichneten Plan der Einsatzstelle mit vier oder fünf Abschnitten, zum Beispiel Spitze, Zugmitte und Abschluss bei einer Demo oder Wasserversorgung und Patientenablage bei einem Großbrand. Es gibt sieben verschiedene Pläne, je nach Einsatz
+- **Fahrzeuge verteilen:** Zieh deine Fahrzeuge auf einen Abschnitt oder tippe erst das Fahrzeug und dann den Abschnitt an. An jedem Abschnitt steht, wie viele da sind und wie viele gebraucht werden: Gelb heißt, es fehlt etwas, Grün heißt besetzt. Welches Fahrzeug du nimmst, ist egal. Je mehr Fahrzeuge vor Ort sind, desto mehr wird auch gebraucht
+- **Lagemeldungen:** Alle paar Minuten ändert sich etwas. Am Eingang wächst die Schlange, am Ostufer rufen Leute um Hilfe, der Druck in der Leitung fällt. Dann werden an einer anderen Stelle mehr Kräfte gebraucht und du verteilst neu
+- **Zuschlag:** Je länger die Abschnitte richtig besetzt sind, desto mehr Credits gibt es am Ende, bis zu 25 % zusätzlich. Wie gut es bisher lief, siehst du jederzeit auf der Tafel. Am Ende steht es im Einsatzverlauf
+- **Kein Zwang:** Wer die Lagetafel nicht nutzt oder offline ist, verliert nichts. Der Einsatz läuft wie bisher, nur der Zuschlag fehlt
+
+**Vier Aufgaben zum Mitmachen**
+
+Mit den Lagemeldungen kommen Aufgaben auf die Tafel. Übernimmst du eine, gehört sie drei Minuten lang dir. Sie sieht jedes Mal anders aus.
+
+- **Straßen sperren:** Setze wenige Sperren so, dass niemand mehr zur Gefahrenstelle kommt. War noch ein Weg offen, wird er dir gezeigt
+- **Wasserversorgung aufbauen:** Dreh Schlauchstücke, bis das Wasser vom Hydranten beim Löschfahrzeug ankommt
+- **Verletzte sichten:** Teile sechs Verletzte in Rot, Gelb und Grün ein. Die Regeln stehen dabei
+- **Suchgebiet eingrenzen:** Schick fünf Suchtrupps los. Jeder meldet, wie weit es von ihm noch ist
+- **Belohnung:** Jede gelöste Aufgabe bringt 750 Credits, bis zu 30 Mal in 24 Stunden. Zählen tun nur bezahlte Aufgaben, wer danach weiterhilft, verliert am nächsten Tag nichts. Bei Großlagen und globalen Lagen wird dadurch auch die restliche Arbeit für alle kürzer
+- **Nicht geschafft?** Kein Problem. Die Aufgabe ist danach wieder frei und lässt sich mit einer neuen Lage noch einmal übernehmen
+
+**Zusammen im Verbund und bei globalen Lagen**
+
+- **Eine Tafel für alle:** Alle Beteiligten sehen dieselbe Tafel und dieselben Lagemeldungen. Jeder verteilt seine eigenen Fahrzeuge, gezählt werden alle zusammen
+- **Mehr Aufgaben:** Bei Großlagen gibt es bis zu zwölf, bei globalen Lagen bis zu 24. Mehrere Spieler können gleichzeitig verschiedene lösen, und du siehst, wer gerade woran arbeitet
+
+### Für das Team
+
+- **Spieleinstellungen → „Lagetafel“:** Abstand der Lagemeldungen, Anzahl der Aufgaben, bezahlte Aufgaben je Spieler in 24 Stunden und wie stark eine Aufgabe Großlagen verkürzt
+- **Spieleinstellungen → „Einnahmen“:** Zuschlag für richtig besetzte Abschnitte und Credits je Aufgabe
+- **Spieleinstellungen → „Funktionen“:** Lagetafel ganz ein- oder ausschalten
+- **Statistiken:** Die Credits aus Aufgaben stehen als eigener Posten „Lagetafel“ bei den Einnahmen
+
 ## 0.93.0
 
 Neu ist die Einsatzplanung: Theaterwachen, Demos, Sanitätsdienste und Krankentransporte siehst du jetzt schon Stunden vorher, teilst deine Fahrzeuge in Ruhe ein und planst gleich die Ablösung mit.

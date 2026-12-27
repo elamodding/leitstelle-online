@@ -97,6 +97,10 @@ public final class GameEvents {
     public record OwnListChanged(long userId, String list) {
     }
 
+    /** Auf der Lagetafel eines Einsatzes hat sich etwas getan. */
+    public record MissionBoardChanged(long missionId) {
+    }
+
     /** In einer Klinik ist jemand angekommen, entlassen oder verlegt worden. @param trips auch die Fahrten der Krankenwagen sind andere */
     public record ClinicChanged(long buildingId, long userId, Long allianceId, boolean trips) {
     }

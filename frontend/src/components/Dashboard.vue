@@ -60,6 +60,7 @@ import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
 import PlanDialog from './PlanDialog.vue'
+import MissionBoardDialog from './MissionBoardDialog.vue'
 import PlansDialog from './PlansDialog.vue'
 import OwnMissionsDialog from './OwnMissionsDialog.vue'
 import PossibleDialog from './PossibleDialog.vue'
@@ -341,6 +342,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
+    <MissionBoardDialog v-else-if="game.dialog?.kind === 'missionBoard'" :id="game.dialog.id" :key="game.dialog.id" @close="game.dialog?.kind === 'missionBoard' && (game.dialog = null)" />
     <PlansDialog v-else-if="game.dialog?.kind === 'plans'" :start="game.dialog.id" @close="game.dialog?.kind === 'plans' && (game.dialog = null)" />
     <PlanDialog v-else-if="game.dialog?.kind === 'plan'" :start="game.dialog.tab" @close="game.dialog?.kind === 'plan' && (game.dialog = null)" />
     <OwnMissionsDialog v-else-if="game.dialog?.kind === 'ownMissions'" @close="game.dialog = null" />

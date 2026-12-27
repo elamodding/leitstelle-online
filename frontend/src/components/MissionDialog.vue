@@ -20,6 +20,7 @@ import MissionInfo from './MissionInfo.vue'
 import MissionNeeds from './MissionNeeds.vue'
 import MissionOwner from './MissionOwner.vue'
 import MissionStaging from './MissionStaging.vue'
+import MissionBoardEntry from './MissionBoardEntry.vue'
 import MissionRelief from './MissionRelief.vue'
 import MissionReports from './MissionReports.vue'
 import MissionTrack from './MissionTrack.vue'
@@ -334,6 +335,7 @@ function onClick(event: MouseEvent) {
         <MissionInfo class="info" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
         <MissionNeeds class="needs" :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
         <p v-if="excluded" class="excluded" role="status">Social-Media-Accounts nehmen nicht an globalen Einsätzen teil. Du kannst die Lage ansehen, aber keine Fahrzeuge schicken.</p>
+        <MissionBoardEntry v-if="!excluded && !viewedPlayer" :mission="mission" />
         <MissionStaging v-if="isMajor(mission) && !excluded" :mission="mission" />
         <MissionRelief v-if="!excluded && !viewedPlayer && (mission.guard || mission.major)" :key="mission.id" :mission="mission" />
       </div>
