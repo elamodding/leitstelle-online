@@ -9,7 +9,7 @@ import { useBoard } from '@/board'
 import { useFriends } from '@/friends'
 import { useBank, useClinics } from '@/lists'
 import { secondMode, secondRole } from '@/lib/second'
-import { videoPlace } from '@/lib/videoWindow'
+import { hideVideo, mayShow, videoPlace } from '@/lib/videoWindow'
 import { useQuests } from '@/quests'
 import { useSecond } from '@/second'
 import NavGroup from './NavGroup.vue'
@@ -30,6 +30,9 @@ const second = useSecond()
 /** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
 const more = ref(false)
 const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
+/** Läuft das Video-Fenster, und gibt es überhaupt etwas dafür? */
+const videoOpen = computed(() => !secondRole && videoPlace.value.open && mayShow(videoPlace.value.source, !!game.world.video, game.has, !viewedPlayer))
+const videoChoice = computed(() => !secondRole && (!!game.world.video || (!viewedPlayer && (game.has('playerVideos') || game.has('youtubeVideos')))))
 const staff = computed(() => !viewedPlayer && game.me !== undefined && game.me.role !== 'PLAYER')
 /** Belohnungen, die bereitliegen. */
 const ready = computed(() => readyRewards(game.world.rewards, game.now))
@@ -137,7 +140,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button v-if="second.available && !secondRole" class="item no-phone" :title="secondMode === 'lists' ? 'Listen auf dem zweiten Monitor zeigen' : 'Karte auf dem zweiten Monitor zeigen'" @click="second.open"><UiIcon name="windows" :size="20" /><span>Zweites Fenster</span></button>
       <button v-if="own && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
       <button v-if="own && game.has('soundPacks') && !viewedPlayer" class="item" title="Eigene Klingeltöne, Hörner und Hinweistöne" @click="game.dialog = { kind: 'sounds' }"><UiIcon name="sound" :size="20" /><span>Soundpacks</span></button>
-      <button v-if="game.world.video && !secondRole" class="item" :aria-pressed="videoPlace.open" :title="videoPlace.open ? 'Video ausblenden' : 'Ein Video in Endlosschleife einblenden, verschiebbar und in der Größe veränderbar'" @click="videoPlace = { ...videoPlace, open: !videoPlace.open }"><UiIcon :name="videoPlace.open ? 'hide' : 'play'" :size="20" /><span>{{ videoPlace.open ? 'Video aus' : 'Video' }}</span></button>
+      <button v-if="videoOpen || videoChoice" class="item" :title="videoOpen ? 'Video ausblenden' : 'Ein Video als kleines Fenster über dem Spiel zeigen, auch eigene und von YouTube'" @click="videoOpen ? hideVideo() : (game.dialog = { kind: 'videos' })"><UiIcon :name="videoOpen ? 'hide' : 'play'" :size="20" /><span>{{ videoOpen ? 'Video aus' : 'Video' }}</span></button>
       <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
     </NavGroup>
   </nav>

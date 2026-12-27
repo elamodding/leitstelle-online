@@ -7,11 +7,14 @@ import de.leitstellelive.news.NewsService.Announcement;
 import de.leitstellelive.news.NewsService.Article;
 import de.leitstellelive.news.NewsService.Audience;
 import de.leitstellelive.news.NewsService;
+import de.leitstellelive.news.PopupService;
+import de.leitstellelive.news.PopupService.Popup;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -37,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Requires(Permission.COMMUNICATION)
 public class CommunicationController {
 
-    record Overview(List<Announcement> announcements, List<Article> news, List<BulkService.Overview> messages) {
+    record Overview(List<Announcement> announcements, List<Popup> popups, List<Article> news, List<BulkService.Overview> messages) {
     }
 
     record AllianceName(long id, String name, String tag) {
@@ -50,6 +53,16 @@ public class CommunicationController {
                                Long rankFrom, Long rankTo,
                                @NotNull(message = "Der Beginn fehlt.") Instant startAt,
                                @NotNull(message = "Das Ende fehlt.") Instant endAt) {
+    }
+
+    /** @param again Spieler, die es schon geschlossen haben, sehen es noch einmal */
+    record PopupRequest(@NotBlank(message = "Die Überschrift fehlt.") @Size(max = 100, message = "Die Überschrift ist zu lang.") String title,
+                        @NotBlank(message = "Der Text fehlt.") @Size(max = 4000, message = "Der Text ist zu lang.") String text,
+                        @NotNull(message = "Die Art fehlt.") NewsService.Level level,
+                        @Size(max = 40, message = "Die Aufschrift des Knopfs ist zu lang.") String button,
+                        @Size(max = 500, message = "Der Link ist zu lang.") @Pattern(regexp = "|https://[^\\s\"<>]+", message = "Der Link muss mit https:// beginnen.") String link,
+                        @NotNull(message = "Die Zielgruppe fehlt.") Audience audience, Long allianceId, Long rankFrom, Long rankTo,
+                        @NotNull(message = "Der Beginn fehlt.") Instant startAt, @NotNull(message = "Das Ende fehlt.") Instant endAt, boolean again) {
     }
 
     record ArticleRequest(@NotBlank(message = "Die Überschrift fehlt.")
@@ -69,15 +82,17 @@ public class CommunicationController {
     }
 
     private final NewsService news;
+    private final PopupService popups;
     private final BulkService bulk;
     private final UserService users;
     private final JdbcClient db;
     private final AuditService audit;
     private final RankService ranks;
 
-    CommunicationController(NewsService news, BulkService bulk, UserService users, JdbcClient db,
+    CommunicationController(NewsService news, PopupService popups, BulkService bulk, UserService users, JdbcClient db,
                             AuditService audit, RankService ranks) {
         this.news = news;
+        this.popups = popups;
         this.bulk = bulk;
         this.users = users;
         this.db = db;
@@ -87,7 +102,7 @@ public class CommunicationController {
 
     @GetMapping
     Overview overview() {
-        return new Overview(news.announcements(), news.articles(), bulk.latest().stream()
+        return new Overview(news.announcements(), popups.all(), news.articles(), bulk.latest().stream()
                 .filter(o -> o.request().action() == BulkService.Action.MESSAGE).toList());
     }
 
@@ -122,6 +137,39 @@ public class CommunicationController {
                 .orElseThrow(() -> ApiException.notFound("Diese Ankündigung gibt es nicht mehr."));
         news.deleteAnnouncement(id);
         audit.log(admin, "Ankündigung gelöscht", new Target("announcement", id, null), null, before, null);
+    }
+
+    /** Mit Nummer 0 entsteht ein neues Pop-up. */
+    @PutMapping("/popups/{id}")
+    @Transactional
+    public Popup savePopup(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody PopupRequest body) {
+        if (!body.endAt.isAfter(body.startAt)) {
+            throw ApiException.badRequest("Das Ende muss nach dem Beginn liegen.");
+        }
+        String button = blankToNull(body.button);
+        String link = blankToNull(body.link);
+        if ((button == null) != (link == null)) {
+            throw ApiException.badRequest("Ein Knopf braucht eine Aufschrift und einen Link.");
+        }
+        Popup before = id == 0 ? null : popups.find(id).orElse(null);
+        long saved = popups.save(new Popup(id, body.title.trim(), body.text.trim(), body.level, button, link, body.audience, body.allianceId, null,
+                body.rankFrom, body.rankTo, body.startAt, body.endAt, 0, 0), body.again);
+        Popup after = popups.find(saved).orElseThrow();
+        audit.log(admin, before == null ? "Pop-up angelegt" : body.again ? "Pop-up geändert und noch einmal gezeigt" : "Pop-up geändert",
+                new Target("popup", saved, after.title()), null, before, after);
+        return after;
+    }
+
+    @DeleteMapping("/popups/{id}")
+    @Transactional
+    public void deletePopup(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        Popup before = popups.find(id).orElseThrow(() -> ApiException.notFound("Dieses Pop-up gibt es nicht mehr."));
+        popups.delete(id);
+        audit.log(admin, "Pop-up gelöscht", new Target("popup", id, before.title()), null, before, null);
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 
     /** Mit Nummer 0 entsteht ein neuer Artikel. */

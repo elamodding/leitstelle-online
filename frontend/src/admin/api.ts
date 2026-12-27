@@ -1,7 +1,7 @@
 import { request, requestFile, upload } from '@/lib/api'
-import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
+import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
-import type { AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+import type { AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -235,6 +235,8 @@ export const adminApi = {
   saveAnnouncement: (id: number, body: Omit<Announcement, 'id' | 'alliance'>) =>
     put<Announcement>(`/communication/announcements/${id}`, body),
   deleteAnnouncement: (id: number) => remove(`/communication/announcements/${id}`),
+  savePopup: (id: number, body: Omit<AdminPopup, 'id' | 'alliance' | 'reach' | 'read'> & { again: boolean }) => put<AdminPopup>(`/communication/popups/${id}`, body),
+  deletePopup: (id: number) => remove(`/communication/popups/${id}`),
   saveNews: (id: number, body: { title: string; text: string; published: boolean }) =>
     put<Article>(`/communication/news/${id}`, body),
   newsletter: () => get<NewsletterAdmin>('/communication/newsletter'),
@@ -274,6 +276,10 @@ export const adminApi = {
   appendVideo: (id: string, offset: number, part: File) => upload<void>(`${ROOT}/video/${id}/parts${query({ offset })}`, part),
   finishVideo: (id: string) => post<VideoState>(`/video/${id}/finish`),
   deleteVideo: () => remove<VideoState>('/video'),
+  videoUsage: () => get<VideoUsage>('/video/players'),
+  videosOf: (userId: number) => get<OwnVideos>(`/video/players/${userId}`),
+  deleteVideoOf: (userId: number, id: string) => remove<OwnVideos>(`/video/players/${userId}/${id}`),
+  deleteVideosOf: (userId: number) => remove<VideoUsage>(`/video/players/${userId}`),
 
   suspicions: () => get<Suspicion[]>('/security/suspicions'),
   addresses: () => get<Address[]>('/security/addresses'),

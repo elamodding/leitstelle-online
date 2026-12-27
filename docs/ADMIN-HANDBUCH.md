@@ -117,7 +117,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Auszeichnungen | Booster | Ziele und Credits, Verleihen von Hand |
 | Booster und Belohnungen | Booster | Booster vergeben, besondere Belohnungen planen |
 | Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
-| Kommunikation | Ankündigungen | Banner, Neuigkeiten, Nachrichten an viele |
+| Kommunikation | Ankündigungen | Banner, Pop-ups, Neuigkeiten, Nachrichten an viele |
 | Tickets | Tickets | Anfragen der Spieler |
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
@@ -482,6 +482,7 @@ geleert wurde, bleibt leer.
   „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
 - **Video-Fenster:** MP4 (H.264) oder WebM bis 40 MB, das Spieler unter „Einstellungen“ → „Video“ als verschiebbares Fenster einblenden. Ein neues ersetzt das alte bei allen sofort. Nur Videos, an denen ihr die
   Rechte habt
+  Darunter steht, welcher Spieler wie viel Speicher mit eigenen Videos belegt. „Ansehen“ zeigt Namen, Größe und YouTube-Links, die Videos selbst seht ihr nicht. Einzelne oder alle Videos eines Spielers lassen sich löschen
 
 ## Wirtschaft
 
@@ -810,11 +811,26 @@ Liste ist nach der Installation leer.
 | Reiter | Wirkung |
 |---|---|
 | Ankündigungen | Leiste im Spiel von Beginn bis Ende, „Info“ oder „Warnung“, für alle, einen Verbund oder von einem Rang bis zu einem anderen |
+| Pop-ups | Fenster mitten im Spiel, jeder Spieler sieht es einmal |
 | Neuigkeiten | Artikel unter „Hilfe“, als Entwurf speichern oder veröffentlichen |
 | Nachrichten | ins Postfach: alle, ein Verbund, nach Rang oder einzelne Namen (einer je Zeile) |
 | Newsletter | E-Mails an alle, die den Newsletter aktiviert haben |
 
 Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
+
+### Pop-ups
+
+„Neues Pop-up“ legt eine Nachricht an, die bei allen Spielern als Fenster im Spiel aufgeht: sofort bei denen, die gerade spielen, bei den übrigen nach dem Anmelden, solange der Zeitraum läuft.
+
+- **Inhalt:** Überschrift und Text mit Formatierung, dazu auf Wunsch ein Knopf mit Link (nur https). „Vorschau“ zeigt das Fenster so, wie es die Spieler sehen
+- **Art:** „Normal“ oder „Wichtig“, dann ist es orange markiert
+- **Für wen:** alle, ein Verbund oder von einem Rang bis zu einem anderen
+- **Wann:** Beginn und Ende. Ein späterer Beginn geht auch, die Liste zeigt dann „geplant“
+- **Gelesen:** Die Liste zählt, wie viele Spieler das Fenster geschlossen haben und wie viele es bekommen sollen
+- **Ändern:** Wer es schon geschlossen hat, sieht es nach einer Änderung nicht noch einmal. Setz dafür den Haken „Allen noch einmal zeigen“
+- Während des Tutorials und beim Platzieren eines Gebäudes wartet das Fenster
+
+Nutzt Pop-ups sparsam, sie unterbrechen das Spiel. Für Hinweise am Rand reicht eine Ankündigung.
 
 ### Newsletter
 

@@ -1898,6 +1898,10 @@ export interface Designs {
 }
 
 export interface Limits {
+  /** Eigene Videos je Spieler, Größe eines Videos und gespeicherte YouTube-Videos. */
+  videoFiles: number
+  videoMegabytes: number
+  videoLinks: number
   /** Längste Dauer einer Kontrollstelle. */
   checkpointMinutes: number
   /** Credits je Fahrzeug und Minute. */
@@ -2110,7 +2114,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2256,6 +2260,33 @@ export interface StaffRank {
   color: string
 }
 
+export interface Popup {
+  id: number
+  /** Steigt, wenn das Team es allen noch einmal zeigt. */
+  round: number
+  title: string
+  text: string
+  level: 'INFO' | 'WARNING'
+  /** Knopf mit Link, beides oder nichts. */
+  button?: string | null
+  link?: string | null
+}
+
+/** Eigenes Video für das Fenster über der Karte. Mit `youtubeId` ist es ein Link, sonst eine hochgeladene Datei. */
+export interface OwnVideo {
+  id: string
+  name: string
+  youtubeId?: string | null
+  portrait: boolean
+  bytes: number
+  createdAt: string
+}
+export interface OwnVideos {
+  videos: OwnVideo[]
+  /** So groß ist jeder Teil beim Hochladen. */
+  partBytes: number
+}
+
 export interface World {
   limits: Limits
   features: Record<Feature, boolean>
@@ -2265,6 +2296,8 @@ export interface World {
   majorTemplates: MajorTemplate[]
   events: PlayerEvent[]
   banners: Banner[]
+  /** Nachrichten des Teams, die als Fenster aufgehen, nur ungelesene. */
+  popups: Popup[]
   /** Geplanter Beginn einer Wartung. */
   maintenanceAt?: string
   /** Seit wann ein Update ansteht oder läuft. */

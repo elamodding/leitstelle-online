@@ -95,7 +95,7 @@ public class WindowVideo {
     }
 
     /** Der Dateiname sagt nichts, es zählen die ersten Bytes. */
-    private static String mediaType(byte[] head) {
+    public static String mediaType(byte[] head) {
         if (head.length == 12 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p') {
             return "video/mp4";
         }

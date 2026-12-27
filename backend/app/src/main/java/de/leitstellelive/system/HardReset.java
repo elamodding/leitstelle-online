@@ -36,8 +36,8 @@ public class HardReset implements ApplicationRunner {
         ALLIANCES("Verbände mit Kassen, Gebäuden und Chat", MISSIONS),
         CREDITS("Kontostände, zurück auf das Startkapital"),
         CHATS("Chats und Postfächer"),
-        SUPPORT("Tickets, Meldungen, Verwarnungen, Neuigkeiten und Ankündigungen"),
-        GRAPHICS("Grafikpacks, Bilder, Gestaltung der Wachen, Soundpacks und eigene Einsätze der Spieler"),
+        SUPPORT("Tickets, Meldungen, Verwarnungen, Neuigkeiten, Ankündigungen und Pop-ups"),
+        GRAPHICS("Grafikpacks, Bilder, Videos, Gestaltung der Wachen, Soundpacks und eigene Einsätze der Spieler"),
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
@@ -129,9 +129,9 @@ public class HardReset implements ApplicationRunner {
                 case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliance_events", "alliances");
                 case CREDITS -> credits(startCredits);
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
-                case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news",
+                case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "popups", "news",
                         "newsletters WHERE source LIKE 'news:%'");
-                case GRAPHICS -> clear("own_missions", "sound_reports", "sound_adoptions", "user_sounds", "sound_packs", "sound_files", "graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
+                case GRAPHICS -> clear("own_missions", "sound_reports", "sound_adoptions", "user_sounds", "sound_packs", "sound_files", "player_videos", "graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
                 case PLAYERS -> {
                     returnLoans();

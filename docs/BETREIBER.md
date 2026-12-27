@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.91.0
+
+- **Pop-ups an alle Spieler:** Unter „Kommunikation“ → „Pop-ups“ schreibt ihr eine Nachricht, die im Spiel als Fenster aufgeht. Einzelheiten stehen im [Admin-Handbuch](ADMIN-HANDBUCH.md#pop-ups)
+- **Eigene Videos der Spieler:** Sie liegen in der Datenbank und in jedem Backup. Ab Werk sind je Spieler 3 Dateien mit je 40 MB erlaubt und 5.000 MB für alle zusammen. Ist die Gesamtgrenze erreicht, nimmt der Server
+  keine Videos mehr an. Prüft vorher, ob Festplatte und Backups das hergeben. Grenzen und Schalter: „System“ → „Spieleinstellungen“. Wer wie viel belegt, steht unter „Texte und Symbole“ → „Video-Fenster“
+- **YouTube:** Die Videos kommen direkt von youtube-nocookie.com, erst nachdem der Spieler zugestimmt hat. Google erfährt dabei seine IP-Adresse. Ergänzt das in eurer Datenschutzerklärung.
+  Wollt ihr das nicht, schaltet „Video-Fenster über der Karte: YouTube-Videos“ unter „Funktionen“ ab. War das Video-Fenster bei euch bisher abgeschaltet, bleiben auch eigene Videos und YouTube aus, bis ihr sie einschaltet
+- Das Update erlaubt youtube-nocookie.com in der Sicherheitsrichtlinie von nginx. Habt ihr die nginx-Datei selbst geändert, tragt dort `frame-src https://www.youtube-nocookie.com` in die Zeile `Content-Security-Policy` ein
+- Die Datenbankmigrationen V149 und V150 laufen automatisch
+
 ## 0.90.0
 
 - **Grafik je Gerät:** Spieler wählen unter „Einstellungen“ zwischen „Hoch“, „Mittel“ und „Sparsam“. Die Auswahl liegt nur im Browser, auf dem Server gibt es dafür nichts einzustellen. Meldet jemand, dass das Spiel ruckelt, verweist zuerst darauf

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.91.0
+
+Im Video-Fenster laufen jetzt deine eigenen Videos und YouTube. Und das Team kann allen Spielern direkt im Spiel eine Nachricht zeigen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Eigene Videos im Video-Fenster**
+
+„Einstellungen“ → „Video“ öffnet jetzt eine Übersicht. Dort suchst du aus, was im kleinen Fenster über der Karte läuft: das Video des Teams, ein eigenes oder eines von YouTube.
+
+- **Hochladen:** Wähle eine Datei im Format MP4 oder WebM, gib ihr einen Namen und bestätige, dass du sie verwenden darfst. Möglich sind bis zu 3 Videos mit je höchstens 40 MB
+- **Nur für dich:** Andere Spieler sehen deine Videos nicht. Das Team sieht nur, wie sie heißen und wie groß sie sind, dazu deine YouTube-Links
+- **Endlosschleife:** Das Video beginnt am Ende von vorn. Das Fenster passt sich an, ob es im Hochformat oder im Querformat aufgenommen ist
+- **Löschen:** Jedes Video entfernst du dort auch wieder. Dann ist es sofort vom Server verschwunden
+
+**YouTube im Video-Fenster**
+
+- **Link einfügen:** Kopiere den Link eines Videos oder Shorts und füge ihn in der Übersicht ein. Bis zu 30 Links kannst du dir merken
+- **Bedienung:** Ton, Pause und Vollbild steuerst du im Player von YouTube. Werbung kann laufen, darauf hat das Spiel keinen Einfluss
+- **Erst fragen, dann laden:** Bevor zum ersten Mal ein YouTube-Video startet, fragt das Spiel auf jedem Gerät nach. Denn dabei erfährt Google deine IP-Adresse. Ohne dein Ja wird nichts von YouTube geladen. In der Übersicht nimmst du die Erlaubnis jederzeit zurück
+- **Wenn ein Video nicht läuft:** Manche Kanäle erlauben das Abspielen auf anderen Seiten nicht. Dann hilft nur ein anderes Video
+
+**Nachrichten vom Team als Pop-up**
+
+Wichtige Nachrichten des Teams gehen jetzt als Fenster mitten im Spiel auf, zum Beispiel vor einem großen Event.
+
+- Jede Nachricht siehst du einmal. Mit dem Schließen gilt sie als gelesen, auf allen deinen Geräten
+- Warst du nicht online, erscheint sie beim nächsten Anmelden, solange sie noch gilt
+- Während des Tutorials und beim Platzieren eines Gebäudes wartet sie, damit sie dich nicht unterbricht
+
 ## 0.90.0
 
 Ruckelt das Spiel bei dir? Jetzt stellst du ein, wie aufwendig es zeichnet, und das Spiel sagt dir, was zu deinem Gerät passt.

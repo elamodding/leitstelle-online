@@ -1,5 +1,5 @@
 import type { MissionContent } from '@/admin/types'
-import type { RealStationGroup } from './types'
+import type { RealStationGroup, OwnVideos } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Bank, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
@@ -219,6 +219,13 @@ export const api = {
   useBooster: (id: number) => request<Rewards>('POST', `/api/v1/boosters/${id}/use`),
   claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
   news: () => request<Article[]>('GET', '/api/v1/news'),
+  readPopup: (id: number) => request<void>('POST', `/api/v1/news/popups/${id}/read`),
+  ownVideos: () => request<OwnVideos>('GET', '/api/v1/my-videos'),
+  beginOwnVideo: (name: string, bytes: number) => request<{ id: string }>('POST', '/api/v1/my-videos/files', { name, bytes }),
+  appendOwnVideo: (id: string, offset: number, part: File) => upload<void>(`/api/v1/my-videos/files/${id}/parts?offset=${offset}`, part),
+  finishOwnVideo: (id: string) => request<OwnVideos>('POST', `/api/v1/my-videos/files/${id}/finish`),
+  addYoutube: (name: string, youtubeId: string, portrait: boolean) => request<OwnVideos>('POST', '/api/v1/my-videos/links', { name, youtubeId, portrait }),
+  deleteOwnVideo: (id: string) => request<OwnVideos>('DELETE', `/api/v1/my-videos/${id}`),
   discord: () => request<DiscordAccount>('GET', '/api/v1/discord'),
   discordCode: () => request<DiscordCode>('POST', '/api/v1/discord/code'),
   discordLogin: () => request<{ url: string }>('POST', '/api/v1/discord/login'),

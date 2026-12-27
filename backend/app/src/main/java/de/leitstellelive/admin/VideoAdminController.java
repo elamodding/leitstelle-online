@@ -5,6 +5,8 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.system.WindowVideo;
 import de.leitstellelive.system.WindowVideo.Video;
 import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.users.UserService;
+import de.leitstellelive.videos.PlayerVideos;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -35,10 +37,16 @@ public class VideoAdminController {
     }
 
     private final WindowVideo videos;
+    private final PlayerVideos players;
+    private final UserService users;
+    private final PlayerService accounts;
     private final AuditService audit;
 
-    VideoAdminController(WindowVideo videos, AuditService audit) {
+    VideoAdminController(WindowVideo videos, PlayerVideos players, UserService users, PlayerService accounts, AuditService audit) {
         this.videos = videos;
+        this.players = players;
+        this.users = users;
+        this.accounts = accounts;
         this.audit = audit;
     }
 
@@ -67,6 +75,43 @@ public class VideoAdminController {
         Video video = videos.finish(id);
         audit.log(admin, "Video hochgeladen", new Target("video", video.id().toString(), video.name()), null, null, Map.of("bytes", video.bytes()));
         return state();
+    }
+
+    /** Wer wie viel Speicher belegt. */
+    @GetMapping("/players")
+    PlayerVideos.UsageOverview players() {
+        return players.usage();
+    }
+
+    @GetMapping("/players/{userId}")
+    PlayerVideos.Overview player(@PathVariable long userId) {
+        return players.of(userId);
+    }
+
+    /** Löscht ein Video eines Spielers. */
+    @DeleteMapping("/players/{userId}/{id}")
+    @Transactional
+    public PlayerVideos.Overview deleteOne(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId, @PathVariable UUID id) {
+        requireMayJudge(admin, userId);
+        PlayerVideos.Video video = players.of(userId).videos().stream().filter(v -> v.id().equals(id)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Dieses Video gibt es nicht mehr."));
+        PlayerVideos.Overview left = players.delete(userId, id);
+        audit.log(admin, "Video eines Spielers gelöscht", new Target("player", userId, users.profile(userId).name()), null, video, null);
+        return left;
+    }
+
+    @DeleteMapping("/players/{userId}")
+    @Transactional
+    public PlayerVideos.UsageOverview deleteAll(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId) {
+        requireMayJudge(admin, userId);
+        int count = players.deleteAll(userId);
+        audit.log(admin, "Alle Videos eines Spielers gelöscht", new Target("player", userId, users.profile(userId).name()), null, null, Map.of("videos", count));
+        return players.usage();
+    }
+
+    /** Über Teammitglieder entscheiden nur höhere Ränge. */
+    private void requireMayJudge(SessionUser admin, long userId) {
+        AdminAccess.requireRankOver(admin, userId, accounts.account(userId).role());
     }
 
     @DeleteMapping

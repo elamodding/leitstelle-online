@@ -32,7 +32,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
       { key: 'verbuende', label: 'Verbünde', icon: 'people', permission: 'ALLIANCES', words: 'verband allianz werbung verbandsevent' },
       { key: 'moderation', label: 'Moderation', icon: 'shield', permission: 'MODERATION', words: 'meldungen melden chat verwarnen' },
       { key: 'tickets', label: 'Tickets', icon: 'help', permission: 'TICKETS', words: 'support hilfe fragen' },
-      { key: 'kommunikation', label: 'Kommunikation', icon: 'mail', permission: 'COMMUNICATION', words: 'rundnachricht postfach' },
+      { key: 'kommunikation', label: 'Kommunikation', icon: 'mail', permission: 'COMMUNICATION', words: 'rundnachricht postfach popup' },
       { key: 'sicherheit', label: 'Sicherheit', icon: 'hide', permission: 'SECURITY', words: 'ip sperre mehrfachkonten betrug' },
       { key: 'massenaktionen', label: 'Massenaktionen', icon: 'filter', permission: 'BULK', words: 'alle spieler credits verteilen einsätze beenden' },
     ],
@@ -77,9 +77,9 @@ export const TABS = {
     { key: 'einsaetze', label: 'Einsätze', words: 'eigene einsätze creator' }, { key: 'wortfilter', label: 'Wortfilter', words: 'schimpfwörter' },
   ],
   kommunikation: [
-    { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'neuigkeiten', label: 'Neuigkeiten' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
+    { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'popups', label: 'Pop-ups', words: 'popup fenster nachricht an alle spieler' }, { key: 'neuigkeiten', label: 'Neuigkeiten' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
   ],
-  texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }, { key: 'video', label: 'Video-Fenster' }],
+  texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }, { key: 'video', label: 'Video-Fenster', words: 'videos der spieler youtube speicher' }],
   missionen: [{ key: 'taeglich', label: 'Täglich' }, { key: 'woechentlich', label: 'Wöchentlich' }, { key: 'monatlich', label: 'Monatlich' }],
   booster: [
     { key: 'vergeben', label: 'Vergeben' }, { key: 'laufend', label: 'Laufend' }, { key: 'spieler', label: 'Nach Spieler', words: 'bestand' }, { key: 'besondere', label: 'Besondere Belohnungen', words: 'silvester abholen' },

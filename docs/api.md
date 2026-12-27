@@ -1658,6 +1658,22 @@ verworfen, solange die erste offen ist. Sich selbst: 400, unbekannt: 404.
 `world.video` ist die Nummer des Videos, das Spieler über die Karte legen können, sonst fehlt es. `GET /api/v1/videos/{id}` liefert es, auch in Abschnitten (`Range`), dauerhaft im Cache.
 Schalter `videoWindow`.
 
+Eigene Videos liegen unter `/api/v1/my-videos`, Schalter `playerVideos` und `youtubeVideos`, Grenzen in `limits` (`videoFiles`, `videoMegabytes`, `videoLinks`). Nur der Besitzer kommt daran, andere bekommen 404.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /my-videos` | `videos`: `id`, `name`, `bytes`, `youtubeId`, `portrait`, `createdAt`, dazu `partBytes` |
+| `POST /my-videos/files` | Datei beginnen mit `{ "name", "bytes" }`, Antwort: `{ "id" }` |
+| `POST /my-videos/files/{id}/parts?offset=` | nächster Teil als `application/octet-stream`, höchstens `partBytes`. `offset` ist, was schon da ist, sonst 409 |
+| `POST /my-videos/files/{id}/finish` | prüfen, MP4 oder WebM, Antwort wie `GET` |
+| `GET /my-videos/files/{id}` | Datei, auch in Abschnitten (`Range`) |
+| `POST /my-videos/links` | YouTube-Video merken: `{ "name", "youtubeId", "portrait" }`, die Kennung hat 11 Zeichen |
+| `DELETE /my-videos/{id}` | löschen |
+
+## Pop-ups
+
+`world.popups` sind die Nachrichten des Teams, die der Spieler noch nicht geschlossen hat. `POST /api/v1/news/popups/{id}/read` merkt sich das für alle Geräte. Eine unbekannte oder abgelaufene Nummer bleibt ohne Wirkung. `round` steigt, wenn das Team ein Pop-up allen noch einmal zeigt.
+
 ## Grafikpacks
 
 Eigene Bilder für Fahrzeuge, Anhänger, Abrollbehälter, Kartensymbole und Banner. Schalter `graphicPacks` und `graphicGallery`, Grenzen in `limits`
@@ -2319,10 +2335,12 @@ Recht `COMMUNICATION`.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /communication` | `announcements` (100), `news` (200), `messages` (Rundnachrichten unter den letzten 30 Massenaktionen) |
+| `GET /communication` | `announcements` (100), `popups`, `news` (200), `messages` (Rundnachrichten unter den letzten 30 Massenaktionen) |
 | `GET /communication/alliances?q=` | höchstens 20 Verbünde `{ "id", "name", "tag" }` |
 | `PUT /communication/announcements/{id}` | anlegen (`id` 0) oder ändern |
 | `DELETE /communication/announcements/{id}` | löschen |
+| `PUT /communication/popups/{id}` | Pop-up anlegen (`id` 0) oder ändern, mit `again` bekommen es alle noch einmal |
+| `DELETE /communication/popups/{id}` | löschen |
 | `PUT /communication/news/{id}` | `{ "title", "text", "published" }`, `id` 0 = neu |
 | `DELETE /communication/news/{id}` | löschen |
 | `GET /communication/newsletter` | `overview` (`available`, `address`, `subscribers`, `readers`, `version`, `imprint`, `issues`) und `problem`, wenn der Versand stockt |
@@ -2546,6 +2564,9 @@ Recht `CONTENT`.
 | `POST /video?name=&bytes=` | neues Video beginnen, Antwort: `{ "id" }` |
 | `POST /video/{id}/parts?offset=` | nächster Teil als `application/octet-stream`, höchstens `partBytes`. `offset` ist, was schon da ist, sonst 409 |
 | `POST /video/{id}/finish` | prüfen und statt des bisherigen zeigen |
+| `GET /video/players` | Speicher der Spieler: `bytes`, `maxBytes`, `players` mit `userId`, `name`, `files`, `bytes`, `links` |
+| `GET /video/players/{userId}` | Namen und Größe seiner Videos und seine YouTube-Links, nicht den Inhalt der Dateien |
+| `DELETE /video/players/{userId}/{id}`, `DELETE /video/players/{userId}` | eines oder alle löschen |
 
 | `key` | Zeichen je Eintrag | Platzhalter | darf leer sein |
 |---|---|---|---|

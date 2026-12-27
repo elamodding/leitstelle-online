@@ -189,6 +189,22 @@ class BlueprintTest extends IntegrationTest {
         assertThat(keys).contains("tauchkraftwagen", "fuekw-thw", "fuekomkw", "fmkw", "mlw-4", "mlw-5", "thw-ab-mulde", "thw-ab-egs", "thw-ab-hochwasser");
     }
 
+    @Test
+    void readsTheVehiclesThatPlayersReportedAsMissing() {
+        JsonNode reading = read("""
+                THW OV Chemnitz
+                Anh OV
+                Anh Wechselbrücke ASH
+                Anh Tieflader
+                Anh Wechselbrücke EGS
+                Heros Chemnitz 73/81 - Boot RuS
+                Anh FKH
+                """);
+        assertThat(reading.get("type").asText()).isEqualTo("thw-ortsverband");
+        assertThat(reading.get("lines").findValuesAsText("key")).containsExactly("thw-anh-ov", "thw-anh-ash", "thw-anh-tieflader", "thw-anh-wb-egs", "thw-anh-rus", "thw-anh-fkh");
+        assertThat(reading.get("lines")).hasSize(6);
+    }
+
     /** Die neuen Fachgruppen passen mit allem, was dazugehört, in einen Ortsverband. */
     @Test
     void theNewReliefUnitsFitTogether() {
@@ -286,14 +302,16 @@ class BlueprintTest extends IntegrationTest {
     @Test
     void stepsCanBeSkippedAndPlansCancelled() {
         money(50_000_000);
-        begin(0, plan(item("lf-20", 1), item("dlk-23", 1)));
+        // Bis der Schritt gestrichen ist, reicht das Geld nicht, sonst kauft der Zeitplaner manchmal schneller.
+        begin(50_000_000, plan(item("lf-20", 1), item("dlk-23", 1)));
         long planId = ok(player.get("/api/v1/blueprints")).get(0).get("id").asLong();
         assertThat(player().send("DELETE", "/api/v1/blueprints/" + planId, null, true).status()).isEqualTo(404);
         ok(player.send("DELETE", "/api/v1/blueprints/" + planId + "/steps/dlk-23", null, true));
+        ok(player.send("PUT", "/api/v1/blueprints/" + planId, Map.of("paused", false, "keep", 0), true));
         work(4);
         assertThat(count("lf-20")).isEqualTo(1);
         assertThat(count("dlk-23")).isZero();
-        begin(0, plan(item("lf-20", 1)));
+        begin(50_000_000, plan(item("lf-20", 1)));
         planId = ok(player.get("/api/v1/blueprints")).get(0).get("id").asLong();
         assertThat(ok(player.send("DELETE", "/api/v1/blueprints/" + planId, null, true))).isEmpty();
         work(2);

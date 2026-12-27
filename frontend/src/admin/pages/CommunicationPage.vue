@@ -11,6 +11,7 @@ import AnnouncementList from './communication/AnnouncementList.vue'
 import MessageForm from './communication/MessageForm.vue'
 import NewsletterPanel from './communication/NewsletterPanel.vue'
 import NewsList from './communication/NewsList.vue'
+import PopupList from './communication/PopupList.vue'
 
 const admin = useAdmin()
 const data = ref<Communication>()
@@ -28,6 +29,7 @@ onMounted(load)
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <template v-if="data">
       <AnnouncementList v-if="tab === 'ankuendigungen'" :items="data.announcements" @changed="load" />
+      <PopupList v-else-if="tab === 'popups'" :items="data.popups" @changed="load" />
       <NewsList v-else-if="tab === 'neuigkeiten'" :items="data.news" @changed="load" />
       <NewsletterPanel v-else-if="tab === 'newsletter'" />
       <template v-else>

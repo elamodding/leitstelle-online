@@ -8,6 +8,7 @@ import de.leitstellelive.events.EventService.PlayerEvent;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.missions.SharedMissions;
 import de.leitstellelive.news.NewsService;
+import de.leitstellelive.news.PopupService;
 import de.leitstellelive.quests.HolidayCalendar;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.recruiting.AiRater;
@@ -54,7 +55,7 @@ public class WorldService {
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
-                        List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt, Instant updateAt, Instant plannedUpdateAt,
+                        List<PlayerEvent> events, List<NewsService.Banner> banners, List<PopupService.Shown> popups, Instant maintenanceAt, Instant updateAt, Instant plannedUpdateAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
                         List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools,
@@ -68,6 +69,7 @@ public class WorldService {
     private final EventService events;
     private final CreatorService creators;
     private final NewsService news;
+    private final PopupService popups;
     private final TicketService tickets;
     private final AiRater ai;
     private final RankService ranks;
@@ -80,7 +82,7 @@ public class WorldService {
     private final WindowVideo video;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
-                 EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
+                 EventService events, NewsService news, PopupService popups, TicketService tickets, AiRater ai, RankService ranks,
                  RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech, WindowVideo video) {
         this.video = video;
         this.speech = speech;
@@ -94,6 +96,7 @@ public class WorldService {
         this.shared = shared;
         this.events = events;
         this.news = news;
+        this.popups = popups;
         this.tickets = tickets;
         this.ai = ai;
         this.ranks = ranks;
@@ -179,6 +182,9 @@ public class WorldService {
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
         limits.put("graphicRotors", settings.getLong("graphics.maxRotors"));
         limits.put("graphicFrames", settings.getLong("graphics.maxFrames"));
+        limits.put("videoFiles", settings.getLong("videos.maxFiles"));
+        limits.put("videoMegabytes", settings.getLong("videos.maxMegabytes"));
+        limits.put("videoLinks", settings.getLong("videos.maxLinks"));
         limits.put("plannedSites", settings.getLong("sites.max"));
         for (String size : List.of("Car", "Van", "Truck", "Heavy")) {
             limits.put("speed" + size, settings.getLong("speed." + size.toLowerCase(Locale.ROOT)));
@@ -207,7 +213,7 @@ public class WorldService {
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {
+                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());
@@ -216,7 +222,7 @@ public class WorldService {
         features.put("practice", practice.available());
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
-                shared.majorTemplates(), events.of(userId), news.banners(userId),
+                shared.majorTemplates(), events.of(userId), news.banners(userId), popups.open(userId),
                 settings.getInstant("system.maintenanceAt"), update.since(), settings.getInstant("updates.plannedAt"), news.latest().orElse(null), tickets.unread(userId),
                 ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open(), holidays.phases(),
                 settings.getBoolean("feature.videoWindow") ? video.current().map(WindowVideo.Video::id).orElse(null) : null);
