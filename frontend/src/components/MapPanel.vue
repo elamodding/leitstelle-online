@@ -514,6 +514,12 @@ function syncVehicles() {
 
 const vehicleLayer = (id: number) => (game.vehicles.has(id) ? 'vehicles' : 'memberVehicles')
 
+/** Zeigt die Karte hier ein eigenes Bild, am Fahrzeug, am Anhänger oder am Behälter? */
+function designed(vehicle: Vehicle): boolean {
+  const parts = partsOf(vehicle, game.equipmentType, (key) => game.looks.equipment(vehicle.userId, vehicle.buildingId, key))
+  return !!(game.looks.vehicle(vehicle.userId, vehicle.buildingId, game.vehicleType.get(vehicle.typeId)?.key) || parts.trailer?.look || parts.container?.look)
+}
+
 /** Auswahl nach dem Klick auf ein Fahrzeug. */
 function vehicleMenu(id: number): HTMLElement {
   const vehicle = game.findVehicle(id)
@@ -532,7 +538,7 @@ function vehicleMenu(id: number): HTMLElement {
   }
   menu.append(title, option('Verfolgen', () => startFollowing(id)))
   if (game.vehicles.has(id)) menu.append(option('Fahrzeug-Infos', () => (game.dialog = { kind: 'vehicle', id })))
-  else if (vehicle && game.looks.vehicle(vehicle.userId, vehicle.buildingId, game.vehicleType.get(vehicle.typeId)?.key)) menu.append(reportButton(vehicle.userId, game.memberName(vehicle.userId)))
+  else if (vehicle && designed(vehicle)) menu.append(reportButton(vehicle.userId, game.memberName(vehicle.userId)))
   if (vehicle && !game.vehicles.has(id)) title.after(label(`${game.vehicleType.get(vehicle.typeId)?.name ?? ''} von ${game.memberName(vehicle.userId)}`))
   return menu
 }

@@ -29,6 +29,8 @@ export interface Rig {
   loads: boolean
   /** Richtung im Bild, in die ein aufrechtes Fahrzeug schaut. */
   right?: boolean
+  /** Diese Ansicht fehlt dem eigenen Bild an diesem Fahrzeug, `fit`: Das Zeichen des Fahrzeugs hat keinen Platz dafür. */
+  missing?: 'side' | 'top' | 'fit'
 }
 
 /** So weit hinter der Mitte des Fahrzeugs sitzt ein Behälter, im Verhältnis zur Länge. */
@@ -69,6 +71,10 @@ export function rigOf(parts: RigParts): Rig {
     html: look ? packVehicleIcon(look, load) : vehicleIcon(icon, org, load),
     upright, middle: MIDDLE, axle: AXLE, loads: !!load, right: side?.right,
   }
+  const drawn = (trailer ?? parts.container)?.look
+  if (drawn && !trailer && !look && uploadedIcon(icon)) rig.missing = 'fit'
+  else if (drawn && upright && !drawn.side) rig.missing = 'side'
+  else if (drawn && !upright && !drawn.top && !(trailer && drawn.side)) rig.missing = 'top'
   if (!trailer) return rig
   rig.hitch = (look && packHitch(look)) ?? hitchOf(icon)
   const own = trailer.look

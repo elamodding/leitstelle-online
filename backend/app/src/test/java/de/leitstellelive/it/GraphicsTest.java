@@ -187,6 +187,9 @@ class GraphicsTest extends AdminFixtures {
             bad.put(field, 21);
             assertThat(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", bad))).status()).as(field).isEqualTo(400);
         }
+        Map<String, Object> foreign = new HashMap<>(look);
+        foreign.put("top", picture(uploaded(player(), "VEHICLE"), List.of()));
+        assertThat(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", foreign))).status()).as("fremdes Bild").isEqualTo(400);
         assertThat(delete(player, API + "/images/" + image).status()).as("steckt im Pack").isEqualTo(409);
         ok(player.post(API + "/packs/" + pack + "/submission", Map.of("rights", true)));
         ok(choose(player, pack));

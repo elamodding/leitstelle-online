@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { LOADED, loadingAt } from '@/lib/container'
+import { isStill } from '@/lib/motion'
 import { poseRig, rigOf } from '@/lib/rig'
 import { pull, type Tow } from '@/lib/trailer'
 import type { EquipmentLook, EquipmentType, VehicleLook, VehicleType } from '@/lib/types'
@@ -19,7 +20,7 @@ const stage = useTemplateRef<HTMLElement>('stage')
 const marker = useTemplateRef<HTMLElement>('marker')
 const chosen = ref<string>()
 const lit = ref(true)
-const running = ref(true)
+const running = ref(!isStill())
 const mode = ref<'drive' | 'load'>('drive')
 watch(() => props.type.key, () => (mode.value = 'drive'))
 
@@ -32,11 +33,12 @@ const rig = computed(() => {
   })
 })
 /** Warum der Entwurf an diesem Fahrzeug nicht zu sehen ist. */
-const missing = computed(() => {
-  if (!rig.value || !props.look || rig.value.html.includes('rig-part')) return ''
-  return rig.value.upright ? 'Dieses Fahrzeug steht auf der Karte von der Seite. Dafür fehlt noch dein Bild von der Seite.'
-    : 'Dieses Fahrzeug zeigt die Karte von oben. Dafür fehlt noch dein Bild von oben.'
-})
+const HINTS = {
+  side: 'Dieses Fahrzeug steht auf der Karte von der Seite. Dafür fehlt noch dein Bild von der Seite.',
+  top: 'Dieses Fahrzeug zeigt die Karte von oben. Dafür fehlt noch dein Bild von oben.',
+  fit: 'Auf dem Zeichen dieses Fahrzeugs ist kein Behälter zu sehen. Gestalte auch das Fahrzeug, dann passt beides zusammen.',
+}
+const missing = computed(() => (rig.value?.missing ? HINTS[rig.value.missing] : ''))
 
 let frame = 0
 let last = 0
@@ -69,7 +71,7 @@ function draw(time: number) {
 }
 onMounted(() => (frame = requestAnimationFrame(draw)))
 onBeforeUnmount(() => cancelAnimationFrame(frame))
-watch(rig, () => (tow = undefined))
+watch([() => props.type.key, () => carrier.value?.type.key, mode], () => (tow = undefined))
 function load() {
   mode.value = 'load'
   clock = 0
@@ -122,5 +124,7 @@ path { fill: none; }
 .line { stroke: #e8e8e8; stroke-width: 1.5; stroke-dasharray: 12 14; }
 .yard { stroke: #8b8f92; stroke-width: 130; }
 .marker-vehicle { position: absolute; z-index: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+/* Beim Ziehen an den Reglern entsteht das Zeichen neu und soll nicht jedes Mal auftauchen. */
+.marker-vehicle :deep(> div) { animation: none; }
 .warn { margin: 0; color: var(--fms-3); }
 </style>

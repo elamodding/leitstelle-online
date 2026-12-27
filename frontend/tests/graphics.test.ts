@@ -48,6 +48,12 @@ describe('Gemeinsames Bearbeiten', () => {
     expect(merged.content.vehicles.rtw?.side?.image).toBe('neu')
     expect(merged.content.icons).toEqual({})
   })
+
+  it('behält die Abstände der anderen, wenn man selbst die Ansicht entfernt', () => {
+    const before = stand('Pack', { equipment: { anh: { side: picture('a'), shift: 0, sideShift: 0, lift: 0 } } })
+    const theirs = stand('Pack', { equipment: { anh: { side: picture('a'), top: picture('oben'), shift: 5, sideShift: 0, lift: 0 } } })
+    expect(mergePacks(before, stand('Pack', {}), theirs).content.equipment.anh).toMatchObject({ top: { image: 'oben' }, shift: 5, sideShift: 0, lift: 0 })
+  })
 })
 
 describe('Gestaltung', () => {

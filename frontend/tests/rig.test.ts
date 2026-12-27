@@ -8,6 +8,19 @@ const gear = (more: Partial<EquipmentLook>): EquipmentLook => ({ shift: 0, sideS
 const truck = (more: Partial<RigParts>) => rigOf({ icon: 'swap', org: 'fire', ...more })
 
 describe('Gespann aus dem Grafikpack', () => {
+  it('nennt die Ansicht, die an diesem Fahrzeug fehlt', () => {
+    const above = gear({ top: picture('oben') })
+    const beside = gear({ side: picture('seite') })
+    const upright = { look: { side: picture('wlf') } }
+    expect(truck({ container: { key: 'ab', look: above } }).missing).toBeUndefined()
+    expect(truck({ container: { key: 'ab', look: beside } }).missing).toBe('top')
+    expect(truck({ ...upright, container: { key: 'ab', look: above } }).missing).toBe('side')
+    expect(truck({ ...upright, trailer: { key: 'a', look: above } }).missing).toBe('side')
+    expect(truck({ trailer: { key: 'a', look: beside } }).missing).toBeUndefined()
+    expect(truck({ icon: 'img:1', container: { key: 'ab', look: beside } }).missing).toBe('fit')
+    expect(truck({ container: { key: 'ab' } }).missing).toBeUndefined()
+  })
+
   it('zeichnet ohne Pack die mitgelieferten Bilder', () => {
     const rig = truck({ trailer: { key: 'anh-x' }, container: { key: 'ab-x' } })
     expect(rig).toMatchObject({ hitch: 11.5, middle: 13, axle: 16, loads: true, upright: false })

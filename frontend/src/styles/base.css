@@ -192,7 +192,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Abgesetzter Abrollbehälter: Mulde mit Haken und Rippen, von der Seite. */
 .marker-container { width: 34px; height: 18px; border: 2px solid #fff; border-radius: 2px; background: repeating-linear-gradient(90deg, #7a1a1c 0 4px, #a3262a 4px 8px); box-shadow: 0 1px 4px rgb(0 0 0 / 60%); cursor: pointer; }
 .marker-container::before { content: ''; position: absolute; top: 2px; left: -4px; width: 4px; height: 8px; border: 2px solid #fff; border-right: 0; }
-.marker-container.drawn { display: grid; place-items: center; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 70%)); }
+.marker-container.drawn { display: grid; place-content: center; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 70%)); }
 .marker-container.drawn::before { content: none; }
 .marker-container.drawn .pack-picture { flex: none; }
 /* Schulen des Teams gehören allen. */

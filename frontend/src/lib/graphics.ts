@@ -38,7 +38,7 @@ export function mergePacks(base: PackState, mine: PackState, theirs: PackState, 
       return [key, Object.fromEntries(fields.map((field) => {
         const [was, my, their] = [b[key]?.[field], m[key]?.[field], t[key]?.[field]]
         if (same(was, my)) return [field, their]
-        return [field, field === 'side' || field === 'top' ? view(my as Picture | undefined, their as Picture | undefined) : my]
+        return [field, field === 'side' || field === 'top' ? view(my as Picture | undefined, their as Picture | undefined) : my ?? their ?? 0]
       })) as unknown as T] as const
     }).filter(([, look]) => look.side || look.top)) as Record<string, T>
   const image = (mine: string, their: string | undefined) => (usable(mine) ? mine : their)
