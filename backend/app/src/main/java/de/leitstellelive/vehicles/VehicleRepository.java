@@ -96,13 +96,13 @@ public class VehicleRepository {
 
         /**
          * Für alle Spieler an einer globalen Lage: was das Einsatzfenster zeigt, ohne Dienstzeit und eigene Folgeeinsätze.
-         * Die Fahrt kann quer durch das Land gehen und erreicht jeden, deshalb nur mit wenigen Stützpunkten.
+         * Die Fahrt kann quer durch das Land gehen und erreicht jeden, deshalb nur mit so vielen Stützpunkten, dass sie auf der Straße bleibt.
          *
          * @param visible welche Ausrüstung auf der Karte zu sehen ist
          */
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
-                    route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
+                    route == null ? null : route.simplified(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
                     false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt);
         }
 
@@ -146,7 +146,7 @@ public class VehicleRepository {
         }
     }
 
-    private static final int SHARED_ROUTE_POINTS = 120;
+    private static final int SHARED_ROUTE_POINTS = 500;
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
@@ -347,6 +347,23 @@ public class VehicleRepository {
         if (!tryUpdate(old, status, missionId, position, route, departAt, arriveAt)) {
             throw new OptimisticLockingFailureException("Fahrzeug " + old.id + " wurde gleichzeitig geändert");
         }
+    }
+
+    /** Fahrzeuge dieser Spieler, die gerade unterwegs sind. Wer einen Flüchtenden verfolgt, richtet sich nach ihm und fehlt hier. */
+    public List<Long> travelling(Collection<Long> userIds) {
+        return userIds.isEmpty() ? List.of() : db.sql("SELECT id FROM vehicles WHERE user_id IN (:users) AND route_json IS NOT NULL AND arrive_at > now() AND status <> 4 ORDER BY id")
+                .param("users", userIds).query(Long.class).list();
+    }
+
+    /**
+     * Dieselbe Fahrt mit neuem Zeitplan. Einsatz, Streife und Aufträge bleiben.
+     *
+     * @return false, wenn das Fahrzeug seit dem Lesen verändert wurde
+     */
+    public boolean reschedule(Vehicle old, Route route, Instant arriveAt, Instant doctorDue) {
+        return db.sql("UPDATE vehicles SET route_json = :route::jsonb, arrive_at = :arrive, doctor_due = :due, version = version + 1 WHERE id = :id AND version = :version")
+                .param("route", json.write(route)).param("arrive", ts(arriveAt)).param("due", ts(doctorDue), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("id", old.id).param("version", old.version).update() == 1;
     }
 
     /** Stellt den Einsatz hinten an. Ohne neue Version, damit eine gleichzeitige Ankunft nicht daran scheitert. */

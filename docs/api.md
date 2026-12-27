@@ -1598,7 +1598,7 @@ Stehen in `world.rewards`, Änderungen kommen als [`rewards.updated`](websocket.
   der Tage in Folge, 0 nach einer Lücke.
 - `specials`: laufende und in den nächsten 14 Tagen beginnende besondere Belohnungen.
 - `boosters`: Bestand, höchstens 200. `active`: laufende und eingereihte mit `startsAt`, `endsAt` und bei Verbandsboostern `allianceId`.
-- `kind`: `SPEED` (Fahrten, die währenddessen beginnen), `WORK` (Abarbeitung von Einsätzen, auch laufender, ohne globale Lagen), `CREDITS`
+- `kind`: `SPEED` (Fahrten, die währenddessen beginnen oder schon laufen: `route` und `arriveAt` ändern sich dann unterwegs), `WORK` (Abarbeitung von Einsätzen, auch laufender, ohne globale Lagen), `CREDITS`
   (Einsätze, Transporte, Versorgung), `BUILD` und `TRAINING` (Bauarbeiten und Lehrgänge, die währenddessen beginnen).
 - `scope`: `PLAYER` wirkt nur für den Besitzer, `ALLIANCE` für alle Mitglieder des Verbunds, in dem er eingesetzt wurde. Es zählt immer der
   stärkste, die Faktoren vervielfachen sich nicht. Für Gebäude des Verbunds zählen nur Verbandsbooster.

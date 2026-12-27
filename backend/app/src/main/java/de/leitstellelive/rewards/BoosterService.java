@@ -39,11 +39,13 @@ public class BoosterService {
     /** Mit diesen Jobs wirkt ein Booster zu Beginn auch auf laufende Bauarbeiten und Werbeaktionen. */
     public static final String BUILD_JOB = "construction.booster";
     public static final String STAFF_JOB = "campaign.booster";
+    /** Mit diesem Job werden zu Beginn auch Fahrzeuge schneller, die schon unterwegs sind. */
+    public static final String TRIP_JOB = "vehicle.booster";
     /** Weiter im Voraus lassen sich gleiche Booster nicht aneinanderreihen. */
     private static final Duration MAX_AHEAD = Duration.ofDays(7);
 
     public enum Kind {
-        /** Fahrten, die während der Laufzeit beginnen */
+        /** Fahrten, die während der Laufzeit beginnen oder schon laufen */
         SPEED("Fahrgeschwindigkeit"),
         /** Abarbeitung von Einsätzen */
         WORK("Einsatzgeschwindigkeit"),
@@ -238,6 +240,8 @@ public class BoosterService {
             jobs.schedule(BUILD_JOB, id, start);
         } else if (known.kind == Kind.STAFF) {
             jobs.schedule(STAFF_JOB, id, start);
+        } else if (known.kind == Kind.SPEED) {
+            jobs.schedule(TRIP_JOB, id, start);
         }
         Booster started = find(id).orElseThrow();
         changed(started);

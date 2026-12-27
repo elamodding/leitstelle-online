@@ -131,7 +131,7 @@ Sie gilt für alle Spieler. Jeder schickt Fahrzeuge und bekommt seinen Anteil. V
 Ganz unten im Fenster „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst. Beginnt eine globale Lage, rücken die Fahrzeuge aus ihrem gemeinsamen Raum von selbst mit Blaulicht dorthin aus.
 
 ## Booster
-Booster beschleunigen Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.
+Booster beschleunigen Fahrten, Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, der Booster „Fahrgeschwindigkeit“ auch auf Fahrzeuge, die schon unterwegs sind, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.
 
 ## Missionen, täglich, wöchentlich, monatlich
 Unter „Missionen“ stehen 3 tägliche, 7 wöchentliche und 10 monatliche Aufgaben, die zu deinen Wachen passen. Dafür gibt es Credits und manchmal Booster, und einen Bonus, wenn alle geschafft sind. Einsätze, die allein die Disponenten erledigen, zählen nicht.

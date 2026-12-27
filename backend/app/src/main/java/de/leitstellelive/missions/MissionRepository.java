@@ -250,8 +250,8 @@ class MissionRepository {
                                 SELECT 1 FROM vehicles v WHERE v.user_id IN (:users) AND (v.current_mission_id = m.id
                                     OR EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.vehicle_id = v.id AND q.mission_id = m.id))))
                             OR m.user_id IN (:users) AND NOT m.major AND EXISTS (
-                                SELECT 1 FROM mission_persons p WHERE p.mission_id = m.id AND p.needs_transport
-                                    AND p.state IN ('WAITING', 'TREATING', 'READY')))
+                                SELECT 1 FROM mission_persons p WHERE p.mission_id = m.id
+                                    AND (p.needs_transport AND p.state IN ('WAITING', 'TREATING', 'READY') OR p.state = 'ADMITTED' AND p.post_id IS NOT NULL)))
                         ORDER BY m.id""")
                 .param("alliance", allianceId).param("users", users).param("dissolved", dissolved)
                 .query(Long.class).list();
@@ -390,13 +390,13 @@ class MissionRepository {
                 .param("requirements", requirements).param("id", id).update();
     }
 
-    /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
     /** Der Einsatz folgt aus einem, für den es nur einen Teil der Vergütung gab. */
     void reduceCredits(long id, double factor) {
         db.sql("UPDATE missions SET credits_factor = :factor, credits = round(credits * :factor) WHERE id = :id")
                 .param("factor", factor).param("id", id).update();
     }
 
+    /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
     void markSpecial(long id, String special, long bonus) {
         db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
                         + "credits = CASE WHEN :special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + :bonus END WHERE id = :id")
@@ -529,6 +529,12 @@ class MissionRepository {
                         SET state = 'ENROUTE', released_at = NULL, user_id = excluded.user_id, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
                 .param("arrive", ts(arriveAt)).update();
+    }
+
+    /** Das Fahrzeug kommt früher an als gedacht. */
+    void expect(long missionId, long vehicleId, Instant arriveAt) {
+        db.sql("UPDATE mission_vehicles SET arrive_at = :arrive WHERE mission_id = :mission AND vehicle_id = :vehicle AND state = 'ENROUTE'")
+                .param("arrive", ts(arriveAt)).param("mission", missionId).param("vehicle", vehicleId).update();
     }
 
     /** Alle jemals zugeordneten Fahrzeuge, das zuerst eingetroffene vorn. */

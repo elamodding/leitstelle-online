@@ -9,7 +9,7 @@ export const KIND_NAME: Record<BoosterKind, string> = {
 export const KIND_SHORT: Record<BoosterKind, string> = { SPEED: 'Fahrt', WORK: 'Einsatz', CREDITS: 'Credits', BUILD: 'Bau', TRAINING: 'Lehrgang', STAFF: 'Personal' }
 /** Was ein Booster genau bewirkt. */
 export const KIND_EFFECT: Record<BoosterKind, string> = {
-  SPEED: 'Fahrten, die in dieser Zeit beginnen, sind entsprechend schneller am Ziel.',
+  SPEED: 'Fahrzeuge sind schneller am Ziel. Das gilt für alle, die schon unterwegs sind oder in dieser Zeit losfahren.',
   WORK: 'Einsätze werden schneller abgearbeitet, auch schon laufende. Gilt nicht für globale Großschadenslagen.',
   CREDITS: 'Mehr Credits für Einsätze, Transporte und versorgte Patienten.',
   BUILD: 'Bauarbeiten, die schon laufen oder in dieser Zeit beginnen, sind schneller fertig.',

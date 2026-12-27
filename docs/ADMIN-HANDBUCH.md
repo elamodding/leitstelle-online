@@ -490,7 +490,7 @@ Verbandsbooster für alle Mitglieder seines Verbunds.
 
 | Art | Wirkung |
 |---|---|
-| Fahrgeschwindigkeit | Fahrten, die währenddessen beginnen |
+| Fahrgeschwindigkeit | Fahrten, die schon laufen oder währenddessen beginnen. Einmal beschleunigt, behält ein Fahrzeug das Tempo bis zum Ziel |
 | Einsatzgeschwindigkeit | Abarbeitung, auch laufender Einsätze. Nicht bei globalen Großschadenslagen |
 | Credits | Einsätze, Transporte und versorgte Patienten |
 | Baugeschwindigkeit | Bauarbeiten, neue und schon laufende |

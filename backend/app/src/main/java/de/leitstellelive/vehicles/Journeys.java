@@ -52,12 +52,13 @@ public class Journeys {
     /**
      * Leer, wenn es für ein Bodenfahrzeug keine Straßenverbindung gibt.
      *
-     * @param userId Besitzer des Fahrzeugs, seine Booster gelten für die ganze Fahrt
+     * @param userId Besitzer des Fahrzeugs, seine Booster gelten für die ganze Fahrt. Beginnt unterwegs einer, zieht {@code missions/TripBooster} nach
      */
     public Optional<Route> route(long userId, VehicleType type, LatLon from, LatLon to, boolean wanted) {
         // Ohne Blaulicht am Fahrzeug gibt es auch keine Sonderrechte.
         boolean emergency = wanted && type.hasLights();
-        double boost = boost(userId);
+        double booster = boosters.factor(userId, Kind.SPEED);
+        double boost = settings.getDouble("routing.speedFactor") * booster;
         double sky = weather.speedFactor(to, Sql.now(), type.isAirborne());
         Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost * sky))
                 : routing.route(from, to).map(r -> {
@@ -67,7 +68,7 @@ public class Journeys {
                     road = emergency ? road.cappedWithBraking(most) : road.capped(most);
                     return (emergency ? road : lights.through(road)).faster(boost);
                 });
-        return route.map(r -> r.withEmergency(emergency));
+        return route.map(r -> r.withEmergency(emergency).withBoost(booster));
     }
 
     /** Dauer und Strecke in der Reihenfolge der Startpunkte, {@code null} ohne Straßenverbindung. */

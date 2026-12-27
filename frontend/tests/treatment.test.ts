@@ -19,6 +19,7 @@ describe('Behandlungsplatz', () => {
     expect(postWorthwhile(two, 3)).toBe(false)
     expect(postWorthwhile(two, 2)).toBe(true)
     expect(postWorthwhile({ ...two, major: true }, 3)).toBe(true)
+    expect(postWorthwhile({ ...two, keyword: 'Krankentransport vom Behandlungsplatz' }, 2)).toBe(false)
   })
 
   it('zählt Übergebene und selbst Versorgte', () => {

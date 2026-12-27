@@ -1441,10 +1441,10 @@ public class MissionService {
                 here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene, lying.getOrDefault(v.id(), 0))).toList(), catalog);
     }
 
-    /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */
+    /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. Ihren Behandlungsplatz lassen sie zurück. */
     private static List<Vehicle> join(List<Vehicle> assigned, List<Vehicle> followers) {
         List<Vehicle> all = new ArrayList<>(assigned);
-        all.addAll(followers);
+        followers.stream().map(Vehicle::withoutPost).forEach(all::add);
         return all;
     }
 

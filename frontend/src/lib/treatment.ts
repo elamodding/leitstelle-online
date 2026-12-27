@@ -9,9 +9,12 @@ export function treatingType(type: VehicleType | undefined, vehicle: Pick<Vehicl
   return { ...type, capabilities: { ...type.capabilities, persons: places, roles: [...new Set([...(type.capabilities.roles ?? []), 'RTW'])] } }
 }
 
+/** Dorthin kommen nur Wagen, die Liegengebliebene abholen. Heißt wie `TreatmentPosts.TRANSFER`. */
+const TRANSFER = 'Krankentransport vom Behandlungsplatz'
+
 /** Lohnt sich hier ein Behandlungsplatz? Der Server prüft dasselbe. */
-export const postWorthwhile = (mission: Pick<Mission, 'major' | 'global' | 'persons'>, min: number) =>
-  mission.major || mission.global || mission.persons.filter((p) => p.kind === 'PATIENT').length >= min
+export const postWorthwhile = (mission: Pick<Mission, 'keyword' | 'major' | 'global' | 'persons'>, min: number) =>
+  mission.keyword !== TRANSFER && (mission.major || mission.global || mission.persons.filter((p) => p.kind === 'PATIENT').length >= min)
 
 /** Belegte Plätze: Übergebene und die, die seine Besatzung gerade versorgt. */
 export const postTaken = (mission: Pick<Mission, 'persons'>, vehicleId: number) =>

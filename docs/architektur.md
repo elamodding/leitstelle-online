@@ -123,6 +123,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.chase` | Verfolgungsfahrt: Beginn, spätestes Ende und danach die neue Adresse (`Chases`) |
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
+| `vehicle.booster` | Ein Booster für die Fahrgeschwindigkeit beginnt: laufende Fahrten bekommen einen neuen Zeitplan (`missions/TripBooster`) |
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
 | `mission.dispatch` | Disponenten eines Spielers nach den Regeln ihrer Leitstelle: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
 | `alliance.event` | nächster Einsatz eines Verbandsevents, sein Ende und danach das Aufräumen liegen gebliebener Einsätze (`AllianceEvents`) |
@@ -788,7 +789,7 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 
 ## Tempo und Ampeln
 
-- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, zuletzt ein Booster. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
+- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, zuletzt ein Booster. Beginnt der erst unterwegs, verkürzt `Route.hurried` den Rest; `boost` in der Route merkt sich, was schon eingerechnet ist. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
 - `vehicles/TrafficLights` hält die Standorte der Ampeln aus `pois` (Art `SIGNAL`) sortiert im Speicher und legt Wartezeiten in die Strecke. Der Browser sieht nur die fertigen Zeiten
 - `lib/route.ts` rechnet die Geschwindigkeit aus der Bewegung, die das Fahrzeug auf der Karte wirklich macht
 

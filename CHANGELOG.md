@@ -3,11 +3,26 @@
 ## 0.78.0
 
 Der GW-San baut jetzt mobile Behandlungsplätze auf, die an der Einsatzstelle wie ein Krankenhaus zählen. Zum Beginn einer globalen Lage rücken die Fahrzeuge aus dem Bereitstellungsraum von selbst aus, und schwere
-Fahrzeuge schleichen nicht mehr über die Autobahn.
+Fahrzeuge schleichen nicht mehr über die Autobahn. Der Booster für die Fahrgeschwindigkeit hilft jetzt auch Fahrzeugen, die schon unterwegs sind.
 
 Stand 2026-12-27.
 
 ### Für Spieler
+
+**Booster „Fahrgeschwindigkeit“ wirkt sofort**
+
+- **Bisher** machte er nur Fahrten schneller, die nach dem Einschalten begannen. Wer schon unterwegs war, fuhr im alten Tempo weiter
+- **Jetzt** werden alle deine Fahrzeuge schneller, die gerade fahren: zum Einsatz, in die Klinik, zurück zur Wache, auf Streife oder zum Lehrgang. Mit einem doppelt so schnellen Booster halbiert sich der Rest des Weges, und die neue
+  Ankunftszeit steht sofort im Einsatz und auf der Karte
+- **Auch für den Verband:** Setzt jemand einen Verbandsbooster ein, gilt das für die fahrenden Fahrzeuge aller Mitglieder
+- **Endet der Booster unterwegs,** behält das Fahrzeug sein Tempo bis zum Ziel. Zwei gleiche Booster rechnen sich nicht zusammen, es zählt der stärkere
+- **Ausnahme:** Streifenwagen, die gerade einen Flüchtenden verfolgen, richten sich weiter nach dessen Tempo
+
+**Fahrzeuge anderer Spieler bleiben auf der Straße**
+
+- **Das Problem:** Bei globalen Einsätzen schnitten Fahrzeuge anderer Spieler auf langen Strecken die Kurven ab und schienen neben der Autobahn zu fliegen. Aufgefallen ist das vor allem beim THW, weil es von weit her anrückt
+- **Die Ursache:** Die Karte bekam für jede fremde Fahrt gleich wenige Punkte, egal ob sie 5 oder 300 Kilometer lang war. Wirklich gefahren sind sie immer auf der Straße
+- **Jetzt** bekommt sie deutlich mehr Punkte, und zwar dort, wo die Straße Kurven macht. Auch das Blaulicht dieser Fahrzeuge ist auf langen Strecken wieder zu sehen
 
 **Mobiler Behandlungsplatz**
 

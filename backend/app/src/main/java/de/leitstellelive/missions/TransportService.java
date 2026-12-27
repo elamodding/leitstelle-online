@@ -174,6 +174,9 @@ public class TransportService {
     public void payOnSite(Dismissed dismissed) {
         Person person = dismissed.person;
         double factor = missions.find(person.missionId()).map(TransportService::share).orElse(0.0);
+        if (person.postPaid()) {
+            return;
+        }
         if (person.kind() == Kind.PATIENT && person.needsTransport()) {
             treasury.income(boosters.boosted(Map.of(dismissed.helperId, Math.round(postReward(person) * factor))),
                     "Behandlungsplatz: " + person.name(), "person", person.id());
