@@ -19,6 +19,7 @@ import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/
 import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
+import { frameGap } from '@/lib/quality'
 import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
@@ -650,6 +651,7 @@ let lastError = ''
 /** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
 function animate(time: number) {
   frame = requestAnimationFrame(animate)
+  if (time - lastFrame < frameGap.value) return
   try {
     draw(time)
   } catch (e) {

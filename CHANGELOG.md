@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.90.0
+
+Ruckelt das Spiel bei dir? Jetzt stellst du ein, wie aufwendig es zeichnet, und das Spiel sagt dir, was zu deinem Gerät passt.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Grafik einstellen**
+
+Unter „Einstellungen“ gibt es drei Stufen. Sie gelten nur für das Gerät, an dem du gerade sitzt. Am Spiel selbst ändert sich nichts, Fahrzeuge sind in jeder Stufe gleich schnell und kommen zur gleichen Zeit an.
+
+- **Hoch:** Alles an, wie bisher
+- **Mittel:** Fahrzeuge bewegen sich mit 30 Bildern je Sekunde. Schatten unter den Fahrzeugen, Schnee und Feuerwerk fallen weg, das Blaulicht blinkt weiter
+- **Sparsam:** Fahrzeuge bewegen sich mit 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Animationen, Schatten und Feiertagsdeko sind aus. Gedacht für ältere Laptops, Tablets und Handys
+
+**Empfehlung für dein Gerät**
+
+- **Selbst messen:** Der Knopf „Was passt zu meinem Gerät?“ in den Einstellungen misst ein paar Sekunden lang, wie viele Bilder dein Gerät mit voller Grafik schafft. Danach siehst du die empfohlene Stufe und übernimmst sie mit einem Klick.
+  Am besten misst du, wenn auf der Karte gerade viel los ist
+- **Von selbst:** Läuft das Spiel länger nicht flüssig, erscheint oben ein Hinweis mit der passenden Stufe. „Umstellen“ ändert sie sofort, mit „So lassen“ kommt der Hinweis auf diesem Gerät nicht wieder
+
+**In jeder Stufe schneller**
+
+Das Blaulicht auf der Karte sieht aus wie bisher, wird aber viel sparsamer gezeichnet. In unserem Test mit 60 fahrenden Fahrzeugen und einem künstlich gebremsten Rechner stieg die volle Grafik dadurch von 13 auf 30 bis 40 Bilder je Sekunde. Auch die kleinen Fahrzeuge auf der Anfahrt und die Fortschrittsbalken in der Einsatzliste brauchen weniger Rechenzeit.
+
 ## 0.89.0
 
 Das THW wird größer: zwölf neue Fahrzeuge und Anhänger, vier neue Ausbauten und 28 Einsätze, in denen du sie brauchst. Außerdem sehen Fahrten auf der Karte endlich so schnell aus, wie sie sind.

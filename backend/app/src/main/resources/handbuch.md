@@ -181,6 +181,9 @@ Auf der Anmeldeseite führt „Passwort vergessen?“ zu einem neuen Passwort, p
 ## Hilfe, Ticket, Fehler melden, Kontakt zum Team
 Unter „Hilfe“ im Spiel oder auf Discord im Kanal für Tickets erreichst du das Team. Ist dein Konto verknüpft, siehst du das Ticket an beiden Stellen. Bis jemand vom Team übernimmt, antwortet die KI-Hilfe, wenn sie eingeschaltet ist. Schreibst du, dass dein Problem gelöst ist, schließt sie das Ticket; eine neue Nachricht öffnet es wieder. Bei Fehlern hilft es, wenn du schreibst, was du gemacht hast, was passiert ist und welchen Browser du nutzt.
 
+## Spiel ruckelt, laggt, langsam, Leistung, Grafik, FPS
+Unter „Einstellungen“ stellst du die Grafik auf „Hoch“, „Mittel“ oder „Sparsam“, jeweils nur für dieses Gerät. „Mittel“ spart Schatten, Schnee und Feuerwerk und zeigt Fahrzeuge mit 30 Bildern je Sekunde. „Sparsam“ schaltet auch Animationen, Blinken und Feiertagsdeko ab. Der Knopf „Was passt zu meinem Gerät?“ misst dein Gerät und empfiehlt eine Stufe. Ruckelt das Spiel länger, schlägt es oben von selbst eine Stufe vor. Fahrzeuge kommen in jeder Stufe gleich schnell an.
+
 ## Fenster anordnen, dunkle Karte, zweiter Monitor, Einstellungen, Ton
 Unter „Einstellungen“, „Fenster“ verschiebst du die Fenster und blendest sie ein oder aus. Eine dunkle Karte, Ton, Weihnachtsdeko, Schneeflocken und Hinweise vom Browser stellst du in den Einstellungen ein, jeweils für das Gerät. Unter „Lautstärke“ hat jede Art von Ton einen eigenen Regler: Einsätze, Telefon, Sprechwünsche, Funkstimmen, Telefonstimmen, Hintergrund, Martinshörner und Chat. Dort schaltest du auch den zweiten Monitor ein: Karte und Listen laufen dann in zwei Fenstern. Das zweite Fenster geht gleich auf, später über „Einstellungen“ → „Zweites Fenster“ in der Leiste. Öffnet sich nichts, erlaube im Browser Pop-ups für das Spiel.
 

@@ -5,6 +5,7 @@ import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { formatFactor, formatMinutes, formatNumber } from '@/lib/format'
 import { isRunning, KIND_SHORT, readyRewards } from '@/lib/rewards'
+import { showsTrim } from '@/lib/quality'
 import { decoration } from '@/lib/season'
 import ChristmasTrim from './ChristmasTrim.vue'
 import HolidayTrim from './HolidayTrim.vue'
@@ -20,7 +21,7 @@ const theme = computed(() => {
   const active = game.runningEvents.find((e) => e.event.theme !== 'NONE')
   return active && `theme-${active.event.theme.toLowerCase().replace('_', '-')}`
 })
-const decorated = computed(() => (game.holiday?.decoration && decoration.on.value ? game.holiday.key : undefined))
+const decorated = computed(() => (game.holiday?.decoration && decoration.on.value && showsTrim.value ? game.holiday.key : undefined))
 /** Laufende Booster, je Art der stärkste. */
 const boosts = computed(() => {
   const running = game.world.rewards.active.filter((b) => isRunning(b, game.now)).sort((a, b) => b.factor - a.factor)

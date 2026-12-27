@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatClock, formatDateTime, formatDuration } from '@/lib/format'
 import { pageZoom, tooSmall } from '@/lib/pageZoom'
+import { advice, dismissAdvice, nameOf, takeAdvice, watchSpeed } from '@/lib/quality'
 import UiIcon from './UiIcon.vue'
 
 /** Ankündigungen des Teams und der Countdown bis zur Wartung. */
@@ -35,6 +36,7 @@ function keepSmall() {
 }
 onMounted(() => { measure(); window.addEventListener('resize', measure) })
 onBeforeUnmount(() => window.removeEventListener('resize', measure))
+onBeforeUnmount(watchSpeed())
 </script>
 
 <template>
@@ -43,6 +45,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
     <strong>Dein Browser zeigt die Seite stark verkleinert</strong>
     <span class="text">Drücke Strg und 0, am Mac Cmd und 0, dann passt die Größe wieder.</span>
     <button class="btn" :style="{ fontSize: 'inherit' }" @click="keepSmall">So lassen</button>
+  </p>
+  <p v-if="advice" class="bar" role="status">
+    <span class="text"><strong>Das Spiel läuft auf diesem Gerät nicht flüssig.</strong> Empfohlen ist die Grafik „{{ nameOf(advice) }}“. Ändern kannst du sie jederzeit unter „Einstellungen“.</span>
+    <button class="btn btn-small" @click="takeAdvice">Umstellen</button>
+    <button class="btn btn-small" @click="dismissAdvice">So lassen</button>
   </p>
   <p v-if="game.updating && !game.connected" class="bar" role="status">
     <strong>Das Update läuft gerade</strong>
