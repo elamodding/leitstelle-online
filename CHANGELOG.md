@@ -49,8 +49,9 @@ Stand 2026-12-27.
 **Nach jedem Update sind alle Einsätze erledigt**
 
 - **Was passiert:** Sobald das Spiel nach einem Update wieder läuft, werden einmal alle offenen Einsätze beendet, auch geteilte und Großlagen
-- **Vergütung für begonnene Einsätze:** Sind Fahrzeuge unterwegs oder waren sie schon vor Ort, bekommst du die volle Vergütung, als hättest du den Einsatz abgeschlossen. Einsätze, zu denen niemand
-  alarmiert war, verschwinden ohne Vergütung
+- **Vergütung für begonnene Einsätze:** Sind Fahrzeuge unterwegs oder waren sie schon vor Ort, bekommst du die volle Vergütung, als hättest du den Einsatz abgeschlossen. Bei geteilten
+  Einsätzen bekommen alle ihren Anteil, auch wer erst auf der Anfahrt ist. Einsätze, zu denen niemand alarmiert war, verschwinden ohne Vergütung
+- **Kontrollstellen:** Sie zählen wie beim Beenden von Hand, also für die Zeit, die du schon gestanden hast
 - **Deine Fahrzeuge:** Sie rücken vom Einsatz ab und fahren zurück. Danach kommen neue Einsätze wie gewohnt
 - **Schon bei diesem Update:** Es gilt zum ersten Mal mit dieser Version
 

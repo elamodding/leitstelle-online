@@ -454,6 +454,11 @@ class MissionRepository {
                 .param("id", id).update();
     }
 
+    /** War schon einmal ein Fahrzeug vor Ort? */
+    boolean hadArrival(long id) {
+        return db.sql("SELECT first_arrival_at IS NOT NULL FROM missions WHERE id = :id").param("id", id).query(Boolean.class).single();
+    }
+
     /** Für die Hilfsfrist zählt nur die erste Ankunft. */
     void markArrival(long id, Instant at) {
         db.sql("UPDATE missions SET first_arrival_at = :at WHERE id = :id AND first_arrival_at IS NULL")

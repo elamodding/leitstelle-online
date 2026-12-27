@@ -6,6 +6,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionControl;
+import de.leitstellelive.missions.Operations;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.ranks.RankService;
@@ -74,11 +75,13 @@ public class BulkService implements JobHandler {
     private final PersonnelService personnel;
     private final InboxService inbox;
     private final MissionControl missions;
+    private final Operations operations;
     private final JobService jobs;
     private final TransactionTemplate tx;
 
     BulkService(JdbcClient db, Json json, PlayerService players, PersonnelService personnel, InboxService inbox,
-                MissionControl missions, JobService jobs, TransactionTemplate tx) {
+                MissionControl missions, Operations operations, JobService jobs, TransactionTemplate tx) {
+        this.operations = operations;
         this.db = db;
         this.json = json;
         this.players = players;
@@ -199,13 +202,13 @@ public class BulkService implements JobHandler {
             case CREDITS -> players.bookCredits(target, r.amount, r.text);
             case TRAINING -> personnel.teach(target, r.training, null);
             case MESSAGE -> inbox.send(target, r.title, r.text);
-            case MISSIONS -> missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward) && (!Boolean.TRUE.equals(r.handled) || handled(target)));
+            case MISSIONS -> {
+                if (Boolean.TRUE.equals(r.handled)) {
+                    operations.wrapUp(target);
+                } else {
+                    missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward));
+                }
+            }
         }
-    }
-
-    /** In Bearbeitung: Es sind Fahrzeuge unterwegs oder waren schon vor Ort. */
-    private boolean handled(long mission) {
-        return db.sql("SELECT EXISTS (SELECT 1 FROM missions WHERE id = :id AND first_arrival_at IS NOT NULL) "
-                + "OR EXISTS (SELECT 1 FROM mission_vehicles WHERE mission_id = :id AND state <> 'RELEASED')").param("id", mission).query(Boolean.class).single();
     }
 }

@@ -59,7 +59,7 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     public void run(ApplicationArguments args) {
         db.sql("SELECT DISTINCT b.user_id FROM buildings b JOIN building_types t ON t.id = b.type_id "
                         + "WHERE b.user_id IS NOT NULL AND NOT b.volunteer "
-                        + "AND EXISTS (SELECT 1 FROM personnel p WHERE p.building_id = b.id) "
+                        + "AND (coalesce((t.properties_json->>'personnel')::int, 0) > 0 OR EXISTS (SELECT 1 FROM personnel p WHERE p.building_id = b.id)) "
                         + "AND NOT coalesce((t.properties_json->>'freeStaff')::boolean, false)")
                 .query(Long.class).list().forEach(this::plan);
     }

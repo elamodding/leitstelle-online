@@ -1153,11 +1153,16 @@ public class MissionService {
 
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
+        complete(mission, now, false);
+    }
+
+    /** @param early vor dem Ende der Arbeit: Auch Fahrzeuge auf dem Weg dorthin zählen für die Aufteilung */
+    private void complete(Mission mission, Instant now, boolean early) {
         long missionId = mission.id();
         care.clearPosts(missionId, now);
         long led = leadership(mission);
         long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now);
-        Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0));
+        Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0, early));
         int before = 0;
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
@@ -1180,13 +1185,17 @@ public class MissionService {
      * der Personen beitrugen. Sonst lohnte es sich, überzählige mitzuschicken. Bringt ein Zugführer mehr Credits ({@code led}),
      * zählt auch das erste Fahrzeug, von dem aus einer führt.
      */
-    private Map<Long, Long> shares(Mission mission, long credits, boolean led) {
+    private Map<Long, Long> shares(Mission mission, long credits, boolean led, boolean early) {
         if (mission.allianceId() == null && !mission.global()) {
             return Map.of(mission.userId(), credits);
         }
         List<Vehicle> present = present(mission.id());
         List<Long> order = missions.arrivalOrder(mission.id());
         present.sort(Comparator.comparingInt(v -> order.indexOf(v.id())));
+        if (early) {
+            present.addAll(without(vehicles.ofMission(mission.id()), present));
+            present.addAll(without(vehicles.followersOf(mission.id()), present));
+        }
         Map<String, Integer> needs = PersonCare.allNeeds(persons.ofMission(mission.id()));
         Map<Long, Integer> counts = new TreeMap<>();
         // Social-Media-Konten helfen mit, nehmen den anderen aber nichts weg.
@@ -1313,6 +1322,16 @@ public class MissionService {
         }
         abort(mission, Sql.now());
         return false;
+    }
+
+    /** Beendet einen gesperrten Einsatz vorzeitig: vergütet, wenn jemand dorthin unterwegs ist oder schon da war, sonst ohne. */
+    void wrapUp(Mission mission, Instant now) {
+        if (isWorkedOn(mission) || missions.hadArrival(mission.id())) {
+            care.dismissAll(mission.id());
+            complete(mission, now, true);
+        } else {
+            abort(mission, now);
+        }
     }
 
     /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */

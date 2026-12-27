@@ -1119,6 +1119,9 @@ startet, wird zurückgenommen. Danach „Seite neu laden“.
 „Update planen“ legt Tag und Uhrzeit fest, höchstens 60 Tage voraus. Zum Termin installiert der Server die Version, die dann die neueste ist, gibt es keine neue, passiert nichts. Bis dahin installiert er auch nachts
 nichts von selbst. Die Spieler sehen vorher einen Hinweis mit der Uhrzeit, wie lange vorher steht unter „System“ → „Updates“. „Absagen“ nimmt den Termin zurück. Alles steht im Audit-Log.
 
+Startet eine neue Version zum ersten Mal, beendet der Server einmal alle offenen Einsätze. Volle Vergütung gibt es, wenn Fahrzeuge unterwegs, vorgemerkt oder schon vor Ort waren, sonst keine.
+Kontrollstellen zählen nach der gestandenen Zeit. Der Lauf steht unter „Massenaktionen“ → „Läufe“. Abschalten unter „System“ → „Updates“.
+
 ### Domain und HTTPS
 
 1. Beim Anbieter der Domain einen A-Eintrag auf die IP-Adresse des Servers setzen und warten, bis er gilt

@@ -199,6 +199,23 @@ public class Operations implements JobHandler {
         service.complete(missions.lock(missionId).orElseThrow(), now);
     }
 
+    /**
+     * Beendet einen offenen Einsatz nach einem Update. Vergütet werden nur Einsätze in Bearbeitung, Kontrollstellen wie beim Beenden
+     * durch den Spieler nach der gestandenen Zeit.
+     */
+    @Transactional
+    public void wrapUp(long missionId) {
+        Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN).orElse(null);
+        if (mission == null) {
+            return;
+        }
+        if (isOwn(mission)) {
+            end(mission.userId(), missionId);
+        } else {
+            service.wrapUp(mission, Sql.now());
+        }
+    }
+
     static boolean isOwn(Mission mission) {
         return CHECKPOINT.equals(mission.special()) || mission.unpaid();
     }

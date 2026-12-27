@@ -36,7 +36,12 @@ public class UpdateFinish {
 
     @EventListener(ApplicationReadyEvent.class)
     void started() {
-        run(version);
+        try {
+            run(version);
+        } catch (RuntimeException e) {
+            // Das Spiel startet trotzdem, der nächste Start holt es nach.
+            log.warn("Einsätze nach dem Update nicht beendet", e);
+        }
     }
 
     /** Version und Aktion stehen in einer Transaktion: Bricht der Start ab, holt der nächste es nach, aber nie doppelt. */
