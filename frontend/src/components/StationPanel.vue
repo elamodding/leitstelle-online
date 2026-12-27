@@ -9,6 +9,7 @@ import { formatDuration, formatNumber } from '@/lib/format'
 import { imageUrl } from '@/lib/graphics'
 import { notReadyReason } from '@/lib/staff'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
+import { kindOf } from '@/lib/volunteers'
 import type { Building, Org, StationSummary } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
@@ -36,6 +37,7 @@ const collapsed = ref(new Set<number>())
 
 const orgOf = (b: Building) => game.buildingType.get(b.typeId)?.org ?? 'fire'
 /** Eigenes Zeichen der Wache oder das aus dem Grafikpack, wie auf der Karte. */
+const kindName = (b: Building) => kindOf(b, game.buildingType.get(b.typeId))?.name
 const symbolOf = (b: Building) => game.looks.icon(b.userId, b.id, game.buildingType.get(b.typeId)?.key)
 const matches = (b: Building, key: Filter) => key === 'school' ? b.classrooms > 0 : key === 'alliance' ? !!b.allianceId : orgOf(b) === key
 const stations = computed(() => {
@@ -120,7 +122,8 @@ onBeforeUnmount(() => {
           <OrgIcon v-else :org="orgOf(building)" :size="14" />
           <span class="words">{{ building.name }} <span class="muted">
             <template v-if="building.allianceId">Verbund · </template>
-            <template v-if="building.volunteer">{{ orgOf(building) === 'fire' ? 'FF' : 'Ehrenamt' }} · </template>
+            <template v-if="kindName(building)">{{ kindName(building) }} · </template>
+            <template v-else-if="building.volunteer">{{ orgOf(building) === 'fire' ? 'FF' : 'Ehrenamt' }} · </template>
             <template v-if="building.constructions.length"><span class="work">{{ isUnfinished(building) ? 'im Bau' : 'Ausbau' }}, noch {{ formatDuration(remaining(building.constructions[0]!, game.now)) }}</span> </template>
             <template v-if="building.slots">{{ game.takenSlots(building) }}/{{ building.slots }}</template>
             <template v-if="building.personnelCapacity"> · Personal {{ building.personnel }}/{{ building.personnelCapacity }}</template>

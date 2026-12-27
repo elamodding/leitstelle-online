@@ -165,6 +165,9 @@
             "flexible": {
               "type": "boolean"
             },
+            "atBuild": {
+              "type": "boolean"
+            },
             "refitPlaces": {
               "type": "integer",
               "minimum": 0,

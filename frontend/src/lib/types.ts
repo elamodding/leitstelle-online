@@ -208,6 +208,8 @@ export interface BuildingExtension {
   teaches?: string
   /** Macht die Wache zur Leitstelle mit Disponenten. */
   controlCenter?: boolean
+  /** Art der Wache, nur beim Bau wählbar. */
+  atBuild?: boolean
   /** Erweiterungen mit demselben Namen stehen im Ausbau als ein Block mit Stufen. */
   series?: string
   /** Um so viele Meter reicht das Einsatzgebiet weiter. */

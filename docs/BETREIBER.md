@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.85.0
+
+- **Arten von Wachen:** Jede Erweiterung einer Wache kann unter „Inhalte“ → „Gebäude“ den Haken „Art der Wache“ bekommen. Dann steht sie beim Bau zur Wahl und nicht mehr im Ausbau. Ab Werk ist das
+  die Werkfeuerwehr der Feuerwache. Ihre Bauzeit sinkt von 12 auf 3 Stunden, falls ihr sie nicht verändert habt
+- Die Datenbankmigration V142 läuft automatisch
+
 ## 0.84.0
 
 - **Atemschutz-Nachschub:** Neue Einstellung unter „System“ → „Spieleinstellungen“ → „Einsatztempo“: So viel schneller geht die Arbeit, wenn ein Atemschutzfahrzeug vor Ort ist, ab Werk 20 Prozent. Mit 0

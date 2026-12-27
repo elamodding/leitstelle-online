@@ -35,6 +35,7 @@ class BuildingController {
      * @param vehicle   erstes Fahrzeug, wird gleich bezahlt und kommt mit der fertigen Wache, fehlt für eine leere Wache
      * @param area      gewählter Fachbereich, nur mit Fahrzeug und bei Gebäuden mit dieser Auswahl
      * @param volunteer Freiwillige Feuerwehr statt Berufsfeuerwehr
+     * @param kind      Art der Wache, z. B. Werkfeuerwehr, siehe {@code Catalog.Extension#atBuild}
      * @param control   ILS oder IRLS, nur bei einer Leitstelle
      */
     record BuildRequest(@NotBlank(message = "Gebäudetyp fehlt.") String type,
@@ -46,7 +47,7 @@ class BuildingController {
                         @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
                         @DecimalMin(value = "-180", message = "Ungültige Position.")
                         @DecimalMax(value = "180", message = "Ungültige Position.") double lon,
-                        String vehicle, String area, boolean volunteer,
+                        String vehicle, String area, boolean volunteer, String kind,
                         @Pattern(regexp = "ILS|IRLS", message = "Bitte wähle ILS oder IRLS.") String control) {
     }
 
@@ -103,7 +104,7 @@ class BuildingController {
     @PostMapping
     BuildingService.Building build(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody BuildRequest body) {
         filter.requireClean(body.name);
-        BuildingService.Building building = constructions.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer,
+        BuildingService.Building building = constructions.build(user.id(), body.type, body.name, new LatLon(body.lat, body.lon), body.volunteer, body.kind,
                 body.vehicle == null ? null : type -> vehicles.requireStarter(user.id(), type, body.area,
                         body.vehicle));
         return body.control == null || building.control() == null ? building

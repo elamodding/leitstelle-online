@@ -76,6 +76,9 @@ public class DismantleService {
         if (running != null) {
             db.sql("DELETE FROM constructions WHERE id = :id").param("id", running.id()).update();
         } else {
+            if (extension.atBuild()) {
+                throw ApiException.conflict(extension.name() + ": Das gehört fest zu dieser Wache und lässt sich nicht zurückbauen.");
+            }
             requireUnneeded(before, extension);
             db.sql("UPDATE buildings SET extensions_json = extensions_json - :key, specialization = nullif(specialization, :key) WHERE id = :id")
                     .param("key", key).param("id", buildingId).update();

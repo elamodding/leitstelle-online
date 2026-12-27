@@ -625,6 +625,9 @@ public class ContentService {
                 }
                 require(!extension.path("controlCenter").asBoolean() || data.path("baseSlots").asInt() > 0,
                         "Eine Leitstelle als Erweiterung gibt es nur bei Wachen.");
+                require(!extension.path("atBuild").asBoolean() || data.path("baseSlots").asInt() > 0 && extension.path("requires").isEmpty()
+                                && extension.path("perBuildings").asInt() + extension.path("minBeds").asInt() == 0 && !extension.has("countsAs") && !extension.path("controlCenter").asBoolean(),
+                        "Beim Bau wählbar ist nur eine Erweiterung einer Wache, die nichts voraussetzt, nicht wie ein anderes Gebäude zählt und keine Leitstelle ist.");
                 require(extension.path("extraRadius").asInt() + extension.path("extraMissions").asInt() == 0 || data.path("baseSlots").asInt() > 0,
                         "Ein größeres Einsatzgebiet und mehr Einsätze gibt es nur bei Wachen.");
                 require(!extension.has("specialization") || earlier.contains(extension.get("specialization").asText()),

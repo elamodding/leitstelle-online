@@ -33,7 +33,7 @@ import RenameSection from './RenameSection.vue'
 import StaffSection from './StaffSection.vue'
 import StationStatistics from './StationStatistics.vue'
 import WorkshopSection from './WorkshopSection.vue'
-import { staffingNames } from '@/lib/volunteers'
+import { staffingOf } from '@/lib/volunteers'
 
 const props = defineProps<{ id: number; start?: 'statistics' | 'expansion' }>()
 const emit = defineEmits<{ close: [] }>()
@@ -78,7 +78,7 @@ const chosen = ref<Tab | undefined>(props.start)
 const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.key ?? (building.value?.slots ? 'vehicles' : building.value?.control && !unfinished.value ? 'dispatchers' : 'overview'))
 const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
-const names = computed(() => staffingNames(type.value?.org))
+const names = computed(() => staffingOf(building.value, type.value))
 /** Wechsel zwischen Ehrenamt und Hauptamt. */
 const type = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
 const locked = computed(() => (new Date(building.value?.staffingLockedUntil ?? 0).getTime() - game.now) / 1000)

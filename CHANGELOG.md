@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.85.0
+
+Beim Bau einer Feuerwache wählst du jetzt zwischen Freiwilliger, Berufs- und Werkfeuerwehr.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Werkfeuerwehr beim Bauen wählen**
+
+- **Neu im Baufenster:** Unter „Was für eine Wache ist es?“ stehen drei Arten zur Wahl. Die Freiwillige Feuerwehr kostet kein Gehalt, rückt aber später aus. Die Berufsfeuerwehr hat feste
+  Besatzungen. Die Werkfeuerwehr ist neu dabei
+- **Was die Werkfeuerwehr kann:** Sie kauft von Anfang an Sonderfahrzeuge wie den Gerätewagen Werkfeuerwehr, das ULF mit Löscharm, den Teleskopmast TM 50 und den Turbolöscher. Dazu bekommt sie Brände
+  und Unfälle in Fabriken, Tanklagern und Chemieparks, zusätzlich zu den gewöhnlichen Einsätzen
+- **Preis und Bauzeit:** Sie kostet 100.000 Credits mehr als eine gewöhnliche Wache, so viel wie bisher der Ausbau. Dafür dauert der Bau der ganzen Wache nur noch 3 Stunden statt 12 für den Ausbau allein
+- **Kein Ausbau mehr:** In der Ausbau-Seite gibt es die Werkfeuerwehr nicht mehr. Eine Wache, die du ohne sie baust, lässt sich später nicht umwandeln
+- **Deine alten Wachen verlieren nichts:** Hast du den Ausbau schon oder läuft er gerade, bleibt alles, wie es ist. Die Wache heißt jetzt Werkfeuerwehr
+- **Haupt- oder nebenberuflich:** Auch bei einer Werkfeuerwehr kannst du später zwischen festen Besatzungen und Kräften, die erst zur Wache fahren, wechseln
+- **Nur Einsätze im Betrieb:** Mit der „Werkfeuerwehr-Spezialisierung“ im Ausbau bekommt die Wache auf Wunsch nur noch Einsätze in Betrieben
+
 ## 0.84.0
 
 Atemschutzfahrzeuge werden endlich gebraucht. Dazu kommen Klimakleber und Demonstrationen als neue Einsätze.
