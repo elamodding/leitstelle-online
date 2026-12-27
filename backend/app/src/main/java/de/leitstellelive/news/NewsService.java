@@ -38,6 +38,9 @@ public class NewsService {
     public record Article(long id, String title, String text, String author, Instant publishedAt, Instant updatedAt) {
     }
 
+    /** Ist das Konto {@code u} gemeint? {@code n} ist die Ankündigung oder das Pop-up. */
+    static final String MEANT = "(n.audience = 'ALL' OR n.audience = 'ALLIANCE' AND n.alliance_id = (SELECT m.alliance_id FROM alliance_members m WHERE m.user_id = u.id) "
+            + "OR n.audience = 'LEVEL' AND " + RankService.between("n.rank_from", "n.rank_to") + ")";
     private static final String SELECT =
             "SELECT n.*, a.name AS alliance FROM announcements n LEFT JOIN alliances a ON a.id = n.alliance_id ";
 
@@ -56,10 +59,7 @@ public class NewsService {
     /** Laufende Ankündigungen für diesen Spieler, Warnungen zuerst. */
     public List<Banner> banners(long userId) {
         return db.sql("SELECT n.id, n.text, n.level FROM announcements n JOIN users u ON u.id = :user "
-                        + "WHERE n.start_at <= now() AND n.end_at > now() AND (n.audience = 'ALL' "
-                        + "OR n.audience = 'ALLIANCE' AND n.alliance_id = (SELECT m.alliance_id FROM alliance_members m "
-                        + "WHERE m.user_id = u.id) OR n.audience = 'LEVEL' AND " + RankService.between("n.rank_from", "n.rank_to") + ") "
-                        + "ORDER BY n.level DESC, n.start_at, n.id")
+                        + "WHERE n.start_at <= now() AND n.end_at > now() AND " + MEANT + " ORDER BY n.level DESC, n.start_at, n.id")
                 .param("user", userId).query((rs, i) -> new Banner(rs.getLong(1), rs.getString(2),
                         Level.valueOf(rs.getString(3)))).list();
     }
@@ -75,13 +75,7 @@ public class NewsService {
     /** Mit Nummer 0 entsteht eine neue. */
     @Transactional(propagation = Propagation.MANDATORY)
     public long save(Announcement a) {
-        if (a.audience == Audience.ALLIANCE && db.sql("SELECT count(*) FROM alliances WHERE id = :id")
-                .param("id", a.allianceId, Types.BIGINT).query(Long.class).single() == 0) {
-            throw ApiException.badRequest("Wähle einen Verbund.");
-        }
-        if (a.audience == Audience.LEVEL) {
-            ranks.requireRange(a.rankFrom, a.rankTo);
-        }
+        requireAudience(db, ranks, a.audience, a.allianceId, a.rankFrom, a.rankTo);
         var statement = a.id == 0 ? db.sql("""
                         INSERT INTO announcements (text, level, audience, alliance_id, rank_from, rank_to, start_at, end_at)
                         VALUES (:text, :level, :audience, :alliance, :rankFrom, :rankTo, :start, :end) RETURNING id""")
@@ -99,6 +93,15 @@ public class NewsService {
         jobs.schedule(WorldRefresh.JOB, id, a.endAt);
         events.publishEvent(new WorldChanged());
         return id;
+    }
+
+    static void requireAudience(JdbcClient db, RankService ranks, Audience audience, Long allianceId, Long rankFrom, Long rankTo) {
+        if (audience == Audience.ALLIANCE && db.sql("SELECT count(*) FROM alliances WHERE id = :id").param("id", allianceId, Types.BIGINT).query(Long.class).single() == 0) {
+            throw ApiException.badRequest("Wähle einen Verbund.");
+        }
+        if (audience == Audience.LEVEL) {
+            ranks.requireRange(rankFrom, rankTo);
+        }
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

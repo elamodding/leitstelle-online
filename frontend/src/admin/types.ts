@@ -705,8 +705,26 @@ export interface Announcement {
   endAt: string
 }
 
+/** Nachricht, die im Spiel als Fenster aufgeht, je Spieler einmal. */
+export interface AdminPopup extends Announcement {
+  title: string
+  button?: string | null
+  link?: string | null
+  /** Konten, für die sie gedacht ist, und wie viele sie schon geschlossen haben. */
+  reach: number
+  read: number
+}
+
+/** Was Spieler für das Video-Fenster hochgeladen und gespeichert haben. */
+export interface VideoUsage {
+  bytes: number
+  maxBytes: number
+  players: { userId: number; name: string; files: number; links: number; bytes: number }[]
+}
+
 export interface Communication {
   announcements: Announcement[]
+  popups: AdminPopup[]
   news: Article[]
   messages: BulkOverview[]
 }

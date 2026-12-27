@@ -50,7 +50,7 @@ import type {
   Mission,
   OwnRequest,
   PlayerSettings,
-  Profile,
+  Popup, Profile,
   PublicConfig,
   RadioMessage,
   StagingArea, DroppedContainer,
@@ -149,6 +149,7 @@ type Dialog =
   | { kind: 'globalSchools'; id?: number }
   | { kind: 'graphics' }
   | { kind: 'sounds' }
+  | { kind: 'videos' }
   /** Gestaltung eines Verbundsmitglieds melden. */
   | { kind: 'graphicsReport'; id: number; name: string }
   | { kind: 'report'; id: number; name: string }
@@ -175,6 +176,7 @@ const CLOCK_MS = 5_000
 
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
+  videoFiles: 3, videoMegabytes: 40, videoLinks: 30,
   checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
@@ -188,7 +190,7 @@ const NO_REWARDS: Rewards = {
   daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },
   specials: [], boostersEnabled: false, boosters: [], active: [],
 }
-const complete = (world: World): World => ({ ...world, rewards: world.rewards ?? NO_REWARDS, holidays: world.holidays ?? [], limits: { ...DEFAULT_LIMITS, ...world.limits } })
+const complete = (world: World): World => ({ ...world, rewards: world.rewards ?? NO_REWARDS, holidays: world.holidays ?? [], popups: world.popups ?? [], limits: { ...DEFAULT_LIMITS, ...world.limits } })
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
@@ -206,8 +208,8 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false },
-    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false },
+    snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], popups: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
   /** Was der Spieler ausgeben kann. Social-Media-Accounts zahlen nie. */
@@ -228,6 +230,10 @@ export const useGame = defineStore('game', () => {
   /** Geschlossene Ankündigungen, nur für diese Sitzung. */
   const hiddenBanners = ref(new Set<number>())
   const banners = computed(() => world.value.banners.filter((b) => !hiddenBanners.value.has(b.id)))
+  /** Mit der Runde, denn das Team kann ein Pop-up allen noch einmal zeigen. */
+  const hiddenPopups = ref(new Set<string>())
+  /** Nachricht des Teams, die als Nächstes aufgeht. */
+  const popup = computed(() => world.value.popups.find((p) => !hiddenPopups.value.has(`${p.id}/${p.round}`)))
   const runningEvents = computed(() => world.value.events.filter((e) => e.running))
   /** Hinweis des Teams, bleibt bis zum Schließen stehen. */
   const notice = ref('')
@@ -749,6 +755,12 @@ export const useGame = defineStore('game', () => {
   function markNewsRead() {
     newsSeen.value = world.value.newsAt ?? ''
     localStorage.setItem('newsSeen', newsSeen.value)
+  }
+
+  /** Geht die Meldung nicht durch, kommt das Pop-up beim nächsten Laden noch einmal. */
+  function closePopup({ id, round }: Popup) {
+    hiddenPopups.value = new Set(hiddenPopups.value).add(`${id}/${round}`)
+    api.readPopup(id).catch(() => undefined)
   }
 
   function hideBanner(id: number) {
@@ -1423,6 +1435,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, largeVehicles, layerMenu, patrols, traffic,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, popup, closePopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, largeVehicles, layerMenu, patrols, traffic,
   }
 })

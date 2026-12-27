@@ -18,6 +18,7 @@ class CommunicationTest extends AdminFixtures {
     @AfterEach
     void reset() {
         db.sql("DELETE FROM announcements").update();
+        db.sql("DELETE FROM popups").update();
         db.sql("DELETE FROM news").update();
         settings.set("feature.tickets", true);
     }
@@ -82,6 +83,49 @@ class CommunicationTest extends AdminFixtures {
                 .status()).isEqualTo(400);
         assertThat(admin.send("PUT", PATH + "/announcements/0", announcement(Map.of("audience", "LEVEL")), true)
                 .status()).isEqualTo(400);
+    }
+
+    private static Map<String, Object> popup(Map<String, Object> changes) {
+        Map<String, Object> result = announcement(Map.of("title", "Großes Update", "text", "**Neu**: Pop-ups"));
+        result.putAll(changes);
+        return result;
+    }
+
+    private static List<String> popups(Client client) {
+        return client.get("/api/v1/world").body().get("popups").findValuesAsText("title");
+    }
+
+    @Test
+    void popupsOpenOnceForEveryoneTheyAreMeantFor() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        Client other = player();
+        Response saved = admin.send("PUT", PATH + "/popups/0", popup(Map.of("button", "Ansehen", "link", "https://example.org/neu")), true);
+        ok(saved);
+        long id = saved.body().get("id").asLong();
+        assertThat(saved.body().get("reach").asLong()).isGreaterThanOrEqualTo(3);
+        ok(admin.send("PUT", PATH + "/popups/0", popup(Map.of("title", "Später", "startAt", Instant.now().plusSeconds(60).toString())), true));
+        ok(admin.send("PUT", PATH + "/popups/0", popup(Map.of("title", "Profis", "audience", "LEVEL", "rankFrom", rank("Lageführer"))), true));
+
+        assertThat(popups(player)).containsExactly("Großes Update");
+        assertThat(player.get("/api/v1/world").body().at("/popups/0/link").asText()).isEqualTo("https://example.org/neu");
+        ok(player.post("/api/v1/news/popups/" + id + "/read", null));
+        ok(player.post("/api/v1/news/popups/" + id + "/read", null));
+        assertThat(popups(player)).isEmpty();
+        assertThat(popups(other)).containsExactly("Großes Update");
+        assertThat(value("SELECT count(*) FROM popup_reads WHERE popup_id = :id", id, Long.class)).isEqualTo(1);
+
+        ok(admin.send("PUT", PATH + "/popups/" + id, popup(Map.of("title", "Berichtigt")), true));
+        assertThat(popups(player)).as("schon geschlossen").isEmpty();
+        ok(admin.send("PUT", PATH + "/popups/" + id, popup(Map.of("title", "Berichtigt", "again", true)), true));
+        assertThat(popups(player)).containsExactly("Berichtigt");
+        assertThat(player.get("/api/v1/world").body().at("/popups/0/round").asInt()).as("geht auch im offenen Spiel wieder auf").isEqualTo(1);
+        ok(delete(admin, PATH + "/popups/" + id));
+        assertThat(popups(player)).isEmpty();
+
+        assertThat(admin.send("PUT", PATH + "/popups/0", popup(Map.of("button", "Ansehen")), true).status()).as("Knopf ohne Link").isEqualTo(400);
+        assertThat(admin.send("PUT", PATH + "/popups/0", popup(Map.of("button", "Ansehen", "link", "javascript:alert(1)")), true).status()).isEqualTo(400);
+        assertThat(player.send("PUT", PATH + "/popups/0", popup(Map.of()), true).status()).isEqualTo(404);
     }
 
     @Test

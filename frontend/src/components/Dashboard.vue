@@ -10,7 +10,7 @@ import { api, viewedPlayer } from '@/lib/api'
 import { firstLook } from '@/creator'
 import { isRinging } from '@/lib/call'
 import { WINDOWS, type Splitter } from '@/lib/layout'
-import { videoPlace } from '@/lib/videoWindow'
+import { mayShow, videoPlace } from '@/lib/videoWindow'
 import { useRinging } from '@/ringing'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
@@ -30,6 +30,7 @@ import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
 import SoundsDialog from './SoundsDialog.vue'
 import GraphicsReport from './GraphicsReport.vue'
+import PopupDialog from './PopupDialog.vue'
 import PracticeDialog from './PracticeDialog.vue'
 import GlobalSchools from './GlobalSchools.vue'
 import GoalsDialog from './GoalsDialog.vue'
@@ -85,6 +86,7 @@ import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
 import VehicleShop from './VehicleShop.vue'
 import UiIcon from './UiIcon.vue'
+import VideosDialog from './VideosDialog.vue'
 import VideoWindow from './VideoWindow.vue'
 import WindowFrame from './WindowFrame.vue'
 
@@ -238,6 +240,9 @@ const chatNew = computed(() => game.shownChat.filter((m) => m.id > chatSeen.valu
 /** Offene Sprechwünsche, damit sie auch bei eingeklapptem Funk auffallen. */
 const calling = computed(() => game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)).length)
 const list = useMissionList()
+const videoAllowed = computed(() => mayShow(videoPlace.value.source, !!game.world.video, game.has, !viewedPlayer))
+/** Ein anderes Video fängt frisch an, ohne Fehler oder Seitenverhältnis des vorigen. */
+const videoKey = computed(() => { const s = videoPlace.value.source; return s.kind === 'TEAM' ? s.kind : s.id })
 const badges = computed<Partial<Record<string, number>>>(() => ({
   chat: chatHidden.value ? chatNew.value : 0,
   radio: calling.value,
@@ -293,7 +298,9 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       </button>
     </nav>
 
-    <VideoWindow v-if="!secondRole && videoPlace.open && game.world.video" />
+    <VideoWindow v-if="!secondRole && videoPlace.open && videoAllowed" :key="videoKey" />
+    <!-- Erst nach dem Einrichten, und nicht mitten im Aussuchen eines Platzes auf der Karte. -->
+    <PopupDialog v-if="game.popup && !secondRole && !viewedPlayer && !setup && !game.placing && !guide.running" :key="`n${game.popup.id}/${game.popup.round}`" :popup="game.popup" @close="game.closePopup(game.popup)" />
     <DialogOverlay />
     <template v-if="!secondRole"><RankUpCard /><CheerCard /></template>
     <SetupDialog v-if="setup" />
@@ -348,6 +355,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <GlobalSchools v-else-if="game.dialog?.kind === 'globalSchools'" :start="game.dialog.id" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" :start="game.dialog.tab" @close="game.dialog = null" />
     <GraphicsDialog v-else-if="game.dialog?.kind === 'graphics'" @close="game.dialog = null" />
+    <VideosDialog v-else-if="game.dialog?.kind === 'videos'" @close="game.dialog = null" />
     <SoundsDialog v-else-if="game.dialog?.kind === 'sounds'" @close="game.dialog = null" />
     <GraphicsReport v-else-if="game.dialog?.kind === 'graphicsReport'" :target="{ userId: game.dialog.id }" :name="`Gestaltung von ${game.dialog.name}`" @close="game.dialog = null" />
     <ReportDialog v-else-if="game.dialog?.kind === 'report'" :id="game.dialog.id" :name="game.dialog.name" @close="game.dialog = null" />

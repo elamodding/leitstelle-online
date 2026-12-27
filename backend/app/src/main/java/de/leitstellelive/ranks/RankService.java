@@ -169,9 +169,10 @@ public class RankService {
         if (gone.isEmpty()) {
             return;
         }
-        for (String column : List.of("rank_from", "rank_to")) {
-            db.sql("UPDATE announcements a SET " + column + " = " + LOWER.formatted("a." + column) + " WHERE " + column
-                    + " IN (:gone)").param("gone", gone).update();
+        for (String table : List.of("announcements", "popups")) {
+            for (String column : List.of("rank_from", "rank_to")) {
+                db.sql("UPDATE " + table + " a SET " + column + " = " + LOWER.formatted("a." + column) + " WHERE " + column + " IN (:gone)").param("gone", gone).update();
+            }
         }
         for (String key : List.of("rankFrom", "rankTo")) {
             String value = "CAST(b.request_json ->> '" + key + "' AS bigint)";
