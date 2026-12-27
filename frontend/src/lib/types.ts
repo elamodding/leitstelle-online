@@ -2641,6 +2641,9 @@ export interface Friend {
   since: string
 }
 
+/** Arten echter Wachen aus OpenStreetMap. */
+export type RealStationGroup = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'hospital'
+
 export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY' | 'SEAT' | 'TOWN'
 
 /** Eine Linie zwischen zwei Gebieten kommt nur einmal vor, `kinds` nennt die Arten beiderseits, mit Leerzeichen getrennt. */

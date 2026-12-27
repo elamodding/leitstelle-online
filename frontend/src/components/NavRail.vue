@@ -8,7 +8,7 @@ import { readyRewards } from '@/lib/rewards'
 import { useBoard } from '@/board'
 import { useFriends } from '@/friends'
 import { useBank, useClinics } from '@/lists'
-import { secondMode } from '@/lib/second'
+import { secondMode, secondRole } from '@/lib/second'
 import { useQuests } from '@/quests'
 import { useSecond } from '@/second'
 import NavGroup from './NavGroup.vue'
@@ -133,7 +133,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     <NavGroup icon="sliders" label="Einstellungen" :title="game.me?.name" :open="group === 'settings'" @update:open="toggle('settings')($event)">
       <button class="item" @click="game.dialog = { kind: 'settings' }"><UiIcon name="person" :size="20" /><span>Spiel und Konto</span></button>
       <button class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
-      <button v-if="second.available && secondMode !== 'off'" class="item wide-only" :title="secondMode === 'map' ? 'Karte auf dem zweiten Monitor zeigen' : 'Listen auf dem zweiten Monitor zeigen'" @click="second.open"><UiIcon name="windows" :size="20" /><span>Zweites Fenster</span></button>
+      <button v-if="second.available && !secondRole" class="item no-phone" :title="secondMode === 'lists' ? 'Listen auf dem zweiten Monitor zeigen' : 'Karte auf dem zweiten Monitor zeigen'" @click="second.open"><UiIcon name="windows" :size="20" /><span>Zweites Fenster</span></button>
       <button v-if="own && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
       <button v-if="own && game.has('soundPacks') && !viewedPlayer" class="item" title="Eigene Klingeltöne, Hörner und Hinweistöne" @click="game.dialog = { kind: 'sounds' }"><UiIcon name="sound" :size="20" /><span>Soundpacks</span></button>
       <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
@@ -168,6 +168,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
   .rail :deep(.item b + .turn) { margin-left: 0; }
   .rail :deep(.item > .turn) { margin-left: auto; }
   .wide-only, .space { display: none !important; }
+  @media (max-width: 767px) { .no-phone { display: none !important; } }
 }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 </style>

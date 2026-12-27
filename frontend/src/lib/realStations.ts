@@ -1,0 +1,166 @@
+/** Echte Wachen aus OpenStreetMap, die sich auf der Karte hervorheben lassen. */
+import L from 'leaflet'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { api } from './api'
+import { buildingIcon, orgIcon } from './icons'
+import type { RealStationGroup } from './types'
+
+export const REAL_STATIONS: { key: RealStationGroup; name: string; one: string; color: string }[] = [
+  { key: 'fire', name: 'Feuerwachen', one: 'Feuerwache', color: '--org-fire' },
+  { key: 'ems', name: 'Rettungswachen', one: 'Rettungswache', color: '--org-ems' },
+  { key: 'police', name: 'Polizeiwachen', one: 'Polizeiwache', color: '--org-police' },
+  { key: 'thw', name: 'THW', one: 'THW', color: '--org-thw' },
+  { key: 'water', name: 'Wasserrettung', one: 'Wasserrettung', color: '--org-water' },
+  { key: 'mountain', name: 'Bergrettung', one: 'Bergrettung', color: '--org-mountain' },
+  { key: 'hospital', name: 'Krankenhäuser', one: 'Krankenhaus', color: '--org-ems' },
+]
+export type RealStation = [lat: number, lon: number, name: string]
+
+const STORED = 'realStations'
+/** Ab dieser Zoomstufe werden aus den Punkten Zeichen mit Namen. */
+const ICON_ZOOM = 11
+const TILE = 256
+/** Rasterweite in Grad, damit eine Kachel nicht alle Wachen durchgehen muss. */
+const CELL = 0.5
+
+/** Wachen nach Rasterzelle. */
+export function sortIntoCells(stations: RealStation[]): Map<string, RealStation[]> {
+  const cells = new Map<string, RealStation[]>()
+  for (const station of stations) {
+    const key = `${Math.floor(station[0] / CELL)}:${Math.floor(station[1] / CELL)}`
+    const cell = cells.get(key)
+    if (cell) cell.push(station)
+    else cells.set(key, [station])
+  }
+  return cells
+}
+export function within(cells: Map<string, RealStation[]>, south: number, west: number, north: number, east: number): RealStation[] {
+  const found: RealStation[] = []
+  for (let y = Math.floor(south / CELL); y <= Math.floor(north / CELL); y++) {
+    for (let x = Math.floor(west / CELL); x <= Math.floor(east / CELL); x++) {
+      for (const s of cells.get(`${y}:${x}`) ?? []) if (s[0] >= south && s[0] <= north && s[1] >= west && s[1] <= east) found.push(s)
+    }
+  }
+  return found
+}
+
+/**
+ * Was angezeigt wird, merkt sich das Gerät. Anfangs ist alles aus.
+ * @param pick Klick auf eine Wache, falsch, wenn dafür gerade nichts ausgewählt wird
+ */
+export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: number; lon: number }) => boolean) {
+  const stored = (localStorage.getItem(STORED) ?? '').split(',')
+  const shown = reactive(Object.fromEntries(REAL_STATIONS.map(({ key }) => [key, stored.includes(key)])) as Record<RealStationGroup, boolean>)
+  const failed = ref(false)
+  /** Arten, die der Server noch nicht eingelesen hat. */
+  const missing = ref<RealStationGroup[]>([])
+  const known = new Map<RealStationGroup, Map<string, RealStation[]>>()
+  const loading = new Set<RealStationGroup>()
+  const markers = L.layerGroup()
+  const active = () => REAL_STATIONS.filter(({ key }) => shown[key] && known.has(key))
+
+  const Dots = L.GridLayer.extend({
+    createTile(coords: L.Coords) {
+      const tile = document.createElement('canvas')
+      const scale = Math.min(2, window.devicePixelRatio || 1)
+      tile.width = tile.height = TILE * scale
+      const context = tile.getContext('2d')
+      const on = map()
+      if (!context || !on) return tile
+      context.scale(scale, scale)
+      const radius = coords.z >= 9 ? 5 : coords.z >= 7 ? 3 : 2
+      const corner = L.point(coords.x, coords.y).multiplyBy(TILE)
+      const nw = on.unproject(corner.subtract([radius, radius]), coords.z)
+      const se = on.unproject(corner.add([TILE + radius, TILE + radius]), coords.z)
+      for (const { key, color } of active()) {
+        context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(color)
+        context.strokeStyle = '#fff'
+        for (const [lat, lon] of within(known.get(key)!, se.lat, nw.lng, nw.lat, se.lng)) {
+          const p = on.project([lat, lon], coords.z).subtract(corner)
+          context.beginPath()
+          context.arc(p.x, p.y, radius, 0, 2 * Math.PI)
+          context.fill()
+          if (radius > 2) context.stroke()
+        }
+      }
+      return tile
+    },
+  }) as unknown as new (options: L.GridLayerOptions) => L.GridLayer
+  let dots: L.GridLayer | undefined
+  /** Bereich, für den die Zeichen schon stehen. */
+  let drawn: { bounds: L.LatLngBounds; zoom: number } | undefined
+  onBeforeUnmount(() => (dots = undefined))
+
+  async function load(key: RealStationGroup) {
+    if (known.has(key) || loading.has(key)) return
+    loading.add(key)
+    try {
+      const stations = await api.realStations(key)
+      missing.value = missing.value.filter((k) => k !== key)
+      if (stations.length) known.set(key, sortIntoCells(stations))
+      else missing.value.push(key)
+      failed.value = false
+    } catch {
+      failed.value = true
+    } finally {
+      loading.delete(key)
+    }
+    dots?.redraw()
+    drawn = undefined
+    draw()
+  }
+
+  function draw() {
+    const on = map()
+    if (!on || !dots) return
+    // Beim Mitfahren rückt die Karte in jedem Bild ein Stück.
+    if (drawn?.zoom === on.getZoom() && drawn.bounds.contains(on.getBounds())) return
+    drawn = undefined
+    markers.clearLayers()
+    const near = on.getZoom() >= ICON_ZOOM
+    if (!active().length || near) dots.remove()
+    else if (!on.hasLayer(dots)) dots.addTo(on)
+    if (!near) return
+    const view = on.getBounds().pad(0.3)
+    drawn = { bounds: view, zoom: on.getZoom() }
+    for (const { key, one, color } of active()) {
+      for (const [lat, lon, name] of within(known.get(key)!, view.getSouth(), view.getWest(), view.getNorth(), view.getEast())) {
+        const symbol = key === 'hospital' ? buildingIcon('hospital', 'ems') : orgIcon(key)
+        const text = document.createElement('span')
+        text.textContent = name || one
+        const marker = L.marker([lat, lon], {
+          icon: L.divIcon({ className: '', html: `<div class="real-station" style="--org: var(${color})">${symbol}</div>`, iconSize: [26, 26] }), alt: name || one, zIndexOffset: -500,
+        }).bindTooltip(text, { direction: 'top', offset: [0, -14] })
+        marker.on('click', () => {
+          if (!pick({ lat, lon })) marker.openTooltip()
+        }).addTo(markers)
+      }
+    }
+  }
+
+  /** Einmal aufrufen, sobald die Karte steht. */
+  function start() {
+    const on = map()
+    if (!on) return
+    // Unter eigenen Wachen und Einsätzen, Klicks gehen durch.
+    const pane = on.createPane('real-stations')
+    pane.style.zIndex = '420'
+    pane.style.pointerEvents = 'none'
+    dots = new Dots({ pane: 'real-stations', tileSize: TILE })
+    markers.addTo(on)
+    on.on('moveend', draw)
+    refresh()
+  }
+  function refresh() {
+    for (const { key } of REAL_STATIONS) if (shown[key]) void load(key)
+    dots?.redraw()
+    drawn = undefined
+    draw()
+  }
+  watch(shown, () => {
+    localStorage.setItem(STORED, REAL_STATIONS.filter((k) => shown[k.key]).map((k) => k.key).join())
+    refresh()
+  })
+
+  return { shown, failed, missing, start }
+}

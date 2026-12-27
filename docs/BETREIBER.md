@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.80.2
+
+- **Ortsdaten:** Das Update liest sie im Hintergrund einmal neu ein, damit Rettungswachen, Polizeiwachen, THW, Wasser- und Bergrettung auf der Karte erscheinen. Das Spiel läuft dabei weiter. Feuerwachen und Krankenhäuser sind sofort da
+- **Herkunft:** Die Wachen stammen aus OpenStreetMap. Fehlt eine, ist sie dort nicht oder anders eingetragen
+
 ## 0.80.1
 
 - **Absturz am Ende großer Lagen:** Nachgestellt mit 100 Fahrzeugen, 25 verbundenen Spielern und 1 GB Speicher: Die Anwendung lief voll und trennte alle Verbindungen. Mit dieser Version blieb sie bei rund 300 MB, und niemand wurde getrennt

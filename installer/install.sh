@@ -716,7 +716,7 @@ setup_routing() {
 refresh_geodata() {
   step "Ortsdaten"
   local known="SELECT EXISTS (SELECT 1 FROM terrain) AND EXISTS (SELECT 1 FROM streets) AND EXISTS (SELECT 1 FROM pois)
-    AND obj_description('pois'::regclass) = 'ortsarten-5'"
+    AND obj_description('pois'::regclass) = 'ortsarten-6'"
   if [[ $(sql -d "$DB" -c "$known") == t ]]; then
     ok "Ortsdaten sind vorhanden"
     return

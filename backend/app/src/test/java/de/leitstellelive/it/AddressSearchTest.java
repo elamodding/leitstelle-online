@@ -79,6 +79,18 @@ class AddressSearchTest extends IntegrationTest {
     }
 
     @Test
+    void realStationsComeFromTheImport() {
+        assertThat(player.get("/api/v1/real-stations/mountain").body()).isEmpty();
+        assertThat(player.get("/api/v1/real-stations/kiosk").status()).isEqualTo(404);
+        db.sql("INSERT INTO pois (kind, name, geom) VALUES ('THW_SITE', 'THW Musterstadt', ST_SetSRID(ST_MakePoint(11.5, 50.25), 4326)::geography)").update();
+        try {
+            assertThat(player.get("/api/v1/real-stations/thw").body().toString()).isEqualTo("[[50.25,11.5,\"THW Musterstadt\"]]");
+        } finally {
+            db.sql("DELETE FROM pois WHERE kind = 'THW_SITE'").update();
+        }
+    }
+
+    @Test
     void findsHousesByStreetNumberAndTown() {
         assertThat(find("Hauptstr. 12, Beburg")).containsExactly("Hauptstraße 12|address|20002|50.002");
         assertThat(find("hauptstrasse 12a adorf")).containsExactly("Hauptstraße 12a|address|10001|52.002");

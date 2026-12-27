@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.80.2
+
+Echte Wachen auf der Karte, ein zweiter Monitor, der sich von selbst öffnet, und Bauplätze an der Küste.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Echte Wachen auf der Karte finden**
+
+- **Wo:** Klick auf „Ebenen“ und dort auf „Echte Wachen“. Du kannst Feuerwachen, Rettungswachen, Polizeiwachen, THW, Wasserrettung, Bergrettung und Krankenhäuser einzeln einblenden. Am Anfang ist alles aus, deine Auswahl merkt sich das Gerät
+- **So sieht es aus:** Von Weitem sind es farbige Punkte. Zoomst du näher heran, werden daraus runde weiße Zeichen, und du siehst den Namen der Wache, wenn du mit der Maus darauf zeigst oder sie antippst
+- **Beim Bauen:** Klickst du beim Bauen auf so ein Zeichen, liegt der Bauplatz genau dort. So stellst du deine Wachen dahin, wo sie auch in Wirklichkeit stehen
+- **Gut zu wissen:** Die Orte stammen aus OpenStreetMap. Fehlt eine Wache, ist sie dort nicht eingetragen. Direkt nach dem Update liest der Server die Orte einmal neu ein, bis dahin sind nur Feuerwachen und Krankenhäuser da
+
+**Zweiter Monitor**
+
+- **Öffnet sich von selbst:** Wählst du unter „Einstellungen“ beim Punkt „Zweiter Monitor“ die Karte oder die Listen aus, geht das zweite Fenster jetzt gleich auf. Vorher ist nach der Auswahl nichts passiert
+- **Immer zu finden:** „Zweites Fenster“ steht jetzt immer in der Leiste unter „Einstellungen“, auch bei kleineren oder vergrößerten Bildschirmen. In den Einstellungen siehst du außerdem, ob es gerade offen ist
+- **Gleich am richtigen Platz:** Chrome und Edge fragen einmal, ob das Spiel deine Bildschirme kennen darf. Erlaubst du es, öffnet sich das Fenster direkt auf dem anderen Monitor. In anderen Browsern ziehst du es selbst hinüber
+- **Wenn nichts aufgeht:** Dann blockiert dein Browser Pop-ups. Das Spiel sagt dir das jetzt, erlaube sie und drücke noch einmal auf „Zweites Fenster“
+
+**Bauen an Küste und Grenze**
+
+- **Was los war:** An manchen Stellen hieß es „Hier liegt kein Baugebiet“, obwohl dort eine Stadt liegt, zum Beispiel in Warnemünde, Norddeich, auf der Lindauer Insel und in Teilen von Wilhelmshaven. Das Spiel hat mit einer zu groben Landesgrenze gerechnet
+- **Was jetzt anders ist:** An Nord- und Ostsee und am Bodensee kannst du jetzt bis an die Hafenkante und auf den Inseln bauen, solange eine Straße in der Nähe ist. Auch Einsätze, Streifenfahrten und Bereitstellungsräume sind dort möglich
+
 ## 0.80.1
 
 Ein wichtiges Zwischenupdate: Große Lagen enden jetzt ohne Verbindungsabbrüche, und Fahrzeuge fahren nacheinander los.

@@ -23,7 +23,8 @@ final class PoiKinds {
      * und kein Betrieb genannt werden. Militärische Orte, Gefängnisse und Grenzübergänge bleiben immer ohne Namen.
      */
     private static final Set<String> NAMED = Set.of("SCHOOL", "KINDERGARTEN", "UNIVERSITY", "HOSPITAL_SITE", "STATION", "SUBWAY", "AIRPORT",
-            "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION", "LOCK");
+            "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION", "LOCK",
+            "POLICE_STATION", "RESCUE_STATION", "THW_SITE", "WATER_RESCUE", "MOUNTAIN_RESCUE");
 
     private static final Map<String, String> AMENITIES = Map.ofEntries(Map.entry("school", "SCHOOL"), Map.entry("kindergarten", "KINDERGARTEN"),
             Map.entry("childcare", "KINDERGARTEN"), Map.entry("university", "UNIVERSITY"), Map.entry("college", "UNIVERSITY"),
@@ -36,7 +37,10 @@ final class PoiKinds {
             Map.entry("events_venue", "VENUE"), Map.entry("exhibition_centre", "VENUE"), Map.entry("conference_centre", "VENUE"),
             Map.entry("community_centre", "VENUE"), Map.entry("townhall", "TOWNHALL"), Map.entry("library", "MUSEUM"),
             Map.entry("veterinary", "VET"), Map.entry("animal_shelter", "ANIMAL_SHELTER"), Map.entry("marketplace", "SQUARE"),
-            Map.entry("fire_station", "FIRE_STATION"), Map.entry("prison", "PRISON"), Map.entry("ferry_terminal", "HARBOUR"));
+            Map.entry("fire_station", "FIRE_STATION"), Map.entry("police", "POLICE_STATION"), Map.entry("prison", "PRISON"), Map.entry("ferry_terminal", "HARBOUR"));
+    /** Nur zum Einblenden auf der Karte, Einsätze entstehen dort nicht. */
+    private static final Map<String, String> RESCUE = Map.of("ambulance_station", "RESCUE_STATION", "water_rescue", "WATER_RESCUE", "water_rescue_station", "WATER_RESCUE",
+            "mountain_rescue", "MOUNTAIN_RESCUE", "disaster_response", "THW_SITE");
     private static final Map<String, String> SHOPS = Map.of("supermarket", "SUPERMARKET", "mall", "MALL", "department_store", "MALL",
             "car_repair", "WORKSHOP", "car", "WORKSHOP");
     private static final Map<String, String> TOURISM = Map.of("hotel", "HOTEL", "hostel", "HOTEL", "guest_house", "HOTEL", "motel", "HOTEL",
@@ -100,7 +104,14 @@ final class PoiKinds {
             // Einzelne Altglascontainer sind kein Recyclinghof.
             return kind.equals("RECYCLING") && !"centre".equals(e.getTag("recycling_type", "")) ? null : kind;
         }
+        kind = RESCUE.get(e.getTag("emergency", ""));
+        if (kind != null) {
+            return kind;
+        }
         String amenity = e.getTag("amenity", "");
+        if (isThw(e, amenity)) {
+            return "THW_SITE";
+        }
         if (amenity.equals("social_facility") && HOMES.contains(e.getTag("social_facility", ""))) {
             return "NURSING_HOME";
         }
@@ -159,6 +170,15 @@ final class PoiKinds {
             return "SQUARE";
         }
         return LANDUSE.get(e.getTag("landuse", ""));
+    }
+
+    /** Ortsverbände sind uneinheitlich eingetragen, meist als Behörde oder Rettungsorganisation mit THW im Namen. */
+    private static boolean isThw(ReaderElement e, String amenity) {
+        if (e.getTag("emergency_service", "").equals("technical")) {
+            return true;
+        }
+        String who = e.getTag("name", "") + " " + e.getTag("operator", "");
+        return (!e.getTag("office", "").isEmpty() || amenity.equals("emergency_service")) && (who.contains("THW") || who.contains("Technisches Hilfswerk"));
     }
 
     private static String traffic(ReaderElement e) {

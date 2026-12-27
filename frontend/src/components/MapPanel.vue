@@ -10,6 +10,7 @@ import { useLayout } from '@/layout'
 import { useClinics, useSites } from '@/lists'
 import { api } from '@/lib/api'
 import { BORDER_KINDS, useBorders } from '@/lib/borders'
+import { REAL_STATIONS, useRealStations } from '@/lib/realStations'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { LOADED, loadingAt, type Loading } from '@/lib/container'
@@ -76,6 +77,13 @@ const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidde
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
 
 const { shown: borders, failed: bordersFailed, missing: bordersMissing, start: startBorders } = useBorders(() => map, computed(() => game.darkMap))
+
+/** Beim Bauen setzt ein Klick auf eine echte Wache den Bauplatz genau dorthin. */
+const { shown: realStations, failed: realStationsFailed, missing: realStationsMissing, start: startRealStations } = useRealStations(() => map, (at) => {
+  if (!game.placing || practicing.value) return false
+  choose(L.latLng(at.lat, at.lon))
+  return true
+})
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -164,21 +172,14 @@ onMounted(async () => {
   }).addTo(map)
   map.attributionControl.setPrefix('Leaflet')
   startBorders()
+  startRealStations()
   L.control.scale({ imperial: false }).addTo(map)
   eventLayer.addTo(map)
   showLayers()
   map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
     if (practicing.value) return
-    if (game.placing?.kind === 'patrol') {
-      if (game.placing.points.length < 15) game.placing.points.push({ lat: e.latlng.lat, lon: e.latlng.lng })
-    }
-    else if (game.placing) {
-      showReach(e.latlng)
-      // Am Handy gibt es keinen Mauszeiger: Erst den Umkreis zeigen, dann bestätigen.
-      if (touch && placeRadius.value) spot.value = { lat: e.latlng.lat, lon: e.latlng.lng }
-      else emit('place', { lat: e.latlng.lat, lon: e.latlng.lng })
-    }
+    if (game.placing) choose(e.latlng)
     else game.selectedVehicleId = undefined
   })
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
@@ -994,6 +995,18 @@ async function savePatrol() {
   game.dialog = { kind: 'plan', tab: 'patrol' }
 }
 
+/** Ein Punkt auf der Karte für das, was gerade gesetzt wird. */
+function choose(at: L.LatLng) {
+  if (game.placing?.kind === 'patrol') {
+    if (game.placing.points.length < 15) game.placing.points.push({ lat: at.lat, lon: at.lng })
+    return
+  }
+  showReach(at)
+  // Am Handy gibt es keinen Mauszeiger: Erst den Umkreis zeigen, dann bestätigen.
+  if (touch && placeRadius.value) spot.value = { lat: at.lat, lon: at.lng }
+  else emit('place', { lat: at.lat, lon: at.lng })
+}
+
 const practicing = computed(() => !!game.me?.practice && game.placing?.kind === 'building')
 const siteLayer = L.layerGroup()
 watch(practicing, (now) => {
@@ -1115,6 +1128,12 @@ watch(visible, () => {
           <p v-if="bordersFailed" class="muted">Die Grenzen ließen sich nicht laden.</p>
           <p v-else-if="bordersMissing.some((kind) => borders[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein.</p>
         </fieldset>
+        <fieldset class="borders">
+          <legend>Echte Wachen</legend>
+          <label v-for="kind in REAL_STATIONS" :key="kind.key"><input v-model="realStations[kind.key]" type="checkbox" /> <i class="dot" :style="{ background: `var(${kind.color})` }" />{{ kind.name }}</label>
+          <p v-if="realStationsFailed" class="muted">Die echten Wachen ließen sich nicht laden.</p>
+          <p v-else-if="realStationsMissing.some((kind) => realStations[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein, oder es ist keiner eingetragen.</p>
+        </fieldset>
         <label><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte</label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
       </div></Transition></Teleport>
@@ -1155,6 +1174,7 @@ watch(visible, () => {
 .borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }
 .borders legend { float: left; width: 100%; padding: 0; font: 700 14px/1.6 var(--font-head); }
 .borders label { display: block; }
+.borders .dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
 .borders p { max-width: 240px; margin: 2px 0; font-size: 13px; }
 .canvas :deep(.border-label span) { position: absolute; translate: -50% -50%; color: #3c3c40; font: 600 13px/1.1 var(--font-head); text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
 .canvas :deep(.border-label.state span) { font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8; }
@@ -1181,7 +1201,7 @@ form.hint p { flex-basis: 100%; margin: 0; }
 .close:hover { background: var(--surface-2); color: #fff; }
 .menu:not(.docked) { max-height: calc(100vh - 190px); overflow-y: auto; }
 /* Am Handy endet das Menü über der unteren Leiste. */
-@media (max-width: 1023px) { .menu:not(.docked) { max-height: calc(100dvh - 255px); } }
+@media (max-width: 1199px) { .menu:not(.docked) { max-height: calc(100dvh - 275px); } }
 .menu.docked { position: fixed; outline: none; z-index: 1300; margin: 0; max-height: calc(100vh - 16px); overflow-y: auto; border-radius: var(--radius-large); box-shadow: var(--shadow); }
 .members { display: grid; gap: 4px; }
 .menu-enter-active, .menu-leave-active { transition: opacity var(--quick), translate var(--quick) var(--ease); }

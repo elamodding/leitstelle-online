@@ -300,7 +300,7 @@ public class BuildingService {
 
     private Plan plan(Catalog.BuildingType type, LatLon position) {
         if (!area.contains(position)) {
-            throw ApiException.badRequest("Hier liegt kein Baugebiet. Gebäude gehen nur innerhalb der Spielkarte.");
+            throw ApiException.badRequest("Hier kannst du nicht bauen: Die Stelle liegt außerhalb des Spielgebiets.");
         }
         var road = routing.snap(position);
         if (road.isEmpty() || road.get().distance() > MAX_ROAD_DISTANCE) {
