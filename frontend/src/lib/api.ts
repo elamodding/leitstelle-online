@@ -26,6 +26,9 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Designs,
   GalleryEntry,
   GraphicsOverview,
+  SoundContent,
+  SoundGalleryEntry,
+  SoundsOverview,
   QuestClaim,
   QuestOverview,
   ImageKind,
@@ -476,6 +479,26 @@ export const api = {
     request<void>('POST', `/api/v1/missions/${missionId}/call/questions`, { question }),
   /** Eigene Worte an den Anrufer. */
   tellCaller: (missionId: number, text: string) => request<void>('POST', `/api/v1/missions/${missionId}/call/talk`, { text }),
+  sounds: () => request<SoundsOverview>('GET', '/api/v1/sounds'),
+  activeSounds: () => request<{ packId?: number | null; content: SoundContent }>('GET', '/api/v1/sounds/active'),
+  /** @param pack Pack eines anderen, an dem man mitarbeitet */
+  uploadSound: (name: string, file: File, pack?: number) =>
+    upload<{ id: string; overview: SoundsOverview }>(`/api/v1/sounds/files?${new URLSearchParams({ name, ...(pack ? { pack: String(pack) } : {}) })}`, file),
+  deleteSound: (id: string) => request<SoundsOverview>('DELETE', `/api/v1/sounds/files/${id}`),
+  createSoundPack: (name: string) => request<{ id: number; overview: SoundsOverview }>('POST', '/api/v1/sounds/packs', { name }),
+  saveSoundPack: (id: number, pack: { name: string; description: string; content: SoundContent; base?: string }) =>
+    request<SoundsOverview>('PUT', `/api/v1/sounds/packs/${id}`, pack),
+  deleteSoundPack: (id: number) => request<SoundsOverview>('DELETE', `/api/v1/sounds/packs/${id}`),
+  inviteToSoundPack: (id: number, name: string) => request<SoundsOverview>('POST', `/api/v1/sounds/packs/${id}/members`, { name }),
+  removeFromSoundPack: (id: number, member: number) => request<SoundsOverview>('DELETE', `/api/v1/sounds/packs/${id}/members/${member}`),
+  submitSoundPack: (id: number) => request<SoundsOverview>('POST', `/api/v1/sounds/packs/${id}/submission`, { rights: true }),
+  withdrawSoundPack: (id: number) => request<SoundsOverview>('DELETE', `/api/v1/sounds/packs/${id}/submission`),
+  chooseSoundPack: (packId: number | null) => request<SoundsOverview>('PUT', '/api/v1/sounds/choice', { packId }),
+  soundGallery: (q: string, page: number) =>
+    request<SoundGalleryEntry[]>('GET', `/api/v1/sounds/gallery?${new URLSearchParams({ q, page: String(page) })}`),
+  adoptSoundPack: (id: number) => request<SoundsOverview>('POST', `/api/v1/sounds/gallery/${id}/adoption`),
+  dropSoundPack: (id: number) => request<SoundsOverview>('DELETE', `/api/v1/sounds/gallery/${id}/adoption`),
+  reportSoundPack: (packId: number, reason: string) => request<void>('POST', '/api/v1/sounds/reports', { packId, reason }),
   graphics: () => request<GraphicsOverview>('GET', '/api/v1/graphics'),
   designs: () => request<Designs>('GET', '/api/v1/graphics/designs'),
   /** @param pack Pack eines anderen, an dem man mitarbeitet */

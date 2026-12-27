@@ -1,7 +1,8 @@
 import { shallowRef } from 'vue'
 import { transmit, callTone, type Approach, type Scene, type Transmission } from './lib/radioSound'
-import { audio } from './lib/sound'
+import { audio, bus, playSample, sampleOf, volumes } from './lib/sound'
 import { clipsFor, speakerOf, type Voices } from './lib/voice'
+import { gainOf } from './lib/volume'
 
 export interface Speaker {
   control?: boolean
@@ -61,8 +62,8 @@ async function next() {
     // Ohne Eingabe des Nutzers verbietet der Browser den Ton, dann verfällt der Funkspruch.
     if (context.state !== 'running') return silence()
     output = context.createGain()
-    output.connect(context.destination)
-    const transmission: Transmission = { clips, scene: scene.filter((s) => !!s), rotor, approach: near(), handheld: !line.speaker.control }
+    output.connect(bus('voice'))
+    const transmission: Transmission = { clips, scene: scene.filter((s) => !!s), rotor, approach: near(), handheld: !line.speaker.control, ambience: gainOf(volumes.ambience) }
     const end = transmit(context, output, transmission, context.currentTime + 0.03)
     timer = setTimeout(proceed, (end - context.currentTime) * 1000 + PAUSE_MS)
   } catch {
@@ -92,10 +93,16 @@ export async function speak(text: string, speaker: Speaker, urgent = false) {
   if (queue.length === 1) void next()
 }
 
+function tone(context: AudioContext) {
+  const own = sampleOf('call')
+  if (own) playSample(own, bus('call'))
+  else callTone(context, bus('call'))
+}
+
 /** Ein Fahrzeug möchte sprechen. Bis der Spieler annimmt, bleibt es bei diesem Ton. */
 export function playCall() {
   const context = audio()
   const asked = Date.now()
   // Ohne Eingabe des Nutzers wartet der Browser, dann käme später alles auf einmal.
-  void context.resume().then(() => Date.now() - asked < 1000 && callTone(context, context.destination))
+  void context.resume().then(() => Date.now() - asked < 1000 && tone(context))
 }

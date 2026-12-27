@@ -1,4 +1,5 @@
 import { hornTones, type Horn } from './siren'
+import type { Sample } from './sound'
 
 /** Hintergrund an der Einsatzstelle, jeweils eine Aufnahme in `public/funk/umgebung`. */
 export type Scene = 'alarm' | 'boat' | 'crowd' | 'engine' | 'fire' | 'hose' | 'monitor' | 'pump' | 'rotor' | 'saw' | 'traffic' | 'wind'
@@ -7,6 +8,8 @@ export type Scene = 'alarm' | 'boat' | 'crowd' | 'engine' | 'fire' | 'hose' | 'm
 export interface Approach {
   /** Fehlt bei Hubschraubern, die hört man am Rotor. */
   horn?: Horn
+  /** Horn aus dem Soundpack */
+  sample?: Sample
   /** Sekunden bis zur Ankunft, vom Beginn des Funkspruchs an */
   arrival: number
 }
@@ -19,6 +22,8 @@ export interface Transmission {
   approach?: Approach
   /** Handfunkgerät an der Einsatzstelle, sonst ein fester Platz mit besserem Mikrofon */
   handheld: boolean
+  /** Lautstärke der Umgebung, 1 = üblich */
+  ambience?: number
 }
 
 /** So lange vor der Ankunft ist ein Fahrzeug zu hören. */
@@ -128,7 +133,7 @@ export function callTone(context: BaseAudioContext, target: AudioNode, start = c
  *
  * @return wann alles vorbei ist, in der Zeit von `context`
  */
-export function transmit(context: BaseAudioContext, target: AudioNode, { clips, scene, rotor, approach, handheld }: Transmission, start: number): number {
+export function transmit(context: BaseAudioContext, target: AudioNode, { clips, scene, rotor, approach, handheld, ambience = 1 }: Transmission, start: number): number {
   const speech = start + LEAD
   const end = speech + clips.reduce((sum, c) => sum + c.duration, 0) + GAP * (clips.length - 1) + TAIL
   const input = radio(context, target, handheld)
@@ -150,11 +155,12 @@ export function transmit(context: BaseAudioContext, target: AudioNode, { clips, 
   }
 
   if (scene.length) {
+    const level = (SCENE_LEVEL * ambience) / Math.sqrt(scene.length)
     // Erst mit gedrückter Taste ist die Umgebung zu hören.
     const background = context.createGain()
     background.gain.setValueAtTime(0, start + 0.05)
-    background.gain.linearRampToValueAtTime(SCENE_LEVEL / Math.sqrt(scene.length), start + 0.12)
-    background.gain.setValueAtTime(SCENE_LEVEL / Math.sqrt(scene.length), end - 0.02)
+    background.gain.linearRampToValueAtTime(level, start + 0.12)
+    background.gain.setValueAtTime(level, end - 0.02)
     background.gain.linearRampToValueAtTime(0, end)
     background.connect(input)
     for (const buffer of scene) loop(context, background, buffer, start + 0.05, end, 1)
@@ -168,12 +174,12 @@ export function transmit(context: BaseAudioContext, target: AudioNode, { clips, 
     for (let i = 0; i <= steps; i++) {
       const time = start + ((end - start) * i) / steps
       const level = loudness(approach.arrival - (time - start))
-      passing.gain[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](level * (approach.horn ? APPROACH_LEVEL : SCENE_LEVEL * 1.6), time)
+      passing.gain[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](ambience * level * (approach.horn ? APPROACH_LEVEL : SCENE_LEVEL * 1.6), time)
       distance.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](900 + level * 3000, time)
     }
     passing.gain.linearRampToValueAtTime(0, end + 0.01)
     passing.connect(distance).connect(input)
-    if (approach.horn) hornTones(context, passing, approach.horn, start + 0.05, Math.min(end, start + approach.arrival))
+    if (approach.horn) hornTones(context, passing, approach.horn, start + 0.05, Math.min(end, start + approach.arrival), approach.sample)
     else if (rotor) loop(context, passing, rotor, start + 0.05, end, 1)
   }
   return end + 0.15

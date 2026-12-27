@@ -157,6 +157,10 @@ public class WorldService {
         limits.put("standbyVehicles", settings.getLong("aid.standby"));
         limits.put("leaderBonus", settings.getDouble("missions.leaderBonus"));
         limits.put("leaderVehicles", settings.getLong("missions.leaderVehicles"));
+        limits.put("soundPacks", settings.getLong("sounds.maxPacks"));
+        limits.put("soundFiles", settings.getLong("sounds.maxFiles"));
+        limits.put("soundMegabytes", settings.getLong("sounds.maxMegabytes"));
+        limits.put("soundSeconds", settings.getLong("sounds.maxSeconds"));
         limits.put("graphicPacks", settings.getLong("graphics.maxPacks"));
         limits.put("graphicImages", settings.getLong("graphics.maxImages"));
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));
@@ -179,7 +183,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions")) {
+                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

@@ -125,6 +125,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
       <button v-if="second.available && secondMode !== 'off'" class="item wide-only" :title="secondMode === 'map' ? 'Karte auf dem zweiten Monitor zeigen' : 'Listen auf dem zweiten Monitor zeigen'" @click="second.open"><UiIcon name="windows" :size="20" /><span>Zweites Fenster</span></button>
       <button v-if="own && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
+      <button v-if="own && game.has('soundPacks') && !viewedPlayer" class="item" title="Eigene Klingeltöne, Hörner und Hinweistöne" @click="game.dialog = { kind: 'sounds' }"><UiIcon name="sound" :size="20" /><span>Soundpacks</span></button>
       <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
     </NavGroup>
   </nav>

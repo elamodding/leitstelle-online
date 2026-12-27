@@ -19,6 +19,7 @@ public class ModerationNews {
 
     public enum Kind {
         PACK("Neues Grafikpack zur Freigabe", true), PACK_REPORT("Grafikpack gemeldet"), DESIGN_REPORT("Gestaltung gemeldet"),
+        SOUND_PACK("Neues Soundpack zur Freigabe", true), SOUND_REPORT("Soundpack gemeldet"),
         MESSAGE_REPORT("Chatnachricht gemeldet"), PROFILE_REPORT("Profil gemeldet"),
         ALLIANCE_IMAGE("Neues Logo oder Banner", true),
         OWN_MISSION("Neuer Einsatz eines Spielers zur Freigabe", true), OWN_MISSION_REPORT("Einsatz eines Spielers gemeldet");

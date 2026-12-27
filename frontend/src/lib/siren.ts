@@ -1,4 +1,4 @@
-import { audio } from './sound'
+import { audio, bus, type Sample } from './sound'
 import type { VehicleType } from './types'
 import { isAirborne } from './vehicles'
 
@@ -39,23 +39,58 @@ const SOUNDS = {
   electric: { wave: 'square', tones: [[440], [585]], length: 0.62, attack: 0.008, cutoff: 1500, gain: 0.045 },
 } as const
 
+/** Aufnahmen sind meist viel lauter ausgesteuert als die erzeugten Hörner. */
+const OWN_LEVEL = 0.25
+
 let output: GainNode | undefined
-let current: Horn | undefined
+let current: Horn | Sample | undefined
+let own: { sample: Sample; source: AudioBufferSourceNode; level: GainNode } | undefined
 let nextTone = 0
 let high = false
 
+/** Das Horn aus dem Soundpack läuft als Schleife, bis ein anderes an der Reihe ist. */
+function playOwn(sample: Sample | undefined, context: AudioContext, target: AudioNode) {
+  if (own?.sample === sample) return
+  if (own) {
+    own.level.gain.setTargetAtTime(0, context.currentTime, 0.04)
+    own.source.stop(context.currentTime + 0.25)
+    own = undefined
+  }
+  if (!sample) return
+  const level = context.createGain()
+  level.gain.value = sample.gain * OWN_LEVEL
+  const source = loopOf(context, sample)
+  source.connect(level).connect(target)
+  source.onended = () => level.disconnect()
+  source.start()
+  own = { sample, source, level }
+}
+
+function loopOf(context: BaseAudioContext, { buffer }: Sample) {
+  const source = context.createBufferSource()
+  source.buffer = buffer
+  source.loop = true
+  return source
+}
+
 /** Regelmäßig aufrufen, solange ein Horn zu hören sein soll. Ohne `horn` verstummt es. */
-export function sound(horn: Horn | undefined, volume = 0) {
+export function sound(horn: Horn | undefined, volume = 0, sample?: Sample) {
   if (!horn && !output) return
   const context = audio()
   if (!output) {
     output = context.createGain()
     output.gain.value = 0
-    output.connect(context.destination)
+    output.connect(bus('horn'))
   }
   output.gain.setTargetAtTime(horn ? volume : 0, context.currentTime, 0.08)
   if (!horn || context.state !== 'running') {
     current = undefined
+    playOwn(undefined, context, output)
+    return
+  }
+  playOwn(sample, context, output)
+  if (sample) {
+    current = sample
     return
   }
   if (horn !== current) {
@@ -71,7 +106,16 @@ export function sound(horn: Horn | undefined, volume = 0) {
 }
 
 /** Das Horn für eine feste Zeit, ohne abgeschnittenen Ton am Ende. */
-export function hornTones(context: BaseAudioContext, target: AudioNode, horn: Horn, start: number, end: number) {
+export function hornTones(context: BaseAudioContext, target: AudioNode, horn: Horn, start: number, end: number, sample?: Sample) {
+  if (sample) {
+    const level = context.createGain()
+    level.gain.value = sample.gain * OWN_LEVEL
+    const source = loopOf(context, sample)
+    source.connect(level).connect(target)
+    source.start(start)
+    source.stop(Math.max(start, end))
+    return
+  }
   for (let at = start, up = false; at < end; up = !up) at = tone(context, target, SOUNDS[horn], at, up)
 }
 

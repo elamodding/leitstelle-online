@@ -193,6 +193,9 @@ public class SocialAccounts {
                         FROM aao_presets WHERE user_id = :source ORDER BY id""").param("copy", copy).param("source", sourceId).update();
         db.sql("INSERT INTO user_graphics (user_id, pack_id, blocked) SELECT :copy, pack_id, blocked FROM user_graphics WHERE user_id = :source")
                 .param("copy", copy).param("source", sourceId).update();
+        // Das gewählte Soundpack gilt je Konto. In der Kopie hört man es mit.
+        db.sql("INSERT INTO user_sounds (user_id, pack_id) SELECT :copy, pack_id FROM user_sounds WHERE user_id = :source")
+                .param("copy", copy).param("source", sourceId).update();
         db.sql("INSERT INTO building_graphics (building_id, pack_id, icon_id, banner_id) SELECT c.id, g.pack_id, g.icon_id, g.banner_id "
                 + "FROM copied_buildings c JOIN building_graphics g ON g.building_id = c.old").update();
 

@@ -1,7 +1,7 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type { OwnMissionEntry, Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
-  GalleryEntry, ImageKind, LoginProvider,
+  GalleryEntry, SoundGalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
   StagingArea, StagingGuest, WeatherKind,
 } from '@/lib/types'
@@ -1100,6 +1100,27 @@ export interface UploadedImage {
   bytes: number
   used: boolean
   /** Wer es hochgeladen hat, darf gerade nichts gestalten. */
+  blocked: boolean
+  createdAt: string
+}
+
+export interface SoundsWork {
+  pending: SoundGalleryEntry[]
+  reports: { packId: number; name: string; reporters: { name: string; reason: string; at: string }[] }[]
+  usage: { files: number; bytes: number; packs: number; published: number }
+}
+
+export interface UploadedSound {
+  id: string
+  name: string
+  userId: number
+  user: string
+  uploaderId?: number | null
+  uploader?: string | null
+  seconds: number
+  bytes: number
+  used: boolean
+  /** Wer ihn hochgeladen hat, darf gerade nichts gestalten. */
   blocked: boolean
   createdAt: string
 }

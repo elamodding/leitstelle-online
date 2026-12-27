@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
+import { playEffect } from '@/lib/sound'
 import { api } from '@/lib/api'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
@@ -196,7 +197,10 @@ async function alarm(goOn = false) {
     bound ? (immediate.value ? 'redirect' : 'followUp') : undefined, lights.value))
   busy.value = false
   if (!result) return
-  if (result.alarmed.length) game.expectLive(asked)
+  if (result.alarmed.length) {
+    game.expectLive(asked)
+    if (game.sound) playEffect('alarm')
+  }
   if (result.rejected.length) {
     game.toast(`${result.rejected.length} Fahrzeug(e) waren nicht mehr verfügbar.`, 'error')
   }

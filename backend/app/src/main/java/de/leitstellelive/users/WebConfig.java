@@ -21,9 +21,9 @@ class WebConfig implements WebMvcConfigurer {
             + "|equipment|aao|courses)(/.*)?|me/(speed|tempo|settings))");
 
     /**
-     * Bilder zählen getrennt: Mit einem großen Grafikpack lädt die Karte weit über hundert auf einmal. Der Browser behält sie danach.
+     * Bilder und Töne zählen getrennt: Mit einem großen Grafikpack lädt die Karte weit über hundert auf einmal. Der Browser behält sie danach.
      */
-    private static final Pattern IMAGE = Pattern.compile("/api/v1/(icons/.*|[a-z-]+/images/[0-9a-f-]+|[a-z]+-images/[0-9a-f-]+)");
+    private static final Pattern IMAGE = Pattern.compile("/api/v1/(icons/.*|[a-z-]+/(images|files)/[0-9a-f-]+|[a-z]+-images/[0-9a-f-]+)");
 
     private final RateLimiter limiter;
 

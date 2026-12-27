@@ -2,6 +2,7 @@ package de.leitstellelive.content;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -69,6 +70,11 @@ public enum Organization {
     }
 
     /** {@code null} bei einem unbekannten Schlüssel. */
+    /** Die Schlüssel aller Organisationen. */
+    public static Set<String> keys() {
+        return BY_KEY.keySet();
+    }
+
     public static Organization of(String key) {
         return BY_KEY.get(key);
     }

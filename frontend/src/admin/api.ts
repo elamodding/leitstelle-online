@@ -1,12 +1,12 @@
 import { request, upload } from '@/lib/api'
-import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
+import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
-  DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
+  DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
-  RankDraft, RankOverview, StaffRole, Team, TextList, TicketOptions, UploadedImage,
+  RankDraft, RankOverview, StaffRole, Team, TextList, TicketOptions, UploadedImage, UploadedSound,
 } from './types'
 
 const ROOT = '/api/v1/admin'
@@ -193,6 +193,14 @@ export const adminApi = {
   takeOverMission: (id: number, base: string) => post(`/moderation/own-missions/${id}/game`, { base }),
   closeMissionReports: (id: number) => remove(`/moderation/own-missions/${id}/reports`),
   blockMissionAuthor: (id: number, blocked: boolean, reason: string) => put(`/moderation/own-missions/players/${id}/block`, { blocked, reason }),
+  sounds: () => get<SoundsWork>('/moderation/sounds'),
+  publishedSoundPacks: (q: string, page: number) => get<SoundGalleryEntry[]>(`/moderation/sounds/packs${query({ q, page })}`),
+  approveSoundPack: (id: number) => post(`/moderation/sounds/packs/${id}/approve`),
+  rejectSoundPack: (id: number, reason: string) => post(`/moderation/sounds/packs/${id}/reject`, { reason }),
+  removeSoundPack: (id: number, reason: string) => post(`/moderation/sounds/packs/${id}/remove`, { reason }),
+  playerSounds: (q: string, page: number) => get<UploadedSound[]>(`/moderation/sounds/files${query({ q, page })}`),
+  deletePlayerSound: (id: string, reason: string) => post(`/moderation/sounds/files/${id}/delete`, { reason }),
+  closeSoundReport: (pack: number) => remove(`/moderation/sounds/reports/${pack}`),
   graphics: () => get<GraphicsWork>('/moderation/graphics'),
   publishedPacks: (q: string, page: number) => get<GalleryEntry[]>(`/moderation/graphics/packs${query({ q, page })}`),
   approvePack: (id: number) => post(`/moderation/graphics/packs/${id}/approve`),

@@ -18,6 +18,7 @@ import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { partsOf, poseRig, type Rig, rigOf } from '@/lib/rig'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
+import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import { pull, type Tow } from '@/lib/trailer'
 import type { Building, BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
@@ -620,7 +621,7 @@ const watchdog = setInterval(() => {
 function draw(time: number) {
   view = map.getBounds().pad(0.15)
   const slow = time - lastSlow > 200
-  let horn: { kind: Horn; volume: number } | undefined
+  let horn: { kind: Horn; volume: number; sample?: Sample } | undefined
   if (visible.vehicles || visible.memberVehicles) {
     const now = game.serverNow()
     for (const [id, marker] of vehicleMarkers) {
@@ -635,9 +636,10 @@ function draw(time: number) {
         }
       }
       if (slow && drive && game.sound && isEmergency(vehicle) && map.getZoom() >= HORN_ZOOM) {
-        const kind = hornOf(game.vehicleType.get(vehicle.typeId), vehicle.airHorn, drive.crossing)
+        const type = game.vehicleType.get(vehicle.typeId)
+        const kind = hornOf(type, vehicle.airHorn, drive.crossing)
         const volume = hornVolume(map.getZoom(), offsetFromCenter(marker))
-        if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume }
+        if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume, sample: hornSample(type, kind) }
       }
     }
     moveResponders(now, time - lastFrame)
@@ -645,7 +647,7 @@ function draw(time: number) {
   moveFlights(game.serverNow(), time - lastFrame)
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
-    sound(horn?.kind, horn?.volume)
+    sound(horn?.kind, horn?.volume, horn?.sample)
     lastSlow = time
   }
   lastFrame = time

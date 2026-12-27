@@ -16,7 +16,8 @@ import { isInReach, isMajor, sharedReach } from './lib/mission'
 import { mentions, splitMentions } from './lib/chat'
 import { notifyHidden } from './lib/desktop'
 import { secondRole } from './lib/second'
-import { playAlert } from './lib/sound'
+import { hornSample, playAlert, playChat, playEffect } from './lib/sound'
+import { loadSamples } from './sounds'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
 import { useBoard } from './board'
@@ -137,6 +138,7 @@ type Dialog =
   /** Schulen des Teams, `id`: gleich diese. */
   | { kind: 'globalSchools'; id?: number }
   | { kind: 'graphics' }
+  | { kind: 'sounds' }
   /** Gestaltung eines Verbundsmitglieds melden. */
   | { kind: 'graphicsReport'; id: number; name: string }
   | { kind: 'report'; id: number; name: string }
@@ -167,7 +169,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
-  majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
+  majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, soundPacks: 0, soundFiles: 0, soundMegabytes: 0, soundSeconds: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
   stagingAreas: 3, plannedSites: 100, loanDays: 14, refitTank: 15, refitPump: 10, refitLoad: 20, refitSpeed: 5, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
 const NO_REWARDS: Rewards = {
@@ -192,7 +194,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -609,6 +611,7 @@ export const useGame = defineStore('game', () => {
     memberBuildings.value = new Map(s.allianceBuildings.map((b) => [b.id, b]))
     mapId++
     void loadDesigns()
+    void loadSounds()
     if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.kind === 'event' || (placing.value && 'alliance' in placing.value && placing.value.alliance))) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
   }
@@ -651,11 +654,13 @@ export const useGame = defineStore('game', () => {
       if (id === worldId) {
         const switched = result.features.allianceMap !== world.value.features.allianceMap
         const redesigned = result.features.graphicPacks !== world.value.features.graphicPacks
+        const resounded = result.features.soundPacks !== world.value.features.soundPacks
         const rewards = world.value.rewards
         world.value = complete(result)
         if (rewards !== NO_REWARDS) announce(rewards)
         if (switched) void loadAllianceMap()
         if (redesigned) void loadDesigns()
+        if (resounded) void loadSounds()
       }
     } catch (e) {
       handleSessionError(e)
@@ -700,6 +705,11 @@ export const useGame = defineStore('game', () => {
     }
     if (loaded) designPause = DESIGN_PAUSE
     if (loaded && id === designId && JSON.stringify(loaded) !== JSON.stringify(designs.value)) designs.value = loaded
+  }
+
+  /** Töne des gewählten Soundpacks. Ohne sie klingt alles wie üblich, ein Fehler stört deshalb nicht weiter. */
+  async function loadSounds() {
+    if (!viewedPlayer) await loadSamples().catch(() => undefined)
   }
 
   function markNewsRead() {
@@ -865,6 +875,7 @@ export const useGame = defineStore('game', () => {
         if (mission) {
           missions.value.delete(id)
           triggerRef(missions)
+          if (success && mission.ownerId === me.value?.id && sound.value && !secondRole) playEffect('done')
           if (success && credits > 0) reward.value = { id, credits, lat: mission.lat, lon: mission.lon }
           if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success')
           // Fremde Einsätze ohne eigene Beteiligung verschwinden still.
@@ -890,6 +901,9 @@ export const useGame = defineStore('game', () => {
       case 'building.updated':
         buildings.value.set(event.data.id, event.data)
         triggerRef(buildings)
+        break
+      case 'sounds.changed':
+        void loadSounds()
         break
       case 'graphics.changed':
         // Nach einer Meldung an alle fragen nicht alle im selben Augenblick.
@@ -951,7 +965,7 @@ export const useGame = defineStore('game', () => {
         if (!event.data.deleted) {
           chat.value = [...chat.value, event.data].sort((a, b) => a.id - b.id).slice(-CHAT_LIMIT)
           if (!isMine(event.data) && !ignored.value.has(event.data.userId)) {
-            if (chatSound.value && !secondRole) playAlert()
+            if (chatSound.value && !secondRole) playChat()
             if (event.data.recipientId || mentions(splitMentions(event.data.text, alliance.value?.members.map((m) => m.name) ?? []), me.value?.name)) {
               notifyHidden('chat', `${event.data.author} schreibt dir`, event.data.text)
             }
@@ -1113,7 +1127,7 @@ export const useGame = defineStore('game', () => {
       .sort((a, b) => a.arrival - b.arrival)[0]
     const type = next && vehicleType.value.get(next.vehicle.typeId)
     const horn = hornOf(type, next?.vehicle.airHorn)
-    return next && (horn || type?.icon === 'helicopter') ? { horn, arrival: next.arrival } : undefined
+    return next && (horn || type?.icon === 'helicopter') ? { horn, sample: hornSample(type, horn), arrival: next.arrival } : undefined
   }
 
   /** Angenommene Sprechwünsche, deren Lagemeldung noch unterwegs ist. */
@@ -1161,6 +1175,7 @@ export const useGame = defineStore('game', () => {
   function toggleChatSound() {
     chatSound.value = !chatSound.value
     localStorage.setItem('chatSound', chatSound.value ? 'on' : 'off')
+    if (chatSound.value) playChat()
   }
 
   /** Verbundsfunk an oder aus. Danach den Zustand laden, denn die Meldungen der anderen fehlen noch. */
@@ -1294,7 +1309,7 @@ export const useGame = defineStore('game', () => {
   return {
     phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
-    serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
+    serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
