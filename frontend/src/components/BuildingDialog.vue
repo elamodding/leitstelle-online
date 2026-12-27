@@ -159,7 +159,7 @@ const departments = computed(() => building.value?.departments
         <MusterLine :building="building" />
         <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
-      <p v-else-if="type?.capacity.personnel && !type.capacity.freeStaff && !building.allianceId && !unfinished" class="text">Hauptamtliche Kräfte · {{ pay }}</p>
+      <p v-else-if="building.personnel && type && !type.capacity.freeStaff && !building.allianceId && !unfinished" class="text">Hauptamtliche Kräfte · {{ pay }}</p>
       <WorkshopSection v-if="type && !unfinished && game.has('refits') && building.userId === game.me?.id && !viewedPlayer && type.extensions.some((e) => e.refitPlaces)" :building="building" :type="type" />
       <CenterSection v-if="building.slots && building.userId === game.me?.id && !viewedPlayer" :building="building" />
       <section v-if="building.userId === game.me?.id || building.allianceId"><h3>Notiz</h3><NoteBox kind="BUILDING" :id="building.id" /></section>

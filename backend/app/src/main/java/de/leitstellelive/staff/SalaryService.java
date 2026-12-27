@@ -5,6 +5,7 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.DutyService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameEvents.BuildingBuilt;
+import de.leitstellelive.core.GameEvents.StaffArrived;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
@@ -58,13 +59,19 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     public void run(ApplicationArguments args) {
         db.sql("SELECT DISTINCT b.user_id FROM buildings b JOIN building_types t ON t.id = b.type_id "
                         + "WHERE b.user_id IS NOT NULL AND NOT b.volunteer "
-                        + "AND coalesce((t.properties_json->>'personnel')::int, 0) > 0 "
+                        + "AND EXISTS (SELECT 1 FROM personnel p WHERE p.building_id = b.id) "
                         + "AND NOT coalesce((t.properties_json->>'freeStaff')::boolean, false)")
                 .query(Long.class).list().forEach(this::plan);
     }
 
     @EventListener
     void onBuilt(BuildingBuilt event) {
+        buildings.find(event.buildingId()).filter(this::paid).ifPresent(b -> plan(b.userId()));
+    }
+
+    /** Mit einer Erweiterung kommt Personal, das es an diesem Gebäude vorher vielleicht nicht gab. */
+    @EventListener
+    void onStaff(StaffArrived event) {
         buildings.find(event.buildingId()).filter(this::paid).ifPresent(b -> plan(b.userId()));
     }
 
@@ -88,8 +95,9 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     }
 
     private boolean paid(Building building) {
-        var capacity = catalog.buildingType(building.typeId()).capacity();
-        return building.allianceId() == null && !building.volunteer() && capacity.personnel() > 0 && !capacity.freeStaff();
+        // Auch ein Krankenhaus mit eigener Rettungswache hat Personal.
+        return building.allianceId() == null && !building.volunteer() && building.personnelCapacity() > 0
+                && !catalog.buildingType(building.typeId()).capacity().freeStaff();
     }
 
     @Override

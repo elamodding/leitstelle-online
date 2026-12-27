@@ -611,6 +611,16 @@ class StationTest extends StaffFixtures {
         assertThat(salaries.run(player.id)).isBetween(Instant.now().plusSeconds(4 * 3600 - 60), Instant.now().plusSeconds(4 * 3600));
         assertThat(credits(player)).isEqualTo(credits - officers * 20L);
 
+        // Ein Krankenhaus hat erst mit der eigenen Rettungswache Personal.
+        String become = "UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'krankenhaus'), extensions_json = CAST(:built AS jsonb) WHERE id = :id";
+        db.sql(become).param("built", "[]").param("id", police).update();
+        assertThat(salaries.run(player.id)).isNull();
+        db.sql(become).param("built", "[\"rettungswache\"]").param("id", police).update();
+        periodPassed(player);
+        long rest = credits(player);
+        assertThat(salaries.run(player.id)).isNotNull();
+        assertThat(credits(player)).isEqualTo(rest - officers * 20L);
+
         db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'wasserrettungswache') WHERE id = :id").param("id", police).update();
         assertThat(salaries.run(player.id)).isNull();
     }

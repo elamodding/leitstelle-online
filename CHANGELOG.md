@@ -39,12 +39,20 @@ Stand 2026-12-27.
 
 - **Wie viel:** Jede hauptamtliche Kraft kostet alle 4 Stunden 20 Credits. Eine Wache mit 20 Leuten kostet also 400 Credits je Abrechnung und 2.400 am Tag
 - **Auch wenn du nicht spielst:** Bisher zahltest du 10 Credits je Person und Stunde, aber nur, solange du gespielt hast. Jetzt ist der Satz halb so hoch, dafür läuft das Gehalt auch, wenn du offline bist
-- **Für wen:** Neu dabei sind alle Wachen mit hauptamtlichem Personal, zum Beispiel Rettungswache, Polizei, Bundeswehr, Zoll und FTZ. Bisher zahlten nur Berufsfeuerwehr und hauptamtliches THW.
+- **Für wen:** Neu dabei sind alle Wachen mit hauptamtlichem Personal, zum Beispiel Rettungswache (auch die am Krankenhaus), Polizei, Bundeswehr, Zoll und FTZ. Bisher zahlten nur Berufsfeuerwehr und hauptamtliche Ortsverbände.
   Für Disponenten gilt derselbe Satz
-- **Kostenlos bleiben:** Freiwillige Feuerwehren und alle anderen ehrenamtlichen Wachen, dazu Wasser-, Berg- und Seenotrettung. Feuerwache, Rettungswache und Ortsverbände kannst du in der Wache unter
+- **Kostenlos bleiben:** Freiwillige Feuerwehren und alle anderen ehrenamtlichen Wachen, dazu Wasser-, Berg- und Seenotrettung. Feuerwache, Rettungswache, Ortsverbände, Heimatschutzstützpunkt und Notfallseelsorge kannst du in der Wache unter
   „Übersicht“ auf Ehrenamtliche umstellen, wenn alle Fahrzeuge zu Hause sind
 - **Keine Schulden:** Reicht dein Guthaben nicht, sinkt es auf 0, aber nie darunter. Niemand kündigt. Solange du kein Fahrzeug hast, zahlst du nichts
 - **Wo du es siehst:** Jede Wache zeigt unter „Übersicht“, was ihr Personal kostet. Die Abbuchungen stehen bei deinen Buchungen als „Gehälter Hauptamtliche“
+
+**Nach jedem Update sind alle Einsätze erledigt**
+
+- **Was passiert:** Sobald das Spiel nach einem Update wieder läuft, werden einmal alle offenen Einsätze beendet, auch geteilte und Großlagen
+- **Vergütung für begonnene Einsätze:** Sind Fahrzeuge unterwegs oder waren sie schon vor Ort, bekommst du die volle Vergütung, als hättest du den Einsatz abgeschlossen. Einsätze, zu denen niemand
+  alarmiert war, verschwinden ohne Vergütung
+- **Deine Fahrzeuge:** Sie rücken vom Einsatz ab und fahren zurück. Danach kommen neue Einsätze wie gewohnt
+- **Schon bei diesem Update:** Es gilt zum ersten Mal mit dieser Version
 
 **Ton bei Sprechwünschen**
 

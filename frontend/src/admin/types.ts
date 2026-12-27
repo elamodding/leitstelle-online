@@ -432,6 +432,8 @@ export interface BulkRequest {
   userIds?: number[]
   /** Nur bei Einsätzen: mit voller Vergütung beenden. */
   reward?: boolean
+  /** Mit `reward`: nur Einsätze in Bearbeitung werden vergütet. */
+  handled?: boolean
 }
 
 export interface BulkOverview {

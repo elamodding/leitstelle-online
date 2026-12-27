@@ -250,6 +250,8 @@
   "updates.hour": 5,
   "updates.plannedAt": null,
   "updates.noticeMinutes": 60,
+  "updates.finishMissions": true,
+  "updates.seenVersion": null,
   "economy.buildingCostFactor": 1.0,
   "economy.vehicleCostFactor": 1.0,
   "game.maxSpeed": 5,

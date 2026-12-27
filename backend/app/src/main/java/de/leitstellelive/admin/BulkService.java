@@ -37,9 +37,14 @@ public class BulkService implements JobHandler {
      * @param userIds    nur diese Spieler, {@code null} = alle
      * @param text       Begründung oder Text der Nachricht
      * @param reward     beendete Einsätze werden voll vergütet, {@code null} bei anderen Aktionen
+     * @param handled    mit {@code reward}: nur Einsätze in Bearbeitung werden vergütet, alle anderen enden ohne
      */
     public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
-                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward) {
+                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward, Boolean handled) {
+        public Request(Action action, Long allianceId, long amount, String training, String title, String text,
+                       Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward) {
+            this(action, allianceId, amount, training, title, text, rankFrom, rankTo, userIds, reward, null);
+        }
     }
 
     public record Overview(long id, String createdBy, Request request, int done, int skipped, int total,
@@ -98,8 +103,9 @@ public class BulkService implements JobHandler {
                         .collect(Collectors.joining(",")), Types.VARCHAR);
     }
 
+    /** @param adminId {@code null}, wenn der Server sie selbst startet */
     @Transactional
-    public long create(long adminId, Request request) {
+    public long create(Long adminId, Request request) {
         int total = count(request);
         if (total == 0) {
             throw ApiException.conflict(request.action == Action.MISSIONS ? "Gerade ist kein passender Einsatz offen."
@@ -107,7 +113,7 @@ public class BulkService implements JobHandler {
         }
         long id = db.sql("INSERT INTO bulk_actions (created_by, request_json, total) "
                         + "VALUES (:admin, :request::jsonb, :total) RETURNING id")
-                .param("admin", adminId).param("request", json.write(request)).param("total", total)
+                .param("admin", adminId, Types.BIGINT).param("request", json.write(request)).param("total", total)
                 .query(Long.class).single();
         jobs.schedule(JOB, id, Sql.now());
         return id;
@@ -193,7 +199,13 @@ public class BulkService implements JobHandler {
             case CREDITS -> players.bookCredits(target, r.amount, r.text);
             case TRAINING -> personnel.teach(target, r.training, null);
             case MESSAGE -> inbox.send(target, r.title, r.text);
-            case MISSIONS -> missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward));
+            case MISSIONS -> missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward) && (!Boolean.TRUE.equals(r.handled) || handled(target)));
         }
+    }
+
+    /** In Bearbeitung: Es sind Fahrzeuge unterwegs oder waren schon vor Ort. */
+    private boolean handled(long mission) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM missions WHERE id = :id AND first_arrival_at IS NOT NULL) "
+                + "OR EXISTS (SELECT 1 FROM mission_vehicles WHERE mission_id = :id AND state <> 'RELEASED')").param("id", mission).query(Boolean.class).single();
     }
 }

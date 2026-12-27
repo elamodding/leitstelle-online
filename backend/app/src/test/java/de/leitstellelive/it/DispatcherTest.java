@@ -251,9 +251,9 @@ class DispatcherTest extends StaffFixtures {
         hire(player, value("SELECT max(id) FROM buildings WHERE user_id = :id", player.id, Long.class));
         away(player, "3 hours");
         long before = credits(player);
-        int crew = value("SELECT count(*) FROM personnel WHERE building_id = :id", station, Integer.class);
+        int crew = value("SELECT count(*) FROM personnel WHERE user_id = :id", player.id, Integer.class);
         salaries.run(player.id);
-        assertThat(credits(player)).as("Wache und beide Disponenten").isEqualTo(before - (crew + 2) * 20L);
+        assertThat(credits(player)).as("alle drei Wachen und beide Disponenten").isEqualTo(before - (crew + 2) * 20L);
     }
 
     @Test

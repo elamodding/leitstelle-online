@@ -14,13 +14,17 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Discord, Bereiche der Verbünde:** Jeder Verbund bekommt seinen Bereich jetzt sofort mit der Gründung. Bisher wartete der Bot, bis jemand aus dem Verbund sein Konto verknüpft hatte und auf dem Server
   war. Fehlende Bereiche legt er nach dem Update nach und nach an. Wird der Platz knapp, weichen Bereiche, die seit mindestens einer Stunde niemand sieht. Unter „Discord“ → „Überblick“ steht bei jedem Verbund ohne
   Bereich der Grund. Abschalten könnt ihr das unter „Kanäle und Texte“ mit dem Haken „Sofort anlegen“
-- **Einzelruf:** Mit KI formulierte die Besatzung frei, und solche Sätze las der Browser vor. Jetzt bewertet die KI nur noch die Auskunft, gesprochen wird ein aufgenommener Satz. Mit eigenen Stimmen
+- **Einzelruf:** Mit KI formulierte die Besatzung frei, und solche Sätze las der Browser vor. Jetzt bewertet die KI nur noch die Auskunft, gesprochen wird ein aufgenommener Satz. Nur bei Rückfragen antwortet sie weiter frei. Mit eigenen Stimmen
   („KI“ → „Echte Stimmen einrichten“) bleibt das freie Gespräch. Schalter: „System“ → „Spieleinstellungen“ → „Funktionen“
 - **Gehalt:** Alle Hauptamtlichen kosten jetzt Geld, auch wenn der Spieler offline ist, ab Werk alle 4 Stunden 20 Credits je Person. Betrag und Abstand stehen unter „Wirtschaft“ → „Kosten“, mit 0
   Credits ist das Gehalt aus. Der alte Stundensatz entfällt, auch wenn ihr ihn geändert hattet. Unter „Inhalte“ → „Gebäude“ nimmt der Haken „Hauptamtliche kosten hier kein Gehalt“ einen
-  Gebäudetyp aus, ab Werk Wasser-, Berg- und Seenotrettung
+  Gebäudetyp aus, ab Werk Wasser-, Berg- und Seenotrettung. Nehmt ihr ihn irgendwo heraus, gilt das für manche Spieler erst nach dem nächsten Neustart
 - **Werkfeuerwehr:** Habt ihr der Erweiterung eigene Bedingungen gegeben, etwa andere Erweiterungen oder nur jede x-te Wache, entfallen sie mit dem Update
 - **Schreitbagger im Einsatz:** Hängt beim Update gerade einer an einem Fahrzeug im Einsatz, steht er danach an der Wache und muss neu alarmiert werden
+- **Einsätze nach jedem Update:** Startet eine neue Version zum ersten Mal, beendet der Server einmal alle offenen Einsätze, auch Großlagen und globale. Volle Vergütung gibt es nur für Einsätze,
+  zu denen Fahrzeuge unterwegs sind oder schon vor Ort waren. Das läuft als
+  Massenaktion „Update auf …“ und steht dort unter „Läufe“. Ein bloßer Neustart zählt nicht. Schalter: „System“ → „Spieleinstellungen“ → „Updates“. Es gilt schon für dieses Update. Läuft gerade
+  eine globale Lage, plant das Update besser danach
 - Die Datenbankmigrationen V142 bis V144 laufen automatisch
 
 ## 0.84.0
