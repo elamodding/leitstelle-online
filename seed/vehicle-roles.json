@@ -202,5 +202,14 @@
   {"key": "OELSPERRE", "label": "Ölsperren auf Anhänger", "labelPlural": "Ölsperren auf Anhänger"},
   {"key": "SPRENG", "label": "Gerätewagen Sprengen", "labelPlural": "Gerätewagen Sprengen"},
   {"key": "INFRA", "label": "Fachgruppe Infrastruktur", "labelPlural": "Fachgruppen Infrastruktur"},
-  {"key": "ABSPERR", "label": "MTW zum Absperren (Sprengen)", "labelPlural": "MTW zum Absperren (Sprengen)"}
+  {"key": "ABSPERR", "label": "MTW zum Absperren (Sprengen)", "labelPlural": "MTW zum Absperren (Sprengen)"},
+  {"key": "LOGFUE", "label": "Zugtrupp Fachzug Logistik", "labelPlural": "Zugtrupps Fachzug Logistik"},
+  {"key": "BELMOG", "label": "Beleuchtungs-Unimog", "labelPlural": "Beleuchtungs-Unimogs"},
+  {"key": "ANHOV", "label": "Mehrzweckanhänger des Ortsverbands", "labelPlural": "Mehrzweckanhänger des Ortsverbands"},
+  {"key": "ASH", "label": "Abstützsystem Holz", "labelPlural": "Abstützsysteme Holz"},
+  {"key": "KETTENBAGGER", "label": "Kettenbagger", "labelPlural": "Kettenbagger"},
+  {"key": "THWTIEF", "label": "Tieflader für Räumgeräte", "labelPlural": "Tieflader für Räumgeräte"},
+  {"key": "RUS", "label": "Boot Rettung und Sicherung", "labelPlural": "Boote Rettung und Sicherung"},
+  {"key": "NEA300", "label": "Netzersatzanlage 300 kVA", "labelPlural": "Netzersatzanlagen 300 kVA"},
+  {"key": "VLA", "label": "Verkehrsleitanhänger", "labelPlural": "Verkehrsleitanhänger"}
 ]
