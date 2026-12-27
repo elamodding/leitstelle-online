@@ -162,8 +162,9 @@ public class HardReset implements ApplicationRunner {
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
         db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 AND v.unavailable_until IS NULL "
                 + "OR v.out_of_service OR v.crew = 0 AND NOT b.volunteer THEN 6 ELSE 2 END, current_mission_id = NULL, "
-                + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, doctor_due = NULL, doctor_aboard = false, school_trip = false, course_id = NULL, "
+                + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, doctor_due = NULL, doctor_aboard = false, school_trip = false, course_id = NULL, staging_id = NULL, "
                 + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
+        clear("staging_areas");
         // Wer im Unterricht sitzt, bleibt bis zum Ende dort und ist danach gleich zurück.
         db.sql("UPDATE personnel SET trip_vehicle_id = NULL WHERE trip_vehicle_id IS NOT NULL").update();
         db.sql("UPDATE buildings SET muster_json = NULL WHERE muster_json IS NOT NULL").update();

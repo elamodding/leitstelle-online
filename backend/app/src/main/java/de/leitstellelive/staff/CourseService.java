@@ -158,7 +158,7 @@ public class CourseService implements JobHandler {
 
     private static void requireParked(Vehicle vehicle) {
         if (!vehicle.atStation()) {
-            throw ApiException.conflict(vehicle.callsign() + " ist unterwegs. Wähle ein Fahrzeug, das auf der Wache steht.");
+            throw ApiException.conflict(vehicle.callsign() + (vehicle.isStaged() ? " steht im Bereitstellungsraum. " : " ist unterwegs. ") + "Wähle ein Fahrzeug, das auf der Wache steht.");
         }
         if (vehicle.outOfService()) {
             throw ApiException.conflict(vehicle.callsign() + " ist außer Dienst.");

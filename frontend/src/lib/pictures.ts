@@ -84,7 +84,7 @@ const SCENES = {
     + [0, 1, 2, 3].map((i) => person(130 + i * 30, 48, i < 2 ? THW : '#b98500')).join('') + text(280, 74, '+ 2', 24, GOLD) + text(186, 116, 'Neue Leute für deine Wache'),
   training: () => rect(16, 16, 128, 78, '#20462f', 4, 'stroke="#a9865a" stroke-width="5"') + text(80, 46, 'Lehrgang', 14, '#fff') + text(80, 68, 'Atemschutz', 14, '#fff') + person(170, 52, THW) + person(198, 52, THW)
     + arrow(228, 72, 250, 72, GOLD) + person(262, 52, FIRE) + dot(286, 56, 10, GOLD) + line('M281 56l4 4 6-8', '#5a3f00', 3) + text(160, 122, 'Fachkräfte bringen Spezialfahrzeuge auf die Straße'),
-  status: () => ([[1, GREEN, 'frei'], [2, GREEN, 'auf der Wache'], [3, '#f2c80f', 'auf Anfahrt'], [4, '#f08c00', 'am Einsatzort'], [5, '#e03131', 'will sprechen'], [6, '#000', 'nicht bereit']] as [number, string, string][])
+  status: () => ([[1, GREEN, 'frei'], [2, GREEN, 'am Standort'], [3, '#f2c80f', 'auf Anfahrt'], [4, '#f08c00', 'am Einsatzort'], [5, '#e03131', 'will sprechen'], [6, '#000', 'nicht bereit']] as [number, string, string][])
     .map(([n, color, name], i) => status(20 + Math.floor(i / 3) * 150, 18 + (i % 3) * 40, n, color, n === 3 ? '#111' : '#fff') + text(52 + Math.floor(i / 3) * 150, 33 + (i % 3) * 40, name, 13, INK, 'start')).join(''),
   aao: () => [1, 2, 3].map((n, i) => rect(20 + i * 52, 28, 42, 40, i ? '#333' : GOLD, 7, 'stroke="#777" stroke-width="2"') + text(41 + i * 52, 56, String(n), 22, i ? INK : '#111')).join('') + arrow(41, 78, 41, 96, GOLD)
     + truck(14, 100, FIRE, false) + truck(82, 100, FIRE, false) + truck(150, 100, EMS, false) + text(188, 40, 'Eine Taste,', 13, INK, 'start') + text(188, 58, 'alle Fahrzeuge', 13, INK, 'start') + text(188, 76, 'ausgewählt', 13, INK, 'start'),

@@ -37,6 +37,8 @@ class GlobalMissionTest extends AdminFixtures {
         settings.set("global.minPlayers", 3);
         settings.set("global.max", 1);
         settings.set("feature.globalMissions", true);
+        // Den Bereitstellungsraum prüft StagingTest.
+        settings.set("global.stagingHours", 0);
     }
 
     private Map<String, Object> request(int scale) {

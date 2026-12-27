@@ -2,7 +2,7 @@
 import L from 'leaflet'
 import 'leaflet.markercluster'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
-import { orgIcon } from '@/lib/icons'
+import { buildingIcon, orgIcon } from '@/lib/icons'
 import { poseAt } from '@/lib/route'
 import type { Org } from '@/lib/types'
 import { isMajor } from '@/lib/mission'
@@ -142,7 +142,10 @@ function drawRoute() {
 
 function drawShapes() {
   shapeLayer.clearLayers()
-  const { point, area, region } = props.shapes
+  const { point, staging, area, region } = props.shapes
+  if (staging) {
+    L.marker([staging.lat, staging.lon], { icon: icon(`<div class="marker-pin marker-staging">${buildingIcon('staging', 'fire')}</div>`, 34), interactive: false }).addTo(shapeLayer)
+  }
   if (point) {
     L.marker([point.lat, point.lon], { icon: icon('<div class="marker-pin marker-mission marker-special phase-open"></div>', 30), interactive: false }).addTo(shapeLayer)
   }

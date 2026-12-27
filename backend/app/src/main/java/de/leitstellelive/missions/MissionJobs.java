@@ -8,6 +8,7 @@ import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Instant;
@@ -28,6 +29,7 @@ final class MissionJobs {
 
         private final VehicleRepository vehicles;
         private final BuildingService buildings;
+        private final StagingAreas staging;
         private final MissionService missions;
         private final TransportService transports;
         private final PersonnelService personnel;
@@ -35,11 +37,12 @@ final class MissionJobs {
         private final ApplicationEventPublisher events;
         private final TransactionTemplate tx;
 
-        VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, MissionService missions,
+        VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, StagingAreas staging, MissionService missions,
                               TransportService transports, PersonnelService personnel, CourseService courses,
                               ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.buildings = buildings;
+            this.staging = staging;
             this.missions = missions;
             this.transports = transports;
             this.personnel = personnel;
@@ -67,12 +70,16 @@ final class MissionJobs {
             } else if (vehicle.status() == 7) {
                 transports.arrive(vehicle);
             } else if (vehicle.status() == 1) {
-                var home = buildings.find(vehicle.buildingId()).orElseThrow().position();
+                var home = vehicle.stagingId() != null ? staging.position(vehicle.stagingId())
+                        : buildings.find(vehicle.buildingId()).orElseThrow().position();
                 tx.executeWithoutResult(status -> {
                     vehicles.update(vehicle, 2, null, home, null, null, null);
                     personnel.refresh(vehicleId);
                     events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
                 });
+                if (vehicle.stagingId() != null) {
+                    return null;
+                }
                 // Vielleicht ist damit jemand zurück, den ein anderes Fahrzeug zum Ausrücken braucht.
                 personnel.crewWaiting(vehicle.buildingId());
             }

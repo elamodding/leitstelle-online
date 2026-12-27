@@ -58,6 +58,7 @@ const layers = {
 type LookMarker = L.Marker & { look?: string }
 const buildingMarkers = new Map<number, LookMarker>()
 const schoolMarkers = new Map<number, LookMarker>()
+const stagingMarkers = new Map<number, LookMarker>()
 const memberMarkers = new Map<number, LookMarker>()
 type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
 const missionMarkers = new Map<number, MissionMarker>()
@@ -144,6 +145,7 @@ onMounted(async () => {
 
   syncBuildings()
   syncSchools()
+  syncStaging()
   syncMemberBuildings()
   syncMissions()
   syncVehicles()
@@ -248,6 +250,27 @@ function syncSchools() {
       .on('click', () => (game.dialog = { kind: 'globalSchools', id: school.id }))
     marker.look = look
     schoolMarkers.set(school.id, marker)
+    layers.buildings.addLayer(marker)
+  }
+}
+
+/** Eigene Bereitstellungsräume und der globale. Die Zahl zeigt, wie viele eigene Fahrzeuge dort stehen. */
+function syncStaging() {
+  removeMissing(stagingMarkers, game.stagingAreas, layers.buildings)
+  for (const area of game.stagingAreas.values()) {
+    const count = [...game.vehicles.values()].filter((v) => v.stagingId === area.id && v.status === 2).length
+    const look = [area.name, area.lat, area.lon, count].join('|')
+    const old = stagingMarkers.get(area.id)
+    if (old?.look === look) continue
+    if (old) layers.buildings.removeLayer(old)
+    const title = `${area.name}, ${count === 1 ? '1 Fahrzeug steht' : `${count || 'keine'} Fahrzeuge stehen`} bereit`
+    const marker: LookMarker = L.marker([area.lat, area.lon], {
+      icon: icon(`<div class="marker-pin marker-staging${area.userId ? '' : ' marker-global'}">${buildingIcon('staging', 'fire')}${count ? `<b>${count}</b>` : ''}</div>`, '', 34), title,
+    })
+      .bindTooltip(label(title), { direction: 'top', offset: [0, -16] })
+      .on('click', () => (game.dialog = { kind: 'staging', id: area.id }))
+    marker.look = look
+    stagingMarkers.set(area.id, marker)
     layers.buildings.addLayer(marker)
   }
 }
@@ -640,7 +663,7 @@ function turnMarker(marker: VehicleMarker, bearing: number, passed: number) {
 }
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
-const ready = computed(() => [...game.vehicles.values()].filter((v) => v.status === 2)
+const ready = computed(() => [...game.vehicles.values()].filter((v) => v.status === 2 && !v.stagingId)
   .map((v) => `${v.buildingId}:${v.typeId}:${game.buildings.get(v.buildingId)?.volunteer}`).sort().join())
 
 async function loadCoverage() {
@@ -708,7 +731,7 @@ watch([() => game.placing, placeRadius], () => {
   reach = undefined
   spot.value = undefined
   const placing = game.placing
-  if (!placing || placing.kind === 'major' || !placeRadius.value) return void reachLayer.remove()
+  if (!placing || placing.kind === 'major' || placing.kind === 'staging' || !placeRadius.value) return void reachLayer.remove()
   if (placing.kind === 'event') return void reachLayer.addTo(map)
   for (const building of game.buildings.values()) {
     const type = game.buildingType.get(building.typeId)
@@ -771,6 +794,7 @@ watch(() => game.looks, () => {
 })
 watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
 watch(() => game.world.globalSchools, syncSchools)
+watch(() => [[...game.stagingAreas.values()], [...game.vehicles.values()].filter((v) => v.stagingId).map((v) => `${v.stagingId}:${v.status}`).join()], syncStaging)
 watch(() => [...game.shownMissions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], () => {
   syncVehicles()
@@ -847,9 +871,9 @@ watch(visible, () => {
     <!-- In der Einführung steht dasselbe schon in der Leiste darüber. -->
     <Transition name="hint"><div v-if="game.placing && (spot || !guide.running)" class="hint" role="status">
       <template v-if="spot"><template v-if="game.placing.kind === 'event'">In diesem Kreis entstehen die Einsätze des Events. </template><template v-else-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
-        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : 'Hier bauen' }}</button></template>
+        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : game.placing.kind === 'staging' ? 'Hier einrichten' : 'Hier bauen' }}</button></template>
       <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : game.placing.kind === 'staging' ? 'einzurichten' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>

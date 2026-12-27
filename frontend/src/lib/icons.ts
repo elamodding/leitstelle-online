@@ -16,6 +16,7 @@ const ORG_PATHS: Record<MissionOrg, string> = {
 const BUILDING_PATHS: Record<string, string> = {
   hospital: '<path d="M7 4v16M17 4v16M7 12h10"/>',
   'station-doctor': '<path d="M12 4v16M5 8l14 8M19 8L5 16"/>',
+  staging: '<path d="M6 21V4M6 4.5h11l-3 3.5 3 3.5H6M3.5 21h5"/>',
   school: '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.8V16c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-4.2M21.5 9.5V15"/>',
   control: '<path d="M12 21V9M8.5 21h7M9 12.5a4.2 4.2 0 1 1 6 0M6.2 15a8 8 0 1 1 11.6 0"/>',
   'station-air': '<path d="M12 4v5M4 4h16M9 9h5a5 5 0 0 1 5 5v1H9a3 3 0 0 1-3-3 3 3 0 0 1 3-3zM6 11 2.5 9M8 19h11M11 15v4M16 15v4"/>',

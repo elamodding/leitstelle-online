@@ -36,6 +36,7 @@ import type {
   Profile,
   PublicConfig,
   RadioMessage,
+  StagingArea,
   Rewards,
   Right,
   Snapshot,
@@ -62,6 +63,7 @@ export type Placing =
   | { kind: 'building'; name: string; type: BuildingType; alliance: boolean }
   | { kind: 'major'; name: string; template: MajorTemplate }
   | { kind: 'event'; name: string; radius: number; minutes: number; price: number }
+  | { kind: 'staging'; name: string }
   | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
 type Dialog =
@@ -72,6 +74,7 @@ type Dialog =
   /** Fahrzeugkauf für eine Wache. */
   | { kind: 'shop'; id: number }
   | { kind: 'aao' }
+  | { kind: 'staging'; id: number }
   | { kind: 'crewCall' }
   | { kind: 'goals' }
   | { kind: 'practice'; finished?: boolean }
@@ -137,7 +140,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
   majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
-  dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
+  stagingAreas: 3, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
 const NO_REWARDS: Rewards = {
   daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },
@@ -161,7 +164,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -207,6 +210,8 @@ export const useGame = defineStore('game', () => {
   const buildings = shallowRef(new Map<number, Building>())
   const vehicles = shallowRef(new Map<number, Vehicle>())
   const missions = shallowRef(new Map<number, Mission>())
+  /** Eigene Bereitstellungsräume und offene globale. */
+  const stagingAreas = shallowRef(new Map<number, StagingArea>())
   const radio = ref<RadioMessage[]>([])
   /** Einzelruf einer Besatzung. Er bleibt nach dem Ende stehen, bis das Fenster zugeht. */
   const crewCall = ref<CrewCall>()
@@ -535,6 +540,7 @@ export const useGame = defineStore('game', () => {
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
+    stagingAreas.value = new Map(s.stagingAreas.map((a) => [a.id, a]))
     // Ein gerade beendetes Gespräch bleibt im offenen Fenster lesbar.
     if (s.crewCall || dialog.value?.kind !== 'crewCall') crewCall.value = s.crewCall
     radio.value = [...s.radio, ...s.allianceRadio].sort((a, b) => b.id - a.id)
@@ -548,7 +554,7 @@ export const useGame = defineStore('game', () => {
     memberBuildings.value = new Map(s.allianceBuildings.map((b) => [b.id, b]))
     mapId++
     void loadDesigns()
-    if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.kind === 'event' || placing.value?.alliance)) placing.value = null
+    if (!s.alliance && (placing.value?.kind === 'major' || placing.value?.kind === 'event' || (placing.value && 'alliance' in placing.value && placing.value.alliance))) placing.value = null
     if (dialog.value?.kind === 'mission' && !missions.value.has(dialog.value.id)) dialog.value = null
   }
 
@@ -713,6 +719,16 @@ export const useGame = defineStore('game', () => {
         break
       case 'world.changed':
         void loadWorld()
+        break
+      case 'staging.updated':
+        // Ein globaler Raum öffnet sich für alle, auch mitten im Spiel.
+        if (!event.data.userId && !stagingAreas.value.has(event.data.id)) toast(`„${event.data.name}“ ist offen. Du findest ihn unter „Wachen“ und auf der Karte.`)
+        stagingAreas.value.set(event.data.id, event.data)
+        triggerRef(stagingAreas)
+        break
+      case 'staging.removed':
+        if (stagingAreas.value.delete(event.data.id)) triggerRef(stagingAreas)
+        if (dialog.value?.kind === 'staging' && dialog.value.id === event.data.id) dialog.value = null
         break
       case 'globalSchool.updated':
       case 'globalSchool.removed': {
@@ -1153,7 +1169,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,

@@ -238,7 +238,7 @@ public class Turnout {
 
     /** Fahrzeuge auf der Wache, die vor der Abfahrt noch einen Abrollbehälter aufziehen. */
     private Set<Long> containers(Collection<Vehicle> vehicles) {
-        List<Long> parked = vehicles.stream().filter(v -> v.status() == 2).map(Vehicle::id).toList();
+        List<Long> parked = vehicles.stream().filter(v -> v.status() == 2 && v.atStation()).map(Vehicle::id).toList();
         return parked.isEmpty() ? Set.of() : new HashSet<>(db.sql("SELECT e.vehicle_id FROM equipment e JOIN equipment_types t "
                 + "ON t.id = e.type_id WHERE t.kind = 'CONTAINER' AND e.vehicle_id IN (:ids)").param("ids", parked)
                 .query(Long.class).list());
@@ -290,7 +290,7 @@ public class Turnout {
     private static Map<Long, List<Vehicle>> leaving(Collection<Vehicle> vehicles, Map<Long, Building> stations,
                                                     Instant now) {
         return vehicles.stream().filter(v -> stations.containsKey(v.buildingId()))
-                .filter(v -> v.status() == 2 || v.status() == 1
+                .filter(v -> v.status() == 2 && v.atStation() || v.status() == 1
                         && near(v.positionAt(now), stations.get(v.buildingId()).position()))
                 .collect(Collectors.groupingBy(Vehicle::buildingId));
     }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.60.0
+
+Sammle deine Fahrzeuge dort, wo du sie brauchst: Mit Bereitstellungsräumen stehen sie überall in Deutschland für dich bereit.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Bereitstellungsräume:** Unter „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, an jeder Straße in Deutschland. Schicke deine Fahrzeuge dorthin, egal wie
+  weit es ist. Dort stehen sie auf Status 2, rücken von da zu Einsätzen aus und kommen danach wieder dorthin zurück
+- Du holst Fahrzeuge einzeln oder alle zusammen zurück zu ihren Wachen. Löst du den Raum auf, fahren sie von selbst heim. Bis zu drei Räume sind gleichzeitig möglich
+- Deine Räume stehen auf der Karte und über deinen Wachen, mit der Zahl der Fahrzeuge, die dort bereitstehen
+- **Gemeinsamer Bereitstellungsraum:** Plant das Team eine globale Großschadenslage, öffnet 12 Stunden vorher ein Bereitstellungsraum für alle. So sind auch Fahrzeuge
+  von weit her rechtzeitig da. Endet die Lage, fahren alle nach Hause
+
 ## 0.59.0
 
 Das Spiel feiert mit: An Feiertagen wechselt das Aussehen von selbst, und es gibt eigene Missionen, bei denen du Raketen und Weihnachtsmänner anklickst.

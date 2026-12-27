@@ -57,6 +57,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -299,7 +300,7 @@ public class MissionService {
             pickups.forEach(t -> rejected.add(t.vehicle.id()));
         }
 
-        turnout.prepare(trips.stream().map(Trip::vehicle).filter(v -> v.status() == 2).toList());
+        turnout.prepare(trips.stream().map(Trip::vehicle).filter(Vehicle::atStation).toList());
         List<Long> alarmed = new ArrayList<>();
         List<Long> queued = new ArrayList<>();
         tx.executeWithoutResult(status -> {
@@ -334,7 +335,7 @@ public class MissionService {
                     rejected.add(trip.vehicle.id());
                     continue;
                 }
-                if (current.crew() == 0 && (current.status() != 2 || !volunteers.contains(current.buildingId()))) {
+                if (current.crew() == 0 && (!current.atStation() || !volunteers.contains(current.buildingId()))) {
                     // Wird gerade ohne Leute zu einer anderen Wache überführt.
                     rejected.add(trip.vehicle.id());
                     continue;
@@ -357,7 +358,7 @@ public class MissionService {
                 missions.assign(missionId, trip.vehicle.id(), alarmedAt, arrive);
                 if (volunteers.contains(current.buildingId())) {
                     // Umgeleitet oder zurückgerufen behält es seine Leute.
-                    if (current.status() == 2) {
+                    if (current.atStation()) {
                         draws.computeIfAbsent(current.buildingId(), k -> new ArrayList<>()).add(current.id());
                         leaving.add(current.id());
                     }
@@ -432,7 +433,7 @@ public class MissionService {
                 s -> doctors.route(vehicle, start, mission.position()));
     }
 
-    private boolean canLeave(Vehicle vehicle) {
+    boolean canLeave(Vehicle vehicle) {
         return crews.canLeave(catalog.vehicleType(vehicle.typeId(), vehicle.drone()), vehicle.crew(), vehicle.trainings())
                 || doctors.needed(vehicle);
     }
@@ -448,7 +449,7 @@ public class MissionService {
         }
         tx.executeWithoutResult(status -> {
             missions.lock(known.missionId()).orElseThrow();
-            Building station = buildings.lock(known.buildingId()).orElseThrow();
+            buildings.lock(known.buildingId());
             Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
             Instant now = Sql.now();
             // Inzwischen abbestellt oder neu alarmiert?
@@ -458,13 +459,22 @@ public class MissionService {
             }
             missions.setVehicleState(vehicle.missionId(), vehicleId, "RELEASED");
             dropNext(vehicle);
-            vehicles.update(vehicle, 2, null, station.position(), null, null, null);
-            // Vor der Funkmeldung, damit sie nicht wie ein Sprechwunsch wirkt.
-            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
-            pause(vehicle, now);
-            personnel.refresh(vehicleId);
+            standDown(vehicle, now);
             evaluate(vehicle.missionId(), now);
         });
+    }
+
+    /** Es bleibt mangels Leuten auf seiner Wache. Wache und Fahrzeug müssen gesperrt sein. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void standDown(Vehicle vehicle, Instant now) {
+        // Sollte es zu einem Bereitstellungsraum, gehört es jetzt wieder zur Wache.
+        vehicles.setStaging(vehicle.id(), null);
+        vehicles.update(vehicles.find(vehicle.id()).orElseThrow(), 2, null, buildings.find(vehicle.buildingId()).orElseThrow().position(),
+                null, null, null);
+        // Vor der Funkmeldung, damit sie nicht wie ein Sprechwunsch wirkt.
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+        pause(vehicle, now);
+        personnel.refresh(vehicle.id());
     }
 
     /** Meldet das Fahrzeug über Funk ab. Bis die Pause um ist, bleibt es auf der Wache im Status 6. */
@@ -1082,9 +1092,10 @@ public class MissionService {
         }).orElse(false)).toList();
     }
 
+    /** Was in einem Bereitstellungsraum steht, hat der Spieler für etwas anderes vorgesehen, Disponenten lassen es dort. */
     private List<Vehicle> inReach(List<Vehicle> fleet, Mission mission) {
         Instant now = Sql.now();
-        return fleet.stream().filter(v -> v.isAvailable() && inReach(v, v.positionAt(now), mission)).toList();
+        return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && inReach(v, v.positionAt(now), mission)).toList();
     }
 
     private List<Vehicle> deployable(long userId, Mission mission) {

@@ -52,6 +52,15 @@ const stations = computed(() => {
     .map((building) => ({ building, vehicles: vehicles.filter((v) => v.buildingId === building.id) }))
 })
 
+/** Eigene und globale Bereitstellungsräume, beim Suchen nach Namen gefiltert wie die Wachen. */
+const areas = computed(() => (filters.value.size ? [] : [...game.stagingAreas.values()])
+  .filter((a) => `${a.name} ${a.address}`.toLowerCase().includes(search.value.trim().toLowerCase()))
+  .map((area) => {
+    const own = [...game.vehicles.values()].filter((v) => v.stagingId === area.id)
+    const there = own.filter((v) => v.status === 2).length
+    return { area, text: own.length ? [there && `${there} bereit`, own.length - there && `${own.length - there} unterwegs`].filter(Boolean).join(' · ') : 'noch keine Fahrzeuge' }
+  }))
+
 function toggle(id: number) {
   if (!collapsed.value.delete(id)) collapsed.value.add(id)
 }
@@ -101,6 +110,13 @@ onBeforeUnmount(() => {
         <button v-if="filters.size" class="btn btn-small all" @click="filters.clear()">Alle anzeigen</button>
       </div>
     </template>
+    <div v-for="{ area, text } in areas" :key="`a${area.id}`" class="station">
+      <button class="link name" title="Auf der Karte zeigen" @click="game.focusOn(area.lat, area.lon)">
+        <svg class="flag" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 21V4M6 4.5h11l-3 3.5 3 3.5H6M3.5 21h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /></svg>
+        <span class="words">{{ area.name }} <span class="muted">{{ area.userId ? '' : 'für alle · ' }}{{ text }}</span></span>
+      </button>
+      <button class="btn btn-small btn-quiet" @click="game.dialog = { kind: 'staging', id: area.id }">Details</button>
+    </div>
     <section v-for="{ building, vehicles } in stations" :key="building.id">
       <div class="station">
         <button class="link name" :aria-expanded="!collapsed.has(building.id)" @click="toggle(building.id)">
@@ -136,6 +152,7 @@ onBeforeUnmount(() => {
           <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
           <button class="btn btn-small btn-quiet more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
           <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, fittedType(game.vehicleType.get(vehicle.typeId), vehicle), game.trainings, building.volunteer ? game.limits.minBreathing : 0) }}</small>
+          <small v-else-if="vehicle.stagingId" class="reason calm">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Raum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small>
         </li>
         <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
       </ul></div>
@@ -172,6 +189,8 @@ ul { margin: 0; padding: 4px 8px 8px 16px; list-style: none; transition: padding
 .work { color: #e0a526; }
 .more { margin-left: auto; }
 .reason { flex-basis: 100%; padding-left: 28px; color: var(--fms-3); }
+li .calm { color: var(--text-muted); }
+.flag { flex: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
 li > .link { flex: 1 1 110px; min-width: 0; text-align: left; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .filter { flex-wrap: nowrap; overflow-x: auto; } .filter .btn { flex: none; } }

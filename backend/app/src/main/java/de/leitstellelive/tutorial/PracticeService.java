@@ -81,6 +81,8 @@ public class PracticeService {
         // Erst Einsätze, dann Gebäude, dann das Konto: So sperren auch laufende Einsätze.
         db.sql("SELECT id FROM missions WHERE user_id = :id AND NOT major ORDER BY id FOR UPDATE").param("id", userId)
                 .query(Long.class).list();
+        // Wer gerade Fahrzeuge in einen Bereitstellungsraum schickt, sperrt erst den Raum, dann die Wachen.
+        db.sql("SELECT id FROM staging_areas WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", userId).query(Long.class).list();
         List<Long> buildings = db.sql("SELECT id FROM buildings WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", userId)
                 .query(Long.class).list();
         Before before = json.read(db.sql("SELECT practice_json FROM users WHERE id = :id AND practice_json IS NOT NULL FOR UPDATE")
@@ -88,6 +90,7 @@ public class PracticeService {
                 .orElseThrow(() -> ApiException.conflict("Du bist gerade nicht in der Übungsstadt.")), Before.class);
         db.sql("DELETE FROM missions WHERE user_id = :id AND NOT major").param("id", userId).update();
         db.sql("DELETE FROM buildings WHERE user_id = :id").param("id", userId).update();
+        db.sql("DELETE FROM staging_areas WHERE user_id = :id").param("id", userId).update();
         db.sql("DELETE FROM radio_messages WHERE user_id = :id").param("id", userId).update();
         db.sql("DELETE FROM transactions WHERE user_id = :id AND id > :last AND (ref_type IS NULL OR ref_type NOT IN (:gifts))")
                 .param("id", userId).param("last", before.transaction).param("gifts", GIFTS).update();

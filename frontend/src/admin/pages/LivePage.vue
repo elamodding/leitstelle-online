@@ -27,7 +27,7 @@ const tab = ref<'situation' | 'create' | 'history'>('situation')
 const missionId = ref<number>()
 const vehicleId = ref<number>()
 const drawing = ref<Drawing>()
-const shapes = reactive<Shapes>({ point: undefined, area: [], region: [] })
+const shapes = reactive<Shapes>({ point: undefined, staging: undefined, area: [], region: [] })
 const focus = ref<Position & { key: number }>()
 
 const filter = reactive({ text: '', special: false })
@@ -67,11 +67,11 @@ function openVehicle(id: number) {
 const focusOn = (p: Position) => (focus.value = { lat: p.lat, lon: p.lon, key: Date.now() })
 
 function onMapClick(position: Position) {
-  if (drawing.value === 'point') shapes.point = position
+  if (drawing.value === 'point' || drawing.value === 'staging') shapes[drawing.value] = position
   else if (drawing.value) shapes[drawing.value].push(position)
 }
 function reset(shape: Drawing) {
-  if (shape === 'point') shapes.point = undefined
+  if (shape === 'point' || shape === 'staging') shapes[shape] = undefined
   else shapes[shape] = []
 }
 watch(tab, (value) => {
@@ -79,6 +79,7 @@ watch(tab, (value) => {
 })
 function onSent() {
   reset('point')
+  reset('staging')
   reset('area')
   tab.value = 'history'
 }

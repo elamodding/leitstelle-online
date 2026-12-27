@@ -16,7 +16,9 @@ import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.LocationFinder.Location;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.vehicles.StagingAreas;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -57,10 +59,11 @@ public class Deployments {
      * @param asCall     als Notruf, den der Empfänger erst abfragen muss. Nur mit einer Vorlage, die ein Meldebild hat
      * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
      * @param scale      Umfang einer globalen Großschadenslage (nur GLOBAL), 0 = passend zu den aktiven Spielern
+     * @param staging   Ort des Bereitstellungsraums für alle (nur GLOBAL)
      */
     public record Request(Audience audience, Long audienceId, List<LatLon> region, Place place, LatLon point,
                           List<LatLon> area, String template, JsonNode custom, int count, long bonus, String special,
-                          String notice, boolean asCall, boolean activeOnly, int scale, Instant at) {
+                          String notice, boolean asCall, boolean activeOnly, int scale, Instant at, LatLon staging) {
     }
 
     /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
@@ -73,6 +76,8 @@ public class Deployments {
 
     private static final String START_JOB = "deployment.start";
     private static final String ITEM_JOB = "deployment.item";
+    /** So oft sieht eine wartende globale Lage nach, ob sie beginnen kann. */
+    private static final Duration WAIT = Duration.ofMinutes(2);
     private static final int MAX_ITEMS = 2000;
     /** Hinweis zu einer globalen Lage: alle, die gerade im Spiel sind. */
     private static final String PRESENT = "SELECT id FROM users WHERE last_seen >= :since AND session_owner_id IS NULL ORDER BY id";
@@ -85,6 +90,8 @@ public class Deployments {
     private final MissionGenerator generator;
     private final MissionRepository missions;
     private final GlobalMissions globals;
+    private final StagingService staging;
+    private final StagingAreas areas;
     private final Memberships memberships;
     private final BuildingService buildings;
     private final LocationFinder locations;
@@ -94,7 +101,7 @@ public class Deployments {
     private final TransactionTemplate tx;
 
     Deployments(JdbcClient db, Json json, Catalog catalog, MissionService service, MissionGenerator generator,
-                MissionRepository missions, GlobalMissions globals, Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
+                MissionRepository missions, GlobalMissions globals, StagingService staging, StagingAreas areas, Memberships memberships, BuildingService buildings, LocationFinder locations, GameSettings settings,
                 JobService jobs, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
@@ -103,6 +110,8 @@ public class Deployments {
         this.generator = generator;
         this.missions = missions;
         this.globals = globals;
+        this.staging = staging;
+        this.areas = areas;
         this.memberships = memberships;
         this.buildings = buildings;
         this.locations = locations;
@@ -139,8 +148,21 @@ public class Deployments {
             if (r.count != 1) {
                 throw ApiException.badRequest("Globale Großschadenslagen gehen nur einzeln.");
             }
+            globals.requireEnabled();
             if (r.at == null) {
                 globals.requireFree();
+            }
+            long hours = staging.globalHours();
+            if (hours > 0) {
+                // Beim Ausfüllen vergehen ein paar Minuten.
+                if (r.at == null || r.at.isBefore(Sql.now().plus(Duration.ofMinutes(60 * hours - 15)))) {
+                    throw ApiException.badRequest("Der Bereitstellungsraum steht allen " + hours + " Stunden vorher offen. Plane den Beginn "
+                            + "mindestens so weit im Voraus.");
+                }
+                if (r.staging == null) {
+                    throw ApiException.badRequest("Wähle den Ort für den globalen Bereitstellungsraum.");
+                }
+                staging.place(r.staging);
             }
             return;
         }
@@ -163,14 +185,23 @@ public class Deployments {
         return recipients(r).size();
     }
 
+    /** Ort des Bereitstellungsraums, {@code null} ohne. Fragt den Routing-Dienst und gehört deshalb vor die Transaktion. */
+    public Location area(Request r) {
+        return r.audience == Audience.GLOBAL && r.staging != null && staging.globalHours() > 0 ? staging.place(r.staging) : null;
+    }
+
+    /** @param area aus {@link #area} */
     @Transactional
-    public long create(long adminId, Request r) {
+    public long create(long adminId, Request r, Location area) {
         Instant at = r.at == null ? Sql.now() : r.at;
         long id = db.sql("INSERT INTO deployments (created_by, title, request_json, run_at) "
                         + "VALUES (:admin, :title, :request::jsonb, :at) RETURNING id")
                 .param("admin", adminId).param("title", template(r).keyword()).param("request", json.write(r))
                 .param("at", Sql.ts(at)).query(Long.class).single();
         jobs.schedule(START_JOB, id, at);
+        if (area != null) {
+            staging.prepare(id, "Bereitstellungsraum " + template(r).keyword(), area, at);
+        }
         return id;
     }
 
@@ -180,6 +211,7 @@ public class Deployments {
                 .param("id", id).update() == 0) {
             throw ApiException.conflict("Nur geplante Einsätze lassen sich absagen.");
         }
+        staging.closeLater(areas.ofDeployment(id));
     }
 
     public List<Overview> latest() {
@@ -274,12 +306,16 @@ public class Deployments {
                 .map(text -> json.read(text, Request.class));
     }
 
-    /** Nicht privat, sonst liefe der Aufruf aus dem Job am Transaktions-Proxy vorbei ins Leere. */
-    void start(long id) {
-        tx.executeWithoutResult(status -> {
+    /** @return dann noch einmal versuchen, sonst {@code null}. Nicht privat, sonst liefe der Aufruf aus dem Job am Transaktions-Proxy vorbei ins Leere. */
+    Instant start(long id) {
+        return tx.execute(status -> {
             Request r = request(id, "PLANNED").orElse(null);
             if (r == null) {
-                return;
+                return null;
+            }
+            // Im Bereitstellungsraum stehen vielleicht schon viele. Die Lage beginnt, sobald die andere vorbei ist.
+            if (r.audience == Audience.GLOBAL && r.staging != null && globals.isFull()) {
+                return Sql.now().plus(WAIT);
             }
             List<Long> recipients = recipients(r);
             String error = recipients.isEmpty() ? "Zum Startzeitpunkt gab es keine Empfänger."
@@ -288,7 +324,8 @@ public class Deployments {
                     .param("state", error == null ? "STARTED" : "FAILED").param("error", error, Types.VARCHAR)
                     .param("id", id).update();
             if (error != null) {
-                return;
+                staging.closeLater(areas.ofDeployment(id));
+                return null;
             }
             Instant now = Sql.now();
             boolean alliance = r.audience == Audience.ALLIANCE;
@@ -307,6 +344,7 @@ public class Deployments {
                 (alliance ? recipients.stream().flatMap(a -> memberships.memberIds(a).stream())
                         : recipients.stream()).forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
             }
+            return null;
         });
     }
 
@@ -358,6 +396,7 @@ public class Deployments {
                     throw ApiException.conflict("Das Konto, das die Lage geplant hat, gibt es nicht mehr.");
                 }
                 missionId = globals.create(starter, r.scale == 0 ? globals.suggestedScale() : r.scale, template, location);
+                areas.attach(item.deploymentId, missionId);
                 if (r.notice != null && !r.notice.isBlank()) {
                     ids(PRESENT, Map.of("since", activeSince()))
                             .forEach(u -> events.publishEvent(new NoticeSent(u, r.notice.trim())));
@@ -385,6 +424,7 @@ public class Deployments {
     private void fail(Item item, String error) {
         db.sql("UPDATE deployment_items SET state = 'FAILED', error = :error WHERE id = :id").param("error", error)
                 .param("id", item.id).update();
+        staging.closeLater(areas.ofDeployment(item.deploymentId));
     }
 
     private Optional<Location> locate(Request r, Item item, MissionTemplate template) {
@@ -440,8 +480,7 @@ public class Deployments {
 
         @Override
         public Instant run(long id) {
-            deployments.start(id);
-            return null;
+            return deployments.start(id);
         }
     }
 

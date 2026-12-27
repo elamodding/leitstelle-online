@@ -341,6 +341,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         Client helper = settled();
         long vehicle = vehicle(helper, home(helper));
+        settings.set("global.stagingHours", 0);
         ok(owner.post(ADMIN + "/deployments", Map.of("audience", "GLOBAL", "place", "POINT", "point", SCENE, "template",
                 "gl-vegetationsbrand", "count", 1, "bonus", 0, "special", "ADMIN", "activeOnly", false, "scale", 1)));
         long mission = eventually().until(() -> db.sql("SELECT id FROM missions WHERE global AND state = 'OPEN' "

@@ -125,6 +125,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab, wenn seit der letzten Alarmierung, Abfahrt oder Änderung der Freigabe die Frist um ist (`missions.expireHours`, freigegeben `missions.sharedExpireHours`, Großlage `alliance.majorExpireHours`). Danach stündlich neu geprüft |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
+| `staging.open`, `staging.close` | globaler Bereitstellungsraum: öffnet vor der geplanten Lage, schließt mit ihrem Ende, dann fahren alle heim (`StagingService`) |
 | `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
 | `person.treated` | Ende der Versorgung einer Person |
 | `vehicle.doctor` | Der Notarzt steigt am Krankenhaus zu |
@@ -630,7 +631,7 @@ Reihenfolge der Sperren:
 2. Mitgliedszeile (`Memberships.hold`, `FOR SHARE`): Wer gerade austritt oder entfernt wird, wartet, bis die
    laufende Aktion fertig ist, und räumt danach auf
 3. Einsätze, aufsteigend nach ID (`MissionRepository.lock`)
-4. Gebäude (`BuildingService.lock`)
+4. Bereitstellungsraum (`StagingAreas`: `hold` beim Hinschicken und Zurückholen, `lock` beim Auflösen), danach Gebäude (`BuildingService.lock`)
 5. Fahrzeuge
 6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`)
 7. Generator-Auftrag des Spielers (Job `mission.generate`)
@@ -656,6 +657,16 @@ Einsatzes braucht. Nicht jeder Weg braucht alle Stufen.
 - Credits ändert nur `EconomyService.book` mit einem bedingten `UPDATE`: Ausgaben brauchen genug Credits, Einnahmen gehen immer.
   Nur `takeBack` darf ins Minus buchen, für zurückgeholte Newsletter-Credits und die Verbundsabgabe auf eine Einnahme.
   Eine Prüfung in der Datenbank gibt es dafür nicht mehr.
+
+## Bereitstellungsräume
+
+`vehicles.staging_id` nennt den Raum, zu dem ein Fahrzeug gehört. Es bleibt dort eingetragen, bis der Spieler es heimschickt oder der Raum
+verschwindet, auch während eines Einsatzes. `VehicleService.release` führt freie Fahrzeuge deshalb zum Raum statt zur Wache.
+
+Im Raum hat ein Fahrzeug Status 2 wie auf der Wache. Was nur auf der Wache geht (Besatzung ändern, verkaufen, versetzen, Lehrgang), prüft
+deshalb `Vehicle.atStation()`, im Frontend `isHome`, und nie allein den Status. Dienstzeiten gelten im Raum nicht.
+
+Räume mit `user_id` gehören einem Spieler, solche mit `deployment_id` einer geplanten globalen Lage. `mission_id` kommt mit deren Beginn dazu.
 
 ## Routing und Zeitstempel
 

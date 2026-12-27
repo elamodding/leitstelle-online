@@ -245,6 +245,8 @@ public class PlayerService {
         // Erst sperren: Danach kann kein Transport zu diesen Gebäuden oder aus diesen Einsätzen mehr beginnen.
         List<Long> open = db.sql("SELECT id FROM missions WHERE user_id = :id AND state = 'OPEN' ORDER BY id FOR UPDATE")
                 .param("id", id).query(Long.class).list();
+        // Wer gerade Fahrzeuge in einen Bereitstellungsraum schickt, sperrt erst den Raum, dann die Wachen.
+        db.sql("SELECT id FROM staging_areas WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
         db.sql("SELECT id FROM buildings WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id)
                 .query(Long.class).list();
         if (db.sql("""

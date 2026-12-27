@@ -129,12 +129,20 @@ public class GlobalMissions {
 
     /** @throws ApiException wenn globale Lagen aus sind oder schon genug laufen */
     void requireFree() {
+        requireEnabled();
+        if (isFull()) {
+            throw ApiException.conflict("Es läuft schon eine globale Großschadenslage.");
+        }
+    }
+
+    void requireEnabled() {
         if (!settings.getBoolean("feature.globalMissions")) {
             throw ApiException.conflict("Globale Großschadenslagen sind abgeschaltet.");
         }
-        if (missions.countOpenGlobals() >= settings.getLong("global.max")) {
-            throw ApiException.conflict("Es läuft schon eine globale Großschadenslage.");
-        }
+    }
+
+    boolean isFull() {
+        return missions.countOpenGlobals() >= settings.getLong("global.max");
     }
 
     /** Legt die Lage an, nachdem unter einer Sperre feststeht, dass noch eine Platz hat. */

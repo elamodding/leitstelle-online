@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const LABELS: Record<number, string> = {
   1: 'Einsatzbereit über Funk',
-  2: 'Einsatzbereit auf Wache',
+  2: 'Einsatzbereit am Standort',
   3: 'Anfahrt',
   4: 'Am Einsatzort',
   5: 'Sprechwunsch',

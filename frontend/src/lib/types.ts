@@ -621,9 +621,25 @@ export interface Vehicle {
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
   courseId?: number
+  /** Gehört zu diesem Bereitstellungsraum und kehrt nach Einsätzen dorthin zurück. */
+  stagingId?: number
   lat: number
   lon: number
   version: number
+}
+
+/** Hier stehen Fahrzeuge einsatzbereit, egal wie weit es zu ihrer Wache ist. */
+export interface StagingArea {
+  id: number
+  /** Fehlt beim globalen Raum für alle. */
+  userId?: number
+  name: string
+  address: string
+  lat: number
+  lon: number
+  opensAt: string
+  /** Beginn der globalen Lage. */
+  startsAt?: string
 }
 
 export interface RequirementStatus {
@@ -1072,6 +1088,8 @@ export interface Snapshot {
   /** Ungelesene Nachrichten im Postfach. */
   inboxUnread: number
   crewCall?: CrewCall
+  /** Eigene und offene globale. */
+  stagingAreas: StagingArea[]
 }
 
 export interface InboxMessage {
@@ -1316,6 +1334,10 @@ export interface Limits {
   callBonus: number
   /** Aufpreis für ein Presslufthorn beim THW. */
   airHornCost: number
+  /** Eigene Bereitstellungsräume je Spieler. */
+  stagingAreas: number
+  /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = es gibt keinen. */
+  globalStagingHours: number
   /** Arbeitsplätze einer Leitstelle. */
   dispatchers: number
   /** Einsätze je Disponent und Tag. */
@@ -1374,7 +1396,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1711,6 +1733,8 @@ export type LiveEvent =
   | { type: 'moderation.waiting'; at: string; data: { text: string } }
   | { type: 'admin.notice'; at: string; data: { text: string } }
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
+  | { type: 'staging.updated'; at: string; data: StagingArea }
+  | { type: 'staging.removed'; at: string; data: { id: number } }
   | { type: 'globalSchool.updated'; at: string; data: GlobalSchool }
   | { type: 'globalSchool.removed'; at: string; data: { id: number } }
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }

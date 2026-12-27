@@ -55,6 +55,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     private final BuildingService buildings;
     private final Catalog catalog;
     private final EconomyService economy;
+    private final StagingAreas staging;
     private final PersonnelService personnel;
     private final Prices prices;
     private final CallsignService callsigns;
@@ -68,7 +69,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     private final TransactionTemplate tx;
 
     public VehicleService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-                          EconomyService economy, PersonnelService personnel, Prices prices,
+                          EconomyService economy, PersonnelService personnel, Prices prices, StagingAreas staging,
                           CallsignService callsigns, Journeys journeys, Turnout turnout,
                           EquipmentService equipment, Resale resale, GameSettings settings, JobService jobs,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
@@ -78,6 +79,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         this.catalog = catalog;
         this.economy = economy;
         this.personnel = personnel;
+        this.staging = staging;
         this.prices = prices;
         this.callsigns = callsigns;
         this.journeys = journeys;
@@ -289,7 +291,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
         Building target = buildings.find(targetId).filter(b -> b.userId() == userId)
                 .orElseThrow(() -> ApiException.notFound("Wache nicht gefunden."));
-        if (vehicle.buildingId() != known.buildingId() || vehicle.status() != 2) {
+        if (vehicle.buildingId() != known.buildingId() || vehicle.status() != 2 || !vehicle.atStation()) {
             throw ApiException.conflict("Verlegen geht nur einsatzbereit auf der Wache (Status 2).");
         }
         VehicleType type = catalog.vehicleType(vehicle.typeId());
@@ -420,18 +422,20 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         if (vehicle == null || vehicle.status() != 1 && !fromSchool || vehicle.missionId() != null || vehicle.arriveAt() != null) {
             return null;
         }
-        LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
+        LatLon home = vehicle.stagingId() != null ? staging.position(vehicle.stagingId())
+                : buildings.find(vehicle.buildingId()).orElseThrow().position();
         // Rückfahrt ohne Sonderrechte.
         Optional<Route> route = journeys.route(vehicle.userId(), catalog.vehicleType(vehicle.typeId()),
                 new LatLon(vehicle.lat(), vehicle.lon()), home, false);
         tx.executeWithoutResult(status -> {
             if (route.isEmpty()) {
-                log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es auf die Wache", vehicleId);
+                log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es ans Ziel", vehicleId);
                 if (fromSchool) {
                     personnel.backFromSchool(vehicleId);
                     return;
                 }
                 vehicles.update(vehicle, 2, null, home, null, null, null);
+                // Im Bereitstellungsraum bleibt die Besatzung an Bord.
                 personnel.refresh(vehicleId);
             } else {
                 Instant depart = Sql.now();

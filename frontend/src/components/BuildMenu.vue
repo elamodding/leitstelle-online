@@ -42,6 +42,12 @@ function choose(type: BuildingType, alliance: boolean) {
   open.value = false
   game.placing = { kind: 'building', name: type.name, type, alliance }
 }
+/** So viele eigene Räume gibt es schon. */
+const areas = computed(() => [...game.stagingAreas.values()].filter((a) => a.userId).length)
+function chooseArea() {
+  open.value = false
+  game.placing = { kind: 'staging', name: 'Bereitstellungsraum' }
+}
 function onOutside(event: MouseEvent) {
   if (!root.value?.contains(event.target as Node)) open.value = false
 }
@@ -53,6 +59,16 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
   <div ref="root" class="build" @keydown.esc="open = false">
     <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" title="Neues Gebäude bauen" @click="toggle">Bauen</button>
     <ul v-if="open" :style="place">
+      <template v-if="game.has('staging') && game.buildings.size && !game.me?.practice">
+        <li class="group">Für Fahrzeuge</li>
+        <li>
+          <button :disabled="areas >= game.limits.stagingAreas" @click="chooseArea">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 21V4M6 4.5h11l-3 3.5 3 3.5H6M3.5 21h5" /></svg>
+            <span>Bereitstellungsraum</span>
+            <span class="muted">{{ areas >= game.limits.stagingAreas ? `${areas} von ${game.limits.stagingAreas}` : 'kostenlos' }}</span>
+          </button>
+        </li>
+      </template>
       <template v-for="group in groups" :key="group.title">
         <li class="group">{{ group.title }}</li>
         <li v-for="type in group.types" :key="type.id">
