@@ -32,8 +32,15 @@ class AllianceLiveTest extends AllianceFixtures {
     @Autowired
     org.springframework.transaction.support.TransactionTemplate transaction;
 
-    private final WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient());
+    private final WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient(roomy()));
     private int sentinels;
+
+    /** Ein Browser nimmt größere Nachrichten an als die Vorgabe von Tomcat. */
+    private static jakarta.websocket.WebSocketContainer roomy() {
+        var container = jakarta.websocket.ContainerProvider.getWebSocketContainer();
+        container.setDefaultMaxTextMessageBufferSize(1 << 20);
+        return container;
+    }
 
     @AfterEach
     void stop() {
@@ -46,6 +53,7 @@ class AllianceLiveTest extends AllianceFixtures {
 
         Inbox(Client client) throws Exception {
             this.client = client;
+            stomp.setInboundMessageSizeLimit(1 << 20);
             var headers = new WebSocketHttpHeaders();
             headers.add("Cookie", "LLSESSION=" + client.cookie("LLSESSION"));
             var session = stomp.connectAsync("ws://127.0.0.1:" + port + "/ws", headers,
@@ -215,6 +223,33 @@ class AllianceLiveTest extends AllianceFixtures {
             assertThat(inbox.of("graphics.changed")).hasSize(1);
         }
         assertNothing(stranger);
+    }
+
+    /** Mit der vollen Strecke bekäme jedes Mitglied je Fahrzeug ein halbes Megabyte. */
+    @Test
+    void othersGetAShortenedRoute() throws Exception {
+        List<Client> a = alliance(2);
+        long own = vehicle(a.get(0), home(a.get(0)));
+        routing.routes = (from, to) -> {
+            double[][] points = new double[9000][];
+            long[] times = new long[points.length];
+            for (int i = 0; i < points.length; i++) {
+                double part = i / (points.length - 1.0);
+                points[i] = new double[] {from.lon() + (to.lon() - from.lon()) * part + Math.sin(i / 3.0) * 0.001, from.lat() + (to.lat() - from.lat()) * part};
+                times[i] = i * 100L;
+            }
+            return java.util.Optional.of(new de.leitstellelive.routing.Route(90_000, times[times.length - 1], points, times, new int[0], false, 1));
+        };
+        Inbox inbox = new Inbox(a.get(1));
+
+        ok(a.get(0).alarm(mission(a.get(0), 30, 100), own));
+
+        inbox.drain();
+        List<JsonNode> seen = new ArrayList<>(inbox.of("alliance.vehicle"));
+        a.get(1).get("/api/v1/alliance/map").body().get("vehicles").forEach(seen::add);
+        assertThat(seen).filteredOn(d -> d.get("id").asLong() == own && d.hasNonNull("route")).hasSizeGreaterThanOrEqualTo(2)
+                .allSatisfy(d -> assertThat(d.at("/route/points").size()).isBetween(2, 500));
+        assertThat(value("SELECT jsonb_array_length(route_json::jsonb -> 'points') FROM vehicles WHERE id = :id", own, Integer.class)).isBetween(501, 2000);
     }
 
     @Test

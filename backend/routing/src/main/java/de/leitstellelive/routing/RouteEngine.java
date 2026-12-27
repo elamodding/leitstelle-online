@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 import java.util.stream.IntStream;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -56,6 +57,9 @@ class RouteEngine {
     private static final double JUNCTION_GAP = 60;
     /** Ab diesem Winkel gilt es als Abbiegen. */
     private static final double TURN_DEGREES = 35;
+
+    /** Ohne Abkürzungen braucht jede Suche viel Speicher und einen ganzen Kern. */
+    private static final Semaphore DETOURS = new Semaphore(2);
 
     private final GraphHopper hopper;
     private final EdgeFilter roadFilter;
@@ -137,10 +141,18 @@ class RouteEngine {
         if (withPoints) {
             request.setPathDetails(List.of(Parameters.Details.TIME, Parameters.Details.INTERSECTION));
         }
-        if (!closed.isEmpty()) {
+        GHResponse response;
+        if (closed.isEmpty()) {
+            response = hopper.route(request);
+        } else {
             avoid(request, closed);
+            DETOURS.acquireUninterruptibly();
+            try {
+                response = hopper.route(request);
+            } finally {
+                DETOURS.release();
+            }
         }
-        GHResponse response = hopper.route(request);
         return response.hasErrors() ? null : response.getBest();
     }
 

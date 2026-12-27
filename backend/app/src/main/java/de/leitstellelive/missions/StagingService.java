@@ -215,6 +215,8 @@ public class StagingService {
             Map<Long, List<Long>> draws = new TreeMap<>();
             // Ist der Notarzt der Wache schon unterwegs, bleibt sein Platz frei, sonst wäre das Fahrzeug voll und könnte trotzdem nicht ausrücken.
             Set<Long> withoutDoctor = new HashSet<>();
+            long gap = settings.getLong("speed.departGap");
+            int before = 0;
             for (Trip trip : trips) {
                 Vehicle current = vehicles.lock(trip.vehicle.id()).orElse(null);
                 boolean drawn = current != null && current.atStation() && volunteers.contains(current.buildingId());
@@ -227,7 +229,8 @@ public class StagingService {
                     withoutDoctor.add(current.id());
                 }
                 Turnout.Delay delay = delays.get(current.id());
-                Instant depart = delay == null ? now : now.plus(delay.untilDeparture());
+                // Wer schon rollt, hält nicht an. Die übrigen fahren nacheinander los.
+                Instant depart = (delay == null ? now : now.plus(delay.untilDeparture())).plusSeconds(current.arriveAt() == null ? gap * before++ : 0);
                 vehicles.setStaging(current.id(), id);
                 vehicles.update(vehicles.find(current.id()).orElseThrow(), 1, null, trip.start, trip.route, depart,
                         depart.plusMillis(trip.route.timeMs()));
@@ -272,10 +275,12 @@ public class StagingService {
         if (mine.isEmpty()) {
             throw ApiException.conflict("Diese Fahrzeuge gehören nicht mehr zu diesem Bereitstellungsraum.");
         }
-        mine.forEach(v -> sendHome(v, id));
+        for (int i = 0; i < mine.size(); i++) {
+            sendHome(mine.get(i), id, i);
+        }
     }
 
-    private void sendHome(long vehicleId, long areaId) {
+    private void sendHome(long vehicleId, long areaId, int before) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElse(null);
         if (vehicle == null || !Long.valueOf(areaId).equals(vehicle.stagingId())) {
             return;
@@ -283,7 +288,7 @@ public class StagingService {
         vehicles.setStaging(vehicleId, null);
         // Im Einsatz oder beim Transport ändert sich nur, wohin es danach fährt.
         if (vehicle.missionId() == null && (vehicle.status() == 1 || vehicle.status() == 2)) {
-            vehicleService.release(vehicles.find(vehicleId).orElseThrow(), Sql.now());
+            vehicleService.release(vehicles.find(vehicleId).orElseThrow(), Sql.now(), before);
         } else {
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         }
@@ -294,7 +299,10 @@ public class StagingService {
         if (area == null) {
             return;
         }
-        vehicles.ofStaging(id).forEach(v -> sendHome(v.id(), id));
+        int before = 0;
+        for (Vehicle vehicle : vehicles.ofStaging(id)) {
+            sendHome(vehicle.id(), id, before++);
+        }
         areas.delete(id);
         events.publishEvent(new StagingChanged(area.userId(), id));
     }
@@ -387,14 +395,17 @@ public class StagingService {
         Map<Long, List<Vehicle>> players = vehicles.ofStaging(area).stream().filter(StagingService::waits)
                 .collect(Collectors.groupingBy(Vehicle::userId, TreeMap::new, Collectors.toList()));
         ApiException outage = null;
+        int before = 0;
         for (Map.Entry<Long, List<Vehicle>> player : players.entrySet()) {
             List<Vehicle> own = player.getValue();
             for (int i = 0; i < own.size(); i += MissionService.MAX_VEHICLES_PER_ALARM) {
+                List<Vehicle> part = own.subList(i, Math.min(own.size(), i + MissionService.MAX_VEHICLES_PER_ALARM));
                 try {
-                    alarm(player.getKey(), missionId, own.subList(i, Math.min(own.size(), i + MissionService.MAX_VEHICLES_PER_ALARM)));
+                    alarm(player.getKey(), missionId, part, before);
                 } catch (ApiException e) {
                     outage = e;
                 }
+                before += part.size();
             }
         }
         if (outage != null) {
@@ -407,10 +418,10 @@ public class StagingService {
         return vehicle.isAvailable() && vehicle.nextMissionIds().isEmpty();
     }
 
-    private void alarm(long userId, long missionId, List<Vehicle> own) {
+    private void alarm(long userId, long missionId, List<Vehicle> own, int before) {
         Set<Long> rejected;
         try {
-            rejected = Set.copyOf(missions.alarm(userId, missionId, own.stream().map(Vehicle::id).collect(Collectors.toSet()), MissionService.Busy.REJECT).rejected());
+            rejected = Set.copyOf(missions.alarm(userId, missionId, own.stream().map(Vehicle::id).collect(Collectors.toSet()), MissionService.Busy.REJECT, true, before).rejected());
         } catch (RuntimeException e) {
             if (e instanceof ApiException api && api.status().is5xxServerError()) {
                 throw api;
@@ -435,7 +446,7 @@ public class StagingService {
         Vehicle vehicle = known != null && known.isStaged() && waits(known) ? known : null;
         Area area = vehicle == null ? null : areas.find(vehicle.stagingId()).filter(a -> a.global() && !a.missionIds().isEmpty()).orElse(null);
         if (area != null && settings.getBoolean("staging.autoEngage")) {
-            alarm(vehicle.userId(), area.missionIds().get(area.missionIds().size() - 1), List.of(vehicle));
+            alarm(vehicle.userId(), area.missionIds().get(area.missionIds().size() - 1), List.of(vehicle), 0);
         }
         return null;
     }

@@ -31,6 +31,9 @@ public class Journeys {
     /** Der Routing-Dienst rechnet mit 90 Prozent des Tempolimits. */
     private static final double WITHIN_LIMIT = 1 / 0.9;
 
+    /** Mehr Stützpunkte sieht auf der Karte niemand, sie machen nur Datenbank und Nachrichten schwer. */
+    private static final int MAX_POINTS = 2000;
+
     private final RoutingClient routing;
     private final GameSettings settings;
     private final DayNight dayNight;
@@ -68,7 +71,7 @@ public class Journeys {
                     road = emergency ? road.cappedWithBraking(most) : road.capped(most);
                     return (emergency ? road : lights.through(road)).faster(boost);
                 });
-        return route.map(r -> r.withEmergency(emergency).withBoost(booster));
+        return route.map(r -> r.simplified(MAX_POINTS).withEmergency(emergency).withBoost(booster));
     }
 
     /** Dauer und Strecke in der Reihenfolge der Startpunkte, {@code null} ohne Straßenverbindung. */

@@ -55,7 +55,7 @@ dann aktuellen Datensatz.
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "rankPoints": 12000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
 | `rank.reached` | persönlich | `{ "rankId": 6, "reward": 5000 }`; erreichter Rang aus `world.ranks` und Summe der Prämien |
-| `alliance.vehicle` | persönlich | Fahrzeug eines anderen Mitglieds. Außerhalb von Einsätzen des Verbunds ohne Besatzung, Ausbildungen, Dienstzeit, Ausrüstung und Einsätze |
+| `alliance.vehicle` | persönlich | Fahrzeug eines anderen Mitglieds, die Strecke mit höchstens 500 Stützpunkten. Außerhalb von Einsätzen des Verbunds ohne Besatzung, Ausbildungen, Dienstzeit, Ausrüstung und Einsätze |
 | `alliance.building` | persönlich | neues oder geändertes Gebäude eines anderen Mitglieds: `{ id, userId, typeId, name, lat, lon }` |
 | `alliance.buildingRemoved` | persönlich | `{ "id": 12 }` |
 | `alliance.updated` | persönlich | eigener Verbund (wie `GET /api/v1/alliance`, je Mitglied mit seinen Rechten) |

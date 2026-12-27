@@ -583,8 +583,14 @@ public class VehicleService implements JobHandler, ApplicationRunner {
      */
     @Transactional
     public void release(Vehicle vehicle, Instant now) {
+        release(vehicle, now, 0);
+    }
+
+    /** @param before so viele Fahrzeuge fahren vorher los, eins nach dem anderen */
+    @Transactional
+    public void release(Vehicle vehicle, Instant now, int before) {
         vehicles.update(vehicle, 1, null, vehicle.positionAt(now), null, null, null);
-        jobs.schedule(vehicle.nextMissionIds().isEmpty() ? RETURN_JOB : NEXT_JOB, vehicle.id(), now);
+        jobs.schedule(vehicle.nextMissionIds().isEmpty() ? RETURN_JOB : NEXT_JOB, vehicle.id(), now.plusSeconds(before * settings.getLong("speed.departGap")));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
     }
 

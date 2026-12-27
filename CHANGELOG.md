@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.80.1
+
+Ein wichtiges Zwischenupdate: Große Lagen enden jetzt ohne Verbindungsabbrüche, und Fahrzeuge fahren nacheinander los.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Große Lagen enden ohne Absturz**
+
+- **Was los war:** Am Ende einer globalen Großschadenslage machten sich alle Fahrzeuge im selben Augenblick auf den Heimweg. Gleichzeitig bekam jedes Verbundmitglied die komplette Strecke jedes Fahrzeugs geschickt, bei langen
+  Wegen quer durch Deutschland riesige Datenmengen. Das hat den Server überlastet, das Spiel hing oder war ganz weg
+- **Was jetzt anders ist:** Strecken der anderen kommen verkleinert bei dir an. Auf der Karte siehst du weiter jede Kurve, es sind nur viel weniger Daten. Das hilft auch auf dem Handy und bei langsamer Verbindung
+
+**Fahrzeuge fahren nacheinander los**
+
+- **Abstand:** Schickst du mehrere Fahrzeuge zugleich los, rollt jede Sekunde eins an, statt alle im selben Moment. Das sieht auf der Karte aus wie ein echter Verband
+- **Gilt überall:** beim Alarmieren, auf dem Weg in den Bereitstellungsraum und zurück, wenn zum Beginn einer Lage alle aus dem Bereitstellungsraum anrücken, und auf dem Heimweg nach dem Einsatz
+- **Große Lagen:** Bei 100 Fahrzeugen dauert es gut anderthalb Minuten, bis das letzte unterwegs ist. Wer noch wartet, steht so lange am Einsatzort und lässt sich von dort schon wieder alarmieren
+- **Ausnahme:** Fahrzeuge, die gerade schon fahren und nur ein neues Ziel bekommen, halten dafür nicht an
+
 ## 0.80.0
 
 Der Editor für Grafikpacks kann jetzt deutlich mehr: Abrollbehälter und Anhänger ziehst du an ihren Platz, Bilder bekommen andere Farben und Formen, und dein Entwurf fährt vor dem Speichern über die echte Karte.

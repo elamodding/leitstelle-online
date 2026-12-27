@@ -294,6 +294,9 @@ Snapshot und kommt danach live (`alliance.building`, `alliance.vehicle`). Bei ab
 Fahrzeuge nur noch an Mitglieder, die denselben freigegebenen Einsatz sehen. Ob ein Spieler sie immer oder nur in
 freigegebenen Einsätzen sehen will, wählt er im Browser unter „Ebenen“ (`localStorage`).
 
+Fremde Fahrzeuge tragen höchstens 500 Stützpunkte ihrer Strecke (`Vehicle.shared()`), gespeichert werden höchstens 2000. `LiveUpdates` schreibt eine Nachricht an viele Empfänger nur einmal. Mehrere Fahrzeuge fahren im Abstand
+von `speed.departGap` Sekunden los, so verteilen sich Routen und Nachrichten am Ende einer großen Lage.
+
 ## Hilfsfrist und Abdeckung
 
 `missions.first_arrival_at` hält das erste Eintreffen fest, `mission_vehicles.released_at` das Ende der Bindung eines

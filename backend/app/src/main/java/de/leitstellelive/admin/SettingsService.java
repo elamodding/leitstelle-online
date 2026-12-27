@@ -183,6 +183,7 @@ class SettingsService implements KnowledgeSource {
             system("Einsatztempo", "missions.workFactor", "Arbeitstempo am Einsatzort für alle, gilt ab dem nächsten Arbeitsbeginn", Kind.FACTOR, 0.25, 10),
             system("Einsatztempo", "routing.speedFactor", "Fahrtempo aller Fahrzeuge, gilt für neue Fahrten", Kind.FACTOR, 0.25, 10),
             system("Einsatztempo", "routing.emergencyFactor", "Fahrtempo mit Sonderrechten im Vergleich zur normalen Fahrt", Kind.FACTOR, 1, 3),
+            system("Einsatztempo", "speed.departGap", "Sekunden Abstand, in dem mehrere Fahrzeuge nacheinander losfahren, 0 = alle zugleich", Kind.INTEGER, 0, 30),
             system("Einsatztempo", "speed.capped", "Fahrzeuge halten ihr Höchsttempo ein, ohne Sonderrechte auch das erlaubte", Kind.BOOLEAN, 0, 1),
             system("Einsatztempo", "speed.car", "Höchsttempo mit Sonderrechten in km/h: Pkw und Motorräder. Einzelne Fahrzeuge stellst du unter Inhalte ein", Kind.INTEGER, 20, 300),
             system("Einsatztempo", "speed.carNormal", "Höchsttempo ohne Sonderrechte in km/h: Pkw und Motorräder", Kind.INTEGER, 20, 300),

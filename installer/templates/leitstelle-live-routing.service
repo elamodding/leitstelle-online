@@ -7,10 +7,13 @@ User=leitstelle
 Group=leitstelle
 EnvironmentFile=/etc/leitstelle-live/.env
 WorkingDirectory=/var/lib/leitstelle-live
-ExecStart=/usr/bin/java -Xmx${ROUTING_HEAP} -Dfile.encoding=UTF-8 -jar /opt/leitstelle-live/current/app/leitstelle-live-routing.jar
+ExecStart=/usr/bin/java -Xmx${ROUTING_HEAP} -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -jar /opt/leitstelle-live/current/app/leitstelle-live-routing.jar
 SuccessExitStatus=143
 Restart=always
 RestartSec=10
+# Bei Überlast sollen Fernzugang, Datenbank und andere Programme auf dem Server vorgehen.
+CPUWeight=50
+OOMScoreAdjust=300
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

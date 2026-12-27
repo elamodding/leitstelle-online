@@ -301,6 +301,11 @@ public class MissionService {
 
     /** @param lights mit Blaulicht und Horn. Ohne fahren sie nicht schneller als der übrige Verkehr */
     public AlarmResult alarm(long userId, long missionId, Set<Long> vehicleIds, Busy busy, boolean lights) {
+        return alarm(userId, missionId, vehicleIds, busy, lights, 0);
+    }
+
+    /** @param before so viele Fahrzeuge anderer Spieler fahren schon vorher los, eins nach dem anderen */
+    AlarmResult alarm(long userId, long missionId, Set<Long> vehicleIds, Busy busy, boolean lights, int before) {
         if (vehicleIds.isEmpty() || vehicleIds.size() > MAX_VEHICLES_PER_ALARM) {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES_PER_ALARM + " Fahrzeuge aus.");
         }
@@ -386,7 +391,7 @@ public class MissionService {
             stations.forEach(buildings::lock);
             Set<Long> volunteers = new TreeSet<>(crews.volunteers(stations));
             Map<Long, List<Long>> draws = new TreeMap<>();
-            Set<Long> leaving = new HashSet<>();
+            Set<Long> manned = new HashSet<>();
             Map<Long, Turnout.Delay> delays = turnout.roll(trips.stream().map(Trip::vehicle).toList(), alarmedAt);
             Instant approved = requestAid(locked.get(missionId).orElseThrow(), userId, trips, alarmedAt);
             Map<Long, MilitaryAid.Ride> rides = new HashMap<>();
@@ -396,7 +401,17 @@ public class MissionService {
                 rides.put(trip.vehicle.id(), new MilitaryAid.Ride(trip.vehicle, trip.route,
                         approved != null && approved.isAfter(ready) && aid.needsAid(mission, trip.vehicle) ? approved : ready));
             }
-            rides.putAll(aid.convoys(List.copyOf(rides.values())));
+            Map<Long, MilitaryAid.Ride> convoys = aid.convoys(List.copyOf(rides.values()));
+            // Nacheinander, damit nicht alle Fahrten im selben Augenblick entstehen. Wer schon rollt, hält dafür nicht an.
+            long gap = settings.getLong("speed.departGap");
+            int leaving = before;
+            for (Trip trip : trips) {
+                if (trip.vehicle.arriveAt() == null && !convoys.containsKey(trip.vehicle.id())) {
+                    long wait = gap * leaving++;
+                    rides.computeIfPresent(trip.vehicle.id(), (id, ride) -> new MilitaryAid.Ride(ride.vehicle(), ride.route(), ride.depart().plusSeconds(wait)));
+                }
+            }
+            rides.putAll(convoys);
             for (Trip trip : trips) {
                 // Während der Routenberechnung kann sich die Lage geändert haben. Eine bloße neue Version, etwa weil direkt nach
                 // dem Abruf die Rückfahrt begann, ist kein Hindernis.
@@ -432,10 +447,10 @@ public class MissionService {
                     // Umgeleitet oder zurückgerufen behält es seine Leute.
                     if (current.atStation()) {
                         draws.computeIfAbsent(current.buildingId(), k -> new ArrayList<>()).add(current.id());
-                        leaving.add(current.id());
+                        manned.add(current.id());
                     }
                     if (delay != null) {
-                        leaving.add(current.id());
+                        manned.add(current.id());
                     }
                 }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
@@ -451,13 +466,13 @@ public class MissionService {
                         delay != null && delay.kind() == Turnout.Kind.DUTY));
             });
             for (Vehicle vehicle : vehicles.findAll(alarmed)) {
-                if (leaving.contains(vehicle.id()) && !canLeave(vehicle)) {
+                if (manned.contains(vehicle.id()) && !canLeave(vehicle)) {
                     // Erst zur Abfahrt steht fest, dass niemand mehr kommt.
                     jobs.schedule(NOT_READY_JOB, vehicle.id(), vehicle.departAt());
                     continue;
                 }
                 jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), vehicle.arriveAt());
-                if (leaving.contains(vehicle.id())) {
+                if (manned.contains(vehicle.id())) {
                     crewReport.plan(vehicle, vehicle.departAt(), vehicle.arriveAt());
                 }
             }
@@ -767,9 +782,10 @@ public class MissionService {
     boolean release(long missionId, Instant now, Predicate<Vehicle> filter) {
         List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
         Set<Long> volunteers = crews.volunteers(list.stream().map(Vehicle::buildingId).toList());
+        int before = 0;
         for (Vehicle vehicle : list) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
-            vehicleService.release(vehicle, now);
+            vehicleService.release(vehicle, now, before++);
             if (vehicle.departAt() != null && vehicle.departAt().isAfter(now)
                     && volunteers.contains(vehicle.buildingId()) && !canLeave(vehicle)) {
                 // Sonst ließe sich mit Abbrechen und neuem Alarm so lange würfeln, bis genug Leute kommen.
@@ -1131,9 +1147,10 @@ public class MissionService {
         long led = leadership(mission);
         long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now);
         Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0));
+        int before = 0;
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
-            vehicleService.release(vehicle, now);
+            vehicleService.release(vehicle, now, before++);
             radio.send(vehicle.userId(), vehicle.id(), null, 1, radio.line("texts.radio.finished"));
         }
         dropFollowers(missionId, v -> true);
