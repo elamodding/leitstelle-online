@@ -141,10 +141,11 @@ public class Turnout {
         Map<Long, Building> stations = stations(vehicles);
         Map<Long, Delay> result = waiting(vehicles, stations, now);
         Map<Long, List<Vehicle>> leaving = leaving(vehicles, stations, now);
+        Map<Long, Double> alarms = alarmFactors(stations.values());
         for (long id : new TreeSet<>(leaving.keySet())) {
             Building station = buildings.lock(id).orElseThrow();
             Range range = range(station);
-            double alarm = alarmFactor(station, stations.values());
+            double alarm = alarms.getOrDefault(id, 1.0);
             if (range.kind == Kind.CREW) {
                 for (Vehicle vehicle : leaving.get(id)) {
                     Range own = range(station, vehicle).faster(alarm);
@@ -234,9 +235,10 @@ public class Turnout {
         Map<Long, Building> stations = stations(vehicles);
         Map<Long, Duration> result = new HashMap<>();
         waiting(vehicles, stations, now).forEach((id, delay) -> result.put(id, delay.time));
+        Map<Long, Double> alarms = alarmFactors(stations.values());
         leaving(vehicles, stations, now).forEach((id, group) -> {
             Building station = stations.get(id);
-            double alarm = alarmFactor(station, stations.values());
+            double alarm = alarms.getOrDefault(id, 1.0);
             group.forEach(v -> result.put(v.id(), Duration.ofSeconds(range(station, v).faster(alarm).mean())));
         });
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
@@ -257,13 +259,19 @@ public class Turnout {
         return (station.volunteer() ? range("volunteer.turnout", Kind.HOME) : range(station)).mean();
     }
 
-    /** Eine gut ausgestattete Leitstelle alarmiert digital, die Besatzungen auf den Wachen sind dann schneller am Fahrzeug. */
-    private static double alarmFactor(Building station, Collection<Building> own) {
-        if (station.volunteer() || own.stream().noneMatch(b -> b.control() != null && b.control().gear().turnout() > 0)) {
-            return 1;
+    /** Eine gut ausgestattete Leitstelle alarmiert digital, die Besatzungen auf den Wachen sind dann schneller am Fahrzeug. Fehlt = wie sonst. */
+    private static Map<Long, Double> alarmFactors(Collection<Building> own) {
+        Map<Long, Double> centers = new HashMap<>();
+        own.stream().filter(b -> b.control() != null && b.control().gear().turnout() > 0)
+                .forEach(b -> centers.put(b.id(), 1 - b.control().gear().turnout() / 100.0));
+        if (centers.isEmpty()) {
+            return Map.of();
         }
-        Long center = Centers.assignments(List.copyOf(own)).get(station.id());
-        return own.stream().filter(b -> center != null && b.id() == center).findFirst().map(c -> 1 - c.control().gear().turnout() / 100.0).orElse(1.0);
+        Map<Long, Long> assigned = Centers.assignments(List.copyOf(own));
+        Map<Long, Double> result = new HashMap<>();
+        own.stream().filter(b -> !b.volunteer() && assigned.get(b.id()) != null && centers.containsKey(assigned.get(b.id())))
+                .forEach(b -> result.put(b.id(), centers.get(assigned.get(b.id()))));
+        return result;
     }
 
     private record Range(Kind kind, long min, long max) {

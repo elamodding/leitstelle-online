@@ -234,7 +234,7 @@ export const api = {
   /** Ohne `centerId` ist wieder die nächste Leitstelle zuständig. */
   assignCenter: (stations: number[], centerId?: number) => request<Building[]>('PUT', '/api/v1/stations/center', { stations, centerId }),
   /** Zuletzt automatisch disponierte Einsätze. */
-  dispatched: () => request<DispatchEntry[]>('GET', '/api/v1/dispatched'),
+  dispatched: (center: number) => request<DispatchEntry[]>('GET', `/api/v1/dispatched?center=${center}`),
   setStaffing: (id: number, volunteer: boolean) =>
     request<Building>('PUT', `/api/v1/buildings/${id}/staffing`, { volunteer }),
   advertise: (id: number, strength: number, days: number) =>

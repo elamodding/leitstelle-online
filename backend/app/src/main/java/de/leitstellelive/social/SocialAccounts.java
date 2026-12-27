@@ -160,8 +160,8 @@ public class SocialAccounts {
                             (SELECT x.id FROM copied_buildings x WHERE x.old = b.center_id)
                         FROM copied_buildings c JOIN buildings b ON b.id = c.old""").param("copy", copy).update();
         db.sql("""
-                        INSERT INTO dispatchers (building_id, name, hired_at, trained_at, shift_day, handled)
-                        SELECT c.id, d.name, d.hired_at, d.trained_at, d.shift_day, d.handled
+                        INSERT INTO dispatchers (building_id, name, hired_at, trained_at, shift_day, handled, experience, focus, focus_until, shift, lead)
+                        SELECT c.id, d.name, d.hired_at, d.trained_at, d.shift_day, d.handled, d.experience, d.focus, d.focus_until, d.shift, d.lead
                         FROM copied_buildings c JOIN dispatchers d ON d.building_id = c.old""").update();
         // Was gerade unterwegs ist, steht in der Kopie auf der Wache.
         db.sql("""

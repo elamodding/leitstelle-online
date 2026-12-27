@@ -405,7 +405,7 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.creatorCodes", "Creator-Codes eingeben und Belohnungen dafür", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.onlineList", "Liste, wer gerade im Spiel ist", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.boosters", "Booster einsetzen", Kind.BOOLEAN, 0, 1),
-            system("Funktionen", "feature.dispatchCenter", "Disponenten arbeiten, solange der Spieler nicht da ist", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.dispatchCenter", "Disponenten arbeiten für den Spieler", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.callTalk", "Eigene Fragen an den Anrufer", Kind.BOOLEAN, 0, 1),
             system("Eigene Einsätze der Spieler", "ownMissions.maxOwn", "So viele kann ein Spieler bauen", Kind.INTEGER, 1, 200),
             system("Eigene Einsätze der Spieler", "ownMissions.maxAdopted", "So viele kann ein Spieler aus der Galerie übernehmen", Kind.INTEGER, 1, 300),

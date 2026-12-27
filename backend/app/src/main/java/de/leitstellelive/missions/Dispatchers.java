@@ -22,6 +22,7 @@ import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.SalaryService;
+import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -215,15 +218,16 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
             throw ApiException.conflict("Diesen Fachlehrgang hat " + person.name() + " schon.");
         }
         Instant until = now.plusMillis(length(userId, center, "dispatch.focusMinutes"));
-        db.sql("UPDATE dispatchers SET focus = :org, focus_until = :until WHERE id = :id").param("org", org).param("until", Sql.ts(until)).param("id", dispatcherId).update();
-        jobs.scheduleUnique(JOB, userId, until);
-        jobs.pullForward(JOB, userId, until);
-        buildings.changed(center);
         long cost = settings.getLong("dispatch.focusCost");
         if (cost > 0) {
             economy.book(userId, -cost, "Fachlehrgang für Disponenten: " + person.name(), "dispatcher", buildingId);
             buildings.requireFirstVehicleAffordable(userId);
         }
+        // Erst das Konto, dann der Disponent: In dieser Reihenfolge sperrt auch der Alarm.
+        db.sql("UPDATE dispatchers SET focus = :org, focus_until = :until WHERE id = :id").param("org", org).param("until", Sql.ts(until)).param("id", dispatcherId).update();
+        jobs.scheduleUnique(JOB, userId, until);
+        jobs.pullForward(JOB, userId, until);
+        buildings.changed(center);
         return buildings.find(buildingId).orElseThrow();
     }
 
@@ -306,10 +310,10 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     }
 
     /** Die zuletzt von Disponenten bearbeiteten Einsätze, der neueste zuerst. */
-    public List<Entry> log(long userId) {
+    public List<Entry> log(long userId, Long centerId) {
         return db.sql("SELECT id, keyword, address, dispatcher, dispatched_at, state, credits, center_id FROM missions "
-                        + "WHERE user_id = :user AND dispatched_at IS NOT NULL ORDER BY dispatched_at DESC LIMIT :limit")
-                .param("user", userId).param("limit", LOG_SIZE)
+                        + "WHERE user_id = :user AND dispatched_at IS NOT NULL AND (CAST(:center AS bigint) IS NULL OR center_id IS NULL OR center_id = :center) ORDER BY dispatched_at DESC LIMIT :limit")
+                .param("user", userId).param("center", centerId, Types.BIGINT).param("limit", LOG_SIZE)
                 .query((rs, i) -> new Entry(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         Sql.instant(rs, "dispatched_at"), rs.getString(6), rs.getLong(7), Sql.nullableLong(rs, "center_id"))).list();
     }
@@ -347,7 +351,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
             Desk desk = center == null ? null : desks.get(center);
             // Ist der Spieler da, kümmert er sich selbst, außer er hat es anders eingestellt.
             if (!player.here || desk != null && desk.rules().mode() == Mode.ALWAYS) {
-                attempt(() -> support(userId, id, desk == null || desk.area.stations().isEmpty() ? all : desk.area), id);
+                attempt(() -> support(userId, id, desk == null || desk.area.stations().isEmpty() ? all : desk.area.unlimited()), id);
             }
         });
         Instant watch = running.isEmpty() ? null : now.plus(WATCH);
@@ -367,7 +371,8 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
             watch = isOut(userId) ? now.plus(player.here ? SHORTEST : WATCH) : watch;
         }
         // Wer noch lernt, fängt vielleicht heute noch an.
-        Instant next = desks.values().stream().flatMap(d -> d.staff.stream()).map(w -> w.person.trainedAt()).filter(t -> t.isAfter(now)).min(Instant::compareTo)
+        Instant next = desks.values().stream().flatMap(d -> d.staff.stream()).flatMap(w -> Stream.of(w.person.trainedAt(), w.person.focusUntil()))
+                .filter(t -> t != null && t.isAfter(now)).min(Instant::compareTo)
                 .filter(t -> t.isBefore(tomorrow())).orElseGet(Dispatchers::tomorrow);
         if (player.here) {
             // Geht er zwischendurch, übernehmen auch die anderen Leitstellen, und wer hilft, sieht jede Minute nach.
@@ -418,9 +423,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         long center = desk.id();
         List<Worker> rested = desk.staff.stream().filter(w -> !w.learning(now) && w.hasTime()).toList();
         if (rested.isEmpty() || dispatchedToday(userId) >= most) {
-            // Wer noch auf Fachlehrgang ist, kommt vielleicht heute noch zurück.
-            return desk.staff.stream().map(w -> w.person.focusUntil()).filter(t -> t != null && t.isAfter(now)).min(Instant::compareTo)
-                    .filter(t -> t.isBefore(tomorrow())).orElseGet(Dispatchers::tomorrow);
+            return tomorrow();
         }
         List<Worker> ready = rested.stream().filter(w -> w.onDuty(now)).toList();
         if (ready.isEmpty()) {
@@ -491,7 +494,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         Set<Long> more = missionService.reinforcements(userId, missionId, area, false);
         if (!more.isEmpty()) {
             missionService.alarm(userId, missionId, more, Busy.REJECT);
-            attempt(() -> bringPartners(userId, missionId, more), missionId);
+            attempt(() -> bringPartners(userId, missionId, more, 0), missionId);
         }
     }
 
@@ -499,11 +502,21 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
      * Fest gekoppelte Fahrzeuge kommen mit, soweit sie gerade frei sind. Immer erst nach dem Abschluss der Disposition: So hält ein
      * fehlendes den Einsatz nicht auf, und die Wachen werden je Alarm aufsteigend gesperrt.
      */
-    private void bringPartners(long userId, long missionId, Set<Long> alarmed) {
+    private void bringPartners(long userId, long missionId, Set<Long> alarmed, int reserve) {
         Set<Long> partners = alarmed.isEmpty() ? Set.of() : new TreeSet<>(db.sql("SELECT p.id FROM vehicles v JOIN vehicles p ON p.id = v.partner_id WHERE v.id IN (:ids) AND v.current_mission_id = :mission "
                         + "AND p.status IN (1, 2) AND p.current_mission_id IS NULL AND p.staging_id IS NULL AND NOT EXISTS (SELECT 1 FROM container_errands e WHERE e.vehicle_id = p.id) "
                         + "AND NOT EXISTS (SELECT 1 FROM patrol_runs r WHERE r.vehicle_id = p.id)").param("ids", alarmed).param("mission", missionId)
                 .query(Long.class).list());
+        if (reserve > 0 && !partners.isEmpty()) {
+            Map<Long, Integer> spare = new HashMap<>();
+            Map<Long, Long> homes = new HashMap<>();
+            db.sql("SELECT id, building_id FROM vehicles WHERE user_id = :user AND status IN (1, 2) AND current_mission_id IS NULL AND staging_id IS NULL")
+                    .param("user", userId).query((RowCallbackHandler) rs -> {
+                        homes.put(rs.getLong(1), rs.getLong(2));
+                        spare.merge(rs.getLong(2), 1, Integer::sum);
+                    });
+            partners.removeIf(id -> !homes.containsKey(id) || spare.merge(homes.get(id), -1, Integer::sum) < reserve);
+        }
         if (!partners.isEmpty()) {
             missionService.alarm(userId, missionId, partners, Busy.REJECT);
         }
@@ -528,13 +541,13 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     /** Erst die Einsätze, die es schon gibt. Passt keiner, entsteht ein neuer. */
     private boolean dispatchNext(long userId, Desk desk, List<Worker> ready, Player player, Instant stop) {
         // Was der Spieler gerade selbst begonnen hat, bleibt seine Sache.
-        List<Long> waiting = player.here ? missions.leftAlone(userId, Sql.now().minus(Duration.ofMinutes(desk.rules().waitMinutes()))) : missions.dispatchable(userId);
-        for (long id : missionService.coverable(userId, waiting, desk.area)) {
+        List<Long> waiting = player.here ? missions.leftAlone(userId, leftSince(desk)) : missions.dispatchable(userId);
+        for (long id : missionService.coverable(userId, waiting, desk.area, m -> wanted(desk.rules(), m))) {
             if (Sql.now().isAfter(stop)) {
                 return false;
             }
-            if (dispatch(userId, id, desk, ready)) {
-                follow(userId, id);
+            if (dispatch(userId, id, desk, ready, player.here)) {
+                follow(userId, id, desk);
                 return true;
             }
         }
@@ -547,11 +560,15 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         return false;
     }
 
+    private static Instant leftSince(Desk desk) {
+        return Sql.now().minus(Duration.ofMinutes(desk.rules().waitMinutes()));
+    }
+
     /** Ein neuer Einsatz, für den gerade niemand frei ist, entsteht gar nicht erst. Sonst sammelten sich immer mehr an. */
     private boolean dispatchNew(long userId, Desk desk, List<Worker> ready) {
         AtomicLong mission = new AtomicLong();
         attempt(() -> mission.set(Objects.requireNonNullElse(tx.execute(status -> {
-            long id = generator.spawn(userId, desk.area.stations().keySet()).filter(m -> dispatch(userId, m, desk, ready)).orElse(0L);
+            long id = generator.spawn(userId, desk.area.stations().keySet(), desk.rules().orgs()).filter(m -> dispatch(userId, m, desk, ready, false)).orElse(0L);
             if (id == 0) {
                 status.setRollbackOnly();
             }
@@ -560,13 +577,13 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         if (mission.get() == 0) {
             return false;
         }
-        follow(userId, mission.get());
+        follow(userId, mission.get(), desk);
         return true;
     }
 
-    private void follow(long userId, long missionId) {
+    private void follow(long userId, long missionId, Desk desk) {
         attempt(() -> bringPartners(userId, missionId, new TreeSet<>(db.sql("SELECT id FROM vehicles WHERE user_id = :user AND current_mission_id = :mission")
-                .param("user", userId).param("mission", missionId).query(Long.class).list())), missionId);
+                .param("user", userId).param("mission", missionId).query(Long.class).list()), desk.rules().reserve()), missionId);
     }
 
     private interface Step {
@@ -585,12 +602,14 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     /**
      * Einstufung, Alarm und Vermerk gelten nur zusammen. Sonst bliebe nach einem Fehler ein Einsatz zurück, um den sich
      * niemand kümmert oder der voll vergütet wird.
+     *
+     * @param onlyLeft der Spieler ist da: nur, wenn er sich in der Zwischenzeit nicht doch selbst darum gekümmert hat
      */
-    private boolean dispatch(long userId, long missionId, Desk desk, List<Worker> ready) {
+    private boolean dispatch(long userId, long missionId, Desk desk, List<Worker> ready, boolean onlyLeft) {
         AtomicBoolean done = new AtomicBoolean();
         attempt(() -> done.set(Boolean.TRUE.equals(tx.execute(status -> {
             boolean alarmed = missions.lock(missionId).filter(m -> m.state() == State.OPEN && m.dispatcher() == null)
-                    .filter(m -> wanted(desk.rules(), m)).map(m -> alarm(userId, m, desk, ready)).orElse(false);
+                    .filter(m -> wanted(desk.rules(), m) && (!onlyLeft || missions.isLeftAlone(userId, missionId, leftSince(desk)))).map(m -> alarm(userId, m, desk, ready)).orElse(false);
             if (!alarmed) {
                 status.setRollbackOnly();
             }

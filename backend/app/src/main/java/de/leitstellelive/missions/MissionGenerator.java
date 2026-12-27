@@ -215,7 +215,7 @@ public class MissionGenerator implements JobHandler {
             return null;
         }
         if (player.maxWaiting == 0 || missions.unattendedSince(userId, Instant.EPOCH) < player.maxWaiting) {
-            create(userId, all, own, v -> true, random -> random < callShare(userId));
+            create(userId, all, own, v -> true, Set.of(), random -> random < callShare(userId));
         }
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
@@ -225,21 +225,21 @@ public class MissionGenerator implements JobHandler {
     }
 
     /** Neuer Einsatz für die Disponenten eines Spielers, der nicht da ist. Notrufe gibt es dabei nicht. Er entsteht bei einer dieser Wachen und passt zu ihren Fahrzeugen. */
-    Optional<Long> spawn(long userId, Set<Long> stations) {
+    Optional<Long> spawn(long userId, Set<Long> stations, Set<String> orgs) {
         List<Building> all = buildings.usableBy(userId);
         List<Building> own = generating(userId, all).stream().filter(b -> stations.contains(b.id())).toList();
-        return own.isEmpty() ? Optional.empty() : create(userId, all, own, v -> stations.contains(v.buildingId()), random -> false);
+        return own.isEmpty() ? Optional.empty() : create(userId, all, own, v -> stations.contains(v.buildingId()), orgs, random -> false);
     }
 
     /** Erzeugt einen Einsatz, wenn eine der Wachen noch einen mehr haben darf. */
-    private Optional<Long> create(long userId, List<Building> all, List<Building> own, Predicate<Vehicle> counts, DoublePredicate asCall) {
+    private Optional<Long> create(long userId, List<Building> all, List<Building> own, Predicate<Vehicle> counts, Set<String> orgs, DoublePredicate asCall) {
         Map<Long, Long> limits = limits(own);
         Map<Long, Long> open = open(userId);
         List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
         // Einsätze ohne bekannte Wache, etwa nach einem Abriss, belegen die freien Plätze.
         long unknown = missions.countOpen(userId) - open.values().stream().mapToLong(l -> l).sum();
         return unknown < free.stream().mapToLong(b -> limits.get(b.id()) - open.getOrDefault(b.id(), 0L)).sum()
-                ? generate(userId, all, own, free, counts, asCall) : Optional.empty();
+                ? generate(userId, all, own, free, counts, orgs, asCall) : Optional.empty();
     }
 
     /**
@@ -247,9 +247,10 @@ public class MissionGenerator implements JobHandler {
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
      * @param free Teil davon, der noch einen Einsatz mehr haben darf
      * @param counts Fahrzeuge, die den Einsatz schaffen müssen
+     * @param orgs nur Einsätze dieser Organisationen, leer = alle
      * @param calls entscheidet über eine Zufallszahl, ob er als Notruf eingeht
      */
-    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, Predicate<Vehicle> counts, DoublePredicate calls) {
+    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, Predicate<Vehicle> counts, Set<String> orgs, DoublePredicate calls) {
         List<StationProfile> usable = profiles(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
@@ -259,7 +260,7 @@ public class MissionGenerator implements JobHandler {
         // Ohne Gewässer in der Nähe gibt es zum Beispiel keinen Bootseinsatz. Dann kommt ein anderer dran.
         // Zuletzt genügt eine Adresse, sonst bekäme eine Flughafenwache ohne Flugplatz in der Nähe nie einen Einsatz.
         for (int i = 0; i <= ATTEMPTS; i++) {
-            Pick pick = pick(userId, usable, around, strict, free, counts);
+            Pick pick = pick(userId, usable, around, strict, free, counts, orgs);
             if (pick == null) {
                 return Optional.empty();
             }
@@ -399,7 +400,7 @@ public class MissionGenerator implements JobHandler {
      * @param counts   Fahrzeuge, die den Einsatz schaffen müssen
      */
     private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict,
-                      List<Building> free, Predicate<Vehicle> counts) {
+                      List<Building> free, Predicate<Vehicle> counts, Set<String> orgs) {
         List<Station> stations = stations(around);
         Fleet fleet = fleet(userId, counts);
         Map<String, Integer> boost = new HashMap<>();
@@ -414,7 +415,7 @@ public class MissionGenerator implements JobHandler {
         Map<Building, Map<MissionTemplate, Double>> perStation = new LinkedHashMap<>();
         Instant now = Sql.now();
         Stream.of(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .flatMap(s -> s).filter(t -> weight(t) > 0 && isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
+                .flatMap(s -> s).filter(t -> weight(t) > 0 && (orgs.isEmpty() || orgs.contains(t.org())) && isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
                     List<Building> near = near(t, stations).stream().filter(free::contains).filter(b -> weather.suits(t, b.position(), now)).toList();
                     if (!near.isEmpty()) {
                         unlocked.add(t);

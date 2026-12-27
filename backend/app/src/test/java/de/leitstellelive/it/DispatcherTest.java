@@ -620,4 +620,76 @@ class DispatcherTest extends StaffFixtures {
         again(player, center);
         assertThat(dispatcherOf(mission)).isNotEmpty();
     }
+
+    /** Mit wem der Spieler spricht und was er eben noch angefasst hat, bleibt bei ihm. */
+    @Test
+    void theyLeaveAloneWhatThePlayerIsWorkingOn() {
+        Client player = rich();
+        long vehicle = vehicle(player, station(player));
+        long center = center(player);
+        hire(player, center);
+        long mission = mission(player, 600, 1000);
+        db.sql("UPDATE missions SET created_at = now() - interval '1 hour', call_state = 'RINGING', call_json = '{\"answered\": true}', call_at = now() - interval '7 minutes' "
+                + "WHERE id = :id").param("id", mission).update();
+        readyAndAway(player);
+        helping(player, center);
+        assertThat(dispatcherOf(mission)).as("spricht noch mit dem Anrufer").isEmpty();
+        db.sql("UPDATE missions SET call_state = NULL, call_json = NULL, call_at = now() - interval '2 minutes' WHERE id = :id").param("id", mission).update();
+        helping(player, center);
+        assertThat(dispatcherOf(mission)).as("hat eben erst eingestuft").isEmpty();
+        db.sql("UPDATE missions SET call_at = NULL WHERE id = :id").param("id", mission).update();
+        db.sql("INSERT INTO mission_vehicles (mission_id, vehicle_id, user_id, state, arrive_at, alarmed_at, released_at) SELECT :mission, id, user_id, 'RELEASED', now(), now() - interval '9 minutes', now() - interval '1 minute' "
+                + "FROM vehicles WHERE id = :id").param("mission", mission).param("id", vehicle).update();
+        helping(player, center);
+        assertThat(dispatcherOf(mission)).as("hat eben erst zurückgerufen").isEmpty();
+        db.sql("UPDATE mission_vehicles SET alarmed_at = now() - interval '30 minutes', released_at = now() - interval '20 minutes' WHERE mission_id = :id").param("id", mission).update();
+        helping(player, center);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+    }
+
+    /** Der Spieler ist da und lässt sie mithelfen. */
+    private void helping(Client player, long center) {
+        assertThat(rules(player, center, "ALWAYS", List.of(), 0, 0, 0, false).status()).isEqualTo(200);
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        dispatchers.run(player.id);
+    }
+
+    @Test
+    void theJobReturnsWhenACourseEndsEvenIfOthersAreOffDuty() {
+        Client player = rich();
+        vehicle(player, station(player));
+        long center = center(player);
+        hire(player, center);
+        hire(player, center);
+        long learning = dispatcher(center);
+        readyAndAway(player);
+        int hour = Instant.now().atZone(java.time.ZoneId.of("Europe/Berlin")).getHour();
+        db.sql("UPDATE dispatchers SET shift = :shift WHERE building_id = :id AND id <> :learning").param("id", center).param("learning", learning)
+                .param("shift", hour >= 5 && hour < 14 ? "NIGHT" : hour >= 14 && hour < 22 ? "EARLY" : "LATE").update();
+        db.sql("UPDATE dispatchers SET focus = 'fire', focus_until = now() + interval '3 minutes' WHERE id = :id").param("id", learning).update();
+        assertThat(dispatchers.run(player.id)).isBefore(Instant.now().plusSeconds(200));
+    }
+
+    /** Reserve und Entfernung gelten für neue Einsätze. Wer schon unterwegs ist, bekommt Hilfe, und Partner leeren die Wache nicht. */
+    @Test
+    void reserveAndDistanceOnlyLimitNewMissions() {
+        Client player = rich();
+        long station = station(player);
+        long first = vehicle(player, station);
+        long second = vehicle(player, station);
+        long center = center(player);
+        hire(player, center);
+        db.sql("UPDATE vehicles SET partner_id = CASE WHEN id = :a THEN CAST(:b AS bigint) ELSE :a END WHERE id IN (:a, :b)").param("a", first).param("b", second).update();
+        long mission = mission(player, 600, 1000);
+        rules(player, center, "AWAY", List.of(), 1, 0, 0, false);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+        assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", mission, Integer.class)).as("der Partner bleibt als Reserve").isEqualTo(1);
+        db.sql("UPDATE missions SET requirements_json = '[{\"type\": \"vehicle\", \"role\": \"LF\", \"count\": 2}]' WHERE id = :id").param("id", mission).update();
+        rules(player, center, "AWAY", List.of(), 1, 1, 0, false);
+        db.sql("UPDATE buildings SET geom = ST_SetSRID(ST_MakePoint(13.5, 52.6), 4326)::geography WHERE id = :id").param("id", station).update();
+        again(player, center);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", mission, Integer.class)).as("Verstärkung kommt trotzdem").isEqualTo(2);
+    }
 }

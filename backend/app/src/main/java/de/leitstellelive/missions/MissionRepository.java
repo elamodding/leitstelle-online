@@ -161,6 +161,13 @@ class MissionRepository {
                 AND NOT EXISTS (SELECT 1 FROM vehicle_queue q WHERE q.mission_id = m.id)
             """;
 
+    private static final String LAST_ACTIVITY = "greatest(m.created_at, m.shared_changed_at, m.call_at, (SELECT max(greatest(v.alarmed_at, v.released_at)) "
+            + "FROM mission_vehicles v WHERE v.mission_id = m.id))";
+
+    /** Wer gerade mit dem Anrufer spricht, bekommt dafür etwas länger Zeit. */
+    private static final String LEFT_ALONE = " AND " + LAST_ACTIVITY + " <= CAST(:before AS timestamptz) - CASE WHEN m.call_state = 'RINGING' "
+            + "AND coalesce((m.call_json ->> 'answered')::boolean, false) THEN interval '5 minutes' ELSE interval '0' END";
+
     /** Offene Einsätze, die ein Disponent übernehmen darf. Erst die, an denen schon Fahrzeuge gebunden sind, dann der älteste. */
     List<Long> dispatchable(long userId) {
         return db.sql("""
@@ -172,8 +179,14 @@ class MissionRepository {
 
     /** Eigene Einsätze, die schon eine Weile liegen, ohne dass jemand unterwegs ist. Der älteste zuerst. */
     List<Long> leftAlone(long userId, Instant before) {
-        return db.sql("SELECT m.id " + UNATTENDED + " AND m.created_at <= :before ORDER BY m.id LIMIT 200").param("user", userId)
+        return db.sql("SELECT m.id " + UNATTENDED + LEFT_ALONE + " ORDER BY m.id LIMIT 200").param("user", userId)
                 .param("before", ts(before)).query(Long.class).list();
+    }
+
+    /** Liegt dieser Einsatz immer noch? Nach dem Sperren noch einmal fragen, der Spieler kann schneller gewesen sein. */
+    boolean isLeftAlone(long userId, long id, Instant before) {
+        return db.sql("SELECT EXISTS (SELECT 1 " + UNATTENDED + LEFT_ALONE + " AND m.id = :id)").param("user", userId)
+                .param("before", ts(before)).param("id", id).query(Boolean.class).single();
     }
 
     long unattendedSince(long userId, Instant since) {
@@ -215,10 +228,9 @@ class MissionRepository {
                 .param("alliance", allianceId, Types.BIGINT).param("now", ts(Sql.now())).param("id", id).update();
     }
 
-    /** Wann zuletzt jemand etwas für den Einsatz getan hat: entstanden, alarmiert, abgerückt, freigegeben oder zurückgezogen. */
+    /** Wann zuletzt jemand etwas für den Einsatz getan hat: entstanden, mit dem Anrufer gesprochen, alarmiert, abgerückt, freigegeben oder zurückgezogen. */
     Instant lastActivity(long id) {
-        return db.sql("SELECT greatest(m.created_at, m.shared_changed_at, (SELECT max(greatest(v.alarmed_at, v.released_at)) "
-                        + "FROM mission_vehicles v WHERE v.mission_id = m.id)) FROM missions m WHERE m.id = :id")
+        return db.sql("SELECT " + LAST_ACTIVITY + " FROM missions m WHERE m.id = :id")
                 .param("id", id).query((rs, i) -> rs.getTimestamp(1).toInstant()).single();
     }
 
@@ -409,8 +421,8 @@ class MissionRepository {
     }
 
     void setCall(long id, CallState state, Call call, Boolean correct) {
-        db.sql("UPDATE missions SET call_state = :state, call_json = :call::jsonb, call_correct = :correct "
-                        + "WHERE id = :id")
+        db.sql("UPDATE missions SET call_state = :state, call_json = :call::jsonb, call_correct = :correct, "
+                        + "call_at = :now WHERE id = :id").param("now", ts(Sql.now()))
                 .param("state", state.name()).param("call", json.write(call))
                 .param("correct", correct, Types.BOOLEAN).param("id", id).update();
     }

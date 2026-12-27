@@ -8,11 +8,12 @@ ALTER TABLE dispatchers
     ADD COLUMN lead        boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX dispatchers_one_lead ON dispatchers (building_id) WHERE lead;
 
-CREATE INDEX missions_center ON missions (center_id, dispatched_at) WHERE center_id IS NOT NULL;
+-- Wann der Spieler zuletzt mit dem Anrufer gesprochen hat. So lange übernimmt ihm niemand den Einsatz.
+ALTER TABLE missions ADD COLUMN call_at timestamptz;
 
--- Wer schon da ist, fängt nicht bei null an: Seine Einsätze stehen mit seinem Namen und seiner Leitstelle fest.
-UPDATE dispatchers d SET experience = (SELECT count(*) FROM missions m WHERE m.center_id = d.building_id AND m.dispatcher = d.name
-    AND m.dispatched_at >= d.hired_at);
+-- Wer schon da ist, fängt nicht bei null an: Seine Einsätze stehen mit seinem Namen fest, bei älteren fehlt die Leitstelle.
+UPDATE dispatchers d SET experience = (SELECT count(*) FROM missions m JOIN buildings b ON b.id = d.building_id WHERE m.dispatcher = d.name
+    AND (m.center_id = d.building_id OR m.center_id IS NULL AND m.user_id = b.user_id) AND m.dispatched_at >= d.hired_at);
 
 -- Vorgaben des Spielers, wann und was seine Leitstelle übernimmt. NULL = die üblichen.
 ALTER TABLE buildings ADD COLUMN control_rules jsonb;

@@ -15,7 +15,7 @@ const game = useGame()
 const reports = ref<CenterReport[]>()
 const entries = ref<DispatchEntry[]>()
 async function load() {
-  const [r, e] = await Promise.all([game.attempt(() => api.centers()), game.attempt(() => api.dispatched())])
+  const [r, e] = await Promise.all([game.attempt(() => api.centers()), game.attempt(() => api.dispatched(props.building.id))])
   reports.value = r ?? reports.value ?? []
   entries.value = e ?? entries.value ?? []
 }
@@ -26,7 +26,6 @@ const report = computed(() => reports.value?.find((r) => r.id === props.building
 const sum = (key: 'missions' | 'credits') => report.value?.days.reduce((s, d) => s + d[key], 0) ?? 0
 const bars = (key: 'missions' | 'credits') => lastDays({ days: report.value?.days ?? [] }, game.now, (d) => d[key])
 const orgs = computed(() => Object.entries(report.value?.orgs ?? {}).map(([o, count]) => ({ name: ORG_NAMES[o as Org], count: count! })).sort((a, b) => b.count - a.count))
-const own = computed(() => (entries.value ?? []).filter((e) => !e.centerId || e.centerId === props.building.id))
 const STATES: Record<string, string> = { OPEN: 'läuft', DONE: 'erledigt', EXPIRED: 'verfallen' }
 </script>
 
@@ -39,10 +38,10 @@ const STATES: Record<string, string> = { OPEN: 'läuft', DONE: 'erledigt', EXPIR
       <BarList title="Nach Organisation" :rows="orgs" empty="Noch keine Einsätze." />
     </div>
     <h3>Zuletzt automatisch disponiert</h3>
-    <table v-if="own.length" class="table cards">
+    <table v-if="entries?.length" class="table cards">
       <thead><tr><th>Einsatz</th><th>Disponent</th><th>Alarmiert</th><th>Stand</th><th class="num">Credits</th></tr></thead>
       <tbody>
-        <tr v-for="e in own" :key="e.missionId">
+        <tr v-for="e in entries" :key="e.missionId">
           <td>{{ e.keyword }}<small class="muted">{{ e.address }}</small></td>
           <td data-label="Disponent">{{ e.dispatcher }}</td>
           <td data-label="Alarmiert">{{ formatMoment(e.at, game.now) }}</td>

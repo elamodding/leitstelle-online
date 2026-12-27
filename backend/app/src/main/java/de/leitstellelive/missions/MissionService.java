@@ -1456,13 +1456,15 @@ public class MissionService {
      * Diese Einsätze, soweit ihnen etwas fehlt und alle freien eigenen Fahrzeuge zusammen dafür reichen. Fragt den Routing-Dienst
      * nicht. Freiwillige zählen so, als kämen alle, genau rechnet erst {@link #reinforcements}.
      *
-     * @param area nur Fahrzeuge dieser Wachen
+     * @param area   nur Fahrzeuge dieser Wachen, ohne Wachen, auf denen nicht mehr als die Reserve steht
+     * @param wanted nur Einsätze, die er überhaupt übernehmen soll
      */
-    List<Long> coverable(long userId, List<Long> missionIds, Area area) {
+    List<Long> coverable(long userId, List<Long> missionIds, Area area, Predicate<Mission> wanted) {
         List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.stations.containsKey(v.buildingId())).toList();
-        return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN).map(m -> {
+        Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
+        return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN && wanted.test(m)).map(m -> {
             List<Vehicle> there = join(vehicles.ofMission(id), vehicles.followersOf(id));
-            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m)).toList()) == 0;
+            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && spare.getOrDefault(v.buildingId(), 0L) > area.reserve).toList()) == 0;
         }).orElse(false)).toList();
     }
 
@@ -1481,6 +1483,11 @@ public class MissionService {
      * @param maxKm    so weit darf der Einsatz von der Wache entfernt sein, 0 = beliebig
      */
     record Area(Map<Long, LatLon> stations, int reserve, int maxKm) {
+        /** Zugesagte Verstärkung kommt immer, Reserve und Entfernung gelten nur für neue Einsätze. */
+        Area unlimited() {
+            return new Area(stations, 0, 0);
+        }
+
         private boolean covers(Vehicle vehicle, Mission mission) {
             LatLon station = stations.get(vehicle.buildingId());
             return station != null && (maxKm == 0 || LocationFinder.distance(station, mission.position()) <= maxKm * 1000.0);

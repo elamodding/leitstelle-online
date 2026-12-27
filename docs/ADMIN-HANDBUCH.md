@@ -647,7 +647,7 @@ das steht im Protokoll.
 Jede Leitstelle hat eigene Regeln, die nur der Spieler ändert: wann sie arbeitet (nur ohne ihn, zusätzlich Sprechwünsche, immer), welche Organisationen, ab wie vielen Credits, wie viele Fahrzeuge je
 Wache zurückbleiben, wie weit der Weg sein darf und ob neue Einsätze entstehen. Was Erweiterungen bringen, stellst du unter „Inhalte“ → „Gebäude“ im Abschnitt „Ausstattung der Leitstelle“ ein.
 
-Das Gehalt ist dasselbe wie bei Berufsfeuerwehr und hauptamtlichem THW. Der Schalter „Disponenten arbeiten, solange der Spieler nicht da ist“
+Das Gehalt ist dasselbe wie bei Berufsfeuerwehr und hauptamtlichem THW. Der Schalter „Disponenten arbeiten für den Spieler“
 steht unter „System“. Abgeschaltet übernehmen sie nichts Neues, begonnene Einsätze bringen sie noch zu Ende. Gebäude und Disponenten bleiben.
 
 ## Moderation

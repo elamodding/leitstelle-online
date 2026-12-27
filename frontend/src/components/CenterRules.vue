@@ -18,8 +18,8 @@ const dirty = computed(() => text(rules.value) !== text(saved.value))
 watch(() => text(saved.value), () => { rules.value = copy() })
 
 const MODES: Record<ControlMode, [string, string]> = {
-  AWAY: ['Nur wenn ich weg bin', 'Bist du im Spiel, machst du alles selbst.'],
-  ANSWER: ['Sprechwünsche immer', 'Bist du im Spiel, beantworten sie nur Sprechwünsche und Lagemeldungen deiner Wachen.'],
+  AWAY: ['Nur wenn ich weg bin', 'Bist du im Spiel, alarmierst du selbst und beantwortest die Sprechwünsche.'],
+  ANSWER: ['Sprechwünsche immer', 'Bist du im Spiel, beantworten sie die Sprechwünsche deiner Wachen. Alarmieren tust du selbst.'],
   ALWAYS: ['Immer mithelfen', 'Bist du im Spiel, übernehmen sie auch Einsätze, um die du dich länger nicht kümmerst.'],
 }
 const orgs = computed(() => ORG_KEYS.filter((o) => rules.value.orgs.includes(o) || [...game.buildings.values()].some((b) => b.userId === props.building.userId && game.buildingType.get(b.typeId)?.org === o)))
