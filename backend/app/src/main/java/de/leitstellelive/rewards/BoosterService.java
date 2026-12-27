@@ -1,7 +1,9 @@
 package de.leitstellelive.rewards;
 
+import de.leitstellelive.alliances.AllianceProjects;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.AllianceProjectRaised;
 import de.leitstellelive.core.GameEvents.MembershipChanged;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameSettings;
@@ -13,6 +15,7 @@ import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BoosterService {
 
+    /** Herkunft eines Boosters, den der Verbund bezahlt hat. */
+    public static final String TREASURY = "Verbundskasse";
     /** Mit diesem Job beginnt und endet die Wirkung auf Einsätze, die gerade abgearbeitet werden. */
     public static final String JOB = "mission.booster";
     /** Rechnet die laufenden Einsätze eines Spielers neu, wenn für ihn ab jetzt andere Booster gelten. */
@@ -99,14 +104,16 @@ public class BoosterService {
     private final JdbcClient db;
     private final GameSettings settings;
     private final Memberships memberships;
+    private final AllianceProjects projects;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
 
-    BoosterService(JdbcClient db, GameSettings settings, Memberships memberships, JobService jobs,
+    BoosterService(JdbcClient db, GameSettings settings, Memberships memberships, AllianceProjects projects, JobService jobs,
                    ApplicationEventPublisher events) {
         this.db = db;
         this.settings = settings;
         this.memberships = memberships;
+        this.projects = projects;
         this.jobs = jobs;
         this.events = events;
     }
@@ -115,9 +122,19 @@ public class BoosterService {
         return settings.getBoolean("feature.boosters");
     }
 
-    /** So viel schneller oder mehr gilt für den Spieler gerade, 1 ohne Booster. */
+    Map<AllianceProjects.Kind, Double> lasting(long userId) {
+        return projects.factors(userId);
+    }
+
+    /** Das Verbandsprojekt für denselben Bereich, falls es eins gibt. */
+    private static Optional<AllianceProjects.Kind> project(Kind kind) {
+        return Arrays.stream(AllianceProjects.Kind.values()).filter(k -> k.name().equals(kind.name())).findFirst();
+    }
+
+    /** So viel schneller oder mehr gilt für den Spieler gerade, 1 ohne Booster und ohne Verbandsprojekt. */
     public double factor(long userId, Kind kind) {
-        return !enabled() ? 1 : db.sql("SELECT coalesce(max(b.factor), 1) FROM boosters b WHERE b.kind = :kind "
+        double lasting = project(kind).map(k -> projects.factor(userId, k)).orElse(1.0);
+        return !enabled() ? lasting : lasting * db.sql("SELECT coalesce(max(b.factor), 1) FROM boosters b WHERE b.kind = :kind "
                         + "AND b.starts_at <= :now AND b.ends_at > :now AND " + REACHES)
                 .param("kind", kind.name()).param("now", Sql.ts(Sql.now())).param("user", userId)
                 .query(Double.class).single();
@@ -125,7 +142,8 @@ public class BoosterService {
 
     /** Wie {@link #factor}, aber nur aus Verbandsboostern, für Gebäude des Verbunds. */
     public double allianceFactor(long allianceId, Kind kind) {
-        return !enabled() ? 1 : db.sql("SELECT coalesce(max(factor), 1) FROM boosters WHERE kind = :kind AND scope = 'ALLIANCE' "
+        double lasting = project(kind).map(k -> projects.allianceFactor(allianceId, k)).orElse(1.0);
+        return !enabled() ? lasting : lasting * db.sql("SELECT coalesce(max(factor), 1) FROM boosters WHERE kind = :kind AND scope = 'ALLIANCE' "
                         + "AND alliance_id = :alliance AND starts_at <= :now AND ends_at > :now")
                 .param("kind", kind.name()).param("now", Sql.ts(Sql.now())).param("alliance", allianceId)
                 .query(Double.class).single();
@@ -216,8 +234,25 @@ public class BoosterService {
         } else {
             db.sql("SELECT pg_advisory_xact_lock(7802, CAST(:id AS int))").param("id", userId).query(rs -> { });
         }
+        return launch(known, allianceId);
+    }
+
+    /** Startet einen Booster, den der Verbund aus seiner Kasse bezahlt. Der Verbund ist gesperrt. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Booster startForAlliance(long allianceId, long userId, Gift gift, String source) {
+        if (!enabled()) {
+            throw ApiException.conflict("Booster sind zurzeit abgeschaltet.");
+        }
+        long id = db.sql("INSERT INTO boosters (user_id, kind, scope, factor, minutes, source) VALUES (:user, :kind, 'ALLIANCE', :factor, :minutes, :source) RETURNING id")
+                .param("user", userId).param("kind", gift.kind.name()).param("factor", gift.factor).param("minutes", gift.minutes).param("source", source)
+                .query(Long.class).single();
+        return launch(find(id).orElseThrow(), allianceId);
+    }
+
+    private Booster launch(Booster known, Long allianceId) {
+        long id = known.id;
         Instant now = Sql.now();
-        List<Booster> same = active(userId).stream().filter(b -> b.kind == known.kind).toList();
+        List<Booster> same = active(known.userId).stream().filter(b -> b.kind == known.kind).toList();
         if (allianceId == null && same.stream().anyMatch(b -> b.scope == Scope.ALLIANCE && b.factor >= known.factor
                 && !b.startsAt.isAfter(now))) {
             throw ApiException.conflict("Dein Verbund hat gerade schon einen gleichen Booster laufen. Heb dir deinen für später auf.");
@@ -277,6 +312,11 @@ public class BoosterService {
     /** Beendet die eingesetzten Booster eines Kontos, das gleich gelöscht wird. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void endAll(long userId) {
+        // Was die Verbundskasse bezahlt hat, gilt für die anderen weiter.
+        db.sql("UPDATE boosters b SET user_id = o.user_id FROM (SELECT DISTINCT ON (alliance_id) alliance_id, user_id FROM alliance_members "
+                        + "WHERE user_id <> :user ORDER BY alliance_id, leader DESC, joined_at) o "
+                        + "WHERE b.user_id = :user AND b.scope = 'ALLIANCE' AND b.source = :source AND b.ends_at > :now AND o.alliance_id = b.alliance_id")
+                .param("user", userId).param("source", TREASURY).param("now", Sql.ts(Sql.now())).update();
         db.sql("SELECT id FROM boosters WHERE user_id = :user AND ends_at > :now ORDER BY id").param("user", userId)
                 .param("now", Sql.ts(Sql.now())).query(Long.class).list().forEach(this::withdraw);
     }
@@ -290,6 +330,17 @@ public class BoosterService {
                         + "AND alliance_id = (SELECT alliance_id FROM alliance_members WHERE user_id = :user)")
                 .param("now", Sql.ts(Sql.now())).param("user", event.userId()).query(Long.class).list()
                 .forEach(id -> jobs.schedule(TRIP_JOB, id, Sql.now()));
+    }
+
+    /** Das Tempo laufender Einsätze ändert sich sofort, alles andere bei dem, was danach beginnt. */
+    @EventListener
+    void on(AllianceProjectRaised event) {
+        memberships.memberIds(event.allianceId()).forEach(user -> {
+            if (event.kind().equals(Kind.WORK.name())) {
+                jobs.schedule(PACE_JOB, user, Sql.now());
+            }
+            events.publishEvent(new RewardsChanged(user));
+        });
     }
 
     private void changed(Booster booster) {

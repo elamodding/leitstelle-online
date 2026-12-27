@@ -1,4 +1,4 @@
-import type { AllianceAd, Rank, RankDraft, Right, TreasuryEntry } from './types'
+import type { AllianceAd, GoalKind, GrantState, Rank, RankDraft, Right, TreasuryEntry } from './types'
 
 /** Was ein Rang erlaubt, in der Reihenfolge der Anzeige. */
 export const RIGHTS: { key: Right; label: string; hint: string }[] = [
@@ -6,7 +6,7 @@ export const RIGHTS: { key: Right; label: string; hint: string }[] = [
   { key: 'NOTICE', label: 'Mitteilungen', hint: 'Mitteilung der Leitung schreiben' },
   { key: 'MEMBERS', label: 'Mitglieder', hint: 'Bewerbungen bearbeiten, einladen und Mitglieder darunter entfernen' },
   { key: 'RANKS', label: 'Ränge vergeben', hint: 'Mitgliedern darunter einen niedrigeren Rang geben' },
-  { key: 'FINANCE', label: 'Kasse', hint: 'Abgabe festlegen und alle Verbundsgebäude bauen' },
+  { key: 'FINANCE', label: 'Kasse', hint: 'Abgabe festlegen, alle Verbundsgebäude bauen und Geld für Projekte, Booster, Zuschüsse und Wochenziele ausgeben' },
   { key: 'SCHOOLS', label: 'Schulen', hint: 'Schulen des Verbunds bauen und erweitern' },
   { key: 'MAJOR', label: 'Großlagen', hint: 'Großlagen starten und beenden' },
   { key: 'EVENTS', label: 'Events', hint: 'Verbandsevents starten und beenden' },
@@ -23,6 +23,8 @@ export const PAGES = [
   { key: 'members', label: 'Mitglieder und Ränge', icon: 'people' },
   { key: 'requests', label: 'Bewerbungen', icon: 'mail' },
   { key: 'treasury', label: 'Kasse', icon: 'coins' },
+  { key: 'funds', label: 'Projekte und Booster', icon: 'up' },
+  { key: 'grants', label: 'Zuschüsse und Ziele', icon: 'gift' },
   { key: 'buildings', label: 'Gebäude', icon: 'stations' },
   { key: 'courses', label: 'Lehrgänge', icon: 'school' },
   { key: 'majors', label: 'Großlagen', icon: 'missions' },
@@ -74,3 +76,11 @@ export function refreshEntries(old: TreasuryEntry[], newest: TreasuryEntry[]) {
 }
 
 export const AD_STATE: Record<AllianceAd['state'], string> = { RUNNING: 'läuft', DONE: 'vollständig gesendet', STOPPED: 'vorzeitig beendet' }
+
+/** Ziele, auf die ein Verbund eine Prämie aussetzen kann. */
+export const GOAL_KINDS: Record<GoalKind, { label: string; unit: string }> = {
+  MISSIONS: { label: 'Eigene Einsätze abschließen', unit: 'Einsätze' },
+  HELP: { label: 'Bei Einsätzen anderer helfen', unit: 'Einsätze' },
+  TASKS: { label: 'Aufgaben der Lagetafel lösen', unit: 'Aufgaben' },
+}
+export const GRANT_STATE: Record<GrantState, string> = { OPEN: 'Wartet auf eine Entscheidung', APPROVED: 'Zugesagt', USED: 'Eingelöst', REJECTED: 'Abgelehnt', EXPIRED: 'Abgelaufen', WITHDRAWN: 'Zurückgezogen' }

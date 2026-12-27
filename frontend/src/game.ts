@@ -25,7 +25,7 @@ import { hangUp, tell, unlock } from './telephone'
 import { callLines, crewLine, type CallLine } from './lib/callLines'
 import { useBoard } from './board'
 import { useFriends } from './friends'
-import { useBank, useBlueprints, useClinics, useMarket, useMissionBoards, usePlans, useSites } from './lists'
+import { useBank, useBlueprints, useClinics, useFunds, useMarket, useMissionBoards, usePlans, useSites } from './lists'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import { isOpen } from './lib/staging'
@@ -71,7 +71,7 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'calendar' | 'polls' | 'forum' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'market' | 'ads' | 'rules' | 'profile'
+export type AllianceTab = 'overview' | 'calendar' | 'polls' | 'forum' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'market' | 'funds' | 'grants' | 'ads' | 'rules' | 'profile'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
@@ -192,7 +192,7 @@ const DEFAULT_LIMITS: World['limits'] = {
 }
 const NO_REWARDS: Rewards = {
   daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },
-  specials: [], boostersEnabled: false, boosters: [], active: [],
+  specials: [], boostersEnabled: false, boosters: [], active: [], projects: {},
 }
 const complete = (world: World): World => ({ ...world, rewards: world.rewards ?? NO_REWARDS, holidays: world.holidays ?? [], popups: world.popups ?? [], limits: { ...DEFAULT_LIMITS, ...world.limits } })
 
@@ -212,7 +212,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false, allianceFunds: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], popups: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -907,7 +907,7 @@ export const useGame = defineStore('game', () => {
         useClinics().touched(event.data.id, event.data.trips)
         break
       case 'list.changed':
-        ({ sites: useSites, market: useMarket, bank: useBank, blueprints: useBlueprints, plans: usePlans })[event.data.list]().renew()
+        ({ sites: useSites, market: useMarket, bank: useBank, blueprints: useBlueprints, plans: usePlans, funds: useFunds })[event.data.list]().renew()
         break
       case 'friends.changed':
         useFriends().renew()

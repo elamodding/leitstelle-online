@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -201,8 +202,10 @@ public class SharedMissions {
     /**
      * Wer den Verbund verlässt, nimmt seine Einsätze und Fahrzeuge mit: Fremde Fahrzeuge rücken aus seinen Einsätzen
      * ein, seine eigenen aus denen des Verbunds. Mit dem Verbund enden auch seine Großlagen.
+     * Vor allen anderen: Wer danach in die Kasse bucht, hält sie bis zum Ende der Transaktion gesperrt.
      */
     @EventListener
+    @Order(0)
     void onRemoved(AllianceMembersRemoved e) {
         Instant now = Sql.now();
         if (e.dissolved()) {

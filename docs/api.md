@@ -1406,6 +1406,30 @@ Bauplatzregeln sind dieselben wie für eigene Gebäude. Nutzen können die Gebä
 `text` hat 20 bis 1000 Zeichen ohne Links und Erwähnungen, sonst 400. `price` ist der angezeigte Preis, stimmt er nicht mehr: 409. Ebenso 409,
 wenn schon eine Werbung läuft, die Kasse nicht reicht oder der Bot nicht bereit ist. `state` einer Werbung: `RUNNING`, `DONE` oder `STOPPED`.
 
+## Ausgaben der Verbundskasse
+
+Projekte, Booster, Zuschüsse, Startpaket und Wochenziele. Lesen dürfen alle Mitglieder, ausgeben nur mit dem Recht `FINANCE` (sonst 403).
+Jeder Aufruf antwortet mit dem ganzen Stand: `projects`, `boosters`, `grants`, `grantPercent`, `grantDays`, `grantMinDays`, `grantPerWeek`, `starter`, `starterMax`,
+`startersPerDay`, `goals`, `goalDays`, `goalMinimum`, `goalMaxPool`. Ändert ihn jemand anderes, meldet
+[`list.changed`](websocket.md) mit `funds` das allen Mitgliedern.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/alliance/funds` | Stand |
+| `POST /api/v1/alliance/funds/projects/{kind}` | `{ "stage": 1, "amount": 50000 }`: auf die nächste Stufe einzahlen. `kind`: `TRAINING`, `BUILD`, `STAFF` oder `WORK`. Abgebucht wird höchstens, was bis zur Stufe fehlt. Ist `stage` nicht mehr die nächste: 409 |
+| `POST /api/v1/alliance/funds/boosters` | `{ "kind": "WORK", "hours": 2, "price": 48000 }`: Verbandsbooster sofort starten. `CREDITS` gibt es hier nicht (400), ein veralteter Preis ergibt 409 |
+| `POST /api/v1/alliance/funds/grants` | `{ "vehicleType": "lf-20", "amount": 5000, "reason" }`: Zuschuss beantragen, für jedes Mitglied höchstens ein laufender Antrag |
+| `PUT /api/v1/alliance/funds/grants/{id}` | `{ "approve": true }`: zusagen oder ablehnen. Den eigenen Antrag entscheidet nur die Leitung selbst (sonst 403) |
+| `DELETE /api/v1/alliance/funds/grants/{id}` | eigenen Antrag zurückziehen oder auf die Zusage verzichten |
+| `PUT /api/v1/alliance/funds/starter` | `{ "credits": 10000 }`: Startpaket für neue Mitglieder, 0 schaltet es ab |
+| `POST /api/v1/alliance/funds/goals` | `{ "kind": "HELP", "minimum": 25, "pool": 50000, "places": 3 }`: Wochenziel starten. `kind`: `MISSIONS`, `HELP` oder `TASKS`, `places`: 1, 3, 5 oder 10 |
+| `DELETE /api/v1/alliance/funds/goals/{id}` | Wochenziel abbrechen, die Prämie geht zurück |
+
+Ein zugesagter Zuschuss (`APPROVED`) verlässt die Kasse sofort und wird beim nächsten Kauf dieses Fahrzeugtyps vor dem Preis gutgeschrieben. Nach
+`validUntil`, beim Verzicht und beim Verlassen des Verbunds geht er zurück. `standings[].place` ist 0, solange der Mindestwert fehlt.
+Die dauerhafte Wirkung der Projekte steht für jeden Spieler in `world.rewards.projects`, zum Beispiel `{ "WORK": 1.02 }`. Sie wirkt
+zusätzlich zu Boostern. Abgeschaltet (`feature.allianceFunds`) antworten alle Änderungen mit 409.
+
 ## Gemeinsame Einsätze
 
 ### POST /api/v1/missions/{id}/share
@@ -2145,6 +2169,9 @@ Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) ge
 | `DELETE /players/{userId}/alliance` | entfernen; Leitung: 409 |
 | `POST /alliances/{id}/treasury` | `{ "amount", "set": false, "reason" }` |
 | `GET /alliances/{id}/events` | Verbandsevents, Antwort wie für Spieler |
+| `GET /alliances/{id}/funds` | Projekte, Zuschüsse und Wochenziele, Antwort wie für Spieler |
+| `PUT /alliances/{id}/funds/projects/{kind}` | `{ "stage": 2 }`: Stufe setzen |
+| `DELETE /alliances/{id}/funds/grants/{grant}`, `DELETE /alliances/{id}/funds/goals/{goal}` | Zuschuss oder Wochenziel beenden, das Geld geht zurück in die Kasse |
 | `POST /alliances/{id}/events`, `DELETE /alliances/{id}/events/running` | Event starten (wie für Spieler, ohne `price`, kostenlos und ohne Pause) und beenden |
 | `PUT /alliances/{id}/tax` | `{ "percent": 10 }` (0 bis 50) |
 | `POST /alliances/{id}/merge` | `{ "sourceId" }` geht in `{id}` auf |

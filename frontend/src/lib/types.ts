@@ -2166,7 +2166,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2219,6 +2219,8 @@ export interface Rewards {
   boosters: Booster[]
   /** Laufend oder eingereiht, auch die des Verbunds. */
   active: Booster[]
+  /** So viel schneller geht es dauerhaft durch Projekte des Verbunds. */
+  projects: Partial<Record<ProjectKind, number>>
 }
 
 export interface RewardClaim {
@@ -2556,7 +2558,7 @@ export type LiveEvent =
   | { type: 'board.changed'; at: string; data: object }
   | { type: 'mission.board'; at: string; data: BoardSummary }
   | { type: 'clinic.changed'; at: string; data: { id: number; trips: boolean } }
-  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' | 'blueprints' | 'plans' } }
+  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' | 'blueprints' | 'plans' | 'funds' } }
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
@@ -2878,4 +2880,63 @@ export interface PuzzleOutcome {
   over: boolean
   task?: Puzzle
   credits: number
+}
+
+/** Dieselben Namen wie bei den Boostern. */
+export type ProjectKind = 'TRAINING' | 'BUILD' | 'STAFF' | 'WORK'
+export interface AllianceProject {
+  kind: ProjectKind
+  label: string
+  effect: string
+  stage: number
+  percent: number
+  /** Schon für die nächste Stufe eingezahlt. */
+  paid: number
+  /** Preis der nächsten Stufe, fehlt wenn alle fertig sind. */
+  price?: number
+}
+export type GrantState = 'OPEN' | 'APPROVED' | 'USED' | 'REJECTED' | 'EXPIRED' | 'WITHDRAWN'
+export interface VehicleGrant {
+  id: number
+  userId: number
+  name: string
+  vehicleType: string
+  vehicle: string
+  amount: number
+  reason: string
+  state: GrantState
+  decidedBy?: string
+  createdAt: string
+  validUntil?: string
+}
+export type GoalKind = 'MISSIONS' | 'HELP' | 'TASKS'
+export interface WeeklyGoal {
+  id: number
+  kind: GoalKind
+  label: string
+  minimum: number
+  pool: number
+  places: number
+  state: 'RUNNING' | 'DONE'
+  startsAt: string
+  endsAt: string
+  /** `place` ist 0, solange der Mindestwert fehlt. */
+  standings: { userId: number; name: string; count: number; place: number; amount: number }[]
+}
+/** Wofür die Verbundskasse Geld ausgeben kann. */
+export interface AllianceFunds {
+  projects: AllianceProject[]
+  boosters: { available: boolean; kinds: BoosterKind[]; factor: number; pricePerHour: number; maxHours: number }
+  grants: VehicleGrant[]
+  grantPercent: number
+  grantDays: number
+  grantMinDays: number
+  grantPerWeek: number
+  starter: number
+  starterMax: number
+  startersPerDay: number
+  goals: WeeklyGoal[]
+  goalDays: number
+  goalMinimum: number
+  goalMaxPool: number
 }

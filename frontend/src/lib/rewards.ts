@@ -1,5 +1,5 @@
 import { formatFactor, formatNumber } from './format'
-import type { Booster, BoosterKind, Gift, RewardClaim, Rewards, SpecialReward } from './types'
+import type { Booster, BoosterKind, Gift, ProjectKind, RewardClaim, Rewards, SpecialReward } from './types'
 
 export const KIND_NAME: Record<BoosterKind, string> = {
   SPEED: 'Fahrgeschwindigkeit', WORK: 'Einsatzgeschwindigkeit', CREDITS: 'Credits', BUILD: 'Baugeschwindigkeit',
@@ -33,10 +33,10 @@ export const giftText = (gift: Gift) => `${giftName(gift)}, ${minutesText(gift.m
 export const isRunning = (booster: Booster, now: number) =>
   !!booster.startsAt && new Date(booster.startsAt).getTime() <= now && new Date(booster.endsAt!).getTime() > now
 
-/** Der stärkste laufende Booster zählt, sie vervielfachen sich nicht. Gebäude des Verbunds profitieren nur von Verbandsboostern. */
+/** Der stärkste laufende Booster zählt, sie vervielfachen sich nicht. Ein Verbandsprojekt kommt dazu. Gebäude des Verbunds profitieren nur von Verbandsboostern. */
 export const factorOf = (rewards: Rewards, kind: BoosterKind, now: number, allianceOnly = false) =>
-  !rewards.boostersEnabled ? 1 : Math.max(1, ...rewards.active
-    .filter((b) => b.kind === kind && isRunning(b, now) && (!allianceOnly || b.scope === 'ALLIANCE')).map((b) => b.factor))
+  (rewards.projects[kind as ProjectKind] ?? 1) * (!rewards.boostersEnabled ? 1 : Math.max(1, ...rewards.active
+    .filter((b) => b.kind === kind && isRunning(b, now) && (!allianceOnly || b.scope === 'ALLIANCE')).map((b) => b.factor)))
 
 export const isOpen = (special: SpecialReward, now: number) =>
   new Date(special.startAt).getTime() <= now && new Date(special.endAt).getTime() > now

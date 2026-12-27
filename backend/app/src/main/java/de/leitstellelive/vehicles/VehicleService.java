@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import de.leitstellelive.alliances.VehicleGrants;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.ConstructionService;
@@ -75,6 +76,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     private final Resale resale;
     private final GameSettings settings;
     private final JobService jobs;
+    private final VehicleGrants grants;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
@@ -82,7 +84,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
                           EconomyService economy, PersonnelService personnel, Prices prices, StagingAreas staging,
                           CallsignService callsigns, Journeys journeys, Turnout turnout,
                           EquipmentService equipment, Resale resale, GameSettings settings, JobService jobs,
-                          ApplicationEventPublisher events, TransactionTemplate tx) {
+                          VehicleGrants grants, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.vehicles = vehicles;
         this.buildings = buildings;
@@ -98,6 +100,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         this.resale = resale;
         this.settings = settings;
         this.jobs = jobs;
+        this.grants = grants;
         this.events = events;
         this.tx = tx;
     }
@@ -292,6 +295,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
         if (source == Source.PURCHASE) {
+            grants.redeem(userId, type.key(), prices.vehicle(type.cost()), id);
             economy.book(userId, -prices.vehicle(type.cost()), "Fahrzeugkauf: " + callsign, "vehicle", id);
             events.publishEvent(new VehicleBought(userId));
         }

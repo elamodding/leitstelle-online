@@ -1720,7 +1720,11 @@ class DiscordTest extends AdminFixtures {
 
         eventually().untilAsserted(() -> assertThat(posts("ruhmeshalle").toString()).contains("Stufe 1", "Anwärter"));
         assertThat(credits(client)).isEqualTo(before + 1000);
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Anwärter")));
+        // Ein gleichzeitiger Abgleich kann den Rang überschreiben, der nächste trägt ihn nach.
+        eventually().untilAsserted(() -> {
+            minute();
+            assertThat(discord.memberRoles.get(LENA)).contains(roleId("Anwärter"));
+        });
         // Was das Team unter sich schreibt, zählt nicht.
         discord.write(id("team-chat"), MOD, "Interne Notiz");
         // Zu schnell hintereinander zählt nur einmal.

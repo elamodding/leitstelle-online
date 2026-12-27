@@ -14,6 +14,7 @@ import { useUnsaved } from '../../unsaved'
 import AllianceHistory from './AllianceHistory.vue'
 import BoardBox from './BoardBox.vue'
 import EventBox from './EventBox.vue'
+import FundsBox from './FundsBox.vue'
 import MemberList from './MemberList.vue'
 import MergeDissolve from './MergeDissolve.vue'
 import ProfileForm from './ProfileForm.vue'
@@ -39,7 +40,7 @@ onMounted(load)
 const tabs = computed(() => [
   { key: 'uebersicht', label: 'Übersicht' }, { key: 'profil', label: 'Profil' }, { key: 'kasse', label: 'Kasse' },
   { key: 'mitglieder', label: `Mitglieder (${data.value?.members.length ?? 0})` }, { key: 'raenge', label: 'Ränge' },
-  { key: 'gebaeude', label: `Gebäude (${data.value?.buildings.length ?? 0})` }, { key: 'events', label: 'Events' }, { key: 'brett', label: 'Schwarzes Brett' },
+  { key: 'gebaeude', label: `Gebäude (${data.value?.buildings.length ?? 0})` }, { key: 'ausgaben', label: 'Projekte und Zuschüsse' }, { key: 'events', label: 'Events' }, { key: 'brett', label: 'Schwarzes Brett' },
   { key: 'verwaltung', label: 'Zusammenlegen und auflösen' },
   ...(admin.can('AUDIT') ? [{ key: 'verlauf', label: 'Verlauf' }] : []),
 ])
@@ -107,6 +108,7 @@ async function saveRanks(ranks: RankDraft[], known: number[]) {
         <TreasuryBox v-if="tab === 'kasse'" :alliance="data" @changed="load" />
         <MemberList v-else-if="tab === 'mitglieder'" :alliance="data" @changed="load" />
         <BuildingEditor v-else-if="tab === 'gebaeude'" :buildings="data.buildings" :alliance-id="data.id" :editable="admin.can('ALLIANCES')" @changed="load" />
+        <FundsBox v-else-if="tab === 'ausgaben'" :id="data.id" @changed="load" />
         <EventBox v-else-if="tab === 'events'" :alliance="data" @changed="load" />
         <BoardBox v-else-if="tab === 'brett'" :id="data.id" />
         <MergeDissolve v-else-if="tab === 'verwaltung'" :alliance="data" @changed="load" />

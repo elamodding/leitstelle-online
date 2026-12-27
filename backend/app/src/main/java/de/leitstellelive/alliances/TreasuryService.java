@@ -134,6 +134,14 @@ public class TreasuryService {
                 .update();
     }
 
+    /** Geld, das zurückgelegt war und nicht gebraucht wurde. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void bookBack(long allianceId, long amount, String reason) {
+        change(allianceId, amount);
+        db.sql("INSERT INTO alliance_transactions (alliance_id, amount, reason) VALUES (:alliance, :amount, :reason)")
+                .param("alliance", allianceId).param("amount", amount).param("reason", reason).update();
+    }
+
     private void collect(long allianceId, long userId, long amount) {
         if (!add(allianceId, amount)) {
             // Der Verbund wurde gerade aufgelöst.

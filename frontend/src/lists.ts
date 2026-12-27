@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
-import type { Bank, Blueprint, BoardSummary, ClinicOverview, Feature, Market, PlannedSite, PlanOverview } from './lib/types'
+import type { AllianceFunds, Bank, Blueprint, BoardSummary, ClinicOverview, Feature, Market, PlannedSite, PlanOverview } from './lib/types'
 
 /**
  * Eigene Liste, die sich neu lädt, sobald der Server eine Änderung meldet.
@@ -89,3 +89,14 @@ export const useClinics = defineStore('clinics', () => {
   return { ...base, changes, trips, touched, watched }
 })
 export const useBank = defineStore('bank', () => liveList<Bank>('bank', () => api.bank(), (b) => !!b.credit))
+/** Ausgaben der Verbundskasse: Projekte, Booster, Zuschüsse und Wochenziele. */
+export const useFunds = defineStore('funds', () => {
+  const game = useGame()
+  const base = liveList<AllianceFunds>('allianceFunds', () => api.allianceFunds())
+  const available = computed(() => base.available.value && !!game.alliance)
+  /** Anträge, über die ich entscheiden darf. */
+  const waiting = computed(() => (game.can('FINANCE') ? base.data.value?.grants.filter((g) => g.state === 'OPEN' && (g.userId !== game.me?.id || game.alliance?.rank.kind === 'LEADER')) ?? [] : []))
+  /** So viel zahlt der Verbund mir beim nächsten Kauf dieses Fahrzeugs dazu. */
+  const granted = (key: string, price: number) => (available.value ? Math.min(price, base.data.value?.grants.find((g) => g.userId === game.me?.id && g.state === 'APPROVED' && g.vehicleType === key)?.amount ?? 0) : 0)
+  return { ...base, available, waiting, granted }
+})

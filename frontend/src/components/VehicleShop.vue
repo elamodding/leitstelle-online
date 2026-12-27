@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { topSpeed } from '@/lib/speed'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
@@ -10,6 +10,7 @@ import { isStill } from '@/lib/motion'
 import { amountsOf, bestOffer, byCategory, categoryOf, crewOf, isEquipment, nameList, PUMP_EXAMPLES, pumpEffect, pumpOf, searchOffers, SHOP_FILTERS, SHOP_SORTS, shopOffers, waterOf, type Offer, type ShopFilter, type ShopSort } from '@/lib/shop'
 import { hornChoice } from '@/lib/siren'
 import { requiredText } from '@/lib/staff'
+import { useFunds } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
 import EquipmentDrawing from './EquipmentDrawing.vue'
 import VehicleDrawing from './VehicleDrawing.vue'
@@ -17,6 +18,8 @@ import VehicleDrawing from './VehicleDrawing.vue'
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
+const funds = useFunds()
+onMounted(() => funds.available && void funds.load())
 const busy = ref(false)
 const filter = ref<ShopFilter>('all')
 const sort = ref<ShopSort>('list')
@@ -38,11 +41,13 @@ const used = computed(() => (building.value ? game.takenSlots(building.value) : 
 const storage = computed(() => (building.value ? storageOf(building.value, station.value) : 0))
 const lock = (offer: Offer) => (building.value ? lockedBy(offer.key, building.value, station.value) : [])
 const credits = computed(() => game.funds)
+/** Zugesagter Zuschuss des Verbunds, er gilt für ein Fahrzeug. */
+const grantOf = (offer: Offer) => (isEquipment(offer) ? 0 : funds.granted(offer.key, game.vehiclePrice(offer)))
 const available = computed<Offer[]>(() => {
   const key = station.value?.key ?? ''
   return [...game.vehicleTypes, ...game.equipmentTypes].filter((t) => t.active && t.allowedBuildings.includes(key))
 })
-const rules = computed(() => ({ credits: credits.value, price: game.vehiclePrice, unlocked: (o: Offer) => !lock(o).length }))
+const rules = computed(() => ({ credits: credits.value, price: (o: Offer) => game.vehiclePrice(o) - grantOf(o), unlocked: (o: Offer) => !lock(o).length }))
 /** Filter ohne Unterschied bringen nichts, z. B. „Mit Wassertank“ auf einer Rettungswache. */
 const filters = computed(() => SHOP_FILTERS.filter((f) => f.key === 'all' || f.key === 'affordable'
   || ![0, available.value.length].includes(shopOffers(available.value, f.key, 'list', rules.value).length)))
@@ -70,6 +75,7 @@ const max = computed(() => ({
 /** Das Horn lässt sich nur beim THW wählen. */
 const choosesHorn = (offer: Offer) => !isEquipment(offer) && hornChoice(offer)
 const priceOf = (offer: Offer) => game.vehiclePrice(offer) + (airHorn.value && choosesHorn(offer) ? game.limits.airHornCost : 0)
+const total = (offer: Offer) => priceOf(offer) * many.value - grantOf(offer)
 const pictureOf = (offer: Offer) => packPicture(game.looks[isEquipment(offer) ? 'equipment' : 'vehicle'](building.value?.userId ?? 0, props.id, offer.key))
 const count = (offer: Offer) => (isEquipment(offer) ? building.value?.equipment ?? [] : own.value).filter((o) => o.typeId === offer.id).length
 const roleNames = (offer: Offer) => (offer.capabilities.roles ?? []).map(roleLabel).join(', ')
@@ -109,7 +115,7 @@ const problem = computed(() => {
   if (!roomy && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
     return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe oder eine Erweiterung mit Stellplätzen.'
   }
-  const missing = priceOf(offer) * many.value - credits.value
+  const missing = total(offer) - credits.value
   return missing > 0 ? `Dir fehlen noch ${formatNumber(missing)} Credits.` : ''
 })
 
@@ -208,8 +214,9 @@ async function buy(offer: Offer) {
         </fieldset>
         <div class="buy">
           <label class="amount">Anzahl <input v-model.number="amount" class="input" type="number" min="1" max="20" /></label>
-          <strong>{{ formatNumber(priceOf(selected) * many) }} Credits</strong>
+          <strong>{{ formatNumber(total(selected)) }} Credits</strong>
           <button class="btn btn-primary" data-guide="shop-buy" :disabled="busy || !!problem" @click="buy(selected)">{{ many > 1 ? `${many} × ` : '' }}{{ selected.shortName }} kaufen</button>
+          <p v-if="grantOf(selected)" class="done">Zuschuss deines Verbunds: {{ formatNumber(grantOf(selected)) }} Credits sind schon abgezogen{{ many > 1 ? ', er gilt für eins der Fahrzeuge' : '' }}.</p>
           <p v-if="problem" class="note">{{ problem }}</p>
           <p class="done" role="status">{{ bought }}</p>
         </div>
@@ -220,7 +227,7 @@ async function buy(offer: Offer) {
       <h3 v-if="categories.length > 1">{{ group.name }} <small>{{ group.types.length }}</small></h3>
       <ul class="cards" :aria-label="categories.length > 1 ? group.name : 'Fahrzeuge'">
         <li v-for="type in group.types" :key="type.key">
-          <button class="card" :class="{ expensive: game.vehiclePrice(type) > credits || lock(type).length }" :aria-pressed="type.key === selected?.key" @click="choose(type)">
+          <button class="card" :class="{ expensive: game.vehiclePrice(type) - grantOf(type) > credits || lock(type).length }" :aria-pressed="type.key === selected?.key" @click="choose(type)">
             <span class="picture"><EquipmentDrawing v-if="isEquipment(type)" :kind="type.kind" :picture="pictureOf(type)" /><VehicleDrawing v-else :type="type" :max-water="max.water" :picture="pictureOf(type)" /></span>
             <span class="name"><strong>{{ type.shortName }}</strong><small v-if="count(type)">{{ count(type) }} vorhanden</small></span>
             <span class="mini">
@@ -228,7 +235,7 @@ async function buy(offer: Offer) {
                 <span class="short">{{ bar.short }}</span>{{ bar.text }}<span class="track"><i :style="{ width: `${bar.share * 100}%` }" /></span>
               </span>
             </span>
-            <span class="price">{{ formatNumber(game.vehiclePrice(type)) }} Credits<small v-if="lock(type).length">braucht {{ lock(type)[0]!.name }}</small></span>
+            <span class="price">{{ formatNumber(game.vehiclePrice(type)) }} Credits<small v-if="grantOf(type)">Zuschuss: {{ formatNumber(grantOf(type)) }}</small><small v-if="lock(type).length">braucht {{ lock(type)[0]!.name }}</small></span>
           </button>
         </li>
       </ul>

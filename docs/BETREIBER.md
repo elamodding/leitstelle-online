@@ -801,6 +801,9 @@ Das Admin-Panel ist neu aufgebaut. Alle bisherigen Funktionen sind noch da, manc
   zwei Rollen für Benachrichtigungen an. Bis dahin erscheinen Events und Großschadenslagen bei den Ankündigungen, Werbung ist noch nicht buchbar
 - Globale Großschadenslagen: im Live-Leitstand starten, Empfänger „Alle gemeinsam“. Dazu startet höchstens alle 24 Stunden von selbst
   eine, wenn mindestens drei Spieler aktiv sind. Abschaltbar unter Einstellungen, „Globale Großschadenslagen“
+- **Ausgaben der Verbundskasse:** Projekte, Booster, Zuschüsse, Startpaket und Wochenziele stehen in den Spieleinstellungen unter „Verbünde“ (Preise, Stufen,
+  Höchstbeträge, Laufzeiten) und lassen sich unter „Funktionen“ abschalten. Gegen Zweitkonten helfen dort der Mindestwert und die höchste Prämie der
+  Wochenziele sowie die Höchstzahl der Startpakete in 24 Stunden. Was ein einzelner Verbund ausgibt, steht auf seiner Seite unter „Projekte und Zuschüsse“
 - Verbandswerbung kostet 10.000 Credits je Tag aus der Verbundskasse, viermal täglich, höchstens drei Tage. Alles einstellbar unter
   „Verbünde“. Laufende Werbung beendet das Team auf der Seite „Verbünde“
 - Die Datenbankmigration V35 läuft automatisch

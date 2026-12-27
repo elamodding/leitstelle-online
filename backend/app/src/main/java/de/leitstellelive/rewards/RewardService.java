@@ -1,5 +1,6 @@
 package de.leitstellelive.rewards;
 
+import de.leitstellelive.alliances.AllianceProjects;
 import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.LongStream;
 import org.springframework.context.ApplicationEventPublisher;
@@ -49,8 +51,12 @@ public class RewardService {
     public record PlayerSpecial(Special reward, boolean claimed) {
     }
 
-    /** @param boosters noch nicht eingesetzt, {@code active} läuft oder ist eingereiht */
-    public record Rewards(Daily daily, List<PlayerSpecial> specials, boolean boostersEnabled, List<Booster> boosters, List<Booster> active) {
+    /**
+     * @param boosters noch nicht eingesetzt, {@code active} läuft oder ist eingereiht
+     * @param projects so viel schneller geht es dauerhaft durch die Projekte des Verbunds
+     */
+    public record Rewards(Daily daily, List<PlayerSpecial> specials, boolean boostersEnabled, List<Booster> boosters, List<Booster> active,
+                          Map<AllianceProjects.Kind, Double> projects) {
     }
 
     /** Was es gerade gab. */
@@ -90,7 +96,8 @@ public class RewardService {
     }
 
     public Rewards of(long userId) {
-        return new Rewards(daily(userId), specials(userId), boosters.enabled(), boosters.stock(userId), boosters.active(userId));
+        return new Rewards(daily(userId), specials(userId), boosters.enabled(), boosters.stock(userId), boosters.active(userId),
+                boosters.lasting(userId));
     }
 
     private Daily daily(long userId) {

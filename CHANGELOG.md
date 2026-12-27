@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.95.0
+
+Die Verbundskasse kann mehr: Euer Verbund steckt Geld in dauerhafte Projekte, startet Booster für alle, hilft beim Kauf von Fahrzeugen, begrüßt neue Mitglieder mit einem Startpaket und belohnt die Fleißigsten mit einem Wochenziel.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+Im Verbandsmenü gibt es zwei neue Seiten: „Projekte und Booster“ und „Zuschüsse und Ziele“. Ansehen dürfen sie alle Mitglieder. Geld ausgeben darf, wessen Rang die Kasse verwaltet.
+
+**Verbandsprojekte**
+
+- **Vier Projekte:** Gemeinsame Ausbildung macht Lehrgänge schneller, der Bauhof des Verbunds Bauarbeiten, die Nachwuchsarbeit die Personalwerbung, zu der dann auch mehr Leute kommen, und Gemeinsame Übungen die Arbeit an Einsätzen
+- **Dauerhaft für alle:** Jede fertige Stufe bringt allen Mitgliedern 2 % mehr Tempo, bei fünf Stufen also 10 %. Das wirkt zusätzlich zu Boostern und auch auf Gebäude des Verbunds. Laufende Einsätze werden sofort schneller, Bauarbeiten, Werbung und Lehrgänge ab dem nächsten Start
+- **Nach und nach bezahlen:** Die erste Stufe kostet 200.000 Credits, jede weitere mehr. Ihr zahlt aus der Kasse ein, so viel gerade da ist, und der Balken zeigt, was noch fehlt. Ist eine Stufe fertig, bekommen alle eine Nachricht
+- **Beim Austritt:** Wer den Verbund verlässt, hat den Vorteil nicht mehr
+
+**Verbandsbooster**
+
+- **Direkt aus der Kasse:** Wähle eine Art und 1 bis 6 Stunden, der Booster gilt sofort für alle Mitglieder. Läuft schon ein gleicher, beginnt er danach
+- **Preis:** 20.000 Credits je Stunde und 2.000 mehr für jedes Mitglied
+- **Keine Credits-Booster:** Die gibt es aus der Kasse nicht
+
+**Zuschuss für ein Fahrzeug**
+
+- **Antrag stellen:** Dir fehlt Geld für ein bestimmtes Fahrzeug? Wähle es aus, gib einen Betrag an und schreib dazu, wofür du es brauchst
+- **Zusage:** Sagt der Verbund zu, liegt der Betrag 7 Tage für dich bereit und wird beim Kauf dieses Fahrzeugs automatisch abgezogen. Im Kaufmenü steht der Preis schon mit Abzug, auch „Echte Wache übernehmen“ rechnet ihn ein. Nur das erste Fahrzeug, das zu einem Neubau gehört, ist davon ausgenommen
+- **Grenzen:** Einen Antrag kannst du stellen, sobald du 3 Tage im Verbund bist. In 7 Tagen sind je Mitglied bis zu 1.000.000 Credits Zuschuss möglich
+- **Nichts geht verloren:** Kaufst du das Fahrzeug nicht, verzichtest du oder verlässt du den Verbund, geht das Geld zurück in die Kasse
+
+**Startpaket für neue Mitglieder**
+
+- Euer Verbund kann neuen Mitgliedern bis zu 100.000 Credits zum Einstieg schenken. Jeder bekommt es je Verbund nur beim ersten Beitritt, höchstens fünf neue Mitglieder in 24 Stunden und nur, solange genug in der Kasse ist
+
+**Wochenziel mit Prämie**
+
+- **Drei Ziele zur Wahl:** eigene Einsätze abschließen (Großlagen, Übungen und Probeläufe zählen nicht), bei Einsätzen anderer helfen oder Aufgaben der Lagetafel lösen
+- **Prämie:** Ihr legt bis zu 500.000 Credits aus der Kasse zurück und bestimmt, wie viele Plätze etwas bekommen und was man mindestens schaffen muss. Nach 7 Tagen wird automatisch ausgezahlt, weiter oben gibt es mehr. Bei Gleichstand wird geteilt
+- **Rangliste:** Den Zwischenstand sehen alle jederzeit. Was niemand erreicht, geht zurück in die Kasse
+
+### Für das Team
+
+- **Verbünde → Verbund → „Projekte und Zuschüsse“:** Alles auf einen Blick. Stufen lassen sich setzen, Zuschüsse und Wochenziele beenden, das Geld geht dabei zurück in die Kasse
+- **Spieleinstellungen → „Verbünde“:** Preise, Stufen, Wirkung, Laufzeiten und Höchstbeträge
+- **Spieleinstellungen → „Funktionen“:** Ausgaben der Verbundskasse ganz ein- oder ausschalten
+
 ## 0.94.0
 
 Bei langen Einsätzen gibt es jetzt wirklich etwas zu tun: Auf der neuen Lagetafel verteilst du deine Fahrzeuge auf die Abschnitte der Einsatzstelle, reagierst auf Lagemeldungen und löst kleine Aufgaben. Das gilt für Absicherungen ab 20 Minuten, für Großlagen im Verbund und für globale Lagen.
