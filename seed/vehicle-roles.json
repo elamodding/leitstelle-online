@@ -199,7 +199,7 @@
   {"key": "FAHRDRAHT", "label": "Oberleitungsfahrzeug", "labelPlural": "Oberleitungsfahrzeuge"},
   {"key": "REISEHILFE", "label": "Fahrzeug für Reisendenbetreuung", "labelPlural": "Fahrzeuge für Reisendenbetreuung"},
   {"key": "OELWEHR", "label": "Fachgruppe Ölschaden", "labelPlural": "Fachgruppen Ölschaden"},
-  {"key": "OELSPERRE", "label": "Ölsperren auf Anhänger", "labelPlural": "Ölsperren auf Anhänger"},
+  {"key": "OELSPERRE", "label": "Einheit mit Ölsperren", "labelPlural": "Einheiten mit Ölsperren"},
   {"key": "SPRENG", "label": "Gerätewagen Sprengen", "labelPlural": "Gerätewagen Sprengen"},
   {"key": "INFRA", "label": "Fachgruppe Infrastruktur", "labelPlural": "Fachgruppen Infrastruktur"},
   {"key": "ABSPERR", "label": "MTW zum Absperren (Sprengen)", "labelPlural": "MTW zum Absperren (Sprengen)"},
@@ -211,5 +211,12 @@
   {"key": "THWTIEF", "label": "Tieflader für Räumgeräte", "labelPlural": "Tieflader für Räumgeräte"},
   {"key": "RUS", "label": "Boot Rettung und Sicherung", "labelPlural": "Boote Rettung und Sicherung"},
   {"key": "NEA300", "label": "Netzersatzanlage 300 kVA", "labelPlural": "Netzersatzanlagen 300 kVA"},
-  {"key": "VLA", "label": "Verkehrsleitanhänger", "labelPlural": "Verkehrsleitanhänger"}
+  {"key": "VLA", "label": "Verkehrsleitanhänger", "labelPlural": "Verkehrsleitanhänger"},
+  {"key": "TRAMHILFE", "label": "Unfallhilfe Straßenbahn", "labelPlural": "Einheiten Unfallhilfe Straßenbahn"},
+  {"key": "BRANDERZ", "label": "Gerätewagen Brandschutzerziehung", "labelPlural": "Gerätewagen Brandschutzerziehung"},
+  {"key": "MELDER", "label": "Meldekrad", "labelPlural": "Meldekräder"},
+  {"key": "RUECKHALT", "label": "Einheit Löschwasserrückhaltung", "labelPlural": "Einheiten Löschwasserrückhaltung"},
+  {"key": "ABSTUETZ", "label": "Abrollbehälter Bau", "labelPlural": "Abrollbehälter Bau"},
+  {"key": "UNTERKUNFT", "label": "Ausstattung Notunterkunft", "labelPlural": "Ausstattungen Notunterkunft"},
+  {"key": "SAEGE", "label": "Anhänger Motorkettensägen", "labelPlural": "Anhänger Motorkettensägen"}
 ]

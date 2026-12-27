@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, dependsOn, fromReading, givesRoom, isLink, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
+import { choicesFor, dependsOn, fromReading, givesRoom, isLink, marksText, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
 import type { BuildingType, EquipmentType, StationReading, VehicleType } from '../src/lib/types'
 
 const reading: StationReading = {
@@ -15,6 +15,22 @@ describe('Echte Wache übernehmen', () => {
     expect(wish.items).toEqual([{ key: 'mzf', count: 3 }, { key: 'lf-16', count: 1 }])
     expect(totalOf(wish)).toBe(4)
     expect(wish).toMatchObject({ type: 'feuerwache', volunteer: true, kind: undefined })
+  })
+  it('gibt Dienstzeit und Reserve je Fahrzeug weiter', () => {
+    const duty = { days: [{ day: 1, from: '07:00', to: '19:00' }] }
+    const t = fromReading('Liste', { ...reading, lines: [
+      { text: 'NEF', key: 'nef', count: 1, sure: true, duty, reserve: false }, { text: 'NEF (Reserve)', key: 'nef', count: 2, sure: true, reserve: true }, { text: 'RTW', key: 'rtw', count: 1, sure: true, reserve: false },
+    ] })
+    const wish = wishOf(t)
+    expect(wish.items).toEqual([
+      { key: 'nef', count: 3, marks: [{ days: duty.days, reserve: false }, { days: undefined, reserve: true }, { days: undefined, reserve: true }] }, { key: 'rtw', count: 1 },
+    ])
+    expect(marksText(wish, (key) => key.toUpperCase())).toBe('NEF: 2 als Reserve, 1 mit Dienstzeit')
+  })
+  it('schickt keine Tage ohne Uhrzeit mit', () => {
+    const t = fromReading('Liste', reading)
+    t.lines[0].duty = { days: [{ day: 1, from: '', to: '19:00' }] }
+    expect(wishOf(t).items[0]).toEqual({ key: 'mzf', count: 1 })
   })
   it('gibt eine eigene Art der Wache weiter', () => {
     expect(wishOf({ ...fromReading('Liste', reading), staffing: 'werkfeuerwehr' })).toMatchObject({ volunteer: false, kind: 'werkfeuerwehr' })

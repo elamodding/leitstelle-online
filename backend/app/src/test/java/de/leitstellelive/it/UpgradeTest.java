@@ -779,4 +779,26 @@ class UpgradeTest extends StaffFixtures {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
     }
+
+    /** V151 ergänzt nur die eingebauten Ausbauten der Feuerwache, eigene Plätze des Teams bleiben, wie sie sind. */
+    @Test
+    void fireStationsGetTheNewContainers() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("150").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'feuerwache'").param("own", """
+                    [{"key": "bahnrettung", "unlocks": ["ab-schiene"]}, {"key": "abroll-stellplatz-1", "bays": [{"count": 1, "types": ["wlf"]}, {"count": 3, "types": ["ab-ruest"]}]},
+                     {"key": "anhaenger-stellplatz-1", "bays": [{"count": 1, "types": ["anh-schlauch"]}]}, {"key": "eigen", "name": "Unser Ausbau"}]""").update();
+            Flyway.configure().dataSource(source).schemas(schema).target("151").load().migrate();
+            String json = old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single();
+            assertThat(json).contains("[\"ab-schiene\", \"uhf\", \"ab-strab\"]", "{\"count\": 1, \"types\": [\"uhf\"]}", "{\"count\": 1, \"types\": [\"wlf\"]}",
+                    "{\"count\": 3, \"types\": [\"ab-ruest\", \"ab-strab\", \"ab-pumpen\"", "[\"anh-schlauch\", \"anh-kippmulde\", \"anh-mks\"]");
+            assertThat(old.sql("SELECT extensions_json -> 3 = '{\"key\": \"eigen\", \"name\": \"Unser Ausbau\"}' FROM building_types WHERE key = 'feuerwache'").query(Boolean.class).single()).isTrue();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
 }

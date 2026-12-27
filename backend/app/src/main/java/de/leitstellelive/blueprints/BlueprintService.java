@@ -20,19 +20,24 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.staff.ShiftService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.DutyHours;
 import de.leitstellelive.vehicles.EquipmentService;
 import de.leitstellelive.vehicles.VehicleService;
 import java.sql.Types;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,8 +53,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class BlueprintService {
 
-    /** @param left so viele fehlen noch */
-    record Order(String key, int count, int left) {
+    /** Wie ein Fahrzeug nach dem Kauf eingestellt wird. @param duty {@code null} = rund um die Uhr */
+    record Mark(DutyHours duty, boolean reserve) {
+        static final Mark NONE = new Mark(null, false);
+    }
+
+    /**
+     * @param left  so viele fehlen noch
+     * @param marks Einstellung je Stück in der Reihenfolge des Kaufs, {@code null} ohne besondere
+     */
+    record Order(String key, int count, int left, List<Mark> marks) {
+        /** Einstellung des nächsten Stücks. */
+        private Mark next() {
+            return marks == null || count - left >= marks.size() ? Mark.NONE : marks.get(count - left);
+        }
     }
 
     record Content(int level, List<String> extensions, List<Order> items) {
@@ -73,10 +90,11 @@ public class BlueprintService {
     /**
      * @param extension Erweiterung, die gebaut wird, sonst {@code null}
      * @param level     Ausbaustufe, die gebaut wird, sonst 0
+     * @param action    bekommt die Einstellung des Fahrzeugs, das sie kauft
      * @param order     was gekauft wird, sonst {@code null}
      */
-    private record Step(String label, long price, Runnable action, String extension, int level, Order order) {
-        static Step buy(String label, long price, Runnable action, Order order) {
+    private record Step(String label, long price, Consumer<Mark> action, String extension, int level, Order order) {
+        static Step buy(String label, long price, Consumer<Mark> action, Order order) {
             return new Step(label, price, action, null, 0, order);
         }
     }
@@ -94,6 +112,7 @@ public class BlueprintService {
     private final ConstructionService constructions;
     private final VehicleService vehicles;
     private final EquipmentService equipment;
+    private final ShiftService shifts;
     private final Prices prices;
     private final GameSettings settings;
     private final UserService users;
@@ -102,7 +121,7 @@ public class BlueprintService {
     private final TransactionTemplate tx;
 
     BlueprintService(JdbcClient db, Json json, Catalog catalog, StationPlanner planner, BuildingService buildings, ConstructionService constructions,
-                     VehicleService vehicles, EquipmentService equipment, Prices prices, GameSettings settings, UserService users, InboxService inbox,
+                     VehicleService vehicles, EquipmentService equipment, ShiftService shifts, Prices prices, GameSettings settings, UserService users, InboxService inbox,
                      ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
@@ -112,6 +131,7 @@ public class BlueprintService {
         this.constructions = constructions;
         this.vehicles = vehicles;
         this.equipment = equipment;
+        this.shifts = shifts;
         this.prices = prices;
         this.settings = settings;
         this.users = users;
@@ -142,13 +162,14 @@ public class BlueprintService {
     }
 
     /** Baut die Wache und legt den Plan für alles Weitere an. */
-    Building start(long userId, BuildingType type, String name, LatLon position, boolean volunteer, String kind, List<Item> items, List<String> extras, long keep) {
+    Building start(long userId, BuildingType type, String name, LatLon position, boolean volunteer, String kind, List<Item> items, List<String> extras, Map<String, List<Mark>> marks,
+                   long keep) {
         requireOpen();
         if (users.isPracticing(userId)) {
             throw ApiException.conflict("In der Übungsstadt geht das nicht. Beende zuerst die Übung.");
         }
         Draft draft = planner.draft(userId, type, kind, volunteer, items, extras, position);
-        Content content = new Content(draft.level(), draft.extensions(), draft.items().stream().map(i -> new Order(i.key(), i.count(), i.count())).toList());
+        Content content = new Content(draft.level(), draft.extensions(), draft.items().stream().map(i -> new Order(i.key(), i.count(), i.count(), marks(marks.get(i.key()), i.count()))).toList());
         // Vor der Transaktion, denn das fragt den Routing-Dienst.
         BuildingService.Plan site = buildings.plan(type.key(), position, false);
         // Gebäude und Plan entstehen zusammen oder gar nicht.
@@ -163,6 +184,14 @@ public class BlueprintService {
             }
             return building;
         });
+    }
+
+    /** Reserve kommt zuletzt, damit sie auch zuerst wegfällt, wenn der Platz nicht für alle reicht. */
+    private static List<Mark> marks(List<Mark> wanted, int count) {
+        if (wanted == null || wanted.stream().allMatch(Mark.NONE::equals)) {
+            return null;
+        }
+        return wanted.stream().sorted(Comparator.comparing(Mark::reserve)).limit(count).toList();
     }
 
     private void requireSpace(long userId) {
@@ -309,20 +338,22 @@ public class BlueprintService {
             if (now == null || step.extension != null && !now.extensions.contains(step.extension) || step.level > now.level) {
                 throw notFound();
             }
+            Mark mark = Mark.NONE;
             if (step.order != null) {
-                boolean[] missing = new boolean[1];
+                Mark[] next = new Mark[1];
                 edit(plan.id, plan.userId, c -> c.with(c.items.stream().map(i -> {
                     if (!i.key.equals(step.order.key) || i.left == 0) {
                         return i;
                     }
-                    missing[0] = true;
-                    return new Order(i.key, i.count, i.left - 1);
+                    next[0] = i.next();
+                    return new Order(i.key, i.count, i.left - 1, i.marks);
                 }).toList()));
-                if (!missing[0]) {
+                if (next[0] == null) {
                     throw notFound();
                 }
+                mark = next[0];
             }
-            step.action.run();
+            step.action.accept(mark);
         });
     }
 
@@ -358,12 +389,12 @@ public class BlueprintService {
         for (Extension e : type.extensions()) {
             if (works.size() < free && plan.extensions.contains(e.key()) && !building.extensions().contains(e.key()) && building.extensions().containsAll(e.requires())
                     && building.constructions().stream().noneMatch(c -> e.key().equals(c.key()))) {
-                works.add(new Step(e.name(), prices.building(e.cost()), () -> constructions.extend(plan.userId, building.id(), e.key()), e.key(), 0, null));
+                works.add(new Step(e.name(), prices.building(e.cost()), mark -> constructions.extend(plan.userId, building.id(), e.key()), e.key(), 0, null));
             }
         }
         if (works.size() < free && building.level() < plan.level && type.capacity().levels() != null && building.constructions().stream().noneMatch(c -> c.kind() == Work.LEVEL)) {
             works.add(new Step("Ausbaustufe " + (building.level() + 1), prices.building(type.capacity().levels().cost() * (building.level() + 1)),
-                    () -> constructions.raise(plan.userId, building.id()), null, building.level() + 1, null));
+                    mark -> constructions.raise(plan.userId, building.id()), null, building.level() + 1, null));
         }
         List<Step> goods = new ArrayList<>();
         for (Order order : plan.items) {
@@ -373,22 +404,32 @@ public class BlueprintService {
             VehicleType vehicle = vehicle(order.key);
             EquipmentType thing = thing(order.key);
             if (vehicle != null) {
-                goods.add(Step.buy(vehicle.shortName(), prices.vehicle(vehicle.cost()), () -> vehicles.buy(plan.userId, building.id(), order.key, false), order));
+                goods.add(Step.buy(vehicle.shortName(), prices.vehicle(vehicle.cost()), mark -> buy(plan.userId, building.id(), order.key, mark), order));
             } else if (thing != null) {
-                goods.add(Step.buy(thing.shortName(), prices.vehicle(thing.cost()), () -> equipment.buy(plan.userId, building.id(), order.key), order));
+                goods.add(Step.buy(thing.shortName(), prices.vehicle(thing.cost()), mark -> equipment.buy(plan.userId, building.id(), order.key), order));
             }
         }
         List<Step> result = new ArrayList<>();
         if (!goods.isEmpty() && plan.items.stream().allMatch(i -> i.left == i.count)) {
             Step first = goods.remove(0);
-            result.add(Step.buy(first.label, first.price, first.action, new Order(first.order.key, 1, 1)));
+            result.add(Step.buy(first.label, first.price, first.action, new Order(first.order.key, 1, 1, null)));
             if (first.order.left > 1) {
-                goods.add(0, Step.buy(first.label, first.price, first.action, new Order(first.order.key, first.order.count, first.order.left - 1)));
+                goods.add(0, Step.buy(first.label, first.price, first.action, new Order(first.order.key, first.order.count, first.order.left - 1, null)));
             }
         }
         result.addAll(works);
         result.addAll(goods);
         return result;
+    }
+
+    private void buy(long userId, long buildingId, String key, Mark mark) {
+        long id = vehicles.buy(userId, buildingId, key, false).id();
+        if (mark.duty != null) {
+            shifts.set(userId, id, mark.duty, ShiftService.Scope.VEHICLE);
+        }
+        if (mark.reserve) {
+            vehicles.setReserve(userId, id, true);
+        }
     }
 
     private long remaining(Blueprint plan, Building building) {

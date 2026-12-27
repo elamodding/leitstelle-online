@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { Blueprint, Building, BuildingType, EquipmentType, StationReading, StationWish, VehicleType } from './types'
+import type { Blueprint, Building, BuildingType, DutyHours, EquipmentType, StationReading, StationWish, VehicleMark, VehicleType } from './types'
 import { byCategory, type Offer } from './shop'
 
 /** Eine Zeile im Vergleich. `key` leer = nicht übernehmen. */
@@ -12,6 +12,11 @@ export interface CompareLine {
   sure: boolean
   /** Beim Lesen passte nichts aus dem Spiel dazu. */
   unknown?: boolean
+  /** Leer heißt rund um die Uhr. */
+  duty?: DutyHours
+  reserve?: boolean
+  /** Hinweis des Servers zum Dienst. */
+  note?: string
 }
 export interface Takeover {
   text: string
@@ -36,7 +41,7 @@ export const newLine = (): CompareLine => ({ id: ++next, text: '', key: '', coun
 export function fromReading(text: string, reading: StationReading, before?: Takeover): Takeover {
   return {
     text, name: before?.name || reading.name, type: reading.type, staffing: reading.staffing, extensions: [], keep: before?.keep ?? 0, address: reading.address,
-    lines: reading.lines.map((l) => ({ id: ++next, text: l.text, key: l.key ?? '', count: l.count, sure: l.sure, unknown: !l.key })),
+    lines: reading.lines.map((l) => ({ id: ++next, text: l.text, key: l.key ?? '', count: l.count, sure: l.sure, unknown: !l.key, duty: l.duty ?? undefined, reserve: l.reserve, note: l.note ?? undefined })),
   }
 }
 
@@ -53,12 +58,36 @@ export function reportText(t: Takeover, type: string, lines: CompareLine[], name
     .join('\n').slice(0, MAX_TICKET_TEXT)
 }
 
-/** Gleiche Fahrzeuge aus mehreren Zeilen werden zusammengezählt. */
+/** Während der Eingabe kann ein Tag noch ohne Uhrzeit sein. */
+const validDays = (duty?: DutyHours) => {
+  const days = duty?.days.filter((d) => d.from && d.to) ?? []
+  return days.length ? days : undefined
+}
+
+/** Gleiche Fahrzeuge aus mehreren Zeilen werden zusammengezählt, jedes behält seine Dienstzeit. */
 export function wishOf(t: Takeover): StationWish {
-  const counts = new Map<string, number>()
-  for (const l of t.lines) if (l.key && l.count > 0) counts.set(l.key, (counts.get(l.key) ?? 0) + Math.round(l.count))
+  const items = new Map<string, { count: number; marks: VehicleMark[] }>()
+  for (const l of t.lines) {
+    if (!l.key || !(l.count > 0)) continue
+    const item = items.get(l.key) ?? { count: 0, marks: [] }
+    const count = Math.round(l.count)
+    item.count += count
+    // Zu viele weist der Server ohnehin ab.
+    for (let i = 0; i < Math.min(count, MAX_ITEMS); i++) item.marks.push({ days: validDays(l.duty), reserve: !!l.reserve })
+    items.set(l.key, item)
+  }
   const kind = t.staffing === 'VOLUNTEER' || t.staffing === 'PROFESSIONAL' ? undefined : t.staffing
-  return { type: t.type, volunteer: t.staffing === 'VOLUNTEER', kind, items: [...counts].map(([key, count]) => ({ key, count })), extensions: t.extensions }
+  return { type: t.type, volunteer: t.staffing === 'VOLUNTEER', kind, items: [...items].map(([key, { count, marks }]) => (marks.some((m) => m.days || m.reserve) ? { key, count, marks } : { key, count })), extensions: t.extensions }
+}
+
+/** Was im Plan vom Üblichen abweicht, zum Beispiel „NEF: 1 als Reserve, 2 mit Dienstzeit“. */
+export function marksText(wish: StationWish, nameOf: (key: string) => string): string {
+  return wish.items.flatMap(({ key, marks }) => {
+    const reserve = marks?.filter((m) => m.reserve).length ?? 0
+    const duty = marks?.filter((m) => m.days).length ?? 0
+    const parts = [reserve && `${reserve} als Reserve`, duty && `${duty} mit Dienstzeit`].filter(Boolean)
+    return parts.length ? [`${nameOf(key)}: ${parts.join(', ')}`] : []
+  }).join('; ')
 }
 export const totalOf = (wish: StationWish) => wish.items.reduce((sum, i) => sum + i.count, 0)
 
