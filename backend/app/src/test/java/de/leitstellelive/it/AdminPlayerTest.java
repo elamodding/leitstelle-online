@@ -57,6 +57,40 @@ class AdminPlayerTest extends AdminFixtures {
     }
 
     @Test
+    void theListTellsHowManyPlayersEachChoiceFinds() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        JsonNode counts = admin.get(ADMIN + "/players/counts?q=" + player.name).body();
+        assertThat(counts.get("ALL").asLong()).isEqualTo(1);
+        assertThat(counts.get("EMPTY").asLong()).isEqualTo(1);
+        assertThat(counts.get("BANNED").asLong()).isZero();
+        assertThat(admin.get(ADMIN + "/players?filter=NEW&q=" + player.name).body()).hasSize(1);
+        assertThat(detail(admin, player).get("online").asBoolean()).isFalse();
+        assertThat(player.get(ADMIN + "/players/counts").status()).isEqualTo(404);
+    }
+
+    @Test
+    void bookingsCanBeFilteredAndAddedUp() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        String path = ADMIN + "/players/" + player.id;
+        ok(admin.post(path + "/money", Map.of("mode", "ADD", "amount", 700, "reason", "Glückwunsch")));
+        ok(admin.post(path + "/money", Map.of("mode", "SUBTRACT", "amount", 300, "reason", "Korrektur")));
+        assertThat(admin.get(path + "/transactions?sign=-1").body()).hasSize(1).first()
+                .satisfies(t -> assertThat(t.get("amount").asLong()).isEqualTo(-300));
+        assertThat(admin.get(path + "/transactions?q=wunsch").body()).hasSize(1);
+        assertThat(admin.get(path + "/transactions?sign=-1&q=wunsch").body()).isEmpty();
+        JsonNode balance = admin.get(path + "/balance").body();
+        assertThat(balance.at("/spans/0/days").asInt()).isEqualTo(1);
+        assertThat(balance.at("/spans/0/expense").asLong()).isEqualTo(300);
+        assertThat(balance.at("/spans/2/income").asLong()).isGreaterThanOrEqualTo(700);
+        assertThat(balance.get("parts")).anySatisfy(p -> {
+            assertThat(p.get("count").asInt()).isEqualTo(2);
+            assertThat(p.get("income").asLong()).isEqualTo(700);
+        });
+    }
+
+    @Test
     void newPasswordWorksOnceShown() {
         Client admin = admin(Role.ADMIN);
         Client player = player();

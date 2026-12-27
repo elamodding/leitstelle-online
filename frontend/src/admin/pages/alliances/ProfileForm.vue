@@ -6,6 +6,7 @@ import type { AllianceImageKind } from '@/lib/types'
 import { adminApi, type AllianceProfile } from '../../api'
 import { useAdmin } from '../../store'
 import type { AllianceDetail } from '../../types'
+import { useUnsaved } from '../../unsaved'
 
 const props = defineProps<{ alliance: AllianceDetail }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -19,6 +20,9 @@ const stored = computed<AllianceProfile>(() => ({
 const form = reactive({ ...stored.value })
 // Nur bei geänderten Serverwerten übernehmen, sonst gingen Eingaben bei jedem Neuladen verloren.
 watch(() => JSON.stringify(stored.value), () => Object.assign(form, stored.value))
+/** Leere Felder und fehlende Werte sind dasselbe. */
+const filled = (profile: AllianceProfile) => JSON.stringify(Object.entries(profile).map(([key, value]) => [key, value || null]))
+useUnsaved(() => filled(form) !== filled(stored.value), String(props.alliance.id))
 
 async function save() {
   if (await admin.run('Verbund gespeichert.', () => adminApi.saveAlliance(props.alliance.id, { ...form }))) emit('changed')

@@ -3,6 +3,7 @@ package de.leitstellelive.admin;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.support.TicketService.Category;
 import de.leitstellelive.support.TicketService.State;
 import de.leitstellelive.support.TicketService.Ticket;
 import de.leitstellelive.support.TicketService;
@@ -69,9 +70,20 @@ public class TicketAdminController {
     /** @param state leer = alle, die nicht erledigt sind */
     @GetMapping
     List<Ticket> search(@AuthenticationPrincipal SessionUser admin, @RequestParam(defaultValue = "") String q,
-                        @RequestParam(required = false) State state, @RequestParam(defaultValue = "false") boolean mine,
+                        @RequestParam(required = false) State state, @RequestParam(required = false) Category category,
+                        @RequestParam(defaultValue = "false") boolean mine, @RequestParam(defaultValue = "false") boolean oldest,
                         @RequestParam(defaultValue = "0") int page) {
-        return tickets.search(q, state, mine ? admin.id() : null, Math.max(0, page));
+        return tickets.search(q, state, category, mine ? admin.id() : null, oldest, Math.max(0, page));
+    }
+
+    @GetMapping("/counts")
+    Map<State, Long> counts() {
+        return tickets.counts();
+    }
+
+    @GetMapping("/players/{id}")
+    List<Ticket> ofPlayer(@PathVariable long id) {
+        return tickets.forTeam(id);
     }
 
     @GetMapping("/options")

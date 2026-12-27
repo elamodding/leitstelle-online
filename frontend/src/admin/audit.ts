@@ -1,3 +1,4 @@
+import type { PageKey } from './pages'
 import type { AuditEntry } from './types'
 
 export interface Change {
@@ -33,4 +34,18 @@ export function changesOf(entry: Pick<AuditEntry, 'before' | 'after'>): Change[]
     }
     return JSON.stringify(from) === JSON.stringify(to) ? [] : [{ key, before: show(from), after: show(to) }]
   })
+}
+
+/** Wozu ein Eintrag gehört, wie die Schlüssel in AuditService.Target. */
+export const TARGET_LABEL: Record<string, string> = {
+  player: 'Spieler', players: 'Alle Spieler', alliance: 'Verbünde', ticket: 'Tickets', mission: 'Einsätze', content: 'Spielinhalte', texts: 'Texte', callsigns: 'Funkrufnamen', icon: 'Symbole', video: 'Video-Fenster',
+  settings: 'Einstellungen', ranks: 'Ränge', event: 'Events', holiday: 'Feiertage', reward: 'Belohnungen', quests: 'Missionen', medals: 'Auszeichnungen', milestones: 'Meilensteine', creator: 'Creator-Codes',
+  announcement: 'Ankündigungen', news: 'Neuigkeiten', newsletter: 'Newsletter', bulk: 'Massenaktionen', deployment: 'Großlagen', staging: 'Bereitstellungsräume', 'global-school': 'Globale Schulen',
+  ip: 'IP-Sperren', role: 'Team und Rechte', system: 'System und Server',
+}
+const PAGE_OF: Record<string, PageKey> = { player: 'spieler', alliance: 'verbuende', ticket: 'tickets' }
+/** Die Akte zum Eintrag, falls es eine gibt. */
+export function targetPage(entry: AuditEntry): { page: PageKey; id: string } | undefined {
+  const page = entry.targetType && PAGE_OF[entry.targetType]
+  return page && entry.targetId ? { page, id: entry.targetId } : undefined
 }

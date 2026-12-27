@@ -67,6 +67,7 @@ const reload = () => location.reload()
     <div class="page-head"><h1>Server und KI</h1></div>
     <p v-if="offline" class="box" role="status">Der Server antwortet gerade nicht. Bei einem Neustart oder Update ist das normal, die Seite versucht es weiter.</p>
     <p v-if="opened && state && state.version !== opened" class="box" role="status">Version {{ state.version }} läuft. <button class="btn btn-small" @click="reload">Seite neu laden</button></p>
+    <p v-if="!state && !offline" class="empty">Wird geladen …</p>
     <template v-if="state">
       <p v-if="!available" class="box">Auf diesem Server fehlt der Dienst für Aufträge. Führe dort einmal den Installer mit --repair aus, danach geht alles von hier.</p>
       <div v-else-if="state.tasks.status?.task" class="box">

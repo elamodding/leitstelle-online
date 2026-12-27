@@ -132,7 +132,10 @@ Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 - **Rote Zahlen** neben einer Seite: So viel wartet dort, etwa Meldungen oder offene Tickets. Jeder sieht nur, was er selbst bearbeiten darf
 - **Suchen** (oben links oder Strg+K): findet Seiten, Reiter, jede Einstellung, Spieler (Name, E-Mail, Nummer), Verbünde und Tickets. Pfeiltasten
   und Eingabe genügen. Ein Treffer bei den Einstellungen führt genau zu diesem Feld
-- **Reiter stehen in der Adresse.** Du kannst einen Link auf „System“ → „Warteschlange“ also kopieren und im Team weitergeben
+  Ohne Suchtext stehen dort die Spieler, Verbünde und Tickets, die du zuletzt geöffnet hast. Das merkt sich nur dieser Browsertab
+- **Reiter stehen in der Adresse.** Du kannst einen Link auf „System“ → „Warteschlange“ oder auf die Kontobewegungen eines Spielers also kopieren und im Team weitergeben
+- **Listen:** Die Suche läuft beim Tippen von selbst. Ein Klick irgendwo in die Zeile öffnet den Eintrag, bei Spielern, Verbünden und Tickets geht der Name auch in einem neuen Browsertab auf.
+  Bei Spielern, Verbünden und Tickets steht hinter den Filtern, wie viele Einträge es gibt (bei Tickets immer alle, auch während einer Suche). Lange Listen zeigen erst den Anfang, der Rest kommt über „Weitere zeigen“
 
 ## Übersicht
 
@@ -285,9 +288,23 @@ Ein Klick auf einen Spaltenkopf sortiert. „Als CSV speichern“ sichert die ga
 
 Suche nach Teil von Name oder E-Mail-Adresse, genauer Nummer oder genauer IP-Adresse, 50 Treffer je Seite.
 
-Spielerakte, Reiter: Übersicht, Gebäude und Fahrzeuge, Personal, Einsätze, Kontoauszug, Anmeldungen,
-Verwarnungen, Verlauf (Audit-Einträge zum Konto, mit Recht „Audit-Log ansehen“). Unter „Verwarnungen“ lassen
-sich Verwarnungen zurücknehmen und Maßnahmen ohne vorherige Meldung verhängen (Recht „Meldungen bearbeiten“).
+Ein grüner Punkt vor dem Namen heißt: gerade online.
+
+Reiter der Spielerakte. Wofür dir das Recht fehlt, fehlt auch der Reiter:
+
+| Reiter | Inhalt |
+|---|---|
+| Übersicht | Kennzahlen zum Anklicken, Fakten, Notizen des Teams, letzte Buchungen und Anmeldungen |
+| Konto | Credits und Rangpunkte buchen, Name, E-Mail-Adresse und Passwort, Social-Media-Account, Konto löschen |
+| Moderation | Verwarnungen, Maßnahme ohne vorherige Meldung (Recht „Meldungen bearbeiten“), Sperre, Stummschaltung, Nachricht. Übliche Zeiträume setzt ein Klick |
+| Gebäude und Fahrzeuge | Beide Listen mit Suche. Ein Klick öffnet das Gebäude darunter, bei einem Fahrzeug dessen Wache |
+| Personal | Nach Wache, mit Suche nach Name, Ausbildung oder Wache |
+| Einsätze | Offene Einsätze, mit oder ohne Belohnung beenden |
+| Kontobewegungen | Einnahmen und Ausgaben in 24 Stunden, 7 und 30 Tagen, die Herkunft in den letzten 30 Tagen, darunter alle Buchungen mit Suche |
+| Tickets | Alle Anfragen des Spielers, auch erledigte |
+| Anmeldungen | Zeit, Adresse und Gerät, dazu Konten mit derselben Adresse |
+| Auszeichnungen | Von Hand verleihen und zurücknehmen |
+| Verlauf | Was das Team an diesem Konto geändert hat |
 
 | Bereich | Aufgaben |
 |---|---|
@@ -309,7 +326,7 @@ Einschränkungen:
 
 ### Social-Media-Account
 
-Für Accounts, mit denen Videos und Bilder entstehen (Recht `PLAYERS_MONEY`, in der „Übersicht“ eines Spielers). Unbegrenzt Geld bei gleichbleibendem
+Für Accounts, mit denen Videos und Bilder entstehen (Recht `PLAYERS_MONEY`, beim Spieler unter „Konto“). Unbegrenzt Geld bei gleichbleibendem
 Guthaben, kein Verbund, keine Statistik. Bei globalen Einsätzen kann so ein Account nur zusehen. Unter „Sitzung“ im Spiel wählt so ein Account einen anderen Spieler und spielt mit einer Kopie von dessen Wachen.
 Das Original bekommt nur eine Nachricht ins Postfach. „Status entfernen“ beendet eine laufende Sitzung und löscht die Kopie.
 
@@ -321,9 +338,10 @@ Bestätigung des zweiten Faktors muss gültig sein. Geflüsterte Nachrichten zei
 
 ## Verbünde
 
-Liste mit Suche nach Name, Kürzel oder Nummer. Anlegen mit Name, Kürzel, Beschreibung und Leitung.
+Liste mit Suche nach Name, Kürzel oder Nummer. Zur Auswahl stehen aktive Verbünde, solche, in denen seit 7 Tagen niemand da war, Verbünde mit nur einem Mitglied,
+mit offenen Einsätzen und neue. Jede Spalte außer der Leitung lässt sich sortieren. Anlegen mit Name, Kürzel, Beschreibung und Leitung.
 
-Verbundsakte:
+Verbundsakte, aufgeteilt in Reiter:
 
 - Profil: Name, Kürzel, Motto, Farbe, Beschreibung, Regeln, Aushang, Begrüßung neuer Mitglieder, Bewerbungen an oder aus, Logo und Banner
 - Ränge: jeder Verbund hat eigene, höchstens 20. Name, Farbe, Reihenfolge und Rechte. Mitglieder eines gestrichenen Rangs bekommen den für neue Mitglieder
@@ -334,7 +352,7 @@ Verbundsakte:
 - Zusammenlegen: Mitglieder, Kasse und Gebäude eines zweiten Verbunds gehen über, dieser wird aufgelöst,
   seine Großlagen und ein laufendes Verbandsevent enden (das Event ohne Erstattung), noch nicht gesendete Werbung wird erstattet. Die Höchstzahl der Mitglieder gilt
 - Auflösen: endgültig, Bestätigung durch Eingabe des Kürzels, eine laufende Werbung endet
-- Verbandsevents: In den Verbundsdetails startest du ein Event mit Name, Dauer, Umkreis und Stelle auf der Karte. Für den Verbund ist es kostenlos, die Pause
+- Verbandsevents: Unter „Events“ startest du ein Event mit Name, Dauer, Umkreis und Stelle auf der Karte. Für den Verbund ist es kostenlos, die Pause
   gilt nicht. Darunter stehen die letzten Events mit Zahl der Einsätze, Vergütung und Kosten
 - Werbung auf Discord: Liste unter den Verbünden. „Beenden“ verlangt eine Begründung und bucht auf Wunsch den Anteil für noch nicht
   gesendete Nachrichten in die Kasse zurück
@@ -540,7 +558,7 @@ Verbandsbooster für alle Mitglieder seines Verbunds.
 | Personalgewinnung | Werbung und Öffentlichkeitsarbeit, neue und schon laufende: kürzere Laufzeit und mehr Leute |
 
 Gleiche Booster laufen nacheinander. Wirken der eigene und einer des Verbunds zugleich, zählt der stärkere. Laufende kannst du beenden,
-ungenutzte unter „Booster eines Spielers“ zurücknehmen. Die Booster „Baugeschwindigkeit“ und „Personalgewinnung“ wirken einmalig auch auf laufende Bauarbeiten und
+ungenutzte unter „Nach Spieler“ zurücknehmen. Die Booster „Baugeschwindigkeit“ und „Personalgewinnung“ wirken einmalig auch auf laufende Bauarbeiten und
 Werbeaktionen. Was sie dabei verkürzt haben, bleibt so, auch wenn du sie danach beendest.
 
 **Besondere Belohnungen:** Credits und Booster, die jeder Spieler in einem festen Zeitraum einmal abholen kann. Angelegt ist „Silvester 2027“
@@ -822,7 +840,7 @@ warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an
 Solange niemand vom Team ein neues Ticket übernommen oder beantwortet hat, antwortet darin die KI-Hilfe mit dem Wissen aus Handbuch, Einstellungen und Änderungsliste. Übernimmst du das Ticket oder antwortest du dem Spieler, ist
 sie still, eine interne Notiz zählt nicht. Schreibt der Spieler, dass sein Problem gelöst ist, schließt sie das Ticket. Voraussetzung ist ein Schlüssel unter „Server und KI“ → „KI“. Schalter und Grenzen stehen unter „System“.
 
-Liste mit Filter nach Status, „Nur meine“ und Suche. Im Ticket: antworten, weitere Spieler hinzufügen und entfernen, „Antwortvorlage einfügen“, Status
+Liste mit Filter nach Status und Art, „Nur meine“ und Suche. „Wartet am längsten zuerst“ dreht die Reihenfolge um. Im Ticket: mit einem Klick übernehmen oder erledigen, antworten, weitere Spieler hinzufügen und entfernen, „Antwortvorlage einfügen“, Status
 (offen, in Arbeit, erledigt) und Zuständige setzen. „Interne Notiz“ sieht nur das Team. Spieler sehen als
 Absender „Team“. Eine Antwort ändert den Status nicht, eine Rückfrage des Spielers öffnet ein erledigtes
 Ticket wieder.
@@ -1187,7 +1205,8 @@ Event-Belohnungen und Buchungen des Teams zählen nicht, Ausgaben ziehen nichts 
 ## Audit-Log
 
 Jede Änderung im Admin-Bereich: Zeit, Teammitglied, Aktion, Ziel, Begründung, vorher und nachher, IP-Adresse.
-Suche über Name, Aktion, Ziel oder Begründung, 50 Einträge je Abruf. Einträge lassen sich nicht bearbeiten
+Suche über Name, Aktion, Ziel oder Begründung und Auswahl nach Bereich, 50 Einträge je Abruf. Viele Änderungen auf einmal sind gekürzt, ein Klick zeigt alle.
+Betrifft ein Eintrag einen Spieler, Verbund oder ein Ticket, führt der Name dorthin. Einträge lassen sich nicht bearbeiten
 und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldungen (siehe unten), Eingriffe
 über die Kommandozeile.
 

@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.87.0
+
+- **Admin-Panel in allen Bereichen überarbeitet.** Es ist keine Funktion weggefallen, einige stehen aber an einer neuen Stelle:
+  - Beim Spieler gibt es „Konto“ (Credits, Rang, Anmeldung, Social-Media-Account, Löschen) und „Moderation“ (Verwarnungen, Maßnahmen, Sperre, Stummschaltung, Nachricht). Die „Übersicht“ zeigt nur noch an.
+    Der „Kontoauszug“ heißt „Kontobewegungen“ und zeigt oben, wie viel in welcher Zeit wofür kam und ging. Neu ist „Tickets“
+  - Beim Verbund, bei den Missionen und bei den Boostern steht alles in Reitern statt untereinander
+- **Listen:** Suche beim Tippen, Klick auf die ganze Zeile, Zahlen hinter jeder Auswahl. Verbünde lassen sich filtern und sortieren, Tickets nach Art und Wartezeit
+- **Tickets** übernehmt und erledigt ihr mit einem Klick
+- **Suche** (Strg+K): Ohne Suchtext stehen dort die zuletzt geöffneten Spieler, Verbünde und Tickets
+- Es gibt keine neuen Rechte, keine Datenbankmigration und nichts einzustellen. Alles dazu steht im [Admin-Handbuch](ADMIN-HANDBUCH.md#seiten)
+
 ## 0.86.0
 
 - **Bildersuche:** Spieler finden Bilder aus Packs in der Galerie und einzeln freigegebene Bilder und übernehmen sie als Kopie. Einzelne Bilder prüft das Team unter „Moderation“ → „Grafiken“ →

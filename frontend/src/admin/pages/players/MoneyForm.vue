@@ -12,6 +12,8 @@ const mode = ref<'ADD' | 'SUBTRACT' | 'SET'>('ADD')
 const amount = ref<number | ''>('')
 const reason = ref('')
 const busy = ref(false)
+/** Übliche Beträge zum Anklicken. */
+const AMOUNTS = [10_000, 50_000, 100_000, 500_000, 1_000_000]
 const valid = computed(() => amount.value !== '' && Number.isInteger(amount.value) && amount.value >= 0 && reason.value.trim() !== '')
 
 async function book() {
@@ -36,6 +38,9 @@ async function book() {
       </label>
       <label class="field">Betrag <input v-model.number="amount" class="input" type="number" min="0" max="1000000000000" step="1" required /></label>
       <label class="field full">Begründung (Pflicht) <input v-model="reason" class="input" maxlength="200" required /></label>
+    </div>
+    <div class="chips" role="group" aria-label="Übliche Beträge">
+      <button v-for="value in AMOUNTS" :key="value" type="button" class="btn btn-small" :aria-pressed="amount === value" @click="amount = value">{{ formatNumber(value) }}</button>
     </div>
     <div class="actions">
       <button class="btn btn-primary" :disabled="busy || !valid">Buchen</button>

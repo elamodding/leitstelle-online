@@ -102,9 +102,20 @@ public class EconomyService {
 
     /** Kontoauszug, neueste Buchung zuerst, seitenweise über die letzte gelesene ID. */
     public List<Entry> statement(long userId, long beforeId) {
+        return statement(userId, beforeId, "", 0);
+    }
+
+    /**
+     * Kontoauszug mit Auswahl.
+     *
+     * @param query Teil des Grunds
+     * @param sign  1 nur Einnahmen, -1 nur Ausgaben, 0 beides
+     */
+    public List<Entry> statement(long userId, long beforeId, String query, int sign) {
         return db.sql("SELECT id, amount, balance_after, reason, created_at FROM transactions "
-                        + "WHERE user_id = :user AND id < :before ORDER BY id DESC LIMIT 50")
-                .param("user", userId).param("before", beforeId)
+                        + "WHERE user_id = :user AND id < :before AND (:sign = 0 OR sign(amount) = :sign) "
+                        + "AND strpos(lower(reason), :query) > 0 ORDER BY id DESC LIMIT 50")
+                .param("user", userId).param("before", beforeId).param("sign", sign).param("query", query.trim().toLowerCase())
                 .query((rs, i) -> new Entry(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4),
                         Sql.instant(rs, "created_at"))).list();
     }

@@ -4,6 +4,7 @@ import { fromLocalInput, toLocalInput } from '../dates'
 import { MEASURE_LABEL } from '../labels'
 import { useAdmin } from '../store'
 import type { MeasureRequest } from '../types'
+import QuickTimes from './QuickTimes.vue'
 
 /** Maßnahme gegen einen Spieler. `resolves` schließt damit eine Meldung ab, dann ist auch „keine“ möglich. */
 const props = defineProps<{ apply: (request: MeasureRequest) => Promise<unknown>; resolves?: boolean; message?: boolean }>()
@@ -41,6 +42,7 @@ async function submit() {
         <input v-model="form.reason" class="input" maxlength="300" required />
       </label>
     </div>
+    <QuickTimes v-if="timed" v-model="form.until" :hours="[1, 24, 72, 168]" />
     <div class="actions">
       <label v-if="message" class="check"><input v-model="form.delete" type="checkbox" /> Nachricht löschen</label>
       <button class="btn btn-primary" :disabled="busy">{{ resolves ? 'Meldung erledigen' : 'Maßnahme verhängen' }}</button>

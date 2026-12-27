@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import ChangeList from '../../components/ChangeList.vue'
 import { formatStamp } from '../../dates'
@@ -8,7 +8,7 @@ import type { AuditEntry } from '../../types'
 
 /** Seitengröße wie in AuditService.search. */
 const PAGE = 50
-const props = defineProps<{ id: number }>()
+const props = defineProps<{ id: number; revision: number }>()
 const admin = useAdmin()
 const entries = ref<AuditEntry[]>()
 const more = ref(false)
@@ -20,7 +20,7 @@ async function load(append = false) {
   entries.value = append ? [...(entries.value ?? []), ...page] : page
   more.value = page.length === PAGE
 }
-onMounted(load)
+watch(() => props.revision, () => load(), { immediate: true })
 </script>
 
 <template>

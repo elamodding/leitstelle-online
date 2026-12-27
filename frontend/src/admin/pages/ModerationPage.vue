@@ -57,32 +57,34 @@ const history = (s: Subject) => [
     <SoundsTab v-else-if="tab === 'toene'" v-model="sounds" />
     <MissionsTab v-else-if="tab === 'einsaetze'" v-model="missions" />
     <template v-else-if="tab === 'meldungen'">
-      <article v-for="item in messages" :key="`m${item.messageId}`" class="box">
-        <div class="page-head">
-          <h2>Nachricht von {{ item.subject.name }}</h2>
-          <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', item.subject.id)">Profil</button>
-        </div>
-        <p class="muted">{{ item.alliance ? `Verbund ${item.alliance}` : 'Verbund aufgelöst' }} · {{ history(item.subject) }}</p>
-        <ul class="context">
-          <li v-for="line in item.context" :key="line.id" :class="{ reported: line.reported }">
-            <time class="muted">{{ formatDateTime(line.createdAt) }}</time>
-            <span><strong>{{ line.author }}</strong><template v-if="line.recipient"> flüstert an {{ line.recipient }}</template>: {{ line.text }} <em v-if="line.deleted" class="muted">gelöscht</em></span>
-          </li>
-        </ul>
-        <p class="muted">Gemeldet von {{ item.reporters.map((r) => r.name).join(', ') }}</p>
-        <MeasureForm resolves message :apply="(body) => adminApi.resolveMessage(item.messageId, body)" @done="load" />
-      </article>
-      <article v-for="item in profiles" :key="`p${item.subject.id}`" class="box">
-        <div class="page-head">
-          <h2>Profil von {{ item.subject.name }}</h2>
-          <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', item.subject.id)">Profil</button>
-        </div>
-        <p class="muted">{{ history(item.subject) }}</p>
-        <ul class="context">
-          <li v-for="r in item.reporters" :key="r.id"><time class="muted">{{ formatDateTime(r.at) }}</time><span><strong>{{ r.name }}</strong>: {{ r.reason }}</span></li>
-        </ul>
-        <MeasureForm resolves :apply="(body) => adminApi.resolveProfile(item.subject.id, body)" @done="load" />
-      </article>
+      <div v-if="messages?.length || profiles.length" class="boxes cases">
+        <article v-for="item in messages" :key="`m${item.messageId}`" class="box">
+          <div class="page-head">
+            <h2>Nachricht von {{ item.subject.name }}</h2>
+            <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', item.subject.id)">Profil</button>
+          </div>
+          <p class="muted">{{ item.alliance ? `Verbund ${item.alliance}` : 'Verbund aufgelöst' }} · {{ history(item.subject) }}</p>
+          <ul class="context">
+            <li v-for="line in item.context" :key="line.id" :class="{ reported: line.reported }">
+              <time class="muted">{{ formatDateTime(line.createdAt) }}</time>
+              <span><strong>{{ line.author }}</strong><template v-if="line.recipient"> flüstert an {{ line.recipient }}</template>: {{ line.text }} <em v-if="line.deleted" class="muted">gelöscht</em></span>
+            </li>
+          </ul>
+          <p class="muted">Gemeldet von <template v-for="(r, i) in item.reporters" :key="r.id">{{ i ? ', ' : '' }}<button v-if="admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', r.id)">{{ r.name }}</button><template v-else>{{ r.name }}</template></template></p>
+          <MeasureForm resolves message :apply="(body) => adminApi.resolveMessage(item.messageId, body)" @done="load" />
+        </article>
+        <article v-for="item in profiles" :key="`p${item.subject.id}`" class="box">
+          <div class="page-head">
+            <h2>Profil von {{ item.subject.name }}</h2>
+            <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', item.subject.id)">Profil</button>
+          </div>
+          <p class="muted">{{ history(item.subject) }}</p>
+          <ul class="context">
+            <li v-for="r in item.reporters" :key="r.id"><time class="muted">{{ formatDateTime(r.at) }}</time><span><strong>{{ r.name }}</strong>: {{ r.reason }}</span></li>
+          </ul>
+          <MeasureForm resolves :apply="(body) => adminApi.resolveProfile(item.subject.id, body)" @done="load" />
+        </article>
+      </div>
       <p v-if="messages && !messages.length && !profiles.length" class="empty">Keine offenen Meldungen.</p>
     </template>
 
@@ -91,6 +93,7 @@ const history = (s: Subject) => [
 </template>
 
 <style scoped>
+.cases { grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); }
 .page-head h2 { margin-right: auto; }
 .context { margin: 0; padding: 0; list-style: none; }
 .context li { display: flex; gap: 10px; padding: 3px 8px; border-left: 3px solid transparent; overflow-wrap: anywhere; }

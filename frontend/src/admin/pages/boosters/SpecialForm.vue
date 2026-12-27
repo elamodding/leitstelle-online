@@ -37,7 +37,7 @@ async function save() {
 <template>
   <form class="page" @submit.prevent="save">
     <div class="page-head">
-      <button type="button" class="btn" @click="admin.go('booster')">Zurück zur Liste</button>
+      <button type="button" class="btn" @click="admin.go('booster', 'besondere')">Zurück zur Liste</button>
       <h1>{{ reward ? reward.title : 'Neue besondere Belohnung' }}</h1>
     </div>
     <div class="box">
@@ -62,7 +62,7 @@ async function save() {
     </div>
     <div class="actions">
       <button class="btn btn-primary" :disabled="busy || (!form.credits && !form.boosters.length)">Belohnung speichern</button>
-      <button type="button" class="btn" @click="admin.go('booster')">Abbrechen</button>
+      <button type="button" class="btn" @click="admin.go('booster', 'besondere')">Abbrechen</button>
     </div>
   </form>
 </template>

@@ -5,9 +5,11 @@ import { giftName, giftText, isRunning, minutesText, scopeName } from '@/lib/rew
 import type { Booster, Gift, SpecialReward } from '@/lib/types'
 import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import TabBar from '../components/TabBar.vue'
 import TargetSearch from '../components/TargetSearch.vue'
 import { formatStamp } from '../dates'
 import { useAdmin } from '../store'
+import { useTab } from '../tabs'
 import type { BoosterOverview, Named } from '../types'
 import GiftFields from './boosters/GiftFields.vue'
 import SpecialForm from './boosters/SpecialForm.vue'
@@ -38,8 +40,12 @@ async function loadStock() {
 }
 watch(looked, loadStock)
 
-/** `neu` öffnet ein leeres Formular, sonst die Nummer der Belohnung. */
-const edited = computed(() => data.value?.specials.find((s) => String(s.reward.id) === admin.id)?.reward)
+const { tabs, tab, rest, open } = useTab('booster')
+// Alte Lesezeichen auf eine besondere Belohnung stehen noch ohne Reiter da.
+if (/^(neu|\d+)$/.test(admin.id ?? '')) admin.go('booster', `besondere/${admin.id}`)
+/** `besondere/neu` öffnet ein leeres Formular, sonst die Nummer der Belohnung. */
+const edited = computed(() => data.value?.specials.find((s) => String(s.reward.id) === rest.value)?.reward)
+const counts = computed(() => data.value && { laufend: data.value.active.length, besondere: data.value.specials.length })
 const target = computed(() => (audience.value === 'player' ? player.value?.name : audience.value === 'alliance' ? alliance.value && `alle Mitglieder von ${alliance.value.name}` : 'alle Spieler'))
 const valid = computed(() => !!target.value && form.reason.trim() !== '' && form.count >= 1 && form.count <= 20
   && gift.value.factor >= 1.1 && gift.value.factor <= 10 && gift.value.minutes >= 1 && gift.value.minutes <= 10_080)
@@ -66,7 +72,7 @@ async function remove(id: number) {
 }
 async function saved() {
   await load()
-  admin.go('booster')
+  admin.go('booster', 'besondere')
 }
 const state = (reward: SpecialReward) => (new Date(reward.startAt).getTime() > Date.now() ? { text: 'geplant', style: '' }
   : new Date(reward.endAt).getTime() > Date.now() ? { text: 'abholbar', style: 'tag-good' } : { text: 'beendet', style: '' })
@@ -74,12 +80,14 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
 </script>
 
 <template>
-  <SpecialForm v-if="data && admin.id && (admin.id === 'neu' || edited)" :key="admin.id" :reward="edited" @saved="saved" />
+  <SpecialForm v-if="data && tab === 'besondere' && (rest === 'neu' || edited)" :key="rest" :reward="edited" @saved="saved" />
   <section v-else class="page">
     <div class="page-head"><h1>Booster und Belohnungen</h1></div>
     <p v-if="data && !data.enabled" class="muted">Booster sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen. Dort steht auch der Schalter für die täglichen Belohnungen, ihre Beträge unter „Wirtschaft“.</p>
 
-    <form class="box" @submit.prevent>
+    <TabBar :tabs="tabs" :tab="tab" :counts="counts" soft @open="open($event as typeof tab)" />
+
+    <form v-if="tab === 'vergeben'" class="box" @submit.prevent>
       <h2>Booster vergeben</h2>
       <div class="fields">
         <label class="field">Empfänger
@@ -101,10 +109,10 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
       </div>
     </form>
 
-    <section class="box">
+    <section v-else-if="tab === 'laufend'" class="box">
       <h2>Laufende und eingereihte Booster</h2>
       <p v-if="data" class="muted">{{ formatNumber(data.stock) }} weitere liegen ungenutzt bei den Spielern.</p>
-      <table v-if="data?.active.length" class="table">
+      <div v-if="data?.active.length" class="scroll"><table class="table">
         <thead><tr><th>Booster</th><th>Spieler</th><th>Woher</th><th>Stand</th><th></th></tr></thead>
         <tbody>
           <tr v-for="b in data.active" :key="b.id">
@@ -112,14 +120,14 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
             <td><ConfirmButton small title="Beenden" :text="`${giftName(b)} von ${b.owner} sofort beenden?`" @confirm="withdraw(b)">Beenden</ConfirmButton></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <p v-else-if="data" class="empty">Gerade läuft keiner.</p>
     </section>
 
-    <section class="box">
+    <section v-else-if="tab === 'spieler'" class="box">
       <h2>Booster eines Spielers</h2>
       <div class="fields"><TargetSearch v-model="looked" kind="players" label="Spieler" /></div>
-      <table v-if="stock?.length" class="table">
+      <div v-if="stock?.length" class="scroll"><table class="table">
         <thead><tr><th>Booster</th><th>Dauer</th><th>Woher</th><th>Erhalten</th><th>Stand</th><th></th></tr></thead>
         <tbody>
           <tr v-for="b in stock" :key="b.id">
@@ -127,21 +135,21 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
             <td><ConfirmButton small :title="b.startsAt ? 'Beenden' : 'Zurücknehmen'" :text="`${giftName(b)} von ${b.owner} ${b.startsAt ? 'sofort beenden' : 'zurücknehmen'}?`" @confirm="withdraw(b)">{{ b.startsAt ? 'Beenden' : 'Zurücknehmen' }}</ConfirmButton></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <p v-else-if="stock" class="empty">Dieser Spieler hat keinen Booster.</p>
     </section>
 
-    <section class="box">
+    <section v-else class="box">
       <div class="page-head">
         <h2>Besondere Belohnungen</h2>
-        <button class="btn btn-primary" @click="admin.go('booster', 'neu')">Neue Belohnung</button>
+        <button class="btn btn-primary" @click="admin.go('booster', 'besondere/neu')">Neue Belohnung</button>
       </div>
       <p class="muted">Jeder Spieler kann sie im angegebenen Zeitraum einmal abholen, zum Beispiel in der Silvesternacht.</p>
       <article v-for="{ reward, claims } in data?.specials" :key="reward.id">
         <div class="page-head">
           <h3>{{ reward.title }}</h3>
           <span class="tag" :class="state(reward).style">{{ state(reward).text }}</span>
-          <button class="btn btn-small" :aria-label="`${reward.title} bearbeiten`" @click="admin.go('booster', reward.id)">Bearbeiten</button>
+          <button class="btn btn-small" :aria-label="`${reward.title} bearbeiten`" @click="admin.go('booster', `besondere/${reward.id}`)">Bearbeiten</button>
           <ConfirmButton small title="Löschen" :text="`„${reward.title}“ löschen? Wer sie noch nicht abgeholt hat, bekommt nichts mehr.`" @confirm="remove(reward.id)">Löschen</ConfirmButton>
         </div>
         <p class="muted">{{ formatStamp(reward.startAt) }} bis {{ formatStamp(reward.endAt) }}, {{ formatNumber(claims) }}-mal abgeholt</p>

@@ -2033,8 +2033,10 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | Aufruf | Recht | Wirkung |
 |---|---|---|
 | `GET /players?q=&page=&filter=&sort=&ascending=` | `PLAYERS_VIEW` | 50 je Seite; `q`: Teil von Name oder E-Mail, genaue Nummer oder IP. `filter`: `ALL`, `ONLINE`, `ACTIVE`, `AWAY`, `NEW`, `TEAM`, `BANNED`, `MUTED`, `WARNED`, `SOCIAL`, `LONELY`, `EMPTY`, `UNCONFIRMED`. `sort`: `SEEN`, `NAME`, `CREATED`, `CREDITS`, `RANK`, `BUILDINGS`, `VEHICLES`, `ALLIANCE`, `NUMBER` |
-| `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
-| `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
+| `GET /players/counts?q=` | `PLAYERS_VIEW` | Treffer je `filter`: `{ "ALL": 120, "ONLINE": 7, … }` |
+| `GET /players/{id}` | `PLAYERS_VIEW` | `online`, `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
+| `GET /players/{id}/transactions?before=&q=&sign=` | `PLAYERS_VIEW` | Kontoauszug, 50 je Abruf; `before`: nur ältere als diese Nummer, `q`: Teil des Grunds, `sign`: `1` Einnahmen, `-1` Ausgaben |
+| `GET /players/{id}/balance` | `PLAYERS_VIEW` | `spans` (`days`, `income`, `expense` für 1, 7 und 30 Tage), `parts` (`label`, `income`, `expense`, `count` der letzten 30 Tage) |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
 | `PUT /players/{id}/social` | `PLAYERS_MONEY` | `{ "social": true }`: Social-Media-Account ein oder aus, 409 bei Verbundsleitungen und in der Übungsstadt |
 | `PUT /players/{id}/rank-points` | `PLAYERS_MONEY` | `{ "points": 65000, "reason": "..." }`: Punkte für den Rang, ohne Prämien |
@@ -2072,7 +2074,8 @@ Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) ge
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /alliances?q=&page=` | 50 je Seite |
+| `GET /alliances?q=&page=&filter=&sort=&ascending=` | 50 je Seite; `filter`: `ALL`, `ACTIVE`, `ASLEEP` (7 Tage niemand da), `ALONE`, `BUSY` (offene Einsätze), `NEW`; `sort`: `MEMBERS`, `NAME`, `TAG`, `ACTIVE`, `TREASURY`, `TAX`, `MISSIONS`, `CREATED` |
+| `GET /alliances/counts?q=` | Treffer je `filter` |
 | `GET /alliances/{id}` | Profil, Kasse, Mitglieder, Gebäude, Buchungen |
 | `POST /alliances` | `{ "name", "tag", "description", "leaderId" }`, Antwort `{ "id" }` |
 | `PUT /alliances/{id}` | `{ "name", "tag", "description", "rules", "notice", "color", "motto", "welcome", "applications" }`, die letzten vier dürfen fehlen |
@@ -2329,7 +2332,9 @@ Recht `TICKETS`.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /tickets?q=&state=&mine=&page=` | 50 je Seite, zuletzt geänderte zuerst; ohne `state` alle nicht erledigten, `q` sucht in Nummer, Betreff und Spielername |
+| `GET /tickets?q=&state=&category=&mine=&oldest=&page=` | 50 je Seite, zuletzt geänderte zuerst, mit `oldest=true` umgekehrt; ohne `state` alle nicht erledigten, `q` sucht in Nummer, Betreff und Spielername |
+| `GET /tickets/counts` | Anzahl je Status |
+| `GET /tickets/players/{id}` | Anfragen eines Spielers, auch erledigte |
 | `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "answers": [ ] }` (Antwortvorlagen) |
 | `GET /tickets/{id}` | `{ "ticket", "messages", "players", "ai" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
 | `POST /tickets/{id}/messages` | `{ "text", "note": false }`, höchstens 4000 Zeichen |

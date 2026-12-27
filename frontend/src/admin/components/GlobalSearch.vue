@@ -18,7 +18,7 @@ const input = useTemplateRef<HTMLInputElement>('input')
 let timer: ReturnType<typeof setTimeout> | undefined
 let latest = 0
 
-const hits = computed(() => [...findPages(text.value, admin.pages, admin.isOwner).map((h) => ({ ...h, kind: h.entry ? 'Reiter' : 'Seite' })), ...found.value])
+const hits = computed(() => !text.value.trim() ? admin.visited.filter((v) => admin.pages.some((p) => p.key === v.page)).map((v) => ({ ...v, kind: 'Zuletzt' })) : [...findPages(text.value, admin.pages, admin.isOwner).map((h) => ({ ...h, kind: h.entry ? 'Reiter' : 'Seite' })), ...found.value])
 
 watch(text, (value) => {
   clearTimeout(timer)
@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <p v-else-if="text.trim()" class="empty">Nichts gefunden.</p>
-      <p v-else class="muted">Zum Beispiel ein Spielername, „Ampel“, „Backup“ oder „Funkrufnamen“.</p>
+      <p v-if="!text.trim()" class="muted">Zum Beispiel ein Spielername, „Ampel“, „Backup“ oder „Funkrufnamen“.</p>
     </div>
   </BaseDialog>
 </template>

@@ -6,6 +6,7 @@ import ConfirmButton from '../components/ConfirmButton.vue'
 import { formatStamp, fromLocalInput, isActive } from '../dates'
 import { LOGIN_LABEL, SUSPICION_LABEL } from '../labels'
 import TabBar from '../components/TabBar.vue'
+import { useTyping } from '../lists'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
 import type { Address, IpBlock, Login, LoginKind, Suspicion } from '../types'
@@ -19,16 +20,19 @@ const logins = ref<Login[]>()
 const more = ref(false)
 const blocks = ref<IpBlock[]>()
 const filter = reactive({ q: '', kind: '' as LoginKind | '' })
+let latest = 0
 let active: { q: string; kind?: LoginKind } = { q: '' }
 const form = reactive({ network: '', reason: '', until: '' })
 
 async function loadLogins(append = false) {
-  if (!append) active = { q: filter.q, kind: filter.kind || undefined }
+  const wanted = ++latest
+  if (!append) active = { q: filter.q.trim(), kind: filter.kind || undefined }
   const page = await admin.attempt(() => adminApi.logins({ ...active, before: append ? logins.value?.at(-1)?.id : undefined }))
-  if (!page) return
+  if (!page || wanted !== latest) return
   logins.value = append ? [...(logins.value ?? []), ...page] : page
   more.value = page.length === PAGE
 }
+const now = useTyping(() => filter.q, loadLogins)
 async function load() {
   if (tab.value === 'auffaelligkeiten') suspicions.value = await admin.attempt(adminApi.suspicions) ?? suspicions.value
   else if (tab.value === 'adressen') addresses.value = await admin.attempt(adminApi.addresses) ?? addresses.value
@@ -94,17 +98,16 @@ function prepareBlock(ip: string) {
     </template>
 
     <template v-else-if="tab === 'anmeldungen'">
-      <form class="page-head" @submit.prevent="loadLogins()">
-        <select v-model="filter.kind" class="input" aria-label="Art"><option value="">Alle Arten</option><option v-for="(label, key) in LOGIN_LABEL" :key="key" :value="key">{{ label }}</option></select>
+      <form class="page-head" @submit.prevent="now">
+        <select v-model="filter.kind" class="input" aria-label="Art" @change="loadLogins()"><option value="">Alle Arten</option><option v-for="(label, key) in LOGIN_LABEL" :key="key" :value="key">{{ label }}</option></select>
         <input v-model="filter.q" class="input" type="search" placeholder="Spieler oder Adresse" aria-label="Anmeldungen durchsuchen" />
-        <button class="btn">Suchen</button>
       </form>
       <div class="scroll">
         <table class="table">
           <thead><tr><th>Zeit</th><th>Art</th><th>Spieler</th><th>Adresse</th><th>Gerät</th></tr></thead>
           <tbody>
             <tr v-for="login in logins" :key="login.id">
-              <td>{{ formatStamp(login.createdAt) }}</td><td>{{ LOGIN_LABEL[login.kind] }}</td><td>{{ login.player ?? 'unbekannter Name' }}</td>
+              <td>{{ formatStamp(login.createdAt) }}</td><td>{{ LOGIN_LABEL[login.kind] }}</td><td><button v-if="login.userId && admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', login.userId)">{{ login.player }}</button><template v-else>{{ login.player ?? 'unbekannter Name' }}</template></td>
               <td>{{ login.ip }} <button class="btn btn-small" :aria-label="`${login.ip} sperren`" @click="prepareBlock(login.ip)">Sperren …</button></td><td class="devices">{{ login.userAgent }}</td>
             </tr>
           </tbody>

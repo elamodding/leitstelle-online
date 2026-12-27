@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { formatStamp, formatUntil, isActive } from '../../dates'
+import { LOGIN_LABEL } from '../../labels'
 import { useAdmin } from '../../store'
 import type { PlayerDetail } from '../../types'
 
 defineProps<{ logins: PlayerDetail['logins']; related: PlayerDetail['related'] }>()
 const admin = useAdmin()
-const KINDS: Record<PlayerDetail['logins'][number]['kind'], string> = {
-  REGISTER: 'Registrierung', LOGIN: 'Anmeldung', FAILED: 'Fehlversuch', ADMIN: 'Admin-Anmeldung', RESET: 'Neues Passwort',
-}
 </script>
 
 <template>
@@ -34,7 +32,7 @@ const KINDS: Record<PlayerDetail['logins'][number]['kind'], string> = {
         <tbody>
           <tr v-for="(login, i) in logins" :key="i">
             <td>{{ formatStamp(login.createdAt) }}</td>
-            <td><span class="tag" :class="{ 'tag-bad': login.kind === 'FAILED' }">{{ KINDS[login.kind] }}</span></td>
+            <td><span class="tag" :class="{ 'tag-bad': login.kind === 'FAILED' }">{{ LOGIN_LABEL[login.kind] }}</span></td>
             <td>{{ login.ip }}</td>
             <td class="muted">{{ login.userAgent }}</td>
           </tr>

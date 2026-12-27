@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.87.0
+
+Dieses Update ist für das Team gemacht. Am Spiel selbst ändert sich nichts, du darfst aber mit schnelleren Antworten rechnen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Schnellere Hilfe:** Das Team sieht deine früheren Tickets jetzt direkt neben deinem Konto und findet Anfragen, die am längsten warten, mit einem Klick. Du musst eine Vorgeschichte also seltener noch einmal erklären
+- **Klarere Auskunft zu Credits:** Fragst du nach, wohin deine Credits verschwunden sind, kann das Team deine Einnahmen und Ausgaben der letzten 30 Tage nach Herkunft geordnet nachsehen
+
 ## 0.86.0
 
 Mit der neuen Bildersuche schaust du nach, ob jemand das Logo oder Wappen, das du brauchst, schon hochgeladen hat. Gefundene Bilder übernimmst du mit einem Klick.

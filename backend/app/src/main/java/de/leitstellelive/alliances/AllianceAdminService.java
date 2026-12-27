@@ -11,11 +11,15 @@ import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -60,17 +64,49 @@ public class AllianceAdminService {
         this.events = events;
     }
 
-    public List<Row> list(String query, int page) {
-        return db.sql("""
-                        SELECT a.id, a.name, a.tag, a.treasury, a.tax_percent, a.created_at,
-                               (SELECT u.name FROM alliance_members m JOIN users u ON u.id = m.user_id
-                                WHERE m.alliance_id = a.id AND m.leader) AS leader,
-                               (SELECT count(*) FROM alliance_members m WHERE m.alliance_id = a.id) AS members,
-                               (SELECT count(*) FROM alliance_members m JOIN users u ON u.id = m.user_id
-                                WHERE m.alliance_id = a.id AND u.last_seen > now() - interval '7 days') AS active,
-                               (SELECT count(*) FROM missions x WHERE x.alliance_id = a.id AND x.state = 'OPEN') AS missions
-                        FROM alliances a WHERE strpos(lower(a.name || ' ' || a.tag || ' ' || a.id), :query) > 0
-                        ORDER BY members DESC, a.id LIMIT 50 OFFSET :offset""")
+    public enum Filter {
+        ALL("true"), ACTIVE("x.active > 0"), ASLEEP("x.active = 0"), ALONE("x.members = 1"), BUSY("x.missions > 0"), NEW("x.created_at > now() - interval '7 days'");
+
+        private final String condition;
+
+        Filter(String condition) {
+            this.condition = condition;
+        }
+    }
+
+    public enum Sort {
+        MEMBERS("x.members"), NAME("lower(x.name)"), TAG("lower(x.tag)"), ACTIVE("x.active"), TREASURY("x.treasury"), TAX("x.tax_percent"), MISSIONS("x.missions"), CREATED("x.created_at");
+
+        private final String column;
+
+        Sort(String column) {
+            this.column = column;
+        }
+    }
+
+    private static final String MATCHES = """
+            FROM (SELECT a.id, a.name, a.tag, a.treasury, a.tax_percent, a.created_at,
+                    (SELECT u.name FROM alliance_members m JOIN users u ON u.id = m.user_id WHERE m.alliance_id = a.id AND m.leader) AS leader,
+                    (SELECT count(*) FROM alliance_members m WHERE m.alliance_id = a.id) AS members,
+                    (SELECT count(*) FROM alliance_members m JOIN users u ON u.id = m.user_id
+                     WHERE m.alliance_id = a.id AND u.last_seen > now() - interval '7 days') AS active,
+                    (SELECT count(*) FROM missions x WHERE x.alliance_id = a.id AND x.state = 'OPEN') AS missions
+                FROM alliances a WHERE strpos(lower(a.name || ' ' || a.tag || ' ' || a.id), :query) > 0) x""";
+
+    /** Zahl der Treffer je Auswahl. */
+    public Map<Filter, Long> counts(String query) {
+        String columns = Arrays.stream(Filter.values()).map(f -> "count(*) FILTER (WHERE " + f.condition + ")").collect(Collectors.joining(", "));
+        return db.sql("SELECT " + columns + " " + MATCHES).param("query", query.trim().toLowerCase()).query((rs, i) -> {
+            Map<Filter, Long> counts = new EnumMap<>(Filter.class);
+            for (Filter filter : Filter.values()) {
+                counts.put(filter, rs.getLong(filter.ordinal() + 1));
+            }
+            return counts;
+        }).single();
+    }
+
+    public List<Row> list(String query, int page, Filter filter, Sort sort, boolean ascending) {
+        return db.sql("SELECT x.* " + MATCHES + " WHERE " + filter.condition + " ORDER BY " + sort.column + (ascending ? " ASC" : " DESC") + ", x.id LIMIT 50 OFFSET :offset")
                 .param("query", query.trim().toLowerCase()).param("offset", page * 50)
                 .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("tag"),
                         rs.getString("leader"), rs.getInt("members"), rs.getInt("active"), rs.getLong("treasury"),

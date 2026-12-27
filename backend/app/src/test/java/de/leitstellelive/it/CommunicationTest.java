@@ -124,6 +124,21 @@ class CommunicationTest extends AdminFixtures {
     }
 
     @Test
+    void ticketsOfAPlayerStayWithTheSupport() {
+        Client player = player();
+        int refused = 0;
+        for (Role role : List.of(Role.SUPPORT, Role.EVENT_MANAGER, Role.DEVELOPER, Role.ADMIN)) {
+            Client staff = admin(role);
+            boolean allowed = staff.get(ADMIN + "/session").body().get("permissions").toString().contains("\"TICKETS\"");
+            refused += allowed ? 0 : 1;
+            for (String path : List.of("/tickets/counts", "/tickets/players/" + player.id)) {
+                assertThat(staff.get(ADMIN + path).status() == 200).as(role + path).isEqualTo(allowed);
+            }
+        }
+        assertThat(refused).isPositive();
+    }
+
+    @Test
     void ticketGoesBackAndForthWithoutShowingNotes() {
         Client player = player();
         Response created = player.post("/api/v1/tickets", Map.of("category", "BUG", "subject", "Karte leer",
@@ -132,6 +147,10 @@ class CommunicationTest extends AdminFixtures {
         long id = created.body().at("/ticket/id").asLong();
         Client support = admin(Role.SUPPORT);
         assertThat(support.get(ADMIN + "/tickets?q=" + player.name).body()).hasSize(1);
+        assertThat(support.get(ADMIN + "/tickets?category=BUG&oldest=true&q=" + player.name).body()).hasSize(1);
+        assertThat(support.get(ADMIN + "/tickets?category=ACCOUNT&q=" + player.name).body()).isEmpty();
+        assertThat(support.get(ADMIN + "/tickets/counts").body().get("OPEN").asLong()).isPositive();
+        assertThat(support.get(ADMIN + "/tickets/players/" + player.id).body()).hasSize(1);
 
         ok(support.send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "IN_PROGRESS", "assigneeId", support.id), true));
         ok(support.post(ADMIN + "/tickets/" + id + "/messages", Map.of("text", "Verdacht: Cache", "note", true)));

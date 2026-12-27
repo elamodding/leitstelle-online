@@ -17,7 +17,7 @@ final class EconomySheet {
     private static final String BOOKED = "FROM transactions t JOIN users u ON u.id = t.user_id WHERE NOT u.social AND " + within("t.created_at");
 
     /** Art der Buchung. Fahrzeuge mit und ohne Lieferzeit zählen zusammen, das Startkapital trägt keine Art. */
-    private static final String KIND = "CASE WHEN t.reason = 'Startkapital' THEN 'start' WHEN t.ref_type = 'vehicle-order' THEN 'vehicle' ELSE t.ref_type END";
+    static final String KIND = "CASE WHEN t.reason = 'Startkapital' THEN 'start' WHEN t.ref_type = 'vehicle-order' THEN 'vehicle' ELSE t.ref_type END";
 
     private EconomySheet() {
     }

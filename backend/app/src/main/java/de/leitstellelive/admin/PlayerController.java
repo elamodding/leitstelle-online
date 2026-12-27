@@ -10,6 +10,7 @@ import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.insights.PlayerMoney;
 import de.leitstellelive.system.SnapshotService;
 import de.leitstellelive.social.SocialAccounts;
 import de.leitstellelive.users.InboxService;
@@ -106,9 +107,10 @@ public class PlayerController {
     private final SnapshotService snapshots;
     private final AuditService audit;
     private final SocialAccounts social;
+    private final PlayerMoney money;
 
     PlayerController(PlayerService players, UserService users, EconomyService economy, InboxService inbox,
-                     SnapshotService snapshots, AuditService audit, SocialAccounts social) {
+                     SnapshotService snapshots, AuditService audit, SocialAccounts social, PlayerMoney money) {
         this.players = players;
         this.users = users;
         this.economy = economy;
@@ -116,6 +118,7 @@ public class PlayerController {
         this.snapshots = snapshots;
         this.audit = audit;
         this.social = social;
+        this.money = money;
     }
 
     @GetMapping
@@ -127,6 +130,13 @@ public class PlayerController {
         return players.search(q, Math.max(0, page), filter, sort, ascending);
     }
 
+    /** So viele Spieler trifft jede Auswahl der Liste. */
+    @GetMapping("/counts")
+    @Requires(PLAYERS_VIEW)
+    Map<PlayerService.Filter, Long> counts(@RequestParam(defaultValue = "") String q) {
+        return players.counts(q);
+    }
+
     @GetMapping("/{id}")
     @Requires(PLAYERS_VIEW)
     PlayerService.Detail detail(@PathVariable long id) {
@@ -135,8 +145,16 @@ public class PlayerController {
 
     @GetMapping("/{id}/transactions")
     @Requires(PLAYERS_VIEW)
-    List<EconomyService.Entry> transactions(@PathVariable long id, @RequestParam long before) {
-        return economy.statement(id, before);
+    List<EconomyService.Entry> transactions(@PathVariable long id, @RequestParam(defaultValue = "9223372036854775807") long before,
+                                            @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int sign) {
+        return economy.statement(id, before, q, sign);
+    }
+
+    /** Einnahmen und Ausgaben der letzten Tage, geordnet nach Herkunft. */
+    @GetMapping("/{id}/balance")
+    @Requires(PLAYERS_VIEW)
+    PlayerMoney.Balance balance(@PathVariable long id) {
+        return money.of(id);
     }
 
     /** Spielstand wie ihn der Spieler sieht, für „Als Spieler ansehen“. Geflüstertes bleibt privat. */

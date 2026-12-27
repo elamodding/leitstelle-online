@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { toRaw } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
 import { bonusText, METRIC_NAME, questText } from '@/lib/quests'
 import { giftText } from '@/lib/rewards'
 import type { Gift, HolidayKey, Quest, QuestMetric } from '@/lib/types'
 import type { QuestTrack } from '../../types'
+import { fits } from '../../lists'
 import GiftFields from '../boosters/GiftFields.vue'
 
 /** Anzahl, Bonus und Auswahl der Missionen eines Zeitraums oder Feiertags. */
 const track = defineModel<QuestTrack>({ required: true })
-defineProps<{ metrics: QuestMetric[]; min: number; max: number; holiday?: HolidayKey }>()
+const props = defineProps<{ metrics: QuestMetric[]; min: number; max: number; holiday?: HolidayKey }>()
 const MAX_BOOSTERS = 10
 const byOrg = (metric: QuestMetric) => metric === 'MISSIONS' || metric === 'ARRIVALS'
 const reward = (q: Quest) => [q.credits ? `${formatNumber(q.credits)} Credits` : '', ...q.boosters.map(giftText)].filter(Boolean).join(' · ')
@@ -21,6 +22,14 @@ function keyOf(quest: Quest) {
   const raw = toRaw(quest)
   if (!keys.has(raw)) keys.set(raw, next++)
   return keys.get(raw)
+}
+/** Suche nur bei langen Listen. Die Stelle in der ganzen Liste bleibt dabei erhalten. */
+const SEARCH_FROM = 8
+const search = ref('')
+const found = computed(() => track.value.quests.map((quest, i) => ({ quest, i })).filter(({ quest }) => fits(search.value, questText(quest, props.holiday), METRIC_NAME[quest.metric], quest.org && ORG_NAMES[quest.org])))
+function add() {
+  search.value = ''
+  track.value.quests.push({ metric: 'MISSIONS', target: 5, credits: 2000, boosters: [] })
 }
 const addGift = (boosters: Gift[]) => boosters.push({ kind: 'CREDITS', scope: 'PLAYER', factor: 2, minutes: 60 })
 </script>
@@ -44,7 +53,9 @@ const addGift = (boosters: Gift[]) => boosters.push({ kind: 'CREDITS', scope: 'P
       </div>
     </details>
     <h3>Auswahl, {{ track.quests.length }} Missionen</h3>
-    <details v-for="(quest, i) in track.quests" :key="keyOf(quest)">
+    <input v-if="track.quests.length > SEARCH_FROM" v-model="search" class="input find" type="search" placeholder="Mission suchen" aria-label="Missionen durchsuchen" @keydown.enter.prevent />
+    <p v-if="!found.length && search" class="muted">Keine Mission passt zur Suche.</p>
+    <details v-for="{ quest, i } in found" :key="keyOf(quest)">
       <summary><b>{{ questText(quest, holiday) }}</b> <span class="muted">{{ reward(quest) || 'noch keine Belohnung' }}</span></summary>
       <div class="quest">
         <div class="fields">
@@ -71,13 +82,14 @@ const addGift = (boosters: Gift[]) => boosters.push({ kind: 'CREDITS', scope: 'P
         </div>
       </div>
     </details>
-    <div class="actions"><button type="button" class="btn" :disabled="track.quests.length >= max" @click="track.quests.push({ metric: 'MISSIONS', target: 5, credits: 2000, boosters: [] })">Mission hinzufügen</button></div>
+    <div class="actions"><button type="button" class="btn" :disabled="track.quests.length >= max" @click="add">Mission hinzufügen</button></div>
   </div>
 </template>
 
 <style scoped>
 details { border-top: 1px solid var(--line); }
 summary { padding: 9px 0; cursor: pointer; }
+.find { max-width: 280px; margin-bottom: 8px; }
 h3 { margin: 16px 0 8px; font-size: 16px; }
 .quest { padding: 4px 0 16px 18px; }
 .full .input { width: min(100%, 460px); }

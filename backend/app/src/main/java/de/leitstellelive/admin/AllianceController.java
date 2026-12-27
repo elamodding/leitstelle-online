@@ -130,9 +130,16 @@ public class AllianceController {
     }
 
     @GetMapping("/alliances")
-    List<AllianceAdminService.Row> list(@RequestParam(defaultValue = "") String q,
-                                        @RequestParam(defaultValue = "0") int page) {
-        return alliances.list(q, Math.max(0, page));
+    List<AllianceAdminService.Row> list(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page,
+                                        @RequestParam(defaultValue = "ALL") AllianceAdminService.Filter filter,
+                                        @RequestParam(defaultValue = "MEMBERS") AllianceAdminService.Sort sort, @RequestParam(defaultValue = "false") boolean ascending) {
+        return alliances.list(q, Math.max(0, page), filter, sort, ascending);
+    }
+
+    /** So viele Verbünde trifft jede Auswahl der Liste. */
+    @GetMapping("/alliances/counts")
+    Map<AllianceAdminService.Filter, Long> counts(@RequestParam(defaultValue = "") String q) {
+        return alliances.counts(q);
     }
 
     @GetMapping("/alliances/{id}")
