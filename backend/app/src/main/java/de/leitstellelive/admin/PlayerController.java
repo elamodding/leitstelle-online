@@ -121,8 +121,10 @@ public class PlayerController {
     @GetMapping
     @Requires(PLAYERS_VIEW)
     List<PlayerService.Row> search(@RequestParam(defaultValue = "") String q,
-                                   @RequestParam(defaultValue = "0") @Min(0) int page) {
-        return players.search(q, Math.max(0, page));
+                                   @RequestParam(defaultValue = "0") @Min(0) int page,
+                                   @RequestParam(defaultValue = "ALL") PlayerService.Filter filter,
+                                   @RequestParam(defaultValue = "SEEN") PlayerService.Sort sort, @RequestParam(defaultValue = "false") boolean ascending) {
+        return players.search(q, Math.max(0, page), filter, sort, ascending);
     }
 
     @GetMapping("/{id}")

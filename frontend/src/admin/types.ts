@@ -1,3 +1,4 @@
+import type { PageKey } from './pages'
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type { OwnMissionEntry, Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Speaker, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
@@ -31,7 +32,7 @@ export interface RankOverview {
 }
 
 export type Permission =
-  | 'DASHBOARD' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
+  | 'DASHBOARD' | 'STATISTICS' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
   | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK' | 'ALLIANCES' | 'CONTENT' | 'AUDIT'
   | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'CREATORS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
 
@@ -341,6 +342,28 @@ export interface AllianceDetail extends AllianceLook {
   transactions: { id: number; amount: number; reason: string; member?: string; createdAt: string }[]
 }
 
+/** Etwas, das jemand erledigen sollte. `badge`: Die Zahl steht auch in der Navigation. */
+export interface AdminTask {
+  key: string
+  page: PageKey
+  entry?: string
+  label: string
+  count: number
+  level: 'INFO' | 'WARN' | 'URGENT'
+  note?: string
+  badge: boolean
+}
+export interface AdminOverview {
+  tasks: AdminTask[]
+  dates: { kind: 'EVENT' | 'DEPLOYMENT' | 'ALLIANCE_EVENT' | 'UPDATE' | 'MAINTENANCE'; title: string; note: string; at: string; until?: string; page: PageKey }[]
+  today: { key: string; label: string; value: number; yesterday: number }[]
+  online: { id: number; name: string; rankPoints: number; alliance?: string }[]
+}
+export interface SearchHit { kind: 'PLAYER' | 'ALLIANCE' | 'TICKET' | 'SETTING'; page: PageKey; entry: string; label: string; note: string }
+export type PlayerFilter = 'ALL' | 'ONLINE' | 'ACTIVE' | 'AWAY' | 'NEW' | 'TEAM' | 'BANNED' | 'MUTED' | 'WARNED' | 'SOCIAL' | 'LONELY' | 'EMPTY' | 'UNCONFIRMED'
+export type PlayerSort = 'SEEN' | 'NAME' | 'CREATED' | 'CREDITS' | 'RANK' | 'BUILDINGS' | 'VEHICLES' | 'ALLIANCE' | 'NUMBER'
+export interface PlayerSearch { q: string; page: number; filter: PlayerFilter; sort: PlayerSort; ascending: boolean }
+
 export interface DashboardData {
   tiles: {
     online: number
@@ -452,6 +475,8 @@ export interface Setting {
   min: number
   max: number
   value: number | boolean
+  /** Vorgabe des Spiels. */
+  standard: number | boolean
   /** Nur bei CHOICE, die Nummer ist der Wert. */
   options: string[]
 }

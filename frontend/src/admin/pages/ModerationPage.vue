@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatDateTime } from '@/lib/format'
 import { adminApi } from '../api'
 import MeasureForm from '../components/MeasureForm.vue'
 import { formatUntil, isActive } from '../dates'
+import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
+import { useTab } from '../tabs'
 import type { GraphicsWork, MessageCase, OwnMissionWork, ProfileCase, SoundsWork, Subject } from '../types'
 import { useUnsaved } from '../unsaved'
 import GraphicsTab from './moderation/GraphicsTab.vue'
@@ -20,9 +22,12 @@ const missions = ref<OwnMissionWork>()
 const profiles = ref<ProfileCase[]>([])
 const words = ref('')
 const savedWords = ref('')
-const tab = ref<'reports' | 'graphics' | 'sounds' | 'missions' | 'words'>('reports')
+const { tabs, tab, open } = useTab('moderation')
 useUnsaved(() => words.value !== savedWords.value)
 let timer: ReturnType<typeof setInterval> | undefined
+
+const both = (work?: { pending: unknown[]; reports: unknown[] }) => (work?.pending.length ?? 0) + (work?.reports.length ?? 0)
+const counts = computed(() => ({ meldungen: (messages.value?.length ?? 0) + profiles.value.length, grafiken: both(graphics.value), toene: both(sounds.value), einsaetze: both(missions.value) }))
 
 async function load() {
   const [result, work, built, heard] = await Promise.all([admin.attempt(adminApi.reports), admin.attempt(adminApi.graphics), admin.attempt(adminApi.ownMissions), admin.attempt(adminApi.sounds)])
@@ -62,18 +67,12 @@ const history = (s: Subject) => [
 <template>
   <section class="page">
     <div class="page-head"><h1>Moderation</h1></div>
-    <nav class="tabbar" aria-label="Bereiche">
-      <button type="button" :aria-pressed="tab === 'reports'" @click="tab = 'reports'">Meldungen ({{ (messages?.length ?? 0) + profiles.length }})</button>
-      <button type="button" :aria-pressed="tab === 'graphics'" @click="tab = 'graphics'">Grafiken ({{ (graphics?.pending.length ?? 0) + (graphics?.reports.length ?? 0) }})</button>
-      <button type="button" :aria-pressed="tab === 'sounds'" @click="tab = 'sounds'">Töne ({{ (sounds?.pending.length ?? 0) + (sounds?.reports.length ?? 0) }})</button>
-      <button type="button" :aria-pressed="tab === 'missions'" @click="tab = 'missions'">Einsätze ({{ (missions?.pending.length ?? 0) + (missions?.reports.length ?? 0) }})</button>
-      <button type="button" :aria-pressed="tab === 'words'" @click="tab = 'words'">Wortfilter</button>
-    </nav>
+    <TabBar :tabs="tabs" :tab="tab" :counts="counts" @open="open($event as typeof tab)" />
 
-    <GraphicsTab v-if="tab === 'graphics'" v-model="graphics" />
-    <SoundsTab v-else-if="tab === 'sounds'" v-model="sounds" />
-    <MissionsTab v-else-if="tab === 'missions'" v-model="missions" />
-    <template v-else-if="tab === 'reports'">
+    <GraphicsTab v-if="tab === 'grafiken'" v-model="graphics" />
+    <SoundsTab v-else-if="tab === 'toene'" v-model="sounds" />
+    <MissionsTab v-else-if="tab === 'einsaetze'" v-model="missions" />
+    <template v-else-if="tab === 'meldungen'">
       <article v-for="item in messages" :key="`m${item.messageId}`" class="box">
         <div class="page-head">
           <h2>Nachricht von {{ item.subject.name }}</h2>

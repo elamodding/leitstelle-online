@@ -5,16 +5,14 @@ import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import { formatStamp, fromLocalInput, isActive } from '../dates'
 import { LOGIN_LABEL, SUSPICION_LABEL } from '../labels'
+import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
+import { useTab } from '../tabs'
 import type { Address, IpBlock, Login, LoginKind, Suspicion } from '../types'
 
-const TABS = [
-  { key: 'suspicions', label: 'Auffälligkeiten' }, { key: 'addresses', label: 'Adressen' },
-  { key: 'logins', label: 'Anmeldungen' }, { key: 'blocks', label: 'Sperrliste' },
-] as const
 const PAGE = 100
 const admin = useAdmin()
-const tab = ref<(typeof TABS)[number]['key']>('suspicions')
+const { tabs, tab, open } = useTab('sicherheit')
 const suspicions = ref<Suspicion[]>()
 const addresses = ref<Address[]>()
 const logins = ref<Login[]>()
@@ -32,9 +30,9 @@ async function loadLogins(append = false) {
   more.value = page.length === PAGE
 }
 async function load() {
-  if (tab.value === 'suspicions') suspicions.value = await admin.attempt(adminApi.suspicions) ?? suspicions.value
-  else if (tab.value === 'addresses') addresses.value = await admin.attempt(adminApi.addresses) ?? addresses.value
-  else if (tab.value === 'logins') await loadLogins()
+  if (tab.value === 'auffaelligkeiten') suspicions.value = await admin.attempt(adminApi.suspicions) ?? suspicions.value
+  else if (tab.value === 'adressen') addresses.value = await admin.attempt(adminApi.addresses) ?? addresses.value
+  else if (tab.value === 'anmeldungen') await loadLogins()
   else blocks.value = await admin.attempt(adminApi.blocks) ?? blocks.value
 }
 onMounted(load)
@@ -53,18 +51,16 @@ async function unblock(id: number) {
 /** Bei IPv6 gehört einem Anschluss ein ganzes /64, eine einzelne Adresse zu sperren wäre wirkungslos. */
 function prepareBlock(ip: string) {
   form.network = ip.includes(':') && !ip.includes('/') ? `${ip}/64` : ip
-  tab.value = 'blocks'
+  open('sperrliste')
 }
 </script>
 
 <template>
   <section class="page">
     <div class="page-head"><h1>Sicherheit</h1></div>
-    <nav class="tabbar" aria-label="Bereiche">
-      <button v-for="item in TABS" :key="item.key" type="button" :aria-pressed="tab === item.key" @click="tab = item.key">{{ item.label }}</button>
-    </nav>
+    <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
 
-    <template v-if="tab === 'suspicions'">
+    <template v-if="tab === 'auffaelligkeiten'">
       <p class="muted">Ein Treffer ist nur ein Anlass zum Nachsehen, kein Beweis. Das Spiel bestraft niemanden von selbst.</p>
       <div v-if="suspicions?.length" class="scroll">
         <table class="table">
@@ -80,7 +76,7 @@ function prepareBlock(ip: string) {
       <p v-else-if="suspicions" class="empty">Zurzeit fällt nichts auf.</p>
     </template>
 
-    <template v-else-if="tab === 'addresses'">
+    <template v-else-if="tab === 'adressen'">
       <p class="muted">Adressen mit mehreren Konten oder vielen Fehlversuchen in den letzten 30 Tagen stehen oben. Familien, Wohnheime und Mobilfunk teilen sich oft eine Adresse.</p>
       <div class="scroll">
         <table class="table">
@@ -97,7 +93,7 @@ function prepareBlock(ip: string) {
       </div>
     </template>
 
-    <template v-else-if="tab === 'logins'">
+    <template v-else-if="tab === 'anmeldungen'">
       <form class="page-head" @submit.prevent="loadLogins()">
         <select v-model="filter.kind" class="input" aria-label="Art"><option value="">Alle Arten</option><option v-for="(label, key) in LOGIN_LABEL" :key="key" :value="key">{{ label }}</option></select>
         <input v-model="filter.q" class="input" type="search" placeholder="Spieler oder Adresse" aria-label="Anmeldungen durchsuchen" />

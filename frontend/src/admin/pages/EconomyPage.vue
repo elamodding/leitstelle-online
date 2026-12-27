@@ -3,11 +3,14 @@ import { computed, onMounted, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
 import SettingsForm from '../components/SettingsForm.vue'
+import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
+import { useTab } from '../tabs'
 import type { Economy } from '../types'
 
 const admin = useAdmin()
 const data = ref<Economy>()
+const { tabs, tab, rest, open } = useTab('wirtschaft')
 const order = ref<'created' | 'expired'>('created')
 /** Anteil der Einsätze, die niemand rechtzeitig angefahren hat. */
 const share = (part: number, whole: number) => (whole ? part / whole : 0)
@@ -24,10 +27,10 @@ onMounted(async () => (data.value = await admin.attempt(adminApi.economy)))
 <template>
   <section class="page">
     <div class="page-head"><h1>Wirtschaft</h1></div>
+    <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <template v-if="data">
-      <SettingsForm :settings="data.settings" :save="adminApi.saveEconomy" @saved="data.settings = $event" />
-
-      <h2>Einnahmen nach Rang</h2>
+      <SettingsForm v-if="tab === 'einstellungen'" :settings="data.settings" :focus="rest" :save="adminApi.saveEconomy" @saved="data.settings = $event" />
+      <template v-else-if="tab === 'einnahmen'">
       <p class="muted">Vergütungen für Einsätze und Transporte der letzten sieben Tage. Eine aktive Stunde ist eine Stunde, in der ein Spieler etwas verdient hat.</p>
       <div class="scroll">
         <table class="table">
@@ -40,7 +43,8 @@ onMounted(async () => (data.value = await admin.attempt(adminApi.economy)))
           </tbody>
         </table>
       </div>
-
+      </template>
+      <template v-else>
       <div class="page-head">
         <h2>Einsatzvorlagen der letzten 30 Tage</h2>
         <label class="actions">Sortieren
@@ -58,6 +62,7 @@ onMounted(async () => (data.value = await admin.attempt(adminApi.economy)))
           </tbody>
         </table>
       </div>
+      </template>
     </template>
   </section>
 </template>

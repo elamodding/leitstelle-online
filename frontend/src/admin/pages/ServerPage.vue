@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ApiError } from '@/lib/api'
 import { adminApi } from '../api'
+import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
+import { useTab } from '../tabs'
 import type { ServerState } from '../types'
 import AiSetup from './server/AiSetup.vue'
 import DiscordSetup from './server/DiscordSetup.vue'
@@ -18,18 +20,13 @@ import ServerView from './server/ServerView.vue'
 import TaskReport from './system/TaskReport.vue'
 
 /** Alles, was sonst nur die Konsole des Servers kann. */
-const TABS = [
-  { key: 'dienste', label: 'Dienste' }, { key: 'auslastung', label: 'Auslastung' }, { key: 'ki', label: 'KI' }, { key: 'discord', label: 'Discord' }, { key: 'mail', label: 'E-Mail' }, { key: 'anmeldung', label: 'Anmeldung' }, { key: 'update', label: 'Updates' },
-  { key: 'adresse', label: 'Domain und HTTPS' }, { key: 'google', label: 'Google' }, { key: 'leistung', label: 'Speicher und Straßendaten' },
-  { key: 'protokolle', label: 'Protokolle' },
-]
 const PAUSE_MS = 5_000
 const admin = useAdmin()
 const state = ref<ServerState>()
 const offline = ref(false)
 /** Version beim Öffnen der Seite. Danach passt die geladene Oberfläche nicht mehr zum Server. */
 const opened = ref<string>()
-const tab = computed(() => TABS.find((t) => t.key === admin.id)?.key ?? 'dienste')
+const { tabs, tab, open } = useTab('server')
 const available = computed(() => state.value?.tasks.available ?? false)
 const busy = computed(() => offline.value || !available.value || (state.value?.tasks.busy ?? true))
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -76,9 +73,7 @@ const reload = () => location.reload()
         <TaskReport :tasks="state.tasks" />
         <p v-if="state.tasks.busy && tab !== 'protokolle'"><button type="button" class="link" @click="admin.go('server', 'protokolle')">Ausgabe ansehen</button></p>
       </div>
-      <div class="tabbar">
-        <button v-for="t in TABS" :key="t.key" type="button" :aria-pressed="tab === t.key" @click="admin.go('server', t.key)">{{ t.label }}</button>
-      </div>
+      <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
       <AiSetup v-if="tab === 'ki'" />
       <DiscordSetup v-else-if="tab === 'discord'" />
       <MailSetup v-else-if="tab === 'mail'" />

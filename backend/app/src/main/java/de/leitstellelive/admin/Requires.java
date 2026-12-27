@@ -12,4 +12,7 @@ public @interface Requires {
 
     /** Eines davon genügt. Leer: nur für den Owner. */
     Permission[] value() default {};
+
+    /** Jedes Teammitglied darf fragen. Was es sieht, richtet sich in der Antwort nach seinen Rechten. */
+    boolean team() default false;
 }

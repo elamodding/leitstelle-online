@@ -5,40 +5,10 @@ import { ApiError } from '@/lib/api'
 import { adminApi } from './api'
 import type { MissionChoices } from '@/lib/missionChoices'
 import type { EquipmentType } from '@/lib/types'
+import { PAGES, type PageKey } from './pages'
 import type { AdminSession, Choices, Permission, Role } from './types'
 
-export type PageKey =
-  | 'dashboard' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
-
-/** `permission` fehlt bei Seiten, die nur der Owner sieht. */
-export const PAGES: { key: PageKey; label: string; permission?: Permission }[] = [
-  { key: 'dashboard', label: 'Dashboard', permission: 'DASHBOARD' },
-  { key: 'live', label: 'Live-Leitstand', permission: 'LIVE_VIEW' },
-  { key: 'spieler', label: 'Spieler', permission: 'PLAYERS_VIEW' },
-  { key: 'verbuende', label: 'Verbünde', permission: 'ALLIANCES' },
-  { key: 'massenaktionen', label: 'Massenaktionen', permission: 'BULK' },
-  { key: 'inhalte', label: 'Inhalte', permission: 'CONTENT' },
-  { key: 'texte', label: 'Texte und Symbole', permission: 'CONTENT' },
-  { key: 'wirtschaft', label: 'Wirtschaft', permission: 'ECONOMY' },
-  { key: 'raenge', label: 'Ränge', permission: 'ECONOMY' },
-  { key: 'events', label: 'Events', permission: 'EVENTS' },
-  { key: 'booster', label: 'Booster und Belohnungen', permission: 'BOOSTERS' },
-  { key: 'missionen', label: 'Missionen', permission: 'BOOSTERS' },
-  { key: 'auszeichnungen', label: 'Auszeichnungen', permission: 'BOOSTERS' },
-  { key: 'feiertage', label: 'Feiertage', permission: 'BOOSTERS' },
-  { key: 'meilensteine', label: 'Meilensteine', permission: 'BOOSTERS' },
-  { key: 'creator', label: 'Creator-Codes', permission: 'CREATORS' },
-  { key: 'schulen', label: 'Globale Schulen', permission: 'CONTENT' },
-  { key: 'moderation', label: 'Moderation', permission: 'MODERATION' },
-  { key: 'kommunikation', label: 'Kommunikation', permission: 'COMMUNICATION' },
-  { key: 'tickets', label: 'Tickets', permission: 'TICKETS' },
-  { key: 'sicherheit', label: 'Sicherheit', permission: 'SECURITY' },
-  { key: 'system', label: 'System', permission: 'SYSTEM' },
-  { key: 'server', label: 'Server und KI' },
-  { key: 'audit', label: 'Audit-Log', permission: 'AUDIT' },
-  { key: 'team', label: 'Team und Rechte' },
-]
+export type { PageKey } from './pages'
 
 /** Zerlegt `/admin/spieler/12` in Seite und Rest. */
 export function parsePath(path: string): { page?: PageKey; id?: string } {

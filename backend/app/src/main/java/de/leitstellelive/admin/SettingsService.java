@@ -41,8 +41,9 @@ class SettingsService implements KnowledgeSource {
         }
     }
 
+    /** @param standard Vorgabe des Spiels */
     record Setting(String group, String key, String label, Kind kind, double min, double max, JsonNode value,
-                   List<String> options) {
+                   JsonNode standard, List<String> options) {
     }
 
     static final List<Definition> DEFINITIONS = List.of(
@@ -515,7 +516,7 @@ class SettingsService implements KnowledgeSource {
 
     List<Setting> of(Page page) {
         return DEFINITIONS.stream().filter(d -> d.page == page).map(d -> new Setting(d.group, d.key, d.label, d.kind,
-                d.min, d.max, settings.get(d.key), d.options)).toList();
+                d.min, d.max, settings.get(d.key), settings.standard(d.key), d.options)).toList();
     }
 
     /** @return Werte vor der Änderung, nur die tatsächlich geänderten */
