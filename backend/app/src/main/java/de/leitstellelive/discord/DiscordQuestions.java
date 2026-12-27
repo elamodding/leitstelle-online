@@ -166,7 +166,11 @@ public class DiscordQuestions implements TeamNotes {
         if (channel == null || !channel.canTalk()) {
             return;
         }
-        close(channel);
+        try {
+            close(channel);
+        } catch (RuntimeException e) {
+            LOG.warn("Der Fragen-Kanal ließ sich nicht auf den Knopf umstellen, dem Bot fehlt dort wohl ein Recht: {}", e.getMessage());
+        }
         sweep(channel);
         if (channel.getIdLong() == last.channel && color == last.color && rules().hours() == last.hours && last.at.plus(RENEW).isAfter(Instant.now())) {
             return;

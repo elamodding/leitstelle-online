@@ -412,6 +412,7 @@ public class DiscordBot extends ListenerAdapter {
         }
         resetTikTok();
         base.restart();
+        alliances.changed();
         worker.execute(() -> {
             mirror();
             base();

@@ -121,8 +121,14 @@ function tone(context: AudioContext) {
   else callTone(context, bus('call'))
 }
 
+/** Bei einer Großlage melden sich viele zugleich. Übereinander wäre der Ton nur laut. */
+const CALL_PAUSE_MS = 700
+let called = 0
+
 /** Ein Fahrzeug möchte sprechen. Bis der Spieler annimmt, bleibt es bei diesem Ton. */
 export function playCall() {
+  if (Date.now() - called < CALL_PAUSE_MS) return
+  called = Date.now()
   const context = audio()
   const asked = Date.now()
   // Ohne Eingabe des Nutzers wartet der Browser, dann käme später alles auf einmal.

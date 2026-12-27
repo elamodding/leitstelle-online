@@ -22,16 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Stündliche Gehälter der Berufsfeuerwehren und der Disponenten. Bei Wachen sind nur Gebäudetypen betroffen, bei denen der
- * Spieler zwischen Freiwilliger und Berufsfeuerwehr wählt. Wer nicht spielt, zahlt nichts. Nur Disponenten kosten auch dann
- * Geld, wenn sie in dieser Stunde für ihn gearbeitet haben. Das Konto wird nie negativ.
+ * Regelmäßige Gehälter aller Hauptamtlichen und der Disponenten, auch wenn der Spieler nicht im Spiel ist. Ehrenamtlich besetzte
+ * Wachen und Gebäudetypen mit {@code freeStaff} kosten nichts. Das Konto wird nie negativ.
  */
 @Service
 @Order(2)
 public class SalaryService implements JobHandler, ApplicationRunner {
 
     static final String SALARY_JOB = "staff.salary";
-    private static final Duration PERIOD = Duration.ofHours(1);
 
     private final JdbcClient db;
     private final BuildingService buildings;
@@ -55,12 +53,12 @@ public class SalaryService implements JobHandler, ApplicationRunner {
         this.tx = tx;
     }
 
-    /** Plant die Zahlung für Wachen aus Versionen ohne Gehälter. */
+    /** Plant die Zahlung für Wachen, die früher nichts gekostet haben. */
     @Override
     public void run(ApplicationArguments args) {
         db.sql("SELECT DISTINCT b.user_id FROM buildings b JOIN building_types t ON t.id = b.type_id "
                         + "WHERE b.user_id IS NOT NULL AND NOT b.volunteer "
-                        + "AND (t.properties_json->>'volunteerOption')::boolean "
+                        + "AND coalesce((t.properties_json->>'personnel')::int, 0) > 0 "
                         + "AND NOT coalesce((t.properties_json->>'freeStaff')::boolean, false)")
                 .query(Long.class).list().forEach(this::plan);
     }
@@ -82,12 +80,16 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     }
 
     public void plan(long userId) {
-        jobs.scheduleUnique(SALARY_JOB, userId, Sql.now().plus(PERIOD));
+        jobs.scheduleUnique(SALARY_JOB, userId, Sql.now().plus(period()));
+    }
+
+    private Duration period() {
+        return Duration.ofHours(settings.getLong("staff.salaryHours"));
     }
 
     private boolean paid(Building building) {
         var capacity = catalog.buildingType(building.typeId()).capacity();
-        return building.allianceId() == null && !building.volunteer() && capacity.volunteerOption() && !capacity.freeStaff();
+        return building.allianceId() == null && !building.volunteer() && capacity.personnel() > 0 && !capacity.freeStaff();
     }
 
     @Override
@@ -105,25 +107,22 @@ public class SalaryService implements JobHandler, ApplicationRunner {
                 return null;
             }
             Instant now = Sql.now();
-            boolean active = db.sql("SELECT last_seen >= :since FROM users WHERE id = :id").param("since", Sql.ts(now.minus(PERIOD)))
-                    .param("id", userId).query(Boolean.class).optional().orElse(false);
-            int people = (active ? stations.stream().mapToInt(Building::personnel).sum() : 0) + dispatchers;
+            Duration period = period();
+            int people = stations.stream().mapToInt(Building::personnel).sum() + dispatchers;
             // Ohne Fahrzeug verdient niemand etwas und braucht sein Geld noch für das erste.
-            long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id AND (last_seen >= :since "
-                            + "OR EXISTS (SELECT 1 FROM missions m WHERE m.user_id = users.id AND m.dispatched_at >= :since)) "
-                            // Nach einem Absturz läuft der Job noch einmal, die Stunde ist dann schon bezahlt.
+            long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id "
+                            // Nach einem Absturz läuft der Job noch einmal, dieser Abschnitt ist dann schon bezahlt.
                             + "AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.user_id = users.id "
                             + "AND t.ref_type = 'salary' AND t.created_at > :paid) "
                             + "AND EXISTS (SELECT 1 FROM vehicles v WHERE v.user_id = users.id) FOR UPDATE OF users")
-                    .param("id", userId).param("since", Sql.ts(now.minus(PERIOD)))
-                    .param("paid", Sql.ts(now.minus(PERIOD.dividedBy(2)))).query(Long.class).optional()
+                    .param("id", userId).param("paid", Sql.ts(now.minus(period.dividedBy(2)))).query(Long.class).optional()
                     .orElse(0L);
-            long amount = Math.min(credits, people * settings.getLong("staff.salaryPerHour"));
+            long amount = Math.min(credits, people * settings.getLong("staff.salary"));
             if (amount > 0) {
                 economy.book(userId, -amount, "Gehälter Hauptamtliche, Personen: " + people
                         + (dispatchers == 0 ? "" : ", davon Disponenten: " + dispatchers), "salary", userId);
             }
-            return now.plus(PERIOD);
+            return now.plus(period);
         });
     }
 }

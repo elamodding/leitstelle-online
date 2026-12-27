@@ -326,7 +326,7 @@ Prozent kürzer (Pause, Ausbildung, Ausrücken Hauptamtlicher), `credits` Prozen
 `extraRadius` vergrößert den Umkreis der Einsätze dieser Wache um so viele Meter, `extraMissions` erhöht, wie viele sie zugleich haben kann.
 `controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
-dort trotzdem kein Gehalt.
+dort kein Gehalt.
 
 Organisationen (`org`): `fire`, `ems`, `police`, `thw` (Katastrophenschutz), `water`, `mountain`, `sea`.
 
@@ -532,7 +532,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
               "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0, "courseMaxWait": 1440, "leaderBonus": 0.1, "leaderVehicles": 3,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
-              "responseMinutes": 12, "callBonus": 0.1, "salaryPerHour": 10, "campaignCost": 400, "campaignPlanCost": 800, "campaignHours": 12,
+              "responseMinutes": 12, "callBonus": 0.1, "salary": 20, "salaryHours": 4, "campaignCost": 400, "campaignPlanCost": 800, "campaignHours": 12,
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "dispatchers": 5, "dispatchPerDay": 5, "dispatchTrainingMinutes": 360.0, "dispatchCredits": 0.5, "dispatcherCost": 5000, "dispatchInterval": 10, "dispatchLevel2": 15, "dispatchLevel3": 50, "dispatchLevel4": 120, "dispatchLevel5": 250, "dispatchLevelMissions": 1, "dispatchLevelCredits": 0.02, "dispatchLeadMissions": 1, "dispatchFocusCredits": 0.1, "dispatchFocusCost": 10000, "dispatchFocusMinutes": 240.0, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
@@ -634,8 +634,8 @@ Alle außer den letzten beiden antworten mit dem Gebäude. Ein so disponierter E
 Ablauf von `limits.switchHours` seit dem letzten Wechsel, während einer Personalwerbung oder solange ein Fahrzeug der
 Wache unterwegs ist.
 
-Berufsfeuerwehren kosten `limits.salaryPerHour` Credits je Person und Stunde, aber nur, wenn der Spieler in dieser
-Stunde aktiv war. Das Guthaben wird dadurch nie negativ.
+Hauptamtliche und Disponenten kosten alle `limits.salaryHours` Stunden `limits.salary` Credits je Person, auch wenn der Spieler
+nicht im Spiel ist. Gebäudetypen mit `freeStaff` und ehrenamtliche Wachen kosten nichts. Das Guthaben wird dadurch nie negativ.
 
 ### POST /api/v1/buildings/{id}/extensions
 
@@ -2120,7 +2120,7 @@ Recht `ECONOMY`.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /economy` | `settings`, `income`, `templates` |
-| `PUT /economy` | `{ "staff.salaryPerHour": 12 }`: Schlüssel und neue Werte; Antwort: `settings` |
+| `PUT /economy` | `{ "staff.salary": 25 }`: Schlüssel und neue Werte; Antwort: `settings` |
 
 - `settings`: `[{ "group", "key", "label", "kind", "min", "max", "value" }]`, `kind` `INTEGER`, `DECIMAL`,
   `FACTOR` (1.0 = 100 %) oder `BOOLEAN`.
@@ -2137,7 +2137,7 @@ Recht `ECONOMY`.
 | `economy.wrongDepartmentFactor` | 0 bis 1 |
 | `construction.maxHours` | 1 bis 720 |
 | `economy.buildingCostFactor`, `economy.vehicleCostFactor` | 0 bis 10 |
-| `staff.salaryPerHour`, `economy.doctorCost`, `patients.teleDoctorCost`, `patients.onSiteCredits` | 0 bis 100.000 |
+| `staff.salary`, `economy.doctorCost`, `patients.teleDoctorCost`, `patients.onSiteCredits` | 0 bis 100.000 |
 | `campaigns.questions` | Wahrheitswert |
 | `campaigns.stepHours` | 1 bis 24 |
 | `campaigns.costPerDay`, `campaigns.planCostPerDay` / `campaigns.membersPerDay` / `campaigns.aiPerDay` | 0 bis 1.000.000 / 0,1 bis 20 / 0 bis 100.000 |

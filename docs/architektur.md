@@ -993,7 +993,8 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `transport.handoverSeconds` | 45 | Dauer der Übergabe |
 | `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
-| `staff.salaryPerHour` | 10 | Gehalt je Person und Stunde bei Berufsfeuerwehren, hauptamtlichem THW und Disponenten |
+| `staff.salary` | 20 | Gehalt je Hauptamtlichem und Disponenten und Abrechnung |
+| `staff.salaryHours` | 4 | Abstand der Abrechnungen in Stunden |
 | `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände, Stufen, Schichtleitung, Fachlehrgang |
 | `campaigns.stepHours` | 12 | Laufzeitschritt der Werbung in Stunden, Spieler wählen einen bis drei |
 | `campaigns.costPerDay` | 400 | Preis der Werbung je Laufzeitschritt und Stärke |
@@ -1079,13 +1080,12 @@ während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten komme
 | Meldebilder stehen an der Einsatzvorlage statt in den Textlisten | Antworten und Verwechslungen gehören zum jeweiligen Einsatz; nur die Sätze zu Ort und Zahl der Verletzten sind Textbausteine. |
 | Auffälligkeiten sind nur Hinweise ohne automatische Strafe | Die Muster treffen auch ehrliche Spieler; entscheiden soll ein Mensch. |
 | Bestehende Feuerwachen bleiben Berufsfeuerwehr und behalten ihre Stellplätze | Laufende Spielstände sollen nicht langsamer werden. Umstellen kann sie der Spieler selbst. |
-| Freiwillige oder Berufsfeuerwehr gibt es nur bei Feuerwachen, Gehalt nur bei Berufsfeuerwehren | Gewünscht war es für die Feuerwehr. Andere Wachen werben bezahlt und ohne Gehalt. |
 | Die zwei AGT braucht jedes Fahrzeug einer Freiwilligen Feuerwehr, auch ein Einsatzleitwagen. Bei weniger Sitzplätzen genügen entsprechend weniger | So war es gewünscht. Der Wert ist einstellbar, 0 schaltet die Regel ab. |
 | Dass ein Fahrzeug nicht besetzt werden kann, zeigt sich erst zur Abfahrtszeit | Bis dahin könnten noch Leute kommen. |
 | Verlegt eine Freiwillige Feuerwehr ein Fahrzeug, bleiben ihre Leute bei der alten Wache | Sie gehören zu keinem Fahrzeug, es wird nur überführt. |
 | Alle vorhandenen Feuerwehrleute bekommen beim Update den AGT-Lehrgang | Sonst stünden laufende Spielstände ohne einen einzigen AGT da. |
 | Die Zahl gleichzeitiger Einsätze richtet sich weiter nach den Wachen, nicht nach den Fahrzeugen | Ein Fahrzeug kann sechs Einsätze nacheinander übernehmen, das deckt die Grundmenge einer Wache. |
-| Gehalt nur für Stunden, in denen der Spieler aktiv war | Eine Pause soll das Guthaben nicht aufbrauchen. |
+| Gehalt alle vier Stunden für alle Hauptamtlichen, auch ohne den Spieler | So gewünscht. Das Konto sinkt dabei nie unter 0, Wasser-, Berg- und Seenotrettung gelten als ehrenamtlich (`freeStaff`). |
 | Die Abdeckungskarte rechnet mit der mittleren Ausrückzeit und ohne Dienste | Sonst ließen sich Dienste daran ablesen. |
 | Die KI ist abschaltbar und braucht einen Schlüssel des Betreibers | Sie schickt Texte an einen fremden Dienst und hat ein begrenztes Gratis-Kontingent. Ohne sie bewerten feste Regeln. |
 | Discord-Bot im Spiel statt als eigener Dienst | Er braucht Datenbank, Neuigkeiten und Version, und so entfällt für Betreiber ein weiterer Dienst. Alles läuft in eigenen Threads: Ist Discord nicht erreichbar, merkt das Spiel nichts. Angelegtes merkt er sich über Kennungen in `discord_objects`, nicht über Namen. |

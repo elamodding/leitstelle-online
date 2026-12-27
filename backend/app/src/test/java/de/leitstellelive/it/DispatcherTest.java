@@ -243,7 +243,7 @@ class DispatcherTest extends StaffFixtures {
     }
 
     @Test
-    void theirSalaryIsDueWhenTheyWorked() {
+    void theirSalaryIsDueWithThatOfTheStation() {
         Client player = rich();
         long station = station(player);
         bought(player, station, "tsf-w");
@@ -251,13 +251,9 @@ class DispatcherTest extends StaffFixtures {
         hire(player, value("SELECT max(id) FROM buildings WHERE user_id = :id", player.id, Long.class));
         away(player, "3 hours");
         long before = credits(player);
+        int crew = value("SELECT count(*) FROM personnel WHERE building_id = :id", station, Integer.class);
         salaries.run(player.id);
-        assertThat(credits(player)).as("niemand hat gearbeitet").isEqualTo(before);
-
-        long mission = mission(player, 600, 1000);
-        db.sql("UPDATE missions SET dispatched_at = now(), dispatcher = 'Test' WHERE id = :id").param("id", mission).update();
-        salaries.run(player.id);
-        assertThat(credits(player)).as("nur die Disponenten").isEqualTo(before - 2 * 10);
+        assertThat(credits(player)).as("Wache und beide Disponenten").isEqualTo(before - (crew + 2) * 20L);
     }
 
     @Test

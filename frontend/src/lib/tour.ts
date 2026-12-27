@@ -87,7 +87,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'staff', title: 'Personal gewinnen', text: 'Ohne Besatzung fährt nichts. Neue Leute gewinnst du in den Details der Wache unter „Personal“.',
-      points: ['Hauptamtliche Wachen bezahlen Werbung: Je stärker und länger, desto mehr Leute kommen.', 'Ehrenamtliche Wachen beschreiben eine Aktion, zum Beispiel einen Tag der offenen Tür. Gute Ideen bringen mehr Mitglieder.', 'Sind alle Plätze besetzt, schafft eine Ausbaustufe neue.', 'Ehrenamtliche fahren nach dem Alarm erst zur Wache. Berufsfeuerwehr und hauptamtliches THW sind schneller draußen, bekommen aber Gehalt.'],
+      points: ['Hauptamtliche Wachen bezahlen Werbung: Je stärker und länger, desto mehr Leute kommen.', 'Ehrenamtliche Wachen beschreiben eine Aktion, zum Beispiel einen Tag der offenen Tür. Gute Ideen bringen mehr Mitglieder.', 'Sind alle Plätze besetzt, schafft eine Ausbaustufe neue.', 'Ehrenamtliche fahren nach dem Alarm erst zur Wache. Hauptamtliche sind schneller draußen, bekommen aber regelmäßig Gehalt, auch wenn du nicht spielst.'],
       picture: 'staff', lesson: 'staff',
     },
     {

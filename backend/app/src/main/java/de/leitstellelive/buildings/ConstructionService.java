@@ -153,7 +153,7 @@ public class ConstructionService implements JobHandler {
             events.publishEvent(new BuildingChanged(userId, id));
             economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
             if (special != null) {
-                economy.book(userId, -prices.building(special.cost()), "Erweiterung: " + special.name() + ", " + name.trim(), "building", id);
+                economy.book(userId, -prices.building(special.cost()), "Art der Wache: " + special.name() + ", " + name.trim(), "building", id);
             }
             if (vehicle != null) {
                 economy.book(userId, -prices.vehicle(vehicle.cost()), "Fahrzeugkauf: " + vehicle.shortName() + " für "
@@ -465,13 +465,8 @@ public class ConstructionService implements JobHandler {
                         .param("key", construction.key()).param("id", building.id()).update();
                 Extension extension = catalog.buildingType(building.typeId()).extensions().stream()
                         .filter(e -> e.key().equals(construction.key())).findFirst().orElse(null);
-                if (extension != null && extension.staff() > 0 && building.allianceId() == null) {
-                    events.publishEvent(new StaffArrived(building.id(), extension.staff()));
-                }
-                if (extension != null && extension.specialization() != null) {
-                    // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.
-                    db.sql("UPDATE buildings SET specialization = coalesce(specialization, :key) WHERE id = :id")
-                            .param("key", construction.key()).param("id", building.id()).update();
+                if (extension != null) {
+                    settle(building, extension);
                 }
             }
             case LEVEL -> db.sql("UPDATE buildings SET level = level + 1 WHERE id = :id").param("id", building.id())
@@ -479,6 +474,8 @@ public class ConstructionService implements JobHandler {
             case BUILDING -> {
                 if (building.allianceId() == null) {
                     events.publishEvent(new BuildingBuilt(building.userId(), building.id()));
+                    catalog.buildingType(building.typeId()).extensions().stream()
+                            .filter(e -> e.atBuild() && building.extensions().contains(e.key())).forEach(e -> settle(building, e));
                     if (construction.vehicle() != null) {
                         events.publishEvent(new VehicleOrdered(building.userId(), building.id(),
                                 construction.vehicle()));
@@ -490,6 +487,18 @@ public class ConstructionService implements JobHandler {
             events.publishEvent(new WorkDone(building.userId()));
         }
         buildings.changed(building);
+    }
+
+    /** Was eine fertige Erweiterung über ihren Eintrag am Gebäude hinaus mitbringt. */
+    private void settle(Building building, Extension extension) {
+        if (extension.staff() > 0 && building.allianceId() == null) {
+            events.publishEvent(new StaffArrived(building.id(), extension.staff()));
+        }
+        if (extension.specialization() != null) {
+            // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.
+            db.sql("UPDATE buildings SET specialization = coalesce(specialization, :key) WHERE id = :id")
+                    .param("key", extension.key()).param("id", building.id()).update();
+        }
     }
 
     public Demolition demolition(Building building) {

@@ -12,11 +12,16 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
   dem Knopf bleibt. Die Zeit steht unter „Server und KI“ → „Discord“ → „Fragen-Kanal“, 0 heißt nie. Auf eingerichteten Servern stellt der Bot den Kanal einmal selbst um. Er braucht dafür
   die Rechte „Rollen verwalten“ und „Nachrichten verwalten“
 - **Discord, Bereiche der Verbünde:** Jeder Verbund bekommt seinen Bereich jetzt sofort mit der Gründung. Bisher wartete der Bot, bis jemand aus dem Verbund sein Konto verknüpft hatte und auf dem Server
-  war. Fehlende Bereiche legt er nach dem Update nach und nach an. Wird der Platz knapp, weichen Bereiche, die niemand sieht. Unter „Discord“ → „Portal“ steht bei jedem Verbund ohne
-  Bereich der Grund. Abschalten könnt ihr das unter „Aufbau“ mit dem Haken „Sofort anlegen“
+  war. Fehlende Bereiche legt er nach dem Update nach und nach an. Wird der Platz knapp, weichen Bereiche, die seit mindestens einer Stunde niemand sieht. Unter „Discord“ → „Überblick“ steht bei jedem Verbund ohne
+  Bereich der Grund. Abschalten könnt ihr das unter „Kanäle und Texte“ mit dem Haken „Sofort anlegen“
 - **Einzelruf:** Mit KI formulierte die Besatzung frei, und solche Sätze las der Browser vor. Jetzt bewertet die KI nur noch die Auskunft, gesprochen wird ein aufgenommener Satz. Mit eigenen Stimmen
   („KI“ → „Echte Stimmen einrichten“) bleibt das freie Gespräch. Schalter: „System“ → „Spieleinstellungen“ → „Funktionen“
-- Die Datenbankmigrationen V142 und V143 laufen automatisch
+- **Gehalt:** Alle Hauptamtlichen kosten jetzt Geld, auch wenn der Spieler offline ist, ab Werk alle 4 Stunden 20 Credits je Person. Betrag und Abstand stehen unter „Wirtschaft“ → „Kosten“, mit 0
+  Credits ist das Gehalt aus. Der alte Stundensatz entfällt, auch wenn ihr ihn geändert hattet. Unter „Inhalte“ → „Gebäude“ nimmt der Haken „Hauptamtliche kosten hier kein Gehalt“ einen
+  Gebäudetyp aus, ab Werk Wasser-, Berg- und Seenotrettung
+- **Werkfeuerwehr:** Habt ihr der Erweiterung eigene Bedingungen gegeben, etwa andere Erweiterungen oder nur jede x-te Wache, entfallen sie mit dem Update
+- **Schreitbagger im Einsatz:** Hängt beim Update gerade einer an einem Fahrzeug im Einsatz, steht er danach an der Wache und muss neu alarmiert werden
+- Die Datenbankmigrationen V142 bis V144 laufen automatisch
 
 ## 0.84.0
 

@@ -62,7 +62,7 @@ public class Catalog {
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
      * @param volunteerOption der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung
-     * @param freeStaff  Hauptamtliche kosten trotz dieser Wahl kein Gehalt
+     * @param freeStaff  Hauptamtliche kosten hier kein Gehalt
      * @param startAreas Fachbereiche, von denen der Spieler beim Bau einen wählt, leer = keine Auswahl
      * @param buildMinutes Bauzeit eines neuen Gebäudes
      * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar

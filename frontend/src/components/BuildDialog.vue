@@ -103,11 +103,12 @@ async function build() {
           <label v-if="choosable" class="option"><input v-model="staffing" type="radio" name="staffing" value="volunteer" />
             <span>{{ names.volunteer }}<small class="muted">{{ type.capacity.freeStaff ? '' : 'Kein Gehalt. ' }}Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
           <label class="option"><input v-model="staffing" type="radio" name="staffing" value="professional" />
-            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '. Gehalt fällt hier nicht an.' : `, kostet aber ${game.limits.salaryPerHour} Credits Gehalt je Person und Stunde, in der du spielst.` }} Neues Personal bringt bezahlte Werbung.</small></span></label>
+            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '. Gehalt fällt hier nicht an.' : `, kostet aber alle ${game.limits.salaryHours} Stunden ${formatNumber(game.limits.salary)} Credits Gehalt je Person, auch wenn du nicht spielst.` }} Neues Personal bringt bezahlte Werbung.</small></span></label>
           <label v-for="k in kinds" :key="k.key" class="option"><input v-model="staffing" type="radio" name="staffing" :value="k.key" />
             <span>{{ k.name }}<small class="muted">Kostet {{ formatNumber(game.extensionPrice(k)) }} Credits mehr. {{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '' : `, Gehalt wie bei: ${names.professional}` }}. Bekommt eigene Einsätze, zusätzlich zu allen anderen{{ k.unlocks.length ? `, und schaltet frei: ${goods(k.unlocks)}` : '' }}. Das geht nur jetzt, nicht später im Ausbau.</small></span></label>
         </fieldset>
       </template>
+      <p v-else-if="!alliance && type.capacity.personnel && !type.capacity.freeStaff" class="muted">Das Personal arbeitet hauptamtlich: {{ formatNumber(game.limits.salary) }} Credits Gehalt je Person alle {{ game.limits.salaryHours }} Stunden, auch wenn du nicht spielst.</p>
       <template v-if="type.capacity.controlCenter">
         <fieldset>
           <legend>Was für eine Leitstelle ist es?</legend>

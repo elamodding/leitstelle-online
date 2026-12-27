@@ -131,6 +131,8 @@ class DiscordAlliances {
     private static final int MAX_ROLES = 235;
     private static final int SPARE = 40;
     private static final Duration EMPTY = Duration.ofDays(7);
+    /** So lange muss ein Bereich leer sein, bevor er einem anderen weicht. */
+    private static final Duration GRACE = Duration.ofHours(1);
     private static final Duration RETRY = Duration.ofHours(1);
     /** Die Kasse ändert sich mit jedem Einsatz. */
     private static final Duration CALM = Duration.ofMinutes(5);
@@ -273,8 +275,10 @@ class DiscordAlliances {
                 }
                 String limit = limit(guild, rules, there);
                 if (limit != null && there) {
-                    // Ein Bereich, den niemand sieht, macht Platz für einen Verbund mit Mitgliedern auf dem Server.
-                    Optional<Long> empty = ids("WHERE empty_since IS NOT NULL").stream().findFirst();
+                    // Ein Bereich, den länger niemand sieht, macht Platz für einen Verbund mit Mitgliedern auf dem Server.
+                    Optional<Long> empty = db.sql("SELECT alliance_id FROM discord_alliances WHERE empty_since < :since ORDER BY empty_since, alliance_id")
+                            .param("since", Sql.ts(Instant.now().minus(GRACE))).query(Long.class).list().stream()
+                            .filter(e -> !enough(guild, e, 1)).findFirst();
                     if (empty.isPresent()) {
                         remove(guild, empty.get());
                         limit = limit(guild, rules, true);
@@ -282,10 +286,13 @@ class DiscordAlliances {
                 }
                 if (limit != null) {
                     crowded = limit;
-                    if (there) {
+                    if (there || next.linked < rules.minMembers()) {
                         return false;
                     }
                     // Die übrigen haben höchstens gleich viele verknüpfte Mitglieder, aber vielleicht jemanden auf dem Server.
+                    // Wer dazukommt, wird sofort bedient, sonst muss niemand jede Minute nach denselben Leuten fragen.
+                    asleep.put(id, Instant.now().plus(RETRY));
+                    reasons.put(id, limit);
                     continue;
                 }
                 build(guild, info(id).orElseThrow());
@@ -313,8 +320,7 @@ class DiscordAlliances {
         return roles >= MAX_ROLES ? "Der Server hat schon " + roles + " Rollen, Discord erlaubt 250" : null;
     }
 
-    private String reason(long alliance) {
-        Alliances rules = settings.options().alliances();
+    private String reason(Alliances rules, long alliance) {
         String full = crowded;
         return !rules.on() ? "Bereiche sind abgeschaltet" : reasons.containsKey(alliance) ? reasons.get(alliance)
                 : full != null ? full : rules.atOnce() ? "Wird gerade angelegt" : "Zu wenige verknüpfte Mitglieder";
@@ -330,6 +336,12 @@ class DiscordAlliances {
             }
         }
         return false;
+    }
+
+    /** Das Team hat etwas umgestellt, dann gelten alte Gründe vielleicht nicht mehr. */
+    void changed() {
+        asleep.clear();
+        reasons.clear();
     }
 
     /** Jemand ist dazugekommen oder hat ein Konto verknüpft, dann lohnt das Nachsehen gleich. */
@@ -964,12 +976,13 @@ class DiscordAlliances {
 
     /** Verbünde mit eigenem Bereich und solche, die einen bekommen könnten. */
     List<Area> areas(int limit) {
+        Alliances rules = settings.options().alliances();
         return db.sql("SELECT * FROM (SELECT a.id, a.name, a.tag, (SELECT count(*) FROM alliance_members m JOIN discord_links l ON l.user_id = m.user_id "
                         + "WHERE m.alliance_id = a.id) AS linked, (SELECT count(*) FROM discord_alliance_members h WHERE h.alliance_id = a.id AND h.present) "
                         + "AS present, d.created_at AS since FROM alliances a LEFT JOIN discord_alliances d ON d.alliance_id = a.id) x "
-                        + "ORDER BY since IS NOT NULL, linked DESC, lower(name) LIMIT :limit").param("limit", limit)
+                        + "ORDER BY since IS NULL, linked DESC, lower(name) LIMIT :limit").param("limit", limit)
                 .query((rs, i) -> new Area(rs.getLong("id"), rs.getString("name"), rs.getString("tag"), rs.getInt("linked"), rs.getInt("present"),
-                        Sql.instant(rs, "since"), rs.getObject("since") != null ? null : reason(rs.getLong("id")))).list();
+                        Sql.instant(rs, "since"), rs.getObject("since") != null ? null : reason(rules, rs.getLong("id")))).list();
     }
 
     // ---- Nachrichten

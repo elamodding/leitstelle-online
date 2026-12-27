@@ -102,6 +102,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void setup() {
+        // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
+        alliances(o -> o.put("atOnce", false));
         build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
         // Die Rollen für Ränge kommen danach in Portionen, die für den niedrigsten zuletzt.
@@ -109,13 +111,13 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void rebuild() {
+        // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
+        alliances(o -> o.put("atOnce", false));
         build("RESET");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
     }
 
     private void build(String mode) {
-        // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
-        alliances(o -> o.put("atOnce", false));
         ok(owner.post(PATH + "/setup", Map.of("mode", mode, "server", FakeDiscord.GUILD)));
         // Einmal je Stunde fragt der Bot vorher nach der Adresse des Servers. Hier antwortet niemand, das kostet ihn 8 Sekunden.
         eventually().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(400)).until(() -> !state().get("bot").get("running").asBoolean());
@@ -1918,6 +1920,10 @@ class DiscordTest extends AdminFixtures {
         assertThat(owner.get(PATH + "/portal").body().get("alliances").toString()).contains("Die eingestellte Höchstzahl von 1 Bereichen ist erreicht");
 
         link(leader, LENA);
+        minute();
+        assertThat(part(first, "category")).as("gerade erst leer").isNotNull();
+        db.sql("UPDATE discord_alliances SET empty_since = now() - interval '2 hours' WHERE alliance_id = :id").param("id", first).update();
+        minute();
         eventually().until(() -> part(second, "voice") != null && discord.memberRoles.getOrDefault(LENA, List.of()).contains(part(second, "role")));
         assertThat(part(first, "category")).isNull();
     }

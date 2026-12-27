@@ -472,7 +472,7 @@ Weiteralarmieren.
 Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
-Personal gewinnen Spieler nur über Werbung. Laufzeit (Vorgabe 12 Stunden je Schritt), Preis, Wirkung und das Gehalt der Berufsfeuerwehren stehen hier, die
+Personal gewinnen Spieler nur über Werbung. Laufzeit (Vorgabe 12 Stunden je Schritt), Preis, Wirkung und das Gehalt der Hauptamtlichen (Vorgabe 20 Credits alle 4 Stunden) stehen hier, die
 Notarzt vom Krankenhaus: Ohne eigenen Notarzt holt ein Fahrzeug auf Wunsch des Spielers unterwegs einen ab. Der Preis (Vorgabe
 500 Credits) steht unter „Wirtschaft“, die Dauer des Halts unter „System“, „Transport“. Dort schaltest du auch ab, dass ein NEF
 schwer Verletzte ins Krankenhaus begleitet, und stellst Übergabe- und Liegezeiten ein. Die Krankenhäuser stammen aus den
@@ -699,7 +699,7 @@ das steht im Protokoll.
 Jede Leitstelle hat eigene Regeln, die nur der Spieler ändert: wann sie arbeitet (nur ohne ihn, zusätzlich Sprechwünsche, immer), welche Organisationen, ab wie vielen Credits, wie viele Fahrzeuge je
 Wache zurückbleiben, wie weit der Weg sein darf und ob neue Einsätze entstehen. Was Erweiterungen bringen, stellst du unter „Inhalte“ → „Gebäude“ im Abschnitt „Ausstattung der Leitstelle“ ein.
 
-Das Gehalt ist dasselbe wie bei Berufsfeuerwehr und hauptamtlichem THW. Der Schalter „Disponenten arbeiten für den Spieler“
+Das Gehalt ist dasselbe wie bei allen Hauptamtlichen. Der Schalter „Disponenten arbeiten für den Spieler“
 steht unter „System“. Abgeschaltet übernehmen sie nichts Neues, begonnene Einsätze bringen sie noch zu Ende. Gebäude und Disponenten bleiben.
 
 ## Moderation

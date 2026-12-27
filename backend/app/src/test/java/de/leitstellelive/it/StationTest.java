@@ -568,7 +568,7 @@ class StationTest extends StaffFixtures {
     }
 
     @Test
-    void salariesAreForProfessionalsWhoPlay() {
+    void professionalsArePaidEvenWhileThePlayerIsAway() {
         Client player = player();
         long station = station(player);
         assertThat(value("SELECT count(*) FROM jobs WHERE type = 'staff.salary' AND ref_id = :id", player.id,
@@ -583,24 +583,40 @@ class StationTest extends StaffFixtures {
         bought(player, station, "tsf-w");
         credits = credits(player);
         salaries.run(player.id);
-        assertThat(credits(player)).isEqualTo(credits - 12 * 10);
+        assertThat(credits(player)).isEqualTo(credits - 12 * 20);
         salaries.run(player.id);
-        assertThat(credits(player)).as("dieselbe Stunde nur einmal").isEqualTo(credits - 12 * 10);
+        assertThat(credits(player)).as("derselbe Abschnitt nur einmal").isEqualTo(credits - 12 * 20);
 
-        hourPassed(player);
+        periodPassed(player);
         db.sql("UPDATE users SET credits = 50 WHERE id = :id").param("id", player.id).update();
         salaries.run(player.id);
         assertThat(credits(player)).isZero();
 
-        hourPassed(player);
-        db.sql("UPDATE users SET credits = 1000, last_seen = now() - interval '2 hours' WHERE id = :id")
+        periodPassed(player);
+        db.sql("UPDATE users SET credits = 1000, last_seen = now() - interval '3 days' WHERE id = :id")
                 .param("id", player.id).update();
         salaries.run(player.id);
-        assertThat(credits(player)).isEqualTo(1000);
+        assertThat(credits(player)).isEqualTo(1000 - 12 * 20);
     }
 
-    private void hourPassed(Client player) {
-        db.sql("UPDATE transactions SET created_at = created_at - interval '1 hour' WHERE user_id = :id")
+    /** Jede hauptamtliche Wache zählt, nicht nur die mit einer Wahl beim Bau. */
+    @Test
+    void policeIsPaidAndWaterRescueIsNot() {
+        Client player = player();
+        long police = building(player, "polizeirevier", "Revier");
+        bought(player, police, "fustw");
+        int officers = value("SELECT count(*) FROM personnel WHERE building_id = :id", police, Integer.class);
+        assertThat(officers).isPositive();
+        long credits = credits(player);
+        assertThat(salaries.run(player.id)).isBetween(Instant.now().plusSeconds(4 * 3600 - 60), Instant.now().plusSeconds(4 * 3600));
+        assertThat(credits(player)).isEqualTo(credits - officers * 20L);
+
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'wasserrettungswache') WHERE id = :id").param("id", police).update();
+        assertThat(salaries.run(player.id)).isNull();
+    }
+
+    private void periodPassed(Client player) {
+        db.sql("UPDATE transactions SET created_at = created_at - interval '4 hours' WHERE user_id = :id")
                 .param("id", player.id).update();
     }
 

@@ -3,6 +3,7 @@
 ## 0.85.0
 
 Beim Bau einer Feuerwache wählst du jetzt zwischen Freiwilliger, Berufs- und Werkfeuerwehr. Das THW bekommt den Schreitbagger als eigenes Fahrzeug und die Fachgruppen Sprengen und Infrastruktur.
+Hauptamtliche bekommen regelmäßig Gehalt, und Sprechwünsche melden sich mit einem deutlichen Ton.
 
 Stand 2026-12-27.
 
@@ -34,9 +35,27 @@ Stand 2026-12-27.
 - **Drei neue Lehrgänge** an der Katastrophenschutzschule: Ölwehr, Sprengen und Versorgungstechnik. Ohne sie rücken Mannschaftslastwagen und Gerätewagen der Fachgruppen nicht aus
 - **17 neue Einsätze:** vier für Ölschäden, sieben zum Sprengen und sechs für die Infrastruktur. Sie erscheinen, sobald du die passende Fachgruppe hast
 
+**Gehalt für Hauptamtliche**
+
+- **Wie viel:** Jede hauptamtliche Kraft kostet alle 4 Stunden 20 Credits. Eine Wache mit 20 Leuten kostet also 400 Credits je Abrechnung und 2.400 am Tag
+- **Auch wenn du nicht spielst:** Bisher zahltest du 10 Credits je Person und Stunde, aber nur, solange du gespielt hast. Jetzt ist der Satz halb so hoch, dafür läuft das Gehalt auch, wenn du offline bist
+- **Für wen:** Neu dabei sind alle Wachen mit hauptamtlichem Personal, zum Beispiel Rettungswache, Polizei, Bundeswehr, Zoll und FTZ. Bisher zahlten nur Berufsfeuerwehr und hauptamtliches THW.
+  Für Disponenten gilt derselbe Satz
+- **Kostenlos bleiben:** Freiwillige Feuerwehren und alle anderen ehrenamtlichen Wachen, dazu Wasser-, Berg- und Seenotrettung. Feuerwache, Rettungswache und Ortsverbände kannst du in der Wache unter
+  „Übersicht“ auf Ehrenamtliche umstellen, wenn alle Fahrzeuge zu Hause sind
+- **Keine Schulden:** Reicht dein Guthaben nicht, sinkt es auf 0, aber nie darunter. Niemand kündigt. Solange du kein Fahrzeug hast, zahlst du nichts
+- **Wo du es siehst:** Jede Wache zeigt unter „Übersicht“, was ihr Personal kostet. Die Abbuchungen stehen bei deinen Buchungen als „Gehälter Hauptamtliche“
+
+**Ton bei Sprechwünschen**
+
+- **Deutlich hörbar:** Will ein Fahrzeug mit dir sprechen, hörst du jetzt einen doppelten Tonruf wie am Funkgerät. Der alte Ton war so leise und kurz, dass er leicht unterging
+- **Eigener Schalter:** Unter „Einstellungen“ schaltest du „Ton bei neuen Sprechwünschen“ getrennt vom Ton für neue Einsätze ein oder aus. Die Lautstärke regelst du dort mit „Tonruf bei Sprechwünschen“,
+  einen eigenen Ton wählst du im Soundpack
+- **Kein Durcheinander:** Melden sich bei einer Großlage viele Fahrzeuge zugleich, klingt der Ton nur einmal
+
 **Discord**
 
-- **Eigener Bereich für jeden Verbund:** Kategorie, Kanäle und Rolle entstehen jetzt sofort, wenn ein Verbund gegründet wird. Bisher musste erst jemand sein Konto verknüpfen. Verbünde, denen der Bereich noch
+- **Eigener Bereich für jeden Verbund:** Kategorie, Kanäle und Rolle entstehen jetzt sofort, wenn ein Verbund gegründet wird, solange auf dem Server Platz ist. Bisher musste erst jemand sein Konto verknüpfen. Verbünde, denen der Bereich noch
   fehlt, bekommen ihn nachträglich. Sehen kannst du ihn, sobald dein Discord-Konto verknüpft ist
 - **„frag-die-ki“ bleibt übersichtlich:** Fragen stellst du dort nur noch über den Knopf „Frage stellen“, einfach hineinschreiben geht nicht mehr. Fragen und Antworten verschwinden nach einem Tag, die Nachricht mit
   dem Knopf bleibt immer oben stehen

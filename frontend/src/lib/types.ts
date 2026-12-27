@@ -1846,8 +1846,9 @@ export interface Limits {
   /** Gleichzeitige Einsätze je Wache und die Zahl der Fahrzeuge, die einen mehr erlaubt (0 = nie). */
   missionsPerStation: number
   vehiclesPerExtra: number
-  /** Gehalt je Person und Stunde bei Wachen, die hauptamtlich besetzt sind, obwohl sie es nicht müssten. */
-  salaryPerHour: number
+  /** Gehalt je Hauptamtlichem, alle `salaryHours` Stunden. */
+  salary: number
+  salaryHours: number
   /** Preis der Werbung je Laufzeitschritt und Stärke. */
   campaignCost: number
   /** Geplante Aktion einer ehrenamtlichen Wache, je Laufzeitschritt und Stärke. */

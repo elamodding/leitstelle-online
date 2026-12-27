@@ -97,7 +97,9 @@ class CrewVoice {
             return plain(facts, said);
         }
         // Freie Sätze der KI kann ohne eigene Stimmen nur der Browser vorlesen. Dann bewertet sie, und die Besatzung antwortet mit einem aufgenommenen Satz.
-        return speech.active() || !settings.getBoolean("crewCalls.recorded") ? reply : new Reply(recorded(reply.rating), reply.rating, reply.end);
+        // Auf eine Rückfrage passt davon keiner, da bleibt die Antwort der KI.
+        return speech.active() || reply.rating == null || !settings.getBoolean("crewCalls.recorded") ? reply
+                : new Reply(recorded(reply.rating), reply.rating, reply.rating == Rating.RIGHT);
     }
 
     private static Map<String, Object> describe(Facts f) {

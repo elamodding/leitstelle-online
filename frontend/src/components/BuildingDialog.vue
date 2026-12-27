@@ -79,6 +79,7 @@ const tab = computed<Tab>(() => tabs.value.find((t) => t.key === chosen.value)?.
 const ready = computed(() => vehicles.value.filter((v) => !v.offDuty && (v.status === 2 || v.status === 1)).length)
 
 const names = computed(() => staffingOf(building.value, type.value))
+const pay = computed(() => `${formatNumber((building.value?.personnel ?? 0) * game.limits.salary)} Credits Gehalt alle ${game.limits.salaryHours} Stunden, auch wenn du nicht spielst.`)
 /** Wechsel zwischen Ehrenamt und Hauptamt. */
 const type = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
 const locked = computed(() => (new Date(building.value?.staffingLockedUntil ?? 0).getTime() - game.now) / 1000)
@@ -145,7 +146,7 @@ const departments = computed(() => building.value?.departments
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
         <p><strong>{{ building.volunteer ? names.volunteer : names.professional }}</strong>
-          {{ building.volunteer ? '· die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : type.capacity.freeStaff ? '· feste Besatzungen, ohne Gehalt.' : `· ${formatNumber(building.personnel * game.limits.salaryPerHour)} Credits Gehalt je Stunde, in der du spielst.` }}</p>
+          {{ building.volunteer ? '· die Leute fahren nach dem Alarm erst zur Wache. Wer mitfährt, entscheidet sich bei jedem Alarm neu.' : type.capacity.freeStaff ? '· feste Besatzungen, ohne Gehalt.' : `· ${pay}` }}</p>
         <button class="btn btn-small" :disabled="busy || !switchable" @click="switchStaffing" @blur="switching = false">
           {{ switching ? 'Wirklich umstellen?' : `Umstellen auf: ${building.volunteer ? names.professional : names.volunteer}` }}
         </button>
@@ -158,6 +159,7 @@ const departments = computed(() => building.value?.departments
         <MusterLine :building="building" />
         <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
+      <p v-else-if="type?.capacity.personnel && !type.capacity.freeStaff && !building.allianceId && !unfinished" class="text">Hauptamtliche Kräfte · {{ pay }}</p>
       <WorkshopSection v-if="type && !unfinished && game.has('refits') && building.userId === game.me?.id && !viewedPlayer && type.extensions.some((e) => e.refitPlaces)" :building="building" :type="type" />
       <CenterSection v-if="building.slots && building.userId === game.me?.id && !viewedPlayer" :building="building" />
       <section v-if="building.userId === game.me?.id || building.allianceId"><h3>Notiz</h3><NoteBox kind="BUILDING" :id="building.id" /></section>

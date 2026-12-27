@@ -378,7 +378,7 @@ class EquipmentTest extends StaffFixtures {
         assertThat(built.body().get("extensions").toString()).contains("werkfeuerwehr");
         assertThat(built.body().get("volunteer").asBoolean()).isFalse();
         assertThat(db.sql("SELECT reason FROM transactions WHERE user_id = :u AND ref_id = :id AND ref_type = 'building'").param("u", player.id).param("id", plant)
-                .query(String.class).list()).anyMatch(t -> t.startsWith("Erweiterung: Werkfeuerwehr"));
+                .query(String.class).list()).anyMatch(t -> t.startsWith("Art der Wache: Werkfeuerwehr"));
         assertThat(before - value("SELECT credits FROM users WHERE id = :id", player.id, Long.class)).isGreaterThan(100_000);
         db.sql("DELETE FROM constructions WHERE building_id = :id").param("id", plant).update();
         String path = "/api/v1/buildings/" + plant + "/extensions/werkfeuerwehr";

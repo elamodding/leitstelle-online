@@ -171,7 +171,7 @@ const CLOCK_MS = 5_000
 
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
-  checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, treatmentMinPatients: 5, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, breathingSpeed: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
@@ -270,6 +270,8 @@ export const useGame = defineStore('game', () => {
   const selectedVehicleId = ref<number>()
   const sound = ref(localStorage.getItem('sound') !== 'off')
   const chatSound = ref(localStorage.getItem('chatSound') === 'on')
+  /** Ton, wenn ein Fahrzeug sprechen will. Wer nie gewählt hat, hört ihn wie die übrigen Töne. */
+  const requestSound = ref((localStorage.getItem('requestSound') ?? localStorage.getItem('sound')) !== 'off')
   /** Funksprüche vorlesen. Wer den Ton ausgeschaltet hat, bekommt auch keine Stimmen. */
   const voice = ref((localStorage.getItem('voice') ?? localStorage.getItem('sound')) !== 'off')
   /** Serverzeit minus lokale Zeit. */
@@ -1231,7 +1233,7 @@ export const useGame = defineStore('game', () => {
   /** Gesprochen wird nur, was der Spieler angenommen hat. Ein neuer Sprechwunsch meldet sich bloß mit einem Ton. */
   function hearRadio(message: RadioMessage) {
     if (message.status === 5 && (message.request || vehicles.value.get(message.vehicleId)?.status !== 6)) {
-      if (sound.value && !secondRole && !viewedPlayer) playCall()
+      if (requestSound.value && !secondRole && !viewedPlayer) playCall()
       const vehicle = vehicles.value.get(message.vehicleId)
       if (vehicle) notifyHidden('radio', `Sprechwunsch: ${vehicle.callsign}`, message.text, message.missionId ? () => (dialog.value = { kind: 'mission', id: message.missionId! }) : undefined)
       return
@@ -1263,6 +1265,12 @@ export const useGame = defineStore('game', () => {
   function toggleCloseAfterAlarm() {
     closeAfterAlarm.value = !closeAfterAlarm.value
     localStorage.setItem('closeAfterAlarm', closeAfterAlarm.value ? 'on' : 'off')
+  }
+
+  function toggleRequestSound() {
+    requestSound.value = !requestSound.value
+    localStorage.setItem('requestSound', requestSound.value ? 'on' : 'off')
+    if (requestSound.value) playCall()
   }
 
   function toggleChatSound() {
@@ -1407,7 +1415,7 @@ export const useGame = defineStore('game', () => {
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
-    outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
+    outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, layerMenu, patrols, traffic,
   }
 })

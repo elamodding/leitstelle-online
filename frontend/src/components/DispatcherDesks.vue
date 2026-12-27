@@ -98,7 +98,7 @@ async function learn(d: Dispatcher) {
       <li v-if="free" class="empty-desk">
         <div class="who">
           <strong>{{ free === 1 ? 'Ein freier Arbeitsplatz' : `${free} freie Arbeitsplätze` }}</strong>
-          <span>Ausbildung im Gebäude: {{ span(game.limits.dispatchTrainingMinutes) }} · Gehalt ab der Einstellung: {{ game.limits.salaryPerHour }} Credits je Person und Stunde, in der du spielst oder Disponenten für dich arbeiten.</span>
+          <span>Ausbildung im Gebäude: {{ span(game.limits.dispatchTrainingMinutes) }} · Gehalt ab der Einstellung: {{ game.limits.salary }} Credits je Person alle {{ game.limits.salaryHours }} Stunden, auch wenn du nicht spielst.</span>
         </div>
         <button v-if="editable" class="btn btn-primary" :disabled="busy || game.funds < game.limits.dispatcherCost" @click="run(() => api.hireDispatcher(building.id))">Einstellen für {{ formatNumber(game.limits.dispatcherCost) }} Credits</button>
       </li>
