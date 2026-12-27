@@ -53,6 +53,7 @@ public class VehicleRepository {
      * @param refits       Umrüstungen aus dem Feuerwehrtechnischen Zentrum, siehe {@code Catalog.typeOf}
      * @param refitUntil   so lange wird es gerade umgerüstet und bleibt im Status 6
      * @param standby      in Sofortbereitschaft, nur bei der Bundeswehr von Bedeutung
+     * @param reserve      bleibt auf der Wache, bis der Spieler es selbst auswählt: Vorlagen, gekoppelte Fahrzeuge und Disponenten lassen es stehen
      * @param postAt       ab dann steht sein Behandlungsplatz an der Einsatzstelle, {@code null} ohne
      * @param stagingId    gehört zu diesem Bereitstellungsraum und kehrt nach Einsätzen dorthin statt zur Wache zurück, siehe {@link StagingAreas}
      */
@@ -63,13 +64,13 @@ public class VehicleRepository {
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
                           boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId,
                           boolean standby, Long partnerId, Map<Refit, Integer> refits, Instant refitUntil,
-                          Instant postAt) implements Catalog.Fitted {
+                          Instant postAt, boolean reserve) implements Catalog.Fitted {
 
         /** Dasselbe Fahrzeug ohne seinen Behandlungsplatz. */
         public Vehicle withoutPost() {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, route, departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, null);
+                    standby, partnerId, refits, refitUntil, null, reserve);
         }
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
@@ -80,7 +81,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil, postAt);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil, postAt, reserve);
         }
 
         /**
@@ -89,7 +90,7 @@ public class VehicleRepository {
         public Vehicle shared() {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, sharedRoute(), departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, postAt);
+                    standby, partnerId, refits, refitUntil, postAt, reserve);
         }
 
         private Route sharedRoute() {
@@ -104,7 +105,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, sharedRoute(), departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false);
         }
 
         /**
@@ -116,7 +117,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     sharedRoute(), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false);
         }
 
         @Override
@@ -164,7 +165,7 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
-                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id, refits_json, post_at,
+                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id, refits_json, post_at, reserve,
                    (SELECT r.ends_at FROM refits r WHERE r.vehicle_id = vehicles.id) AS refit_until,
                    EXISTS (SELECT 1 FROM vehicle_loans l WHERE l.vehicle_id = vehicles.id AND l.recalled) AS recalled,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
@@ -397,6 +398,10 @@ public class VehicleRepository {
         db.sql("UPDATE vehicles SET post_at = :at, version = version + 1 WHERE id = :id").param("at", ts(at)).param("id", id).update();
     }
 
+    public void setReserve(long id, boolean reserve) {
+        db.sql("UPDATE vehicles SET reserve = :reserve, version = version + 1 WHERE id = :id").param("reserve", reserve).param("id", id).update();
+    }
+
     public void setStandby(long id, boolean standby) {
         db.sql("UPDATE vehicles SET standby = :standby, version = version + 1 WHERE id = :id").param("standby", standby).param("id", id).update();
     }
@@ -529,6 +534,6 @@ public class VehicleRepository {
                 duty, rs.getBoolean("recalled") || duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
                 Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"),
-                json.read(rs.getString("refits_json"), REFITS), Sql.instant(rs, "refit_until"), Sql.instant(rs, "post_at"));
+                json.read(rs.getString("refits_json"), REFITS), Sql.instant(rs, "refit_until"), Sql.instant(rs, "post_at"), rs.getBoolean("reserve"));
     }
 }

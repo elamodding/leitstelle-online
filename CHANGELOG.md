@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.82.0
+
+Du kannst Fahrzeuge als Reserve zurückhalten.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Fahrzeuge als Reserve**
+
+- **Wofür:** Manche Fahrzeuge willst du für den Ernstfall behalten, zum Beispiel das letzte Löschfahrzeug einer Wache oder den Kran. Als Reserve bleiben sie auf
+  der Wache stehen, bis du sie selbst losschickst
+- **So geht es:** Öffne das Fahrzeug, zum Beispiel über seine Wache und „Details“, und setze bei „Reserve“ den Haken „Als Reserve zurückhalten“. Nimm ihn weg, und
+  das Fahrzeug fährt wieder wie gewohnt
+- **Das lässt sie stehen:** Disponenten schicken die Reserve nicht los und zählen sie auch nicht mit, wenn auf einer Wache Fahrzeuge frei bleiben sollen. Vorlagen der
+  Alarm- und Ausrückeordnung wählen sie nicht aus, ein fest gekoppeltes Fahrzeug fährt ohne sie los, und
+  „Passende auswählen“ übergeht sie. Steht sie in einem Bereitstellungsraum, fährt sie beim Beginn der globalen Lage nicht von selbst mit
+- **Das geht weiter:** Im Alarmierungsfenster stehen Reservefahrzeuge wie bisher in der Liste, mit dem Hinweis „Reserve“. Ein Klick darauf genügt, und sie rücken aus.
+  Den Hinweis siehst du auch in der Fahrzeugliste jeder Wache
+- **Unterwegs:** Setzt du den Haken während eines Einsatzes, macht das Fahrzeug den Einsatz noch fertig
+
 ## 0.81.0
 
 Fahrzeuge fahren jetzt wie echte: Sie fahren an, werden vor Kurven und Kreuzungen langsamer und rollen am Ziel aus. Rote Ampeln halten dich weniger auf, und schwere Fahrzeuge kommen mit Blaulicht besser voran.

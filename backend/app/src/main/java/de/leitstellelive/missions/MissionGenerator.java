@@ -228,7 +228,7 @@ public class MissionGenerator implements JobHandler {
     Optional<Long> spawn(long userId, Set<Long> stations, Set<String> orgs) {
         List<Building> all = buildings.usableBy(userId);
         List<Building> own = generating(userId, all).stream().filter(b -> stations.contains(b.id())).toList();
-        return own.isEmpty() ? Optional.empty() : create(userId, all, own, v -> stations.contains(v.buildingId()), orgs, random -> false);
+        return own.isEmpty() ? Optional.empty() : create(userId, all, own, v -> stations.contains(v.buildingId()) && !v.reserve(), orgs, random -> false);
     }
 
     /** Erzeugt einen Einsatz, wenn eine der Wachen noch einen mehr haben darf. */

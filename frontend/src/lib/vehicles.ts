@@ -78,9 +78,9 @@ export function neededTypes(mission: Mission, helpful: number[][] = mission.help
   return new Set(mission.withEnroute.flatMap((r, i) => (r.present < r.required ? (helpful[i] ?? []) : [])))
 }
 
-/** Freie Partner fest gekoppelter Fahrzeuge, die noch nicht dabei sind. */
+/** Freie Partner fest gekoppelter Fahrzeuge, die noch nicht dabei sind. Eine Reserve bleibt stehen. */
 export function partnersOf(wanted: Vehicle[], candidates: Vehicle[], missionId: number): Vehicle[] {
   const ids = new Set(wanted.map((v) => v.id))
   const partners = new Set(wanted.map((v) => v.partnerId))
-  return candidates.filter((v) => partners.has(v.id) && !ids.has(v.id) && availability(v, missionId) === 'free')
+  return candidates.filter((v) => partners.has(v.id) && !ids.has(v.id) && !v.reserve && availability(v, missionId) === 'free')
 }

@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
         <li v-for="vehicle in vehicles" :key="vehicle.id">
           <FmsBadge :status="game.statusOf(vehicle)" />
           <button class="link" title="Auf der Karte zeigen" @click="game.locate(vehicle)">{{ vehicle.callsign }}</button>
-          <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}</span>
+          <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<template v-if="vehicle.reserve"> · Reserve</template></span>
           <button class="btn btn-small btn-quiet more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
           <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, fittedType(game.vehicleType.get(vehicle.typeId), vehicle), game.trainings, building.volunteer ? game.limits.minBreathing : 0) }}</small>
           <small v-else-if="vehicle.stagingId" class="reason calm">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Raum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small>

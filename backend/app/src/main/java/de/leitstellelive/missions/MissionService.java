@@ -1499,18 +1499,19 @@ public class MissionService {
      */
     List<Long> coverable(long userId, List<Long> missionIds, Area area, Predicate<Mission> wanted) {
         List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.stations.containsKey(v.buildingId())).toList();
-        Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
+        // Die Reserve steht zwar bereit, zählt aber weder als Hilfe noch als freies Fahrzeug einer Wache.
+        Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve()).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN && wanted.test(m)).map(m -> {
             List<Vehicle> there = join(vehicles.ofMission(id), vehicles.followersOf(id));
             return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && spare.getOrDefault(v.buildingId(), 0L) > area.reserve).toList()) == 0;
         }).orElse(false)).toList();
     }
 
-    /** Was in einem Bereitstellungsraum steht oder einen Abrollbehälter holt, hat der Spieler für etwas anderes vorgesehen, Disponenten lassen es in Ruhe. */
+    /** Was in einem Bereitstellungsraum steht oder einen Abrollbehälter holt, hat der Spieler wie die Reserve für etwas anderes vorgesehen, Disponenten lassen es in Ruhe. */
     private List<Vehicle> inReach(List<Vehicle> fleet, Mission mission) {
         Instant now = Sql.now();
         Set<Long> fetching = fleet.isEmpty() ? Set.of() : containers.busyVehicles(fleet.get(0).userId());
-        return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
+        return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve() && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
     }
 
     /**

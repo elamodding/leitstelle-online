@@ -2,6 +2,10 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.82.0
+
+- **Reserve:** Spieler können Fahrzeuge zurückhalten, einzustellen gibt es nichts. Die Datenbankmigration V139 läuft automatisch
+
 ## 0.81.0
 
 - **Fahrverhalten:** Neuer Schalter unter „System“ → „Einsatztempo“ für Anfahren, Bremsen und Ausrollen, nach dem Update eingeschaltet

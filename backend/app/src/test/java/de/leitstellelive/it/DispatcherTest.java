@@ -692,4 +692,31 @@ class DispatcherTest extends StaffFixtures {
         again(player, center);
         assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", mission, Integer.class)).as("Verstärkung kommt trotzdem").isEqualTo(2);
     }
+
+    /** Was als Reserve markiert ist, schickt nur der Spieler selbst. */
+    @Test
+    void theReserveOnlyGoesWhenThePlayerPicksIt() {
+        Client player = rich();
+        long station = station(player);
+        long first = vehicle(player, station);
+        long second = vehicle(player, station);
+        long center = center(player);
+        hire(player, center);
+        assertThat(rich().send("PUT", "/api/v1/vehicles/" + first + "/reserve", java.util.Map.of("reserve", true), true).status()).isEqualTo(404);
+        assertThat(player.send("PUT", "/api/v1/vehicles/" + first + "/reserve", java.util.Map.of("reserve", true), true).body().get("reserve").asBoolean()).isTrue();
+        db.sql("UPDATE vehicles SET partner_id = CASE WHEN id = :a THEN CAST(:b AS bigint) ELSE :a END WHERE id IN (:a, :b)").param("a", first).param("b", second).update();
+        long mission = mission(player, 600, 1000);
+        rules(player, center, "AWAY", List.of(), 1, 0, 0, false);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("nur ein Fahrzeug frei, und eins soll auf der Wache bleiben").isEmpty();
+
+        rules(player, center, "AWAY", List.of(), 0, 0, 0, false);
+        again(player, center);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", second, Long.class)).isEqualTo(mission);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", mission, Integer.class)).as("die gekoppelte Reserve bleibt").isEqualTo(1);
+
+        assertThat(player.alarm(mission, first).status()).isEqualTo(200);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", first, Long.class)).isEqualTo(mission);
+    }
 }

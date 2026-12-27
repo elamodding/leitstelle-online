@@ -123,6 +123,17 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         return result;
     }
 
+    /** Eine Reserve fährt nur, wenn der Spieler sie selbst auswählt. Laufende Einsätze und Folgeeinsätze bleiben. */
+    @Transactional
+    public Vehicle setReserve(long userId, long vehicleId, boolean reserve) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        vehicles.lock(known.id());
+        vehicles.setReserve(vehicleId, reserve);
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return vehicles.find(vehicleId).orElseThrow();
+    }
+
     /** Nimmt ein Fahrzeug der Bundeswehr in die Sofortbereitschaft auf oder heraus. */
     @Transactional
     public Vehicle setStandby(long userId, long vehicleId, boolean standby) {
