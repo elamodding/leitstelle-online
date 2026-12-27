@@ -2264,12 +2264,12 @@ class DiscordTest extends AdminFixtures {
         com.sun.net.httpserver.HttpServer provider = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         provider.createContext("/v1/chat/completions", exchange -> {
             String text = mapper.readTree(exchange.getRequestBody()).at("/messages/1/content").asText();
-            // Im Hintergrund fragt das Spiel dieselbe KI nach neuen Funksprüchen, das zählt hier nicht mit.
-            boolean radio = text.contains("\"anlass\"");
-            if (!radio) {
+            // Im Hintergrund fragt das Spiel dieselbe KI nach neuen Funksprüchen und Quizfragen, das zählt hier nicht mit.
+            boolean background = text.contains("\"anlass\"") || text.startsWith("Thema: ");
+            if (!background) {
                 asked.add(text);
             }
-            Map<String, Object> answer = radio ? null : reply.apply(text.substring(text.indexOf("FRAGE\n") + 6));
+            Map<String, Object> answer = background ? null : reply.apply(text.substring(text.indexOf("FRAGE\n") + 6));
             byte[] body = answer == null ? new byte[] {'{', '}'} : mapper.writeValueAsBytes(Map.of("choices", List.of(Map.of("finish_reason", "stop", "message",
                     Map.of("content", mapper.writeValueAsString(answer))))));
             exchange.getResponseHeaders().add("Content-Type", "application/json");
