@@ -13,8 +13,8 @@ Stand 2026-12-27.
 Unter „Einstellungen“ gibt es drei Stufen. Sie gelten nur für das Gerät, an dem du gerade sitzt. Am Spiel selbst ändert sich nichts, Fahrzeuge sind in jeder Stufe gleich schnell und kommen zur gleichen Zeit an.
 
 - **Hoch:** Alles an, wie bisher
-- **Mittel:** Fahrzeuge bewegen sich mit 30 Bildern je Sekunde. Schatten unter den Fahrzeugen, Schnee und Feuerwerk fallen weg, das Blaulicht blinkt weiter
-- **Sparsam:** Fahrzeuge bewegen sich mit 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Animationen, Schatten und Feiertagsdeko sind aus. Gedacht für ältere Laptops, Tablets und Handys
+- **Mittel:** Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Schatten unter den Fahrzeugen, Schnee und Feuerwerk fallen weg, das Blaulicht blinkt weiter
+- **Sparsam:** Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Animationen, Schatten und Feiertagsdeko sind aus. Gedacht für ältere Laptops, Tablets und Handys
 
 **Empfehlung für dein Gerät**
 

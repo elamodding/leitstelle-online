@@ -6,7 +6,7 @@ import { motionOn, setMotion } from '@/lib/motion'
 import { notices, setNotices, supported } from '@/lib/desktop'
 import { secondMode, secondRole, setSecondMode, type SecondMode } from '@/lib/second'
 import { useSecond } from '@/second'
-import { quality } from '@/lib/quality'
+import { chosenQuality } from '@/lib/quality'
 import { decoration, snow } from '@/lib/season'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
@@ -88,9 +88,9 @@ async function save() {
     <form id="settings" class="form" @submit.prevent="save">
       <label class="check"><input v-model="simple" type="checkbox" /><span>Einfache Ansicht <small class="muted">Zeigt nur, was du für den Alltag brauchst. Der Rest steckt im Menü unter „Mehr“.</small></span></label>
       <QualityFields />
-      <label class="check"><input v-model="motion" type="checkbox" /> <span>Animationen zeigen (nur auf diesem Gerät) <small v-if="quality === 'low'" class="muted">Mit der sparsamen Grafik sind sie immer aus.</small></span></label>
-      <label v-if="game.holiday?.decoration" class="check"><input type="checkbox" :checked="decoration.on.value" @change="decoration.set(!decoration.on.value)" /> Deko an Feiertagen und im Winter zeigen (nur auf diesem Gerät)</label>
-      <label v-if="game.holiday?.falling" class="check"><input type="checkbox" :checked="snow.on.value" @change="snow.set(!snow.on.value)" /><span>Schneeflocken, Feuerwerk und Ähnliches zeigen (nur auf diesem Gerät) <small v-if="!motion" class="muted">Zu sehen nur, wenn auch Animationen an sind.</small></span></label>
+      <label class="check"><input v-model="motion" type="checkbox" /> <span>Animationen zeigen (nur auf diesem Gerät) <small v-if="chosenQuality === 'low'" class="muted">Mit der sparsamen Grafik sind sie immer aus.</small></span></label>
+      <label v-if="game.holiday?.decoration" class="check"><input type="checkbox" :checked="decoration.on.value" @change="decoration.set(!decoration.on.value)" /> <span>Deko an Feiertagen und im Winter zeigen (nur auf diesem Gerät) <small v-if="chosenQuality === 'low'" class="muted">Mit der Grafik „Sparsam“ bleibt sie aus.</small></span></label>
+      <label v-if="game.holiday?.falling" class="check"><input type="checkbox" :checked="snow.on.value" @change="snow.set(!snow.on.value)" /><span>Schneeflocken, Feuerwerk und Ähnliches zeigen (nur auf diesem Gerät) <small v-if="chosenQuality !== 'high'" class="muted">Zu sehen nur mit der Grafik „Hoch“.</small><small v-else-if="!motion" class="muted">Zu sehen nur, wenn auch Animationen an sind.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /><span>Alarmierungsfenster nach dem Alarmieren schließen (nur auf diesem Gerät) <small class="muted">Sonst bleibt es offen und du siehst gleich, wer unterwegs ist.</small></span></label>
       <label>Funkrufnamen für neue Fahrzeuge
         <select v-model="scheme" class="input">

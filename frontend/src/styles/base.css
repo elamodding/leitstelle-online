@@ -329,4 +329,4 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* Grafik „Mittel“ und „Sparsam“: Jeder Schatten auf der Karte wird mit jedem Bild neu gerechnet. */
 :root:is([data-quality='medium'], [data-quality='low']) :is(.marker-vehicle > div, .marker-responder > div, .marker-custom, .marker-container.drawn) { filter: none; }
-:root[data-quality='low'] :is(.leaflet-marker-icon, .panel, .floating) { box-shadow: none; filter: none; }
+:root[data-quality='low'] :is(.marker-pin:not(.marker-special), .marker-container, .real-station) { box-shadow: none; filter: none; }

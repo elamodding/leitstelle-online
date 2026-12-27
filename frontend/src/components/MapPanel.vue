@@ -123,6 +123,7 @@ const vehicleMarkers = new Map<number, VehicleMarker>()
 const followed = ref<number>()
 const follow = reactive({ callsign: '', kmh: 0, emergency: false, arrival: 0 })
 let lastFrame = 0
+let fresh = false
 let lastSlow = 0
 const responderLayer = L.layerGroup()
 const ambulanceLayer = L.layerGroup()
@@ -542,6 +543,7 @@ function reportButton(id: number, name: string) {
 const isMoving = (v: Vehicle) => ([1, 3, 4, 5, 7, 8].includes(v.status) || !!v.schoolTrip) && !!v.route
 
 function syncVehicles() {
+  fresh = true
   const outside = new Map([...game.vehicles, ...(onlyShared.value ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
   for (const [id, marker] of vehicleMarkers) {
     if (outside.has(id)) continue
@@ -651,7 +653,9 @@ let lastError = ''
 /** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
 function animate(time: number) {
   frame = requestAnimationFrame(animate)
-  if (time - lastFrame < frameGap.value) return
+  // Neue Fahrzeuge bekommen Platz und Blaulicht sofort, nicht erst mit dem nächsten gedrosselten Bild.
+  if (!fresh && time - lastFrame < frameGap.value) return
+  fresh = false
   try {
     draw(time)
   } catch (e) {

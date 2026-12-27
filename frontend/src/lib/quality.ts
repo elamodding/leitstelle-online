@@ -1,11 +1,11 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 /** Wie aufwendig das Spiel zeichnet, je Gerät. */
 export type Quality = 'high' | 'medium' | 'low'
 export const QUALITIES: { key: Quality; name: string; text: string }[] = [
   { key: 'high', name: 'Hoch', text: 'Alles an: fließende Bewegung, Schatten, blinkendes Blaulicht, Schnee und Feuerwerk.' },
-  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk.' },
-  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko.' },
+  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk.' },
+  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko.' },
 ]
 export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === quality)!.name
 
@@ -14,77 +14,103 @@ const GAP_MS: Record<Quality, number> = { high: 0, medium: 28, low: 78 }
 
 const STORE = 'quality'
 const known = (value: string | null): Quality => QUALITIES.find((q) => q.key === value)?.key ?? 'high'
-export const quality = ref<Quality>(known(localStorage.getItem(STORE)))
+/** Was eingestellt ist. Eine Messung zeichnet kurz mit allem, ohne daran etwas zu ändern. */
+export const chosenQuality = ref<Quality>(known(localStorage.getItem(STORE)))
+export const testing = ref(false)
+export const quality = computed<Quality>(() => (testing.value ? 'high' : chosenQuality.value))
 export const frameGap = computed(() => GAP_MS[quality.value])
 /** Schnee, Feuerwerk und Ähnliches kosten auf der ganzen Seite in jedem Bild Zeit. */
 export const showsFalling = computed(() => quality.value === 'high')
 export const showsTrim = computed(() => quality.value !== 'low')
 
+/** Empfehlung aus dem laufenden Spiel, solange der Spieler nichts dazu gesagt hat. */
+export const advice = ref<Quality>()
+
 /** Vor dem ersten Bild und nach jeder Änderung, das Stylesheet richtet sich danach. */
-export function applyQuality(value: Quality = quality.value) {
-  document.documentElement.dataset.quality = value
+export function applyQuality() {
+  document.documentElement.dataset.quality = quality.value
 }
+watch(quality, applyQuality, { flush: 'sync' })
 export function setQuality(value: Quality) {
   localStorage.setItem(STORE, value)
-  quality.value = value
-  applyQuality()
+  chosenQuality.value = value
+  advice.value = undefined
+}
+/** Auch das zweite Fenster stellt sofort um. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORE) chosenQuality.value = known(event.newValue)
+  })
 }
 
-/** Darunter ruckelt es sichtbar, und darunter ist das Spiel kaum noch zu bedienen. */
+/** Gemessene Bilder je Sekunde. `capped`: Mehr lässt das Gerät gar nicht zu, etwa ein Handy im Energiesparmodus, dafür kommen sie gleichmäßig. */
+export interface Speed { fps: number; capped: boolean }
+/** Darunter ruckelt es sichtbar. */
 const SMOOTH = 40
+/** Wer schon auf „Mittel“ ist, sieht ohnehin höchstens 30 Bilder. */
+const SMOOTH_MEDIUM = 24
+/** Darunter ist das Spiel mit voller Grafik kaum noch zu bedienen. */
 const POOR = 20
-/** Was die gemessenen Bilder je Sekunde empfehlen, gemessen bei {@link at}. */
-export function recommend(fps: number, at: Quality): Quality {
-  if (fps >= SMOOTH) return at
+/** Was die Messung empfiehlt, gemessen bei `at`. */
+export function recommend({ fps, capped }: Speed, at: Quality): Quality {
+  if (capped || fps >= (at === 'high' ? SMOOTH : SMOOTH_MEDIUM)) return at
   if (fps < POOR || at !== 'high') return 'low'
   return 'medium'
 }
 
+/** @param gaps Abstände zwischen den Bildern in Millisekunden */
+export function speedOf(gaps: number[]): Speed {
+  const sorted = [...gaps].sort((a, b) => a - b)
+  const at = (share: number) => sorted[Math.floor((sorted.length - 1) * share)] ?? 0
+  const sum = gaps.reduce((a, b) => a + b, 0)
+  // Ein überlastetes Gerät schwankt, eine feste Grenze von 30 Bildern nicht.
+  const capped = Math.abs(at(0.5) - 1000 / 30) < 2 && at(0.95) - at(0.05) < 6
+  return { fps: sum ? (gaps.length * 1000) / sum : 0, capped }
+}
+
 /** Zählt die Bilder, die der Browser wirklich schafft. Verschwindet die Seite in dieser Zeit, ist die Messung nichts wert. */
-export function measure(ms: number): Promise<number | undefined> {
+export function measure(ms: number): Promise<Speed | undefined> {
   return new Promise((done) => {
     if (document.hidden) return done(undefined)
-    let frames = -1
+    const gaps: number[] = []
     let start = 0
+    let last = 0
     let hidden = false
     const hide = () => (hidden = true)
-    const finish = (fps?: number) => {
+    const finish = (speed?: Speed) => {
       document.removeEventListener('visibilitychange', hide)
       clearTimeout(limit)
-      done(fps)
+      done(speed)
     }
     // Ohne Bilder käme nie ein Ergebnis.
     const limit = setTimeout(() => finish(), ms * 4)
     document.addEventListener('visibilitychange', hide)
     const next = (time: number) => {
       if (hidden) return finish()
-      if (frames < 0) start = time
-      frames++
-      if (time - start >= ms) return finish((frames * 1000) / (time - start))
+      if (last) gaps.push(time - last)
+      else start = time
+      last = time
+      if (time - start >= ms) return finish(speedOf(gaps))
       requestAnimationFrame(next)
     }
     requestAnimationFrame(next)
   })
 }
 
-/** Misst mit allem an und stellt danach wieder her, was eingestellt war. */
+/** Misst mit allem an. Danach gilt wieder, was eingestellt ist. */
 export async function testDevice(ms = 4000): Promise<{ fps: number; quality: Quality } | undefined> {
-  const before = quality.value
-  quality.value = 'high'
-  applyQuality()
+  if (testing.value) return undefined
+  testing.value = true
   try {
     // Kurz einschwingen lassen, das Umschalten selbst kostet auch Zeit.
     await new Promise((r) => setTimeout(r, 600))
-    const fps = await measure(ms)
-    return fps === undefined ? undefined : { fps: Math.round(fps), quality: recommend(fps, 'high') }
+    const speed = await measure(ms)
+    return speed && { fps: Math.round(speed.fps), quality: recommend(speed, 'high') }
   } finally {
-    quality.value = before
-    applyQuality()
+    testing.value = false
   }
 }
 
-/** Empfehlung aus dem laufenden Spiel, solange der Spieler nichts dazu gesagt hat. */
-export const advice = ref<Quality>()
 const QUIET = 'qualityAdvice'
 export function dismissAdvice() {
   localStorage.setItem(QUIET, 'off')
@@ -92,7 +118,6 @@ export function dismissAdvice() {
 }
 export function takeAdvice() {
   if (advice.value) setQuality(advice.value)
-  advice.value = undefined
 }
 
 const SAMPLE_MS = 5000
@@ -105,12 +130,12 @@ export function watchSpeed(): () => void {
   let timer = setTimeout(look, PAUSE_MS)
   let over = false
   async function look() {
-    if (localStorage.getItem(QUIET) !== 'off' && !advice.value && quality.value !== 'low') {
+    if (localStorage.getItem(QUIET) !== 'off' && !advice.value && !testing.value && quality.value !== 'low') {
       const at = quality.value
-      const fps = await measure(SAMPLE_MS)
+      const speed = await measure(SAMPLE_MS)
       if (over) return
-      if (fps !== undefined && at === quality.value) {
-        const better = recommend(fps, at)
+      if (speed && !testing.value && at === quality.value) {
+        const better = recommend(speed, at)
         poor = better === at ? 0 : poor + 1
         if (poor >= POOR_SAMPLES) {
           advice.value = better

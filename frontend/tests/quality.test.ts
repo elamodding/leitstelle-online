@@ -1,17 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('localStorage', { getItem: () => null })
-const { recommend } = await import('@/lib/quality')
+const { recommend, speedOf } = await import('@/lib/quality')
+const at = (fps: number) => ({ fps, capped: false })
 
 describe('Empfehlung für die Grafik', () => {
   it('lässt flüssige Geräte, wie sie sind', () => {
-    expect(recommend(60, 'high')).toBe('high')
-    expect(recommend(45, 'medium')).toBe('medium')
+    expect(recommend(at(60), 'high')).toBe('high')
+    expect(recommend(at(28), 'medium')).toBe('medium')
   })
   it('geht je nach Ruckeln eine oder zwei Stufen herunter', () => {
-    expect(recommend(30, 'high')).toBe('medium')
-    expect(recommend(12, 'high')).toBe('low')
-    expect(recommend(30, 'medium')).toBe('low')
+    expect(recommend(at(30), 'high')).toBe('medium')
+    expect(recommend(at(12), 'high')).toBe('low')
+    expect(recommend(at(18), 'medium')).toBe('low')
   })
-  it('empfiehlt nie weniger als sparsam', () => expect(recommend(5, 'low')).toBe('low'))
+  it('hält eine feste Grenze von 30 Bildern nicht für Ruckeln', () => {
+    const steady = speedOf(Array.from({ length: 100 }, (_, i) => 33.3 + (i % 3) * 0.2))
+    expect(steady.capped).toBe(true)
+    expect(recommend(steady, 'high')).toBe('high')
+    const busy = speedOf(Array.from({ length: 100 }, (_, i) => (i % 2 ? 16.7 : 50)))
+    expect(Math.round(busy.fps)).toBe(30)
+    expect(busy.capped).toBe(false)
+    expect(recommend(busy, 'high')).toBe('medium')
+  })
 })
