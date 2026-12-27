@@ -833,8 +833,10 @@ Generator nimmt eine andere Vorlage. Solange `pois` leer ist, entsteht er an ein
 
 `settings.tutorial` steht bei neuen Konten auf `true`. Der Schritt wird nicht gespeichert, sondern aus Wachen,
 Fahrzeugen und Einsätzen abgeleitet (`lib/tutorial.ts`). Der erste erfolgreiche eigene Einsatz beendet sie. In der
-einfachen Ansicht folgt ein Glückwunsch (`CheerCard`), sonst öffnen sich die Lektionen mit Bildern (`lib/tour.ts`). `lib/tutorial.ts` beschreibt die vier Organisationen zum Start; angeboten wird nur, was laut
-Katalog ohne andere Gebäude baubar ist. Beim THW wählt der Spieler einen Fachbereich (`capacity.startAreas`). Dessen
+einfachen Ansicht folgt ein Glückwunsch (`CheerCard`), sonst öffnen sich die Lektionen mit Bildern (`lib/tour.ts`). `lib/tutorial.ts` beschreibt die zwölf Organisationen zum Start; angeboten wird nur, was laut
+Katalog ohne andere Gebäude (`minBuildings` 0) oder als allererstes (`firstStation`) baubar ist. `ConstructionService.build`
+prüft das unter der Bausperre, nimmt dann `Prices.firstBuilding` und meldet `StartEquipmentOrdered`, worauf `EquipmentService`
+die Anhänger der Wache einbucht. Beim THW wählt der Spieler einen Fachbereich (`capacity.startAreas`). Dessen
 Erweiterung trägt `ConstructionService.build` ohne Kosten und ohne ihre Voraussetzungen ein, aber nur im ersten Gebäude
 dieses Typs. Fehlende Pflichtausbildungen des ersten Fahrzeugs ergänzt `PersonnelService.qualify`.
 

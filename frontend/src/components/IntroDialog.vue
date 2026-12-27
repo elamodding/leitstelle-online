@@ -7,7 +7,7 @@ import GuidePicture from './GuidePicture.vue'
 
 /** Bildergeschichte für alle, die so ein Spiel noch nie gespielt haben. */
 const PAGES: { title: string; text: string; picture: PictureName }[] = [
-  { title: 'Worum geht es?', picture: 'loop', text: 'Menschen brauchen Hilfe, und du schickst Feuerwehr, Rettungsdienst, Landespolizei oder THW los. Für jeden geschafften Einsatz bekommst du Credits, das Geld im Spiel.' },
+  { title: 'Worum geht es?', picture: 'loop', text: 'Menschen brauchen Hilfe, und du schickst Feuerwehr, Rettungsdienst, Landespolizei, THW und viele andere los. Für jeden geschafften Einsatz bekommst du Credits, das Geld im Spiel.' },
   { title: 'Alles beginnt mit einer Wache', picture: 'vehicle', text: 'Du baust sie auf einer echten Karte, zum Beispiel in deiner Heimat. Dort stehen deine Fahrzeuge, und in der Umgebung entstehen Einsätze.' },
   { title: 'Ein Einsatz geht ein, du alarmierst', picture: 'alarm', text: 'Du hakst Fahrzeuge an und drückst „Alarmieren“. Sie fahren auf echten Straßen hin und arbeiten den Einsatz ab.' },
   { title: 'Ich zeige dir jeden Schritt', picture: 'guide', text: 'Folge einfach dem gelben Pfeil, er zeigt immer auf den nächsten Knopf. Kaputt machen kannst du nichts.' },

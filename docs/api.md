@@ -292,7 +292,7 @@ Gebäudetyp (`buildingTypes`):
 { "id": 6, "key": "krankenhaus", "name": "Krankenhaus", "org": "ems", "cost": 90000, "baseSlots": 0,
   "icon": "hospital",
   "capacity": { "beds": 8, "cells": 0, "departments": ["Innere Medizin", "Chirurgie"], "personnel": 0,
-                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0,
+                "staff": [], "classrooms": 0, "seats": 0, "owner": "BOTH", "minBuildings": 0, "firstStation": false, "startEquipment": [],
                 "volunteerOption": false, "startAreas": [], "buildMinutes": 60, "bonus": 15 },
   "extensions": [ { "key": "kardiologie", "name": "Fachabteilung Kardiologie", "cost": 70000, "slots": 0,
                     "beds": 2, "cells": 0, "departments": ["Kardiologie"], "personnel": 0, "classrooms": 0,
@@ -304,7 +304,8 @@ Gebäudetyp (`buildingTypes`):
 Höchstzahl an Personal, `staff` das Grundpersonal (z. B. `[{ "count": 1, "trainings": ["notarzt"] }]`),
 `classrooms` die Zahl gleichzeitiger Lehrgänge, `seats` die Teilnehmerzahl je Lehrgang. `owner` sagt, wer das
 Gebäude bauen darf: `PLAYER`, `ALLIANCE` oder `BOTH`. `minBuildings` ist die Zahl eigener Gebäude, die ein Spieler
-vorher braucht (sonst 409). `terrain` (`WATER`, `MOUNTAIN`, `COAST`) steht nur bei Gebäuden, die solches Gelände im
+vorher braucht (sonst 409). Mit `firstStation: true` gilt das nicht für das allererste Gebäude, es kostet dann `firstCost`
+(fehlt es, `cost`), und `startEquipment` (Schlüssel von Anhängern) wird mit dem ersten Fahrzeug mitgekauft. `terrain` (`WATER`, `MOUNTAIN`, `COAST`) steht nur bei Gebäuden, die solches Gelände im
 Umkreis von 10 km brauchen (sonst 400; 409, wenn der Server keine Geländedaten hat).
 `startAreas` sind Fachbereiche, von denen der Spieler beim Bau einen wählt: `{ "key": "elektro", "name", "text",
 "extension": "fachgruppe-elektroversorgung", "vehicles": ["lkw-7-lbw-e"] }`. `extension` kann fehlen.

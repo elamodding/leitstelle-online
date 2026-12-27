@@ -356,8 +356,13 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 ### Gelände, Mindestzahl und Luftfahrzeuge
 
 - Gebäudetyp, „Ab eigenen Gebäuden“: So viele Gebäude braucht ein Spieler vorher. Leer oder 0 heißt sofort baubar.
-  Neue Spieler wählen zwischen Feuerwache, Polizeirevier, THW-Ortsverband und Rettungswache. Was gesperrt oder inaktiv
-  ist, steht dort nicht zur Wahl
+  Wer schon ein Gebäude hat, braucht die genannte Zahl fertiger Gebäude
+- Gebäudetyp, „Als allererstes Gebäude“: Neue Spieler wählen beim Start zwischen allen zwölf Organisationen. Feuerwache,
+  Rettungswache, Polizeirevier und THW-Ortsverband haben keine Mindestzahl und stehen immer zur Wahl. Bei den anderen acht
+  Wachen sorgt der Haken „Neue Spieler dürfen damit anfangen“ dafür. „Baukosten als erstes Gebäude“ macht eine teure
+  Wache nur für den Anfang günstiger (Kaserne: 130.000 statt 150.000 Credits). Anhänger, die zum Start dazugehören, werden
+  mit dem ersten Fahrzeug bezahlt (Seenotrettung: Boot für 13.000 Credits). Reicht das Startkapital nicht, ist die
+  Organisation im Startfenster ausgegraut. Inaktive Wachen und abgeschaltete Organisationen fehlen dort
 - Gebäudetyp, „Fachbereiche zum Start“: Beim Bau wählt der Spieler einen davon und dazu eines seiner Fahrzeuge. Die
   genannte Erweiterung ist nur im ersten Gebäude dieser Art kostenlos dabei. Die Fahrzeuge brauchen den Haken „Als erstes
   Fahrzeug beim Bau wählbar“. Fachkräfte dafür bringt das Grundpersonal mit

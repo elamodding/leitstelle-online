@@ -71,12 +71,17 @@ public class Catalog {
      * @param bonus      Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in {@code departments}
      * @param needs      Schlüssel eines Gebäudetyps, von dem der Spieler vorher eines fertig haben muss, {@code null} = keines
      * @param clinic     Bereiche für den Klinikbetrieb, {@code null} = keine
+     * @param firstStation darf trotz {@code minBuildings} das allererste Gebäude eines Spielers sein
+     * @param firstCost  Baukosten als allererstes Gebäude, {@code null} = der übliche Preis
+     * @param startEquipment Schlüssel der Ausrüstung, die mit dem ersten Fahrzeug des allerersten Gebäudes mitgekauft wird
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
                            boolean volunteerOption, boolean freeStaff, List<StartArea> startAreas, int buildMinutes, Levels levels,
-                           int bonus, int maxPerPlayer, boolean controlCenter, String needs, Clinic clinic) {
+                           int bonus, int maxPerPlayer, boolean controlCenter, String needs, Clinic clinic,
+                           boolean firstStation, Long firstCost, List<String> startEquipment) {
         public Capacity {
+            startEquipment = startEquipment == null ? List.of() : startEquipment;
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
             staff = staff == null ? List.of() : staff;
@@ -85,6 +90,15 @@ public class Catalog {
 
         public boolean buildableBy(boolean alliance) {
             return "BOTH".equals(owner) || (alliance ? "ALLIANCE" : "PLAYER").equals(owner);
+        }
+
+        /**
+         * So viele fertige Gebäude braucht ein Spieler vorher.
+         *
+         * @param first er hat noch gar kein Gebäude
+         */
+        public int buildingsNeeded(boolean first) {
+            return first && firstStation ? 0 : minBuildings;
         }
     }
 

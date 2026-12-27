@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { BuildingData } from '../../content'
 import { useAdmin } from '../../store'
 import CheckList from './CheckList.vue'
+import KeyPicker from './KeyPicker.vue'
 import ClinicFields from './ClinicFields.vue'
 import ExtensionFields from './ExtensionFields.vue'
 import ListField from './ListField.vue'
@@ -19,6 +20,18 @@ const trainings = computed(() => (admin.choices?.trainings ?? [])
 
 /** Andere Gebäude für „Braucht vorher dieses Gebäude“. */
 const others = computed(() => (admin.choices?.buildingTypes ?? []).filter((b) => b.name !== data.value.name))
+
+/** Nur Anhänger, für die hier ein erstes Fahrzeug bereitsteht. */
+const trailers = computed(() => (admin.choices?.equipmentTypes ?? []).filter((e) => e.kind === 'TRAILER').map((e) => ({ value: e.key, label: e.name })))
+function setFirstStation(on: boolean) {
+  const { capacity } = data.value
+  if (on) capacity.firstStation = true
+  else {
+    delete capacity.firstStation
+    delete capacity.firstCost
+    delete capacity.startEquipment
+  }
+}
 
 const addStaff = () => (data.value.capacity.staff ??= []).push({ count: 1, trainings: [] })
 
@@ -92,6 +105,13 @@ function removeStaff(index: number) {
     <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>
   <ClinicFields v-if="data.capacity.beds" v-model="data.capacity.clinic" />
+  <h3>Als allererstes Gebäude</h3>
+  <p class="muted">Damit steht die Wache neuen Spielern zur Wahl, auch wenn sie sonst erst „Ab eigenen Gebäuden“ gebaut werden darf. Dafür braucht sie ein Fahrzeug mit dem Haken „Als erstes Fahrzeug beim Bau wählbar“. Wachen ohne diese Grenze stehen immer zur Wahl.</p>
+  <label class="check"><input type="checkbox" :checked="data.capacity.firstStation" @change="setFirstStation(($event.target as HTMLInputElement).checked)" /> Neue Spieler dürfen damit anfangen</label>
+  <template v-if="data.capacity.firstStation">
+    <div class="fields"><NumberField v-model="data.capacity.firstCost" label="Baukosten als erstes Gebäude, leer = üblicher Preis" :min="0" /></div>
+    <KeyPicker v-model="data.capacity.startEquipment" legend="Anhänger, die mit dem ersten Fahrzeug mitgekauft werden" :options="trailers" />
+  </template>
   <h3>Ausbaustufen</h3>
   <label class="check"><input type="checkbox" :checked="!!data.capacity.levels" @change="setLevels(($event.target as HTMLInputElement).checked)" /> Ausbaubar, jede Stufe bringt einen Stellplatz</label>
   <template v-if="data.capacity.levels">

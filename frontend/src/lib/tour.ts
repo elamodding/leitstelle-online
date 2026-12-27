@@ -25,6 +25,9 @@ const NEXT: Partial<Record<Org, TourChapter['points']>> = {
   customs: ['Kaufe einen zweiten Streifenwagen und bilde Hundeführer aus.', 'Unter „Ansetzen“ richtest du Kontrollstellen ein. Findet der Zoll etwas, gibt es eine Prämie.', 'Ein Polizeirevier in der Nähe bringt mehr Abwechslung.'],
   eod: ['Kaufe Transport- und Bergungsfahrzeug, damit größere Funde kommen.', 'Bilde an der Kampfmittelschule Entschärfer aus.', 'Feuerwehr und Polizei helfen beim Absperren und Räumen.'],
   towing: ['Kaufe einen Plateauwagen, er nimmt zwei Fahrzeuge zugleich mit.', 'Mit Lkw-Abschleppwagen und Kran kommen besser bezahlte Aufträge.', 'Eine Feuerwache in der Nähe bringt mehr Unfälle.'],
+  water: ['Baue eine Ausbaustufe für den nächsten Stellplatz und hole Taucher oder Strömungsretter dazu.', 'An der Wasserrettungsschule bildest du Taucher und Strömungsretter aus.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
+  mountain: ['Baue eine Ausbaustufe und kaufe das Quad (ATV), damit kommst du auch in schweres Gelände.', 'Mit dem Lehrgang für Seil und Winde kommt der Gerätewagen Bergrettung dazu.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
+  sea: ['Baue eine Ausbaustufe und kaufe ein Zugfahrzeug, dann passt auch das schwere Seenotrettungsboot.', 'An der Seenotrettungsschule bildest du Bootsführer und Einsatzleiter aus.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
   thw: ['Baue Ausbaustufen für neue Stellplätze. GKW und MzGW zusammen öffnen viele weitere Einsätze.', 'Mit Zugtrupp und Notversorgung schaltest du weitere Fachgruppen frei.', 'Eine Feuerwache in der Nähe bringt mehr Abwechslung.'],
 }
 

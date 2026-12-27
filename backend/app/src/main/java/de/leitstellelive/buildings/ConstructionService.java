@@ -16,6 +16,7 @@ import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.PurchaseRefunded;
 import de.leitstellelive.core.GameEvents.VehicleBought;
+import de.leitstellelive.core.GameEvents.StartEquipmentOrdered;
 import de.leitstellelive.core.GameEvents.VehicleOrdered;
 import de.leitstellelive.core.GameEvents.WorkDone;
 import de.leitstellelive.core.GameSettings;
@@ -125,14 +126,15 @@ public class ConstructionService implements JobHandler {
         return tx.execute(status -> {
             // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
             db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
-            requireExperience(userId, plan.type());
+            boolean allFirst = buildings.ofUser(userId).isEmpty();
+            requireExperience(userId, plan.type(), allFirst);
             int most = plan.type().capacity().maxPerPlayer();
             if (most > 0 && buildings.ofUser(userId).stream().filter(b -> b.typeId() == plan.type().id()).count() >= most) {
                 throw ApiException.conflict(plan.type().name() + ": Davon kannst du höchstens " + most + " haben.");
             }
             Start start = first == null ? new Start(null, null) : first.apply(plan.type());
             VehicleType vehicle = start.vehicle();
-            long cost = prices.building(plan.type(), stationsOf(userId));
+            long cost = allFirst ? prices.firstBuilding(plan.type()) : prices.building(plan.type(), stationsOf(userId));
             long id = buildings.insert(plan, name, userId, null);
             db.sql("UPDATE buildings SET volunteer = :volunteer WHERE id = :id").param("volunteer", volunteer)
                     .param("id", id).update();
@@ -147,6 +149,9 @@ public class ConstructionService implements JobHandler {
                 economy.book(userId, -prices.vehicle(vehicle.cost()), "Fahrzeugkauf: " + vehicle.shortName() + " für "
                         + name.trim(), "vehicle-order", id);
                 events.publishEvent(new VehicleBought(userId));
+                if (allFirst && !plan.type().capacity().startEquipment().isEmpty()) {
+                    events.publishEvent(new StartEquipmentOrdered(userId, id, plan.type().capacity().startEquipment()));
+                }
             }
             begin(buildings.find(id).orElseThrow(), Work.BUILDING, null, vehicle,
                     plan.type().capacity().buildMinutes());
@@ -155,11 +160,12 @@ public class ConstructionService implements JobHandler {
         });
     }
 
-    private void requireExperience(long userId, BuildingType type) {
+    private void requireExperience(long userId, BuildingType type, boolean first) {
+        int required = type.capacity().buildingsNeeded(first);
         long finished = buildings.ofUser(userId).stream().filter(b -> !b.unfinished()).count();
-        long missing = type.capacity().minBuildings() - finished;
+        long missing = required - finished;
         if (missing > 0) {
-            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + type.capacity().minBuildings()
+            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + required
                     + " eigene fertige Gebäude, es fehlen noch " + missing + ".");
         }
         String needs = type.capacity().needs();

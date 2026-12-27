@@ -82,6 +82,7 @@ class ContentKnowledge implements KnowledgeSource {
                 b.baseSlots() > 0 ? b.baseSlots() + " Stellplätze zu Beginn" : "",
                 "ALLIANCE".equals(b.capacity().owner()) ? "Nur der Verbund kann es bauen" : "BOTH".equals(b.capacity().owner()) ? "Spieler und Verbünde können es bauen" : "",
                 b.capacity().minBuildings() > 0 ? "Ab " + b.capacity().minBuildings() + " eigenen Gebäuden" : "",
+                b.capacity().firstStation() ? "Kann auch das allererste Gebäude sein, dann für " + credits(prices.firstBuilding(b)) : "",
                 b.capacity().needs() == null ? "" : "Braucht vorher: " + names.building(b.capacity().needs()),
                 b.capacity().terrain() == null ? "" : "Nur in der Nähe von " + switch (b.capacity().terrain()) {
                     case "WATER" -> "Wasser";

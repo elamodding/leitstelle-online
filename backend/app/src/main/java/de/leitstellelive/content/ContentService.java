@@ -632,6 +632,19 @@ public class ContentService {
                                 + " braucht ihre Erweiterung weiter oben in der Liste.");
                 earlier.add(extension.path("key").asText());
             }
+            boolean first = data.path("capacity").path("firstStation").asBoolean();
+            require(!first || data.path("baseSlots").asInt() > 0 && !"ALLIANCE".equals(data.path("capacity").path("owner").asText()),
+                    "Als erstes Gebäude geht nur eine Wache mit Stellplätzen, die ein Spieler bauen darf.");
+            require(!first || !data.path("capacity").has("needs"), "Ein erstes Gebäude kann kein anderes voraussetzen.");
+            for (JsonNode item : data.path("capacity").path("startEquipment")) {
+                known(Kind.EQUIPMENT_TYPES, item.asText(), "Die Ausrüstung");
+                JsonNode type = all.get(Kind.EQUIPMENT_TYPES).get(item.asText()).data;
+                require("TRAILER".equals(type.path("kind").asText()) && contains(type.path("allowedBuildings"), current),
+                        type.path("name").asText() + " kann nicht zum Start dazugehören. Es muss ein Anhänger sein, der in dieses Gebäude darf.");
+                require(all.get(Kind.VEHICLE_TYPES).entrySet().stream().anyMatch(v -> contains(type.path("carriers"), v.getKey())
+                                && v.getValue().data.path("capabilities").path("starter").asBoolean() && contains(v.getValue().data.path("allowedBuildings"), current)),
+                        type.path("name").asText() + ": Kein erstes Fahrzeug dieser Wache kann das ziehen.");
+            }
             JsonNode areas = data.path("capacity").path("startAreas");
             unique.accept(areas, "Ein Fachbereich kommt doppelt vor.");
             for (JsonNode area : areas) {

@@ -1,22 +1,37 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { tourChapters } from '@/lib/tour'
-import { availableStarts, startAreas, starterVehicles } from '@/lib/tutorial'
-import type { BuildingType, VehicleType } from '@/lib/types'
+import { availableStarts, START_OPTIONS, startAreas, startEquipment, starterVehicles } from '@/lib/tutorial'
+import type { BuildingType, EquipmentType, VehicleType } from '@/lib/types'
 
 const seed = <T>(name: string) => JSON.parse(readFileSync(`../seed/${name}.json`, 'utf8')) as T[]
 const types = seed<BuildingType>('building-types').map((t) => ({
-  ...t, active: true, capacity: { ...t.capacity, minBuildings: t.capacity.minBuildings ?? 0, startAreas: t.capacity.startAreas ?? [] },
+  ...t, active: true, capacity: { ...t.capacity, minBuildings: t.capacity.minBuildings ?? 0, startEquipment: t.capacity.startEquipment ?? [], startAreas: t.capacity.startAreas ?? [] },
   extensions: t.extensions.map((e) => ({ ...e, unlocks: e.unlocks ?? [] })),
 }))
 const vehicles = seed<VehicleType>('vehicle-types').map((v) => ({ ...v, active: true }))
 const type = (key: string) => types.find((t) => t.key === key)!
 
 describe('Einstieg', () => {
-  it('bietet vier Organisationen an, solange sie von Anfang an baubar sind', () => {
-    expect(availableStarts(types).map((s) => s.option.org)).toEqual(['fire', 'police', 'thw', 'ems'])
-    const locked = types.map((t) => (t.key === 'thw-ortsverband' ? { ...t, capacity: { ...t.capacity, minBuildings: 3 } } : t))
-    expect(availableStarts(locked).map((s) => s.option.org)).toEqual(['fire', 'police', 'ems'])
+  it('bietet alle zwölf Organisationen an, jede mit einem ersten Fahrzeug und bezahlbar', () => {
+    const starts = availableStarts(types)
+    expect(starts).toHaveLength(12)
+    expect(new Set(starts.map((s) => s.option.org)).size).toBe(12)
+    const equipment = seed<EquipmentType>('equipment-types').map((e) => ({ ...e, active: true }))
+    for (const { option, type } of starts) {
+      expect(type.org).toBe(option.org)
+      const areas = startAreas(type, vehicles, true)
+      const offered = areas.length ? areas.flatMap((a) => a.vehicles) : starterVehicles(type, vehicles)
+      const price = (type.capacity.firstCost ?? type.cost) + offered[0]!.cost + startEquipment(type, equipment).reduce((sum, e) => sum + e.cost, 0)
+      expect(price, option.org).toBeLessThanOrEqual(140_000)
+    }
+  })
+
+  it('zeigt nur, was der Server zulässt und wo es in der Übungsstadt geht', () => {
+    const locked = types.map((t) => (t.key === 'zollamt' ? { ...t, capacity: { ...t.capacity, firstStation: false } } : t))
+    expect(availableStarts(locked).map((s) => s.option.org)).not.toContain('customs')
+    const practice = availableStarts(types, true).map((s) => s.option.org)
+    expect(START_OPTIONS.map((o) => o.org).filter((o) => !practice.includes(o))).toEqual(['mountain', 'sea'])
   })
 
   it('lässt nur bei der Feuerwehr zwischen Fahrzeugen wählen', () => {

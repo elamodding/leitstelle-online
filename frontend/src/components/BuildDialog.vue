@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { formatNumber, formatSpan } from '@/lib/format'
 import { useSites } from '@/lists'
 import { TERRAIN_HINTS } from '@/lib/orgs'
-import { startAreas, starterVehicles } from '@/lib/tutorial'
+import { startAreas, startEquipment, starterVehicles } from '@/lib/tutorial'
 import type { BuildingType, ControlKind } from '@/lib/types'
 import { professionalTurnout, staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
@@ -31,9 +31,12 @@ const starters = computed(() => props.alliance ? [] : props.type.capacity.startA
 /** Ein geschenkter Fachbereich gehört zu seinem Fahrzeug. */
 const required = computed(() => first || !!area.value?.extension)
 const vehicle = ref('')
+/** Gehört nur zum allerersten Gebäude und wird mit ihm bezahlt. */
+const extras = first ? startEquipment(props.type, game.equipmentTypes) : []
+const extrasPrice = extras.reduce((sum, e) => sum + game.vehiclePrice(e), 0)
 const total = computed(() => {
   const chosen = starters.value.find((t) => t.key === vehicle.value)
-  return price.value + (chosen ? game.vehiclePrice(chosen) : 0)
+  return price.value + (chosen ? game.vehiclePrice(chosen) + extrasPrice : 0)
 })
 const equipment = computed(() => {
   const { beds, cells, departments, staff, classrooms, seats } = props.type.capacity
@@ -54,7 +57,7 @@ const busy = ref(false)
 const control = ref<ControlKind>('ILS')
 // Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst bei der Feuerwehr das größte bezahlbare.
 watch(starters, (offered) => {
-  const affordable = offered.filter((t) => price.value + game.vehiclePrice(t) <= funds.value)
+  const affordable = offered.filter((t) => price.value + game.vehiclePrice(t) + extrasPrice <= funds.value)
   vehicle.value = (affordable.find((t) => t.key === 'lf-20') ?? (area.value ? affordable[0] : affordable.at(-1)) ?? (required.value ? offered[0] : undefined))?.key ?? ''
 }, { immediate: true })
 
@@ -119,6 +122,7 @@ async function build() {
         <p v-if="required" data-guide="build-vehicle">Erstes Fahrzeug: <strong>{{ t.name }} ({{ t.shortName }})</strong> für {{ formatNumber(game.vehiclePrice(t)) }} Credits.</p>
         <label v-else class="check"><input type="checkbox" :checked="!!vehicle" @change="vehicle = vehicle ? '' : t.key" /> {{ t.name }} ({{ t.shortName }}) gleich mitkaufen, {{ formatNumber(game.vehiclePrice(t)) }} Credits</label>
       </template>
+      <p v-for="e in extras" :key="e.key">Dazu: <strong>{{ e.name }} ({{ e.shortName }})</strong> für {{ formatNumber(game.vehiclePrice(e)) }} Credits. Dein erstes Fahrzeug hängt es selbst an.</p>
       <p v-if="type.capacity.terrain">Standort: {{ TERRAIN_HINTS[type.capacity.terrain] }}.</p>
     </form>
     <template #footer>

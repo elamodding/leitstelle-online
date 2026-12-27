@@ -324,7 +324,7 @@ class UpgradeTest extends StaffFixtures {
                                 + "FROM public.building_types b WHERE b.key = 'thw-ortsverband')")
                         .query(Boolean.class).single()).isTrue();
                 assertThat(old.sql("SELECT count(*) FROM vehicle_types WHERE capabilities_json ? 'starter'"
-                        .replace("?", "??")).query(Long.class).single()).isEqualTo(11);
+                        .replace("?", "??")).query(Long.class).single()).isEqualTo(14);
             }
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();

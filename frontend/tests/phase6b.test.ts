@@ -53,7 +53,7 @@ describe('uploaded icons', () => {
 })
 
 describe('world settings', () => {
-  const type = { id: 1, cost: 1001, baseSlots: 1 } as BuildingType
+  const type = { id: 1, cost: 1001, baseSlots: 1, capacity: {} } as BuildingType
 
   it('rounds prices like the server and gives away the first stations', () => {
     const game = useGame()
@@ -65,6 +65,16 @@ describe('world settings', () => {
     expect(game.vehiclePrice({ cost: 1001 } as VehicleType)).toBe(801)
     game.apply({ type: 'building.updated', at, data: { id: 5, typeId: 1, slots: 1 } as Building })
     expect(game.buildingPrice(type, false)).toBe(501)
+  })
+  it('makes a dear station cheaper only as the very first building', () => {
+    const game = useGame()
+    game.world = world({}, { buildingFactor: 0.5, freeStations: 0 })
+    game.buildingTypes = [type]
+    const barracks = { ...type, id: 2, capacity: { firstCost: 601 } } as BuildingType
+    expect(game.buildingPrice(barracks, false)).toBe(301)
+    expect(game.buildingPrice(barracks, true)).toBe(501)
+    game.apply({ type: 'building.updated', at, data: { id: 5, typeId: 1, slots: 1 } as Building })
+    expect(game.buildingPrice(barracks, false)).toBe(501)
   })
   it('updates events and tickets live', () => {
     const game = useGame()

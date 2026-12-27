@@ -69,6 +69,10 @@ public final class GameEvents {
     public record VehicleOrdered(long userId, long buildingId, String type) {
     }
 
+    /** Ausrüstung, die zur allerersten Wache eines Spielers gehört und mit ihr bezahlt wird. */
+    public record StartEquipmentOrdered(long userId, long buildingId, List<String> types) {
+    }
+
     /** @param work fertige Stufe oder Erweiterung, {@code null} für das Gebäude selbst */
     public record ConstructionFinished(long userId, long buildingId, String building, String work) {
     }

@@ -35,6 +35,13 @@ public class Prices {
         return type.baseSlots() > 0 && stations < settings.getLong("game.freeStations") ? 0 : building(type.cost());
     }
 
+    /** Preis des allerersten Gebäudes eines Spielers. Teure Wachen können dafür günstiger sein, damit das Startkapital reicht. */
+    public long firstBuilding(BuildingType type) {
+        long normal = building(type, 0);
+        Long cost = type.capacity().firstCost();
+        return cost == null ? normal : Math.min(normal, building(cost));
+    }
+
     public long vehicle(long cost) {
         return Math.round(cost * vehicleFactor());
     }
