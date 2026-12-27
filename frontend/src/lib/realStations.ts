@@ -1,6 +1,6 @@
 /** Echte Wachen aus OpenStreetMap, die sich auf der Karte hervorheben lassen. */
 import L from 'leaflet'
-import { reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { api } from './api'
 import { buildingIcon, orgIcon } from './icons'
 import type { RealStationGroup } from './types'
@@ -87,6 +87,9 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     },
   }) as unknown as new (options: L.GridLayerOptions) => L.GridLayer
   let dots: L.GridLayer | undefined
+  /** Bereich, für den die Zeichen schon stehen. */
+  let drawn: { bounds: L.LatLngBounds; zoom: number } | undefined
+  onBeforeUnmount(() => (dots = undefined))
 
   async function load(key: RealStationGroup) {
     if (known.has(key) || loading.has(key)) return
@@ -103,18 +106,23 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
       loading.delete(key)
     }
     dots?.redraw()
+    drawn = undefined
     draw()
   }
 
   function draw() {
     const on = map()
     if (!on || !dots) return
+    // Beim Mitfahren rückt die Karte in jedem Bild ein Stück.
+    if (drawn?.zoom === on.getZoom() && drawn.bounds.contains(on.getBounds())) return
+    drawn = undefined
     markers.clearLayers()
     const near = on.getZoom() >= ICON_ZOOM
     if (!active().length || near) dots.remove()
     else if (!on.hasLayer(dots)) dots.addTo(on)
     if (!near) return
-    const view = on.getBounds().pad(0.2)
+    const view = on.getBounds().pad(0.3)
+    drawn = { bounds: view, zoom: on.getZoom() }
     for (const { key, one, color } of active()) {
       for (const [lat, lon, name] of within(known.get(key)!, view.getSouth(), view.getWest(), view.getNorth(), view.getEast())) {
         const symbol = key === 'hospital' ? buildingIcon('hospital', 'ems') : orgIcon(key)
@@ -146,6 +154,7 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
   function refresh() {
     for (const { key } of REAL_STATIONS) if (shown[key]) void load(key)
     dots?.redraw()
+    drawn = undefined
     draw()
   }
   watch(shown, () => {

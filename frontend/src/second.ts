@@ -7,7 +7,7 @@ import { fullOn, otherScreen, partsOf, secondAddress, secondMode, secondRole, se
 
 type Focus = { lat: number; lon: number; zoom: number; key: number; pin?: string }
 type Message = { from: 'main' | SecondView; user: number } & (
-  | { kind: 'here' | 'bye' }
+  | { kind: 'here' | 'bye' | 'close' }
   | { kind: 'show'; focus?: Focus; vehicleId?: number }
   | { kind: 'place'; placing: Placing }
 )
@@ -39,7 +39,7 @@ export const useSecond = defineStore('second', () => {
   /** Das zweite Fenster steht allein da. */
   const orphan = ref(false)
 
-  function send(message: { kind: 'here' | 'bye' } | { kind: 'show'; focus?: Focus; vehicleId?: number } | { kind: 'place'; placing: Placing }) {
+  function send(message: { kind: 'here' | 'bye' | 'close' } | { kind: 'show'; focus?: Focus; vehicleId?: number } | { kind: 'place'; placing: Placing }) {
     if (!game.me) return
     // Vues Stellvertreter-Objekte lassen sich nicht verschicken, eine schlichte Kopie schon.
     channel?.postMessage(JSON.parse(JSON.stringify({ ...message, from: own, user: game.me.id })))
@@ -51,6 +51,10 @@ export const useSecond = defineStore('second', () => {
     if (data.kind === 'bye') {
       other.value = undefined
       heard = 0
+      return
+    }
+    if (data.kind === 'close') {
+      if (secondRole) window.close()
       return
     }
     const fresh = other.value !== data.from
@@ -106,6 +110,8 @@ export const useSecond = defineStore('second', () => {
     if (secondMode.value === 'off') setSecondMode(view)
     const show = (features: string) => window.open(secondAddress(view), 'leitstelle-zweites-fenster', features)
     const screen = await otherScreen()
+    // Während der Browser noch gefragt hat, kann die Auswahl eine andere geworden sein.
+    if (secondMode.value !== view) return
     popup = show(screen ? fullOn(screen) : 'popup,width=1280,height=860')
     if (!popup) {
       game.toast('Dein Browser hat das zweite Fenster blockiert. Erlaube für diese Seite Pop-ups und drücke noch einmal auf „Zweites Fenster“.', 'error')
@@ -116,6 +122,8 @@ export const useSecond = defineStore('second', () => {
     else if (!screen) game.toast('Zieh das neue Fenster auf deinen zweiten Monitor.')
   }
   function close() {
+    // Nach einem Neuladen kennt dieses Fenster das andere nur noch über den Kanal.
+    send({ kind: 'close' })
     popup?.close()
     popup = null
   }

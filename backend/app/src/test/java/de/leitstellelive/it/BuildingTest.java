@@ -2,6 +2,7 @@ package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.leitstellelive.geo.PlayArea;
 import de.leitstellelive.routing.LatLon;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,8 +10,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class BuildingTest extends IntegrationTest {
+
+    @Autowired
+    PlayArea area;
 
     @Test
     void buildingChargesCreditsAndBooksTransaction() {
@@ -35,8 +40,14 @@ class BuildingTest extends IntegrationTest {
     @Test
     void harboursAndIslandsCutOffByTheSimplifiedBorderAreBuildable() {
         Client player = player();
-        // Warnemünde liegt knapp jenseits der vereinfachten Küstenlinie.
+        // Warnemünde und die Lindauer Insel liegen knapp jenseits der vereinfachten Küstenlinie.
         assertThat(player.build(new LatLon(54.18, 12.085)).status()).isEqualTo(200);
+        assertThat(area.contains(new LatLon(47.546, 9.684))).isTrue();
+        assertThat(area.contains(new LatLon(53.62, 7.15))).as("Norddeich").isTrue();
+        assertThat(area.contains(new LatLon(47.557, 7.588))).as("Basel").isFalse();
+        assertThat(area.contains(new LatLon(52.351, 14.575))).as("Słubice").isFalse();
+        assertThat(area.contains(new LatLon(47.503, 9.747))).as("Bregenz").isFalse();
+        assertThat(area.contains(new LatLon(53.91, 14.247))).as("Swinemünde").isFalse();
         assertThat(count("buildings", player)).isEqualTo(1);
     }
 

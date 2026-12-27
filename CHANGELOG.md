@@ -25,7 +25,7 @@ Stand 2026-12-27.
 **Bauen an Küste und Grenze**
 
 - **Was los war:** An manchen Stellen hieß es „Hier liegt kein Baugebiet“, obwohl dort eine Stadt liegt, zum Beispiel in Warnemünde, Norddeich, auf der Lindauer Insel und in Teilen von Wilhelmshaven. Das Spiel hat mit einer zu groben Landesgrenze gerechnet
-- **Was jetzt anders ist:** Dort kannst du bauen, solange eine Straße in der Nähe ist
+- **Was jetzt anders ist:** An Nord- und Ostsee und am Bodensee kannst du jetzt bis an die Hafenkante und auf den Inseln bauen, solange eine Straße in der Nähe ist. Auch Einsätze, Streifenfahrten und Bereitstellungsräume sind dort möglich
 
 ## 0.80.1
 

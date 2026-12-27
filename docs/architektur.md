@@ -820,7 +820,7 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 `PoiKinds` im Routing-Modul erkennt Wachen, Ortsverbände und Krankenhäuser an ihren OpenStreetMap-Angaben und legt sie als eigene Arten in `pois` ab. `geo/RealStationController` gibt sie je Art aus, der Browser
 zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/realStations.ts`). Einsätze entstehen an Polizei-, Rettungs- und THW-Standorten dadurch nicht.
 
-Bauen geht bis rund 3 km jenseits der vereinfachten Landesgrenze (`PlayArea.isNear`), sonst wären Häfen und Inseln gesperrt. Im Ausland fehlen die Straßen, dort scheitert die Prüfung auf eine Straße in der Nähe.
+`PlayArea.contains` rechnet mit einer vereinfachten Landesgrenze. An Nord- und Ostsee und am Bodensee gilt deshalb ein Rand von rund 3 km, sonst wären Häfen und Inseln gesperrt. An den Landgrenzen sind es rund 300 Meter.
 
 ## Zweites Fenster
 
