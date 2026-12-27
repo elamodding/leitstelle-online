@@ -12,7 +12,7 @@ import PackMembers from './PackMembers.vue'
 import PackPicture from './PackPicture.vue'
 
 const emit = defineEmits<{ close: [] }>()
-const SHARE = { PENDING: 'Freigabe wird geprüft', APPROVED: 'Für alle freigegeben', REJECTED: 'Nicht freigegeben' }
+const SHARE = { PENDING: 'Freigabe wird geprüft', APPROVED: 'Für alle freigegeben', REJECTED: 'Nicht freigegeben', WITHDRAWN: 'Freigabe beendet' }
 const KINDS: Record<ImageKind, string> = { VEHICLE: 'Fahrzeug', ICON: 'Symbol', BANNER: 'Banner' }
 type Tab = 'packs' | 'gallery' | 'images'
 

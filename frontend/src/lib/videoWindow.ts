@@ -35,8 +35,13 @@ function stored(): string | null {
   }
 }
 export const videoPlace = ref<VideoPlace>(readPlace(stored()))
-watch(videoPlace, (place) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(place))
-  } catch { /* dann gilt es bis zum Neuladen */ }
+let timer: ReturnType<typeof setTimeout> | undefined
+/** Beim Ziehen ändert sich der Platz laufend, gespeichert wird erst danach. */
+watch(videoPlace, () => {
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(videoPlace.value))
+    } catch { /* dann gilt es bis zum Neuladen */ }
+  }, 200)
 })

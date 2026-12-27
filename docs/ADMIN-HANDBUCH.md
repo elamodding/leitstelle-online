@@ -746,8 +746,9 @@ Spieler suchen bei der Auswahl eines Bildes auch in den Bildern der anderen. Zu 
 1. „Moderation“, Reiter „Grafiken“, „Zu erledigen“, „Bilder für die Bildersuche“: Bild und Namen ansehen, der Name entscheidet, wer es findet
 2. „Freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach und kann das Bild in jedem Fall selbst weiter benutzen
 
-Es gelten dieselben Regeln wie bei Grafikpacks. Unter „Alle Bilder“ steht „in der Bildersuche“ bei jedem einzeln freigegebenen Bild, „Aus der Suche nehmen“ beendet die Freigabe. Wer ein Bild übernimmt, bekommt
-eine eigene Kopie. „Löschen“ entfernt auch alle Kopien und sagt den Spielern Bescheid. Der Schalter „Bildersuche“ steht unter „System“ → „Funktionen“.
+Es gelten dieselben Regeln wie bei Grafikpacks. Unter „Alle Bilder“ steht „in der Bildersuche“ bei jedem Bild, das zu finden ist, auch über ein Pack. „Aus der Suche nehmen“ gilt für dieses Bild, das Pack bleibt in der Galerie. Wer ein Bild übernimmt, bekommt
+eine eigene Kopie. „Löschen“ entfernt das Original und alle Kopien, egal bei wem ihr es löscht, und sagt den Spielern Bescheid. Nicht betroffen sind Logos und Banner von Verbünden, die daraus zugeschnitten
+wurden: Die prüft und löscht ihr unter „Verbünde“ im selben Reiter. Der Schalter „Bildersuche“ steht unter „System“ → „Funktionen“.
 
 ### Soundpacks freigeben
 

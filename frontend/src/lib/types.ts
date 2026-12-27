@@ -1695,7 +1695,7 @@ export interface GraphicImage {
   bytes: number
   used: boolean
   /** Stand der Freigabe für alle Spieler. */
-  share?: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  share?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | null
   /** Selbst hochgeladen, lässt sich freigeben. */
   original: boolean
 }

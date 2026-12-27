@@ -46,10 +46,11 @@ public class GalleryService {
      * @param user     ihm gehört das Bild
      * @param uploader hat es hochgeladen, das kann auch ein Mitarbeiter an einem Pack sein. {@code blocked} gilt für ihn. Fehlt, wenn es
      *                 das Konto nicht mehr gibt
+     * @param copy     aus der Bildersuche übernommen
      * @param used     steckt in einem Pack oder in der Gestaltung einer Wache
      */
     public record UploadedImage(UUID id, String kind, String name, long userId, String user, Long uploaderId, String uploader, int bytes, boolean used, boolean blocked, String share,
-                                Instant createdAt) {
+                                boolean copy, Instant createdAt) {
     }
 
     public static final int PAGE = 24;
@@ -306,7 +307,8 @@ public class GalleryService {
      */
     @Transactional(readOnly = true)
     public List<UploadedImage> images(String query, long user, int page) {
-        return db.sql("SELECT i.*, u.name AS owner, x.id AS uploader, x.name AS uploader_name, coalesce(g.blocked, false) AS blocked, " + ImageStore.USED + " AS used "
+        return db.sql("SELECT i.*, u.name AS owner, x.id AS uploader, x.name AS uploader_name, coalesce(g.blocked, false) AS blocked, "
+                        + "CASE WHEN " + SharedImages.PUBLIC + " THEN 'APPROVED' ELSE i.share_state END AS share, " + ImageStore.USED + " AS used "
                         + "FROM graphic_images i JOIN users u ON u.id = i.user_id "
                         + "LEFT JOIN users x ON x.id = i.uploader_id LEFT JOIN user_graphics g ON g.user_id = x.id "
                         + "WHERE CASE WHEN :user = 0 THEN strpos(lower(u.name), :query) > 0 OR strpos(lower(x.name), :query) > 0 "
@@ -316,8 +318,8 @@ public class GalleryService {
                 .param("query", query.trim().toLowerCase()).param("user", user).param("limit", IMAGE_PAGE)
                 .param("offset", (long) IMAGE_PAGE * page)
                 .query((rs, i) -> new UploadedImage(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("name"),
-                        rs.getLong("user_id"), rs.getString("owner"), Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), rs.getBoolean("used"), rs.getBoolean("blocked"), rs.getString("share_state"),
-                        Sql.instant(rs, "created_at"))).list();
+                        rs.getLong("user_id"), rs.getString("owner"), Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), rs.getBoolean("used"), rs.getBoolean("blocked"), rs.getString("share"),
+                        rs.getObject("origin_id") != null, Sql.instant(rs, "created_at"))).list();
     }
 
     public record Usage(long images, long bytes, long packs, long published) {
@@ -329,50 +331,46 @@ public class GalleryService {
                 .query((rs, i) -> new Usage(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
     }
 
-    private long ownerOf(UUID image) {
-        return db.sql("SELECT user_id FROM graphic_images WHERE id = :id").param("id", image).query(Long.class).optional()
-                .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
-    }
-
-    /** Alle, die mit dem Bild zu tun haben: Besitzer und wer es hochgeladen hat. */
+    /** Alle, die mit dem Bild zu tun haben: Besitzer und wer es hochgeladen hat, bei einer Kopie auch die des Originals. */
     public Set<Long> peopleOf(UUID image) {
-        return Set.copyOf(db.sql("SELECT DISTINCT unnest(ARRAY[user_id, coalesce(uploader_id, user_id)]) FROM graphic_images WHERE id = :id")
-                .param("id", image).query(Long.class).list());
+        return Set.copyOf(db.sql("SELECT DISTINCT unnest(ARRAY[i.user_id, coalesce(i.uploader_id, i.user_id)]) FROM graphic_images i "
+                + "WHERE i.id = :id OR i.id = (SELECT origin_id FROM graphic_images WHERE id = :id)").param("id", image).query(Long.class).list());
     }
 
-    /** @return Besitzer und Name des Bildes */
+    /**
+     * Löscht ein Bild überall: das Original und alle Kopien, egal welches davon das Team gerade vor sich hat.
+     *
+     * @return das gewählte Bild
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public UploadedImage deleteImage(UUID id, String reason) {
-        long owner = ownerOf(id);
-        graphics.lock(owner);
-        // Danach kann niemand mehr eine Kopie davon anlegen.
-        db.sql("SELECT 1 FROM graphic_images WHERE id = :id FOR UPDATE").param("id", id).query(Integer.class).optional();
-        UploadedImage image = db.sql("SELECT i.kind, i.name, i.bytes, i.created_at, u.name AS owner, x.id AS uploader, x.name AS uploader_name "
-                        + "FROM graphic_images i JOIN users u ON u.id = i.user_id LEFT JOIN users x ON x.id = i.uploader_id WHERE i.id = :id").param("id", id)
-                .query((rs, i) -> new UploadedImage(id, rs.getString("kind"), rs.getString("name"), owner, rs.getString("owner"),
-                        Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), false, false, null, Sql.instant(rs, "created_at"))).optional()
+        UUID origin = db.sql("SELECT coalesce(origin_id, id) FROM graphic_images WHERE id = :id").param("id", id).query(UUID.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
-        record Copy(UUID id, long userId) {
+        // Erst alle Konten in fester Reihenfolge, dann das Original: So blockieren sich zwei Löschungen nicht gegenseitig.
+        List<Long> owners = db.sql("SELECT DISTINCT user_id FROM graphic_images WHERE id = :id OR origin_id = :id ORDER BY user_id").param("id", origin).query(Long.class).list();
+        owners.forEach(graphics::lock);
+        db.sql("SELECT 1 FROM graphic_images WHERE id = :id FOR UPDATE").param("id", origin).query(Integer.class).optional();
+        List<UploadedImage> all = db.sql("SELECT i.id, i.kind, i.name, i.bytes, i.created_at, i.user_id, i.origin_id, u.name AS owner, x.id AS uploader, x.name AS uploader_name "
+                        + "FROM graphic_images i JOIN users u ON u.id = i.user_id LEFT JOIN users x ON x.id = i.uploader_id WHERE i.id = :id OR i.origin_id = :id ORDER BY i.user_id, i.id").param("id", origin)
+                .query((rs, i) -> new UploadedImage(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("name"), rs.getLong("user_id"), rs.getString("owner"),
+                        Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), false, false, null, rs.getObject("origin_id") != null, Sql.instant(rs, "created_at"))).list();
+        UploadedImage chosen = all.stream().filter(i -> i.id.equals(id)).findFirst().orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
+        if (!owners.containsAll(all.stream().map(UploadedImage::userId).toList())) {
+            throw ApiException.conflict("Gerade hat noch jemand das Bild übernommen. Versuch es noch einmal.");
         }
-        db.sql("SELECT id, user_id FROM graphic_images WHERE origin_id = :id ORDER BY user_id, id").param("id", id)
-                .query((rs, i) -> new Copy(rs.getObject(1, UUID.class), rs.getLong(2))).list().forEach(copy -> {
-                    graphics.lock(copy.userId);
-                    images.purge(copy.userId, copy.id);
-                    if (copy.userId != owner) {
-                        inbox.send(copy.userId, "Bild gelöscht", "Das Team hat das Bild „" + image.name + "“ gelöscht, das du aus der Bildersuche "
-                                + "übernommen hast, auch aus deinen Grafikpacks. Begründung: " + reason);
-                    }
-                });
-        images.purge(owner, id);
-        inbox.send(owner, "Bild gelöscht", "Das Team hat dein Bild „" + image.name + "“ gelöscht, auch aus deinen Grafikpacks. Begründung: "
-                + reason);
-        if (image.uploaderId != null && image.uploaderId != owner) {
-            inbox.send(image.uploaderId, "Bild gelöscht", "Das Team hat das Bild „" + image.name + "“ gelöscht, das du für ein Grafikpack von "
-                    + image.user + " hochgeladen hast. Begründung: " + reason);
+        for (UploadedImage image : all) {
+            images.purge(image.userId, image.id);
+            inbox.send(image.userId, "Bild gelöscht", image.copy
+                    ? "Das Team hat das Bild „" + image.name + "“ gelöscht, das du aus der Bildersuche übernommen hast, auch aus deinen Grafikpacks. Begründung: " + reason
+                    : "Das Team hat dein Bild „" + image.name + "“ gelöscht, auch aus deinen Grafikpacks. Begründung: " + reason);
+            if (image.uploaderId != null && image.uploaderId != image.userId) {
+                inbox.send(image.uploaderId, "Bild gelöscht", "Das Team hat das Bild „" + image.name + "“ gelöscht, das du für ein Grafikpack von "
+                        + image.user + " hochgeladen hast. Begründung: " + reason);
+            }
         }
         // In einem Pack der Galerie kann es auch andere betreffen.
         events.publishEvent(new DesignChanged(null));
-        return image;
+        return chosen;
     }
 
     /** Wer gesperrt ist, kann nichts hochladen, ändern oder einreichen. Seine Gestaltung bleibt, bis das Team sie löscht. */

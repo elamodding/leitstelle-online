@@ -6,10 +6,12 @@ import de.leitstellelive.core.Sql;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -58,17 +60,25 @@ public class WindowVideo {
         if (part.length == 0 || part.length > MAX_PART) {
             throw ApiException.badRequest("Ein Teil darf höchstens " + MAX_PART / 1_000_000 + " MB groß sein.");
         }
-        if (db.sql("UPDATE window_videos SET data = data || :part WHERE id = :id AND NOT ready AND octet_length(data) = :offset AND :offset + :length <= bytes")
-                .param("part", part).param("id", id).param("offset", offset).param("length", part.length).update() == 0) {
+        int size = db.sql("SELECT bytes FROM window_videos WHERE id = :id AND NOT ready FOR UPDATE").param("id", id).query(Integer.class).optional().orElse(0);
+        if (offset != arrived(id) || (long) offset + part.length > size) {
             throw ApiException.conflict("Das Hochladen wurde unterbrochen. Fang noch einmal an.");
         }
+        db.sql("INSERT INTO window_video_parts (video_id, start, data) VALUES (:id, :start, :part)").param("id", id).param("start", offset).param("part", part).update();
+    }
+
+    private long arrived(UUID id) {
+        return db.sql("SELECT coalesce(sum(octet_length(data)), 0) FROM window_video_parts WHERE video_id = :id").param("id", id).query(Long.class).single();
     }
 
     /** Prüft das Video und zeigt es statt des bisherigen. */
     @Transactional
     public Video finish(UUID id) {
-        byte[] head = db.sql("SELECT substring(data FROM 1 FOR 12) FROM window_videos WHERE id = :id AND NOT ready AND octet_length(data) = bytes FOR UPDATE")
-                .param("id", id).query(byte[].class).optional().orElseThrow(() -> ApiException.conflict("Das Video ist nicht vollständig angekommen. Fang noch einmal an."));
+        int size = db.sql("SELECT bytes FROM window_videos WHERE id = :id AND NOT ready FOR UPDATE").param("id", id).query(Integer.class).optional().orElse(-1);
+        if (arrived(id) != size) {
+            throw ApiException.conflict("Das Video ist nicht vollständig angekommen. Fang noch einmal an.");
+        }
+        byte[] head = db.sql("SELECT substring(data FROM 1 FOR 12) FROM window_video_parts WHERE video_id = :id AND start = 0").param("id", id).query(byte[].class).single();
         db.sql("DELETE FROM window_videos WHERE id <> :id").param("id", id).update();
         db.sql("UPDATE window_videos SET ready = true, media_type = :type WHERE id = :id").param("type", mediaType(head)).param("id", id).update();
         events.publishEvent(new WorldChanged());
@@ -107,18 +117,33 @@ public class WindowVideo {
             Path draft = Files.createTempFile("leitstelle-video-", ".teil");
             try {
                 try (OutputStream out = Files.newOutputStream(draft)) {
-                    for (int from = 0; from < video.bytes; from += MAX_PART) {
-                        out.write(db.sql("SELECT substring(data FROM :from FOR :length) FROM window_videos WHERE id = :id").param("from", from + 1)
-                                .param("length", MAX_PART).param("id", video.id).query(byte[].class).optional()
-                                .orElseThrow(() -> ApiException.notFound("Dieses Video gibt es nicht mehr.")));
+                    List<Integer> parts = db.sql("SELECT start FROM window_video_parts WHERE video_id = :id ORDER BY start").param("id", video.id).query(Integer.class).list();
+                    for (int start : parts) {
+                        out.write(db.sql("SELECT data FROM window_video_parts WHERE video_id = :id AND start = :start").param("id", video.id).param("start", start)
+                                .query(byte[].class).optional().orElseThrow(() -> ApiException.notFound("Dieses Video gibt es nicht mehr.")));
                     }
                 }
+                if (Files.size(draft) != video.bytes) {
+                    throw ApiException.notFound("Dieses Video gibt es nicht mehr.");
+                }
+                clear(target.getParent());
                 return Files.move(draft, target, StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 Files.deleteIfExists(draft);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Räumt die Dateien früherer Videos weg. Wer gerade eine davon liest, liest sie noch zu Ende. */
+    private static void clear(Path folder) throws IOException {
+        try (DirectoryStream<Path> old = Files.newDirectoryStream(folder, "leitstelle-video-*")) {
+            for (Path file : old) {
+                if (!file.toString().endsWith(".teil")) {
+                    Files.deleteIfExists(file);
+                }
+            }
         }
     }
 }

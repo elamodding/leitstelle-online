@@ -158,6 +158,8 @@ class GraphicsController {
     /** Gibt ein eigenes Bild für alle frei, das Team sieht es sich vorher an. */
     @PostMapping("/images/{id}/share")
     Overview share(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id, @Valid @RequestBody ShareRequest request) {
+        // Jede Freigabe meldet sich beim Team.
+        limiter.check("graphicshare:" + user.id(), 40, Duration.ofHours(1));
         graphics.share(user.id(), id, request.name);
         return graphics.of(user.id());
     }

@@ -1674,7 +1674,7 @@ antworten mit der Übersicht.
 | `DELETE /images/{id}` | eigenes Bild löschen, verwendet: 409 |
 | `GET /search?kind=ICON&q=&page=` | Bildersuche, 40 je Seite: `id`, `kind`, `name`, `width`, `height`, `authorId`, `author`. Schalter `imageSearch`, sonst 409 |
 | `POST /search/{id}/copy` | Bild übernehmen. `pack` wie beim Hochladen. Antwort: `{ "id", "overview" }`, wer es schon hat, bekommt dieselbe Kopie |
-| `POST /images/{id}/share` | `{ "rights": true, "name" }`: für die Bildersuche vorschlagen, das Team entscheidet. Nur eigene Uploads. Stand in `images[].share`: `PENDING`, `APPROVED`, `REJECTED` |
+| `POST /images/{id}/share` | `{ "rights": true, "name" }`: für die Bildersuche vorschlagen, das Team entscheidet. Nur eigene Uploads. Stand in `images[].share`: `PENDING`, `APPROVED`, `REJECTED`, `WITHDRAWN` |
 | `DELETE /images/{id}/share` | Freigabe beenden, übernommene Kopien bleiben |
 | `POST /packs` | `{ "name" }`, Antwort: `{ "id", "overview" }` |
 | `PUT /packs/{id}` | `{ "name", "description", "content", "base" }`, auch für Mitarbeiter. `base` ist `updatedAt` des Stands, auf dem die Änderung beruht: Hat inzwischen jemand gespeichert, 409. Fehlt es, wird überschrieben |
@@ -2253,10 +2253,6 @@ Recht `MODERATION`.
 | `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
 | `POST /moderation/players/{userId}` | Maßnahme ohne Meldung (nicht `NONE`) |
 | `DELETE /moderation/players/{userId}/warnings/{id}` | Verwarnung zurücknehmen |
-| `GET /video`, `DELETE /video` | Video für das Fenster über der Karte: `video`, `maxBytes`, `partBytes`. Löschen |
-| `POST /video?name=&bytes=` | neues Video beginnen, Antwort: `{ "id" }` |
-| `POST /video/{id}/parts?offset=` | nächster Teil als `application/octet-stream`, höchstens `partBytes`. `offset` ist, was schon da ist, sonst 409 |
-| `POST /video/{id}/finish` | prüfen und statt des bisherigen zeigen |
 | `GET /moderation/graphics` | Grafikpacks: `pending` (eingereicht), `images` (Bilder für die Bildersuche), `reports`, `usage` |
 | `GET /moderation/graphics/packs?q=&page=` | Galerie, 24 je Seite |
 | `POST /moderation/graphics/packs/{id}/approve` | freigeben |
@@ -2527,6 +2523,10 @@ Recht `CONTENT`.
 | `GET /icons` | `[{ "id", "ref", "name", "used", "createdAt" }]` |
 | `POST /icons?name=` | Bild als Anfragekörper, `Content-Type` `image/png` oder `image/jpeg`; Antwort: Liste |
 | `DELETE /icons/{id}` | nur unbenutzte Symbole (409); Antwort: Liste |
+| `GET /video`, `DELETE /video` | Video für das Fenster über der Karte: `video`, `maxBytes`, `partBytes`. Löschen |
+| `POST /video?name=&bytes=` | neues Video beginnen, Antwort: `{ "id" }` |
+| `POST /video/{id}/parts?offset=` | nächster Teil als `application/octet-stream`, höchstens `partBytes`. `offset` ist, was schon da ist, sonst 409 |
+| `POST /video/{id}/finish` | prüfen und statt des bisherigen zeigen |
 
 | `key` | Zeichen je Eintrag | Platzhalter | darf leer sein |
 |---|---|---|---|

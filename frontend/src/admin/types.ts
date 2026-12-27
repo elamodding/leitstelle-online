@@ -1163,7 +1163,9 @@ export interface UploadedImage {
   /** Wer es hochgeladen hat, darf gerade nichts gestalten. */
   blocked: boolean
   /** Freigabe für die Bildersuche. */
-  share?: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  share?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | null
+  /** Aus der Bildersuche übernommen. */
+  copy: boolean
   createdAt: string
 }
 

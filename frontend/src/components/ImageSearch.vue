@@ -37,7 +37,7 @@ watch(query, () => {
 <template>
   <div class="search">
     <form role="search" @submit.prevent="load()">
-      <input v-model="query" class="input" type="search" maxlength="60" placeholder="Zum Beispiel: Wappen Leipzig" aria-label="Bildersuche" />
+      <input v-model="query" class="input" type="search" maxlength="60" placeholder="Zum Beispiel: Löwe Feuerwehr" aria-label="Bildersuche" />
     </form>
     <p class="muted">Gesucht wird im Namen des Bildes, des Grafikpacks und des Spielers. Das Team hat alle Bilder hier geprüft.</p>
     <ul v-if="found?.length">

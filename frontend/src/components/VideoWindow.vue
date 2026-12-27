@@ -12,6 +12,9 @@ const screen = ref({ width: innerWidth, height: innerHeight })
 const place = computed(() => fit(videoPlace.value, screen.value))
 const style = computed(() => ({ left: `${place.value.x}px`, top: `${place.value.y}px`, width: `${place.value.width}px`, height: `${place.value.width * RATIO}px` }))
 const moving = ref(false)
+/** Der Browser erlaubt den Ton noch nicht, obwohl er eingeschaltet ist. */
+const held = ref(false)
+const silent = computed(() => videoPlace.value.muted || held.value)
 
 const measure = () => (screen.value = { width: innerWidth, height: innerHeight })
 onMounted(() => addEventListener('resize', measure))
@@ -23,18 +26,23 @@ const change = (by: Partial<VideoPlace>) => (videoPlace.value = fit({ ...place.v
 async function play() {
   const element = video.value
   if (!element) return
+  held.value = false
   element.muted = videoPlace.value.muted
   try {
     await element.play()
   } catch {
     if (element.muted) return
     element.muted = true
-    videoPlace.value = { ...videoPlace.value, muted: true }
+    held.value = true
     element.play().catch(() => undefined)
   }
 }
 onMounted(play)
-watch(() => [videoPlace.value.muted, game.world.video], play, { flush: 'post' })
+function sound() {
+  if (held.value) void play()
+  else videoPlace.value = { ...videoPlace.value, muted: !videoPlace.value.muted }
+}
+watch([() => videoPlace.value.muted, () => game.world.video], play, { flush: 'post' })
 
 function drag(event: PointerEvent, apply: (from: VideoPlace, dx: number, dy: number) => Partial<VideoPlace>) {
   if (event.button !== 0) return
@@ -71,7 +79,7 @@ function byKey(event: KeyboardEvent, apply: typeof move | typeof size) {
     <video ref="video" :src="`/api/v1/videos/${game.world.video}`" loop playsinline disablepictureinpicture tabindex="-1" />
     <div class="grip" role="button" tabindex="0" aria-label="Video verschieben, durch Ziehen oder mit den Pfeiltasten" @pointerdown.prevent="drag($event, move)" @keydown="byKey($event, move)" />
     <div class="tools">
-      <button type="button" :aria-label="videoPlace.muted ? 'Ton einschalten' : 'Ton ausschalten'" :title="videoPlace.muted ? 'Ton einschalten' : 'Ton ausschalten'" @click="videoPlace = { ...videoPlace, muted: !videoPlace.muted }"><UiIcon :name="videoPlace.muted ? 'mute' : 'sound'" :size="16" /></button>
+      <button type="button" :aria-label="silent ? 'Ton einschalten' : 'Ton ausschalten'" :title="silent ? 'Ton einschalten' : 'Ton ausschalten'" @click="sound"><UiIcon :name="silent ? 'mute' : 'sound'" :size="16" /></button>
       <button type="button" aria-label="Video ausblenden" title="Ausblenden, zurück holst du es unter „Einstellungen“" @click="videoPlace = { ...videoPlace, open: false }"><UiIcon name="close" :size="16" /></button>
     </div>
     <i class="corner" role="button" tabindex="0" aria-label="Größe ändern, durch Ziehen oder mit den Pfeiltasten" @pointerdown.prevent="drag($event, size)" @keydown="byKey($event, size)" />

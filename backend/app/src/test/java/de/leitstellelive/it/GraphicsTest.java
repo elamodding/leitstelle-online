@@ -514,6 +514,23 @@ class GraphicsTest extends AdminFixtures {
     }
 
     @Test
+    void copiesStayCopiesWhenTheOriginalIsGone() throws Exception {
+        Client artist = settled();
+        Client other = settled();
+        Client third = settled();
+        Client moderator = admin(Role.MODERATOR);
+        String image = uploaded(artist, "ICON");
+        ok(artist.post(API + "/images/" + image + "/share", Map.of("rights", true)));
+        ok(moderator.post(TEAM + "/images/" + image + "/approve", null));
+        String copy = other.post(API + "/search/" + image + "/copy", null).body().get("id").asText();
+        ok(third.post(API + "/search/" + image + "/copy", null));
+        ok(delete(artist, API + "/images/" + image));
+        assertThat(other.post(API + "/images/" + copy + "/share", Map.of("rights", true)).status()).isEqualTo(409);
+        ok(moderator.post(TEAM + "/images/" + copy + "/delete", Map.of("reason", "Echtes Logo")));
+        assertThat(value("SELECT count(*) FROM graphic_images WHERE user_id = :id", third.id, Long.class)).as("auch andere Kopien").isZero();
+    }
+
+    @Test
     void picturesOfPublishedPacksAreFoundByTheNameOfThePack() throws Exception {
         Client artist = settled();
         Client moderator = admin(Role.MODERATOR);
@@ -524,6 +541,12 @@ class GraphicsTest extends AdminFixtures {
         assertThat(artist.get(find).body()).isEmpty();
         ok(moderator.post(TEAM + "/packs/" + submission(pack) + "/approve", null));
         assertThat(artist.get(find).body()).hasSize(1);
+        String image = artist.get(find).body().get(0).get("id").asText();
+        ok(moderator.post(TEAM + "/images/" + image + "/reject", Map.of("reason", "Nicht für alle")));
+        assertThat(artist.get(find).body()).as("bleibt trotz Pack draußen").isEmpty();
+        ok(artist.post(API + "/images/" + image + "/share", Map.of("rights", true)));
+        ok(delete(artist, API + "/images/" + image + "/share"));
+        assertThat(artist.get(find).body()).as("zurückgezogen").isEmpty();
         settings.set("feature.imageSearch", false);
         try {
             assertThat(artist.get(find).status()).isEqualTo(409);

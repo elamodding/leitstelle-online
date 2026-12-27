@@ -31,9 +31,12 @@ public class SharedImages {
 
     static final int PAGE = 40;
 
-    /** Einzeln freigegeben oder in einem Pack, das in der Galerie steht. Kopien nicht, sonst käme dasselbe Bild mehrmals. */
-    private static final String PUBLIC = """
-            i.origin_id IS NULL AND (i.share_state = 'APPROVED' OR EXISTS (SELECT 1 FROM graphic_packs p WHERE p.user_id = i.user_id
+    /**
+     * Einzeln freigegeben oder in einem Pack, das in der Galerie steht. Kopien nicht, sonst käme dasselbe Bild mehrmals. Was
+     * abgelehnt oder zurückgezogen ist, bleibt auch als Teil eines Packs draußen.
+     */
+    static final String PUBLIC = """
+            i.origin_id IS NULL AND coalesce(i.share_state, '') NOT IN ('REJECTED', 'WITHDRAWN') AND (i.share_state = 'APPROVED' OR EXISTS (SELECT 1 FROM graphic_packs p WHERE p.user_id = i.user_id
                 AND p.state = 'APPROVED' AND strpos(p.content_json::text, i.id::text) > 0))""";
 
     private final JdbcClient db;
@@ -99,14 +102,14 @@ public class SharedImages {
     public void offer(long userId, UUID id, String title) {
         requireOpen();
         String name = db.sql("UPDATE graphic_images SET share_state = 'PENDING', name = coalesce(:name, name) WHERE id = :id AND user_id = :user AND uploader_id = :user AND origin_id IS NULL "
-                        + "AND (share_state IS NULL OR share_state = 'REJECTED') RETURNING name").param("name", title == null || title.isBlank() ? null : title.strip(), Types.VARCHAR).param("id", id).param("user", userId)
+                        + "AND (share_state IS NULL OR share_state IN ('REJECTED', 'WITHDRAWN')) RETURNING name").param("name", title == null || title.isBlank() ? null : title.strip(), Types.VARCHAR).param("id", id).param("user", userId)
                 .query(String.class).optional().orElseThrow(() -> ApiException.conflict("Dieses Bild kannst du nicht freigeben, oder es ist schon freigegeben."));
         news.add(ModerationNews.Kind.IMAGE, userId, name);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void withdraw(long userId, UUID id) {
-        db.sql("UPDATE graphic_images SET share_state = NULL WHERE id = :id AND user_id = :user").param("id", id).param("user", userId).update();
+        db.sql("UPDATE graphic_images SET share_state = 'WITHDRAWN' WHERE id = :id AND user_id = :user AND share_state IN ('PENDING', 'APPROVED')").param("id", id).param("user", userId).update();
     }
 
     // Ab hier für das Team.
@@ -120,7 +123,7 @@ public class SharedImages {
 
     public Request find(UUID id) {
         return db.sql("SELECT i.id, i.kind, i.name, i.user_id, u.name AS owner, i.created_at FROM graphic_images i JOIN users u ON u.id = i.user_id "
-                        + "WHERE i.id = :id AND i.share_state IN ('PENDING', 'APPROVED')").param("id", id)
+                        + "WHERE i.id = :id AND (i.share_state = 'PENDING' OR " + PUBLIC + ")").param("id", id)
                 .query((rs, i) -> new Request(id, Kind.valueOf(rs.getString("kind")), rs.getString("name"), rs.getLong("user_id"),
                         rs.getString("owner"), Sql.instant(rs, "created_at"))).optional()
                 .orElseThrow(() -> ApiException.notFound("Das Bild ist nicht mehr freigegeben, oder jemand anderes hat entschieden."));
@@ -129,7 +132,7 @@ public class SharedImages {
     /** @param reason Begründung der Ablehnung, {@code null} = freigegeben */
     @Transactional(propagation = Propagation.MANDATORY)
     public void decide(Request request, String reason) {
-        if (db.sql("UPDATE graphic_images SET share_state = :state WHERE id = :id AND share_state " + (reason == null ? "= 'PENDING'" : "IN ('PENDING', 'APPROVED')"))
+        if (db.sql("UPDATE graphic_images SET share_state = :state WHERE id = :id AND share_state " + (reason == null ? "= 'PENDING'" : "IS DISTINCT FROM 'REJECTED'"))
                 .param("state", reason == null ? "APPROVED" : "REJECTED").param("id", request.id).update() == 0) {
             throw ApiException.conflict("Darüber hat schon jemand anderes entschieden.");
         }
