@@ -70,9 +70,9 @@ public class StagingService {
     private static final String OPEN_JOB = "staging.open";
     private static final String CLOSE_JOB = "staging.close";
     private static final String ENGAGE_JOB = "staging.engage";
-    private static final String FOLLOW_JOB = "staging.follow";
+    static final String FOLLOW_JOB = "staging.follow";
     /** Erst nach der Ankunft im Raum, sonst wäre das Fahrzeug noch unterwegs. */
-    private static final int FOLLOW_SECONDS = 2;
+    static final int FOLLOW_SECONDS = 2;
     private static final int MAX_VEHICLES = 100;
     private static final Logger log = LoggerFactory.getLogger(StagingService.class);
 
@@ -421,7 +421,7 @@ public class StagingService {
         }
         // Von unterwegs ist es manchmal noch zu weit, aus dem Raum geht es dann.
         own.stream().filter(v -> v.status() == 1 && v.arriveAt() != null && rejected.contains(v.id()))
-                .forEach(v -> jobs.schedule(FOLLOW_JOB, v.id(), v.arriveAt().plusSeconds(FOLLOW_SECONDS)));
+                .forEach(v -> jobs.scheduleUnique(FOLLOW_JOB, v.id(), v.arriveAt().plusSeconds(FOLLOW_SECONDS)));
     }
 
     /** Dieses Fahrzeug war zum Beginn der Lage noch unterwegs zum Raum und steht jetzt dort. */

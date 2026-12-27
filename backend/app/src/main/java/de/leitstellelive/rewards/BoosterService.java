@@ -285,6 +285,11 @@ public class BoosterService {
     @EventListener
     void on(MembershipChanged event) {
         jobs.schedule(PACE_JOB, event.userId(), Sql.now());
+        // Wer schon so schnell fährt, wird dabei übersprungen.
+        db.sql("SELECT id FROM boosters WHERE kind = 'SPEED' AND scope = 'ALLIANCE' AND starts_at <= :now AND ends_at > :now "
+                        + "AND alliance_id = (SELECT alliance_id FROM alliance_members WHERE user_id = :user)")
+                .param("now", Sql.ts(Sql.now())).param("user", event.userId()).query(Long.class).list()
+                .forEach(id -> jobs.schedule(TRIP_JOB, id, Sql.now()));
     }
 
     private void changed(Booster booster) {

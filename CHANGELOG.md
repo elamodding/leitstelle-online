@@ -24,6 +24,10 @@ Stand 2026-12-27.
 - **Die Ursache:** Die Karte bekam für jede fremde Fahrt gleich wenige Punkte, egal ob sie 5 oder 300 Kilometer lang war. Wirklich gefahren sind sie immer auf der Straße
 - **Jetzt** bekommt sie deutlich mehr Punkte, und zwar dort, wo die Straße Kurven macht. Auch das Blaulicht dieser Fahrzeuge ist auf langen Strecken wieder zu sehen
 
+**Neue Inhalte sind nach einem Update sicher da**
+
+- In seltenen Fällen kannte der Server nach dem Start noch die alten Listen. Neue Fahrzeuge, Gebäude und Einsätze fehlten dann bis zum nächsten Neustart. Das kann nicht mehr passieren
+
 **Mobiler Behandlungsplatz**
 
 - **Was ist das?** Eine Zeltstation direkt an der Einsatzstelle. Dort werden mehrere Patienten gleichzeitig versorgt, und Rettungswagen übergeben ihre Patienten, ohne in eine Klinik zu fahren. Das hilft

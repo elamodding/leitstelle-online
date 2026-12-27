@@ -76,7 +76,7 @@ public class TripBooster implements JobHandler {
         }
         Vehicle vehicle = vehicles.lock(vehicleId).orElse(null);
         Instant now = Sql.now();
-        if (vehicle == null || !Objects.equals(vehicle.missionId(), known.missionId()) || vehicle.route() == null || vehicle.departAt() == null
+        if (vehicle == null || !Objects.equals(vehicle.missionId(), known.missionId()) || vehicle.atScene() || vehicle.route() == null || vehicle.departAt() == null
                 || vehicle.arriveAt() == null || !vehicle.arriveAt().isAfter(now) || vehicle.route().boost() >= factor) {
             return;
         }
@@ -92,6 +92,7 @@ public class TripBooster implements JobHandler {
         if (vehicle.missionId() != null) {
             missions.expect(vehicle.missionId(), vehicleId, arrive);
         }
+        jobs.pullForward(StagingService.FOLLOW_JOB, vehicleId, arrive.plusSeconds(StagingService.FOLLOW_SECONDS));
         // Die Jobs für die alten Zeiten finden nichts mehr zu tun.
         jobs.schedule(VehicleService.ARRIVE_JOB, vehicleId, arrive);
         if (doctor != null) {

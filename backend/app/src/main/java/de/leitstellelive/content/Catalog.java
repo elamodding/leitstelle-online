@@ -551,12 +551,12 @@ public class Catalog {
         this.settings = settings;
     }
 
-    /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
     /** Ändert sich mit jedem Laden. Daran erkennt man, ob daraus Abgeleitetes noch gilt. */
     Object snapshot() {
         return data;
     }
 
+    /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
     public synchronized void reload() {
         // Was zu einer abgeschalteten Organisation gehört, gilt als nicht aktiv. Vorhandenes bleibt stehen.
         Set<String> closed = Set.copyOf(db.sql("SELECT substr(key, length(:prefix) + 1) FROM game_settings "
@@ -657,7 +657,13 @@ public class Catalog {
 
     private Data data() {
         if (data == null) {
-            reload();
+            // Unter der Sperre noch einmal nachsehen: Beim Start lädt der SeedLoader in einer offenen Transaktion. Wer hier auf ihn
+            // gewartet hat und dann selbst lädt, sähe dessen Inhalte noch nicht und überschriebe sie mit dem alten Stand.
+            synchronized (this) {
+                if (data == null) {
+                    reload();
+                }
+            }
         }
         return data;
     }

@@ -351,7 +351,7 @@ public class VehicleRepository {
 
     /** Fahrzeuge dieser Spieler, die gerade unterwegs sind. Wer einen Flüchtenden verfolgt, richtet sich nach ihm und fehlt hier. */
     public List<Long> travelling(Collection<Long> userIds) {
-        return userIds.isEmpty() ? List.of() : db.sql("SELECT id FROM vehicles WHERE user_id IN (:users) AND route_json IS NOT NULL AND arrive_at > now() AND status <> 4 ORDER BY id")
+        return userIds.isEmpty() ? List.of() : db.sql("SELECT id FROM vehicles WHERE user_id IN (:users) AND route_json IS NOT NULL AND arrive_at > now() AND status NOT IN (4, 5) ORDER BY id")
                 .param("users", userIds).query(Long.class).list();
     }
 

@@ -305,6 +305,24 @@ class RewardTest extends AdminFixtures {
     }
 
     @Test
+    void joiningAnAllianceWithASpeedBoosterHurriesRunningTrips() {
+        Client owner = alliance(1).get(0);
+        Client joining = settled();
+        long vehicle = vehicle(joining, station(joining));
+        travelMillis = 600_000;
+        try {
+            ok(joining.alarm(mission(joining, 600, 100), vehicle));
+            long normal = trip(vehicle);
+            ok(use(owner, give(owner, "SPEED", "ALLIANCE")));
+            assertThat(trip(vehicle)).isEqualTo(normal);
+            join(owner, joining);
+            eventually().until(() -> trip(vehicle) < normal - 1000);
+        } finally {
+            travelMillis = 600;
+        }
+    }
+
+    @Test
     void runningMissionsSlowDownWithoutTheBoosterOfTheAlliance() {
         List<Client> members = alliance(3);
         Client owner = members.get(1);

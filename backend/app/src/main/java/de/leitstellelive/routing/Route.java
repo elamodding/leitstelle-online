@@ -118,7 +118,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         for (int i = 0; i < next.junctions.length; i++) {
             crossings[junctions.length + i] = points.length + next.junctions[i];
         }
-        return new Route(distance + next.distance, timeMs + haltMs + next.timeMs, all, at, crossings, next.emergency, boost);
+        return new Route(distance + next.distance, timeMs + haltMs + next.timeMs, all, at, crossings, next.emergency, timeMs == 0 ? next.boost : boost);
     }
 
     public Route withEmergency(boolean emergency) {

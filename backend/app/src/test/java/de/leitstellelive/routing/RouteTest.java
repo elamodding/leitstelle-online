@@ -85,6 +85,8 @@ class RouteTest {
         assertThat(old.hurried(-3_000, 2).times()).as("noch nicht abgefahren").containsExactly(0, 500, 5_000);
         assertThat(old.hurried(10_000, 2)).isSameAs(old);
         assertThat(old.boost()).isEqualTo(1);
+        // Der Notarzt steigt gleich nebenan zu, die eigentliche Fahrt ist schon beschleunigt.
+        assertThat(new Route(0, 0, new double[][] {{11, 51}}, new long[] {0}).then(60_000, old.withBoost(2)).boost()).isEqualTo(2);
         assertThat(old.withBoost(2).withEmergency(false).hurried(1, 1.5).boost()).isEqualTo(2);
     }
 
