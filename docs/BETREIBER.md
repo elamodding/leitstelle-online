@@ -7,7 +7,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Behandlungsplatz:** Schalter unter „System“ → „Funktionen“. Aufbauzeit, Mindestzahl an Patienten und Belegung eines Platzes stehen unter „System“ → „Behandlungsplatz“, die Vergütung unter „Wirtschaft“ →
   „Einnahmen“. Wie viele Plätze ein Fahrzeug aufbaut, legst du unter „Inhalte“ → „Fahrzeuge“ → „Fähigkeiten“ fest (`treatmentPlaces`). So kann es auch jeder andere Fahrzeugtyp
 - **Bereitstellungsraum:** Zum Beginn einer globalen Lage rücken die Fahrzeuge aus ihrem Raum von selbst aus. Abschalten: „System“ → „Globale Großschadenslagen“. Gehört ein Raum zu mehreren Lagen, fahren sie zu der, die zuerst beginnt
-- **Tempo ohne Blaulicht:** Der Tempofaktor eines Fahrzeugs zählt nur noch mit Blaulicht. Ohne gelten Tempolimit und Höchsttempo unter „System“ → „Einsatztempo“
+- **Tempo ohne Blaulicht:** Der Tempofaktor eines Fahrzeugs zählt nur noch mit Blaulicht, solange „Fahrzeuge halten ihr Höchsttempo ein“ eingeschaltet ist. Ohne gelten Tempolimit und Höchsttempo unter „System“ → „Einsatztempo“
 - Die Datenbankmigration V134 läuft automatisch
 
 ## 0.77.0

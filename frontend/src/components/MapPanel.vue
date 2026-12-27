@@ -388,12 +388,14 @@ function syncPosts() {
     const old = postMarkers.get(vehicle.id)
     if (old?.look === look) continue
     if (old) layers.vehicles.removeLayer(old)
-    const title = `Behandlungsplatz ${vehicle.callsign}${game.isMine(vehicle) ? '' : `, ${game.memberName(vehicle.userId)}`}`
+    // Bei Fahrzeugen anderer steht der Einsatz nicht immer dabei.
+    const mission = [...game.missions.values()].find((m) => m.id === vehicle.missionId || m.vehicleIds.includes(vehicle.id))
+    const title = `Behandlungsplatz ${vehicle.callsign}${game.isMine(vehicle) ? '' : `, ${mission?.helpers[vehicle.userId] ?? game.memberName(vehicle.userId)}`}`
     const marker: LookMarker = L.marker([vehicle.lat, vehicle.lon], {
-      icon: L.divIcon({ className: 'marker', html: '<div class="marker-tent"></div>', iconSize: [30, 24], iconAnchor: [-18, 30] }), title,
+      icon: L.divIcon({ className: 'marker', html: '<div class="marker-tent"></div>', iconSize: [34, 28], iconAnchor: [-18, 34] }), title,
     })
-      .bindTooltip(label(title), { direction: 'top', offset: [32, -30] })
-      .on('click', () => vehicle.missionId && game.missions.has(vehicle.missionId) && (game.dialog = { kind: 'mission', id: vehicle.missionId }))
+      .bindTooltip(label(title), { direction: 'top', offset: [34, -34] })
+      .on('click', () => mission && (game.dialog = { kind: 'mission', id: mission.id }))
     marker.look = look
     postMarkers.set(vehicle.id, marker)
     layers.vehicles.addLayer(marker)
@@ -1039,6 +1041,8 @@ watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShare
   syncPosts()
   noticeArrivals()
 })
+// Wer an einer globalen Lage nicht beteiligt ist, erfährt von der Abfahrt fremder Fahrzeuge nur über den Einsatz.
+watch(() => [...game.comradeVehicles.values()].filter((v) => v.postAt), syncPosts)
 watch(() => game.selectedVehicleId, drawRoute)
 /** Gefundene Adresse */
 let pin: L.Marker | undefined

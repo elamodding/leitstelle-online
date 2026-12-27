@@ -386,11 +386,21 @@ public class StagingService {
         }
         Map<Long, List<Vehicle>> players = vehicles.ofStaging(area).stream().filter(StagingService::waits)
                 .collect(Collectors.groupingBy(Vehicle::userId, TreeMap::new, Collectors.toList()));
-        players.forEach((userId, own) -> {
+        ApiException outage = null;
+        for (Map.Entry<Long, List<Vehicle>> player : players.entrySet()) {
+            List<Vehicle> own = player.getValue();
             for (int i = 0; i < own.size(); i += MissionService.MAX_VEHICLES_PER_ALARM) {
-                alarm(userId, missionId, own.subList(i, Math.min(own.size(), i + MissionService.MAX_VEHICLES_PER_ALARM)));
+                try {
+                    alarm(player.getKey(), missionId, own.subList(i, Math.min(own.size(), i + MissionService.MAX_VEHICLES_PER_ALARM)));
+                } catch (ApiException e) {
+                    outage = e;
+                }
             }
-        });
+        }
+        if (outage != null) {
+            // Der Job läuft dann noch einmal, wer schon fährt, ist nicht mehr dabei.
+            throw outage;
+        }
     }
 
     private static boolean waits(Vehicle vehicle) {
@@ -402,6 +412,9 @@ public class StagingService {
         try {
             rejected = Set.copyOf(missions.alarm(userId, missionId, own.stream().map(Vehicle::id).collect(Collectors.toSet()), MissionService.Busy.REJECT).rejected());
         } catch (RuntimeException e) {
+            if (e instanceof ApiException api && api.status().is5xxServerError()) {
+                throw api;
+            }
             // Ein Spieler, der nicht teilnehmen darf, hält die übrigen nicht auf.
             log.info("Fahrzeuge von Spieler {} fahren nicht von selbst zu Lage {}: {}", userId, missionId, e.toString());
             return;
@@ -412,12 +425,19 @@ public class StagingService {
     }
 
     /** Dieses Fahrzeug war zum Beginn der Lage noch unterwegs zum Raum und steht jetzt dort. */
-    void follow(long vehicleId) {
-        Vehicle vehicle = vehicles.find(vehicleId).filter(v -> v.isStaged() && waits(v)).orElse(null);
+    Instant follow(long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).orElse(null);
+        if (known != null && known.stagingId() != null && known.status() == 1 && known.arriveAt() != null) {
+            // Noch nicht angekommen, vielleicht hängt nur der Job der Ankunft hinterher.
+            Instant next = Sql.now().plusSeconds(FOLLOW_SECONDS);
+            return known.arriveAt().isAfter(next) ? known.arriveAt().plusSeconds(FOLLOW_SECONDS) : next;
+        }
+        Vehicle vehicle = known != null && known.isStaged() && waits(known) ? known : null;
         Area area = vehicle == null ? null : areas.find(vehicle.stagingId()).filter(a -> a.global() && !a.missionIds().isEmpty()).orElse(null);
         if (area != null && settings.getBoolean("staging.autoEngage")) {
             alarm(vehicle.userId(), area.missionIds().get(area.missionIds().size() - 1), List.of(vehicle));
         }
+        return null;
     }
 
     /** Neuer globaler Raum. Mit {@code missionId} gehört er zu dieser laufenden Lage, sonst bleibt er, bis das Team ihn auflöst. */
@@ -567,8 +587,7 @@ public class StagingService {
 
         @Override
         public Instant run(long vehicleId) {
-            staging.follow(vehicleId);
-            return null;
+            return staging.follow(vehicleId);
         }
     }
 

@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TreatmentPosts implements JobHandler {
 
     static final String CLEAR_JOB = "treatment.clear";
+    private static final String TRANSFER = "Krankentransport vom Behandlungsplatz";
 
     private final MissionRepository missions;
     private final MissionService service;
@@ -71,6 +72,9 @@ public class TreatmentPosts implements JobHandler {
             }
             if (!settings.getBoolean("feature.treatmentPosts")) {
                 throw ApiException.conflict("Behandlungsplätze sind derzeit abgeschaltet.");
+            }
+            if (mission.keyword().equals(TRANSFER)) {
+                throw ApiException.conflict("Diese Patienten müssen in eine Klinik, ein weiterer Behandlungsplatz hilft ihnen nicht.");
             }
             if (vehicle.postAt() != null) {
                 throw ApiException.conflict("Dieses Fahrzeug hat hier schon einen Behandlungsplatz.");
@@ -146,12 +150,13 @@ public class TreatmentPosts implements JobHandler {
         byPost.forEach((post, lying) -> {
             Vehicle vehicle = vehicles.find(post).orElseThrow();
             String count = lying.size() == 1 ? "Ein Patient wurde" : lying.size() + " Patienten wurden";
-            if (!care.canTransport(vehicle.userId())) {
+            if (ended.unpaid() || !care.canTransport(vehicle.userId())) {
                 lying.forEach(p -> persons.setState(p.id(), State.DONE));
                 radio.send(vehicle.userId(), post, null, 1, "Behandlungsplatz aufgelöst. " + count + " noch behandelt und von Kräften aus der Umgebung übernommen");
                 return;
             }
             long id = service.create(vehicle.userId(), transfer(lying.size()), ended.position(), ended.address());
+            missions.reduceCredits(id, ended.creditsFactor());
             lying.forEach(p -> {
                 persons.strand(p.id());
                 persons.moveTo(p.id(), id, vehicle.userId());
@@ -161,7 +166,7 @@ public class TreatmentPosts implements JobHandler {
     }
 
     private MissionTemplate transfer(int patients) {
-        return new MissionTemplate(0, "behandlungsplatz-transport", "Krankentransport vom Behandlungsplatz",
+        return new MissionTemplate(0, "behandlungsplatz-transport", TRANSFER,
                 (patients == 1 ? "Ein Patient lag" : patients + " Patienten lagen") + " beim Ende des Einsatzes noch auf dem Behandlungsplatz. Die Behandlung dort ist eingestellt, "
                         + "jetzt geht es mit dem KTW in die nächste Klinik. Auch ein RTW kann fahren.",
                 "ems", "[]", 60, settings.getLong("treatment.clearCredits"), null, List.of(), 1, List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);

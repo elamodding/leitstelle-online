@@ -177,7 +177,7 @@ class EconomyAndEventTest extends AdminFixtures {
     void evaluationCountsMissionsAndIncome() {
         Client player = player();
         long vehicle = vehicle(player, station(player));
-        long mission = mission(player, 1, 1000);
+        long mission = mission(player, 1, 900);
         ok(player.alarm(mission, vehicle));
         eventually().until(() -> missionState(mission), "DONE"::equals);
 

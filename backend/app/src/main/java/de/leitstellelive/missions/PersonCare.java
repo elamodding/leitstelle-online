@@ -364,6 +364,10 @@ class PersonCare {
      */
     void dropImpossibleTransports(long userId, long missionId) {
         List<Building> places = buildings.usableBy(userId);
+        if (places.stream().noneMatch(b -> b.beds() > 0)) {
+            // Mit den fremden Fahrzeugen verschwinden auch deren Behandlungsplätze.
+            persons.onPosts(missionId).forEach(p -> persons.setState(p.id(), State.DONE));
+        }
         for (Person p : persons.atScene(missionId)) {
             boolean possible = p.kind() == Kind.PATIENT ? places.stream().anyMatch(b -> b.beds() > 0)
                     : hasCells(places);
@@ -428,9 +432,13 @@ class PersonCare {
     record Carrier(VehicleType type, int persons) {
     }
 
-    /** Mit Sprechwunsch nimmt ein Fahrzeug niemanden mehr auf, dann zählt nur noch, wer schon darin ist. */
-    static Carrier carrier(Vehicle vehicle, VehicleType type, List<Person> atScene) {
-        return new Carrier(type, vehicle.status() != 5 ? type.persons()
+    /**
+     * Mit Sprechwunsch nimmt ein Fahrzeug niemanden mehr auf, dann zählt nur noch, wer schon darin ist.
+     *
+     * @param lying übergebene Patienten auf dem Behandlungsplatz dieses Fahrzeugs
+     */
+    static Carrier carrier(Vehicle vehicle, VehicleType type, List<Person> atScene, int lying) {
+        return new Carrier(type, vehicle.status() != 5 ? Math.max(0, type.persons() - lying)
                 : (int) atScene.stream().filter(p -> Objects.equals(p.vehicleId(), vehicle.id())).count());
     }
 

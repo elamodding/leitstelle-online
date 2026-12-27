@@ -65,6 +65,13 @@ public class VehicleRepository {
                           boolean standby, Long partnerId, Map<Refit, Integer> refits, Instant refitUntil,
                           Instant postAt) implements Catalog.Fitted {
 
+        /** Dasselbe Fahrzeug ohne seinen Behandlungsplatz. */
+        public Vehicle withoutPost() {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, route, departAt, arriveAt, lat, lon, version, trainings, outOfService,
+                    nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
+                    standby, partnerId, refits, refitUntil, null);
+        }
+
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
             return route == null || departAt == null ? new LatLon(lat, lon) : route.positionAt(departAt, now);

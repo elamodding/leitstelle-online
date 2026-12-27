@@ -391,6 +391,12 @@ class MissionRepository {
     }
 
     /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
+    /** Der Einsatz folgt aus einem, für den es nur einen Teil der Vergütung gab. */
+    void reduceCredits(long id, double factor) {
+        db.sql("UPDATE missions SET credits_factor = :factor, credits = round(credits * :factor) WHERE id = :id")
+                .param("factor", factor).param("id", id).update();
+    }
+
     void markSpecial(long id, String special, long bonus) {
         db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
                         + "credits = CASE WHEN :special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + :bonus END WHERE id = :id")

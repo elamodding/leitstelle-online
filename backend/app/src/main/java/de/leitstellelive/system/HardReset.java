@@ -183,11 +183,11 @@ public class HardReset implements ApplicationRunner {
     private void missions() {
         clear("container_errands", "dropped_containers", "deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "alliance_events", "event_progress", "quest_rounds",
                 "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
-                        + "OR type = 'alliance.event' OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type = 'radio.talk'");
+                        + "OR type = 'alliance.event' OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type LIKE 'treatment.%' OR type LIKE 'staging.%' OR type = 'radio.talk'");
         List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard OR school_trip ORDER BY id").query(Long.class).list();
         // Fahrzeuge stehen wieder auf ihrer Wache, nicht besetzte bleiben im Status 6.
         db.sql("UPDATE vehicles v SET status = CASE WHEN v.status = 6 AND v.unavailable_until IS NULL "
-                + "OR v.out_of_service OR EXISTS (SELECT 1 FROM refits r WHERE r.vehicle_id = v.id) OR v.crew = 0 AND NOT b.volunteer THEN 6 ELSE 2 END, current_mission_id = NULL, "
+                + "OR v.out_of_service OR EXISTS (SELECT 1 FROM refits r WHERE r.vehicle_id = v.id) OR v.crew = 0 AND NOT b.volunteer THEN 6 ELSE 2 END, current_mission_id = NULL, post_at = NULL, "
                 + "route_json = NULL, unavailable_until = NULL, depart_at = NULL, arrive_at = NULL, geom = b.geom, doctor_due = NULL, doctor_aboard = false, school_trip = false, course_id = NULL, staging_id = NULL, "
                 + "version = v.version + 1 FROM buildings b WHERE b.id = v.building_id").update();
         clear("staging_areas");

@@ -139,10 +139,11 @@ class PersonCareTest {
         VehicleType type = mock(VehicleType.class);
         when(type.persons()).thenReturn(7);
         Vehicle vehicle = mock(Vehicle.class);
-        when(vehicle.status()).thenReturn(4, 5);
+        when(vehicle.status()).thenReturn(4, 4, 5);
         List<Person> waiting = List.of(person("RTW", false));
-        assertThat(PersonCare.carrier(vehicle, type, waiting).persons()).isEqualTo(7);
-        assertThat(PersonCare.carrier(vehicle, type, waiting).persons()).isZero();
+        assertThat(PersonCare.carrier(vehicle, type, waiting, 0).persons()).isEqualTo(7);
+        assertThat(PersonCare.carrier(vehicle, type, waiting, 5).persons()).as("übergebene Patienten belegen ihren Platz").isEqualTo(2);
+        assertThat(PersonCare.carrier(vehicle, type, waiting, 0).persons()).isZero();
     }
 
     @Test
@@ -211,7 +212,7 @@ class PersonCareTest {
 
     private static Person person(String role, boolean doctor) {
         return new Person(1, 1, 1, Kind.PATIENT, "n", null, doctor, false, role, State.WAITING, 10, 10, null, null,
-                null, null, 3, false, null, null, 0, false, 0, null, null, false, null);
+                null, null, 3, false, null, null, 0, false, 0, null, null, false, null, false);
     }
 
     private static JsonNode json(String text) throws Exception {

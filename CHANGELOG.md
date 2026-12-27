@@ -18,7 +18,9 @@ Stand 2026-12-27.
   Einsätzen mit mindestens 5 Patienten
 - **Patienten übergeben:** Meldet sich ein Rettungswagen mit einem Sprechwunsch, steht der Behandlungsplatz ganz oben in der Liste der Ziele. Drücke auf „Hier übergeben“, und der Wagen ist sofort wieder frei für den
   Nächsten. Das geht auch auf den Plätzen anderer Spieler. Ein übergebener Patient belegt seinen Platz 10 Minuten
-- **Vergütung:** Für jeden Patienten gibt es 80 Prozent von dem, was die Fahrt in eine Klinik bringt. Dafür sparst du dir den Weg
+- **Vergütung:** Für jeden Patienten gibt es 80 Prozent von dem, was die Fahrt in eine Klinik bringt. Dafür sparst du dir den Weg.
+  Jeder Patient zählt dabei nur einmal. Muss er später doch noch in eine Klinik, gibt es für die Fahrt den Rest
+- **Globale Einsätze:** Dort müssen Patienten nie in eine Klinik, alle werden vor Ort versorgt. Der Behandlungsplatz hilft hier, weil er 6 bis 12 von ihnen gleichzeitig aufnimmt
 - **Von selbst:** Fahren deine Wagen mit Leichtverletzten ohne Sprechwunsch los, nehmen sie den Behandlungsplatz, wenn das nächste Krankenhaus weiter als 15 Minuten entfernt ist
 - **Auf der Karte:** Neben dem Einsatz steht ein weißes Zelt. Es sehen alle in deinem Verband, bei globalen Einsätzen alle Spieler
 - **Nach dem Einsatz:** Mit der Abfahrt des Fahrzeugs ist der Behandlungsplatz aufgelöst. Liegt dort noch jemand, endet die Behandlung, und du bekommst den Einsatz „Krankentransport vom Behandlungsplatz“. Dann bringen

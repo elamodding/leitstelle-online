@@ -202,7 +202,7 @@ public class TransportService {
             int places = catalog.vehicleType(v.typeId()).treatmentPlaces();
             int free = Math.max(0, places - lying.getOrDefault(v.id(), 0) - persons.allOfVehicle(v.id(), State.TREATING).size());
             return new Post(v.id(), v.callsign(), free, places,
-                    aboard.stream().limit(Math.max(1, free)).mapToLong(this::postReward).sum(), v.userId() == carrier.userId());
+                    aboard.stream().limit(Math.max(1, free)).filter(p -> !p.postPaid()).mapToLong(this::postReward).sum(), v.userId() == carrier.userId());
         }).filter(p -> p.places() > 0).sorted(Comparator.comparing(Post::free).reversed().thenComparing(Post::vehicleId)).toList();
     }
 
@@ -223,6 +223,7 @@ public class TransportService {
             List<Person> leaving = aboard.stream().limit(post.free()).toList();
             leaving.forEach(p -> {
                 persons.toPost(p.id(), postVehicleId, until);
+                persons.markPostPaid(p.id());
                 jobs.schedule(LEAVE_JOB, p.id(), until);
             });
             aboard.stream().skip(post.free()).forEach(p -> persons.interrupt(p.id(), 0));
@@ -235,7 +236,7 @@ public class TransportService {
             return leaving;
         });
         // Eigene Transaktionen, siehe payOnSite.
-        handed.forEach(p -> tx.executeWithoutResult(status -> payOnSite(new Dismissed(p, userId))));
+        handed.stream().filter(p -> !p.postPaid()).forEach(p -> tx.executeWithoutResult(status -> payOnSite(new Dismissed(p, userId))));
     }
 
     private long postReward(Person person) {
@@ -573,7 +574,8 @@ public class TransportService {
             leavePost(onPost, now);
             return null;
         }
-        Instant until = clinics.staysUntil(personId).orElse(now);
+        // Von einer früheren Übergabe an einem Behandlungsplatz ist womöglich noch ein Job übrig, ohne Klinikbetrieb zählt dann die Zeit am Bett.
+        Instant until = clinics.staysUntil(personId).or(() -> persons.find(personId).filter(Person::postPaid).flatMap(p -> persons.leavesAt(p.id()))).orElse(now);
         if (until.isAfter(now)) {
             persons.leavesAt(personId, until);
             return until;
@@ -645,7 +647,9 @@ public class TransportService {
             return missionService.reward(settings.getLong("economy.prisonerCredits"));
         }
         int bonus = person.department() == null ? 0 : target.bonuses().getOrDefault(person.department(), 0);
-        return missionService.reward(Math.round(settings.getLong("economy.patientCredits")
+        // Mit der Übergabe an einem Behandlungsplatz ist ein Teil schon bezahlt.
+        double open = person.postPaid() ? Math.max(0, 1 - settings.getLong("treatment.creditsPercent") / 100.0) : 1;
+        return missionService.reward(Math.round(settings.getLong("economy.patientCredits") * open
                 * (isSuitable(target, person) ? 1 + bonus / 100.0 : settings.getDouble("economy.wrongDepartmentFactor"))
                 * (1 + Math.max(-PatientService.MAX_SCORE, person.score() + penalty) / 100.0)));
     }

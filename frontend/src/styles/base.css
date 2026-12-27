@@ -197,8 +197,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-staging b { position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #fff; color: #111; font: 700 12px/18px var(--font-body); text-align: center; }
 /* Abgesetzter Abrollbehälter: Mulde mit Haken und Rippen, von der Seite. */
 .marker-container { width: 34px; height: 18px; border: 2px solid #fff; border-radius: 2px; background: repeating-linear-gradient(90deg, #7a1a1c 0 4px, #a3262a 4px 8px); box-shadow: 0 1px 4px rgb(0 0 0 / 60%); cursor: pointer; }
-.marker-tent { display: grid; place-content: center; width: 30px; height: 24px; background: #f4f4f4; clip-path: polygon(50% 0, 100% 42%, 100% 100%, 0 100%, 0 42%); cursor: pointer; }
-.marker-tent::before { content: '✚'; margin-top: 5px; color: #c8102e; font: 700 15px/1 sans-serif; }
+.marker-tent { position: relative; display: grid; place-content: center; width: 34px; height: 28px; background: #1d1d1f; clip-path: polygon(50% 0, 100% 42%, 100% 100%, 0 100%, 0 42%); cursor: pointer; }
+.marker-tent::after { content: ''; position: absolute; inset: 3px; background: #fff; clip-path: polygon(50% 0, 100% 42%, 100% 100%, 0 100%, 0 42%); }
+.marker-tent::before { content: '✚'; z-index: 1; margin-top: 7px; color: #c8102e; font: 700 15px/1 sans-serif; }
 .marker-container::before { content: ''; position: absolute; top: 2px; left: -4px; width: 4px; height: 8px; border: 2px solid #fff; border-right: 0; }
 .marker-container.drawn { display: grid; place-content: center; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 70%)); }
 .marker-container.drawn::before { content: none; }

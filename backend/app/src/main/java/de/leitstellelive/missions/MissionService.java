@@ -1167,9 +1167,11 @@ public class MissionService {
         List<Unit> used = new ArrayList<>();
         long before = 0;
         boolean leaderOpen = led;
-        List<Helper> helpers = new ArrayList<>(present.stream().map(v -> new Helper(v.userId(), units(List.of(v)).get(0))).toList());
+        // Behandlungsplätze zählen, bis sie zusammen für alle Patienten reichen.
+        long bedless = persons.ofMission(mission.id()).stream().filter(p -> p.kind() == PersonRepository.Kind.PATIENT).count();
+        List<Helper> helpers = new ArrayList<>(present.stream().map(v -> new Helper(v.userId(), plain(v), postPlaces(v))).toList());
         // Ein abgesetzter Behälter zählt wie ein Fahrzeug. Zuletzt, damit niemand mit ihm andere verdrängt.
-        dropped.forEach(c -> helpers.add(new Helper(c.userId(), standing(c))));
+        dropped.forEach(c -> helpers.add(new Helper(c.userId(), standing(c), 0)));
         for (Helper helper : helpers) {
             used.add(helper.unit);
             long after = rules.evaluate(mission.requirements(), used).stream()
@@ -1178,7 +1180,9 @@ public class MissionService {
             boolean extra = open.removeIf(e -> e.helps(helper.unit.type()));
             boolean leads = leaderOpen && isCommand(used.get(used.size() - 1));
             leaderOpen &= !leads;
-            if (after > before || leads || extra) {
+            boolean post = helper.postPlaces > 0 && bedless > 0;
+            bedless -= helper.postPlaces;
+            if (after > before || leads || extra || post) {
                 if (!social.contains(helper.userId)) {
                     counts.merge(helper.userId, 1, Integer::sum);
                 }
@@ -1195,7 +1199,17 @@ public class MissionService {
                 mission.userId(), counts);
     }
 
-    private record Helper(long userId, Unit unit) {
+    /** @param postPlaces Plätze seines Behandlungsplatzes, ohne einen 0 */
+    private record Helper(long userId, Unit unit, int postPlaces) {
+    }
+
+    /** Für die Aufteilung zählt ein Behandlungsplatz für sich und nicht als viele Rettungswagen. */
+    private Unit plain(Vehicle v) {
+        return units(List.of(v.postAt() == null ? v : v.withoutPost())).get(0);
+    }
+
+    private int postPlaces(Vehicle v) {
+        return v.post() ? catalog.vehicleType(v.typeId()).treatmentPlaces() : 0;
     }
 
     /** Rundungsreste gehen an den Besitzer, bei Großlagen ({@code fixed} 0) an den ersten Beteiligten. */
@@ -1422,8 +1436,9 @@ public class MissionService {
         List<Unit> counting = new ArrayList<>(units(here));
         counting.addAll(standing);
         counting.addAll(units(without(transported, here)));
+        Map<Long, Integer> lying = here.stream().filter(Vehicle::post).findFirst().map(v -> persons.atPosts(v.missionId())).orElse(Map.of());
         return PersonCare.addNeeds(template, requirements, rules.evaluate(requirements, counting), needs,
-                here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene)).toList(), catalog);
+                here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene, lying.getOrDefault(v.id(), 0))).toList(), catalog);
     }
 
     /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */

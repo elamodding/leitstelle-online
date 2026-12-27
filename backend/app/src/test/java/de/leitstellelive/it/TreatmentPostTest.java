@@ -78,6 +78,15 @@ class TreatmentPostTest extends PersonFixtures {
         assertThat(persons(mission, "post_id")).containsOnly("-");
         assertThat(persons(mission, "role")).contains("KTW");
         assertThat(persons(mission, "state")).doesNotContain("ADMITTED");
+
+        // Noch einmal übergeben geht, bezahlt wird aber jeder Patient nur einmal.
+        db.sql("UPDATE mission_persons SET state = 'DONE' WHERE mission_id = :id AND role = 'RTW'").param("id", mission).update();
+        assertThat(build(player, san).status()).isEqualTo(204);
+        ready(san);
+        awaitStatus(rtw, 5);
+        assertThat(options(player, rtw).body().get("posts").get(0).get("credits").asLong()).isZero();
+        assertThat(player.post("/api/v1/vehicles/" + rtw + "/transport", Map.of("postId", san)).status()).isEqualTo(204);
+        assertThat(value("SELECT count(*) FROM transactions WHERE user_id = :id AND reason LIKE 'Behandlungsplatz: %'", player.id, Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -121,6 +130,10 @@ class TreatmentPostTest extends PersonFixtures {
             assertThat(state(next)).isEqualTo("WAITING");
             assertThat(persons(next, "role")).containsExactly("KTW");
             eventually().until(vehicleStatus(rtw), s -> s == 1 || s == 2);
+            eventually().until(vehicleStatus(san), s -> s == 1 || s == 2);
+            player.alarm(next, san);
+            awaitStatus(san, 4);
+            assertThat(build(player, san).status()).as("sonst entstünde daraus immer wieder ein neuer Einsatz").isEqualTo(409);
             player.alarm(next, rtw);
             awaitStatus(rtw, 5);
             assertThat(depart(player, rtw, hospital).status()).isEqualTo(204);
