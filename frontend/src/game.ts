@@ -114,6 +114,7 @@ type Dialog =
   | { kind: 'friends' }
   /** Alle Einsätze, die es gibt, mit dem, was dafür fehlt. */
   | { kind: 'possible' }
+  | { kind: 'ownMissions' }
   /** Streifen, Kontrollstellen und Übungen */
   | { kind: 'plan'; tab?: 'patrol' | 'checkpoint' | 'exercise' }
   /** Gesammelte Booster zum Einlösen. */
@@ -190,7 +191,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, ownMissions: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)

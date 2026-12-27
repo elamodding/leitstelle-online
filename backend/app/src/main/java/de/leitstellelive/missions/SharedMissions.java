@@ -89,6 +89,9 @@ public class SharedMissions {
         if (mission.state() != State.OPEN) {
             throw ApiException.conflict("Dieser Einsatz ist bereits beendet.");
         }
+        if (mission.unpaid()) {
+            throw ApiException.conflict("Übungen und Probeläufe lassen sich nicht freigeben.");
+        }
         EmergencyCalls.requireClassified(mission);
         if (mission.allianceId() == null) {
             // Jede Freigabe meldet sich bei allen Mitgliedern.

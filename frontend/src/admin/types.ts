@@ -1,5 +1,5 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
-import type { Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
+import type { OwnMissionEntry, Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
@@ -165,6 +165,9 @@ export interface PersonGroup {
   transportProbability?: number
   treatmentSeconds: number
 }
+
+/** Teile des Formulars für einen Einsatz. */
+export type MissionSection = 'SITUATION' | 'NEEDS' | 'PERSONS' | 'COURSE' | 'CALL' | 'ORIGIN'
 
 export interface MissionContent {
   key?: string
@@ -1111,4 +1114,12 @@ export interface MedalOverview {
   medals: Medal[]
   /** So viele Spieler haben sie, nach Schlüssel. */
   holders: Record<string, number>
+}
+
+/** Einsätze der Spieler, die auf eine Entscheidung warten. */
+export interface OwnMissionWork {
+  pending: OwnMissionEntry[]
+  reports: { mission: OwnMissionEntry; reporters: { name: string; reason: string; at: string }[] }[]
+  /** Verfasser darunter, die nichts mehr bauen dürfen. */
+  blocked: number[]
 }

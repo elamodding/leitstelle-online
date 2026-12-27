@@ -6,6 +6,7 @@ import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.graphics.GalleryService;
+import de.leitstellelive.missions.OwnMissions;
 import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
@@ -59,10 +60,12 @@ public class ModerationController {
     private final GameSettings settings;
     private final AuditService audit;
     private final GalleryService gallery;
+    private final OwnMissions ownMissions;
     private final ModerationNews news;
 
     ModerationController(ModerationService moderation, PlayerService players, GameSettings settings,
-                         AuditService audit, GalleryService gallery, ModerationNews news) {
+                         AuditService audit, GalleryService gallery, ModerationNews news, OwnMissions ownMissions) {
+        this.ownMissions = ownMissions;
         this.gallery = gallery;
         this.news = news;
         this.moderation = moderation;
@@ -86,7 +89,8 @@ public class ModerationController {
     @GetMapping("/waiting")
     Waiting waiting(@AuthenticationPrincipal SessionUser admin, @RequestParam(required = false) Long after) {
         List<ModerationNews.Item> items = news.after(after == null ? 0 : after);
-        return new Waiting(moderation.countOpen(admin.role()) + gallery.countOpen(ModerationService.below(admin.role())),
+        return new Waiting(moderation.countOpen(admin.role()) + gallery.countOpen(ModerationService.below(admin.role()))
+                + ownMissions.countOpen(ModerationService.below(admin.role())),
                 items.isEmpty() ? after == null ? 0 : after : items.get(0).id(),
                 after == null ? List.of() : items.stream().filter(i -> ModerationNews.concerns(i, admin.id(), admin.role()))
                         .map(i -> new Fresh(i.id(), i.kind(), i.text())).toList());

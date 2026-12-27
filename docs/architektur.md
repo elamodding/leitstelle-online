@@ -628,6 +628,13 @@ wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine 
 Fahrzeug, Anhänger und Abrollbehälter zeichnet und bewegt `frontend/src/lib/rig.ts`: `rigOf` baut das Bild, `poseRig` bringt es in jedem Bild in seine Lage. Karte und Probefahrt im Packeditor
 (`RigPreview.vue`) nutzen beides, deshalb zeigt die Probefahrt genau das, was später auf der Karte fährt.
 
+## Einsätze der Spieler
+
+`own_missions` enthält Entwürfe und freigegebene Fassungen. Die freigegebene ist eine eigene Zeile (`state = APPROVED`, `origin_id` = Entwurf), deshalb wirkt eine Änderung erst nach neuer Freigabe, und
+wer den Einsatz übernommen hat, behält ihn. `OwnMissionRules` lässt nur erlaubte Felder durch und rechnet die Vergütung aus. `OwnTemplates.of(userId)` liefert dem Generator die Vorlagen, die nur für diesen
+Spieler gelten: eigene freigegebene und übernommene. Sie haben die ID 0, ihre Einsätze verweisen auf keine Zeile in `mission_templates`. „Ins Spiel für alle“ speichert die Vorlage über den
+`ContentService` wie jede andere Änderung an Inhalten.
+
 ## Sperren und Gleichzeitigkeit
 
 Reihenfolge der Sperren:
@@ -640,7 +647,8 @@ Reihenfolge der Sperren:
 4. Bereitstellungsraum (`StagingAreas`: `hold` beim Hinschicken und Zurückholen, `lock` beim Auflösen), danach Gebäude (`BuildingService.lock`)
 5. Fahrzeuge
 6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`)
-7. Generator-Auftrag des Spielers (Job `mission.generate`)
+7. Bei eigenen Einsätzen: das Konto des Verfassers oder Übernehmers, danach Zeilen in `own_missions`
+8. Generator-Auftrag des Spielers (Job `mission.generate`)
 8. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
 9. Verbundszeile mit der Kasse, ganz zuletzt
 

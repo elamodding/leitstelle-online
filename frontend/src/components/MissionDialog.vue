@@ -218,7 +218,8 @@ async function alarm(goOn = false) {
 }
 
 const shareable = computed(() =>
-  !!game.alliance && !!mission.value && !mission.value.allianceId && mission.value.ownerId === game.me?.id)
+  !!game.alliance && !!mission.value && !mission.value.allianceId && mission.value.ownerId === game.me?.id
+  && mission.value.special !== 'TEST' && mission.value.special !== 'EXERCISE')
 
 async function share() {
   if (!shareable.value || busy.value) return

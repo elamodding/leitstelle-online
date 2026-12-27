@@ -6,7 +6,7 @@ import type { MissionContent } from '../../types'
 
 const props = defineProps<{ mission: MissionContent }>()
 const admin = useAdmin()
-const lines = computed(() => describeMission(props.mission, admin.choices))
+const lines = computed(() => describeMission(props.mission, admin.missionChoices))
 </script>
 
 <template>

@@ -426,6 +426,11 @@ public class Catalog {
     }
 
     /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
+    /** Ändert sich mit jedem Laden. Daran erkennt man, ob daraus Abgeleitetes noch gilt. */
+    Object snapshot() {
+        return data;
+    }
+
     public synchronized void reload() {
         // Was zu einer abgeschalteten Organisation gehört, gilt als nicht aktiv. Vorhandenes bleibt stehen.
         Set<String> closed = Set.copyOf(db.sql("SELECT substr(key, length(:prefix) + 1) FROM game_settings "
@@ -493,6 +498,14 @@ public class Catalog {
                 call(n.has("call") ? n.get("call").toString() : null), List.of(),
                 procedure(n.has("procedure") ? n.get("procedure").toString() : null),
                 list(n.has("extras") ? n.get("extras").toString() : null, EXTRAS));
+    }
+
+    /** Wie {@link #parseTemplate}, mit den Angaben, wo, wie oft und bei welchem Wetter der Einsatz entsteht. */
+    public MissionTemplate parsePlayerTemplate(JsonNode n) {
+        MissionTemplate t = parseTemplate(n);
+        return new MissionTemplate(0, t.key, t.keyword, t.description, t.org, t.requirementsJson, t.durationSeconds, t.credits, t.unlock,
+                json.read(n.path("locationTypes").toString(), STRINGS), n.path("weight").asInt(), t.escalations, t.reinforcements, t.patients,
+                t.prisoners, t.call, list(n.has("weather") ? n.get("weather").toString() : null, WEATHER), t.procedure, t.extras);
     }
 
     private Procedure procedure(String text) {

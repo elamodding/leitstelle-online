@@ -1887,7 +1887,7 @@ public class DiscordBot extends ListenerAdapter {
     /** Den Kanal liest das ganze Team. Um wen es bei Meldungen zu Teammitgliedern geht und was gemeldet wurde, steht nur im Admin-Bereich. */
     private void waiting(StandardGuildMessageChannel channel) {
         moderationNews.unposted().forEach(item -> {
-            boolean open = item.kind() == ModerationNews.Kind.PACK || item.kind() == ModerationNews.Kind.ALLIANCE_IMAGE || item.role() == de.leitstellelive.users.Role.PLAYER;
+            boolean open = item.kind().submitted || item.role() == de.leitstellelive.users.Role.PLAYER;
             String text = (!open ? "Es geht um ein Teammitglied." : item.pack() == null ? "Spieler: **" + MarkdownSanitizer.escape(item.subject()) + "**"
                     : "**" + MarkdownSanitizer.escape(item.pack()) + "** von **" + MarkdownSanitizer.escape(item.subject()) + "**")
                     + "\n\n🕒 " + stamp(item.at());

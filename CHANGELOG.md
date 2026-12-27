@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.68.0
+
+Bau eigene Einsätze und entwickle das Spiel mit.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Eigene Einsätze:** Unter „Übersicht“ → „Eigene Einsätze“ baust du Einsätze Schritt für Schritt: Lage, Fahrzeuge und Personal, Verletzte und Festgenommene, Nachforderungen, Eskalationen und
+  Notruf. Du bestimmst auch, welche Wachen und Erweiterungen man braucht, an welchen Orten der Einsatz entsteht und bei welchem Wetter
+- **Vergütung:** Das Spiel rechnet sie aus Bedarf und Dauer aus, damit es für alle fair bleibt
+- **Probelauf:** Probier deinen Einsatz an einer eigenen Wache aus, auf Wunsch als Notruf. Dafür gibt es keine Credits
+- **Galerie:** Reiche deinen Einsatz ein. Gibt das Team ihn frei, kann ihn jeder übernehmen, und er entsteht dann ganz normal. Du siehst bei jedem Einsatz, was dir dafür noch fehlt
+- **Ins Spiel für alle:** Erlaubst du es, kann das Team deinen Einsatz fest ins Spiel aufnehmen. Dafür bekommst du 25.000 Credits
+
 ## 0.67.0
 
 Auf Discord beantwortet eine KI deine Fragen zum Spiel.

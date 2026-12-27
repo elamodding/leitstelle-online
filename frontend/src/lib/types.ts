@@ -1,4 +1,6 @@
 /** Datentypen der API. Gegenstück: die Java-Records im Backend. */
+import type { MissionContent } from '@/admin/types'
+
 export type Org = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'sea' | 'bundeswehr' | 'federal-police' | 'customs' | 'eod' | 'towing'
 /** Ein noch nicht eingestufter Notruf gehört zu keiner Organisation. */
 export type MissionOrg = Org | 'call'
@@ -1316,6 +1318,61 @@ export interface PossiblePage {
   all: number
 }
 
+/** Von einem Spieler gebauter Einsatz. */
+export interface OwnMission {
+  id: number
+  data: MissionContent
+  /** Was noch fehlt, vorher geht er weder in die Galerie noch in den Probelauf. */
+  problem?: string
+  published: boolean
+  users: number
+  submission?: 'PENDING' | 'REJECTED'
+  reason?: string
+  /** Darf ins Spiel für alle. */
+  consent: boolean
+  /** Das Team hat darum gebeten. */
+  asked: boolean
+  inGame: boolean
+  updatedAt: string
+}
+/** Fassung für andere: freigegeben oder eingereicht. */
+export interface OwnMissionEntry {
+  id: number
+  data: MissionContent
+  authorId: number
+  author: string
+  users: number
+  adopted: boolean
+  update: boolean
+  consent: boolean
+  /** Schlüssel der Vorlage, wenn der Einsatz im Spiel für alle steht. */
+  key?: string
+  updatedAt: string
+  /** Was dem Betrachter dafür noch fehlt. */
+  missing: string[]
+}
+export interface OwnMissionOverview {
+  missions: OwnMission[]
+  adopted: OwnMissionEntry[]
+  maxOwn: number
+  maxAdopted: number
+  maxSeconds: number
+  trialsLeft: number
+  blocked: boolean
+}
+interface NamedKey {
+  key: string
+  name: string
+}
+export interface OwnMissionChoices {
+  buildings: (NamedKey & { org: Org; extensions: NamedKey[] })[]
+  roles: NamedKey[]
+  trainings: NamedKey[]
+  departments: string[]
+  capabilities: NamedKey[]
+  templates: { key: string; keyword: string; org: Org }[]
+}
+
 export interface InboxMessage {
   id: number
   title: string
@@ -1642,7 +1699,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'ownMissions'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

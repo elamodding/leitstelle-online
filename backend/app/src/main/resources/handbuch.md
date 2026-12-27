@@ -127,6 +127,9 @@ Im Verbandsmenü unter „Fahrzeugmarkt“ und im Fenster eines Fahrzeugs bietes
 ## Grafikpacks, eigene Bilder, Symbole, Banner
 Unter „Einstellungen“, „Grafikpacks“ gestaltest du Fahrzeuge, Anhänger, Abrollbehälter, Symbole der Wachen und Banner mit eigenen Bildern, auch mit blinkenden Leuchten. Du kannst Packs aus der Galerie benutzen, eigene einreichen und bis zu 10 Mitarbeiter einladen. Je Spieler sind {graphics.maxPacks} Packs und {graphics.maxMegabytes} MB Bilder möglich.
 
+## Eigene Einsätze bauen, Einsatz-Creator, Einsatz erstellen, Galerie
+Unter „Übersicht“, „Eigene Einsätze“ baust du Einsätze selbst: Lage, Fahrzeuge, Personal, Verletzte, Nachforderungen, Notruf, nötige Wachen, Orte und Wetter. Entwürfe kannst du jederzeit speichern, höchstens {ownMissions.maxOwn}. Im Schritt „Prüfen“ startest du einen Probelauf an einer eigenen Wache, {ownMissions.testsPerDay} am Tag, ohne Credits. Die Vergütung rechnet das Spiel aus. Nach dem Einreichen prüft das Team, danach steht der Einsatz in der Galerie, und jeder kann ihn übernehmen, höchstens {ownMissions.maxAdopted}. Erlaubst du „Darf ins Spiel für alle“, kann das Team ihn fest ins Spiel aufnehmen, dafür bekommst du {ownMissions.reward} Credits.
+
 ## Discord mit dem Spiel verknüpfen
 Im Spiel findest du unter „Einstellungen“ den Knopf „Mit Discord verknüpfen“, oder du holst dort einen Code und gibst ihn auf Discord mit /verknuepfen ein. Einmalig gibt es {economy.discordLinkCredits} Credits. Danach bekommst du die Rolle deines Rangs, siehst den Bereich deines Verbunds und deine Tickets erscheinen auch auf Discord.
 

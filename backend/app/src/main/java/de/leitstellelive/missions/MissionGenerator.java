@@ -83,11 +83,14 @@ public class MissionGenerator implements JobHandler {
     private final JobService jobs;
     private final EventService gameEvents;
     private final WeatherService weather;
+    private final OwnTemplates ownTemplates;
 
     MissionGenerator(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, MissionRepository missions,
                      MissionService missionService, PersonCare care, RequirementRules rules, Json json,
                      LocationFinder locations, Catalog catalog,
-                     GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents, WeatherService weather) {
+                     GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents, WeatherService weather,
+                     OwnTemplates ownTemplates) {
+        this.ownTemplates = ownTemplates;
         this.weather = weather;
         this.db = db;
         this.buildings = buildings;
@@ -314,7 +317,7 @@ public class MissionGenerator implements JobHandler {
     public List<MissionTemplate> possible(long userId) {
         List<StationProfile> usable = profiles(buildings.usableBy(userId));
         Fleet fleet = fleet(userId, v -> true);
-        return catalog.missionTemplates().stream().filter(t -> isPossible(t, usable, fleet)).toList();
+        return Stream.concat(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream()).filter(t -> isPossible(t, usable, fleet)).toList();
     }
 
     /** Eigene Gebäude und die des Verbunds mit allem, wofür sie zählen. */
@@ -410,8 +413,8 @@ public class MissionGenerator implements JobHandler {
         List<MissionTemplate> unlocked = new ArrayList<>();
         Map<Building, Map<MissionTemplate, Double>> perStation = new LinkedHashMap<>();
         Instant now = Sql.now();
-        Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> weight(t) > 0 && isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
+        Stream.of(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
+                .flatMap(s -> s).filter(t -> weight(t) > 0 && isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
                     List<Building> near = near(t, stations).stream().filter(free::contains).filter(b -> weather.suits(t, b.position(), now)).toList();
                     if (!near.isEmpty()) {
                         unlocked.add(t);
@@ -429,11 +432,12 @@ public class MissionGenerator implements JobHandler {
         return template == null ? null : new Pick(template, station, unlocked);
     }
 
-    /** Häufigkeit nach Wetter und Art. Krankentransporte und Absicherungen gehören zum Alltag. */
+    /** Häufigkeit nach Wetter und Art. Krankentransporte und Absicherungen gehören zum Alltag, Einsätze aus der Galerie will man auch sehen. */
     private double weight(MissionTemplate template) {
         double kind = template.procedure() == Catalog.Procedure.GUARD ? settings.getDouble("guard.missionFactor")
                 : TRANSPORT.equals(template.patients().role()) ? settings.getDouble("transport.missionFactor") : 1;
-        return template.weight() * weather.missionFactor(template) * kind;
+        double wanted = template.id() == 0 ? settings.getDouble("ownMissions.missionFactor") : 1;
+        return template.weight() * weather.missionFactor(template) * kind * wanted;
     }
 
     /** Zieht nach Gewicht, {@code null} ohne Auswahl. */

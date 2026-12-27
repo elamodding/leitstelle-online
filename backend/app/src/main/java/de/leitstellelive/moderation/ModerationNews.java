@@ -18,21 +18,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class ModerationNews {
 
     public enum Kind {
-        PACK("Neues Grafikpack zur Freigabe"), PACK_REPORT("Grafikpack gemeldet"), DESIGN_REPORT("Gestaltung gemeldet"),
+        PACK("Neues Grafikpack zur Freigabe", true), PACK_REPORT("Grafikpack gemeldet"), DESIGN_REPORT("Gestaltung gemeldet"),
         MESSAGE_REPORT("Chatnachricht gemeldet"), PROFILE_REPORT("Profil gemeldet"),
-        ALLIANCE_IMAGE("Neues Logo oder Banner");
+        ALLIANCE_IMAGE("Neues Logo oder Banner", true),
+        OWN_MISSION("Neuer Einsatz eines Spielers zur Freigabe", true), OWN_MISSION_REPORT("Einsatz eines Spielers gemeldet");
 
         public final String title;
+        /** Eine Einreichung und keine Meldung. */
+        public final boolean submitted;
 
         Kind(String title) {
+            this(title, false);
+        }
+
+        Kind(String title, boolean submitted) {
             this.title = title;
+            this.submitted = submitted;
         }
     }
 
     /**
      * @param subject Name des Verfassers oder Gemeldeten
      * @param role    seine Rolle
-     * @param pack    Name des Grafikpacks oder Verbunds, {@code null} ohne
+     * @param pack    Name des Grafikpacks, Verbunds oder Einsatzes, {@code null} ohne
      */
     public record Item(long id, Kind kind, long subjectId, String subject, Role role, String pack, Instant at) {
 
@@ -67,7 +75,7 @@ public class ModerationNews {
 
     /** Einreichungen sieht jeder aus der Moderation, Meldungen nur, wer darüber entscheiden darf. */
     public static boolean concerns(Item item, long viewer, Role role) {
-        return item.subjectId != viewer && (item.kind == Kind.PACK || item.kind == Kind.ALLIANCE_IMAGE || below(role).contains(item.role));
+        return item.subjectId != viewer && (item.kind.submitted || below(role).contains(item.role));
     }
 
     /** @param after nur neuere als dieser Eintrag */

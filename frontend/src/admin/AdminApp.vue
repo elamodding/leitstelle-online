@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, type Component } from 'vue'
+import { computed, defineAsyncComponent, onMounted, provide, type Component } from 'vue'
 import AuthPage from '@/components/AuthPage.vue'
 import MessagePage from '@/components/MessagePage.vue'
+import { MISSION_CHOICES } from '@/lib/missionChoices'
 import './admin.css'
 import FactorPage from './FactorPage.vue'
 import { useAdmin, type PageKey } from './store'
@@ -10,6 +11,7 @@ import { useWaiting } from './waiting'
 const admin = useAdmin()
 onMounted(admin.load)
 const { open: waiting } = useWaiting()
+provide(MISSION_CHOICES, computed(() => admin.missionChoices))
 
 const VIEWS: Record<PageKey, Component> = {
   dashboard: defineAsyncComponent(() => import('./pages/DashboardPage.vue')),
