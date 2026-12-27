@@ -419,4 +419,21 @@ class EquipmentTest extends StaffFixtures {
         assertThat(generator.possible(player.id)).anyMatch(t -> t.key().equals("mzb-insel"))
                 .noneMatch(t -> t.key().equals("wr-person-wasser"));
     }
+
+    /** Der Wechsellader des THW steht überall, seine Behälter gehören zur Fachgruppe. Der Anhänger EGS braucht keine Erweiterung. */
+    @Test
+    void theThwCarriesTheContainersOfItsSpecialistGroups() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "OV Mitte");
+        long truck = vehicle(player, station, "thw-wlf");
+        assertThat(equip(player, station, "thw-anh-egs").status()).isEqualTo(200);
+        assertThat(equip(player, station, "thw-ab-pumpe").status()).as("ohne Fachgruppe").isEqualTo(409);
+        db.sql("UPDATE buildings SET extensions_json = '[\"fachgruppe-wasserschaden\"]' WHERE id = :id").param("id", station).update();
+        Response bought = equip(player, station, "thw-ab-pumpe");
+        assertThat(bought.status()).as("%s", bought.body()).isEqualTo(200);
+        assertThat(equip(player, station, "thw-ab-pumpe").status()).as("nur ein Platz").isEqualTo(409);
+        long container = value("SELECT max(id) FROM equipment WHERE building_id = :id", station, Long.class);
+        assertThat(load(player, container, truck).status()).isEqualTo(200);
+        assertThat(carrier(container)).isEqualTo(truck);
+    }
 }

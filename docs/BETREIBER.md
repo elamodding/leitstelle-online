@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.73.0
+
+- **Neue Gebäude:** „Kontrollstelle des BALM“ (Polizei) und „Notfallmanagement der Bahn“ (Bundespolizei). Vorhandene Wachen mit den Erweiterungen „Güterverkehrskontrolle“, „Bahnpolizei“ und
+  „Notfallmanager der Bahn“ zählen für deren Einsätze mit („Bringt Einsätze wie“)
+- **THW:** Neues Fahrzeug „WLF THW“ und 14 Abrollbehälter. Die Erweiterungen des Ortsverbands bekommen Freischaltung und Stellplatz dazu, eigene Änderungen daran bleiben. Der „Anh EGS“ braucht keine
+  Erweiterung und keinen eigenen Platz mehr
+- **Einsätze:** 68 neue Vorlagen. Bei 19 vorhandenen (BALM, Bahn) ändert sich das nötige Gebäude, bei 5 mit Gerüstsystem fällt die Erweiterung weg, aber nur dort, wo ihr die Freischaltung nicht selbst geändert habt
+- **Baufenster:** Es zeigt alle aktiven Gebäude aus „Inhalte“ → „Gebäude“, auch eigene. Fahrzeuge und Erweiterungen findet die Suche von selbst
+- Die Datenbankmigration V120 läuft automatisch
+
 ## 0.72.0
 
 - **Leitstellen:** Disponenten haben jetzt Stufen, Fachgebiete, Schichten und eine Schichtleitung, jede Leitstelle eigene Regeln. Bestehende Leitstellen arbeiten weiter wie bisher, bis der Spieler etwas

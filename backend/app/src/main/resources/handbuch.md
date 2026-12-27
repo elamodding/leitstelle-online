@@ -50,7 +50,7 @@ Lehrgänge gibt es in den Schulen: Feuerwehrschule, Rettungsdienstschule, Polize
 Bei Feuerwache, Rettungswache und den Ortsverbänden wählst du beim Bau. Ehrenamtliche kosten kein Gehalt, brauchen aber {volunteer.turnoutMinSeconds} bis {volunteer.turnoutMaxSeconds} Sekunden bis zum Ausrücken und sind nicht immer da. Im geplanten Dienst geht es schneller. Hauptamtliche rücken sofort aus und kosten {staff.salaryPerHour} Credits je Person und Stunde, nur auf Rettungswachen kostet das Personal nichts. Umstellen kannst du eine Wache später alle {volunteer.switchHours} Stunden.
 
 ## Wie baue ich eine Wache oder ein Gebäude? Bauen, Bauzeit, vorplanen
-Drücke auf „Bauen“, wähle das Gebäude und klicke auf die Karte. Preis und Bauzeit stehen dabei. Bauten dauern höchstens {construction.maxHours} Stunden. Überspringen kostet {construction.skipPerMinute} Credits je restlicher Minute, ein Bau-Booster verkürzt sie. Mit „Nur vorplanen“ merkst du dir einen Platz kostenlos vor.
+Drücke auf „Bauen“. Im Fenster wählst du links die Organisation, zum Beispiel Bundespolizei, Zoll oder Abschleppdienst, oder suchst oben nach Gebäude, Fahrzeug oder Erweiterung. Wähle das Gebäude und klicke auf die Karte. Preis und Bauzeit stehen dabei. Bauten dauern höchstens {construction.maxHours} Stunden. Überspringen kostet {construction.skipPerMinute} Credits je restlicher Minute, ein Bau-Booster verkürzt sie. Mit „Nur vorplanen“ merkst du dir einen Platz kostenlos vor.
 
 ## Gebäude verschieben, umbenennen, abreißen
 Öffne das Gebäude. Umbenennen geht jederzeit und kostenlos unter „Übersicht“. Verschieben ist in den ersten {relocation.freeHours} Stunden kostenlos, danach kostet es {relocation.feePercent} Prozent des Baupreises und geht alle {relocation.waitHours} Stunden. Beim Abriss bekommst du in den ersten {demolition.refundHours} Stunden alles zurück. Danach gibt es kein Geld zurück, sondern der Abriss kostet {demolition.feePercent} Prozent des Baupreises.
@@ -78,6 +78,12 @@ Unter „AAO“ in der linken Leiste legst du Vorlagen an, die mit einem Klick d
 
 ## Patienten, Krankenhaus, Fachabteilung, Transport
 Patienten versorgt ein RTW, bei schweren Fällen mit Notarzt. Der Notarzt kommt mit NEF oder Hubschrauber oder wird vom Krankenhaus abgeholt. Beim Transport wählst du das Krankenhaus. Hat es die nötige Fachabteilung nicht, gibt es nur {economy.wrongDepartmentFactor%} Prozent der Vergütung für den Patienten. Leichte Fälle werden vor Ort versorgt.
+
+## THW: WLF, Wechsellader, Abrollbehälter, Anhänger EGS
+Das WLF THW kaufst du im THW-Ortsverband ohne Erweiterung, es braucht nur einen Stellplatz. Abrollbehälter schaltet die passende Fachgruppe frei und bringt je einen Platz mit: Notversorgung Licht, Räumen Mulde und Bagger, Wassergefahren Boot, Ortung, Wasserschaden Pumpe, Schwere Bergung, Elektroversorgung NEA 400, Führung, Logistik Küche, Gerüstsystem EGS, Materialwirtschaft Werkstatt, Verbrauchsgüter Kraftstoff, Brückenbau. Der Anhänger EGS braucht keine Erweiterung.
+
+## BALM, Mautkontrolle, Notfallmanager der Bahn, eigene Gebäude
+Die Kontrollstelle des BALM steht im Baufenster bei der Polizei, das Notfallmanagement der Bahn bei der Bundespolizei. Beide gehen ab 2 fertigen Gebäuden. Ein Polizeirevier mit „Güterverkehrskontrolle“, ein Bundespolizeirevier mit „Bahnpolizei“ und eine Feuerwache mit „Notfallmanager der Bahn“ bekommen dieselben Einsätze, soweit ihre Fahrzeuge reichen.
 
 ## Klinik, Klinikbetrieb, Krankenhaus ausbauen, Ruf, Verlegung
 In Krankenhäusern werden Patienten von selbst Schritt für Schritt behandelt, du musst nichts tun. Öffne das Krankenhaus und dort die Seite „Klinik“, oder „Übersicht“ → „Kliniken“ für alle Häuser. Neben Einsätzen kommen auch Patienten von selbst, sie bringen je {clinic.walkInCredits} Credits, abgerechnet wird einmal in der Stunde. Betten für Einsätze belegen sie nicht. Ein guter Ruf entsteht durch kurze Wartezeiten und passende Fachabteilungen und bringt mehr Patienten. Mehr Plätze gibt es über Erweiterungen auf der Seite „Ausbau“, zum Beispiel OP-Trakt oder Zentrale Notaufnahme. Mit dem Verlegungsdienst kommen Patienten in ein anderes eigenes Haus oder eins des Verbunds, das die fehlende Fachabteilung hat, je Verlegung gibt es {clinic.transferCredits} Credits.
@@ -113,7 +119,7 @@ Unter „Events“ im Verbandsmenü startet die Leitung ein Event in einer Regio
 Sie gilt für alle Spieler. Jeder schickt Fahrzeuge und bekommt seinen Anteil. Vorher öffnet meist ein gemeinsamer Bereitstellungsraum, in dem man auch die Fahrzeuge der anderen sieht.
 
 ## Bereitstellungsraum
-Ganz oben unter „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst.
+Ganz unten im Fenster „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst.
 
 ## Booster
 Booster beschleunigen Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.

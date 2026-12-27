@@ -1112,5 +1112,5 @@ form.hint p { flex-basis: 100%; margin: 0; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content-wrapper), .canvas :deep(.vehicle-menu .leaflet-popup-tip) { background: var(--surface-3); color: #fff; border: 1px solid var(--border); }
 .canvas :deep(.vehicle-menu .leaflet-popup-content) { margin: 10px 12px; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content > div) { display: grid; gap: 6px; min-width: 150px; }
-@media (max-width: 600px) { .hint { top: auto; bottom: 28px; width: calc(100% - 20px); max-width: none; } }
+@media (max-width: 600px) { .hint { top: auto; bottom: 90px; width: calc(100% - 20px); max-width: none; } }
 </style>

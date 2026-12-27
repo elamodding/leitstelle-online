@@ -185,5 +185,11 @@
   {"key": "WSP", "label": "Streifenwagen der Wasserschutzpolizei", "labelPlural": "Streifenwagen der Wasserschutzpolizei"},
   {"key": "WSPBOOT", "label": "Polizeiboot", "labelPlural": "Polizeiboote"},
   {"key": "BALM", "label": "Kontrollwagen Güterverkehr", "labelPlural": "Kontrollwagen Güterverkehr"},
-  {"key": "WAAGE", "label": "Mobile Lkw-Waage", "labelPlural": "Mobile Lkw-Waagen"}
+  {"key": "WAAGE", "label": "Mobile Lkw-Waage", "labelPlural": "Mobile Lkw-Waagen"},
+  {"key": "KRAFTSTOFF", "label": "Kraftstoffversorgung", "labelPlural": "Kraftstoffversorgungen"},
+  {"key": "MAUT", "label": "Mautkontrollfahrzeug", "labelPlural": "Mautkontrollfahrzeuge"},
+  {"key": "PRUEFSTAND", "label": "Mobiler Bremsenprüfstand", "labelPlural": "Mobile Bremsenprüfstände"},
+  {"key": "EINGLEIS", "label": "Zweiwegefahrzeug mit Eingleisgerät", "labelPlural": "Zweiwegefahrzeuge mit Eingleisgerät"},
+  {"key": "FAHRDRAHT", "label": "Oberleitungsfahrzeug", "labelPlural": "Oberleitungsfahrzeuge"},
+  {"key": "REISEHILFE", "label": "Fahrzeug für Reisendenbetreuung", "labelPlural": "Fahrzeuge für Reisendenbetreuung"}
 ]

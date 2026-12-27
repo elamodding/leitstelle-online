@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.73.0
+
+Das THW bekommt ein Wechselladerfahrzeug mit 14 Abrollbehältern, BALM und Notfallmanager der Bahn ziehen in eigene Gebäude, und beim Bauen findest du endlich alles wieder.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Neues Baufenster**
+
+- **Was ist neu?** Die lange schmale Liste unter „Bauen“ ist weg. Stattdessen öffnet sich ein großes Fenster: links die Organisationen, rechts die Gebäude mit Preis, Stellplätzen, Erweiterungen und den
+  Fahrzeugen, die dort stehen können
+- **Bundespolizei, Zoll und Abschleppdienst** standen bisher ganz unten in der Liste und waren kaum zu finden. Jetzt haben sie links ihren eigenen Knopf. Die Bundespolizei hat Revier,
+  Bereitschaftspolizei, Fliegerstaffel, See und Akademie, der Abschleppdienst Betriebshof und Schule
+- **Suchen:** Oben suchst du nach dem Gebäude, aber auch nach einem Fahrzeug oder einer Erweiterung. „Drehleiter“ zeigt dir zum Beispiel, welche Wache eine haben kann
+- **Geht das schon?** Bei jedem Gebäude steht, was dir noch fehlt, etwa ein anderes Gebäude. Mit „Nur was ich jetzt bauen kann“ blendest du alles andere aus. Du siehst auch, wie viele du schon hast
+- „Nur vorplanen“, deine vorgeplanten Bauplätze und der Bereitstellungsraum sind im selben Fenster
+- Am Handy verdeckt ein klingelnder Notruf nicht mehr den Hinweis zum Platzieren
+
+**THW: Wechselladerfahrzeug und Abrollbehälter**
+
+- **WLF THW:** Das Wechselladerfahrzeug mit Ladekran (34.000 Credits) kaufst du im THW-Ortsverband. Es braucht keine Erweiterung, nur einen freien Stellplatz. Der Ladekran zählt auch ohne Behälter
+- **Wie funktioniert es?** Kaufe unter „Ausrüstung“ einen Abrollbehälter und setze ihn auf das WLF. Am Einsatzort kannst du ihn absetzen, dann ist das WLF wieder frei und holt den nächsten. So ersetzt ein
+  einziges Fahrzeug viele Anhänger
+- **Welche Behälter gibt es?** Jede Fachgruppe schaltet ihren eigenen frei und bringt gleich einen Platz dafür mit. Hast du die Fachgruppe schon, kannst du den Behälter sofort kaufen:
+  - Notversorgung: **AB Licht** mit Licht und Strom
+  - Räumen: **AB Mulde** für Schutt und **AB Bagger** mit Kompaktbagger
+  - Wassergefahren: **AB Boot**
+  - Ortung: **AB Ortung**
+  - Wasserschaden: **AB Pumpe** mit 20.000 Litern in der Minute
+  - Schwere Bergung: **AB Bergung**
+  - Elektroversorgung: **AB NEA 400**, zählt als große und als normale Netzersatzanlage
+  - Führung: **AB Führung**
+  - Logistik: **AB Küche THW**
+  - Einsatz-Gerüstsystem: **AB EGS**
+  - Materialwirtschaft: **AB Werkstatt**
+  - Verbrauchsgüter: **AB Kraftstoff** für Aggregate und Einsatzfahrzeuge
+  - Brückenbau: **AB Brücke**
+- **Ausbildung:** Manche Behälter brauchen dieselben Lehrgänge wie die Anhänger der Fachgruppe, zum Beispiel Pumpe und Bagger
+- **Anhänger EGS:** Den Anhänger mit dem Einsatz-Gerüstsystem kaufst du jetzt ohne Erweiterung. Die Erweiterung schaltet dafür den AB EGS frei
+
+**BALM: Kontrollstelle**
+
+- **Was ist das?** Das Bundesamt für Logistik und Mobilität prüft Lkw und Busse: Maut, Gewicht, Technik und Ruhezeiten. Es hat jetzt ein eigenes Gebäude (55.000 Credits, ab 2 Gebäuden) unter „Polizei“.
+  Beim Bau sind sechs Leute dabei, die den Lehrgang schon haben
+- **Neue Fahrzeuge:** Mautkontrollfahrzeug (Erweiterung „Mautkontrolle“) und Prüffahrzeug mit mobilem Bremsenprüfstand („Technische Unterwegskontrolle“). Das Kontrollfahrzeug gibt es sofort, die Waage mit
+  „Mobile Lkw-Waage“
+- **Mehr Reichweite:** In drei Stufen wächst das Einsatzgebiet, jede bringt zwei Einsätze mehr zugleich
+
+**Notfallmanagement der Bahn**
+
+- **Was ist das?** Ein eigenes Gebäude (50.000 Credits, ab 2 Gebäuden) unter „Bundespolizei“. Von hier fahren die Notfallmanager zu allem, was auf und neben den Gleisen passiert
+- **Neue Fahrzeuge:** Zweiwegefahrzeug mit Eingleisgerät („Notfalltechnik zum Eingleisen“), Montagefahrzeug für Oberleitungen („Oberleitungstrupp“) und Kleinbus für Reisendenbetreuung
+  („Reisendenbetreuung“)
+- **Und meine bisherigen Wachen?** Bleiben, wie sie sind. Polizeireviere mit „Güterverkehrskontrolle“, Bundespolizeireviere mit „Bahnpolizei“ und Feuerwachen mit „Notfallmanager der Bahn“ behalten ihre
+  Fahrzeuge und bekommen dieselben Einsätze wie die neuen Gebäude, soweit sie die Fahrzeuge dafür haben
+
+**68 neue Einsätze**
+
+- 26 für das BALM, zum Beispiel qualmende Bremsen am Auflieger, Klassenfahrt im klapprigen Reisebus und eine Großkontrolle an der Autobahn
+- 24 für die Bahn, zum Beispiel eine entgleiste Lok auf der Weiche, ein gerissener Fahrdraht und gestrandete Reisende in der Nacht
+- 18 für das THW, passend zu den neuen Behältern: Strom für ein ganzes Krankenhaus, eine überflutete Tiefgarage oder ein Campingplatz auf einer Insel
+
 ## 0.72.0
 
 Aus der Leitstelle wird ein richtiger Arbeitsplatz: Deine Disponenten sammeln Erfahrung, arbeiten in Schichten und halten sich an deine Regeln.

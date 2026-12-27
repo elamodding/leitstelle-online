@@ -89,7 +89,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'training', title: 'Lehrgänge', text: 'Spezialfahrzeuge und viele Einsätze verlangen Fachkräfte. Die bildest du in einer Schule aus.',
-      points: ['Jede Organisation hat ihre eigene Schule, sie steht im Baumenü.', 'In den Details der Schule wählst du unter „Lehrgänge“ den Kurs und die Leute aus.', 'Während des Lehrgangs fehlen sie auf der Wache. Schicke also nicht alle zugleich.', 'Im Verbund darfst du auch die gemeinsamen Schulen nutzen.'],
+      points: ['Jede Organisation hat ihre eigene Schule, sie steht im Baufenster.', 'In den Details der Schule wählst du unter „Lehrgänge“ den Kurs und die Leute aus.', 'Während des Lehrgangs fehlen sie auf der Wache. Schicke also nicht alle zugleich.', 'Im Verbund darfst du auch die gemeinsamen Schulen nutzen.'],
       picture: 'training', lesson: 'training',
     },
     {
