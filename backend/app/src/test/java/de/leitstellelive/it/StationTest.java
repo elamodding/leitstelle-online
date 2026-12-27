@@ -621,7 +621,7 @@ class StationTest extends StaffFixtures {
         assertThat(salaries.run(player.id)).isNotNull();
         assertThat(credits(player)).isEqualTo(rest - officers * 20L);
 
-        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'wasserrettungswache') WHERE id = :id").param("id", police).update();
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'wasserrettungswache'), extensions_json = '[]' WHERE id = :id").param("id", police).update();
         assertThat(salaries.run(player.id)).isNull();
     }
 
