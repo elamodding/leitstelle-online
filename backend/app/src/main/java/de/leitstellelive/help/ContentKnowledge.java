@@ -10,10 +10,12 @@ import de.leitstellelive.content.Catalog.Training;
 import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Organization;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.help.Piece.Source;
 import de.leitstellelive.missions.RequirementRules;
+import de.leitstellelive.staff.CourseService;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,8 +38,10 @@ class ContentKnowledge implements KnowledgeSource {
     private final Prices prices;
     private final RequirementRules rules;
     private final Json json;
+    private final GameSettings settings;
 
-    ContentKnowledge(Catalog catalog, Prices prices, RequirementRules rules, Json json) {
+    ContentKnowledge(Catalog catalog, Prices prices, RequirementRules rules, Json json, GameSettings settings) {
+        this.settings = settings;
         this.catalog = catalog;
         this.prices = prices;
         this.rules = rules;
@@ -71,7 +75,7 @@ class ContentKnowledge implements KnowledgeSource {
     }
 
     private Stream<String> building(BuildingType b, Names names) {
-        return Stream.of(org(b.org()), "Preis " + credits(prices.building(b.cost())), "Bauzeit " + minutes(b.capacity().buildMinutes()),
+        return Stream.of(org(b.org()), "Preis " + credits(prices.building(b.cost())), "Bauzeit " + building(b.capacity().buildMinutes()),
                 b.baseSlots() > 0 ? b.baseSlots() + " Stellplätze zu Beginn" : "",
                 "ALLIANCE".equals(b.capacity().owner()) ? "Nur der Verbund kann es bauen" : "BOTH".equals(b.capacity().owner()) ? "Spieler und Verbünde können es bauen" : "",
                 b.capacity().minBuildings() > 0 ? "Ab " + b.capacity().minBuildings() + " eigenen Gebäuden" : "",
@@ -85,7 +89,7 @@ class ContentKnowledge implements KnowledgeSource {
     }
 
     private Stream<String> extension(Extension e, Names names) {
-        return Stream.of("Preis " + credits(prices.building(e.cost())), "Bauzeit " + minutes(e.minutes()), e.slots() > 0 ? "Bringt " + e.slots() + " Stellplätze" : "",
+        return Stream.of("Preis " + credits(prices.building(e.cost())), "Bauzeit " + building(e.minutes()), e.slots() > 0 ? "Bringt " + e.slots() + " Stellplätze" : "",
                 e.requires().isEmpty() ? "" : "Braucht vorher: " + e.requires().stream().map(names::extension).distinct().collect(Collectors.joining(", ")),
                 e.unlocks().isEmpty() ? "" : "Schaltet frei: " + e.unlocks().stream().map(names::goods).distinct().collect(Collectors.joining(", ")));
     }
@@ -97,14 +101,14 @@ class ContentKnowledge implements KnowledgeSource {
 
     private Stream<String> training(Training t, Names names) {
         return Stream.of("Gibt es hier: " + Stream.concat(Stream.of(t.school()), t.alsoAt().stream()).map(names::building).distinct().collect(Collectors.joining(", ")),
-                "Dauer " + minutes(t.durationMinutes()), "Preis " + credits(t.cost()) + " je Person",
+                "Dauer " + minutes(CourseService.length(t.durationMinutes() * settings.getDouble("trainings.durationFactor")) / 60_000.0), "Preis " + credits(t.cost()) + " je Person",
                 t.requires().isEmpty() ? "" : "Braucht vorher: " + t.requires().stream().map(catalog::trainingName).collect(Collectors.joining(", ")), t.description() == null ? "" : t.description());
     }
 
     private Stream<String> mission(MissionTemplate t) {
         String needs = rules.evaluate(json.read(t.requirementsJson(), JsonNode.class), List.of()).stream().map(s -> s.required() + " " + s.label()).collect(Collectors.joining(", "));
         List<String> extensions = StreamSupport.stream(t.unlock().path("extensions").spliterator(), false).map(JsonNode::asText).toList();
-        return Stream.of(org(t.org()), "Braucht: " + needs, credits(t.credits()),
+        return Stream.of(org(t.org()), "Braucht: " + needs, credits(Math.round(t.credits() * settings.getDouble("economy.missionCreditsFactor"))),
                 extensions.isEmpty() ? "" : "Entsteht nur mit einer passenden Erweiterung");
     }
 
@@ -128,8 +132,12 @@ class ContentKnowledge implements KnowledgeSource {
         return NumberFormat.getInstance(Locale.GERMANY).format(amount) + " Credits";
     }
 
-    private static String minutes(int minutes) {
-        return minutes < 60 ? minutes + " Minuten" : NumberFormat.getInstance(Locale.GERMANY).format(Math.round(minutes / 6.0) / 10.0) + " Stunden";
+    private String building(int minutes) {
+        return minutes(Math.min(minutes * settings.getDouble("construction.timeFactor"), settings.getLong("construction.maxHours") * 60));
+    }
+
+    private static String minutes(double minutes) {
+        return minutes < 60 ? Math.round(minutes) + " Minuten" : NumberFormat.getInstance(Locale.GERMANY).format(Math.round(minutes / 6.0) / 10.0) + " Stunden";
     }
 
     /** Namen zu Schlüsseln und wo es etwas zu kaufen gibt. */

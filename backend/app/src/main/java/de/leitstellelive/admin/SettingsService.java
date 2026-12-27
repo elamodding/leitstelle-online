@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -402,7 +403,7 @@ class SettingsService implements KnowledgeSource {
     /** Damit beantwortet der Fragen-Kanal auf Discord Fragen nach Zahlen. Technisches und die KI selbst bleiben außen vor. */
     @Override
     public List<Piece> pieces() {
-        return DEFINITIONS.stream().filter(d -> !INTERNAL.contains(d.group)).map(d -> new Piece(Piece.Source.SETTING, d.group, d.label + ": " + shown(d), 1)).toList();
+        return DEFINITIONS.stream().filter(d -> !INTERNAL.contains(d.group) && !d.key.contains(".ai") && !d.key.startsWith("social.")).map(d -> new Piece(Piece.Source.SETTING, d.group, d.label + ": " + shown(d), 1)).toList();
     }
 
     /** Eine abgeschaltete Funktion hebt alles auf, was das Handbuch über sie sagt. */
@@ -410,7 +411,10 @@ class SettingsService implements KnowledgeSource {
     public String always() {
         String off = DEFINITIONS.stream().filter(d -> d.group.equals("Funktionen") && !settings.getBoolean(d.key)).map(Definition::label)
                 .collect(Collectors.joining("; "));
-        return off.isEmpty() ? "" : "Diese Funktionen sind zurzeit abgeschaltet: " + off;
+        String closed = DEFINITIONS.stream().filter(d -> d.group.equals("Organisationen") && !settings.getBoolean(d.key)).map(Definition::label)
+                .collect(Collectors.joining("; "));
+        return Stream.of(off.isEmpty() ? "" : "Diese Funktionen sind zurzeit abgeschaltet: " + off,
+                closed.isEmpty() ? "" : "Diese Organisationen sind zurzeit abgeschaltet: " + closed).filter(s -> !s.isEmpty()).collect(Collectors.joining("\n"));
     }
 
     private String shown(Definition d) {

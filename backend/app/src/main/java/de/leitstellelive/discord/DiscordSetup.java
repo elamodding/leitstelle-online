@@ -663,7 +663,7 @@ final class DiscordSetup {
             return;
         }
         Set<Permission> wanted = closed(access);
-        if (denied.containsAll(wanted)) {
+        if (denied.containsAll(wanted) && !(access == Access.ASK && denied.contains(Permission.MESSAGE_SEND))) {
             return;
         }
         channel.upsertPermissionOverride(guild.getSelfMember()).grant(allowed()).complete();

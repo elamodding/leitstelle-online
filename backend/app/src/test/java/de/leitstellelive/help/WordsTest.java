@@ -16,8 +16,18 @@ class WordsTest {
 
     @Test
     void askingUsesTheWordsOfTheGame() {
-        assertThat(Words.asked("Wie verdiene ich Geld?")).contains("credit");
+        assertThat(Words.asked("Wie verdiene ich Geld?")).containsAll(Words.of("Credits"));
         assertThat(Words.asked("Wie trete ich einem Verband bei?")).contains("verbund");
+        assertThat(Words.asked("Gibt es das als App?")).containsAll(Words.of("Browser"));
+        assertThat(Words.asked("Kann ich meinen Account löschen?")).containsAll(Words.of("Konto"));
         assertThat(Words.asked("Hallo, danke!")).isEmpty();
+        assertThat(Words.of("Was kostet eine Leitstelle in Leitstelle-Live?")).containsExactlyElementsOf(Words.of("kostet Leitstelle"));
+    }
+
+    @Test
+    void thanksAreNoQuestion() {
+        assertThat(Words.smallTalk("Vielen Dank, alles klar!")).isTrue();
+        assertThat(Words.smallTalk("Super, danke dir!")).isTrue();
+        assertThat(Words.smallTalk("Passt so, Fahrzeug fehlt")).isFalse();
     }
 }

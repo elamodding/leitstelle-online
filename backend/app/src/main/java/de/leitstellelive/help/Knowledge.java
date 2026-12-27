@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -46,6 +47,8 @@ public class Knowledge {
     private static final double WORTH = 0.2;
 
     private final List<KnowledgeSource> sources;
+    /** Zählt Änderungen. Ein Stand, der davor begonnen wurde, gilt nicht mehr. */
+    private final AtomicLong changes = new AtomicLong();
     private volatile Index index;
 
     Knowledge(List<KnowledgeSource> sources) {
@@ -54,17 +57,19 @@ public class Knowledge {
 
     @TransactionalEventListener(fallbackExecution = true)
     void onWorld(WorldChanged event) {
+        changes.incrementAndGet();
         index = null;
     }
 
     @TransactionalEventListener(fallbackExecution = true)
     void onCatalog(CatalogChanged event) {
+        changes.incrementAndGet();
         index = null;
     }
 
-    /** Steht nichts darin, wonach sich suchen ließe? */
-    public static boolean empty(String question) {
-        return Words.asked(question).isEmpty();
+    /** Ein „Danke“ oder „Hallo“ statt einer Frage. */
+    public static boolean smallTalk(String question) {
+        return Words.smallTalk(question);
     }
 
     /**
@@ -139,6 +144,7 @@ public class Knowledge {
     private Index index() {
         Index now = index;
         if (now == null || Instant.now().isAfter(now.until)) {
+            long before = changes.get();
             List<Entry> entries = sources.stream().flatMap(s -> s.pieces().stream()).map(Knowledge::entry).toList();
             Map<String, List<Integer>> places = new HashMap<>();
             for (int i = 0; i < entries.size(); i++) {
@@ -147,6 +153,9 @@ public class Knowledge {
             }
             now = new Index(Instant.now().plus(FRESH), entries, places, sources.stream().map(KnowledgeSource::always).filter(a -> !a.isEmpty()).collect(Collectors.joining("\n")));
             index = now;
+            if (changes.get() != before) {
+                index = null;
+            }
         }
         return now;
     }

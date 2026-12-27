@@ -8,6 +8,8 @@ CREATE TABLE discord_questions (
     answer     text,
     sure       boolean,
     helpful    boolean,
+    -- zählt für die Grenzen je Stunde und Tag, bei Störungen der KI nicht
+    counts     boolean     NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX discord_questions_created ON discord_questions (created_at);

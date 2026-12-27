@@ -856,7 +856,7 @@ public class DiscordBot extends ListenerAdapter {
                                 new OptionData(OptionType.STRING, "antworten", "2 bis 10 Antworten, getrennt mit |", true).setMaxLength(600),
                                 new OptionData(OptionType.INTEGER, "stunden", "Wie lange? Sonst 24 Stunden", false).setRequiredRange(1, 168),
                                 new OptionData(OptionType.BOOLEAN, "mehrfach", "Mehrere Antworten erlauben?", false)),
-                Commands.slash("frage", "Stell der KI eine Frage zum Spiel, nur du siehst die Antwort")
+                Commands.slash("frage", "Stell der KI eine Frage zum Spiel, die Antwort steht nicht im Kanal")
                         .addOptions(new OptionData(OptionType.STRING, "text", "Was willst du wissen?", true).setMaxLength(DiscordQuestions.LONGEST)),
                 Commands.slash("profil", "Zeigt dein verknüpftes Spielkonto"),
                 Commands.slash("verknuepfen", "Verknüpft Discord mit deinem Spielkonto")

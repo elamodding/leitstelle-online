@@ -626,8 +626,8 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(discord.channel("willkommen").get("name").asText()).isEqualTo("👋┃willkommen");
         assertThat(discord.role("Feuerwehr").toString()).contains("🚒 Feuerwehr", String.valueOf(0xE53935));
-        // Das Tagesquiz kann schon dazwischen erscheinen, es hat keinen Banner.
-        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz")).forEach(m -> {
+        // Tagesquiz und Fragen-Kanal können schon dazwischen erscheinen, sie haben keinen Banner.
+        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz") && !m.toString().contains("Frag die KI")).forEach(m -> {
             assertThat(m.get("content").asText()).isEmpty();
             assertThat(m.get("embeds")).hasSize(2);
         });
@@ -1378,7 +1378,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
                 .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Tickets", "Protokolle");
         assertThat(places(2)).startsWith("spiel.example.org", "Im Spiel", "Einsätze", "Mitglieder");
-        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "ankündigungen", "updates");
+        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "frag-die-ki", "ankündigungen", "updates");
         assertThat(discord.channel("ankündigungen").get("id").asText()).as("umgezogen, nicht neu").isEqualTo(news);
         assertThat(discord.channel("ankündigungen").get("parent_id").asText()).isEqualTo(id("Neuigkeiten"));
         assertThat(discord.channel("spiel.example.org").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);
@@ -2309,6 +2309,7 @@ class DiscordTest extends AdminFixtures {
             JsonNode list = owner.get(PATH + "/questions").body();
             assertThat(list).hasSize(3);
             assertThat(list.get(0).has("answer")).isFalse();
+            assertThat(db.sql("SELECT count(*) FROM discord_questions WHERE counts").query(Integer.class).single()).as("Störungen zählen nicht").isEqualTo(2);
             assertThat(list.get(1).get("sure").asBoolean()).isFalse();
             assertThat(list.get(2).get("helpful").asBoolean()).isFalse();
             assertThat(delete(owner, PATH + "/questions/" + first).body()).hasSize(2);
@@ -2342,6 +2343,8 @@ class DiscordTest extends AdminFixtures {
             eventually().until(() -> posts("frag-die-ki").toString().contains("Antwort auf Was ist ein RTW?"));
             assertThat(posts("frag-die-ki").toString()).contains("fragt:");
 
+            // Auch wenn aus der Antwort nichts wurde: Die KI hat gearbeitet, also zählt die Frage.
+            db.sql("UPDATE discord_questions SET answer = NULL, created_at = now() - interval '10 minutes'").update();
             discord.write(channel, LENA, "Und noch eine Frage?");
             eventually().until(() -> posts("frag-die-ki").toString().contains("schon 2 Fragen"));
             assertThat(asked).hasSize(2);
