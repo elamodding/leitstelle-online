@@ -205,6 +205,141 @@ class BlueprintTest extends IntegrationTest {
         assertThat(reading.get("lines")).hasSize(6);
     }
 
+    /** Listen echter Feuerwehren, die Spieler als unbekannt gemeldet haben. */
+    @Test
+    void readsTheFireVehiclesThatPlayersReportedAsMissing() {
+        Map<String, String> expected = new java.util.LinkedHashMap<>();
+        expected.put("Florian Dresden 01/59-01 - UHF", "uhf");
+        expected.put("Florian Dresden 02/67-06 - AB-Pumpen", "ab-pumpen");
+        expected.put("Florian Dresden 02/68-03 - AB-Universal 1 / Umweltschutz", "ab-universal");
+        expected.put("Florian Dresden 02/68-04 - AB-Universal 2 / Umweltschutz", "ab-universal");
+        expected.put("Florian Dresden 02/68-05 - AB-Ölwehr/Löschwasserrückhaltung", "ab-oelwehr");
+        expected.put("Florian Dresden 02/68-06 - AB-Ölsperre", "ab-oelsperre");
+        expected.put("Florian Dresden 02/68-07 - AB-Schaummittel", "ab-schaummittel");
+        expected.put("FwA-S-Boote 2 - Schlauchboote", "anh-rtb-1");
+        expected.put("FwA-MKS", "anh-mks");
+        expected.put("FwA-Kippmulde", "anh-kippmulde");
+        expected.put("AB-KatS 1", "ab-kats");
+        expected.put("Florian BMW 01/48-01 - VLF", "vlf");
+        expected.put("AB-STRAB", "ab-strab");
+        expected.put("AB-Pritsche (Wasser-/Eisrettung)", "ab-wasserrettung");
+        expected.put("FwA-Boot", "anh-mzb");
+        expected.put("Florian Dresden 04/59-01 - GW-HRD", "gw-hoehenrettung");
+        expected.put("Florian BMW 01/36-01 - LHRF", "hlf-20");
+        expected.put("AB-Großventilator", "ab-luefter");
+        expected.put("Florian Dresden 05/18-02 - GW-Brandschutzerziehung", "gw-brandschutzerziehung");
+        expected.put("Florian Dresden 05/67-02 - AB-Sondereinsatz", "ab-notunterkunft");
+        expected.put("Florian Leipzig 04/16-01 - ePKW bzw. FuDW", "kdow");
+        expected.put("Florian Leipzig 65/74-01 - GW-EV (Einsatzversorgung)", "gw-verpflegung");
+        expected.put("Florian Nossen 11/76-01 - Meldekrad", "krad-fw");
+        expected.put("AB-Belüftung mit LUF 60 - Löschraupe", "ab-belueftung");
+        expected.put("AB-Bau", "ab-bau");
+        expected.put("AB-Ölwehr", "ab-oelwehr");
+        expected.put("AB-Deichschutz", "ab-deichschutz");
+        expected.put("AB-Zelt", "ab-zelt");
+        expected.put("AB-Notunterkunft", "ab-notunterkunft");
+        expected.put("AB-Büro", "ab-einsatzleitung");
+        expected.put("AB-Atem-/Strahlenschutz", "ab-atem-strahlenschutz");
+        expected.put("AB-Hochvolt", "ab-hochvolt");
+        expected.put("2x Anh-MGV", "anh-luefter");
+        JsonNode reading = ok(player.post("/api/v1/blueprints/read", Map.of("text", "Berufsfeuerwehr\n" + String.join("\n", expected.keySet()), "type", "feuerwache")));
+        Map<String, String> found = new java.util.LinkedHashMap<>();
+        reading.get("lines").forEach(l -> found.put(l.get("text").asText(), l.path("key").asText()));
+        assertThat(found).isEqualTo(expected);
+        assertThat(reading.get("lines").get(expected.size() - 1).get("count").asInt()).isEqualTo(2);
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("uhf", 1), item("wlf", 2), item("ab-strab", 1), item("ab-pumpen", 1), item("ab-hochvolt", 1),
+                item("lf-20", 1), item("anh-kippmulde", 1))));
+        assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+    }
+
+    @Test
+    void readsDutyHoursReserveAndJumpCrews() {
+        JsonNode lines = ok(player.post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", """
+                Florian Dresden 03/82-02 - NEF (24 h)
+                Florian Dresden 03/83-02 - RTW (24 h)
+                Florian Dresden 03/83-20 - RTW-Neonat
+                (Springerbesatzung von BF-RTW)
+                Florian Dresden 03/83-21 (-22, -23) - RTW-MANV (Springerbesatzung von HLF 10)
+                Florian Dresden 03/82-01 - NEF (Reserve, Rotation mit 82-02)
+                Florian Dresden 03/83-01 - RTW (Reserve, Rotation mit 83-02 und -03)
+                Rettung 1/85-1 - KTW (Mo-Fr 7-19 Uhr, Sa 08:00 - 14:30 Uhr)
+                Rettung 1/83-4 - RTW (12 h)
+                Rettung 1/83-5 - RTW 19:00-07:00
+                KTW werktags 6 bis 16 Uhr
+                """))).get("lines");
+        assertThat(lines.findValuesAsText("key")).startsWith("nef", "rtw").contains("ktw");
+        assertThat(lines).hasSize(10);
+        assertThat(lines.get(0).hasNonNull("duty")).isFalse();
+        assertThat(lines.get(0).get("reserve").asBoolean()).isFalse();
+        assertThat(lines.get(2).get("note").asText()).startsWith("Springerbesatzung von BF-RTW");
+        assertThat(lines.get(3).get("key").asText()).isEqualTo("rtw");
+        assertThat(lines.get(3).get("note").asText()).startsWith("Springerbesatzung von HLF 10");
+        assertThat(lines.get(4).get("key").asText()).isEqualTo("nef");
+        assertThat(lines.get(4).get("reserve").asBoolean()).isTrue();
+        assertThat(lines.get(5).get("reserve").asBoolean()).isTrue();
+        assertThat(times(lines.get(6))).isEqualTo("1 07:00-19:00, 2 07:00-19:00, 3 07:00-19:00, 4 07:00-19:00, 5 07:00-19:00, 6 08:00-14:30");
+        assertThat(times(lines.get(7))).startsWith("1 07:00-19:00").endsWith("7 07:00-19:00");
+        assertThat(lines.get(7).get("note").asText()).contains("ohne Uhrzeit");
+        assertThat(times(lines.get(8))).startsWith("1 19:00-07:00").endsWith("7 19:00-07:00");
+        assertThat(times(lines.get(9))).startsWith("1 06:00-16:00").endsWith("5 06:00-16:00");
+    }
+
+    @Test
+    void dutyIsNotMistakenForNumbersOrOtherVehicles() {
+        JsonNode lines = ok(player.post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", """
+                RTW 1 - 24 h
+                Rettung 1/83-1 - RTW - 24 h
+                Florian SO 1/83-1 RTW (24 h)
+                Florian 1/83-1 (RTW, Mo-Fr 7-19 Uhr)
+                Florian 1/46-2 (HLF 20, Reserve)
+                KTW Mo-Do 7-16, Fr 7-13 Uhr
+                KTW Mo-Fr 7-12 Uhr und 13-17 Uhr
+                KTW 7-19 Uhr Mo-Fr, 8-14 Uhr Sa
+                RTW Mo-Fr 7-19 Uhr, Sa+So 24 h
+                RTW Mo-Fr 24 h, Sa/So 8-20 Uhr
+                RTW Sa/So 24 h
+                HLF 20
+                (DLK 23/12)
+                """))).get("lines");
+        assertThat(lines).hasSize(13);
+        for (int i : List.of(0, 1, 2)) {
+            assertThat(lines.get(i).hasNonNull("duty")).as(lines.get(i).get("text").asText()).isFalse();
+        }
+        assertThat(lines.get(3).get("key").asText()).isEqualTo("rtw");
+        assertThat(times(lines.get(3))).startsWith("1 07:00-19:00").endsWith("5 07:00-19:00");
+        assertThat(lines.get(4).get("key").asText()).isEqualTo("hlf-20");
+        assertThat(lines.get(4).get("reserve").asBoolean()).isTrue();
+        assertThat(times(lines.get(5))).startsWith("1 07:00-16:00").endsWith("4 07:00-16:00, 5 07:00-13:00");
+        assertThat(times(lines.get(6))).startsWith("1 07:00-17:00").endsWith("5 07:00-17:00");
+        assertThat(lines.get(6).get("note").asText()).contains("mehrere Zeiten");
+        assertThat(times(lines.get(7))).startsWith("1 07:00-19:00").endsWith("5 07:00-19:00, 6 08:00-14:00");
+        assertThat(times(lines.get(8))).startsWith("1 07:00-19:00").endsWith("5 07:00-19:00, 6 07:00-07:00, 7 07:00-07:00");
+        assertThat(times(lines.get(9))).startsWith("1 07:00-07:00").endsWith("5 07:00-07:00, 6 08:00-20:00, 7 08:00-20:00");
+        assertThat(times(lines.get(10))).isEqualTo("6 07:00-07:00, 7 07:00-07:00");
+        assertThat(lines.get(12).get("key").asText()).startsWith("dlk");
+    }
+
+    private static String times(JsonNode line) {
+        List<String> days = new java.util.ArrayList<>();
+        line.get("duty").get("days").forEach(d -> days.add(d.get("day").asInt() + " " + d.get("from").asText() + "-" + d.get("to").asText()));
+        return String.join(", ", days);
+    }
+
+    @Test
+    void vehiclesOfThePlanGetTheirDutyHoursAndReserve() {
+        money(50_000_000);
+        Map<String, Object> day = Map.of("days", List.of(Map.of("day", 1, "from", "07:00", "to", "19:00")), "reserve", false);
+        assertThat(player.post("/api/v1/blueprints", Map.of("name", "Hauptwache", "keep", 0, "plan",
+                plan(Map.of("key", "lf-20", "count", 1, "marks", List.of(Map.of("days", List.of(), "reserve", false)))))).status()).isEqualTo(400);
+        begin(0, plan(Map.of("key", "lf-20", "count", 3, "marks", List.of(Map.of("reserve", true), day))));
+        work(8);
+        assertThat(count("lf-20")).isEqualTo(3);
+        List<String> state = db.sql("SELECT reserve || ' ' || coalesce(duty_json -> 'days' -> 0 ->> 'from', 'immer') FROM vehicles WHERE user_id = :id ORDER BY id").param("id", player.id)
+                .query(String.class).list();
+        // Die Reserve wird zuletzt gekauft.
+        assertThat(state).containsExactly("false 07:00", "false immer", "true immer");
+    }
+
     /** Die neuen Fachgruppen passen mit allem, was dazugehört, in einen Ortsverband. */
     @Test
     void theNewReliefUnitsFitTogether() {

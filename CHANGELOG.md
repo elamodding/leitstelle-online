@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.92.0
+
+„Echte Wache übernehmen“ liest jetzt auch Dienstzeiten und Reservefahrzeuge aus der Liste. Dazu kommen viele Fahrzeuge und Abrollbehälter der Feuerwehr, die ihr als fehlend gemeldet habt.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Dienstzeiten und Reserve aus der Fahrzeugliste**
+
+Hinter vielen Fahrzeugen steht in echten Listen, wann sie besetzt sind. Fügst du so eine Liste unter „Bauen“ → „Echte Wache übernehmen“ ein, übernimmt das Spiel diese Angaben.
+
+- **Rund um die Uhr:** „(24 h)“ heißt, dass das Fahrzeug immer im Dienst ist
+- **Feste Zeiten:** Aus „(Mo–Fr 7–19 Uhr, Sa 8–14 Uhr)“ werden genau diese Dienstzeiten. Je Tag gibt es im Spiel eine Zeit. Stehen mehrere da oder nur „(12 h)“, füllt das Spiel sie sinnvoll aus und bittet dich, das zu prüfen
+- **Reserve:** Fahrzeuge mit „(Reserve, Rotation mit …)“ werden als Reserve eingestellt. Sie rücken nur aus, wenn du sie selbst auswählst. Unter gleichen Fahrzeugen werden sie zuletzt gekauft
+- **Springerbesatzung:** Solche Fahrzeuge werden erkannt, auch wenn die Klammer erst in der nächsten Zeile steht. Einstellen musst du nichts, freies Personal der Wache besetzt sie von selbst
+- **Vor dem Bau änderbar:** Unter jedem Fahrzeug im Vergleich steht „Dienst“. Ein Klick darauf öffnet Dienstzeit und Reserve. Nach dem Kauf stellt der Bauplan alles von selbst ein, später änderst du es wie immer am Fahrzeug
+
+**Neue Fahrzeuge der Feuerwehr**
+
+Alle vier kaufst du in der Feuerwache.
+
+- **UHF, Unfallhilfsfahrzeug Straßenbahn:** hebt und verschiebt entgleiste Bahnen. Es braucht den Ausbau „Bahnrettung“ und zwei Kräfte mit dem Lehrgang Bahnrettung
+- **VLF, Vorauslöschfahrzeug:** klein, schnell und mit 1.600 Litern Wasser. Es zählt als Löschfahrzeug
+- **GW-BSE, Gerätewagen Brandschutzerziehung:** für Besuche in Kindergärten, Schulen und Pflegeheimen
+- **Meldekrad:** erkundet im Stau und bringt Meldungen, wo der Funk versagt
+
+**15 neue Abrollbehälter und zwei Anhänger**
+
+Die Behälter fährt das WLF. Freigeschaltet werden sie mit einem Abrollbehälter-Stellplatz oder dem Gebäudekomplex, der AB-STRAB mit dem Ausbau „Bahnrettung“.
+
+- **Umwelt:** AB-Universal, AB-Ölwehr mit Löschwasserrückhaltung und AB-Ölsperre
+- **Wasser und Hochwasser:** AB-Pumpen mit 5.000 Litern je Minute, AB-Deichschutz, AB-Wasserrettung (auch für Eis) und AB-KatS
+- **Brand:** AB-Schaummittel mit 8.000 Litern, AB-Belüftung mit Löschraupe, AB-Hochvolt für brennende Elektroautos und AB-Atem-/Strahlenschutz
+- **Technische Hilfe:** AB-STRAB für Straßenbahnen und AB-Bau zum Abstützen
+- **Betreuung:** AB-Zelt für 50 und AB-Notunterkunft für 100 Personen
+- **Anhänger mit Kippmulde:** für Sand, Bindemittel und Schutt. Er steht auf einem Anhänger-Stellplatz
+- **Anhänger Motorkettensägen:** wenn nach einem Sturm viele Bäume zugleich zu räumen sind. Auch er steht auf einem Anhänger-Stellplatz
+
+**38 neue Einsätze**
+
+Damit die neuen Fahrzeuge auch etwas zu tun haben, gibt es passende Einsätze. Sie erscheinen, sobald du die passenden Fahrzeuge und Behälter hast:
+
+- entgleiste und zusammengestoßene Straßenbahnen, Personen unter der Bahn
+- Brandschutzerziehung in Kita, Schule und Pflegeheim, Räumungsübungen und Infostände
+- Erkundung mit dem Meldekrad bei Stau, Sturm und Funkloch
+- Löschwasser, das aufgefangen werden muss, und Ölsperren auf Fluss, Teich und im Hafen
+- Sickerstellen am Deich, überflutete Unterführungen und Keller
+- verschüttete Bauarbeiter, einsturzgefährdete Wände
+- umgestürzte Bäume auf Straßen und Dächern
+- brennende Elektroautos und Notunterkünfte nach Bränden
+
+**Mehr Bezeichnungen werden erkannt**
+
+Diese Schreibweisen ordnet „Echte Wache übernehmen“ jetzt richtig zu: GW-HRD (Höhenrettung), FwA-Boot, FwA-S-Boote und Schlauchboote, Anh-MGV und AB-Großventilator (Lüfter), RTW-Neonat, RTW-MANV, GW-EV (Einsatzversorgung), FuDW und ePKW (Funkdienstwagen), AB-Büro (Einsatzleitung) FwA-MKS (Motorkettensägen) sowie AB-Sondereinsatz und AB-Betreuung (Notunterkunft).
+
 ## 0.91.0
 
 Im Video-Fenster laufen jetzt deine eigenen Videos und YouTube. Und das Team kann allen Spielern direkt im Spiel eine Nachricht zeigen.

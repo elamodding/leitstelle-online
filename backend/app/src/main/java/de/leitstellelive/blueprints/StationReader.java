@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.vehicles.DutyHours;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.Normalizer;
@@ -32,8 +33,10 @@ class StationReader {
     /**
      * @param key   erkannter Fahrzeug- oder Ausrüstungstyp, {@code null} = nicht erkannt
      * @param sure  eindeutig erkannt, nicht nur über eine Sammelbezeichnung wie „LF“
+     * @param duty  Dienstzeiten aus der Liste, {@code null} = rund um die Uhr
+     * @param note  was der Spieler zum Dienst wissen soll, sonst {@code null}
      */
-    record Line(String text, String key, int count, boolean sure) {
+    record Line(String text, String key, int count, boolean sure, DutyHours duty, boolean reserve, String note) {
     }
 
     /**
@@ -53,9 +56,10 @@ class StationReader {
     /**
      * Eine Zeile, einmal zerlegt für alle Gebäudetypen.
      *
+     * @param full   die Wörter mit den Klammern zum Dienst, falls der Typ nur dort steht: „1/83-1 (RTW, 24 h)“
      * @param likely sieht nach einem Fahrzeug aus, auch wenn keines passt
      */
-    private record Entry(String text, List<String> words, Set<String> known, int count, boolean likely) {
+    private record Entry(String text, List<String> words, List<String> full, int count, boolean likely, LineTimes times) {
     }
 
     static final int MAX_LENGTH = 40_000;
@@ -232,9 +236,9 @@ class StationReader {
     }
 
     private static List<Entry> entries(List<String> rows) {
-        return rows.stream().map(row -> {
+        return joined(rows).stream().map(row -> {
             int count = 1;
-            String rest = DRIVE.matcher(row).replaceAll(" ").strip();
+            String rest = LineTimes.without(DRIVE.matcher(row).replaceAll(" ")).strip();
             Matcher front = FRONT_COUNT.matcher(rest);
             Matcher back = BACK_COUNT.matcher(rest);
             if (front.find()) {
@@ -245,18 +249,35 @@ class StationReader {
                 rest = rest.substring(0, back.start());
             }
             // Außer Dienst gestellte Fahrzeuge stehen zwar noch in der Liste, aber nicht mehr in der Halle.
-            List<String> words = RETIRED.matcher(row).find() ? List.of() : tokens(FORMER.matcher(rest).replaceAll(" "));
-            return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, Set.copyOf(words), Math.max(1, Math.min(MAX_COUNT, count)),
-                    VEHICLE_LIKE.matcher(row).find());
+            boolean retired = RETIRED.matcher(row).find();
+            List<String> words = retired ? List.of() : tokens(FORMER.matcher(rest).replaceAll(" "));
+            List<String> full = retired ? List.of() : tokens(FORMER.matcher(LineTimes.withoutOthers(DRIVE.matcher(row).replaceAll(" "))).replaceAll(" "));
+            return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, full, Math.max(1, Math.min(MAX_COUNT, count)),
+                    VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row));
         }).toList();
+    }
+
+    /** Eine Klammer allein in einer Zeile gehört zum Fahrzeug darüber, wenn sie nur etwas zum Dienst sagt: „(Springerbesatzung von BF-RTW)“. */
+    private static List<String> joined(List<String> rows) {
+        List<String> result = new ArrayList<>();
+        for (String row : rows) {
+            int last = result.size() - 1;
+            if (last >= 0 && LineTimes.without(row).isBlank() && (LineTimes.others(row) || !VEHICLE_LIKE.matcher(row).find()) && VEHICLE_LIKE.matcher(result.get(last)).find() && result.get(last).length() + row.length() < MAX_ROW) {
+                result.set(last, result.get(last) + " " + row);
+            } else {
+                result.add(row);
+            }
+        }
+        return result;
     }
 
     private static List<Line> lines(List<Entry> entries, List<Alias> aliases) {
         List<Line> result = new ArrayList<>();
         for (Entry entry : entries) {
-            Alias hit = match(entry, aliases);
+            Alias hit = match(entry.words, aliases);
+            hit = hit == null ? match(entry.full, aliases) : hit;
             if (hit != null || entry.likely) {
-                result.add(new Line(entry.text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure));
+                result.add(new Line(entry.text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure, entry.times.duty(), entry.times.reserve(), entry.times.note()));
             }
             if (result.size() >= MAX_LINES) {
                 break;
@@ -266,10 +287,10 @@ class StationReader {
     }
 
     /** Die längste passende Bezeichnung, damit „LF 20 KatS“ nicht als „LF 20“ gilt. */
-    private static Alias match(Entry entry, List<Alias> aliases) {
-        List<String> words = entry.words;
+    private static Alias match(List<String> words, List<Alias> aliases) {
+        Set<String> known = Set.copyOf(words);
         for (Alias alias : aliases) {
-            if (!entry.known.contains(alias.tokens.get(0))) {
+            if (!known.contains(alias.tokens.get(0))) {
                 continue;
             }
             for (int i = 0; i + alias.tokens.size() <= words.size(); i++) {

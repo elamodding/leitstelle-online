@@ -6,10 +6,12 @@ import { blockedBy } from '@/lib/build'
 import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
-import { choicesFor, fromReading, isLink, MAX_ITEMS, newLine, takeover, totalOf, wishOf } from '@/lib/takeover'
+import { dutyText } from '@/lib/duty'
+import { choicesFor, fromReading, isLink, MAX_ITEMS, newLine, takeover, totalOf, wishOf, type CompareLine } from '@/lib/takeover'
 import type { Org, StationDraft } from '@/lib/types'
 import { staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
+import DutyFields from './DutyFields.vue'
 import TakeoverReport from './TakeoverReport.vue'
 import TakeoverSummary from './TakeoverSummary.vue'
 import UiIcon from './UiIcon.vue'
@@ -73,6 +75,10 @@ watch(wish, (w, _, stop) => {
   stop(() => clearTimeout(timer))
 }, { immediate: true })
 
+/** Dienstzeit und Reserve gibt es nur für Fahrzeuge, nicht für Anhänger und Behälter. */
+const isVehicle = (key: string) => game.vehicleTypes.some((t) => t.key === key)
+const service = (l: CompareLine) => [l.duty?.days.length ? dutyText(l.duty) : 'rund um die Uhr', l.reserve && 'Reserve'].filter(Boolean).join(', ')
+
 /** Weitere Ausbauten, die zu keinem Fahrzeug gehören. */
 const further = computed(() => type.value?.extensions.filter((e) => !e.atBuild && !draft.value?.extensions.includes(e.key)) ?? [])
 function addExtension(event: Event) {
@@ -98,7 +104,7 @@ function choosePlace() {
 <template>
   <BaseDialog title="Echte Wache übernehmen" wide @close="emit('close')">
     <form v-if="!plan" id="takeover" class="body" @submit.prevent="read()">
-      <p>Füge die Fahrzeugliste einer echten Wache ein, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank: eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter. Du kannst auch den Text der ganzen Seite kopieren. Funkrufnamen und andere Angaben in der Zeile stören nicht. Mehrere gleiche gehen als „2x RTW“.</p>
+      <p>Füge die Fahrzeugliste einer echten Wache ein, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank: eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter. Du kannst auch den Text der ganzen Seite kopieren. Funkrufnamen und andere Angaben in der Zeile stören nicht. Mehrere gleiche gehen als „2x RTW“. Auch Dienstzeiten wie „(24 h)“ oder „(Mo–Fr 7–19 Uhr)“ und „(Reserve)“ werden übernommen.</p>
       <label>Fahrzeugliste
         <textarea v-model="text" class="input" rows="12" maxlength="40000" required placeholder="Freiwillige Feuerwehr Musterstadt&#10;ELW 1&#10;HLF 20&#10;DLK 23/12&#10;2x LF 10&#10;WLF&#10;AB-Atemschutz" />
       </label>
@@ -135,6 +141,12 @@ function choosePlace() {
             </select>
             <input v-model.number="l.count" class="input count" type="number" min="1" :max="MAX_ITEMS" :disabled="!l.key" :aria-label="`Anzahl für: ${l.text || 'eigene Zeile'}`" />
             <button class="btn btn-small btn-quiet" type="button" :aria-label="`Zeile entfernen: ${l.text || 'eigene Zeile'}`" @click="plan.lines = plan.lines.filter((x) => x.id !== l.id)"><UiIcon name="close" :size="14" /></button>
+            <details v-if="isVehicle(l.key)" class="service">
+              <summary>Dienst: {{ service(l) }}</summary>
+              <DutyFields v-model="l.duty" />
+              <label class="reserve"><input v-model="l.reserve" type="checkbox" /> Reserve: rückt nur aus, wenn du es selbst auswählst</label>
+            </details>
+            <small v-if="l.note && isVehicle(l.key)" class="service muted">{{ l.note }}</small>
           </li>
         </ul>
         <div class="more">
@@ -177,6 +189,10 @@ h3 { margin: 6px 0 0; font-size: 16px; }
 .lines .open, .lines .unsure { border-left-color: var(--fms-3); }
 .source { overflow-wrap: anywhere; }
 .source small { display: block; color: var(--fms-3); }
+.service { grid-column: 1 / -1; }
+.service summary { cursor: pointer; color: var(--text-muted); }
+.service[open] summary { margin-bottom: 8px; }
+.reserve { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; font-weight: 400; }
 .count { text-align: right; }
 .more { display: flex; flex-wrap: wrap; gap: 8px; }
 .more .input { flex: 1 1 200px; }

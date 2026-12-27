@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
-import { takeover, wishOf } from '@/lib/takeover'
+import { marksText, takeover, wishOf } from '@/lib/takeover'
 import type { StationDraft } from '@/lib/types'
 import { useBlueprints } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
@@ -19,6 +19,13 @@ const name = ref(takeover.value?.name || type.value?.name || '')
 const keep = ref(takeover.value?.keep ?? 0)
 const draft = ref<StationDraft>()
 const busy = ref(false)
+const nameOf = (key: string) => [...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === key)?.shortName ?? key
+/** Behälter und Anhänger haben keinen Dienst, und was am Bauplatz wegfällt, wird auch nicht eingestellt. */
+const marks = computed(() => {
+  if (!takeover.value || !draft.value) return ''
+  const planned = new Set(draft.value.items.map((i) => i.key))
+  return marksText({ ...wishOf(takeover.value), items: wishOf(takeover.value).items.filter((i) => planned.has(i.key) && game.vehicleTypes.some((t) => t.key === i.key)) }, nameOf)
+})
 const wish = () => ({ ...wishOf(takeover.value!), lat: props.position.lat, lon: props.position.lon })
 
 // Am Bauplatz kann ein Ausbau wegfallen, etwa eine Wasserrettung ohne Gewässer.
@@ -54,7 +61,8 @@ async function start() {
       <template v-if="draft">
         <section>
           <h3>Fahrzeuge und Ausrüstung</h3>
-          <p>{{ draft.items.map((i) => `${i.count > 1 ? `${i.count} × ` : ''}${[...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === i.key)?.shortName ?? i.key}`).join(', ') }}</p>
+          <p>{{ draft.items.map((i) => `${i.count > 1 ? `${i.count} × ` : ''}${nameOf(i.key)}`).join(', ') }}</p>
+          <p v-if="marks" class="muted">{{ marks }}. Das stellt der Plan nach dem Kauf von selbst ein.</p>
         </section>
         <TakeoverSummary :type="type" :draft="draft" />
         <p>Jetzt bezahlst du nur das Gebäude. Alles Weitere kauft und baut der Plan von selbst, einzeln und zum normalen Preis, auch wenn du nicht spielst. Fehlen Credits, wartet er. Du kannst ihn jederzeit anhalten oder abbrechen, Gebautes bleibt.</p>

@@ -1439,6 +1439,10 @@ export interface ReadLine {
   key?: string
   count: number
   sure: boolean
+  /** Dienstzeiten aus der Liste, leer heißt rund um die Uhr. */
+  duty?: DutyHours
+  reserve?: boolean
+  note?: string
 }
 /** Was der Server aus der Beschreibung einer echten Wache gelesen hat. `staffing`: VOLUNTEER, PROFESSIONAL oder der Schlüssel einer Art der Wache. */
 export interface StationReading {
@@ -1453,10 +1457,15 @@ export interface StationWish {
   type: string
   volunteer: boolean
   kind?: string
-  items: { key: string; count: number }[]
+  items: { key: string; count: number; marks?: VehicleMark[] }[]
   extensions: string[]
   lat?: number
   lon?: number
+}
+/** Einstellung eines Fahrzeugs nach dem Kauf. Ohne `days` ist es rund um die Uhr im Dienst. */
+export interface VehicleMark {
+  days?: DutyDay[]
+  reserve: boolean
 }
 /** Ausgerechneter Bauplan. `first` ist sofort fällig, `works` und `goods` nach und nach. `minutes` ohne Booster. */
 export interface StationDraft {

@@ -1,5 +1,6 @@
 package de.leitstellelive.blueprints;
 
+import de.leitstellelive.blueprints.BlueprintService.Mark;
 import de.leitstellelive.blueprints.StationPlanner.Draft;
 import de.leitstellelive.blueprints.StationPlanner.Item;
 import de.leitstellelive.buildings.BuildingService.Building;
@@ -8,6 +9,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.vehicles.DutyHours;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -18,6 +20,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,7 +44,20 @@ class BlueprintController {
                        @Size(max = StationReader.MAX_LENGTH, message = "Der Text ist zu lang.") String text, @Size(max = 60) String type) {
     }
 
-    record ItemRequest(@NotBlank @Size(max = 60) String key, @Min(1) @Max(StationPlanner.MAX_ITEMS) int count) {
+    /** @param days Dienstzeiten, {@code null} = rund um die Uhr */
+    record MarkRequest(@Size(max = 7) List<DutyHours.Day> days, boolean reserve) {
+        Mark checked() {
+            return new Mark(DutyHours.checked(days), reserve);
+        }
+    }
+
+    /** @param marks Dienstzeit und Reserve je Stück, {@code null} ohne */
+    record ItemRequest(@NotBlank @Size(max = 60) String key, @Min(1) @Max(StationPlanner.MAX_ITEMS) int count,
+                       @Size(max = StationPlanner.MAX_ITEMS) List<@NotNull @Valid MarkRequest> marks) {
+        /** Für jedes Stück eine Angabe. */
+        List<Mark> all() {
+            return IntStream.range(0, count).mapToObj(i -> marks == null || i >= marks.size() ? Mark.NONE : marks.get(i).checked()).toList();
+        }
     }
 
     /** @param kind Art der Wache, {@code null} ohne */
@@ -56,6 +75,10 @@ class BlueprintController {
                 throw ApiException.badRequest("Mehr als " + StationPlanner.MAX_ITEMS + " Fahrzeuge und Geräte gehen nicht in einen Plan.");
             }
             return items.stream().map(i -> new Item(i.key, i.count)).toList();
+        }
+
+        Map<String, List<Mark>> marks() {
+            return items.stream().collect(Collectors.toMap(ItemRequest::key, ItemRequest::all, (a, b) -> Stream.concat(a.stream(), b.stream()).toList()));
         }
 
         List<String> extras() {
@@ -107,7 +130,7 @@ class BlueprintController {
             throw ApiException.badRequest("Bitte wähle einen Bauplatz.");
         }
         BuildingType type = planner.station(body.plan.type);
-        return blueprints.start(user.id(), type, body.name.strip(), body.plan.position(), body.plan.volunteer, body.plan.kind, body.plan.wanted(), body.plan.extras(), body.keep);
+        return blueprints.start(user.id(), type, body.name.strip(), body.plan.position(), body.plan.volunteer, body.plan.kind, body.plan.wanted(), body.plan.extras(), body.plan.marks(), body.keep);
     }
 
     @PutMapping("/{id}")
