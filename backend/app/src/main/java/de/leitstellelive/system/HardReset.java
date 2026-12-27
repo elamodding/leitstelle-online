@@ -157,7 +157,7 @@ public class HardReset implements ApplicationRunner {
                     // Abschalten statt löschen, sonst gälte wieder ein alter Schlüssel aus der Serverkonfiguration.
                     ai.off();
                 }
-                case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "server_samples", "bulk_actions");
+                case LOGS -> clear("admin_audit_log", "login_log", "stats_samples", "player_days", "server_samples", "bulk_actions");
             }
         }
         // Erst am Ende, damit der Eintrag auch bleibt, wenn die Protokolle selbst gelöscht wurden.
