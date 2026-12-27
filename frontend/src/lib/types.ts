@@ -625,6 +625,8 @@ export interface Vehicle {
   airHorn?: boolean
   /** Mit Drohne an Bord, nur bei Typen mit `droneSeats` von Bedeutung. */
   drone?: boolean
+  /** Sofortbereitschaft bei der Bundeswehr. */
+  standby?: boolean
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
@@ -820,6 +822,26 @@ export interface EmergencyCall {
   options: { key: string; keyword: string; org: Org }[]
 }
 
+export type WeatherKind = 'CLEAR' | 'CLOUDY' | 'RAIN' | 'STORM' | 'THUNDER' | 'SNOW' | 'ICE' | 'FOG' | 'HEAT'
+
+export interface WeatherNow {
+  kind: WeatherKind
+  until: string
+  /** Tempo am Boden und in der Luft, 1 = wie immer. */
+  road: number
+  air: number
+}
+
+/** Bahnsperrung, Suche oder ein Schritt der Bombenentschärfung. `remainingMs` gilt für Tempo 1. */
+export interface MissionStage {
+  kind: 'CLOSURE' | 'SEARCH' | 'SECURE' | 'EVACUATE' | 'DEFUSE'
+  totalMs: number
+  remainingMs: number
+  speed: number
+  /** Fehlt, solange der Abschnitt ruht oder schon vorbei ist. */
+  endsAt?: string
+}
+
 export interface Mission {
   id: number
   version: number
@@ -873,6 +895,12 @@ export interface Mission {
   dispatcher?: string
   /** Abgesetzte Abrollbehälter aller Beteiligten. */
   containers: { id: number; userId: number; typeId: number }[]
+  /** Ab dann ist die Amtshilfe der Bundeswehr genehmigt, fehlt ohne Antrag. */
+  aidUntil?: string
+  /** Abschnitte vor der eigentlichen Arbeit. */
+  phases: MissionStage[]
+  /** Hilfe, die zusätzliche Credits bringt. */
+  extras: { kind: 'TOW' | 'PSNV' | 'CARE'; label: string; there: boolean; enroute: boolean; types: number[] }[]
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
   /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
@@ -1350,6 +1378,10 @@ export interface Limits {
   courseMaxWait: number
   /** Zuschlag, wenn ein Zugführer größere Einsätze vom Einsatzleitwagen aus führt, ab `leaderVehicles` Fahrzeugen vor Ort. */
   leaderBonus: number
+  /** Zuschlag je willkommener Zusatzhilfe. */
+  extraBonus: number
+  /** So viele Fahrzeuge einer Kaserne können in Sofortbereitschaft sein, mindestens die Hälfte. */
+  standbyVehicles: number
   leaderVehicles: number
   foundingCost: number
   maxMembers: number
@@ -1445,7 +1477,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

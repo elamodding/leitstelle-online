@@ -528,6 +528,231 @@
       ]
     },
     {
+      "key": "bpolrail",
+      "orgs": [
+        "federal-police"
+      ],
+      "words": [
+        "gleis",
+        "bahnsteig",
+        "zug",
+        "strecke",
+        "bahnhof",
+        "weiche",
+        "oberleitung",
+        "stellwerk"
+      ],
+      "first": [
+        "Wir sind am Bahnkörper und halten Abstand zum Gleis. Die Lage ist überschaubar.",
+        "Der Bereich am Bahnsteig ist abgesperrt, wir sprechen mit den Zeugen.",
+        "Hier warten viele Reisende. Wir schaffen uns erst einmal Platz.",
+        "Fahrdienstleitung und Zugpersonal sind mit im Boot, wir sehen uns um."
+      ],
+      "progress": [
+        "Der Bahnverkehr läuft hier nur eingeschränkt, wir kommen aber voran.",
+        "Aussagen sind aufgenommen, jetzt folgt die Spurensicherung am Gleis.",
+        "Die Reisenden sind informiert, die Stimmung bleibt ruhig."
+      ]
+    },
+    {
+      "key": "bpol",
+      "orgs": [
+        "federal-police"
+      ],
+      "words": [],
+      "first": [
+        "Wir haben Kontakt aufgenommen und klären gerade die Personalien.",
+        "Vor Ort ist es unübersichtlich, wir sichern zuerst nach außen ab.",
+        "Der erste Eindruck deckt sich mit der Meldung. Wir gehen jetzt näher heran."
+      ],
+      "progress": [
+        "Die Überprüfung läuft, die Rückmeldung zu den Dokumenten steht noch aus.",
+        "Wir haben die Lage im Griff und schreiben alles für den Bericht mit.",
+        "Der größte Teil ist geschafft, die letzten Befragungen laufen."
+      ]
+    },
+    {
+      "key": "customsharbour",
+      "orgs": [
+        "customs"
+      ],
+      "words": [
+        "container",
+        "hafen",
+        "schiff",
+        "boot",
+        "kai",
+        "kutter"
+      ],
+      "first": [
+        "Wir stehen an der Kaikante. Der betreffende Bereich ist gesperrt.",
+        "Die Papiere liegen vor, jetzt gleichen wir Nummern und Siegel ab.",
+        "Mit dem Hafenbetreiber ist gesprochen, wir haben freien Zugang."
+      ],
+      "progress": [
+        "Das Siegel ist geöffnet, wir arbeiten uns Reihe für Reihe durch die Ladung.",
+        "Die Ladung wird Stück für Stück geprüft, das zieht sich.",
+        "Der Großteil ist gesichtet, wir dokumentieren die Auffälligkeiten."
+      ]
+    },
+    {
+      "key": "customs",
+      "orgs": [
+        "customs"
+      ],
+      "words": [],
+      "first": [
+        "Wir haben uns ausgewiesen und beginnen mit der Kontrolle.",
+        "Die Beteiligten sind getrennt, wir befragen sie nacheinander.",
+        "Der erste Blick in die Unterlagen wirft Fragen auf."
+      ],
+      "progress": [
+        "Ware und Belege passen nicht überall zusammen, wir zählen nach.",
+        "Die Beweismittel werden verpackt und beschriftet.",
+        "Es fehlen nur noch ein paar Unterschriften, dann sind wir durch."
+      ]
+    },
+    {
+      "key": "eodblast",
+      "orgs": [
+        "eod"
+      ],
+      "words": [
+        "spreng",
+        "bombe",
+        "zünder"
+      ],
+      "first": [
+        "Der Fund ist freigelegt. Wir sehen uns zuerst den Zünder an.",
+        "Wir haben einen Blick auf das Kampfmittel, Ruhe hat jetzt Vorrang.",
+        "Der Gefahrenbereich ist festgelegt, wir arbeiten nur mit dem nötigsten Personal."
+      ],
+      "progress": [
+        "Der Zünder sitzt fest, wir setzen das nächste Werkzeug an.",
+        "Es geht langsam, aber planmäßig voran. Bitte weiter alle fernhalten.",
+        "Der schwierigste Handgriff ist gemacht, wir bereiten den Abtransport vor."
+      ]
+    },
+    {
+      "key": "eod",
+      "orgs": [
+        "eod"
+      ],
+      "words": [],
+      "first": [
+        "Wir sind am Fundort und haben uns einen Überblick verschafft.",
+        "Der Finder hat uns die Stelle gezeigt, wir sperren sie jetzt ab.",
+        "Das Stück ist stark verrostet. Wir bestimmen gerade die Art."
+      ],
+      "progress": [
+        "Die Umgebung wird mit der Sonde abgesucht, bisher ohne weiteren Fund.",
+        "Der Gegenstand ist bestimmt und kann verladen werden.",
+        "Wir verfüllen die Stelle und schreiben den Fundbericht."
+      ]
+    },
+    {
+      "key": "towingroad",
+      "orgs": [
+        "towing"
+      ],
+      "words": [
+        "autobahn",
+        "unfall",
+        "lkw",
+        "sattel",
+        "bus",
+        "tunnel"
+      ],
+      "first": [
+        "Wir stehen hinter der Absicherung und sehen uns die Anschlagpunkte an.",
+        "Das Fahrzeug steht ungünstig, wir müssen umsetzen, bevor wir ziehen können.",
+        "Der Verkehr läuft einspurig an uns vorbei. Wir fangen an."
+      ],
+      "progress": [
+        "Die Winde ist unter Last, es bewegt sich.",
+        "Das Fahrzeug ist angehoben, jetzt kommt die Sicherung.",
+        "Verladen ist fast erledigt, danach wird noch gekehrt."
+      ]
+    },
+    {
+      "key": "towing",
+      "orgs": [
+        "towing"
+      ],
+      "words": [],
+      "first": [
+        "Wir sind beim Kunden, das Fahrzeug steht wie beschrieben.",
+        "Der Schlüssel ist da, wir schauen zuerst nach dem Fehler.",
+        "Zum Rangieren ist wenig Platz, das bekommen wir aber hin."
+      ],
+      "progress": [
+        "Hier vor Ort lässt sich das nicht beheben, wir laden auf.",
+        "Die Räder sind verzurrt, gleich können wir losfahren.",
+        "Der Papierkram noch, dann sind wir wieder frei."
+      ]
+    },
+    {
+      "key": "bwsearch",
+      "orgs": [
+        "bundeswehr"
+      ],
+      "words": [
+        "such",
+        "vermisst",
+        "verschüttet"
+      ],
+      "first": [
+        "Die Abschnitte sind eingeteilt, die Suchkette setzt sich in Bewegung.",
+        "Wir haben die Karte abgeglichen und beginnen am letzten bekannten Ort.",
+        "Erste Trupps sind im Gelände, die Sicht ist mäßig."
+      ],
+      "progress": [
+        "Der erste Abschnitt ist ohne Ergebnis abgesucht, wir verschieben die Kette.",
+        "Wir haben eine Spur aufgenommen und verdichten dort die Suche.",
+        "Noch ist nichts gefunden, die Trupps bleiben dran."
+      ]
+    },
+    {
+      "key": "bwflood",
+      "orgs": [
+        "bundeswehr"
+      ],
+      "words": [
+        "deich",
+        "hochwasser",
+        "sandsack",
+        "flut",
+        "wasser"
+      ],
+      "first": [
+        "Wir sind am Wasser und legen die Reihenfolge der Abschnitte fest.",
+        "Die Füllstelle steht, die ersten Säcke gehen durch die Kette.",
+        "Der Pegel macht uns Sorgen, wir beginnen an der niedrigsten Stelle."
+      ],
+      "progress": [
+        "Die Kette läuft rund, der Abschnitt wächst sichtbar.",
+        "Es drückt an einer Stelle durch, wir verstärken dort.",
+        "Der Abschnitt hält, wir bessern nur noch nach."
+      ]
+    },
+    {
+      "key": "bundeswehr",
+      "orgs": [
+        "bundeswehr"
+      ],
+      "words": [],
+      "first": [
+        "Wir haben uns bei der Einsatzleitung gemeldet und unseren Auftrag erhalten.",
+        "Gerät ist abgeladen, die Trupps sind eingeteilt.",
+        "Die Erkundung läuft, danach legen wir los."
+      ],
+      "progress": [
+        "Der Auftrag läuft nach Plan, die Ablösung ist geregelt.",
+        "Wir liegen gut in der Zeit und halten Kontakt zur Einsatzleitung.",
+        "Der letzte Abschnitt ist in Arbeit, danach verlegen wir zurück."
+      ]
+    },
+    {
       "key": "general",
       "orgs": [
         "fire",
@@ -536,7 +761,12 @@
         "police",
         "water",
         "mountain",
-        "sea"
+        "sea",
+        "bundeswehr",
+        "federal-police",
+        "customs",
+        "eod",
+        "towing"
       ],
       "words": [],
       "first": [

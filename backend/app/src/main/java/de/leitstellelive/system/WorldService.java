@@ -152,6 +152,8 @@ public class WorldService {
         limits.put("missionRadius", radius);
         limits.put("terrainRadius", PlaceService.terrainReach(radius));
         limits.put("callBonus", settings.getDouble("calls.bonus"));
+        limits.put("extraBonus", settings.getDouble("missions.extraBonus"));
+        limits.put("standbyVehicles", settings.getLong("aid.standby"));
         limits.put("leaderBonus", settings.getDouble("missions.leaderBonus"));
         limits.put("leaderVehicles", settings.getLong("missions.leaderVehicles"));
         limits.put("graphicPacks", settings.getLong("graphics.maxPacks"));
@@ -168,7 +170,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

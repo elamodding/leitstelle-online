@@ -50,7 +50,7 @@ describe('Fahrzeugkauf', () => {
 
 describe('Abpumpen', () => {
   it('counts faster work into the progress', () => {
-    const mission = { durationSeconds: 100, workRemainingMs: 100_000, workSpeed: 2, workEndsAt: new Date(50_000).toISOString() } as Mission
+    const mission = { durationSeconds: 100, phases: [] as Mission['phases'], workRemainingMs: 100_000, workSpeed: 2, workEndsAt: new Date(50_000).toISOString() } as Mission
     expect(progressOf(mission, 0)).toBe(0)
     expect(progressOf(mission, 25_000)).toBe(0.5)
   })

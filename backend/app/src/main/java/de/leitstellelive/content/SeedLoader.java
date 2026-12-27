@@ -96,11 +96,11 @@ public class SeedLoader implements ApplicationRunner {
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
                             duration_seconds, credits, unlock_json, location_types_json, weight, season,
                             escalations_json, reinforcements_json, patients_json, prisoners_json, major,
-                            call_json)
+                            call_json, weather_json, procedure_json, extras_json)
                         VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
                             :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb,
                             :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb, :major,
-                            :call::jsonb)
+                            :call::jsonb, :weather::jsonb, :procedure::jsonb, :extras::jsonb)
                         ON CONFLICT (key) DO UPDATE SET
                             escalations_json = coalesce(mission_templates.escalations_json,
                                 excluded.escalations_json),
@@ -108,7 +108,10 @@ public class SeedLoader implements ApplicationRunner {
                                 excluded.reinforcements_json),
                             patients_json = coalesce(mission_templates.patients_json, excluded.patients_json),
                             prisoners_json = coalesce(mission_templates.prisoners_json, excluded.prisoners_json),
-                            call_json = coalesce(mission_templates.call_json, excluded.call_json)""")
+                            call_json = coalesce(mission_templates.call_json, excluded.call_json),
+                            weather_json = coalesce(mission_templates.weather_json, excluded.weather_json),
+                            procedure_json = coalesce(mission_templates.procedure_json, excluded.procedure_json),
+                            extras_json = coalesce(mission_templates.extras_json, excluded.extras_json)""")
                 .param("key", text(n, "key")).param("keyword", text(n, "keyword"))
                 .param("description", text(n, "description")).param("org", text(n, "org"))
                 .param("requirements", n.get("requirements").toString())
@@ -120,6 +123,9 @@ public class SeedLoader implements ApplicationRunner {
                         : n.get("reinforcements").toString())
                 .param("patients", object(n, "patients")).param("prisoners", object(n, "prisoners"))
                 .param("major", n.path("major").asBoolean())
+                .param("weather", n.has("weather") ? n.get("weather").toString() : "[]")
+                .param("procedure", n.has("procedure") ? n.get("procedure").toString() : "null")
+                .param("extras", n.has("extras") ? n.get("extras").toString() : "[]")
                 .param("call", n.has("call") ? n.get("call").toString() : "null").update());
         each("callsigns", n -> db.sql("INSERT INTO callsign_schemes VALUES (:key, :name, :patterns::jsonb) "
                         + "ON CONFLICT DO NOTHING")

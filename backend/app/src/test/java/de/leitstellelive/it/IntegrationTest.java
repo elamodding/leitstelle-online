@@ -89,8 +89,12 @@ abstract class IntegrationTest {
         settings.set("construction.timeFactor", 0);
         // Sonst begänne mitten in einem Test eine globale Großschadenslage.
         settings.set("global.auto", false);
+        // Kein Zufall durch Wetter, Fehlalarme und Funde.
+        settings.set("feature.weather", false);
+        settings.set("feature.surprises", false);
+        settings.set("customs.findShare", 0);
         // Hauptamtliche rücken in den meisten Tests sofort aus.
-        for (String org : List.of("fire", "ems", "police", "other")) {
+        for (String org : List.of("fire", "ems", "police", "other", "bundeswehr", "standby")) {
             settings.set("turnout.containerSeconds", 0);
             settings.set("turnout." + org + "MinSeconds", 0);
             settings.set("turnout." + org + "MaxSeconds", 0);
@@ -246,7 +250,7 @@ abstract class IntegrationTest {
                             .map(Catalog.TrainingNeed::key).toList()).toString() : "[]").update();
         }
         Response response = client.buy(stationId, type);
-        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
         assertThat(response.body().get("status").asInt()).isEqualTo(2);
         return response.body().get("id").asLong();
     }

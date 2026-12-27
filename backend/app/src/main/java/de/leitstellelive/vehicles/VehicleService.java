@@ -42,6 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class VehicleService implements JobHandler, ApplicationRunner {
 
     /** Berechnet die Rückfahrt eines freigegebenen Fahrzeugs. */
+    private static final String BUNDESWEHR = "bundeswehr";
     public static final String RETURN_JOB = "vehicle.return";
     /** Fahrt zum Folgeeinsatz. */
     public static final String NEXT_JOB = "vehicle.next";
@@ -101,6 +102,25 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         }
         Vehicle vehicle = add(userId, buildingId, type, Source.PURCHASE);
         return airHorn ? fitAirHorn(userId, vehicle.id()) : vehicle;
+    }
+
+    /** Nimmt ein Fahrzeug der Bundeswehr in die Sofortbereitschaft auf oder heraus. */
+    @Transactional
+    public Vehicle setStandby(long userId, long vehicleId, boolean standby) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        Building station = buildings.lock(known.buildingId()).orElseThrow();
+        if (!catalog.buildingType(station.typeId()).org().equals(BUNDESWEHR)) {
+            throw ApiException.badRequest("Sofortbereitschaft gibt es nur bei der Bundeswehr.");
+        }
+        long limit = Math.max(settings.getLong("aid.standby"), vehicles.ofBuilding(station.id()).size() / 2);
+        if (standby && !known.standby() && vehicles.countStandby(station.id()) >= limit) {
+            throw ApiException.conflict("In Sofortbereitschaft können hier höchstens " + limit + " Fahrzeuge sein. Nimm zuerst ein anderes heraus.");
+        }
+        vehicles.lock(vehicleId);
+        vehicles.setStandby(vehicleId, standby);
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return vehicles.find(vehicleId).orElseThrow();
     }
 
     /** Rüstet ein Presslufthorn nach, zum selben Preis wie beim Kauf. */
@@ -194,6 +214,9 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         db.sql("UPDATE vehicles SET bought_in = building_id WHERE id = :id").param("id", id).update();
         if (source != Source.ORDER) {
             equipment.requireVehicleRoom(building);
+        }
+        if (catalog.buildingType(building.typeId()).org().equals(BUNDESWEHR) && vehicles.countStandby(buildingId) < settings.getLong("aid.standby")) {
+            vehicles.setStandby(id, true);
         }
         equipment.coupleWaiting(buildingId, vehicles.find(id).orElseThrow());
         personnel.crewNew(id);

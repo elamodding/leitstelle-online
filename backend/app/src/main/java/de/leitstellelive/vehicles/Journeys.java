@@ -1,8 +1,10 @@
 package de.leitstellelive.vehicles;
 
 import de.leitstellelive.content.Catalog.VehicleType;
+import de.leitstellelive.content.WeatherService;
 import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Sql;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.rewards.BoosterService.Kind;
 import de.leitstellelive.routing.LatLon;
@@ -30,8 +32,10 @@ public class Journeys {
     private final GameSettings settings;
     private final DayNight dayNight;
     private final BoosterService boosters;
+    private final WeatherService weather;
 
-    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight, BoosterService boosters) {
+    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight, BoosterService boosters, WeatherService weather) {
+        this.weather = weather;
         this.routing = routing;
         this.settings = settings;
         this.dayNight = dayNight;
@@ -43,8 +47,10 @@ public class Journeys {
      *
      * @param userId Besitzer des Fahrzeugs, seine Booster gelten für die ganze Fahrt
      */
-    public Optional<Route> route(long userId, VehicleType type, LatLon from, LatLon to, boolean emergency) {
-        double boost = boost(userId);
+    public Optional<Route> route(long userId, VehicleType type, LatLon from, LatLon to, boolean wanted) {
+        // Ohne Blaulicht am Fahrzeug gibt es auch keine Sonderrechte.
+        boolean emergency = wanted && type.hasLights();
+        double boost = boost(userId) * weather.speedFactor(to, Sql.now(), type.isAirborne());
         Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost))
                 : routing.route(from, to).map(r -> r.faster(traffic(emergency) * type.speedFactor() * boost));
         return route.map(r -> r.withEmergency(emergency));
@@ -55,17 +61,18 @@ public class Journeys {
         List<LatLon> onRoad = starts.stream().filter(s -> !s.type.isAirborne()).map(Start::position).distinct().toList();
         List<RoutingClient.TravelTime> matrix = onRoad.isEmpty() ? List.of() : routing.matrix(onRoad, to);
         double boost = boost(userId);
-        double speed = traffic(emergency) * boost;
+        double air = boost * weather.speedFactor(to, Sql.now(), true);
+        boost *= weather.speedFactor(to, Sql.now(), false);
         List<TravelTime> result = new ArrayList<>();
         for (Start start : starts) {
             if (start.type.isAirborne()) {
-                Route flight = Route.straight(start.position, to, start.type.airSpeed() * boost);
+                Route flight = Route.straight(start.position, to, start.type.airSpeed() * air);
                 result.add(new TravelTime(Math.round(flight.timeMs() / 1000.0), Math.round(flight.distance())));
                 continue;
             }
             RoutingClient.TravelTime time = matrix.get(onRoad.indexOf(start.position));
             result.add(time == null ? null : new TravelTime(
-                    Math.round(time.timeMs() / (speed * start.type.speedFactor()) / 1000), Math.round(time.distance())));
+                    Math.round(time.timeMs() / (traffic(emergency && start.type.hasLights()) * boost * start.type.speedFactor()) / 1000), Math.round(time.distance())));
         }
         return result;
     }

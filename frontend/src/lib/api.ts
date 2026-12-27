@@ -1,4 +1,5 @@
 import type {
+  WeatherNow,
   AllianceEvents,
   CreatorCode,
   CreatorReward,
@@ -309,11 +310,12 @@ export const api = {
    * `busy` regelt Fahrzeuge, die gerade in einem anderen eigenen Einsatz gebunden sind: Mit `followUp` kommen sie
    * danach, mit `redirect` verlassen sie ihn sofort.
    */
-  alarm: (missionId: number, vehicleIds: number[], busy?: 'followUp' | 'redirect') =>
+  alarm: (missionId: number, vehicleIds: number[], busy?: 'followUp' | 'redirect', lights = true) =>
     request<{ alarmed: number[]; queued: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, {
       vehicleIds,
       redirect: busy === 'redirect',
       followUp: busy === 'followUp',
+      lights,
     }),
   /** `toChat`: auch im Verbundschat posten. */
   report: (missionId: number, text: string, toChat = false) =>
@@ -380,7 +382,11 @@ export const api = {
   reportChat: (id: number) => request<void>('POST', `/api/v1/chat/${id}/report`),
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
-  travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),
+  travelTimes: (missionId: number, lights = true) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times?lights=${lights}`),
+  /** Schickt eigene Fahrzeuge heim, die am Einsatz niemand mehr braucht. */
+  recallSurplus: (missionId: number) => request<{ vehicles: number }>('POST', `/api/v1/missions/${missionId}/recall-surplus`),
+  weather: (at: { lat: number; lon: number }) => request<WeatherNow>('GET', `/api/v1/weather?lat=${at.lat}&lon=${at.lon}`),
+  standby: (vehicleId: number, standby: boolean) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/standby`, { standby }),
   answerCall: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/call/answer`),
   saveProtocol: (missionId: number, fields: Protocol) =>
     request<void>('PUT', `/api/v1/missions/${missionId}/call/protocol`, { fields }),

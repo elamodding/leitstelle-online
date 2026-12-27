@@ -21,13 +21,18 @@ class SettingsService {
 
     enum Page { ECONOMY, SYSTEM }
 
-    /** FACTOR zeigt die Oberfläche als Prozentwert. */
-    enum Kind { INTEGER, DECIMAL, FACTOR, BOOLEAN }
+    /** FACTOR zeigt die Oberfläche als Prozentwert, CHOICE als Auswahlliste. */
+    enum Kind { INTEGER, DECIMAL, FACTOR, BOOLEAN, CHOICE }
 
-    record Definition(Page page, String group, String key, String label, Kind kind, double min, double max) {
+    /** @param options Texte der Auswahl, ihre Nummer ist der Wert */
+    record Definition(Page page, String group, String key, String label, Kind kind, double min, double max, List<String> options) {
+        Definition(Page page, String group, String key, String label, Kind kind, double min, double max) {
+            this(page, group, key, label, kind, min, max, List.of());
+        }
     }
 
-    record Setting(String group, String key, String label, Kind kind, double min, double max, JsonNode value) {
+    record Setting(String group, String key, String label, Kind kind, double min, double max, JsonNode value,
+                   List<String> options) {
     }
 
     static final List<Definition> DEFINITIONS = List.of(
@@ -162,14 +167,45 @@ class SettingsService {
                     Kind.INTEGER, 0, 900),
             system("Ausrückzeit hauptamtlicher Wachen", "turnout.emsMaxSeconds", "Rettungsdienst: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMinSeconds", "Polizei: kürzeste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMinSeconds", "Polizei, Bundespolizei und Zoll: kürzeste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMaxSeconds", "Polizei: längste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMaxSeconds", "Polizei, Bundespolizei und Zoll: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMinSeconds", "THW, Wasser-, Berg- und Seenotrettung: kürzeste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMinSeconds", "THW, Wasser-, Berg- und Seenotrettung, Kampfmittelräumdienst, Abschleppdienst: kürzeste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMaxSeconds", "THW, Wasser-, Berg- und Seenotrettung: längste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMaxSeconds", "THW, Wasser-, Berg- und Seenotrettung, Kampfmittelräumdienst, Abschleppdienst: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.bundeswehrMinSeconds", "Bundeswehr: kürzeste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.bundeswehrMaxSeconds", "Bundeswehr: längste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.standbyMinSeconds", "Bundeswehr, Sofortbereitschaft und Rettungsflieger: kürzeste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.standbyMaxSeconds", "Bundeswehr, Sofortbereitschaft und Rettungsflieger: längste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.seconds", "Amtshilfe: Sekunden bis zur Genehmigung", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.liaisonSeconds", "Amtshilfe mit eigenem Verbindungskommando in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.majorSeconds", "Amtshilfe bei Großlagen und Verbundseinsätzen in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.standby", "Sofortbereitschaft: so viele Fahrzeuge je Kaserne, mindestens aber die Hälfte aller", Kind.INTEGER, 0, 100),
+            system("Bundeswehr", "aid.convoySpeed", "Kolonne mit Feldjägern: Tempo im Vergleich zum langsamsten Fahrzeug, 100 % = keine Kolonnen", Kind.FACTOR, 1, 3),
+            system("Besondere Abläufe", "procedure.closureSeconds", "Bahnstrecke sperren ohne Polizei in Sekunden, 0 = nie sperren", Kind.INTEGER, 0, 3600),
+            system("Besondere Abläufe", "procedure.closurePoliceSeconds", "Bahnstrecke sperren mit der Polizei in Sekunden", Kind.INTEGER, 1, 3600),
+            system("Besondere Abläufe", "procedure.closureRailSeconds", "Bahnstrecke sperren mit Bundespolizei oder Notfallmanager in Sekunden", Kind.INTEGER, 1, 3600),
+            system("Besondere Abläufe", "procedure.searchShare", "Suche: Anteil an der Dauer des Einsatzes", Kind.FACTOR, 0, 0.9),
+            system("Besondere Abläufe", "procedure.secureShare", "Bombe: Anteil für den Sperrkreis", Kind.FACTOR, 0, 0.9),
+            system("Besondere Abläufe", "procedure.evacuateShare", "Bombe: Anteil für die Evakuierung", Kind.FACTOR, 0, 0.9),
+            system("Besondere Abläufe", "procedure.defuseShare", "Bombe: Anteil für die Entschärfung", Kind.FACTOR, 0, 0.9),
+            system("Fehlalarme", "surprises.falseShare", "Anteil der Einsätze, die sich als Fehlalarm herausstellen", Kind.FACTOR, 0, 1),
+            system("Fehlalarme", "surprises.mildShare", "Anteil der Einsätze, die harmloser sind als gemeldet", Kind.FACTOR, 0, 1),
+            system("Fehlalarme", "surprises.worseShare", "Anteil der Einsätze, die schlimmer sind als gemeldet", Kind.FACTOR, 0, 1),
+            factor("Einnahmen", "surprises.falseCredits", "Fehlalarm: Anteil der Vergütung", 0, 1),
+            factor("Einnahmen", "surprises.mildCredits", "Harmloser als gemeldet: Anteil der Vergütung", 0, 1),
+            factor("Einnahmen", "missions.extraBonus", "Zuschlag je willkommener Hilfe (Abschleppdienst, Krisenintervention, Betreuung)", 0, 2),
+            factor("Einnahmen", "customs.findShare", "Zoll: Wahrscheinlichkeit einer Sicherstellung", 0, 1),
+            factor("Einnahmen", "customs.findBonus", "Zoll: Prämie dafür im Verhältnis zur Vergütung", 0, 5),
+            system("Wetter", "weather.slowdown", "So viel langsamer wird es bei Glatteis oder Sturmflug höchstens", Kind.FACTOR, 0, 0.7),
+            system("Wetter", "weather.missionFactor", "Passende Einsätze kommen bei ihrem Wetter so viel häufiger vor", Kind.FACTOR, 1, 20),
+            new Definition(Page.SYSTEM, "Wetter", "weather.fixed", "Wetter für alle", Kind.CHOICE, 0, 9,
+                    List.of("wechselt von selbst", "klar", "bewölkt", "Regen", "Sturm", "Gewitter", "Schnee", "Glatteis", "Nebel", "Hitze")),
+            system("Funktionen", "feature.weather", "Wetter", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.surprises", "Fehlalarme und Lagen, die anders sind als gemeldet", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.procedures", "Bahnstrecken sperren, Suchgebiete, Bombenentschärfung in Abschnitten", Kind.BOOLEAN, 0, 1),
             system("Ausrückzeit hauptamtlicher Wachen", "turnout.containerSeconds", "Abrollbehälter aufziehen, auf jeder Wache, in Sekunden",
                     Kind.INTEGER, 0, 300),
             system("Ehrenamtliche Wachen", "volunteer.turnoutMinSeconds", "Kürzeste Ausrückzeit in Sekunden",
@@ -303,7 +339,7 @@ class SettingsService {
 
     List<Setting> of(Page page) {
         return DEFINITIONS.stream().filter(d -> d.page == page).map(d -> new Setting(d.group, d.key, d.label, d.kind,
-                d.min, d.max, settings.get(d.key))).toList();
+                d.min, d.max, settings.get(d.key), d.options)).toList();
     }
 
     /** @return Werte vor der Änderung, nur die tatsächlich geänderten */
@@ -340,7 +376,7 @@ class SettingsService {
     private static void check(Definition d, JsonNode value) {
         boolean valid = value != null && switch (d.kind) {
             case BOOLEAN -> value.isBoolean();
-            case INTEGER -> value.isIntegralNumber() && value.canConvertToLong();
+            case INTEGER, CHOICE -> value.isIntegralNumber() && value.canConvertToLong();
             case DECIMAL, FACTOR -> value.isNumber();
         };
         if (!valid || d.kind != Kind.BOOLEAN && (value.asDouble() < d.min || value.asDouble() > d.max)) {

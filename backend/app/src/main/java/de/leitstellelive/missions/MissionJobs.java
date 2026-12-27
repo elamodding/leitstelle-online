@@ -238,6 +238,27 @@ final class MissionJobs {
     }
 
     @Component
+    static class PhaseHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        PhaseHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return MissionService.PHASE_JOB;
+        }
+
+        @Override
+        public Instant run(long missionId) {
+            missions.phase(missionId);
+            return null;
+        }
+    }
+
+    @Component
     static class ExpireHandler implements JobHandler {
 
         private final MissionService missions;

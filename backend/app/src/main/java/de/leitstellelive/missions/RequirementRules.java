@@ -97,6 +97,9 @@ public class RequirementRules {
     @Component
     static class VehicleRule implements RequirementRule {
 
+        private static final String FEDERAL_CAR = "BPOL";
+        private static final String POLICE_CAR = "FUSTW";
+
         private final Catalog catalog;
 
         VehicleRule(Catalog catalog) {
@@ -113,6 +116,11 @@ public class RequirementRules {
             String role = requirement.get("role").asText();
             long required = requirement.get("count").asLong();
             long present = units.stream().filter(u -> u.type().hasRole(role)).count();
+            if (role.equals(FEDERAL_CAR) && present < required) {
+                // Am Bahnhof und an der Grenze springt die Landespolizei für höchstens die Hälfte des Bedarfs ein.
+                long helpers = units.stream().filter(u -> u.type().hasRole(POLICE_CAR) && !u.type().hasRole(role)).count();
+                present += Math.min(Math.min(helpers, required / 2), required - present);
+            }
             long missing = Math.max(0, required - present);
             return new Status(type(), role, "Fahrzeuge", catalog.role(role).labelFor(missing == 0 ? required : missing), required,
                     present);

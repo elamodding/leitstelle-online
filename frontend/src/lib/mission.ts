@@ -2,7 +2,7 @@ import { isRinging } from './call'
 import { formatNumber } from './format'
 import { lacking } from './needs'
 import { personsAtScene } from './persons'
-import type { Mission, MissionOrg, PersonKind, RequirementStatus } from './types'
+import type { Mission, MissionStage, MissionOrg, PersonKind, RequirementStatus } from './types'
 
 export type MissionPhase = 'open' | 'short' | 'enroute' | 'working'
 
@@ -19,7 +19,8 @@ export const isMajor = (mission: { major: boolean; special?: string }) => missio
 export function phaseOf(mission: Mission): MissionPhase {
   const alarmed = mission.vehiclesOnSite + mission.vehiclesEnroute + mission.queued.length > 0
   // Das letzte Fahrzeug kann schon mit einem Patienten unterwegs sein.
-  const begun = !!mission.workEndsAt || mission.workRemainingMs < mission.durationSeconds * 1000
+  const stage = currentStage(mission)
+  const begun = !!mission.workEndsAt || (!stage && progressOf(mission, 0) > 0) || !!stage?.endsAt
   if (lacking(mission).length) return alarmed || begun ? 'short' : 'open'
   if (mission.workEndsAt || waitsForTransport(mission)) return 'working'
   if (mission.vehiclesOnSite > 0 && mission.requirements.every((r) => r.present >= r.required)) return 'working'
@@ -33,11 +34,24 @@ export const PHASE_LABEL: Record<MissionPhase, string> = {
 /** Womit der Spieler am besten weitermacht: Notrufe, Unversorgtes, Lücken, dann alles, was von allein läuft. */
 const urgency = (mission: Mission) => (isRinging(mission) ? 0 : { open: 1, short: 2, enroute: 3, working: 4 }[phaseOf(mission)])
 
+export const STAGE_LABEL: Record<MissionStage['kind'], string> = {
+  CLOSURE: 'Strecke sperren', SEARCH: 'Suche', SECURE: 'Sperrkreis', EVACUATE: 'Evakuierung', DEFUSE: 'Entschärfung',
+}
+
+/** Vor der Arbeit steht noch dieser Abschnitt an. */
+export const currentStage = (mission: Mission) => mission.phases.find((p) => p.remainingMs > 0)
+
+export function stageProgress(stage: MissionStage, now: number): number {
+  const rest = stage.endsAt ? Math.min(stage.remainingMs, (new Date(stage.endsAt).getTime() - now) * stage.speed) : stage.remainingMs
+  return Math.min(1, Math.max(0, 1 - rest / stage.totalMs))
+}
+
 /** Fortschritt der Abarbeitung von 0 bis 1. */
 export function progressOf(mission: Mission, now: number): number {
   // Ein klingelnder Notruf hat noch keine Dauer.
   if (!mission.durationSeconds) return 0
-  const total = mission.durationSeconds * 1000
+  // Suche und Bombenentschärfung sind schon Teil der Dauer, das Sperren einer Strecke kommt dazu.
+  const total = mission.durationSeconds * 1000 - mission.phases.filter((p) => p.kind !== 'CLOSURE').reduce((sum, p) => sum + p.totalMs, 0)
   const remaining = mission.workEndsAt
     ? Math.min(mission.workRemainingMs, (new Date(mission.workEndsAt).getTime() - now) * mission.workSpeed)
     : mission.workRemainingMs
@@ -134,8 +148,13 @@ export function arrangeMissions(
 
 /** Weg eines Einsatzes und der Abschnitt, in dem er steht. Der Transport erscheint nur, wenn jemand weggebracht werden muss. */
 export function stepsOf(mission: Mission): { steps: string[]; now: number } {
-  const steps = ['Alarmieren', 'Anfahrt', 'Arbeit', ...mission.persons.some((p) => p.needsTransport || p.kind === 'PRISONER') ? ['Transport'] : [], 'Fertig']
-  if (waitsForTransport(mission)) return { steps, now: Math.min(3, steps.length - 2) }
-  if (mission.vehiclesOnSite || mission.workEndsAt) return { steps, now: 2 }
+  const stages = mission.phases.map((p) => STAGE_LABEL[p.kind])
+  const work = 2 + stages.length
+  const steps = ['Alarmieren', 'Anfahrt', ...stages, 'Arbeit', ...mission.persons.some((p) => p.needsTransport || p.kind === 'PRISONER') ? ['Transport'] : [], 'Fertig']
+  if (waitsForTransport(mission)) return { steps, now: Math.min(work + 1, steps.length - 2) }
+  if (mission.vehiclesOnSite || mission.workEndsAt) {
+    const stage = currentStage(mission)
+    return { steps, now: stage ? 2 + mission.phases.indexOf(stage) : work }
+  }
   return { steps, now: mission.vehiclesEnroute || mission.queued.length ? 1 : 0 }
 }

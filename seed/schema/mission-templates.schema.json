@@ -478,6 +478,40 @@
           "probability",
           "treatmentSeconds"
         ]
+      },
+      "weather": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "enum": [
+            "RAIN",
+            "STORM",
+            "SNOW",
+            "ICE",
+            "HEAT",
+            "FOG",
+            "THUNDER"
+          ]
+        }
+      },
+      "procedure": {
+        "enum": [
+          "CLOSURE",
+          "SEARCH",
+          "BOMB",
+          null
+        ]
+      },
+      "extras": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "enum": [
+            "TOW",
+            "PSNV",
+            "CARE"
+          ]
+        }
       }
     },
     "if": {

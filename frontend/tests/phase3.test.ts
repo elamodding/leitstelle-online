@@ -29,7 +29,7 @@ function mission(id: number, extra: Partial<Mission> = {}): Mission {
     address: 'Teststraße 1',
     credits: 100,
     durationSeconds: 100,
-    workRemainingMs: 100_000, workSpeed: 1,
+    phases: [], workRemainingMs: 100_000, workSpeed: 1,
     vehiclesEnroute: 0,
     vehiclesOnSite: 0,
     persons: [],

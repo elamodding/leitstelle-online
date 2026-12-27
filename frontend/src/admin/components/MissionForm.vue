@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Org } from '@/lib/types'
 import { PLACE_GROUPS } from '@/lib/places'
+import { WEATHER_LABEL } from '@/lib/weather'
 import { ORG_LABEL } from '../content-labels'
 import { useAdmin } from '../store'
 import type { MissionContent } from '../types'
@@ -34,6 +35,8 @@ function addReinforcement() {
     requirements: [{ type: 'vehicle', role: admin.choices?.roles[0]?.key ?? '', count: 1 }],
   })
 }
+const EXTRAS = [['TOW', 'Abschleppdienst'], ['PSNV', 'Krisenintervention'], ['CARE', 'Betreuungsdienst']] as const
+const weathers = Object.entries(WEATHER_LABEL) as [keyof typeof WEATHER_LABEL, string][]
 const extensions = computed(() => (admin.choices?.buildingTypes ?? []).flatMap((t) => t.extensions.map((e) => ({ value: e.key, label: `${t.name}: ${e.name}` }))))
 function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }) {
   model.value.unlock = { ...model.value.unlock, ...change }
@@ -43,6 +46,10 @@ function setBuilding(key: string, count: number) {
   if (count > 0) buildings[key] = count
   else delete buildings[key]
   setUnlock({ buildings })
+}
+function toggle<K extends 'extras' | 'weather'>(field: K, key: NonNullable<MissionContent[K]>[number]) {
+  const before = (model.value[field] ?? []) as (typeof key)[]
+  model.value[field] = (before.includes(key) ? before.filter((k) => k !== key) : [...before, key]) as MissionContent[K]
 }
 const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNumber || 0
 </script>
@@ -59,6 +66,19 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
     <RequirementsEditor v-model="model.requirements" />
     <PersonGroupForm v-model="model.patients" kind="patients" />
     <PersonGroupForm v-model="model.prisoners" kind="prisoners" />
+
+    <fieldset>
+      <legend>Ablauf</legend>
+      <div class="fields">
+        <label class="field">Vor der Arbeit
+          <select class="input" :value="model.procedure ?? ''" @change="model.procedure = (($event.target as HTMLSelectElement).value || undefined) as MissionContent['procedure']">
+            <option value="">nichts Besonderes</option><option value="CLOSURE">Bahnstrecke sperren</option><option value="SEARCH">Suche</option><option value="BOMB">Sperrkreis, Evakuierung, Entschärfung</option>
+          </select>
+        </label>
+      </div>
+      <p>Willkommene Hilfe, sie bringt zusätzliche Credits:</p>
+      <div class="group"><label v-for="[key, label] in EXTRAS" :key="key" class="check"><input type="checkbox" :checked="model.extras?.includes(key)" @change="toggle('extras', key)" /> {{ label }}</label></div>
+    </fieldset>
 
     <CallForm v-if="!single && !model.major" v-model="model.call" :mission="model" />
 
@@ -98,6 +118,10 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
           <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
         </label>
         <KeyPicker class="full" legend="Nur an Wachen mit einer dieser Erweiterungen" :options="extensions" :model-value="model.unlock?.extensions" @update:model-value="setUnlock({ extensions: $event })" />
+      </div>
+      <div class="group">
+        <strong>Nur bei diesem Wetter, ohne Auswahl immer</strong>
+        <label v-for="[key, label] in weathers" :key="key" class="check"><input type="checkbox" :checked="model.weather?.includes(key)" @change="toggle('weather', key)" /> {{ label }}</label>
       </div>
       <details class="places">
         <summary>Orte: {{ chosenPlaces }}</summary>

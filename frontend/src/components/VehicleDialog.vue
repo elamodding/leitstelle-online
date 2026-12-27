@@ -115,6 +115,8 @@ async function saveDuty() {
   busy.value = false
 }
 const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
+const military = computed(() => type.value?.org === 'bundeswehr' && type.value.capabilities.callsign !== 'sar')
+const toggleStandby = () => run(() => api.standby(props.id, !vehicle.value?.standby))
 const toggleDoctor = () => run(() => api.setDoctorPickup(props.id, !vehicle.value?.doctorPickup), true)
 const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
 async function rename() {
@@ -207,6 +209,14 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
         <DroneSwitch :vehicle="vehicle" @changed="draft = undefined; reload()" />
         <span class="muted">{{ vehicle.drone === false ? 'Zählt als normales MTF, die Drohne bleibt auf der Wache.' : 'Zählt als Drohneneinheit. Die Drohnensteuerer fahren zuerst mit, wer keinen Platz hat, bleibt auf der Wache.' }}</span>
       </div>
+    </template>
+
+    <template v-if="military">
+      <h3>Bereitschaft</h3>
+      <label class="text doctor">
+        <input type="checkbox" :checked="vehicle.standby" :disabled="busy" @change="toggleStandby" /> Sofortbereitschaft
+        <span class="muted">Rückt deutlich schneller aus als der Rest der Kaserne. Das geht für {{ game.limits.standbyVehicles }} Fahrzeuge, in großen Kasernen für die Hälfte.</span>
+      </label>
     </template>
 
     <template v-if="canPickUpDoctor(type)">

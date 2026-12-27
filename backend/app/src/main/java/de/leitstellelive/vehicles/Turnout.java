@@ -141,10 +141,15 @@ public class Turnout {
         Map<Long, Delay> result = waiting(vehicles, stations, now);
         Map<Long, List<Vehicle>> leaving = leaving(vehicles, stations, now);
         for (long id : new TreeSet<>(leaving.keySet())) {
-            Range range = range(buildings.lock(id).orElseThrow());
+            Building station = buildings.lock(id).orElseThrow();
+            Range range = range(station);
             if (range.kind == Kind.CREW) {
-                leaving.get(id).stream().filter(v -> range.max > 0)
-                        .forEach(v -> result.put(v.id(), new Delay(range.roll(), Kind.CREW)));
+                for (Vehicle vehicle : leaving.get(id)) {
+                    Range own = range(station, vehicle);
+                    if (own.max > 0) {
+                        result.put(vehicle.id(), new Delay(own.roll(), Kind.CREW));
+                    }
+                }
             } else {
                 Delay delay = new Delay(range.roll(), range.kind);
                 leaving.get(id).forEach(v -> result.put(v.id(), delay));
@@ -228,8 +233,7 @@ public class Turnout {
         Map<Long, Duration> result = new HashMap<>();
         waiting(vehicles, stations, now).forEach((id, delay) -> result.put(id, delay.time));
         leaving(vehicles, stations, now).forEach((id, group) -> {
-            Duration time = Duration.ofSeconds(range(stations.get(id)).mean());
-            group.forEach(v -> result.put(v.id(), time));
+            group.forEach(v -> result.put(v.id(), Duration.ofSeconds(range(stations.get(id), v).mean())));
         });
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         containers(vehicles).forEach(id -> result.merge(id, load, Duration::plus));
@@ -259,6 +263,16 @@ public class Turnout {
         }
     }
 
+    /** In einer Kaserne rückt nur ein Teil sofort aus, der Rest muss sich erst fertig machen. Rettungsflieger warten auf Alarme. */
+    private Range range(Building station, Vehicle vehicle) {
+        Range range = range(station);
+        if (range.kind != Kind.CREW || !catalog.buildingType(station.typeId()).org().equals("bundeswehr")) {
+            return range;
+        }
+        return vehicle.standby() || catalog.vehicleType(vehicle.typeId()).callsignGroup().equals("sar")
+                ? range("turnout.standby", Kind.CREW) : range;
+    }
+
     private Range range(Building station) {
         if (station.volunteer()) {
             return station.duty() ? range("volunteer.duty", Kind.DUTY) : range("volunteer.turnout", Kind.HOME);
@@ -266,7 +280,8 @@ public class Turnout {
         return range(switch (catalog.buildingType(station.typeId()).org()) {
             case "fire" -> "turnout.fire";
             case "ems" -> "turnout.ems";
-            case "police" -> "turnout.police";
+            case "police", "federal-police", "customs" -> "turnout.police";
+            case "bundeswehr" -> "turnout.bundeswehr";
             default -> "turnout.other";
         }, Kind.CREW);
     }

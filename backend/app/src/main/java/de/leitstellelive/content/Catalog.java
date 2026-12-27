@@ -240,6 +240,11 @@ public class Catalog {
             return isAirborne() || Organization.of(org).nationwide();
         }
 
+        /** Mit Blaulicht und Horn, damit es Sonderrechte nutzen kann. */
+        public boolean hasLights() {
+            return !capabilities.path("noLights").asBoolean();
+        }
+
         /** Geschwindigkeit eines Luftfahrzeugs in km/h. */
         public double airSpeed() {
             return capabilities.path("speedKmh").asDouble(DEFAULT_AIR_SPEED);
@@ -335,7 +340,34 @@ public class Catalog {
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
                                   List<String> locationTypes, int weight, List<Escalation> escalations,
                                   List<Reinforcement> reinforcements, PersonGroup patients,
-                                  PersonGroup prisoners, CallScript call) {
+                                  PersonGroup prisoners, CallScript call, List<Weather> weather, Procedure procedure,
+                                  List<Extra> extras) {
+
+        /** Ohne Bezug zum Wetter, ohne besonderen Ablauf und ohne willkommene Zusatzhilfe. */
+        public MissionTemplate(long id, String key, String keyword, String description, String org, String requirementsJson,
+                               int durationSeconds, long credits, JsonNode unlock, List<String> locationTypes, int weight,
+                               List<Escalation> escalations, List<Reinforcement> reinforcements, PersonGroup patients,
+                               PersonGroup prisoners, CallScript call) {
+            this(id, key, keyword, description, org, requirementsJson, durationSeconds, credits, unlock, locationTypes, weight,
+                    escalations, reinforcements, patients, prisoners, call, List.of(), null, List.of());
+        }
+
+        /** Dieselbe Lage in anderem Umfang. */
+        public MissionTemplate resized(String requirements, long newCredits, List<Escalation> next, List<Reinforcement> more,
+                                       PersonGroup hurt, PersonGroup arrested) {
+            return new MissionTemplate(id, key, keyword, description, org, requirements, durationSeconds, newCredits, unlock,
+                    locationTypes, weight, next, more, hurt, arrested, call, weather, procedure, extras);
+        }
+    }
+
+    /** Besonderer Ablauf vor der eigentlichen Arbeit. */
+    public enum Procedure {
+        /** Bahnstrecke sperren. */
+        CLOSURE,
+        /** Jemanden suchen. */
+        SEARCH,
+        /** Sperrkreis, Evakuierung, Entschärfung. */
+        BOMB
     }
 
     /**
@@ -372,6 +404,10 @@ public class Catalog {
     private static final TypeReference<List<TrainingNeed>> NEEDS = new TypeReference<>() {
     };
     private static final TypeReference<List<Escalation>> ESCALATIONS = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Weather>> WEATHER = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Extra>> EXTRAS = new TypeReference<>() {
     };
     private static final TypeReference<List<Reinforcement>> REINFORCEMENTS = new TypeReference<>() {
     };
@@ -435,7 +471,9 @@ public class Catalog {
                         json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"),
                         list(rs.getString("escalations_json"), ESCALATIONS),
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
-                        persons(rs.getString("prisoners_json")), call(rs.getString("call_json")))).list().stream()
+                        persons(rs.getString("prisoners_json")), call(rs.getString("call_json")),
+                        list(rs.getString("weather_json"), WEATHER), procedure(rs.getString("procedure_json")),
+                        list(rs.getString("extras_json"), EXTRAS))).list().stream()
                 .filter(t -> !closed.contains(t.org())).toList();
     }
 
@@ -448,7 +486,13 @@ public class Catalog {
                 list(n.has("reinforcements") ? n.get("reinforcements").toString() : null, REINFORCEMENTS),
                 persons(n.has("patients") ? n.get("patients").toString() : null),
                 persons(n.has("prisoners") ? n.get("prisoners").toString() : null),
-                call(n.has("call") ? n.get("call").toString() : null));
+                call(n.has("call") ? n.get("call").toString() : null), List.of(),
+                procedure(n.has("procedure") ? n.get("procedure").toString() : null),
+                list(n.has("extras") ? n.get("extras").toString() : null, EXTRAS));
+    }
+
+    private Procedure procedure(String text) {
+        return text == null ? null : json.read(text, Procedure.class);
     }
 
     private CallScript call(String text) {

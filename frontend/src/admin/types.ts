@@ -3,7 +3,7 @@ import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, Specia
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
-  StagingArea, StagingGuest,
+  StagingArea, StagingGuest, WeatherKind,
 } from '@/lib/types'
 import type { CALLSIGN_GROUPS } from './content-labels'
 
@@ -185,6 +185,9 @@ export interface MissionContent {
   patients?: PersonGroup
   prisoners?: PersonGroup
   call?: CallScript
+  weather?: WeatherKind[]
+  procedure?: 'CLOSURE' | 'SEARCH' | 'BOMB'
+  extras?: ('TOW' | 'PSNV' | 'CARE')[]
 }
 
 /** Was der Anrufer sagt. Ohne diese Angaben entsteht der Einsatz nie als Notruf. */
@@ -438,10 +441,12 @@ export interface Setting {
   group: string
   key: string
   label: string
-  kind: 'INTEGER' | 'DECIMAL' | 'FACTOR' | 'BOOLEAN'
+  kind: 'INTEGER' | 'DECIMAL' | 'FACTOR' | 'BOOLEAN' | 'CHOICE'
   min: number
   max: number
   value: number | boolean
+  /** Nur bei CHOICE, die Nummer ist der Wert. */
+  options: string[]
 }
 
 /** Geänderte Einstellungen, Schlüssel → neuer Wert. */

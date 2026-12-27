@@ -152,6 +152,9 @@ public class MissionDevelopment {
         long remaining = Math.round(1000 * target.durationSeconds() * open);
         missions.escalate(missionId, target, service.reward(target.credits()), remaining,
                 next, rollReinforcement(target));
+        if (mission.phases().isEmpty()) {
+            service.prepare(missionId, target);
+        }
         care.create(mission.userId(), MajorScope.of(mission), missionId, target);
         // Der Zeitpunkt einer alten Nachforderung gilt nicht für die neue Lage.
         jobs.cancelUnique(REINFORCE_JOB, missionId);

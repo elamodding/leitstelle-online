@@ -51,6 +51,9 @@ async function submit() {
           <label v-if="item.kind === 'BOOLEAN'" class="check">
             <input type="checkbox" :checked="valueOf(item) === true" @change="change(item, ($event.target as HTMLInputElement).checked)" /> {{ item.label }}
           </label>
+          <label v-else-if="item.kind === 'CHOICE'" class="field">{{ item.label }}
+            <select class="input" :value="valueOf(item)" @change="change(item, Number(($event.target as HTMLSelectElement).value))"><option v-for="(text, i) in item.options" :key="i" :value="i">{{ text }}</option></select>
+          </label>
           <label v-else class="field">{{ item.label }}{{ item.kind === 'FACTOR' ? ' in %' : '' }}
             <input
               class="input" type="number" required :step="item.kind === 'INTEGER' ? 1 : 'any'" :min="item.min * scale(item)" :max="item.max * scale(item)"

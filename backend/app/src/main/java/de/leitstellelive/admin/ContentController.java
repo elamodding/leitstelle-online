@@ -49,7 +49,7 @@ class ContentController {
     }
 
     record ImportRequest(@NotEmpty(message = "Die Datei enthält keine Einträge.")
-                         @Size(max = 2000, message = "Mehr als 2000 Einträge auf einmal gehen nicht.")
+                         @Size(max = 10_000, message = "Mehr als 10.000 Einträge auf einmal gehen nicht.")
                          List<@NotNull(message = "Ungültiger Eintrag.") ObjectNode> items) {
     }
 

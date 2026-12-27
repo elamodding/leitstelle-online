@@ -45,6 +45,8 @@ const loadingTimes = ref(true)
 const timesFailed = ref(false)
 const busy = ref(false)
 const immediate = ref(false)
+/** Gilt nur für diesen Einsatz, beim nächsten ist das Blaulicht wieder an. */
+const lights = ref(true)
 const full = ref(false)
 
 const mission = computed(() => game.missions.get(props.id))
@@ -87,7 +89,7 @@ async function loadTimes() {
   loadingTimes.value = true
   await new Promise((resolve) => setTimeout(resolve, 150))
   if (current !== request) return
-  const result = candidates.value.length ? await game.attempt(() => api.travelTimes(props.id)) : []
+  const result = candidates.value.length ? await game.attempt(() => api.travelTimes(props.id, lights.value)) : []
   if (current !== request) return
   timesFailed.value = !result
   if (result) times.value = new Map(result.map((t) => [t.vehicleId, t]))
@@ -101,7 +103,9 @@ watch(() => props.id, () => {
   times.value = new Map()
   queue = []
   immediate.value = false
+  lights.value = true
 })
+watch(lights, () => void loadTimes())
 watch(timesKey, () => {
   selected.value = new Map([...selected.value].filter(([id, was]) => {
     const vehicle = game.vehicles.get(id)
@@ -185,7 +189,7 @@ async function alarm(goOn = false) {
   busy.value = true
   const asked = Date.now()
   const result = await game.attempt(() => api.alarm(id, [...selected.value.keys()],
-    bound ? (immediate.value ? 'redirect' : 'followUp') : undefined))
+    bound ? (immediate.value ? 'redirect' : 'followUp') : undefined, lights.value))
   busy.value = false
   if (!result) return
   if (result.alarmed.length) game.expectLive(asked)
@@ -241,6 +245,13 @@ async function recall(chosen: { id: number }[]) {
   busy.value = true
   await game.attempt(() => api.recall(props.id, chosen.map((v) => v.id)))
   busy.value = false
+}
+
+async function recallSurplus() {
+  busy.value = true
+  const result = await game.attempt(() => api.recallSurplus(props.id))
+  busy.value = false
+  if (result) game.toast(result.vehicles ? `${result.vehicles} ${result.vehicles === 1 ? 'Fahrzeug rückt' : 'Fahrzeuge rücken'} ein.` : 'Hier wird jedes deiner Fahrzeuge gebraucht.')
 }
 
 async function saveDistance(change: Partial<PlayerSettings>) {
@@ -359,6 +370,7 @@ function onClick(event: MouseEvent) {
         </template>
 
         <p v-if="!game.simple || assigned.length > 1" class="all">
+          <button class="btn btn-small" title="Schickt alle eigenen Fahrzeuge heim, ohne die nichts fehlt" :disabled="busy || assigned.length < 2 || !!mission.call" @click="recallSurplus">Nicht benötigte heimschicken</button>
           <button class="btn btn-small" :disabled="busy || !assigned.length" @click="recall(assigned)">Alle eigenen Fahrzeuge rückalarmieren</button>
           <button v-if="!game.simple" class="btn btn-small" :disabled="busy || !ems.length" @click="recall(ems)">Eigenen Rettungsdienst rückalarmieren</button>
         </p>
@@ -370,7 +382,8 @@ function onClick(event: MouseEvent) {
     <template #footer>
       <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
-      <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
+      <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /> Alarmieren und nächster</button>
+      <label class="stay" title="Ohne Blaulicht fahren sie wie der übrige Verkehr"><input v-model="lights" type="checkbox" /> Blaulicht</label>
       <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button v-if="several" class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>
