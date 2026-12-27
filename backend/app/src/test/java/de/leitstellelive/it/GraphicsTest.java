@@ -178,15 +178,15 @@ class GraphicsTest extends AdminFixtures {
         Client player = player();
         long pack = pack(player);
         String image = uploaded(player, "VEHICLE");
-        Map<String, Object> look = Map.of("top", picture(image, List.of(light())), "shift", 3.5, "sideShift", 0, "lift", -20);
+        Map<String, Object> look = Map.of("top", picture(image, List.of(light())), "shift", 3.5, "sideShift", 0, "lift", -40, "aside", 2);
         ok(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", look, "ab-ruest", look, "rc-atemschutz", look))));
         JsonNode saved = player.get(API).body().at("/packs/0/content/equipment");
         assertThat(saved).as("Rollcontainer sind auf der Karte nicht zu sehen").hasSize(2);
         assertThat(saved.at("/anh-schlauch/shift").asDouble()).isEqualTo(3.5);
         assertThat(saved.at("/ab-ruest/top/lights")).hasSize(1);
-        for (String field : List.of("shift", "sideShift", "lift")) {
+        for (String field : List.of("shift", "sideShift", "lift", "aside")) {
             Map<String, Object> bad = new HashMap<>(look);
-            bad.put(field, 21);
+            bad.put(field, 41);
             assertThat(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", bad))).status()).as(field).isEqualTo(400);
         }
         Map<String, Object> foreign = new HashMap<>(look);
@@ -195,7 +195,8 @@ class GraphicsTest extends AdminFixtures {
         assertThat(delete(player, API + "/images/" + image).status()).as("steckt im Pack").isEqualTo(409);
         ok(player.post(API + "/packs/" + pack + "/submission", Map.of("rights", true)));
         ok(choose(player, pack));
-        assertThat(designs(player).at("/packs/0/content/equipment/ab-ruest/lift").asDouble()).isEqualTo(-20);
+        assertThat(designs(player).at("/packs/0/content/equipment/ab-ruest/lift").asDouble()).isEqualTo(-40);
+        assertThat(designs(player).at("/packs/0/content/equipment/ab-ruest/aside").asDouble()).isEqualTo(2);
     }
 
     private Response uploadTo(Client client, long pack) throws Exception {
@@ -496,6 +497,41 @@ class GraphicsTest extends AdminFixtures {
         ok(delete(owner, ADMIN + "/players/" + artist.id));
         assertThat(designs(fan).get("players")).isEmpty();
         assertThat(value("SELECT count(*) FROM graphic_images WHERE user_id = :id", artist.id, Long.class)).isZero();
+    }
+
+    @Test
+    void picturesCanBeAdjustedAndLightsHaveTheirOccasion() throws Exception {
+        Client player = player();
+        long pack = pack(player);
+        String image = uploaded(player, "VEHICLE");
+        Map<String, Object> plain = picture(image, List.of(with(light(), "when", "BRAKE"), light()));
+        Map<String, Object> tune = Map.of("stretch", 1.2, "turn", -90, "bright", 1.1, "contrast", 1, "saturation", 0, "hue", 30);
+        ok(save(player, pack, Map.of("vehicles", Map.of("lf-20", Map.of("top", with(plain, "tune", tune), "side",
+                with(plain, "tune", Map.of("stretch", 1, "turn", 0, "bright", 1, "contrast", 1, "saturation", 1, "hue", 0)))))));
+        JsonNode saved = player.get(API).body().at("/packs/0/content/vehicles/lf-20");
+        assertThat(saved.at("/top/tune/turn").asDouble()).isEqualTo(-90);
+        assertThat(saved.at("/top/lights/0/when").asText()).isEqualTo("BRAKE");
+        assertThat(saved.at("/top/lights/1").has("when")).as("nur mit Blaulicht").isFalse();
+        assertThat(saved.get("side").has("tune")).as("unverändert").isFalse();
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(with(tune, "stretch", 3), with(tune, "turn", 181), with(tune, "bright", 0), with(tune, "hue", -200))) {
+            assertThat(save(player, pack, Map.of("vehicles", Map.of("lf-20", Map.of("top", with(plain, "tune", bad))))).status()).as("%s", bad).isEqualTo(400);
+        }
+    }
+
+    @Test
+    void testDrivesGoThereAndBack() {
+        Client player = player();
+        String url = API + "/drive?lat=52.52&lon=13.4&vehicle=";
+        Response response = player.get(url + "lf-20");
+        ok(response);
+        JsonNode points = response.body().get("points");
+        assertThat(points.get(0)).isEqualTo(points.get(points.size() - 1));
+        assertThat(response.body().get("timeMs").asLong()).isPositive();
+        ok(player.get(url + "rth"));
+        assertThat(player.get(url + "gibt-es-nicht").status()).isEqualTo(400);
+        assertThat(player.get(API + "/drive?lat=10&lon=13&vehicle=lf-20").status()).isEqualTo(400);
+        routing.routes = (from, to) -> java.util.Optional.empty();
+        assertThat(player.get(url + "lf-20").status()).isEqualTo(404);
     }
 
     /** Hubschrauber: Rotoren und Bildfolge bleiben erhalten, ein gelöschtes Bild fällt nur aus der Bewegung. */

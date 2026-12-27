@@ -3,6 +3,7 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Bank, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
+  Route,
   PossibleFilter,
   PossiblePage,
   WeatherNow,
@@ -535,6 +536,7 @@ export const api = {
   dropSoundPack: (id: number) => request<SoundsOverview>('DELETE', `/api/v1/sounds/gallery/${id}/adoption`),
   reportSoundPack: (packId: number, reason: string) => request<void>('POST', '/api/v1/sounds/reports', { packId, reason }),
   graphics: () => request<GraphicsOverview>('GET', '/api/v1/graphics'),
+  testDrive: (lat: number, lon: number, vehicle: string) => request<Route>('GET', `/api/v1/graphics/drive?${new URLSearchParams({ lat: String(lat), lon: String(lon), vehicle })}`),
   designs: () => request<Designs>('GET', '/api/v1/graphics/designs'),
   /** @param pack Pack eines anderen, an dem man mitarbeitet */
   uploadGraphic: (kind: ImageKind, name: string, file: File, pack?: number) =>

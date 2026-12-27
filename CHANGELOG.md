@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.80.0
+
+Der Editor für Grafikpacks kann jetzt deutlich mehr: Abrollbehälter und Anhänger ziehst du an ihren Platz, Bilder bekommen andere Farben und Formen, und dein Entwurf fährt vor dem Speichern über die echte Karte.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Abrollbehälter und Anhänger richtig hinsetzen**
+
+- **Wo:** „Einstellungen“ → „Grafikpacks“ → dein Pack → „Anhänger und Abrollbehälter“. Unter der Probefahrt steht jetzt der Abschnitt „Größe und Sitz“
+- **Ziehen:** Dort steht das Fahrzeug groß im Bild. Zieh den Behälter oder Anhänger mit der Maus oder dem Finger einfach an seinen Platz. Mit den Pfeiltasten geht es in kleinen Schritten
+- **Einstellen:** Drei Regler mit Minus und Plus machen ihn größer oder kleiner, schieben ihn nach vorne oder hinten und nach oben oder unten. Bei Bildern von oben schiebst du ihn stattdessen nach links oder rechts
+- **Mehr Spielraum:** Verschieben geht doppelt so weit wie bisher, die Größe reicht jetzt von 20 bis 400 Prozent, auch bei Fahrzeugen
+- **Zurück auf Anfang:** Ein Knopf setzt Größe und Sitz auf die Ausgangswerte
+
+**Auf der Karte ansehen**
+
+- **Probefahrt auf echten Straßen:** Der Knopf „Auf der Karte ansehen“ lässt deinen Entwurf bei deiner ersten Wache losfahren, eine Runde hin und zurück, so schnell wie eine Einsatzfahrt. Hubschrauber fliegen
+- **Vor dem Speichern:** Du siehst sofort, was du gerade änderst. Bei Anhängern und Behältern stehen die Regler für Größe und Sitz unter der Karte und wirken während der Fahrt
+- **Einstellbar:** Blaulicht an oder aus, Tag oder Nacht, einfaches bis vierfaches Tempo, mitfahren oder die Karte frei bewegen. „Hier fahren“ sucht eine neue Strecke ab der Mitte der Karte
+- **Vergleichen:** Ein Haken zeigt dasselbe Fahrzeug ohne dein Pack. Fahrzeuge probierst du allein, mit Anhänger oder mit Abrollbehälter aus
+- Nur du siehst diese Fahrt. Sie ist kein Einsatz und kostet nichts
+
+**Form und Farben**
+
+- **Farben:** Helligkeit, Kontrast, Farbkraft und Farbton stellst du je Bild ein, ohne es neu hochzuladen. „Kräftig“, „Verblasst“ und „Schwarz-weiß“ sind fertige Einstellungen
+- **Form:** Bilder lassen sich strecken und auf der Karte drehen. Zeigt ein Foto von oben in die falsche Richtung, helfen die Knöpfe „90° nach links“ und „90° nach rechts“
+- **Übernehmen:** Größe und Farben eines anderen Bildes aus dem Pack übernimmst du mit einem Klick
+
+**Leuchten für jede Gelegenheit**
+
+- Jede Leuchte hat jetzt eine Auswahl „Leuchtet“: mit Blaulicht wie bisher, beim Bremsen, nachts von 19 bis 7 Uhr oder immer, sobald das Fahrzeug fährt. So baust du Bremslichter, Scheinwerfer und gelbe Warnleuchten
+
+**Rückgängig**
+
+- „Rückgängig“ und „Wiederholen“ oben im Editor nehmen bis zu 50 Schritte zurück, solange der Editor offen ist. Haben Mitarbeiter inzwischen etwas geändert, beginnt die Liste beim Speichern von vorn
+
+**Schreitbagger**
+
+- Der Schreitbagger des THW gehört jetzt zur **Fachgruppe Schwere Bergung** statt zur Fachgruppe Räumen. Die Erweiterung heißt „Fachgruppe Schwere Bergung: Schreitbagger“ und setzt diese Fachgruppe voraus
+- **Du verlierst nichts:** Hast du die Erweiterung schon oder baust sie gerade, bleibt sie, samt Schreitbagger und seinen Einsätzen. Die Fachgruppe Schwere Bergung musst du dafür nicht nachkaufen
+- **Zugfahrzeug:** Auch der Mehrzweckgerätewagen Schwere Bergung zieht ihn jetzt. GKW, MLW 5 und Lkw-Kipper gehen weiterhin
+- Beim Einsatz „Abgerutschtes Ufer sichern“ hilft statt des Kippers jetzt ein Mehrzweckgerätewagen mit, denn einen Kipper hat nur die Fachgruppe Räumen
+
+**Verbandsevents**
+
+- Bei Events in Gegenden ohne passende Orte, etwa ohne See oder Wald, fällt seltener eine Minute ohne neuen Einsatz aus
+
 ## 0.79.0
 
 Neue Spieler können jetzt mit jeder der zwölf Organisationen anfangen, von der Feuerwehr bis zum Abschleppdienst.

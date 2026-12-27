@@ -42,7 +42,7 @@ dialog:focus-visible { outline: none; }
 dialog.wide { width: 95vw; height: 94vh; max-height: none; }
 /* So hoch wie der Inhalt, höchstens wie ein großes Fenster. */
 dialog.fit:not(.full) { width: min(95vw, 1150px); height: fit-content; max-height: 94vh; }
-dialog.full { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+dialog.full { width: 100vw; height: 100vh; max-height: none; border: 0; border-radius: 0; }
 .frame:focus { outline: none; }
 dialog::backdrop { background: rgb(0 0 0 / 68%); }
 dialog[open] { animation: rise var(--calm) var(--ease); }
@@ -50,7 +50,7 @@ dialog[open]::backdrop { animation: dim var(--calm); }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes dim { from { opacity: 0; } }
 .frame { display: flex; flex-direction: column; max-height: 92vh; }
-.wide .frame { height: 100%; max-height: none; }
+.wide .frame, .full .frame { height: 100%; max-height: none; }
 .fit:not(.full) .frame { height: auto; max-height: calc(94vh - 2px); }
 header { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 h2 { font-size: 17px; }

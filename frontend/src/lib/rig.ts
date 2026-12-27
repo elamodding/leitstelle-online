@@ -1,5 +1,5 @@
 import { containerOf, type Loading, LOADED } from './container'
-import { EQUIPMENT_WIDTHS, mapWidth, mirrored, packHitch, packVehicleIcon, pictureHtml } from './graphics'
+import { EQUIPMENT_WIDTHS, extentOf, mapWidth, mirrored, packHitch, packVehicleIcon, pictureHtml } from './graphics'
 import { containerIcon, trailerIcon, uploadedIcon, vehicleIcon } from './icons'
 import { AXLE, hitchOf, MIDDLE, trailerOf, trailerTransform, type Tow } from './trailer'
 import type { EquipmentLook, EquipmentType, Org, Picture, Vehicle, VehicleLook } from './types'
@@ -48,15 +48,14 @@ function containerHtml(parts: RigParts): string {
   if (look?.side && !look.top) {
     if (!own?.side) return ''
     const width = mapWidth(own.side, 'side', EQUIPMENT_WIDTHS.CONTAINER)
-    const truck = mapWidth(look.side, 'side')
+    const { width: truck, height } = extentOf(look.side, 'side')
     const front = look.side.right ? 1 : -1
-    const height = truck * look.side.ratio
     return `<div class="container-load">${part(own.side, width, -front * (truck * BED + own.sideShift),
-      height / 2 - height * DECK - (width * own.side.ratio) / 2 - own.lift, own.side.right !== look.side.right)}</div>`
+      height / 2 - height * DECK - extentOf(own.side, 'side', EQUIPMENT_WIDTHS.CONTAINER).height / 2 - own.lift, own.side.right !== look.side.right)}</div>`
   }
   if (own?.top) {
-    const length = look?.top ? mapWidth(look.top, 'top') * look.top.ratio : 30
-    return `<div class="container-load">${part(own.top, mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.CONTAINER), 0, length * BED + own.shift)}</div>`
+    const length = look?.top ? extentOf(look.top, 'top').height : 30
+    return `<div class="container-load">${part(own.top, mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.CONTAINER), own.aside, length * BED + own.shift)}</div>`
   }
   // Auf ein hochgeladenes Bild passt der gezeichnete Behälter nicht.
   return look ? '' : containerIcon(container.key)
@@ -82,17 +81,17 @@ export function rigOf(parts: RigParts): Rig {
   if (flat) {
     const width = mapWidth(flat, 'side', EQUIPMENT_WIDTHS.TRAILER)
     rig.sideTrailer = { right: flat.right }
-    rig.middle = width / 2 + own!.sideShift
+    const place = extentOf(flat, 'side', EQUIPMENT_WIDTHS.TRAILER)
+    rig.middle = place.width / 2 + own!.sideShift
     if (upright) {
-      const truck = side ? mapWidth(side, 'side') : 26
-      const height = side ? truck * side.ratio : 26
-      rig.sideTrailer.behind = { x: truck / 2 + width / 2 + own!.sideShift, y: (height - width * flat.ratio) / 2 - own!.lift }
+      const truck = side ? extentOf(side, 'side') : { width: 26, height: 26 }
+      rig.sideTrailer.behind = { x: truck.width / 2 + place.width / 2 + own!.sideShift, y: (truck.height - place.height) / 2 - own!.lift }
     }
     rig.html += `<div class="trailer">${part(flat, width, 0, 0)}</div>`
   } else if (own?.top) {
     const width = mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.TRAILER)
-    rig.middle = (width * own.top.ratio) / 2 + own.shift
-    rig.html += `<div class="trailer">${part(own.top, width, 0, 0)}</div>`
+    rig.middle = extentOf(own.top, 'top', EQUIPMENT_WIDTHS.TRAILER).height / 2 + own.shift
+    rig.html += `<div class="trailer">${part(own.top, width, own.aside, 0)}</div>`
   } else {
     rig.html += trailerIcon(trailer.key, org)
   }
@@ -105,6 +104,9 @@ export function partsOf(vehicle: Vehicle, types: Map<number, EquipmentType>, loo
   const named = (type?: EquipmentType) => type && { key: type.key, look: look(type.key) }
   return { trailer: named(trailerOf(vehicle, types)), container: named(containerOf(vehicle, types)) }
 }
+
+/** Aus der Nähe sind Fahrzeuge größer zu sehen. */
+export const vehicleScaleAt = (zoom: number) => Math.min(2.2, Math.max(1, 1 + (zoom - 14) * 0.3))
 
 export interface RigPose { heading: number; loading?: Loading; tow?: Tow }
 

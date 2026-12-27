@@ -3,13 +3,17 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { packDrafts, useGraphics } from '@/graphics'
 import { api } from '@/lib/api'
-import { imageUrl, MAX_SHIFT, mergePacks, type PackState } from '@/lib/graphics'
+import { imageUrl, mergePacks, type PackState } from '@/lib/graphics'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { EquipmentLook, ImageKind, OwnPack, SharedPack, PackContent, Picture, VehicleLook } from '@/lib/types'
 import ImagePicker from './ImagePicker.vue'
 import LightEditor from './LightEditor.vue'
+import MapTrial from './MapTrial.vue'
 import MotionEditor from './MotionEditor.vue'
 import RigPreview from './RigPreview.vue'
+import SeatControls from './SeatControls.vue'
+import SeatEditor from './SeatEditor.vue'
+import TuneEditor from './TuneEditor.vue'
 
 /** Bearbeitet ein Grafikpack, das eigene oder das eines anderen, an dem man mitarbeitet: Fahrzeuge mit Blaulicht, Anhänger, Abrollbehälter, Symbole und Banner. */
 const props = defineProps<{ pack: OwnPack | SharedPack }>()
@@ -53,6 +57,34 @@ watch([name, description, content], () => {
   dirty.value = true
   packDrafts.set(props.pack.id, { ...state(), base })
 }, { deep: true, flush: 'sync' })
+/** Frühere und zurückgenommene Stände. Jede Änderung ersetzt den Inhalt ganz, deshalb genügt es, ihn aufzuheben. */
+const past = ref<PackContent[]>([])
+const future = ref<PackContent[]>([])
+const MAX_STEPS = 50
+let changedAt = 0
+let travelling = false
+watch(content, (_, before) => {
+  if (travelling) return
+  // Ein Zug am Regler ist ein Schritt.
+  if (Date.now() - changedAt > 700) past.value = [...past.value, before].slice(-MAX_STEPS)
+  changedAt = Date.now()
+  future.value = []
+}, { flush: 'sync' })
+function travel(from: typeof past, to: typeof past) {
+  const next = from.value.at(-1)
+  if (!next) return
+  from.value = from.value.slice(0, -1)
+  to.value = [...to.value, content.value]
+  replace(next)
+}
+const undo = () => travel(past, future)
+const redo = () => travel(future, past)
+function replace(next: PackContent) {
+  travelling = true
+  content.value = next
+  travelling = false
+  changedAt = 0
+}
 const area = ref<Area>('vehicles')
 const query = ref('')
 const onlyDesigned = ref(false)
@@ -86,22 +118,29 @@ const carriers = computed(() => game.vehicleTypes.filter((t) => t.active && gear
   .map((type) => ({ type, look: content.value.vehicles[type.key] })).sort((a, b) => Number(!!b.look) - Number(!!a.look)))
 const hint = computed(() => (gear.value ? EQUIPMENT_HINTS[view.value][gearKind.value] : VIEWS.find((v) => v.key === view.value)!.hint))
 const picture = computed(() => look.value[view.value])
-/** Andere Bilder derselben Ansicht, deren Blaulicht sich übernehmen lässt. */
+/** Andere Bilder derselben Ansicht, deren Einstellungen sich übernehmen lassen. */
 const others = computed(() => Object.entries(content.value[section.value] as Record<string, VehicleLook>).flatMap(([key, l]) => {
   const other = l[view.value]
-  return key !== chosen.value && (other?.lights.length || other?.motion) ? [{ name: [...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
+  return key !== chosen.value && other ? [{ name: [...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
 }))
 
 function setPicture(next: Picture | undefined) {
   const entries = content.value[section.value] as Record<string, VehicleLook>
   const rest = without(entries, chosen.value)
-  const changed = { ...(gear.value ? { shift: 0, sideShift: 0, lift: 0 } : {}), ...look.value, [view.value]: next }
+  const changed = { ...(gear.value ? { shift: 0, sideShift: 0, lift: 0, aside: 0 } : {}), ...look.value, [view.value]: next }
   content.value = { ...content.value, [section.value]: changed.side || changed.top ? { ...rest, [chosen.value]: changed } : rest }
 }
 function move(part: Partial<EquipmentLook>) {
   if (gear.value && gearLook.value) content.value = { ...content.value, equipment: { ...content.value.equipment, [gear.value.key]: { ...gearLook.value, ...part } } }
 }
-const number = (event: Event) => Number((event.target as HTMLInputElement).value)
+const onMap = ref(false)
+/** Was das gewählte Fahrzeug ziehen oder tragen kann, Gestaltetes zuerst. */
+const loads = computed(() => (gear.value ? [{ type: gear.value, look: gearLook.value }] : game.equipmentTypes.filter((t) => t.active && t.kind !== 'MODULE' && t.carriers.includes(chosen.value))
+  .map((type) => ({ type, look: content.value.equipment[type.key] })).sort((a, b) => Number(!!b.look) - Number(!!a.look))))
+const drivers = computed(() => {
+  const own = game.vehicleTypes.find((t) => t.key === chosen.value)
+  return gear.value ? carriers.value : own ? [{ type: own, look: content.value.vehicles[own.key] }] : []
+})
 function pickVehicle() {
   picking.value = {
     kind: 'VEHICLE', title: `${selected.value?.shortName}: ${view.value === 'side' ? 'von der Seite' : 'von oben'}`,
@@ -127,7 +166,9 @@ function adopt(next: PackState, server: OwnPack | SharedPack) {
   base = stand(server)
   name.value = next.name
   description.value = next.description
-  content.value = copy(next.content)
+  // Danach enthält der Inhalt auch Änderungen anderer, ein Schritt zurück nähme sie mit weg.
+  if (JSON.stringify(next.content) !== JSON.stringify(content.value)) past.value = future.value = []
+  replace(copy(next.content))
 }
 /** Hat inzwischen jemand anderes gespeichert, kommen dessen Änderungen dazu. */
 async function refresh() {
@@ -168,6 +209,8 @@ async function save() {
       <button type="button" class="btn" @click="emit('back')">Zurück</button>
       <label>Name <input v-model="name" class="input" maxlength="40" required /></label>
       <label class="long">Beschreibung <input v-model="description" class="input" maxlength="300" placeholder="Steht in der Galerie, falls du das Pack teilst" /></label>
+      <button type="button" class="btn" :disabled="!past.length" @click="undo">Rückgängig</button>
+      <button type="button" class="btn" :disabled="!future.length" @click="redo">Wiederholen</button>
       <button class="btn btn-primary" :disabled="busy || !dirty || !name.trim()">Speichern</button>
     </form>
     <nav class="tabs" aria-label="Bereiche des Packs">
@@ -196,23 +239,21 @@ async function save() {
             <button class="btn" @click="pickVehicle">Bild tauschen</button>
             <button class="btn" @click="setPicture(undefined)">Ansicht entfernen</button>
           </template>
+          <button v-if="(look.side || look.top) && drivers.length" class="btn" @click="onMap = true">Auf der Karte ansehen</button>
         </div>
         <p class="muted">{{ hint }}</p>
         <template v-if="gear">
           <h4>Probefahrt</h4>
           <RigPreview :type="gear" :look="gearLook" :carriers="carriers" />
-          <div v-if="gearLook && picture" class="place">
-            <label v-if="view === 'top'">{{ gearKind === 'TRAILER' ? 'Abstand zum Fahrzeug' : 'Weiter hinten' }} ({{ gearLook.shift }})
-              <input type="range" :min="-MAX_SHIFT" :max="MAX_SHIFT" step="0.5" :value="gearLook.shift" @input="move({ shift: number($event) })" /></label>
-            <template v-else>
-              <label>{{ gearKind === 'TRAILER' ? 'Abstand zum Fahrzeug' : 'Weiter hinten' }} ({{ gearLook.sideShift }})
-                <input type="range" :min="-MAX_SHIFT" :max="MAX_SHIFT" step="0.5" :value="gearLook.sideShift" @input="move({ sideShift: number($event) })" /></label>
-              <label>Höher ({{ gearLook.lift }})
-                <input type="range" :min="-MAX_SHIFT" :max="MAX_SHIFT" step="0.5" :value="gearLook.lift" @input="move({ lift: number($event) })" /></label>
-            </template>
-          </div>
+          <template v-if="gearLook && picture">
+            <h4>Größe und Sitz</h4>
+            <SeatEditor :key="chosen + view" :type="gear" :look="gearLook" :view="view" :carriers="carriers" @change="move" />
+          </template>
         </template>
         <template v-if="picture">
+          <h4>Form und Farben</h4>
+          <TuneEditor :key="section + chosen + view" :model-value="picture" :view="view" :others="others" :equipment="gear && gearKind" @update:model-value="setPicture" />
+          <h4>Leuchten</h4>
           <LightEditor :key="section + chosen + view" :model-value="picture" :view="view" :others="others" :equipment="gear && gearKind" @update:model-value="setPicture" />
           <MotionEditor v-if="aircraft" :key="chosen + view" :model-value="picture" :type="aircraft" :view="view" :others="others" @update:model-value="setPicture" @pick="(title, use) => (picking = { kind: 'VEHICLE', title, use })" />
         </template>
@@ -235,6 +276,9 @@ async function save() {
         </li>
       </ul>
     </div>
+    <MapTrial v-if="onMap && selected" :key="section + chosen" :title="`${selected.shortName} auf der Karte`" :vehicles="drivers" :gears="loads" :bare="!gear" @close="onMap = false">
+      <SeatControls v-if="gear && gearLook && picture" :look="gearLook" :view="view" :trailer="gearKind === 'TRAILER'" @change="move" />
+    </MapTrial>
     <ImagePicker v-if="picking" :kind="picking.kind" :title="picking.title" :pack="pack.id" :shared="shared" @close="picking = undefined" @pick="picked" />
   </div>
 </template>
@@ -259,8 +303,6 @@ h4 { margin: 10px 0 4px; color: var(--text-muted); }
 section { display: grid; gap: 10px; align-content: start; padding: 14px; overflow: auto; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .views { display: flex; flex-wrap: wrap; gap: 6px; }
-.place { display: flex; flex-wrap: wrap; gap: 10px 24px; }
-.place label { display: grid; flex: 1 1 200px; gap: 4px; }
 .blank { display: grid; place-items: center; min-height: 220px; border: 2px dashed var(--line); border-radius: var(--radius); }
 .symbols { display: grid; gap: 12px; padding: 14px; overflow: auto; }
 .symbols > .input { max-width: 320px; }
