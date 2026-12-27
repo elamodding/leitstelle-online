@@ -42,6 +42,8 @@ import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.ContainersChanged;
 import de.leitstellelive.core.GameEvents.NotesChanged;
+import de.leitstellelive.core.GameEvents.PatrolsChanged;
+import de.leitstellelive.core.GameEvents.TrafficChanged;
 import de.leitstellelive.core.GameEvents.StagingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -66,7 +68,9 @@ import de.leitstellelive.users.NoteService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.DroppedContainers;
+import de.leitstellelive.vehicles.PatrolRuns;
 import de.leitstellelive.vehicles.StagingAreas;
+import de.leitstellelive.vehicles.Traffic;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
@@ -120,6 +124,8 @@ class LiveUpdates {
     private final StagingAreas staging;
     private final DroppedContainers containers;
     private final NoteService notes;
+    private final PatrolRuns patrols;
+    private final Traffic traffic;
     private final Set<Long> changedSchools = ConcurrentHashMap.newKeySet();
     /** Räume mit Bewegung seit der letzten Meldung und der letzte bekannte Raum jedes Fahrzeugs. */
     private final Set<Long> changedAreas = ConcurrentHashMap.newKeySet();
@@ -132,7 +138,7 @@ class LiveUpdates {
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, ModerationNews news, AdminAccess access, JdbcClient db) {
+                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic, ModerationNews news, AdminAccess access, JdbcClient db) {
         this.news = news;
         this.access = access;
         this.db = db;
@@ -140,6 +146,8 @@ class LiveUpdates {
         this.staging = staging;
         this.containers = containers;
         this.notes = notes;
+        this.patrols = patrols;
+        this.traffic = traffic;
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -321,6 +329,16 @@ class LiveUpdates {
         } else if (area == null || area.open()) {
             sendGlobal(type, data);
         }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(TrafficChanged e) {
+        sendGlobal("traffic.updated", traffic.current());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(PatrolsChanged e) {
+        send(e.userId(), "patrols.updated", patrols.ofUser(e.userId()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

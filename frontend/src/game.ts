@@ -23,6 +23,8 @@ import type {
   IgnoredPlayer,
   Note,
   NoteKind,
+  Obstacle,
+  Patrols,
   AaoPreset,
   Alliance,
   Building,
@@ -69,6 +71,8 @@ export type Placing =
   | { kind: 'major'; name: string; template: MajorTemplate }
   | { kind: 'event'; name: string; radius: number; minutes: number; price: number }
   | { kind: 'staging'; name: string }
+  /** Strecke für Streifenfahrten, jeder Klick setzt einen Punkt. */
+  | { kind: 'patrol'; name: string; id: number; points: { lat: number; lon: number }[] }
   | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
 type Dialog =
@@ -99,6 +103,8 @@ type Dialog =
   | { kind: 'quests' }
   /** Alle Einsätze, die es gibt, mit dem, was dafür fehlt. */
   | { kind: 'possible' }
+  /** Streifen, Kontrollstellen und Übungen */
+  | { kind: 'plan'; tab?: 'patrol' | 'checkpoint' | 'exercise' }
   /** Gesammelte Booster zum Einlösen. */
   | { kind: 'boosters' }
   /** Eigene Creator-Codes und ihre Stufen. */
@@ -144,7 +150,7 @@ const CLOCK_MS = 5_000
 
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
-  missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
@@ -173,7 +179,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -562,6 +568,8 @@ export const useGame = defineStore('game', () => {
     stagingAreas.value = new Map(s.stagingAreas.map((a) => [a.id, a]))
     containers.value = new Map(s.containers.map((c) => [c.id, c]))
     setNotes(s.notes, s.ignored)
+    patrols.value = s.patrols
+    traffic.value = s.traffic
     // Ein gerade beendetes Gespräch bleibt im offenen Fenster lesbar.
     if (s.crewCall || dialog.value?.kind !== 'crewCall') crewCall.value = s.crewCall
     radio.value = [...s.radio, ...s.allianceRadio].sort((a, b) => b.id - a.id)
@@ -752,6 +760,12 @@ export const useGame = defineStore('game', () => {
       case 'containers.updated':
         containers.value = new Map(event.data.map((c) => [c.id, c]))
         if (dialog.value?.kind === 'container' && !containers.value.has(dialog.value.id)) dialog.value = null
+        break
+      case 'traffic.updated':
+        traffic.value = event.data
+        break
+      case 'patrols.updated':
+        patrols.value = event.data
         break
       case 'notes.updated':
         setNotes(event.data.notes, event.data.ignored)
@@ -1003,6 +1017,8 @@ export const useGame = defineStore('game', () => {
     me.value = profile
   }
 
+  const traffic = ref<Obstacle[]>([])
+  const patrols = ref<Patrols>({ routes: [], running: [] })
   const notes = ref(new Map<string, string>())
   /** Spieler, von denen der Chat nichts zeigt. */
   const ignored = ref(new Map<number, string>())
@@ -1231,6 +1247,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, patrols, traffic,
   }
 })

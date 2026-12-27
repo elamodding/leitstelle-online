@@ -35,6 +35,7 @@ class FakeRouting extends RoutingClient {
     }
 
     volatile Routes routes;
+    volatile Routes detours = (from, to) -> Optional.empty();
     volatile Snaps snaps;
     volatile Matrices matrices;
     volatile Coverages coverages;
@@ -46,6 +47,11 @@ class FakeRouting extends RoutingClient {
     @Override
     public Optional<Route> route(LatLon from, LatLon to) {
         return call(() -> routes.between(from, to));
+    }
+
+    @Override
+    public Optional<Route> detour(LatLon from, LatLon to, List<LatLon> closed) {
+        return call(() -> detours.between(from, to));
     }
 
     @Override

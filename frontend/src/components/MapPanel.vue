@@ -36,7 +36,7 @@ const memberMode = ref<MemberMode>(storedMode === 'shared' || storedMode === 'of
 /** Ohne die gemeinsame Karte meldet der Server andere Fahrzeuge nur zu freigegebenen Einsätzen. */
 const onlyShared = computed(() => memberMode.value === 'shared' || !game.has('allianceMap'))
 /** Ausgeschaltete Ebenen bleiben auch beim nächsten Besuch aus. */
-const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'memberBuildings', 'memberVehicles'] as const
+const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'traffic', 'memberBuildings', 'memberVehicles'] as const
 const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
 const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidden.includes(key)])) as Record<(typeof LAYER_KEYS)[number], boolean>)
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
@@ -52,6 +52,7 @@ const layers = {
   /** Einsätze anderer Mitglieder und Großlagen. */
   alliance: missionCluster(),
   vehicles: L.layerGroup(),
+  traffic: L.layerGroup(),
   memberBuildings: L.layerGroup(),
   memberVehicles: L.layerGroup(),
 }
@@ -125,7 +126,10 @@ onMounted(async () => {
   map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
     if (practicing.value) return
-    if (game.placing) {
+    if (game.placing?.kind === 'patrol') {
+      if (game.placing.points.length < 15) game.placing.points.push({ lat: e.latlng.lat, lon: e.latlng.lng })
+    }
+    else if (game.placing) {
       showReach(e.latlng)
       // Am Handy gibt es keinen Mauszeiger: Erst den Umkreis zeigen, dann bestätigen.
       if (touch && placeRadius.value) spot.value = { lat: e.latlng.lat, lon: e.latlng.lng }
@@ -144,6 +148,7 @@ onMounted(async () => {
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container.value!)
 
+  showTraffic()
   syncBuildings()
   syncSchools()
   syncStaging()
@@ -758,7 +763,7 @@ watch([() => game.placing, placeRadius], () => {
   reach = undefined
   spot.value = undefined
   const placing = game.placing
-  if (!placing || placing.kind === 'major' || placing.kind === 'staging' || !placeRadius.value) return void reachLayer.remove()
+  if (!placing || placing.kind === 'major' || placing.kind === 'staging' || placing.kind === 'patrol' || !placeRadius.value) return void reachLayer.remove()
   if (placing.kind === 'event') return void reachLayer.addTo(map)
   for (const building of game.buildings.values()) {
     const type = game.buildingType.get(building.typeId)
@@ -777,6 +782,63 @@ watch(() => game.alliance?.event, (event) => {
 }, { immediate: true })
 
 /** In der Übungsstadt baut man nur auf den vorgegebenen Plätzen. */
+/* Staus und Sperrungen */
+const showTraffic = () => {
+  layers.traffic.clearLayers()
+  for (const o of game.traffic) {
+    const jam = o.kind === 'JAM'
+    const position: [number, number] = [o.lat, o.lon]
+    if (jam) layers.traffic.addLayer(L.circle(position, { radius: o.radius, stroke: false, fillColor: '#E8A317', fillOpacity: 0.22, interactive: false }))
+    const sign = jam
+      ? '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2 23 21H1z" fill="#fff" stroke="#E3121B" stroke-width="2.4" stroke-linejoin="round"/><path d="M7.5 17.5h3M11 13.5h3M13.5 17.5h3" stroke="#1b1b1d" stroke-width="2.6"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9.5" fill="#fff" stroke="#E3121B" stroke-width="4.5"/></svg>'
+    layers.traffic.addLayer(L.marker(position, { icon: L.divIcon({ className: 'traffic-sign', html: sign, iconSize: [24, 24] }), alt: jam ? 'Stau' : 'Sperrung' })
+      .bindTooltip(() => {
+        const text = document.createElement('span')
+        const minutes = Math.max(1, Math.ceil((new Date(o.endsAt).getTime() - game.now) / 60_000))
+        text.textContent = `${jam ? 'Stau' : 'Gesperrt'}: ${o.street}, noch etwa ${minutes} min`
+        return text
+      }))
+  }
+}
+watch(() => game.traffic, showTraffic)
+
+/* Strecke für Streifenfahrten: gesetzte Punkte und der Weg dazwischen */
+const patrolLayer = L.layerGroup()
+const patrolInfo = ref<{ meters: number; seconds: number }>()
+const patrolSaving = ref(false)
+let patrolRun = 0
+let patrolTimer: ReturnType<typeof setTimeout> | undefined
+const drawn = computed(() => (game.placing?.kind === 'patrol' ? game.placing.points : undefined))
+watch(drawn, (points) => {
+  const id = ++patrolRun
+  clearTimeout(patrolTimer)
+  patrolLayer.clearLayers()
+  patrolInfo.value = undefined
+  if (!points) return void patrolLayer.remove()
+  patrolLayer.addTo(map)
+  points.forEach((p, i) => L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'patrol-point', html: String(i + 1), iconSize: [26, 26] }), title: 'Punkt entfernen' })
+    .on('click', () => points.splice(i, 1)).addTo(patrolLayer))
+  if (points.length < 2) return
+  patrolTimer = setTimeout(async () => {
+    const found = await game.attempt(() => api.previewPatrol(points))
+    if (!found || id !== patrolRun) return
+    patrolInfo.value = found
+    L.polyline(found.points.map(([lon, lat]) => [lat, lon] as [number, number]), { color: '#E3121B', weight: 5, opacity: 0.85, interactive: false }).addTo(patrolLayer)
+  }, 500)
+}, { deep: true })
+onBeforeUnmount(() => clearTimeout(patrolTimer))
+async function savePatrol() {
+  const plan = game.placing
+  if (plan?.kind !== 'patrol' || !plan.name.trim()) return
+  patrolSaving.value = true
+  const ok = await game.attempt(() => api.savePatrol(plan.id, plan.name.trim(), plan.points).then(() => true))
+  patrolSaving.value = false
+  if (!ok) return
+  game.placing = null
+  game.dialog = { kind: 'plan', tab: 'patrol' }
+}
+
 const practicing = computed(() => !!game.me?.practice && game.placing?.kind === 'building')
 const siteLayer = L.layerGroup()
 watch(practicing, (now) => {
@@ -877,6 +939,7 @@ watch(visible, () => {
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
+        <label v-if="game.has('traffic')"><input v-model="visible.traffic" type="checkbox" /> Staus und Sperrungen</label>
         <label v-if="game.alliance && game.has('allianceMap')"><input v-model="visible.memberBuildings" type="checkbox" /> Gebäude der Mitglieder</label>
         <label v-if="game.alliance" class="members">Fahrzeuge der Mitglieder
           <select :value="onlyShared && memberMode === 'always' ? 'shared' : memberMode" class="input" @change="memberMode = ($event.target as HTMLSelectElement).value as MemberMode">
@@ -898,7 +961,14 @@ watch(visible, () => {
       <button class="btn btn-small" @click="followed = undefined">Nicht mehr verfolgen</button>
     </div></Transition>
     <!-- In der Einführung steht dasselbe schon in der Leiste darüber. -->
-    <Transition name="hint"><div v-if="game.placing && (spot || !guide.running)" class="hint" role="status">
+    <form v-if="game.placing?.kind === 'patrol'" class="hint" @submit.prevent="savePatrol">
+      <p>Klicke nacheinander auf die Punkte deiner Strecke. Ein Klick auf einen Punkt entfernt ihn.</p>
+      <p v-if="patrolInfo"><strong>{{ formatKm(patrolInfo.meters) }}</strong> je Runde, etwa {{ formatDuration(patrolInfo.seconds) }}</p>
+      <input v-model="game.placing.name" class="input" maxlength="60" placeholder="Name der Strecke" aria-label="Name der Strecke" />
+      <button class="btn btn-small btn-primary" :disabled="patrolSaving || !patrolInfo || !game.placing.name.trim()">Speichern</button>
+      <button type="button" class="btn btn-small" @click="game.placing = null">Abbrechen</button>
+    </form>
+    <Transition name="hint"><div v-if="game.placing && game.placing.kind !== 'patrol' && (spot || !guide.running)" class="hint" role="status">
       <template v-if="spot"><template v-if="game.placing.kind === 'event'">In diesem Kreis entstehen die Einsätze des Events. </template><template v-else-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
         <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : game.placing.kind === 'staging' ? 'Hier einrichten' : 'Hier bauen' }}</button></template>
       <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
@@ -920,6 +990,9 @@ watch(visible, () => {
 .canvas :deep(.site span::after) { content: ''; position: absolute; left: 50%; top: 100%; width: 4px; height: 12px; translate: -50% 0; background: #111; }
 .canvas :deep(.site:hover span), .canvas :deep(.site:focus-visible span) { background: #fff; }
 .canvas :deep(.found span) { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; background: var(--brand-red); border: 3px solid #fff; border-radius: 50% 50% 50% 0; rotate: -45deg; box-shadow: 0 1px 5px #0009; }
+.canvas :deep(.patrol-point) { display: grid; place-items: center; background: var(--brand-red); border: 2px solid #fff; border-radius: 50%; color: #fff; font: 700 14px/1 var(--font-head); box-shadow: 0 1px 4px #0009; }
+form.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+form.hint p { flex-basis: 100%; margin: 0; }
 .control { position: absolute; z-index: 1000; }
 .fullscreen { left: 10px; top: 80px; width: 32px; height: 32px; padding: 0; font-size: 16px; }
 .layers { right: 10px; top: 10px; text-align: right; }

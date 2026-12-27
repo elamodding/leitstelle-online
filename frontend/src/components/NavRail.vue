@@ -90,6 +90,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
     </button>
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
+    <button v-if="all && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Ansetzen</span></button>
     <NavGroup v-if="all" icon="chart" label="Übersicht" :open="group === 'overview'" @update:open="toggle('overview')($event)">
       <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
       <button class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>

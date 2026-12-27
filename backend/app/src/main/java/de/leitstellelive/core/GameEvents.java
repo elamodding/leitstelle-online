@@ -89,6 +89,14 @@ public final class GameEvents {
     public record NotesChanged(long userId) {
     }
 
+    /** Staus und Sperrungen sind entstanden oder vorbei. */
+    public record TrafficChanged() {
+    }
+
+    /** Strecken oder laufende Streifenfahrten haben sich geändert. */
+    public record PatrolsChanged(long userId) {
+    }
+
     /** An den abgesetzten Abrollbehältern eines Spielers hat sich etwas geändert. */
     public record ContainersChanged(long userId) {
     }

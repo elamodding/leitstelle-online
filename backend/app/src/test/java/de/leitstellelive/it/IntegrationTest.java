@@ -91,6 +91,8 @@ abstract class IntegrationTest {
         settings.set("global.auto", false);
         // Kein Zufall durch Wetter, Fehlalarme und Funde.
         settings.set("feature.weather", false);
+        settings.set("feature.traffic", false);
+        settings.set("transport.detainedShare", 0);
         settings.set("feature.surprises", false);
         settings.set("customs.findShare", 0);
         // Hauptamtliche rücken in den meisten Tests sofort aus.

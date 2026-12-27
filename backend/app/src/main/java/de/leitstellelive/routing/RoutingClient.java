@@ -84,6 +84,12 @@ public class RoutingClient {
         return route;
     }
 
+    /** Route um gesperrte Stellen herum. Leer, wenn es keine gibt. */
+    public Optional<Route> detour(LatLon from, LatLon to, List<LatLon> closed) {
+        return call(() -> http.post().uri("/detour").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("from", from, "to", to, "closed", closed)).retrieve().body(Route.class));
+    }
+
     /** Fahrzeiten mehrerer Startpunkte zu einem Ziel. Nicht erreichbare Startpunkte ergeben {@code null}. */
     public List<TravelTime> matrix(List<LatLon> from, LatLon to) {
         if (from.isEmpty()) {

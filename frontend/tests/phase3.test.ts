@@ -8,7 +8,7 @@ function person(extra: Partial<Person> = {}): Person {
     id: 1,
     kind: 'PATIENT',
     name: 'Anna Test',
-    needsDoctor: false,
+    needsDoctor: false, detained: false,
     needsTransport: true,
     role: 'RTW',
     state: 'WAITING',

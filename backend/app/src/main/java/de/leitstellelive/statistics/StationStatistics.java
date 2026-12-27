@@ -62,7 +62,7 @@ public class StationStatistics {
     private static final String PAID = ARRIVED + "AND mv.mission_id IN (SELECT ref_id FROM income WHERE ref_type = 'mission')) ";
     /** Ein noch nicht geklärter Notruf darf sein wahres Stichwort nicht verraten. */
     private static final String KNOWN = " AND (m.state <> 'OPEN' OR coalesce(m.call_state, 'CONFIRMED') = 'CONFIRMED') "
-            + "AND m.special IS DISTINCT FROM 'TEST' ";
+            + "AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') ";
 
     private final JdbcClient db;
     private final BuildingService buildings;
@@ -83,11 +83,11 @@ public class StationStatistics {
         Map<Long, long[]> created = pairs(db.sql("""
                         SELECT building_id, count(*), count(*) FILTER (WHERE state = 'EXPIRED') FROM missions m
                         WHERE m.user_id = :user AND m.building_id IS NOT NULL AND m.created_at >= :since
-                            AND m.special IS DISTINCT FROM 'TEST' GROUP BY building_id""").params(params));
+                            AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') GROUP BY building_id""").params(params));
         Map<Long, long[]> driven = pairs(db.sql("WITH " + RECENT + """
                          SELECT a.building_id, count(DISTINCT a.mission_id), 0 FROM arrived a
                             JOIN missions m ON m.id = a.mission_id
-                        WHERE a.building_id IS NOT NULL AND m.special IS DISTINCT FROM 'TEST'
+                        WHERE a.building_id IS NOT NULL AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')
                         GROUP BY a.building_id""").params(params));
         Map<Long, long[]> credits = pairs(db.sql("""
                         WITH income AS (
@@ -130,7 +130,7 @@ public class StationStatistics {
                 counts("WITH " + RECENT + """
                          SELECT v.callsign, count(m.id) FROM vehicles v
                             LEFT JOIN arrived a ON a.vehicle_id = v.id AND a.building_id = v.building_id
-                            LEFT JOIN missions m ON m.id = a.mission_id AND m.special IS DISTINCT FROM 'TEST'
+                            LEFT JOIN missions m ON m.id = a.mission_id AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')
                         WHERE v.building_id = :building AND v.user_id = :user
                         GROUP BY v.id, v.callsign ORDER BY 2 DESC, 1""", params),
                 generator.possibleAt(userId, building).stream().map(t -> new Kind(t.keyword(), t.org())).distinct()

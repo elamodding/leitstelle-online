@@ -717,6 +717,8 @@ export interface Person {
   name: string
   department?: string
   needsDoctor: boolean
+  /** Festgenommen: Eine Streife fährt mit ins Krankenhaus. */
+  detained: boolean
   needsTransport: boolean
   /** Funktion des Fahrzeugs, das die Person braucht, z. B. RTW. */
   role: string
@@ -886,7 +888,7 @@ export interface Mission {
   /** Namen der Beteiligten einer globalen Großlage nach Nummer des Spielers. */
   helpers: Record<string, string>
   /** Vom Team erzeugt. */
-  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT'
+  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT' | 'CHECKPOINT' | 'EXERCISE'
   /** Notruf, solange die Lage nicht vor Ort bestätigt ist. */
   call?: EmergencyCall
   /** Einsatzprotokoll aus der Notrufabfrage, sonst leer. */
@@ -1170,6 +1172,29 @@ export interface Snapshot {
   notes: Note[]
   /** Spieler, deren Chat ausgeblendet ist. */
   ignored: IgnoredPlayer[]
+  patrols: Patrols
+  traffic: Obstacle[]
+}
+
+/** Stau oder Sperrung. Im Umkreis `radius` in Metern steht der Verkehr. */
+export interface Obstacle {
+  id: number
+  kind: 'JAM' | 'CLOSURE'
+  lat: number
+  lon: number
+  radius: number
+  street: string
+  endsAt: string
+}
+
+export interface PatrolRoute {
+  id: number
+  name: string
+  points: { lat: number; lon: number }[]
+}
+export interface Patrols {
+  routes: PatrolRoute[]
+  running: { vehicleId: number; routeId?: number; name: string }[]
 }
 
 export type NoteKind = 'BUILDING' | 'VEHICLE' | 'MISSION'
@@ -1341,6 +1366,11 @@ export interface Designs {
 }
 
 export interface Limits {
+  /** Längste Dauer einer Kontrollstelle. */
+  checkpointMinutes: number
+  /** Credits je Fahrzeug und Minute. */
+  checkpointCredits: number
+  exercisesPerDay: number
   graphicPacks: number
   graphicImages: number
   graphicMegabytes: number
@@ -1514,7 +1544,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1853,6 +1883,8 @@ export type LiveEvent =
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'staging.updated'; at: string; data: StagingArea }
   | { type: 'staging.removed'; at: string; data: { id: number } }
+  | { type: 'traffic.updated'; at: string; data: Obstacle[] }
+  | { type: 'patrols.updated'; at: string; data: Patrols }
   | { type: 'notes.updated'; at: string; data: { notes: Note[]; ignored: IgnoredPlayer[] } }
   | { type: 'containers.updated'; at: string; data: DroppedContainer[] }
   | { type: 'staging.vehicles'; at: string; data: { id: number } }

@@ -9,8 +9,12 @@ import com.graphhopper.routing.ev.RoadClass;
 import com.graphhopper.routing.ev.VehicleAccess;
 import com.graphhopper.routing.util.EdgeFilter;
 import com.graphhopper.storage.index.Snap;
+import com.graphhopper.json.Statement;
 import com.graphhopper.util.AngleCalc;
+import com.graphhopper.util.CustomModel;
 import com.graphhopper.util.DistanceCalcEarth;
+import com.graphhopper.util.JsonFeature;
+import com.graphhopper.util.JsonFeatureCollection;
 import com.graphhopper.util.Parameters;
 import com.graphhopper.util.PointList;
 import com.graphhopper.util.details.PathDetail;
@@ -21,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -42,6 +48,10 @@ class RouteEngine {
     record SnappedPoint(double lat, double lon, String street, double distance) {
     }
 
+    /** Halbe Kantenlänge des gesperrten Bereichs. */
+    private static final double CLOSED_METERS = 15;
+    /** So weit sucht eine Umleitung höchstens. */
+    private static final int MAX_VISITED = 1_000_000;
     /** Dichter beieinander ist es dieselbe Kreuzung, etwa bei getrennten Fahrbahnen. */
     private static final double JUNCTION_GAP = 60;
     /** Ab diesem Winkel gilt es als Abbiegen. */
@@ -65,7 +75,12 @@ class RouteEngine {
     }
 
     Optional<Route> route(GHPoint from, GHPoint to) {
-        ResponsePath path = calculate(from, to, true);
+        return route(from, to, List.of());
+    }
+
+    /** @param closed gesperrte Stellen, um die die Route herumführt */
+    Optional<Route> route(GHPoint from, GHPoint to, List<GHPoint> closed) {
+        ResponsePath path = calculate(from, to, true, closed);
         if (path == null) {
             return Optional.empty();
         }
@@ -89,7 +104,7 @@ class RouteEngine {
     List<TravelTime> matrix(List<GHPoint> from, GHPoint to) {
         TravelTime[] result = new TravelTime[from.size()];
         IntStream.range(0, result.length).parallel().forEach(i -> {
-            ResponsePath path = calculate(from.get(i), to, false);
+            ResponsePath path = calculate(from.get(i), to, false, List.of());
             result[i] = path == null ? null : new TravelTime(path.getDistance(), path.getTime());
         });
         return java.util.Arrays.asList(result);
@@ -115,15 +130,37 @@ class RouteEngine {
         return hopper.getProperties().get("datareader.data.date");
     }
 
-    private ResponsePath calculate(GHPoint from, GHPoint to, boolean withPoints) {
+    private ResponsePath calculate(GHPoint from, GHPoint to, boolean withPoints, List<GHPoint> closed) {
         GHRequest request = new GHRequest(from, to).setProfile(GraphFactory.PROFILE);
         request.putHint(Parameters.Routing.INSTRUCTIONS, false);
         request.putHint(Parameters.Routing.CALC_POINTS, withPoints);
         if (withPoints) {
             request.setPathDetails(List.of(Parameters.Details.TIME, Parameters.Details.INTERSECTION));
         }
+        if (!closed.isEmpty()) {
+            avoid(request, closed);
+        }
         GHResponse response = hopper.route(request);
         return response.hasErrors() ? null : response.getBest();
+    }
+
+    /** Straßenstücke an den gesperrten Stellen fallen weg. Das geht nur ohne die vorberechneten Abkürzungen. */
+    private static void avoid(GHRequest request, List<GHPoint> closed) {
+        CustomModel model = new CustomModel();
+        JsonFeatureCollection areas = new JsonFeatureCollection();
+        GeometryFactory geometry = new GeometryFactory();
+        for (int i = 0; i < closed.size(); i++) {
+            GHPoint p = closed.get(i);
+            double lat = CLOSED_METERS / 111_320;
+            double lon = lat / Math.cos(Math.toRadians(p.lat));
+            Coordinate[] box = {new Coordinate(p.lon - lon, p.lat - lat), new Coordinate(p.lon + lon, p.lat - lat),
+                    new Coordinate(p.lon + lon, p.lat + lat), new Coordinate(p.lon - lon, p.lat + lat), new Coordinate(p.lon - lon, p.lat - lat)};
+            areas.getFeatures().add(new JsonFeature("closed" + i, "Feature", null, geometry.createPolygon(box), Map.of()));
+            model.addToPriority(Statement.If("in_closed" + i, Statement.Op.MULTIPLY, "0"));
+        }
+        request.setCustomModel(model.setAreas(areas));
+        request.putHint(Parameters.CH.DISABLE, true);
+        request.putHint(Parameters.Routing.MAX_VISITED_NODES, MAX_VISITED);
     }
 
     /**

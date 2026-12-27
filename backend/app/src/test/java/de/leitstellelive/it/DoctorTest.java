@@ -222,6 +222,26 @@ class DoctorTest extends StaffFixtures {
     }
 
     @Test
+    void aPatrolAccompaniesInjuredPrisoners() {
+        Client player = rich();
+        long station = building(player, "rettungswache", "Wache");
+        long rtw = vehicle(player, station, "rtw");
+        long car = vehicle(player, building(player, "polizeirevier", "Revier"), "fustw");
+        long hospital = building(player, "krankenhaus", "Klinik");
+        long mission = mission(player, NONE_REQUIRED, 1, 100, patient("Chirurgie", 0, 1, 0), PersonGroup.NONE);
+        db.sql("UPDATE mission_persons SET detained = true WHERE mission_id = :id").param("id", mission).update();
+        assertThat(player.alarm(mission, rtw, car).body().get("alarmed")).hasSize(2);
+        awaitStatus(rtw, 5);
+        awaitStatus(car, 4);
+        travelMillis = 1_000;
+        assertThat(depart(player, rtw, hospital).status()).isEqualTo(204);
+        assertThat(status(car)).isEqualTo(7);
+        awaitStatus(car, 8);
+        eventually().until(vehicleStatus(car), s -> s == 1 || s == 2);
+        eventually().until(() -> missionState(mission).equals("DONE"));
+    }
+
+    @Test
     void theLastDoctorStaysWhileSomeoneStillNeedsThem() {
         Client player = rich();
         long station = building(player, "rettungswache", "Wache");

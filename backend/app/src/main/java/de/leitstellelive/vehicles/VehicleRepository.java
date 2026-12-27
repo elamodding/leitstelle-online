@@ -5,6 +5,7 @@ import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.core.GameEvents.ContainersChanged;
+import de.leitstellelive.core.GameEvents.PatrolsChanged;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.routing.LatLon;
@@ -302,8 +303,11 @@ public class VehicleRepository {
         return updated;
     }
 
-    /** Jede neue Fahrt beendet den Auftrag, einen abgesetzten Abrollbehälter abzuholen. Ein Alarm streicht auch den nächsten Behälter. */
+    /** Jede neue Fahrt beendet eine Streifenfahrt und den Auftrag, einen abgesetzten Abrollbehälter abzuholen. Ein Alarm streicht auch den nächsten Behälter. */
     private void stopFetching(Vehicle vehicle, boolean alarmed) {
+        if (db.sql("DELETE FROM patrol_runs WHERE vehicle_id = :id").param("id", vehicle.id).update() == 1) {
+            events.publishEvent(new PatrolsChanged(vehicle.userId));
+        }
         if (alarmed) {
             db.sql("DELETE FROM container_errands WHERE vehicle_id = :id").param("id", vehicle.id).update();
         }

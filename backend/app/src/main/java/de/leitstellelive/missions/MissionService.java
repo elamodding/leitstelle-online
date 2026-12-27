@@ -1207,7 +1207,7 @@ public class MissionService {
         LatLon position = EmergencyCalls.knownPosition(m);
         JsonNode requirements = chosen == null ? JsonNodeFactory.instance.arrayNode() : chosen.requirements();
         int duration = chosen == null ? 0 : chosen.durationSeconds();
-        long credits = chosen == null || "TEST".equals(m.special()) ? 0 : Math.round(chosen.credits() * m.creditsFactor());
+        long credits = chosen == null || m.unpaid() ? 0 : Math.round(chosen.credits() * m.creditsFactor());
         return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
                 EmergencyCalls.opening(m.call()), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, 1, m.createdAt(), assigned.size(), 0, Map.of(),

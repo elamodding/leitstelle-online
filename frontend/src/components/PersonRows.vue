@@ -44,6 +44,7 @@ const served = computed(() => {
         <SeverityTag v-if="person.kind === 'PATIENT' && (person.condition || !person.assessed)" :person="person" />
         <button v-if="isAtScene(person)" class="link open" :title="`Akte von ${person.name} öffnen`" @click="game.openPatient(mission.id, person.id)">{{ person.name }}</button>
         <template v-else>{{ person.name }}</template>
+        <small v-if="person.detained" class="muted">Festgenommen, eine Streife begleitet den Transport</small>
         <small v-if="person.condition || (all && person.department)" class="muted">{{ [person.condition, all && person.department, all && person.needsDoctor && 'Notarzt'].filter(Boolean).join(' · ') }}</small>
       </span>
       <span v-if="isAtScene(person)" class="bar" role="progressbar" :aria-label="`Versorgung ${person.name}`" :aria-valuenow="Math.round(treatmentProgress(person, game.now) * 100)">

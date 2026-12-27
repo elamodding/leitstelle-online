@@ -49,7 +49,7 @@ public class ActivityStatistics {
     }
 
     private static final int TOP = 10;
-    private static final String COUNTED = "m.user_id = :user AND NOT m.major AND m.special IS DISTINCT FROM 'TEST' ";
+    private static final String COUNTED = "m.user_id = :user AND NOT m.major AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') ";
     private static final String DONE = COUNTED + "AND m.state = 'DONE' ";
     private static final String EARNED = "t.user_id = :user AND t.amount > 0 AND t.ref_type IN ('mission', 'person') ";
 

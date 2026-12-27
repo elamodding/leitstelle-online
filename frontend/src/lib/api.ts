@@ -1,5 +1,6 @@
 import type {
   NoteKind,
+  PatrolRoute,
   PossibleFilter,
   PossiblePage,
   WeatherNow,
@@ -264,6 +265,15 @@ export const api = {
   ignorePlayer: (id: number, ignored: boolean) => request<void>('PUT', `/api/v1/players/${id}/ignored`, { ignored }),
   possibleMissions: (filter: PossibleFilter, org: string, text: string, offset: number) =>
     request<PossiblePage>('GET', `/api/v1/missions/possible?${new URLSearchParams({ filter, org, q: text, offset: String(offset) })}`),
+  createCheckpoint: (buildingId: number, guard: string, vehicles: number, minutes: number) =>
+    request<{ id: number }>('POST', '/api/v1/operations/checkpoint', { buildingId, guard, vehicles, minutes }),
+  createExercise: (buildingId: number, template: string) => request<{ id: number }>('POST', '/api/v1/operations/exercise', { buildingId, template }),
+  endOperation: (missionId: number) => request<void>('DELETE', `/api/v1/operations/${missionId}`),
+  previewPatrol: (points: PatrolRoute['points']) => request<{ points: [number, number][]; meters: number; seconds: number }>('POST', '/api/v1/patrols/preview', { points }),
+  savePatrol: (id: number, name: string, points: PatrolRoute['points']) => request<void>('POST', `/api/v1/patrols/${id}`, { name, points }),
+  deletePatrol: (id: number) => request<void>('DELETE', `/api/v1/patrols/${id}`),
+  startPatrol: (id: number, vehicleIds: number[], rounds: number) => request<{ sent: number }>('POST', `/api/v1/patrols/${id}/start`, { vehicleIds, rounds }),
+  stopPatrol: (vehicleIds: number[]) => request<void>('POST', '/api/v1/patrols/stop', { vehicleIds }),
   fitAirHorn: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/air-horn`),
   buyEquipment: (buildingId: number, type: string, count = 1) =>
     request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type, count }),

@@ -166,11 +166,14 @@ public class WorldService {
         limits.put("dispatchPerDay", settings.getLong("dispatch.perDay"));
         limits.put("dispatchTrainingMinutes", settings.getDouble("dispatch.trainingMinutes") * settings.getDouble("trainings.durationFactor"));
         limits.put("dispatchCredits", settings.getDouble("dispatch.creditsFactor"));
+        limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
+        limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
+        limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

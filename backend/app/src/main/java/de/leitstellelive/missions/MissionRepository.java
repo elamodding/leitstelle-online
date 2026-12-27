@@ -58,6 +58,11 @@ class MissionRepository {
                    List<Extra> extras, String surprise) {
 
         /** Vor der eigentlichen Arbeit ist noch etwas zu tun, siehe {@link Phases}. */
+        /** Testeinsätze und Übungen bringen keine Credits. */
+        boolean unpaid() {
+            return "TEST".equals(special) || "EXERCISE".equals(special);
+        }
+
         boolean inPhases() {
             return phases.stream().anyMatch(p -> !p.isDone());
         }
@@ -346,7 +351,7 @@ class MissionRepository {
     /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
     void markSpecial(long id, String special, long bonus) {
         db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
-                        + "credits = CASE WHEN :special = 'TEST' THEN 0 ELSE credits + :bonus END WHERE id = :id")
+                        + "credits = CASE WHEN :special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + :bonus END WHERE id = :id")
                 .param("special", special).param("bonus", bonus).param("id", id).update();
     }
 
@@ -414,7 +419,7 @@ class MissionRepository {
         db.sql("""
                         UPDATE missions SET previous_keyword = keyword, template_id = :template, org = :org,
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
-                            credits = CASE WHEN special = 'TEST' THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
+                            credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
                             duration_seconds = :duration, work_remaining_ms = :remaining,
                             escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
                         WHERE id = :id""")
@@ -432,7 +437,7 @@ class MissionRepository {
 
     void reinforce(long id, String requirements, long extraCredits) {
         db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, "
-                        + "credits = CASE WHEN special = 'TEST' THEN 0 ELSE credits + round(:credits * credits_factor) END, "
+                        + "credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + round(:credits * credits_factor) END, "
                         + "reinforcement_json = NULL, version = version + 1 WHERE id = :id")
                 .param("requirements", requirements).param("credits", extraCredits).param("id", id).update();
     }

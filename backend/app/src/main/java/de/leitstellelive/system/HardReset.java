@@ -117,7 +117,10 @@ public class HardReset implements ApplicationRunner {
         clear("users WHERE session_owner_id IS NOT NULL");
         for (Part part : parts) {
             switch (part) {
-                case MISSIONS -> missions();
+                case MISSIONS -> {
+                    missions();
+                    clear("traffic_events", "patrol_routes");
+                }
                 case BUILDINGS -> buildings(startCredits);
                 case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliance_events", "alliances");
                 case CREDITS -> credits(startCredits);
