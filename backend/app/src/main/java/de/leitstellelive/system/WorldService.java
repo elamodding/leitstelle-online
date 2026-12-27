@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
@@ -49,6 +50,7 @@ public class WorldService {
      * @param practiceSites Bauplätze der Übungsstadt
      * @param creator       der Spieler hat einen eigenen Creator-Code
      * @param globalSchools Schulen des Teams mit ihren Terminen
+     * @param video         Video für das Fenster über der Karte, {@code null} ohne eines
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
@@ -56,7 +58,7 @@ public class WorldService {
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
                         List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools,
-                        List<HolidayCalendar.Phase> holidays) {
+                        List<HolidayCalendar.Phase> holidays, UUID video) {
     }
 
     private final GameSettings settings;
@@ -75,10 +77,12 @@ public class WorldService {
     private final UpdateNotice update;
     private final HolidayCalendar holidays;
     private final SpeechService speech;
+    private final WindowVideo video;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech, WindowVideo video) {
+        this.video = video;
         this.speech = speech;
         this.holidays = holidays;
         this.update = update;
@@ -203,7 +207,7 @@ public class WorldService {
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {
+                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());
@@ -214,6 +218,7 @@ public class WorldService {
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
                 settings.getInstant("system.maintenanceAt"), update.since(), settings.getInstant("updates.plannedAt"), news.latest().orElse(null), tickets.unread(userId),
-                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open(), holidays.phases());
+                ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open(), holidays.phases(),
+                settings.getBoolean("feature.videoWindow") ? video.current().map(WindowVideo.Video::id).orElse(null) : null);
     }
 }

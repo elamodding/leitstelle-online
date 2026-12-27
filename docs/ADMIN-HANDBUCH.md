@@ -110,7 +110,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
 | Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden |
 | Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
-| Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole |
+| Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole, Video-Fenster |
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
 | Ränge | Wirtschaft | Ränge der Spieler, Schwellen und Prämien |
 | Events | Events | zeitlich begrenzte Aktionen |
@@ -462,6 +462,8 @@ geleert wurde, bleibt leer.
   - Änderungen gelten für neue Fahrzeuge. „Für alle Spieler neu vergeben“ benennt auch vorhandene um, außer den Namen, die Spieler selbst geschrieben haben
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter
   „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
+- **Video-Fenster:** MP4 (H.264) oder WebM bis 40 MB, das Spieler unter „Einstellungen“ → „Video“ als verschiebbares Fenster einblenden. Ein neues ersetzt das alte bei allen sofort. Nur Videos, an denen ihr die
+  Rechte habt
 
 ## Wirtschaft
 
@@ -736,6 +738,17 @@ Gemeldete Gestaltungen stehen auf derselben Seite. Auch hier gilt der Rangschutz
 Pack, steht dort, wer ein Bild hochgeladen hat und wem es gehört, und die Sperre trifft den, der es hochgeladen hat. „Spieler
 sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten, Rotoren und Bilder für den Flug) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
+
+### Bilder für die Bildersuche freigeben
+
+Spieler suchen bei der Auswahl eines Bildes auch in den Bildern der anderen. Zu finden sind Bilder aus Packs in der Galerie und einzelne Bilder, die ein Spieler für alle freigeben möchte.
+
+1. „Moderation“, Reiter „Grafiken“, „Zu erledigen“, „Bilder für die Bildersuche“: Bild und Namen ansehen, der Name entscheidet, wer es findet
+2. „Freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach und kann das Bild in jedem Fall selbst weiter benutzen
+
+Es gelten dieselben Regeln wie bei Grafikpacks. Unter „Alle Bilder“ steht „in der Bildersuche“ bei jedem Bild, das zu finden ist, auch über ein Pack. „Aus der Suche nehmen“ gilt für dieses Bild, das Pack bleibt in der Galerie. Wer ein Bild übernimmt, bekommt
+eine eigene Kopie. „Löschen“ entfernt das Original und alle Kopien, egal bei wem ihr es löscht, und sagt den Spielern Bescheid. Nicht betroffen sind Logos und Banner von Verbünden, die daraus zugeschnitten
+wurden: Die prüft und löscht ihr unter „Verbünde“ im selben Reiter. Der Schalter „Bildersuche“ steht unter „System“ → „Funktionen“.
 
 ### Soundpacks freigeben
 

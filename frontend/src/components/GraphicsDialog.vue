@@ -12,6 +12,7 @@ import PackMembers from './PackMembers.vue'
 import PackPicture from './PackPicture.vue'
 
 const emit = defineEmits<{ close: [] }>()
+const SHARE = { PENDING: 'Freigabe wird geprüft', APPROVED: 'Für alle freigegeben', REJECTED: 'Nicht freigegeben', WITHDRAWN: 'Freigabe beendet' }
 const KINDS: Record<ImageKind, string> = { VEHICLE: 'Fahrzeug', ICON: 'Symbol', BANNER: 'Banner' }
 type Tab = 'packs' | 'gallery' | 'images'
 
@@ -33,6 +34,18 @@ const rights = ref(false)
 const apart = computed(() => (overview.value?.stations ?? []).filter((s) => s.packId && s.packId !== overview.value?.packId))
 async function alignStations() {
   if (await run(api.alignStations)) game.toast('Alle Wachen verwenden jetzt das Pack des Kontos.', 'success')
+}
+/** Vor der Freigabe eines Bildes fragt die Karte nach den Rechten. */
+const offering = ref<string>()
+const label = ref('')
+function propose(id: string, name: string) {
+  label.value = name
+  offering.value = id
+}
+async function offer(id: string) {
+  if (!await run(() => api.shareImage(id, label.value))) return
+  offering.value = undefined
+  game.toast('Das Team sieht sich dein Bild an, danach können es alle finden.', 'success')
 }
 const used = computed(() => (overview.value?.images ?? []).reduce((sum, i) => sum + i.bytes, 0) / 1_000_000)
 onMounted(async () => {
@@ -144,12 +157,22 @@ const stateOf = (pack: OwnPack) => [
       </div>
       <GraphicsGallery v-else-if="tab === 'gallery'" />
       <div v-else class="body">
-        <p class="muted">{{ overview.images.length }} von {{ game.limits.graphicImages }} Bildern, {{ used.toLocaleString('de-DE', { maximumFractionDigits: 1 }) }} von {{ game.limits.graphicMegabytes }} MB. Neue Bilder lädst du beim Gestalten hoch. Löschen lässt sich, was nirgends verwendet wird.</p>
+        <p class="muted">{{ overview.images.length }} von {{ game.limits.graphicImages }} Bildern, {{ used.toLocaleString('de-DE', { maximumFractionDigits: 1 }) }} von {{ game.limits.graphicMegabytes }} MB. Neue Bilder lädst du beim Gestalten hoch. Löschen lässt sich, was nirgends verwendet wird.<template v-if="game.has('imageSearch')"> Freigegebene Bilder finden andere in der Bildersuche und dürfen sie übernehmen.</template></p>
         <ul class="images">
           <li v-for="image in overview.images" :key="image.id">
             <img :src="imageUrl(image.id)" alt="" loading="lazy" />
             <strong>{{ image.name }}</strong>
             <span class="muted">{{ KINDS[image.kind] }}, {{ image.width }} × {{ image.height }}</span>
+            <template v-if="game.has('imageSearch') && image.original && !overview.blocked">
+              <span v-if="image.share" class="state">{{ SHARE[image.share] }}</span>
+              <div v-if="offering === image.id" class="ask">
+                <label>Name für die Suche<input v-model="label" class="input" maxlength="60" /></label>
+                <p>Ich habe die Rechte an dem Bild, und jeder darf es verwenden.</p>
+                <div class="row"><button class="btn btn-small btn-primary" :disabled="busy" @click="offer(image.id)">Freigeben</button><button class="btn btn-small" @click="offering = undefined">Abbrechen</button></div>
+              </div>
+              <button v-else-if="image.share === 'PENDING' || image.share === 'APPROVED'" class="btn btn-small" :disabled="busy" title="Wer es schon übernommen hat, behält es" @click="run(() => api.unshareImage(image.id))">Freigabe beenden</button>
+              <button v-else class="btn btn-small" :disabled="busy" @click="propose(image.id, image.name)">Für alle freigeben</button>
+            </template>
             <button class="btn btn-small" :disabled="busy || image.used" @click="run(() => api.deleteGraphic(image.id))">{{ image.used ? 'In Verwendung' : 'Löschen' }}</button>
           </li>
         </ul>

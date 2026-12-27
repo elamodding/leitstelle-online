@@ -35,8 +35,13 @@ public class ImageStore {
         }
     }
 
-    /** @param used steckt in einem Pack oder in der Gestaltung einer Wache */
-    public record Image(UUID id, Kind kind, String name, int width, int height, int bytes, boolean used, Instant createdAt) {
+    /**
+     * @param used     steckt in einem Pack oder in der Gestaltung einer Wache
+     * @param share    Stand der Freigabe für alle: {@code PENDING}, {@code APPROVED}, {@code REJECTED} oder {@code null}
+     * @param original selbst hochgeladen und nicht aus der Bildersuche, nur solche lassen sich freigeben
+     */
+    public record Image(UUID id, Kind kind, String name, int width, int height, int bytes, boolean used, Instant createdAt,
+                        String share, boolean original) {
     }
 
     public record File(String mediaType, byte[] data) {
@@ -80,11 +85,11 @@ public class ImageStore {
     }
 
     private List<Image> list(String condition, long key) {
-        return db.sql("SELECT i.id, i.kind, i.name, i.width, i.height, i.bytes, i.created_at, " + USED
+        return db.sql("SELECT i.id, i.kind, i.name, i.width, i.height, i.bytes, i.created_at, i.share_state, i.origin_id IS NULL AND i.uploader_id = i.user_id AS original, " + USED
                         + " AS used FROM graphic_images i WHERE " + condition + " ORDER BY i.created_at DESC, i.id")
                 .param("key", key).query((rs, i) -> new Image(rs.getObject("id", UUID.class), Kind.valueOf(rs.getString("kind")),
                         rs.getString("name"), rs.getInt("width"), rs.getInt("height"), rs.getInt("bytes"), rs.getBoolean("used"),
-                        Sql.instant(rs, "created_at"))).list();
+                        Sql.instant(rs, "created_at"), rs.getString("share_state"), rs.getBoolean("original"))).list();
     }
 
     Map<UUID, Known> known(long userId) {

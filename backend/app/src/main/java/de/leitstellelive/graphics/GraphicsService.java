@@ -86,12 +86,14 @@ public class GraphicsService {
     private final Catalog catalog;
     private final TextFilter filter;
     private final ImageStore images;
+    private final SharedImages shared;
     private final Memberships memberships;
     private final InboxService inbox;
     private final ApplicationEventPublisher events;
 
     GraphicsService(JdbcClient db, Json json, GameSettings settings, Catalog catalog, TextFilter filter, ImageStore images,
-                    Memberships memberships, InboxService inbox, ApplicationEventPublisher events) {
+                    Memberships memberships, InboxService inbox, ApplicationEventPublisher events, SharedImages shared) {
+        this.shared = shared;
         this.db = db;
         this.json = json;
         this.settings = settings;
@@ -254,6 +256,36 @@ public class GraphicsService {
         }
         filter.requireClean(name);
         return images.add(owner, owner == userId ? null : packId, userId, kind, name, image);
+    }
+
+    /**
+     * Kopiert ein Bild aus der Bildersuche zu den eigenen. So bleibt es, auch wenn der andere seines löscht.
+     *
+     * @param packId Pack eines anderen, für das ein Mitarbeiter es holt, sonst {@code null}
+     */
+    @Transactional
+    public UUID take(long userId, Long packId, UUID id) {
+        if (packId == null) {
+            begin(userId);
+        }
+        long owner = packId == null ? userId : beginPack(userId, packId);
+        Long pack = owner == userId ? null : packId;
+        return shared.known(owner, pack, id).orElseGet(() -> shared.copy(id, owner, pack, userId));
+    }
+
+    @Transactional
+    public void share(long userId, UUID id, String name) {
+        begin(userId);
+        if (name != null) {
+            filter.requireClean(name);
+        }
+        shared.offer(userId, id, name);
+    }
+
+    @Transactional
+    public void unshare(long userId, UUID id) {
+        lock(userId);
+        shared.withdraw(userId, id);
     }
 
     @Transactional

@@ -1653,6 +1653,11 @@ erledigte Tickets (409). Bei abgeschalteten Tickets sind nur neue gesperrt (403)
 `{ "reason": "..." }`, höchstens 500 Zeichen, Antwort 204. Eine weitere Meldung zum selben Spieler wird
 verworfen, solange die erste offen ist. Sich selbst: 400, unbekannt: 404.
 
+## Video-Fenster
+
+`world.video` ist die Nummer des Videos, das Spieler über die Karte legen können, sonst fehlt es. `GET /api/v1/videos/{id}` liefert es, auch in Abschnitten (`Range`), dauerhaft im Cache.
+Schalter `videoWindow`.
+
 ## Grafikpacks
 
 Eigene Bilder für Fahrzeuge, Anhänger, Abrollbehälter, Kartensymbole und Banner. Schalter `graphicPacks` und `graphicGallery`, Grenzen in `limits`
@@ -1667,6 +1672,10 @@ antworten mit der Übersicht.
 | `GET /images/{id}` | Bild, dauerhaft im Cache |
 | `POST /images?kind=VEHICLE&name=RTW` | Bild als Inhalt der Anfrage, PNG oder JPEG, höchstens zehnmal so lang wie breit. `kind`: `VEHICLE`, `ICON`, `BANNER`. `pack`: Pack eines anderen, für das ein Mitarbeiter hochlädt. Das Bild gehört dann dessen Besitzer. Antwort: `{ "id", "overview" }` |
 | `DELETE /images/{id}` | eigenes Bild löschen, verwendet: 409 |
+| `GET /search?kind=ICON&q=&page=` | Bildersuche, 40 je Seite: `id`, `kind`, `name`, `width`, `height`, `authorId`, `author`. Schalter `imageSearch`, sonst 409 |
+| `POST /search/{id}/copy` | Bild übernehmen. `pack` wie beim Hochladen. Antwort: `{ "id", "overview" }`, wer es schon hat, bekommt dieselbe Kopie |
+| `POST /images/{id}/share` | `{ "rights": true, "name" }`: für die Bildersuche vorschlagen, das Team entscheidet. Nur eigene Uploads. Stand in `images[].share`: `PENDING`, `APPROVED`, `REJECTED`, `WITHDRAWN` |
+| `DELETE /images/{id}/share` | Freigabe beenden, übernommene Kopien bleiben |
 | `POST /packs` | `{ "name" }`, Antwort: `{ "id", "overview" }` |
 | `PUT /packs/{id}` | `{ "name", "description", "content", "base" }`, auch für Mitarbeiter. `base` ist `updatedAt` des Stands, auf dem die Änderung beruht: Hat inzwischen jemand gespeichert, 409. Fehlt es, wird überschrieben |
 | `POST /packs/{id}/members` | `{ "name" }`: Mitarbeiter hinzufügen, höchstens zehn je Pack. Nur für den Besitzer |
@@ -2244,12 +2253,14 @@ Recht `MODERATION`.
 | `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
 | `POST /moderation/players/{userId}` | Maßnahme ohne Meldung (nicht `NONE`) |
 | `DELETE /moderation/players/{userId}/warnings/{id}` | Verwarnung zurücknehmen |
-| `GET /moderation/graphics` | Grafikpacks: `pending` (eingereicht), `reports`, `usage` |
+| `GET /moderation/graphics` | Grafikpacks: `pending` (eingereicht), `images` (Bilder für die Bildersuche), `reports`, `usage` |
 | `GET /moderation/graphics/packs?q=&page=` | Galerie, 24 je Seite |
 | `POST /moderation/graphics/packs/{id}/approve` | freigeben |
 | `POST /moderation/graphics/packs/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
 | `GET /moderation/graphics/images?q=&user=&page=` | Bilder der Spieler, 60 je Seite. `user` ist der Besitzer, `uploader` hat hochgeladen, `blocked` gilt für ihn |
-| `POST /moderation/graphics/images/{id}/delete` | `{ "reason" }`: Bild überall löschen |
+| `POST /moderation/graphics/images/{id}/approve` | Bild für die Bildersuche freigeben |
+| `POST /moderation/graphics/images/{id}/reject` | `{ "reason" }`: ablehnen oder aus der Bildersuche nehmen |
+| `POST /moderation/graphics/images/{id}/delete` | `{ "reason" }`: Bild überall löschen, auch übernommene Kopien |
 | `GET /moderation/graphics/alliance-images?q=&page=` | Logos und Banner der Verbünde, 60 je Seite |
 | `POST /moderation/graphics/alliance-images/{id}/delete` | `{ "reason" }`: entfernen, wer es hochgeladen hat, bekommt die Begründung ins Postfach |
 | `PUT /moderation/graphics/players/{id}/block` | `{ "blocked", "reason" }`: Gestalten sperren oder erlauben |
@@ -2512,6 +2523,10 @@ Recht `CONTENT`.
 | `GET /icons` | `[{ "id", "ref", "name", "used", "createdAt" }]` |
 | `POST /icons?name=` | Bild als Anfragekörper, `Content-Type` `image/png` oder `image/jpeg`; Antwort: Liste |
 | `DELETE /icons/{id}` | nur unbenutzte Symbole (409); Antwort: Liste |
+| `GET /video`, `DELETE /video` | Video für das Fenster über der Karte: `video`, `maxBytes`, `partBytes`. Löschen |
+| `POST /video?name=&bytes=` | neues Video beginnen, Antwort: `{ "id" }` |
+| `POST /video/{id}/parts?offset=` | nächster Teil als `application/octet-stream`, höchstens `partBytes`. `offset` ist, was schon da ist, sonst 409 |
+| `POST /video/{id}/finish` | prüfen und statt des bisherigen zeigen |
 
 | `key` | Zeichen je Eintrag | Platzhalter | darf leer sein |
 |---|---|---|---|

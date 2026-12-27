@@ -27,6 +27,7 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   CallQuestion, CrewCall,
   Designs,
   GalleryEntry,
+  FoundImage,
   GraphicsOverview,
   SoundContent,
   SoundGalleryEntry,
@@ -544,6 +545,10 @@ export const api = {
   /** @param pack Pack eines anderen, an dem man mitarbeitet */
   uploadGraphic: (kind: ImageKind, name: string, file: File, pack?: number) =>
     upload<{ id: string; overview: GraphicsOverview }>(`/api/v1/graphics/images?${new URLSearchParams({ kind, name, ...(pack ? { pack: String(pack) } : {}) })}`, file),
+  searchImages: (kind: ImageKind, q: string, page: number) => request<FoundImage[]>('GET', `/api/v1/graphics/search?${new URLSearchParams({ kind, q, page: String(page) })}`),
+  takeImage: (id: string, pack?: number) => request<{ id: string; overview: GraphicsOverview }>('POST', `/api/v1/graphics/search/${id}/copy${pack ? `?pack=${pack}` : ''}`),
+  shareImage: (id: string, name: string) => request<GraphicsOverview>('POST', `/api/v1/graphics/images/${id}/share`, { rights: true, name }),
+  unshareImage: (id: string) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/images/${id}/share`),
   deleteGraphic: (id: string) => request<GraphicsOverview>('DELETE', `/api/v1/graphics/images/${id}`),
   createPack: (name: string) => request<{ id: number; overview: GraphicsOverview }>('POST', '/api/v1/graphics/packs', { name }),
   savePack: (id: number, pack: { name: string; description: string; content: PackContent; base?: string }) =>

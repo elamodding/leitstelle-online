@@ -4,6 +4,7 @@ import { useTab } from '../tabs'
 import CallsignEditor from './texts/CallsignEditor.vue'
 import IconList from './texts/IconList.vue'
 import TextEditor from './texts/TextEditor.vue'
+import VideoUpload from './texts/VideoUpload.vue'
 
 const { tabs, tab, open } = useTab('texte')
 </script>
@@ -14,6 +15,7 @@ const { tabs, tab, open } = useTab('texte')
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <TextEditor v-if="tab === 'bausteine'" />
     <CallsignEditor v-else-if="tab === 'funkrufnamen'" />
-    <IconList v-else />
+    <IconList v-else-if="tab === 'symbole'" />
+    <VideoUpload v-else />
   </section>
 </template>

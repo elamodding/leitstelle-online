@@ -1694,6 +1694,21 @@ export interface GraphicImage {
   height: number
   bytes: number
   used: boolean
+  /** Stand der Freigabe für alle Spieler. */
+  share?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | null
+  /** Selbst hochgeladen, lässt sich freigeben. */
+  original: boolean
+}
+
+/** Treffer der Bildersuche. */
+export interface FoundImage {
+  id: string
+  kind: ImageKind
+  name: string
+  width: number
+  height: number
+  authorId: number
+  author: string
 }
 
 export interface OwnPack {
@@ -2040,7 +2055,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2210,6 +2225,8 @@ export interface World {
   staffRanks: StaffRank[]
   rewards: Rewards
   practiceSites: PracticeSite[]
+  /** Video für das Fenster über der Karte. */
+  video?: string
   /** Schulen des Teams für alle Spieler. */
   globalSchools: GlobalSchool[]
   /** Laufende und bald beginnende Feiertage. */
