@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -331,16 +332,35 @@ public class ContentService {
     /** Prüft einen einzelnen, nicht gespeicherten Einsatz, etwa aus dem Live-Leitstand. */
     public void checkMission(JsonNode data) {
         validateSchema(Kind.MISSION_TEMPLATES, data);
-        Map<Kind, Map<String, Doc>> all = new EnumMap<>(Kind.class);
-        for (Kind k : Kind.values()) {
-            all.put(k, docs(k));
-        }
+        Map<Kind, Map<String, Doc>> all = new EnumMap<>(known());
         String key = data.path("key").asText();
-        all.get(Kind.MISSION_TEMPLATES).put(key, new Doc(true, data));
+        Map<String, Doc> missions = new HashMap<>(all.get(Kind.MISSION_TEMPLATES));
+        missions.put(key, new Doc(true, data));
+        all.put(Kind.MISSION_TEMPLATES, missions);
         ReferenceCheck check = new ReferenceCheck(all);
         check.run(Kind.MISSION_TEMPLATES, key, null);
         check.failIfAny();
     }
+
+    /** Alle Inhalte, bis der Katalog neu lädt. Spieler prüfen beim Speichern ihrer Einsätze oft dagegen. Nicht verändern. */
+    private Map<Kind, Map<String, Doc>> known() {
+        Object snapshot = catalog.snapshot();
+        Known now = known;
+        if (now == null || now.snapshot != snapshot) {
+            Map<Kind, Map<String, Doc>> all = new EnumMap<>(Kind.class);
+            for (Kind k : Kind.values()) {
+                all.put(k, docs(k));
+            }
+            now = new Known(snapshot, all);
+            known = now;
+        }
+        return now.all;
+    }
+
+    private record Known(Object snapshot, Map<Kind, Map<String, Doc>> all) {
+    }
+
+    private volatile Known known;
 
     private void validateSchema(Kind kind, JsonNode data) {
         var errors = schemas.get(kind).validate(JsonNodeFactory.instance.arrayNode().add(data));

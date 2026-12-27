@@ -185,11 +185,11 @@ export const adminApi = {
   publishedMissions: (q: string, org: string, page: number) =>
     get<{ missions: OwnMissionEntry[]; blocked: number[] }>(`/moderation/own-missions/published${query({ q, org, page })}`),
   approveMission: (id: number, base: string, data?: MissionContent) => post(`/moderation/own-missions/${id}/approve`, { base, data }),
-  editPublishedMission: (id: number, data: MissionContent) => put(`/moderation/own-missions/${id}`, { data }),
+  editPublishedMission: (id: number, base: string, data: MissionContent) => put(`/moderation/own-missions/${id}`, { base, data }),
   rejectMission: (id: number, reason: string) => post(`/moderation/own-missions/${id}/reject`, { reason }),
   removeMission: (id: number, reason: string) => post(`/moderation/own-missions/${id}/remove`, { reason }),
   askMissionConsent: (id: number) => post(`/moderation/own-missions/${id}/consent`),
-  takeOverMission: (id: number) => post(`/moderation/own-missions/${id}/game`),
+  takeOverMission: (id: number, base: string) => post(`/moderation/own-missions/${id}/game`, { base }),
   closeMissionReports: (id: number) => remove(`/moderation/own-missions/${id}/reports`),
   blockMissionAuthor: (id: number, blocked: boolean, reason: string) => put(`/moderation/own-missions/players/${id}/block`, { blocked, reason }),
   graphics: () => get<GraphicsWork>('/moderation/graphics'),

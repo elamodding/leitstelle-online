@@ -72,6 +72,15 @@ class OwnMissionTest extends AdminFixtures {
         return found.isEmpty() ? 0 : found.get(0).get("id").asLong();
     }
 
+    private String shownAt(Client viewer, long id) {
+        for (JsonNode m : viewer.get(TEAM + "/published").body().get("missions")) {
+            if (m.get("id").asLong() == id) {
+                return m.get("updatedAt").asText();
+            }
+        }
+        throw new AssertionError("Einsatz fehlt in der Galerie");
+    }
+
     private boolean arises(Client player, String keyword) {
         List<?> possible = ReflectionTestUtils.invokeMethod(ReflectionTestUtils.getField(this, "ownTemplates"), "of", player.id);
         return possible.toString().contains(keyword);
@@ -114,6 +123,36 @@ class OwnMissionTest extends AdminFixtures {
         assertThat(put(rich(), API + "/" + id, Map.of("data", half)).status()).isEqualTo(404);
     }
 
+    private String problemOf(Client player, ObjectNode data) {
+        return own(player, build(player, data)).path("problem").asText();
+    }
+
+    @Test
+    void hugeNumbersAndPaddedDemandsDoNotPay() {
+        Client player = rich();
+        ObjectNode huge = draft("Zu lange Versorgung");
+        // Passt abgeschnitten in ein int und sähe dann wie 60 aus.
+        huge.putObject("patients").put("min", 1).put("max", 2).put("probability", 1).put("doctorProbability", 0).put("transportProbability", 1)
+                .put("treatmentSeconds", 4_294_967_356L).putArray("departments").add("Chirurgie");
+        assertThat(problemOf(player, huge)).contains("zu groß");
+
+        ObjectNode twice = draft("Doppelter Bedarf");
+        twice.withArray("requirements").addObject().put("type", "vehicle").put("role", "LF").put("count", 1);
+        assertThat(problemOf(player, twice)).contains("doppelt");
+        ObjectNode pump = draft("Kaum Pumpe");
+        pump.withArray("requirements").addObject().put("type", "capability").put("key", "pump").put("amount", 1);
+        assertThat(problemOf(player, pump)).contains("Pumpenleistung");
+
+        // Ein HLF ist Löschfahrzeug und Rüstwagen zugleich, eine Drehleiter braucht ein eigenes Fahrzeug.
+        ObjectNode same = draft("Eins für beides");
+        same.withArray("requirements").addObject().put("type", "vehicle").put("role", "RW").put("count", 1);
+        ObjectNode apart = draft("Zwei Fahrzeuge");
+        apart.withArray("requirements").addObject().put("type", "vehicle").put("role", "DLK").put("count", 1);
+        long one = own(player, build(player, draft("Nur eins"))).get("data").get("credits").asLong();
+        assertThat(own(player, build(player, same)).get("data").get("credits").asLong()).isEqualTo(one);
+        assertThat(own(player, build(player, apart)).get("data").get("credits").asLong()).isGreaterThan(one);
+    }
+
     @Test
     void aTrialRunsWithoutCredits() {
         Client player = rich();
@@ -127,6 +166,8 @@ class OwnMissionTest extends AdminFixtures {
         assertThat(db.sql("SELECT special || ' ' || keyword FROM missions WHERE id = :id").param("id", mission).query(String.class).single()).isEqualTo("TEST Reifenbrand Probe");
         long before = player.get(API).body().get("trialsLeft").asLong();
         assertThat(before).isEqualTo(started.body().get("overview").get("trialsLeft").asLong());
+        player.post("/api/v1/alliances", Map.of("name", allianceName(), "tag", tag(), "description", "Test"));
+        assertThat(player.post("/api/v1/missions/" + mission + "/share", null).body().toString()).contains("Probeläufe");
         player.alarm(mission, car);
         ok(delete(player, "/api/v1/operations/" + mission));
         settings.set("ownMissions.testsPerDay", 1);
@@ -189,6 +230,11 @@ class OwnMissionTest extends AdminFixtures {
         assertThat(inGallery(fan, "Galeriebrand Neu")).isEqualTo(shown);
         assertThat(arises(fan, "Galeriebrand Neu")).isTrue();
 
+        // Wer von einem alten Stand aus ändert, überschreibt nichts Neueres.
+        String at = shownAt(admin, shown);
+        ok(put(admin, TEAM + "/" + shown, Map.of("base", at, "data", draft("Galeriebrand Neu"))));
+        assertThat(put(admin, TEAM + "/" + shown, Map.of("base", at, "data", draft("Galeriebrand Alt"))).status()).isEqualTo(409);
+
         ok(fan.post(API + "/gallery/" + shown + "/report", Map.of("reason", "Abgeschrieben")));
         assertThat(admin.get(TEAM).body().get("reports").toString()).contains("Abgeschrieben", "Galeriebrand Neu");
         ok(delete(admin, TEAM + "/" + shown + "/reports"));
@@ -207,20 +253,20 @@ class OwnMissionTest extends AdminFixtures {
         Client admin = admin(Role.ADMIN);
         long id = publish(author, admin, "Gemeinschaftsbrand", false);
         long shown = inGallery(admin, "Gemeinschaftsbrand");
-        assertThat(admin.post(TEAM + "/" + shown + "/game", null).status()).isEqualTo(409);
+        assertThat(admin.post(TEAM + "/" + shown + "/game", Map.of("base", shownAt(admin, shown))).status()).isEqualTo(409);
         ok(admin.post(TEAM + "/" + shown + "/consent", null));
         assertThat(own(author, id).get("asked").asBoolean()).isTrue();
         assertThat(admin.post(TEAM + "/" + shown + "/consent", null).status()).isEqualTo(409);
         ok(put(author, API + "/" + id + "/consent", Map.of("consent", true)));
 
         long before = credits(author);
-        ok(admin.post(TEAM + "/" + shown + "/game", null));
+        ok(admin.post(TEAM + "/" + shown + "/game", Map.of("base", shownAt(admin, shown))));
         assertThat(credits(author)).isEqualTo(before + settings.getLong("ownMissions.reward"));
         eventually().until(() -> catalog.missionTemplate("spieler-" + id).isPresent());
         assertThat(own(author, id).get("inGame").asBoolean()).isTrue();
         // Jetzt kommt er aus dem gemeinsamen Vorrat und nicht doppelt.
         assertThat(arises(author, "Gemeinschaftsbrand")).isFalse();
-        ok(admin.post(TEAM + "/" + shown + "/game", null));
+        ok(admin.post(TEAM + "/" + shown + "/game", Map.of("base", shownAt(admin, shown))));
         assertThat(credits(author)).as("Belohnung nur einmal").isEqualTo(before + settings.getLong("ownMissions.reward"));
         // Löscht der Spieler seinen Einsatz, bleibt er im Spiel.
         ok(delete(author, API + "/" + id));

@@ -21,6 +21,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -189,8 +190,14 @@ public class OwnMissions {
         return 60 * settings.getLong("ownMissions.maxMinutes");
     }
 
-    private List<Entry> withMissing(long userId, List<Entry> entries) {
-        List<List<String>> missing = shortfall.of(userId, entries.stream().map(e -> templates.parse(e.data)).toList());
+    private List<Entry> withMissing(long userId, List<Entry> all) {
+        List<Entry> entries = new ArrayList<>();
+        List<MissionTemplate> readable = new ArrayList<>();
+        all.forEach(e -> templates.read(e.data).ifPresent(t -> {
+            entries.add(e);
+            readable.add(t);
+        }));
+        List<List<String>> missing = shortfall.of(userId, readable);
         return IntStream.range(0, entries.size()).mapToObj(i -> {
             Entry e = entries.get(i);
             return new Entry(e.id, e.data, e.authorId, e.author, e.users, e.adopted, e.update, e.consent, isInGame(e.key) ? e.key : null, e.updatedAt, missing.get(i));
@@ -245,9 +252,14 @@ public class OwnMissions {
         if (json.write(input).length() > MAX_CHARS) {
             throw ApiException.badRequest("Der Einsatz ist zu umfangreich.");
         }
-        ObjectNode data = OwnMissionRules.clean(input, PREFIX + origin, settings.getDouble("ownMissions.creditsFactor"));
+        ObjectNode data = OwnMissionRules.clean(input, PREFIX + origin, settings.getDouble("ownMissions.creditsFactor"), this::together);
         filter.requireClean(OwnMissionRules.texts(data));
         return data;
+    }
+
+    /** Ob ein Fahrzeug beide Funktionen zugleich erfüllen kann. */
+    private boolean together(String role, String other) {
+        return catalog.vehicleTypes().stream().anyMatch(t -> t.hasRole(role) && t.hasRole(other));
     }
 
     private String problem(ObjectNode data) {
@@ -258,7 +270,7 @@ public class OwnMissions {
         }
         try {
             content.checkMission(data);
-            return null;
+            return templates.read(data).isPresent() ? null : "Der Einsatz enthält Angaben, mit denen das Spiel nichts anfangen kann.";
         } catch (ApiException e) {
             return e.getMessage().replaceFirst("^" + PREFIX + "\\d+: ", "");
         }
@@ -356,13 +368,13 @@ public class OwnMissions {
     @Transactional
     public void adopt(long userId, long id) {
         requireActive();
+        lock(userId);
         // Hält die Fassung fest, damit sie nicht gleichzeitig verschwindet.
         long author = db.sql("SELECT user_id FROM own_missions WHERE id = :id AND state = 'APPROVED' FOR KEY SHARE").param("id", id).query(Long.class).optional()
                 .orElseThrow(OwnMissions::left);
         if (author == userId) {
             throw ApiException.conflict("Dein eigener Einsatz kommt ohnehin bei dir vor.");
         }
-        lock(userId);
         if (db.sql("SELECT count(*) FROM own_mission_adoptions WHERE user_id = :user").param("user", userId).query(Long.class).single() >= settings.getLong("ownMissions.maxAdopted")) {
             throw ApiException.conflict("Mehr Einsätze kannst du nicht übernehmen. Lege zuerst einen anderen wieder ab.");
         }
@@ -456,10 +468,17 @@ public class OwnMissions {
         return entry;
     }
 
-    /** Ändert einen schon freigegebenen Einsatz. */
+    private static void requireSame(Entry entry, Instant base) {
+        if (!entry.updatedAt.equals(base)) {
+            throw ApiException.conflict("Dieser Einsatz wurde inzwischen geändert. Sieh ihn dir noch einmal an.");
+        }
+    }
+
+    /** Ändert einen schon freigegebenen Einsatz. @param base {@code updatedAt} des Stands, auf dem die Änderung beruht */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Entry edit(long id, JsonNode edited) {
+    public Entry edit(long id, Instant base, JsonNode edited) {
         Entry entry = require(id, "APPROVED");
+        requireSame(entry, base);
         store(id, entry.data, edited);
         return entry;
     }
@@ -485,7 +504,7 @@ public class OwnMissions {
         if (problem != null) {
             throw ApiException.badRequest(problem);
         }
-        db.sql("UPDATE own_missions SET data_json = :data::jsonb WHERE id = :id").param("data", json.write(data)).param("id", id).update();
+        db.sql("UPDATE own_missions SET data_json = :data::jsonb, updated_at = clock_timestamp() WHERE id = :id").param("data", json.write(data)).param("id", id).update();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -532,12 +551,14 @@ public class OwnMissions {
     /**
      * Übernimmt die freigegebene Fassung ins Spiel für alle. Beim ersten Mal bekommt der Verfasser dafür eine Belohnung.
      *
-     * @param log läuft in derselben Transaktion
+     * @param base {@code updatedAt} der Fassung, die das Team gesehen hat
+     * @param log  läuft in derselben Transaktion
      */
-    public void takeOver(long id, String adminName, Consumer<Entry> log) {
+    public void takeOver(long id, Instant base, String adminName, Consumer<Entry> log) {
         Entry[] taken = new Entry[1];
         content.save(ContentService.Kind.MISSION_TEMPLATES, () -> {
             Entry entry = require(id, "APPROVED");
+            requireSame(entry, base);
             if (!entry.consent) {
                 throw ApiException.conflict("Der Spieler ist nicht einverstanden, dass sein Einsatz ins Spiel für alle kommt.");
             }

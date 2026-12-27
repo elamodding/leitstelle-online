@@ -52,7 +52,10 @@ public class OwnMissionAdminController {
     record ApproveRequest(@NotNull(message = "Der Stand fehlt.") Instant base, ObjectNode data) {
     }
 
-    record EditRequest(@NotNull(message = "Der Inhalt fehlt.") ObjectNode data) {
+    record EditRequest(@NotNull(message = "Der Stand fehlt.") Instant base, @NotNull(message = "Der Inhalt fehlt.") ObjectNode data) {
+    }
+
+    record TakeOverRequest(@NotNull(message = "Der Stand fehlt.") Instant base) {
     }
 
     /** @param pending noch nicht entschieden, die ältesten zuerst @param blocked Verfasser darunter, die nichts mehr bauen dürfen */
@@ -102,7 +105,7 @@ public class OwnMissionAdminController {
     @Transactional
     public void edit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody EditRequest body) {
         requireMayJudge(admin, missions.find(id).authorId());
-        Entry entry = missions.edit(id, body.data);
+        Entry entry = missions.edit(id, body.base, body.data);
         audit.log(admin, "Einsatz eines Spielers geändert", target(entry), null, entry.data(), body.data);
     }
 
@@ -131,9 +134,9 @@ public class OwnMissionAdminController {
     /** Ohne eigene Transaktion: Nach dem Speichern lädt der Katalog neu, da muss sie abgeschlossen sein. */
     @PostMapping("/{id}/game")
     @Requires(Permission.CONTENT)
-    public void takeOver(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+    public void takeOver(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody TakeOverRequest body) {
         requireOther(admin, missions.find(id).authorId());
-        missions.takeOver(id, players.account(admin.id()).name(), entry -> audit.log(admin, "Einsatz eines Spielers ins Spiel übernommen", target(entry), entry.data()));
+        missions.takeOver(id, body.base, players.account(admin.id()).name(), entry -> audit.log(admin, "Einsatz eines Spielers ins Spiel übernommen", target(entry), entry.data()));
     }
 
     @DeleteMapping("/{id}/reports")

@@ -647,7 +647,8 @@ Reihenfolge der Sperren:
 4. Bereitstellungsraum (`StagingAreas`: `hold` beim Hinschicken und Zurückholen, `lock` beim Auflösen), danach Gebäude (`BuildingService.lock`)
 5. Fahrzeuge
 6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`)
-7. Generator-Auftrag des Spielers (Job `mission.generate`)
+7. Bei eigenen Einsätzen: das Konto des Verfassers oder Übernehmers, danach Zeilen in `own_missions`
+8. Generator-Auftrag des Spielers (Job `mission.generate`)
 8. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)
 9. Verbundszeile mit der Kasse, ganz zuletzt
 

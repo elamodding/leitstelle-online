@@ -426,6 +426,11 @@ public class Catalog {
     }
 
     /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
+    /** Ändert sich mit jedem Laden. Daran erkennt man, ob daraus Abgeleitetes noch gilt. */
+    Object snapshot() {
+        return data;
+    }
+
     public synchronized void reload() {
         // Was zu einer abgeschalteten Organisation gehört, gilt als nicht aktiv. Vorhandenes bleibt stehen.
         Set<String> closed = Set.copyOf(db.sql("SELECT substr(key, length(:prefix) + 1) FROM game_settings "

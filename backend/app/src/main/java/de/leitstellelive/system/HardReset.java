@@ -37,7 +37,7 @@ public class HardReset implements ApplicationRunner {
         CREDITS("Kontostände, zurück auf das Startkapital"),
         CHATS("Chats und Postfächer"),
         SUPPORT("Tickets, Meldungen, Verwarnungen, Neuigkeiten und Ankündigungen"),
-        GRAPHICS("Grafikpacks, Bilder und Gestaltung der Wachen"),
+        GRAPHICS("Grafikpacks, Bilder, Gestaltung der Wachen und eigene Einsätze der Spieler"),
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),

@@ -41,7 +41,7 @@ export function describeMission(mission: MissionContent, choices?: MissionChoice
     { label: 'Dauer', text: formatDuration(mission.durationSeconds ?? 0) },
   ]
   for (const [label, group] of [['Patienten', mission.patients], ['Gefangene', mission.prisoners]] as const) {
-    if (group?.max) lines.push({ label, text: `${group.min} bis ${group.max}, Wahrscheinlichkeit ${percent(group.probability)}` })
+    if (group?.max) lines.push({ label, text: `${group.min} bis ${group.max}, Wahrscheinlichkeit ${percent(group.probability)}, Versorgung ${formatDuration(group.treatmentSeconds ?? 0)}` })
   }
   for (const r of mission.reinforcements ?? []) {
     lines.push({
@@ -66,6 +66,7 @@ export function describeOrigin(mission: MissionContent, choices?: MissionChoices
   const extensions = (mission.unlock?.extensions ?? []).map((key) => buildings.flatMap((b) => b.extensions).find((e) => e.key === key)?.name ?? key)
   const places = PLACE_GROUPS.flatMap((g) => g.places).filter((p) => mission.locationTypes?.includes(p.key)).map((p) => p.name)
   const call = mission.call
+  const care = mission.patients?.role && (choices?.roles.find((r) => r.key === mission.patients?.role)?.label ?? mission.patients.role)
   return [
     { label: 'Entsteht bei', text: needed.join(', ') || '–' },
     { label: 'Mit Erweiterung', text: extensions.join(' oder ') },
@@ -75,6 +76,9 @@ export function describeOrigin(mission: MissionContent, choices?: MissionChoices
     { label: 'Ablauf', text: mission.procedure ? PROCEDURES[mission.procedure] : '' },
     { label: 'Willkommen', text: (mission.extras ?? []).map((e) => HELPERS[e]).join(', ') },
     { label: 'Fachabteilungen', text: mission.patients?.max ? (mission.patients.departments ?? []).join(', ') : '' },
+    { label: 'Versorgung', text: mission.patients?.max ? [care && `durch ${care}`, `Notarzt ${percent(mission.patients.doctorProbability ?? 0)}`, `Transport ${percent(mission.patients.transportProbability ?? 0)}`].filter(Boolean).join(', ') : '' },
+    { label: 'Häufigkeit', text: String(mission.weight ?? '') },
     { label: 'Notruf', text: call ? [call.caller, `„${call.opening}“`, call.what, call.count, call.injuries].filter(Boolean).join(' · ') : '' },
+    { label: 'Ähnlich klingt', text: (call?.similar ?? []).map((key) => choices?.templates.find((t) => t.key === key)?.keyword ?? key).join(', ') },
   ].filter((line) => line.text)
 }

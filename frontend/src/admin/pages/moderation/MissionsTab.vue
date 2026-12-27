@@ -54,7 +54,7 @@ async function rework(data: MissionContent) {
   const now = editing.value
   if (!now) return
   const { id, updatedAt } = now.mission
-  if (await act(() => (now.approve ? adminApi.approveMission(id, updatedAt, data) : adminApi.editPublishedMission(id, data)), now.approve ? 'Geändert und freigegeben' : 'Einsatz geändert')) editing.value = undefined
+  if (await act(() => (now.approve ? adminApi.approveMission(id, updatedAt, data) : adminApi.editPublishedMission(id, updatedAt, data)), now.approve ? 'Geändert und freigegeben' : 'Einsatz geändert')) editing.value = undefined
 }
 const isBlocked = (id: number) => (area.value === 'gallery' ? blocked.value : work.value?.blocked ?? []).includes(id)
 const block = (m: OwnMissionEntry, reason: string) => {
@@ -110,7 +110,7 @@ const block = (m: OwnMissionEntry, reason: string) => {
           <ConfirmButton
             v-if="m.consent && admin.can('CONTENT')" small :title="m.key ? 'Fassung im Spiel ersetzen' : 'Ins Spiel übernehmen'" :disabled="busy"
             :text="m.key ? 'Die Fassung im Spiel wird durch diese ersetzt, auch wenn sie unter „Inhalte“ geändert wurde.' : 'Der Einsatz kann danach bei allen Spielern entstehen. Du findest ihn unter „Inhalte“. Wer ihn gebaut hat, bekommt beim ersten Mal die Belohnung.'"
-            @confirm="act(() => adminApi.takeOverMission(m.id), 'Einsatz ist im Spiel')"
+            @confirm="act(() => adminApi.takeOverMission(m.id, m.updatedAt), 'Einsatz ist im Spiel')"
           >{{ m.key ? 'Im Spiel ersetzen' : 'Ins Spiel übernehmen' }}</ConfirmButton>
           <button v-if="!m.consent" class="btn btn-small" :disabled="busy" @click="act(() => adminApi.askMissionConsent(m.id), 'Nachricht verschickt')">Um Einverständnis bitten</button>
           <button class="btn btn-small" :disabled="busy" @click="editing = { mission: m, approve: false }">Ändern</button>

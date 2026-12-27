@@ -2160,10 +2160,10 @@ Recht `MODERATION`.
 | `GET /moderation/own-missions` | Einsätze der Spieler: `pending`, `reports`, `blocked` (gesperrte Spieler darunter) |
 | `GET /moderation/own-missions/published?q=&org=&page=` | Galerie, 24 je Seite |
 | `POST /moderation/own-missions/{id}/approve` | `{ "base", "data"? }`: freigeben, mit `data` in geänderter Fassung. `base` ist `updatedAt` des geprüften Stands |
-| `PUT /moderation/own-missions/{id}` | `{ "data" }`: freigegebenen Einsatz ändern |
+| `PUT /moderation/own-missions/{id}` | `{ "base", "data" }`: freigegebenen Einsatz ändern, `409` wenn er seit `base` (`updatedAt`) geändert wurde |
 | `POST /moderation/own-missions/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
 | `POST /moderation/own-missions/{id}/consent` | den Spieler um sein Einverständnis bitten, höchstens alle sieben Tage |
-| `POST /moderation/own-missions/{id}/game` | ins Spiel für alle übernehmen, dazu das Recht `CONTENT` |
+| `POST /moderation/own-missions/{id}/game` | `{ "base" }`: diese Fassung ins Spiel für alle übernehmen, dazu das Recht `CONTENT` |
 | `DELETE /moderation/own-missions/{id}/reports` | Meldungen erledigen |
 | `PUT /moderation/own-missions/players/{id}/block` | `{ "blocked", "reason" }`: Bauen sperren oder erlauben |
 | `GET /moderation/words` | Wortfilter als Liste |

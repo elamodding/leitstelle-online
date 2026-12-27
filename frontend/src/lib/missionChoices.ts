@@ -11,7 +11,8 @@ export interface MissionChoices {
   templates: { key: string; keyword: string; org?: Org; major?: boolean }[]
   roles: { key: string; label: string; labelPlural?: string }[]
   trainings: Named[]
-  buildings: (Named & { extensions: Named[] })[]
+  /** Bei Gebäuden ohne Stellplätze (`baseSlots` 0) entstehen keine Einsätze, ihre Erweiterungen können aber Bedingung sein. */
+  buildings: (Named & { extensions: Named[]; baseSlots?: number })[]
   departments: string[]
   /** Ausstattung mit fester Bezeichnung. Ohne `name` gibt man sie selbst ein. */
   capabilities: { key: string; name?: string }[]

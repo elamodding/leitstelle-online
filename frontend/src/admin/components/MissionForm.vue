@@ -58,7 +58,7 @@ function toggle<K extends 'extras' | 'weather'>(field: K, key: NonNullable<Missi
 const RATES = [[5, 'selten'], [15, 'normal'], [30, 'oft']] as const
 const chosenBuildings = computed(() => Object.entries(model.value.unlock?.buildings ?? {})
   .map(([key, count]) => ({ key, count, name: choices.value.buildings.find((b) => b.key === key)?.name ?? key })))
-const freeBuildings = computed(() => choices.value.buildings.filter((b) => !model.value.unlock?.buildings?.[b.key]))
+const freeBuildings = computed(() => choices.value.buildings.filter((b) => b.baseSlots !== 0 && !model.value.unlock?.buildings?.[b.key]))
 function addBuilding(event: Event) {
   const select = event.target as HTMLSelectElement
   if (select.value) setBuilding(select.value, 1)
@@ -143,7 +143,7 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
           <select class="input" aria-label="Gebäude hinzufügen" @change="addBuilding"><option value="">Gebäude hinzufügen …</option><option v-for="b in freeBuildings" :key="b.key" :value="b.key">{{ b.name }}</option></select>
         </div>
         <template v-else>
-          <label v-for="type in choices.buildings" :key="type.key" class="field">Ab Anzahl {{ type.name }}
+          <label v-for="type in choices.buildings.filter((b) => b.baseSlots !== 0)" :key="type.key" class="field">Ab Anzahl {{ type.name }}
             <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
           </label>
         </template>
