@@ -490,7 +490,7 @@ Verbandsbooster für alle Mitglieder seines Verbunds.
 
 | Art | Wirkung |
 |---|---|
-| Fahrgeschwindigkeit | Fahrten, die währenddessen beginnen |
+| Fahrgeschwindigkeit | Fahrten, die schon laufen oder währenddessen beginnen. Einmal beschleunigt, behält ein Fahrzeug das Tempo bis zum Ziel |
 | Einsatzgeschwindigkeit | Abarbeitung, auch laufender Einsätze. Nicht bei globalen Großschadenslagen |
 | Credits | Einsätze, Transporte und versorgte Patienten |
 | Baugeschwindigkeit | Bauarbeiten, neue und schon laufende |
@@ -877,6 +877,11 @@ Gebäude nimmt die Bank nie.
 „System“ → „Feuerwehrtechnisches Zentrum“: höchste Umrüstung in Prozent für Tank, Pumpe, Ladefläche und Tempo, Dauer je zehn Prozent mit kürzester und längster Standzeit sowie Umkreis und Wirkung der
 Schlauch- und Atemschutzwerkstatt. Die Preisklasse jedes Bereichs findest du unter „Wirtschaft“ → „Kosten“. Der Preis steigt mit jedem Prozent. Eigene Höchstwerte je Fahrzeugtyp stehen unter „Inhalte“ → „Fahrzeuge“ bei den
 Fähigkeiten. Die Umrüstung eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“. Ist es gerade in der Werkstatt, fährt es dann heim.
+
+### Behandlungsplatz
+
+„System“ → „Behandlungsplatz“ regelt Aufbauzeit, Mindestzahl an Patienten außerhalb von Großlagen und wie lange ein übergebener Patient einen Platz belegt. Die Vergütung in Prozent eines Transports und der Grundbetrag
+für den Krankentransport nach dem Auflösen stehen unter „Wirtschaft“ → „Einnahmen“, der Schalter unter „Funktionen“. Welches Fahrzeug wie viele Plätze aufbaut, steht unter „Inhalte“ → „Fahrzeuge“ → „Fähigkeiten“.
 
 ### Höchsttempo und Ampeln
 

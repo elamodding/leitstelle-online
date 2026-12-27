@@ -3,7 +3,12 @@ package de.leitstellelive.routing;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.PriorityQueue;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -13,9 +18,10 @@ import java.util.stream.IntStream;
  * @param times     Millisekunden seit Abfahrt, gleiche Länge wie {@code points}
  * @param junctions Stützpunkte, vor denen ein Fahrzeug mit Blaulicht abbremst
  * @param emergency Fahrt mit Blaulicht und Horn
+ * @param boost     so viel schneller macht ein Booster diese Fahrt, 1 ohne
  */
 public record Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions,
-                    boolean emergency) {
+                    boolean emergency, double boost) {
 
     private static final double EARTH_RADIUS = 6_371_000;
     /** So viel Zeit verliert eine Blaulichtfahrt zwischen zwei Kreuzungen höchstens durch das Bremsen, wie {@code MAX_LOSS} in {@code lib/route.ts}. */
@@ -23,13 +29,21 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
     /** Und nie mehr als diese Millisekunden, aus {@code BRAKE_MS} und {@code CROSSING} ebendort. */
     private static final double BRAKE_MS = 2800;
 
-    /** Vor Version 0.13.0 gespeicherte Routen kennen keine Kreuzungen. */
+    /** Kleinere Abweichungen von der Straße sieht auf der Karte niemand. */
+    private static final double FINE_METERS = 4;
+
+    /** Vor Version 0.13.0 gespeicherte Routen kennen keine Kreuzungen, vor 0.78.0 gespeicherte keinen Booster. */
     public Route {
+        boost = boost <= 0 ? 1 : boost;
         junctions = junctions == null ? new int[0] : junctions;
     }
 
     public Route(double distance, long timeMs, double[][] points, long[] times) {
         this(distance, timeMs, points, times, new int[0], false);
+    }
+
+    public Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions, boolean emergency) {
+        this(distance, timeMs, points, times, junctions, emergency, 1);
     }
 
 
@@ -51,7 +65,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         for (int i = 0; i < times.length; i++) {
             scaled[i] = Math.round(times[i] / factor);
         }
-        return new Route(distance, scaled[scaled.length - 1], points, scaled, junctions, emergency);
+        return new Route(distance, scaled[scaled.length - 1], points, scaled, junctions, emergency, boost);
     }
 
     /** Nirgends schneller als {@code kmh}. Das betrifft vor allem Autobahnen, in der Stadt ändert sich nichts. */
@@ -60,7 +74,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         for (int i = 1; i < times.length; i++) {
             slower[i] = slower[i - 1] + atMost(i, kmh);
         }
-        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency);
+        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency, boost);
     }
 
     /** Dauer bis zum Stützpunkt {@code i} vom vorigen aus, nicht schneller als {@code kmh}. */
@@ -89,7 +103,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             }
             from = Math.max(from, to);
         }
-        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency);
+        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency, boost);
     }
 
     /** Hängt nach einem Halt eine weitere Fahrt an. */
@@ -104,26 +118,94 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         for (int i = 0; i < next.junctions.length; i++) {
             crossings[junctions.length + i] = points.length + next.junctions[i];
         }
-        return new Route(distance + next.distance, timeMs + haltMs + next.timeMs, all, at, crossings, next.emergency);
+        return new Route(distance + next.distance, timeMs + haltMs + next.timeMs, all, at, crossings, next.emergency, timeMs == 0 ? next.boost : boost);
     }
 
     public Route withEmergency(boolean emergency) {
-        return new Route(distance, timeMs, points, times, junctions, emergency);
+        return new Route(distance, timeMs, points, times, junctions, emergency, boost);
     }
 
-    /** Höchstens {@code max} Stützpunkte, Anfang und Ende bleiben. */
-    public Route thinned(int max) {
+    public Route withBoost(double boost) {
+        return new Route(distance, timeMs, points, times, junctions, emergency, boost);
+    }
+
+    /** Ab {@code elapsed} Millisekunden nach der Abfahrt geht es um {@code factor} schneller weiter. Was schon gefahren ist, bleibt. */
+    public Route hurried(long elapsed, double factor) {
+        if (elapsed <= 0) {
+            return faster(factor);
+        }
+        if (elapsed >= timeMs) {
+            return this;
+        }
+        int next = 1;
+        while (times[next] <= elapsed) {
+            next++;
+        }
+        LatLon here = positionAt(Instant.EPOCH, Instant.EPOCH.plusMillis(elapsed));
+        double[][] all = new double[points.length + 1][];
+        long[] at = new long[all.length];
+        for (int i = 0; i < all.length; i++) {
+            all[i] = i == next ? new double[] {here.lon(), here.lat()} : points[i < next ? i : i - 1];
+            at[i] = i < next ? times[i] : i == next ? elapsed : hurriedAt(times[i - 1], elapsed, factor);
+        }
+        int inserted = next;
+        return new Route(distance, at[at.length - 1], all, at,
+                Arrays.stream(junctions).map(j -> j < inserted ? j : j + 1).toArray(), emergency, boost);
+    }
+
+    /** Neuer Zeitpunkt nach der Abfahrt für einen, der bisher bei {@code millis} lag, siehe {@link #hurried}. */
+    public static long hurriedAt(long millis, long elapsed, double factor) {
+        long from = Math.max(0, elapsed);
+        return millis <= from ? millis : from + Math.round((millis - from) / factor);
+    }
+
+    /**
+     * Höchstens {@code max} Stützpunkte, und zwar die, ohne die das Fahrzeug am weitesten von der Straße abkäme. Gerade Strecken
+     * brauchen kaum welche, Kurven viele. Halte und Tempowechsel zählen mit, aber weniger.
+     */
+    public Route simplified(int max) {
         if (points.length <= max) {
             return this;
         }
-        double[][] fewer = new double[max][];
-        long[] at = new long[max];
-        for (int i = 0; i < max; i++) {
-            int source = (int) Math.round((double) i * (points.length - 1) / (max - 1));
-            fewer[i] = points[source];
-            at[i] = times[source];
+        PriorityQueue<Gap> gaps = new PriorityQueue<>(Comparator.comparingDouble(Gap::error).reversed());
+        TreeSet<Integer> kept = new TreeSet<>(List.of(0, points.length - 1));
+        gaps.add(gap(0, points.length - 1));
+        while (kept.size() < max && !gaps.isEmpty()) {
+            Gap worst = gaps.poll();
+            if (worst.error < FINE_METERS) {
+                break;
+            }
+            kept.add(worst.at);
+            gaps.add(gap(worst.from, worst.at));
+            gaps.add(gap(worst.at, worst.to));
         }
-        return new Route(distance, timeMs, fewer, at);
+        return only(kept, Arrays.stream(junctions).filter(kept::contains).boxed().collect(Collectors.toSet()));
+    }
+
+    /** Abschnitt ohne Stützpunkte dazwischen. {@code at} liegt am weitesten daneben. */
+    private record Gap(int from, int to, int at, double error) {
+    }
+
+    private Gap gap(int from, int to) {
+        double narrow = Math.cos(Math.toRadians(points[from][1]));
+        double dx = (points[to][0] - points[from][0]) * narrow;
+        double dy = points[to][1] - points[from][1];
+        double length = dx * dx + dy * dy;
+        long span = times[to] - times[from];
+        int at = from;
+        double most = 0;
+        for (int i = from + 1; i < to; i++) {
+            double x = (points[i][0] - points[from][0]) * narrow;
+            double y = points[i][1] - points[from][1];
+            double near = length == 0 ? 0 : Math.min(1, Math.max(0, (x * dx + y * dy) / length));
+            double due = span <= 0 ? near : (double) (times[i] - times[from]) / span;
+            double error = Math.max(Math.hypot(x - near * dx, y - near * dy), Math.hypot(x - due * dx, y - due * dy) / 10);
+            if (error > most) {
+                most = error;
+                at = i;
+            }
+        }
+        return new Gap(from, to, at, most * Math.toRadians(EARTH_RADIUS));
     }
 
     /** Höchstens {@code max} Stützpunkte, die Hälfte davon für Kreuzungen. Anfang und Ende bleiben. */
@@ -139,10 +221,14 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             corners.add(junctions[i * junctions.length / crossings]);
         }
         kept.addAll(corners);
-        int[] sources = kept.stream().mapToInt(i -> i).toArray();
+        return only(kept, corners);
+    }
+
+    private Route only(Set<Integer> kept, Set<Integer> corners) {
+        int[] sources = kept.stream().sorted().mapToInt(i -> i).toArray();
         return new Route(distance, timeMs, Arrays.stream(sources).mapToObj(i -> points[i]).toArray(double[][]::new),
                 Arrays.stream(sources).mapToLong(i -> times[i]).toArray(),
-                IntStream.range(0, sources.length).filter(i -> corners.contains(sources[i])).toArray(), emergency);
+                IntStream.range(0, sources.length).filter(i -> corners.contains(sources[i])).toArray(), emergency, boost);
     }
 
     /** Hält am Stützpunkt {@code index} an, die Ankunft verschiebt sich um {@code millis}. */
@@ -155,7 +241,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             at[i] = times[source] + (i <= index ? 0 : millis);
         }
         return new Route(distance, timeMs + millis, all, at,
-                Arrays.stream(junctions).map(j -> j <= index ? j : j + 1).toArray(), emergency);
+                Arrays.stream(junctions).map(j -> j <= index ? j : j + 1).toArray(), emergency, boost);
     }
 
     /** Nur der Anfang der Fahrt, {@code millis} lang. */
@@ -173,7 +259,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         start[next] = new double[] {end.lon(), end.lat()};
         at[next] = millis;
         int last = next;
-        return new Route(distance * millis / timeMs, millis, start, at, Arrays.stream(junctions).filter(j -> j < last).toArray(), emergency);
+        return new Route(distance * millis / timeMs, millis, start, at, Arrays.stream(junctions).filter(j -> j < last).toArray(), emergency, boost);
     }
 
     /** Nur das Ende der Fahrt, das höchstens {@code millis} dauert. Das Tempo bleibt. */
@@ -195,7 +281,7 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         }
         int first = next;
         return new Route(distance * millis / timeMs, millis, rest, at,
-                Arrays.stream(junctions).filter(j -> j >= first).map(j -> j - first + 1).toArray(), emergency);
+                Arrays.stream(junctions).filter(j -> j >= first).map(j -> j - first + 1).toArray(), emergency, boost);
     }
 
     /** Position zum Zeitpunkt {@code now}, zwischen den Stützpunkten interpoliert. */

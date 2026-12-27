@@ -72,6 +72,51 @@ class RouteTest {
     }
 
     @Test
+    void hurriesOnlyTheRestOfTheWay() {
+        Route old = new Route(1000, 10_000, route.points(), route.times(), new int[] {1}, true);
+        Route now = old.hurried(5_500, 2);
+        assertThat(now.times()).containsExactly(0, 1_000, 5_500, 7_750);
+        assertThat(now.timeMs()).isEqualTo(7_750);
+        assertPosition(now, 5_500, 52, 12);
+        assertPosition(now, 6_625, 52.5, 12.5);
+        assertThat(now.junctions()).containsExactly(1);
+        assertThat(now.emergency()).isTrue();
+        assertThat(old.hurried(500, 2).junctions()).containsExactly(2);
+        assertThat(old.hurried(-3_000, 2).times()).as("noch nicht abgefahren").containsExactly(0, 500, 5_000);
+        assertThat(old.hurried(10_000, 2)).isSameAs(old);
+        assertThat(old.boost()).isEqualTo(1);
+        // Der Notarzt steigt gleich nebenan zu, die eigentliche Fahrt ist schon beschleunigt.
+        assertThat(new Route(0, 0, new double[][] {{11, 51}}, new long[] {0}).then(60_000, old.withBoost(2)).boost()).isEqualTo(2);
+        assertThat(old.withBoost(2).withEmergency(false).hurried(1, 1.5).boost()).isEqualTo(2);
+    }
+
+    @Test
+    void simplifiedRoutesStayOnTheRoad() {
+        // 200 Kilometer mit weiten Kurven, alle 40 Meter ein Punkt, und einem Halt.
+        int n = 5000;
+        double[][] points = new double[n][];
+        long[] times = new long[n];
+        for (int i = 0; i < n; i++) {
+            double km = i * 0.04;
+            points[i] = new double[] {8 + km / 70, 51.5 + Math.sin(km / 3) / 111};
+            times[i] = i * 1_440L + (i > 2_000 ? 45_000 : 0);
+        }
+        Route route = new Route(200_000, times[n - 1], points, times, new int[] {1_000, 2_000}, true);
+        Route shared = route.simplified(500);
+        assertThat(shared.points().length).isLessThanOrEqualTo(500);
+        assertThat(shared.emergency()).isTrue();
+        assertThat(shared.timeMs()).isEqualTo(route.timeMs());
+        double worst = 0;
+        for (long t = 0; t < route.timeMs(); t += 5_000) {
+            LatLon there = shared.positionAt(START, START.plusMillis(t));
+            double km = (there.lon() - 8) * 70;
+            worst = Math.max(worst, Math.abs(there.lat() - 51.5 - Math.sin(km / 3) / 111) * 111_195);
+        }
+        assertThat(worst).as("Meter neben der Straße").isLessThan(30);
+        assertThat(route.simplified(n)).isSameAs(route);
+    }
+
+    @Test
     void capsOnlyWhatIsTooFast() {
         // Zweimal rund 1111 Meter: erst mit 200, dann mit 50 km/h.
         Route route = new Route(2224, 100_000, new double[][] {{11, 50}, {11, 50.01}, {11, 50.02}}, new long[] {0, 20_000, 100_000}, new int[] {1}, true);

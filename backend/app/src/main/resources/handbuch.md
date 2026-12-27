@@ -88,6 +88,9 @@ Das WLF THW kaufst du im THW-Ortsverband ohne Erweiterung, es braucht nur einen 
 ## BALM, Mautkontrolle, Notfallmanager der Bahn, eigene Gebäude
 Die Kontrollstelle des BALM steht im Baufenster bei der Landespolizei, das Notfallmanagement der Bahn bei der Bundespolizei. Beide gehen ab 2 fertigen Gebäuden. Ein Polizeirevier mit „Güterverkehrskontrolle“, ein Bundespolizeirevier mit „Bahnpolizei“ und eine Feuerwache mit „Notfallmanager der Bahn“ bekommen dieselben Einsätze, soweit ihre Fahrzeuge reichen.
 
+## Behandlungsplatz, GW-San, Patienten vor Ort behandeln
+GW-San (6 Plätze), Gerätewagen Behandlungsplatz der MTF (12) und Gerätewagen Behandlungsstelle der Bundeswehr (10) bauen an der Einsatzstelle einen mobilen Behandlungsplatz auf: Einsatz öffnen, unter „Vor Ort“ „Behandlungsplatz aufbauen“ drücken, nach {treatment.setupMinutes} Minuten steht er. Das geht bei Großlagen und ab {treatment.minPatients} Patienten. Er versorgt mehrere Patienten gleichzeitig, und Rettungswagen übergeben dort beim Sprechwunsch mit „Hier übergeben“ statt in eine Klinik zu fahren, für {treatment.creditsPercent} Prozent der Vergütung, je Patient einmal. Bei globalen Einsätzen muss niemand in eine Klinik, dort versorgt der Platz mehr Patienten gleichzeitig. Mit der Abfahrt des Fahrzeugs ist er weg. Wer dann noch dort liegt, muss mit KTW oder RTW in eine Klinik, dafür entsteht ein eigener Einsatz.
+
 ## Klinik, Klinikbetrieb, Krankenhaus ausbauen, Ruf, Verlegung
 In Krankenhäusern werden Patienten von selbst Schritt für Schritt behandelt, du musst nichts tun. Öffne das Krankenhaus und dort die Seite „Klinik“, oder „Übersicht“ → „Kliniken“ für alle Häuser. Neben Einsätzen kommen auch Patienten von selbst, sie bringen je {clinic.walkInCredits} Credits, abgerechnet wird einmal in der Stunde. Betten für Einsätze belegen sie nicht. Ein guter Ruf entsteht durch kurze Wartezeiten und passende Fachabteilungen und bringt mehr Patienten. Mehr Plätze gibt es über Erweiterungen auf der Seite „Ausbau“, zum Beispiel OP-Trakt oder Zentrale Notaufnahme. Mit dem Verlegungsdienst kommen Patienten in ein anderes eigenes Haus oder eins des Verbunds, das die fehlende Fachabteilung hat, je Verlegung gibt es {clinic.transferCredits} Credits.
 
@@ -125,10 +128,10 @@ Unter „Events“ im Verbandsmenü startet die Leitung ein Event in einer Regio
 Sie gilt für alle Spieler. Jeder schickt Fahrzeuge und bekommt seinen Anteil. Vorher öffnet meist ein gemeinsamer Bereitstellungsraum, in dem man auch die Fahrzeuge der anderen sieht.
 
 ## Bereitstellungsraum
-Ganz unten im Fenster „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst.
+Ganz unten im Fenster „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst. Beginnt eine globale Lage, rücken die Fahrzeuge aus ihrem gemeinsamen Raum von selbst mit Blaulicht dorthin aus.
 
 ## Booster
-Booster beschleunigen Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.
+Booster beschleunigen Fahrten, Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, der Booster „Fahrgeschwindigkeit“ auch auf Fahrzeuge, die schon unterwegs sind, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.
 
 ## Missionen, täglich, wöchentlich, monatlich
 Unter „Missionen“ stehen 3 tägliche, 7 wöchentliche und 10 monatliche Aufgaben, die zu deinen Wachen passen. Dafür gibt es Credits und manchmal Booster, und einen Bonus, wenn alle geschafft sind. Einsätze, die allein die Disponenten erledigen, zählen nicht.

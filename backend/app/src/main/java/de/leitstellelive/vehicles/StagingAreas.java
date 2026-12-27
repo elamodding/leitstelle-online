@@ -134,6 +134,10 @@ public class StagingAreas {
         return db.sql("SELECT EXISTS (SELECT 1 FROM staging_links WHERE staging_id = :id)").param("id", id).query(Boolean.class).single();
     }
 
+    public Optional<Long> ofMission(long missionId) {
+        return db.sql("SELECT staging_id FROM staging_links WHERE mission_id = :id").param("id", missionId).query(Long.class).optional();
+    }
+
     public Optional<Long> ofDeployment(long deploymentId) {
         return db.sql("SELECT staging_id FROM staging_links WHERE deployment_id = :id").param("id", deploymentId).query(Long.class).optional();
     }

@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.78.0
+
+- **Behandlungsplatz:** Schalter unter „System“ → „Funktionen“. Aufbauzeit, Mindestzahl an Patienten und Belegung eines Platzes stehen unter „System“ → „Behandlungsplatz“, die Vergütung unter „Wirtschaft“ →
+  „Einnahmen“. Wie viele Plätze ein Fahrzeug aufbaut, legst du unter „Inhalte“ → „Fahrzeuge“ → „Fähigkeiten“ fest (`treatmentPlaces`). So kann es auch jeder andere Fahrzeugtyp
+- **Bereitstellungsraum:** Zum Beginn einer globalen Lage rücken die Fahrzeuge aus ihrem Raum von selbst aus. Abschalten: „System“ → „Globale Großschadenslagen“. Gehört ein Raum zu mehreren Lagen, fahren sie zu der, die zuerst beginnt
+- **Tempo ohne Blaulicht:** Der Tempofaktor eines Fahrzeugs zählt nur noch mit Blaulicht, solange „Fahrzeuge halten ihr Höchsttempo ein“ eingeschaltet ist. Ohne gelten Tempolimit und Höchsttempo unter „System“ → „Einsatztempo“
+- **Booster „Fahrgeschwindigkeit“** wirkt jetzt auch auf laufende Fahrten. Gerade laufende und eingereihte Booster gelten nach dem Update ebenfalls für Fahrzeuge, die schon unterwegs sind
+- **Karte:** Fahrten fremder Fahrzeuge an globalen Lagen und im Leitstand haben mehr Stützpunkte und folgen der Straße. Die Nachrichten dafür werden etwas größer
+- Die Datenbankmigrationen V134 und V135 laufen automatisch
+
 ## 0.77.0
 
 - **KI in Tickets:** Ist unter „Server und KI“ → „KI“ ein Schlüssel hinterlegt, antwortet die KI in neuen Tickets, bis jemand vom Team das Ticket übernimmt oder schreibt. Schalter: „System“ → „Funktionen“

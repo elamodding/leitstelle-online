@@ -15,6 +15,7 @@ const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', p
   topSpeed: 'Höchsttempo mit Sonderrechten in km/h, sonst gilt das der Größenklasse (topSpeed)',
   refitTank: 'Umrüsten: Löschwasser höchstens so viel Prozent mehr (refitTank)', refitPump: 'Umrüsten: Pumpenleistung höchstens so viel Prozent mehr (refitPump)',
   refitLoad: 'Umrüsten: Ladefläche höchstens so viel Prozent mehr (refitLoad)', refitSpeed: 'Umrüsten: Tempo höchstens so viel Prozent mehr (refitSpeed)',
+  treatmentPlaces: 'Plätze auf dem Behandlungsplatz, den es aufbauen kann (treatmentPlaces)',
   persons: 'Patienten oder Gefangene gleichzeitig (persons)', droneSeats: 'Plätze neben der Drohne, dann ist sie beim Alarmieren abwählbar (droneSeats)', order: 'Platz in der Kaufübersicht (order), kleine Zahlen zuerst' }
 /** `equipment`: ohne Angaben, die es nur bei Fahrzeugen gibt. */
 defineProps<{ equipment?: boolean }>()

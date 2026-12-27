@@ -232,6 +232,40 @@ class RewardTest extends AdminFixtures {
         assertThat(trip(vehicle)).isBetween(normal / 2 - 1000, normal / 2 + 1000);
     }
 
+    @Test
+    void speedBoosterHurriesVehiclesOnTheirWay() {
+        Client player = player();
+        Client other = player();
+        long vehicle = vehicle(player, station(player));
+        long foreign = vehicle(other, station(other));
+        long mission = mission(player, 600, 100);
+        travelMillis = 600_000;
+        try {
+            ok(player.alarm(mission, vehicle));
+            ok(other.alarm(mission(other, 600, 100), foreign));
+            // Ein Viertel ist geschafft.
+            for (long id : List.of(vehicle, foreign)) {
+                db.sql("UPDATE vehicles SET depart_at = now() - (arrive_at - depart_at) / 4, arrive_at = now() + (arrive_at - depart_at) * 3 / 4 WHERE id = :id").param("id", id).update();
+            }
+            long normal = trip(vehicle);
+            ok(use(player, give(player, "SPEED", "PLAYER")));
+            eventually().until(() -> trip(vehicle) < normal - 1000);
+            // Ein Viertel im alten Tempo, drei Viertel doppelt so schnell.
+            assertThat(trip(vehicle)).isBetween(normal * 5 / 8 - 1000, normal * 5 / 8 + 6000);
+            assertThat(trip(foreign)).isEqualTo(normal);
+            assertThat(value("SELECT mv.arrive_at = v.arrive_at FROM mission_vehicles mv JOIN vehicles v ON v.id = mv.vehicle_id WHERE v.id = :id", vehicle, Boolean.class)).isTrue();
+            assertThat(value("SELECT count(*) FROM jobs j JOIN vehicles v ON v.id = j.ref_id WHERE j.type = 'vehicle.arrive' AND j.run_at = v.arrive_at AND v.id = :id", vehicle, Long.class)).isEqualTo(1);
+
+            // Derselbe Booster zählt für diese Fahrt nur einmal.
+            long hurried = trip(vehicle);
+            db.sql("UPDATE jobs SET run_at = now() WHERE type = 'vehicle.booster'").update();
+            eventually().until(() -> value("SELECT count(*) FROM jobs WHERE type = 'vehicle.booster' AND run_at <= now() AND ref_id > :id", 0, Long.class) == 0);
+            assertThat(trip(vehicle)).isEqualTo(hurried);
+        } finally {
+            travelMillis = 600;
+        }
+    }
+
     private long trip(long vehicle) {
         return value("SELECT CAST(extract(epoch FROM arrive_at - depart_at) * 1000 AS bigint) FROM vehicles WHERE id = :id",
                 vehicle, Long.class);
@@ -268,6 +302,24 @@ class RewardTest extends AdminFixtures {
 
         ok(leave(member));
         assertThat(rewards(member).get("active")).isEmpty();
+    }
+
+    @Test
+    void joiningAnAllianceWithASpeedBoosterHurriesRunningTrips() {
+        Client owner = alliance(1).get(0);
+        Client joining = settled();
+        long vehicle = vehicle(joining, station(joining));
+        travelMillis = 600_000;
+        try {
+            ok(joining.alarm(mission(joining, 600, 100), vehicle));
+            long normal = trip(vehicle);
+            ok(use(owner, give(owner, "SPEED", "ALLIANCE")));
+            assertThat(trip(vehicle)).isEqualTo(normal);
+            join(owner, joining);
+            eventually().until(() -> trip(vehicle) < normal - 1000);
+        } finally {
+            travelMillis = 600;
+        }
     }
 
     @Test

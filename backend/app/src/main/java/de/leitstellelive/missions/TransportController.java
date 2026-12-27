@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/vehicles/{id}/transport")
 class TransportController {
 
-    record DepartRequest(long buildingId) {
+    /** @param postId statt eines Gebäudes ein Behandlungsplatz an der Einsatzstelle, genannt nach seinem Fahrzeug */
+    record DepartRequest(long buildingId, Long postId) {
     }
 
     private final TransportService transports;
@@ -36,7 +37,11 @@ class TransportController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void depart(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DepartRequest body) {
         long owner = duty.ofVehicle(user.id(), id);
-        transports.depart(owner, id, body.buildingId);
+        if (body.postId != null) {
+            transports.deliver(owner, id, body.postId);
+        } else {
+            transports.depart(owner, id, body.buildingId);
+        }
         duty.note(user, owner, id);
     }
 }

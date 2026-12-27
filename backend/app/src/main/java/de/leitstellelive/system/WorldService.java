@@ -143,6 +143,7 @@ public class WorldService {
         limits.put("buildTimeFactor", settings.getDouble("construction.timeFactor"));
         limits.put("buildMaxHours", settings.getLong("construction.maxHours"));
         limits.put("followUps", settings.getLong("missions.followUps"));
+        limits.put("treatmentMinPatients", settings.getLong("treatment.minPatients"));
         limits.put("pumpMaxFactor", settings.getDouble("missions.pumpMaxFactor"));
         limits.put("skipPerMinute", settings.getLong("construction.skipPerMinute"));
         limits.put("refundHours", settings.getLong("demolition.refundHours"));
@@ -201,7 +202,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics")) {
+                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

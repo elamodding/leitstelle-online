@@ -123,6 +123,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.chase` | Verfolgungsfahrt: Beginn, spätestes Ende und danach die neue Adresse (`Chases`) |
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
+| `vehicle.booster` | Ein Booster für die Fahrgeschwindigkeit beginnt: laufende Fahrten bekommen einen neuen Zeitplan (`missions/TripBooster`) |
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
 | `mission.dispatch` | Disponenten eines Spielers nach den Regeln ihrer Leitstelle: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
 | `alliance.event` | nächster Einsatz eines Verbandsevents, sein Ende und danach das Aufräumen liegen gebliebener Einsätze (`AllianceEvents`) |
@@ -703,6 +704,16 @@ Räume mit `user_id` gehören einem Spieler, ohne sie sind sie global. `staging_
 (`mission_id`) globale Lagen zu, eine Lage hat höchstens einen Raum. Endet eine Lage, fällt nur die Zuordnung weg. Ob der Raum noch gebraucht wird, entscheidet der Job
 `staging.close` unter der Sperre des Raums, denn wer schon einen Einsatz gesperrt hat, soll nicht auf den Raum warten.
 
+Zum Beginn einer Lage alarmiert der Job `staging.engage` alle Fahrzeuge des Raums. Bei einer Störung des Routings läuft er noch einmal. Wen er von unterwegs nicht erreicht, den holt `staging.follow`
+nach der Ankunft im Raum nach.
+
+## Behandlungsplatz
+
+Fahrzeuge mit `treatmentPlaces` bauen an der Einsatzstelle einen Platz auf: `vehicles.post_at` ist der Zeitpunkt, ab dem er steht. Ab dann gibt `Catalog.typeOf` dem Fahrzeug die Funktion RTW und so viele
+Plätze für Personen. Übergebene Patienten sind `ADMITTED` mit `post_id`, der Job `person.leave` macht den Platz wieder frei. `post_paid` sorgt dafür, dass jede Person nur einmal vergütet wird.
+`VehicleRepository.tryUpdate` löscht `post_at`, sobald das Fahrzeug die Einsatzstelle verlässt. Endet der Einsatz, legt der Job `treatment.clear` für alle, die noch dort liegen, einen Krankentransport an. Dort
+ist kein neuer Behandlungsplatz erlaubt.
+
 ## Routing und Zeitstempel
 
 Der Routing-Dienst lauscht nur auf 127.0.0.1 und bietet `/route`, `/detour`, `/matrix`, `/coverage`, `/snap` und `/health`. Das
@@ -711,8 +722,8 @@ Profil `einsatzfahrt` schließt Fuß-, Feld- und Waldwege aus.
 Eine Route ist eine Polyline aus `[lon, lat]` mit `times[i]` = Millisekunden seit Abfahrt je Punkt.
 GraphHopper liefert die Fahrzeit je Straßenabschnitt; innerhalb eines Abschnitts wird sie nach Strecke auf
 die Punkte verteilt. Das Backend skaliert die Zeiten: Anfahrt mit `routing.emergencyFactor` mal
-`speedFactor` des Fahrzeugtyps, Rückfahrt nur mit `speedFactor`, jeweils mal `routing.speedFactor` und nachts mal `night.speedFactor`. Beim Transport gilt der Faktor für
-Sonderrechte nur für Patienten, Gefangene werden nur mit `speedFactor` gefahren.
+`speedFactor` des Fahrzeugtyps, ohne Sonderrechte zählt `speedFactor` nur, wenn `speed.capped` aus ist, jeweils mal `routing.speedFactor` und nachts mal `night.speedFactor`. Beim Transport gilt der Faktor für
+Sonderrechte nur für Patienten, nicht für Gefangene. Das Wetter bremst die Straße, erst danach greift das Höchsttempo des Fahrzeugs.
 
 Gespeichert werden Route, `depart_at` und `arrive_at`. Server (`Route.positionAt`) und Client
 (`frontend/src/lib/route.ts`) berechnen die Position daraus; der Server sendet keine Positionen. Eine
@@ -778,7 +789,7 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 
 ## Tempo und Ampeln
 
-- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, zuletzt ein Booster. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
+- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, zuletzt ein Booster. Beginnt der erst unterwegs, verkürzt `Route.hurried` den Rest; `boost` in der Route merkt sich, was schon eingerechnet ist. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
 - `vehicles/TrafficLights` hält die Standorte der Ampeln aus `pois` (Art `SIGNAL`) sortiert im Speicher und legt Wartezeiten in die Strecke. Der Browser sieht nur die fertigen Zeiten
 - `lib/route.ts` rechnet die Geschwindigkeit aus der Bewegung, die das Fahrzeug auf der Karte wirklich macht
 

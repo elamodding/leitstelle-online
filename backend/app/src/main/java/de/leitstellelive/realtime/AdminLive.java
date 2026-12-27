@@ -49,7 +49,7 @@ public class AdminLive {
     public record Situation(Instant serverTime, List<LiveMission> missions, List<LiveVehicle> vehicles) {
     }
 
-    private static final int ROUTE_POINTS = 60;
+    private static final int ROUTE_POINTS = 200;
     /** Ohne die Kopien der Social-Media-Accounts. */
     private static final String MISSIONS = """
             SELECT m.id, m.version, m.user_id, u.name AS owner, m.alliance_id, a.tag, m.major, m.global,
@@ -153,7 +153,7 @@ public class AdminLive {
         return new LiveVehicle(rs.getLong("id"), rs.getLong("version"), rs.getLong("user_id"), rs.getString("owner"),
                 Sql.nullableLong(rs, "alliance_id"), rs.getString("callsign"), rs.getLong("type_id"),
                 rs.getInt("status"), Sql.nullableLong(rs, "current_mission_id"),
-                route == null ? null : route.thinned(ROUTE_POINTS), Sql.instant(rs, "depart_at"),
+                route == null ? null : route.simplified(ROUTE_POINTS), Sql.instant(rs, "depart_at"),
                 Sql.instant(rs, "arrive_at"), rs.getDouble("lat"), rs.getDouble("lon"), rs.getBoolean("school_trip"), Sql.nullableLong(rs, "staging_id"));
     }
 }

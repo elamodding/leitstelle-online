@@ -264,6 +264,11 @@ public class Catalog {
 
         /** So viel Prozent mehr je Umrüstung, nur vorhandene. */
         Map<Refit, Integer> refits();
+
+        /** Steht sein Behandlungsplatz? Dann versorgt es dort so viele Patienten, wie er Plätze hat. */
+        default boolean post() {
+            return false;
+        }
     }
 
     /** {@code count} Plätze, auf denen nur diese Fahrzeuge und Ausrüstung stehen dürfen. */
@@ -382,6 +387,11 @@ public class Catalog {
             return Math.max(1, capabilities.path("persons").asInt(1));
         }
 
+        /** So viele Patienten passen auf den Behandlungsplatz, den es an der Einsatzstelle aufbauen kann. 0: keiner. */
+        public int treatmentPlaces() {
+            return capabilities.path("treatmentPlaces").asInt();
+        }
+
         /** Fährt der Spieler dieses Fahrzeug wahlweise mit oder ohne Drohne? */
         public boolean droneChoice() {
             return capabilities.path("droneSeats").asInt() > 0;
@@ -446,7 +456,9 @@ public class Catalog {
     /** Zahlen, die nichts über die Leistung aussagen und sich deshalb nicht addieren. */
     private static final VehicleType NO_VEHICLE = new VehicleType(0, "", "", "", "", 0, 0, "", JsonNodeFactory.instance.objectNode(), 1, 0, List.of(), "",
             List.of(), true);
-    private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons", "droneSeats");
+    private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons", "droneSeats", "treatmentPlaces");
+    /** Versorgt gewöhnliche Patienten. */
+    public static final String AMBULANCE = "RTW";
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
@@ -539,12 +551,12 @@ public class Catalog {
         this.settings = settings;
     }
 
-    /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
     /** Ändert sich mit jedem Laden. Daran erkennt man, ob daraus Abgeleitetes noch gilt. */
     Object snapshot() {
         return data;
     }
 
+    /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
     public synchronized void reload() {
         // Was zu einer abgeschalteten Organisation gehört, gilt als nicht aktiv. Vorhandenes bleibt stehen.
         Set<String> closed = Set.copyOf(db.sql("SELECT substr(key, length(:prefix) + 1) FROM game_settings "
@@ -645,7 +657,13 @@ public class Catalog {
 
     private Data data() {
         if (data == null) {
-            reload();
+            // Unter der Sperre noch einmal nachsehen: Beim Start lädt der SeedLoader in einer offenen Transaktion. Wer hier auf ihn
+            // gewartet hat und dann selbst lädt, sähe dessen Inhalte noch nicht und überschriebe sie mit dem alten Stand.
+            synchronized (this) {
+                if (data == null) {
+                    reload();
+                }
+            }
         }
         return data;
     }
@@ -710,7 +728,7 @@ public class Catalog {
     /** Das Fahrzeug mit der Wahl des Spielers und allen Umrüstungen. */
     public VehicleType typeOf(Fitted vehicle) {
         VehicleType type = vehicleType(vehicle.typeId(), vehicle.drone());
-        if (vehicle.refits().isEmpty()) {
+        if (vehicle.refits().isEmpty() && !vehicle.post()) {
             return type;
         }
         ObjectNode changed = type.capabilities.deepCopy();
@@ -722,6 +740,12 @@ public class Catalog {
                 changed.put("tuned", refit.getValue());
             } else if (refit.getKey().value(type) > 0) {
                 changed.put(refit.getKey().capability, improved(type, refit.getKey(), refit.getValue()));
+            }
+        }
+        if (vehicle.post() && type.treatmentPlaces() > 0) {
+            changed.put("persons", type.treatmentPlaces());
+            if (!type.hasRole(AMBULANCE)) {
+                changed.withArray("roles").add(AMBULANCE);
             }
         }
         return new VehicleType(type.id, type.key, type.name, type.shortName, type.org, type.minCrew, type.maxCrew, type.radioCode, changed, speed, type.cost,

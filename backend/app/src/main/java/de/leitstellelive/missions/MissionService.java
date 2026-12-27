@@ -77,7 +77,7 @@ public class MissionService {
     static final String PHASE_JOB = "mission.phase";
     static final String CHASE_JOB = "mission.chase";
     private static final Duration EXPIRE_CHECK = Duration.ofHours(1);
-    private static final int MAX_VEHICLES_PER_ALARM = 50;
+    static final int MAX_VEHICLES_PER_ALARM = 50;
 
     /**
      * Ergebnis einer Alarmierung. Nicht mehr verfügbare Fahrzeuge werden gemeldet, der Rest rückt aus.
@@ -735,7 +735,7 @@ public class MissionService {
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
         List<Vehicle> staying = new ArrayList<>(vehicles.ofMission(mission.id()).stream().filter(v -> v.status() == 3 || v.atScene()).toList());
         // Wer noch am längsten fährt, dreht zuerst um. Vor Ort gehen die zuletzt gekauften zuerst.
-        List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && !caring.contains(v.id()))
+        List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && v.postAt() == null && !caring.contains(v.id()))
                 .sorted(Comparator.comparing((Vehicle v) -> v.status() != 3)
                         .thenComparing(v -> v.arriveAt() == null ? Instant.EPOCH : v.arriveAt(), Comparator.reverseOrder())
                         .thenComparing(Vehicle::id, Comparator.reverseOrder())).toList();
@@ -1127,6 +1127,7 @@ public class MissionService {
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
         long missionId = mission.id();
+        care.clearPosts(missionId, now);
         long led = leadership(mission);
         long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now);
         Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0));
@@ -1166,9 +1167,11 @@ public class MissionService {
         List<Unit> used = new ArrayList<>();
         long before = 0;
         boolean leaderOpen = led;
-        List<Helper> helpers = new ArrayList<>(present.stream().map(v -> new Helper(v.userId(), units(List.of(v)).get(0))).toList());
+        // Behandlungsplätze zählen, bis sie zusammen für alle Patienten reichen.
+        long bedless = persons.ofMission(mission.id()).stream().filter(p -> p.kind() == PersonRepository.Kind.PATIENT).count();
+        List<Helper> helpers = new ArrayList<>(present.stream().map(v -> new Helper(v.userId(), plain(v), postPlaces(v))).toList());
         // Ein abgesetzter Behälter zählt wie ein Fahrzeug. Zuletzt, damit niemand mit ihm andere verdrängt.
-        dropped.forEach(c -> helpers.add(new Helper(c.userId(), standing(c))));
+        dropped.forEach(c -> helpers.add(new Helper(c.userId(), standing(c), 0)));
         for (Helper helper : helpers) {
             used.add(helper.unit);
             long after = rules.evaluate(mission.requirements(), used).stream()
@@ -1177,7 +1180,9 @@ public class MissionService {
             boolean extra = open.removeIf(e -> e.helps(helper.unit.type()));
             boolean leads = leaderOpen && isCommand(used.get(used.size() - 1));
             leaderOpen &= !leads;
-            if (after > before || leads || extra) {
+            boolean post = helper.postPlaces > 0 && bedless > 0;
+            bedless -= helper.postPlaces;
+            if (after > before || leads || extra || post) {
                 if (!social.contains(helper.userId)) {
                     counts.merge(helper.userId, 1, Integer::sum);
                 }
@@ -1194,7 +1199,17 @@ public class MissionService {
                 mission.userId(), counts);
     }
 
-    private record Helper(long userId, Unit unit) {
+    /** @param postPlaces Plätze seines Behandlungsplatzes, ohne einen 0 */
+    private record Helper(long userId, Unit unit, int postPlaces) {
+    }
+
+    /** Für die Aufteilung zählt ein Behandlungsplatz für sich und nicht als viele Rettungswagen. */
+    private Unit plain(Vehicle v) {
+        return units(List.of(v.postAt() == null ? v : v.withoutPost())).get(0);
+    }
+
+    private int postPlaces(Vehicle v) {
+        return v.post() ? catalog.vehicleType(v.typeId()).treatmentPlaces() : 0;
     }
 
     /** Rundungsreste gehen an den Besitzer, bei Großlagen ({@code fixed} 0) an den ersten Beteiligten. */
@@ -1224,6 +1239,7 @@ public class MissionService {
             }
             if (isWorkDone(mission)) {
                 // Die Anforderungen waren erfüllt. Wer noch auf Versorgung wartet, kostet die Helfer nicht ihre Vergütung.
+                care.keepOnPosts(missionId, now);
                 care.dismissAll(missionId);
                 complete(mission, now);
             } else {
@@ -1271,6 +1287,8 @@ public class MissionService {
 
     /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */
     void abort(Mission mission, Instant now) {
+        care.keepOnPosts(mission.id(), now);
+        care.clearPosts(mission.id(), now);
         care.dismissAll(mission.id());
         release(mission.id(), now, v -> true);
         missions.close(mission.id(), State.EXPIRED, now);
@@ -1418,14 +1436,15 @@ public class MissionService {
         List<Unit> counting = new ArrayList<>(units(here));
         counting.addAll(standing);
         counting.addAll(units(without(transported, here)));
+        Map<Long, Integer> lying = here.stream().filter(Vehicle::post).findFirst().map(v -> persons.atPosts(v.missionId())).orElse(Map.of());
         return PersonCare.addNeeds(template, requirements, rules.evaluate(requirements, counting), needs,
-                here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene)).toList(), catalog);
+                here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene, lying.getOrDefault(v.id(), 0))).toList(), catalog);
     }
 
-    /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. */
+    /** Weiteralarmierte Fahrzeuge zählen als unterwegs, sonst sähe der Einsatz weiter unversorgt aus. Ihren Behandlungsplatz lassen sie zurück. */
     private static List<Vehicle> join(List<Vehicle> assigned, List<Vehicle> followers) {
         List<Vehicle> all = new ArrayList<>(assigned);
-        all.addAll(followers);
+        followers.stream().map(Vehicle::withoutPost).forEach(all::add);
         return all;
     }
 
