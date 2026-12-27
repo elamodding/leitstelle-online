@@ -75,7 +75,7 @@ public class ConstructionService implements JobHandler {
 
     static final String JOB = "building.construction";
     /** So viele Bauarbeiten laufen in einem Gebäude höchstens gleichzeitig. */
-    static final int PARALLEL = 2;
+    public static final int PARALLEL = 2;
 
     private final JdbcClient db;
     private final BuildingService buildings;
@@ -137,7 +137,7 @@ public class ConstructionService implements JobHandler {
             }
             Start start = first == null ? new Start(null, null) : first.apply(plan.type());
             VehicleType vehicle = start.vehicle();
-            long cost = allFirst ? prices.firstBuilding(plan.type()) : prices.building(plan.type(), stationsOf(userId));
+            long cost = price(userId, plan.type());
             long id = buildings.insert(plan, name, userId, null);
             db.sql("UPDATE buildings SET volunteer = :volunteer WHERE id = :id").param("volunteer", volunteer)
                     .param("id", id).update();
@@ -168,6 +168,11 @@ public class ConstructionService implements JobHandler {
             buildings.requireFirstVehicleAffordable(userId);
             return buildings.find(id).orElseThrow();
         });
+    }
+
+    /** So viel kostet dieses Gebäude den Spieler als nächstes. */
+    public long price(long userId, BuildingType type) {
+        return buildings.ofUser(userId).isEmpty() ? prices.firstBuilding(type) : prices.building(type, stationsOf(userId));
     }
 
     private void requireExperience(long userId, BuildingType type, boolean first) {

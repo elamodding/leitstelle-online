@@ -1,0 +1,130 @@
+package de.leitstellelive.blueprints;
+
+import de.leitstellelive.blueprints.StationPlanner.Draft;
+import de.leitstellelive.blueprints.StationPlanner.Item;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.content.Catalog.BuildingType;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.moderation.TextFilter;
+import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.users.SessionUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Echte Wachen übernehmen: lesen, vergleichen, bestätigen, bauen lassen. */
+@RestController
+@RequestMapping("/api/v1/blueprints")
+class BlueprintController {
+
+    /** @param type Gebäudetyp, {@code null} = selbst erkennen */
+    record ReadRequest(@NotBlank(message = "Bitte füge die Fahrzeugliste ein.")
+                       @Size(max = StationReader.MAX_LENGTH, message = "Der Text ist zu lang.") String text, @Size(max = 60) String type) {
+    }
+
+    record ItemRequest(@NotBlank @Size(max = 60) String key, @Min(1) @Max(StationPlanner.MAX_ITEMS) int count) {
+    }
+
+    /** @param kind Art der Wache, {@code null} ohne */
+    record PlanRequest(@NotBlank @Size(max = 60) String type, boolean volunteer, @Size(max = 60) String kind,
+                       @NotNull @Size(max = StationPlanner.MAX_ITEMS) List<@Valid @NotNull ItemRequest> items,
+                       @Size(max = 100) List<@NotNull @Size(max = 60) String> extensions,
+                       @DecimalMin(value = "-90", message = "Ungültige Position.") @DecimalMax(value = "90", message = "Ungültige Position.") Double lat,
+                       @DecimalMin(value = "-180", message = "Ungültige Position.") @DecimalMax(value = "180", message = "Ungültige Position.") Double lon) {
+        LatLon position() {
+            return lat == null || lon == null ? null : new LatLon(lat, lon);
+        }
+
+        List<Item> wanted() {
+            if (items.stream().mapToInt(ItemRequest::count).sum() > StationPlanner.MAX_ITEMS) {
+                throw ApiException.badRequest("Mehr als " + StationPlanner.MAX_ITEMS + " Fahrzeuge und Geräte gehen nicht in einen Plan.");
+            }
+            return items.stream().map(i -> new Item(i.key, i.count)).toList();
+        }
+
+        List<String> extras() {
+            return extensions == null ? List.of() : extensions;
+        }
+    }
+
+    record StartRequest(@NotBlank(message = "Bitte gib der Wache einen Namen.") @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
+                        @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String name,
+                        @Min(value = 0, message = "Der Rest darf nicht negativ sein.") @Max(1_000_000_000_000L) long keep, @Valid @NotNull PlanRequest plan) {
+    }
+
+    record ChangeRequest(boolean paused, @Min(value = 0, message = "Der Rest darf nicht negativ sein.") @Max(1_000_000_000_000L) long keep) {
+    }
+
+    private final StationReader reader;
+    private final StationPlanner planner;
+    private final BlueprintService blueprints;
+    private final TextFilter filter;
+
+    BlueprintController(StationReader reader, StationPlanner planner, BlueprintService blueprints, TextFilter filter) {
+        this.reader = reader;
+        this.planner = planner;
+        this.blueprints = blueprints;
+        this.filter = filter;
+    }
+
+    @GetMapping
+    List<BlueprintService.Blueprint> all(@AuthenticationPrincipal SessionUser user) {
+        return blueprints.of(user.id());
+    }
+
+    @PostMapping("/read")
+    StationReader.Reading read(@Valid @RequestBody ReadRequest body) {
+        blueprints.requireOpen();
+        return reader.read(body.text, body.type);
+    }
+
+    @PostMapping("/draft")
+    Draft draft(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody PlanRequest body) {
+        blueprints.requireOpen();
+        return planner.draft(user.id(), planner.station(body.type), body.kind, body.volunteer, body.wanted(), body.extras(), body.position());
+    }
+
+    @PostMapping
+    Building start(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody StartRequest body) {
+        filter.requireClean(body.name);
+        if (body.plan.position() == null) {
+            throw ApiException.badRequest("Bitte wähle einen Bauplatz.");
+        }
+        BuildingType type = planner.station(body.plan.type);
+        return blueprints.start(user.id(), type, body.name.strip(), body.plan.position(), body.plan.volunteer, body.plan.kind, body.plan.wanted(), body.plan.extras(), body.keep);
+    }
+
+    @PutMapping("/{id}")
+    List<BlueprintService.Blueprint> change(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody ChangeRequest body) {
+        blueprints.change(user.id(), id, body.paused, body.keep);
+        return blueprints.of(user.id());
+    }
+
+    @DeleteMapping("/{id}/steps/{key}")
+    List<BlueprintService.Blueprint> skip(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable String key) {
+        blueprints.skip(user.id(), id, key);
+        return blueprints.of(user.id());
+    }
+
+    @DeleteMapping("/{id}")
+    List<BlueprintService.Blueprint> cancel(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        blueprints.cancel(user.id(), id);
+        return blueprints.of(user.id());
+    }
+}

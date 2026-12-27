@@ -311,7 +311,7 @@ public class BuildingService {
     }
 
     /** @param name was gebaut werden soll: das Gebäude selbst oder eine Erweiterung, mit der eine Wache wie {@code type} zählt */
-    void requireTerrain(Catalog.BuildingType type, String name, LatLon position) {
+    public void requireTerrain(Catalog.BuildingType type, String name, LatLon position) {
         String terrain = type.capacity().terrain();
         if (terrain == null || !places.terrainNear(terrain, position, PlaceService.TERRAIN_DISTANCE, 1).isEmpty()) {
             return;

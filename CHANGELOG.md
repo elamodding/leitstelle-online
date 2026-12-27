@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.88.0
+
+Baue echte Wachen nach: Du fügst eine Fahrzeugliste ein, und das Spiel macht daraus einen vollständigen Bauplan.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Echte Wache übernehmen**
+
+- **Wo es steht:** Drücke auf „Bauen“. Oben findest du „Echte Wache übernehmen“ mit dem Knopf „Fahrzeugliste einfügen“
+- **Liste einfügen:** Kopiere die Fahrzeuge einer Wache, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank, oder tippe sie selbst ein. Eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter genügt.
+  Du kannst auch den Text der ganzen Seite kopieren, das Spiel sucht sich den Abschnitt mit den Fahrzeugen heraus. Funkrufnamen in der Zeile stören nicht, „2x RTW“ zählt als zwei, und Fahrzeuge außer Dienst bleiben draußen
+- **Nur Text, kein Link:** Das Spiel ruft keine fremden Websites ab, die meisten erlauben das nicht. Öffne die Seite also selbst und kopiere den Text
+- **Vergleichen:** Links siehst du jede Zeile deiner Liste, daneben das Fahrzeug, das das Spiel erkannt hat. Unsichere und unbekannte Zeilen sind markiert. Du kannst jedes Fahrzeug und jede Anzahl ändern,
+  Zeilen weglassen und weitere ergänzen
+- **Gebäude und Art der Wache:** Das Spiel erkennt, ob es eine Feuerwache, Rettungswache, Polizeiwache, ein THW-Ortsverband oder etwas anderes ist, und ob dort Freiwillige oder Hauptamtliche arbeiten. Auch das kannst du ändern
+- **Ausbauten kommen von selbst dazu:** Rechts steht, welche Erweiterungen und wie viele Stellplätze die Fahrzeuge brauchen. Weitere Ausbauten kannst du ergänzen. Was nicht geht, steht mit Begründung darunter
+- **Kosten und Bauzeit vorher sehen:** Du siehst die Summe für Gebäude, Ausbauten und Fahrzeuge und wie lange alles mindestens dauert. Preise und Bauzeiten sind dieselben wie sonst auch
+- **Bauplatz wählen und bestätigen:** Zum Schluss klickst du auf der Karte auf die richtige Stelle. Erst wenn du dort noch einmal bestätigst, wird gebaut
+
+**Der Bauplan**
+
+- **Baut von selbst weiter:** Sofort bezahlst du nur das Gebäude. Danach kauft und baut der Plan eins nach dem anderen, auch wenn du nicht spielst. Das erste Fahrzeug kommt zuerst, damit die Wache schnell ausrücken kann
+- **Wartet, wenn Credits fehlen:** Dann steht dabei, wofür wie viel fehlt, und es geht weiter, sobald genug da ist
+- **Credits behalten:** Lege fest, wie viele Credits immer übrig bleiben sollen, damit der Plan dir nicht alles ausgibt
+- **Alles im Blick:** Im Fenster der Wache siehst du, was fertig ist, was noch fehlt und was der Rest kostet. Du kannst den Plan anhalten, einzelne Teile weglassen oder ihn abbrechen. Was gebaut ist, bleibt dir
+- **Mehrere zugleich:** Bis zu zehn Baupläne können nebeneinander laufen. Im Baufenster stehen sie unter „Echte Wache übernehmen“
+- **Fertig:** Ist alles da, bekommst du eine Nachricht ins Postfach
+- **Lehrgänge startest du selbst:** Für manche Fahrzeuge braucht dein Personal eine Ausbildung. Welche das sind, steht beim Vergleich
+
+**Außerdem**
+
+- **Klingelnder Notruf:** Ist gerade ein kleines Fenster offen, zum Beispiel eine Bestätigung, erscheint der Hinweis am Computer jetzt oben. Bisher lag er manchmal über den Knöpfen des Fensters
+
 ## 0.87.0
 
 Dieses Update ist für das Team gemacht. Am Spiel selbst ändert sich nichts, du darfst aber mit schnelleren Antworten rechnen.

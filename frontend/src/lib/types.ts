@@ -1433,6 +1433,59 @@ export interface Patrols {
 }
 
 /** Vorgemerkter Bauplatz, nur für seinen Spieler sichtbar. */
+/** Eine Zeile der eingefügten Liste. `sure`: eindeutig erkannt, nicht nur über ein Kürzel wie „LF“. */
+export interface ReadLine {
+  text: string
+  key?: string
+  count: number
+  sure: boolean
+}
+/** Was der Server aus der Beschreibung einer echten Wache gelesen hat. `staffing`: VOLUNTEER, PROFESSIONAL oder der Schlüssel einer Art der Wache. */
+export interface StationReading {
+  name: string
+  type: string
+  staffing: string
+  /** Nur, wenn die eingefügte Seite eine Adresse enthält. */
+  address?: string
+  lines: ReadLine[]
+}
+export interface StationWish {
+  type: string
+  volunteer: boolean
+  kind?: string
+  items: { key: string; count: number }[]
+  extensions: string[]
+  lat?: number
+  lon?: number
+}
+/** Ausgerechneter Bauplan. `first` ist sofort fällig, `works` und `goods` nach und nach. `minutes` ohne Booster. */
+export interface StationDraft {
+  level: number
+  extensions: string[]
+  items: { key: string; count: number }[]
+  dropped: { key: string; count: number; reason: string }[]
+  first: number
+  works: number
+  goods: number
+  minutes: number
+  trainings: { key: string; count: number }[]
+}
+/** Laufender Bauplan einer Wache. */
+export interface Blueprint {
+  id: number
+  buildingId: number
+  paused: boolean
+  /** So viele Credits rührt er nicht an. */
+  keep: number
+  level: number
+  extensions: string[]
+  items: { key: string; count: number; left: number }[]
+  /** Warum es gerade nicht weitergeht. */
+  note?: string
+  /** Was der Rest noch kostet. */
+  cost: number
+  createdAt: string
+}
 export interface PlannedSite {
   id: number
   typeId: number
@@ -2055,7 +2108,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2415,7 +2468,7 @@ export type LiveEvent =
   | { type: 'quests.changed'; at: string; data: object }
   | { type: 'board.changed'; at: string; data: object }
   | { type: 'clinic.changed'; at: string; data: { id: number; trips: boolean } }
-  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' } }
+  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' | 'blueprints' } }
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }

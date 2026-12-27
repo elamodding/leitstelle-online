@@ -42,6 +42,15 @@ public final class Parking {
         return Math.min(loose, flexible) + vehicles.stream().filter(key -> !place(key, places, taken, new boolean[taken.length])).count() <= slots;
     }
 
+    /** So viele Anhänger und Behälter fänden keinen Platz, selbst wenn kein Fahrzeug allgemeine Stellplätze bräuchte. */
+    public static int missing(int flexible, List<Bay> bays, List<String> equipment) {
+        List<List<String>> places = new ArrayList<>();
+        bays.forEach(b -> places.addAll(java.util.Collections.nCopies(b.count(), b.types())));
+        String[] taken = new String[places.size()];
+        long loose = equipment.stream().filter(key -> !place(key, places, taken, new boolean[taken.length])).count();
+        return (int) Math.max(0, loose - flexible);
+    }
+
     /** Sucht einen Platz und räumt dafür andere um, wenn sie woanders unterkommen. */
     private static boolean place(String key, List<List<String>> places, String[] taken, boolean[] tried) {
         for (int i = 0; i < taken.length; i++) {

@@ -65,6 +65,8 @@ import FriendsDialog from './FriendsDialog.vue'
 import MedalDialog from './MedalDialog.vue'
 import PlayerDialog from './PlayerDialog.vue'
 import SiteDialog from './SiteDialog.vue'
+import TakeoverConfirm from './TakeoverConfirm.vue'
+import TakeoverDialog from './TakeoverDialog.vue'
 import BankDialog from './BankDialog.vue'
 import CentersDialog from './CentersDialog.vue'
 import ClinicsDialog from './ClinicsDialog.vue'
@@ -297,6 +299,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <AllianceEventDialog v-else-if="game.placing?.kind === 'event' && buildAt" :plan="game.placing" :position="buildAt" @close="buildAt = undefined" />
+    <TakeoverConfirm v-else-if="game.placing?.kind === 'takeover' && buildAt" :position="buildAt" @close="buildAt = undefined" />
     <StagingCreate v-else-if="game.placing?.kind === 'staging' && buildAt" :position="buildAt" @close="buildAt = undefined" />
     <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" :site="game.placing.site?.id" @close="closeBuild" />
@@ -309,6 +312,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
+    <TakeoverDialog v-else-if="game.dialog?.kind === 'takeover'" @close="game.dialog?.kind === 'takeover' && (game.dialog = null)" />
     <SiteDialog v-else-if="game.dialog?.kind === 'site'" :id="game.dialog.id" :key="`e${game.dialog.id}`" @close="game.dialog = null" />
     <CentersDialog v-else-if="game.dialog?.kind === 'centers'" @close="game.dialog = null" />
     <ClinicsDialog v-else-if="game.dialog?.kind === 'clinics'" @close="game.dialog = null" />

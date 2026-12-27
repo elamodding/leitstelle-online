@@ -7,7 +7,7 @@ import { formatNumber } from '@/lib/format'
 import { buildingIcon } from '@/lib/icons'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { BuildingType, Org } from '@/lib/types'
-import { useSites } from '@/lists'
+import { useBlueprints, useSites } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
 import OrgIcon from './OrgIcon.vue'
 import UiIcon from './UiIcon.vue'
@@ -84,6 +84,20 @@ function showSite(id: number, lat: number, lon: number) {
   game.focusOn(lat, lon, 14)
   game.dialog = { kind: 'site', id }
 }
+/** Echte Wachen aus einer Fahrzeugliste, und Baupläne, die gerade laufen. */
+const blueprints = useBlueprints()
+const running = computed(() => (blueprints.data ?? []).flatMap((p) => {
+  const building = game.buildings.get(p.buildingId)
+  return building ? [{ ...p, building, org: game.buildingType.get(building.typeId)?.org ?? 'fire' }] : []
+}))
+function takeOver() {
+  emit('close')
+  game.dialog = { kind: 'takeover' }
+}
+function showStation(id: number) {
+  emit('close')
+  game.dialog = { kind: 'building', id }
+}
 /** So viele eigene Räume gibt es schon. */
 const areas = computed(() => [...game.stagingAreas.values()].filter((a) => a.userId).length)
 function chooseArea() {
@@ -109,6 +123,14 @@ function chooseArea() {
         </button>
       </nav>
       <div class="groups">
+        <section v-if="blueprints.available && settled && !section && !text.trim()">
+          <h3>Echte Wache übernehmen</h3>
+          <div class="real">
+            <p>Du kennst eine Wache und ihre Fahrzeuge? Füge die Fahrzeugliste ein. Das Spiel sucht die passenden Fahrzeuge und Ausbauten heraus, du vergleichst und bestätigst, und die Wache wird nach und nach vollständig ausgebaut.</p>
+            <button v-if="game.has('blueprints')" class="btn btn-primary" @click="takeOver">Fahrzeugliste einfügen</button>
+          </div>
+          <ul v-if="running.length" class="sites"><li v-for="p in running" :key="p.id"><button class="btn" @click="showStation(p.buildingId)"><OrgIcon :org="p.org" :size="14" /> {{ p.building.name }} <small>{{ p.paused ? 'angehalten' : p.note ? 'wartet' : 'wird ausgebaut' }}</small></button></li></ul>
+        </section>
         <section v-if="planned.length && !section && !text.trim()">
           <h3>Vorgeplant <small>zusammen {{ formatNumber(planned.reduce((sum, s) => sum + s.price, 0)) }} Credits</small></h3>
           <ul class="sites"><li v-for="s in planned" :key="s.id"><button class="btn" @click="showSite(s.id, s.lat, s.lon)"><OrgIcon :org="s.type.org" :size="14" /> {{ s.name }} <small>{{ formatNumber(s.price) }}</small></button></li></ul>
@@ -161,6 +183,9 @@ nav small { margin-left: auto; color: var(--text-muted); font-weight: 400; font-
 .groups { display: grid; gap: 22px; }
 h3 { margin: 0 0 8px; font-size: 17px; }
 h3 small { color: var(--text-muted); font: 400 13px var(--font-body); }
+/* Zählt als Angebot, nicht als Gebäude. */
+.real { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 8px; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.real p { flex: 1 1 320px; margin: 0; }
 .sites { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sites .btn { display: flex; align-items: center; gap: 8px; }
 .sites small { color: var(--text-muted); }

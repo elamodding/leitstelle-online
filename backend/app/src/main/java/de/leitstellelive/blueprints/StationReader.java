@@ -1,0 +1,299 @@
+package de.leitstellelive.blueprints;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.BuildingType;
+import de.leitstellelive.core.ApiException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
+
+/**
+ * Liest aus der Beschreibung einer echten Wache, was dort steht. Eine Zeile ist ein Fahrzeug, ein Anhänger oder ein
+ * Behälter. Was nicht sicher passt, entscheidet danach der Spieler.
+ */
+@Component
+class StationReader {
+
+    /**
+     * @param key   erkannter Fahrzeug- oder Ausrüstungstyp, {@code null} = nicht erkannt
+     * @param sure  eindeutig erkannt, nicht nur über eine Sammelbezeichnung wie „LF“
+     */
+    record Line(String text, String key, int count, boolean sure) {
+    }
+
+    /**
+     * @param address steht nur in einer ganzen eingefügten Seite
+     * @param staffing VOLUNTEER, PROFESSIONAL oder der Schlüssel einer Art der Wache
+     */
+    record Reading(String name, String type, String staffing, String address, List<Line> lines) {
+    }
+
+    /**
+     * @param about  was über die Wache dasteht, ohne die Fahrzeuge
+     * @param goods  die Zeilen mit den Fahrzeugen
+     */
+    private record Page(String name, List<String> about, List<String> goods, String address) {
+    }
+
+    static final int MAX_LENGTH = 40_000;
+    private static final int MAX_LINES = 80;
+    private static final int MAX_COUNT = 20;
+    private static final Pattern FRONT_COUNT = Pattern.compile("^(\\d{1,2})\\s*[x×]\\s*(?=\\S)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BACK_COUNT = Pattern.compile("\\(?[x×]\\s*(\\d{1,2})\\)?\\s*$|\\((\\d{1,2})\\s*[x×]?\\)\\s*$", Pattern.CASE_INSENSITIVE);
+    /** Überschriften einer Wachen-Seite, deren ganzer Text eingefügt wurde. */
+    private static final Pattern GOODS_START = Pattern.compile("^(Fahrzeuge\\s*/\\s*Einsatzmittel|Fuhrpark|Fahrzeugliste)\\s*:?\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern GOODS_END = Pattern.compile("^(Adresse|Anschrift|Kontakt.*|Website.*|Impressum)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME = Pattern.compile("^Wache:\\s*(.+)$", Pattern.CASE_INSENSITIVE);
+    /** „Stapler (ehem. Radlader)“ ist ein Stapler. */
+    private static final Pattern FORMER = Pattern.compile("\\((ehem|früher|vorher|ex)\\b[^)]*\\)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern RETIRED = Pattern.compile("\\(?\\ba\\. ?D\\.\\)?|außer Dienst", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** Übliche Kürzel und Funkkennungen. Eine unbekannte Zeile ohne beides ist meistens gar kein Fahrzeug. */
+    private static final Pattern VEHICLE_LIKE = Pattern.compile("\\b(H?LF|TLF|TSF|KLF|MLF|DLA?K?|RW|GW|SW|ELW|KDOW|MTW|MTF|MZF|WLF|AB|RC|ANH|FWA|LKW|PKW|RTW|NEF|KTW|ITW|NAW"
+            + "|GKW|MZKW|MZGW|MLW|NEA|BOOT|KRAD|FUSTW|GRUKW)\\b|\\d{1,3}[/-]\\d{1,3}([/-]\\d{1,3})?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** Wörter, die auf den Typ des Gebäudes schließen lassen. */
+    private static final Map<String, String> NAME_HINTS = new LinkedHashMap<>();
+
+    static {
+        NAME_HINTS.put("feuerwehrtechnisches zentrum", "ftz");
+        NAME_HINTS.put("bundespolizei", "bundespolizeirevier");
+        NAME_HINTS.put("wasserschutzpolizei", "wasserschutzpolizei");
+        NAME_HINTS.put("bereitschaftspolizei", "bereitschaftspolizei");
+        NAME_HINTS.put("polizei", "polizeirevier");
+        NAME_HINTS.put("zoll", "zollamt");
+        NAME_HINTS.put("technisches hilfswerk", "thw-ortsverband");
+        NAME_HINTS.put("thw", "thw-ortsverband");
+        NAME_HINTS.put("bergwacht", "bergrettungswache");
+        NAME_HINTS.put("bergrettung", "bergrettungswache");
+        NAME_HINTS.put("wasserwacht", "wasserrettungswache");
+        NAME_HINTS.put("dlrg", "wasserrettungswache");
+        NAME_HINTS.put("feuerwehr", "feuerwache");
+        NAME_HINTS.put("feuerwache", "feuerwache");
+        NAME_HINTS.put("loeschzug", "feuerwache");
+        NAME_HINTS.put("rettungswache", "rettungswache");
+        NAME_HINTS.put("notarztstandort", "notarztstandort");
+        NAME_HINTS.put("bereitschaft", "seg-standort");
+        NAME_HINTS.put("abschlepp", "betriebshof");
+    }
+
+    /** @param sure eigener Name des Typs oder eine eindeutige andere Schreibweise */
+    private record Alias(List<String> tokens, String key, boolean sure) {
+        int length() {
+            return tokens.stream().mapToInt(String::length).sum();
+        }
+    }
+
+    private final Catalog catalog;
+    private final Map<String, List<String>> others;
+
+    StationReader(Catalog catalog, ObjectMapper mapper) throws IOException {
+        this.catalog = catalog;
+        try (InputStream in = StationReader.class.getResourceAsStream("/bos-aliases.json")) {
+            this.others = mapper.readValue(in, new TypeReference<Map<String, List<String>>>() { });
+        }
+    }
+
+    Map<String, List<String>> others() {
+        return others;
+    }
+
+    /** @param wanted Schlüssel des Gebäudetyps, {@code null} = selbst erkennen */
+    Reading read(String text, String wanted) {
+        List<String> rows = text.lines().map(StationReader::clean).filter(r -> !r.isEmpty()).toList();
+        Page page = page(rows);
+        String all = String.join(" ", tokens(String.join(" ", page.about) + " " + String.join(" ", page.goods)));
+        List<BuildingType> stations = catalog.buildingTypes().stream()
+                .filter(t -> t.active() && t.baseSlots() > 0 && t.capacity().buildableBy(false)).toList();
+        BuildingType type = wanted == null ? guess(page, all, stations)
+                : stations.stream().filter(t -> t.key().equals(wanted)).findFirst()
+                        .orElseThrow(() -> ApiException.badRequest("Diese Wache kannst du nicht bauen."));
+        String name = page.name == null ? name(rows, type) : page.name;
+        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, lines(page.goods, aliases(type)));
+    }
+
+    /** Aus einer ganzen Seite zählen nur der Abschnitt mit den Fahrzeugen und die Angaben davor, nicht das Menü. */
+    private static Page page(List<String> rows) {
+        int start = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            if (GOODS_START.matcher(rows.get(i)).find()) {
+                start = i;
+            }
+        }
+        if (start < 0) {
+            return new Page(null, rows.subList(0, Math.min(5, rows.size())), rows, null);
+        }
+        int end = start + 1;
+        while (end < rows.size() && !GOODS_END.matcher(rows.get(end)).matches()) {
+            end++;
+        }
+        List<String> goods = new ArrayList<>();
+        String first = GOODS_START.matcher(rows.get(start)).replaceFirst("");
+        if (!first.isEmpty()) {
+            goods.add(first);
+        }
+        goods.addAll(rows.subList(start + 1, end));
+        int head = Math.max(0, start - 15);
+        String name = null;
+        for (int i = start - 1; i >= 0 && name == null; i--) {
+            Matcher found = NAME.matcher(rows.get(i));
+            if (found.matches()) {
+                name = found.group(1).replaceAll("\\s+-\\s+BOS-Fahrzeuge.*$", "").strip();
+                head = i;
+            }
+        }
+        return new Page(name, rows.subList(head, start), goods, address(rows, end));
+    }
+
+    /** Straße und Ort nach „Adresse“, wenn eine Postleitzahl folgt. */
+    private static String address(List<String> rows, int at) {
+        StringBuilder text = new StringBuilder();
+        for (int i = at; i < Math.min(rows.size(), at + 4); i++) {
+            String row = i == at ? rows.get(i).replaceFirst("(?i)^(Adresse|Anschrift)\\s*:?\\s*", "") : rows.get(i);
+            text.append(text.isEmpty() || row.isEmpty() ? "" : ", ").append(row);
+            if (row.matches(".*\\b\\d{5}\\b.*")) {
+                return text.length() > 120 ? null : text.toString();
+            }
+        }
+        return null;
+    }
+
+    /** Der Typ, bei dem die meisten Zeilen passen. Bei Gleichstand entscheidet, was in der Überschrift steht. */
+    private BuildingType guess(Page page, String all, List<BuildingType> stations) {
+        String head = " " + String.join(" ", tokens(page.name + " " + String.join(" ", page.about))) + " ";
+        String hinted = hint(head);
+        String anywhere = hinted == null ? hint(" " + all + " ") : hinted;
+        BuildingType best = null;
+        double most = -1;
+        for (BuildingType type : stations) {
+            double score = lines(page.goods, aliases(type)).stream().filter(l -> l.key != null).mapToDouble(l -> l.sure ? 1 : 0.6).sum();
+            if (type.key().equals(anywhere)) {
+                score = score * 1.5 + 1;
+            }
+            if (score > most) {
+                most = score;
+                best = type;
+            }
+        }
+        return best;
+    }
+
+    private static String hint(String text) {
+        return NAME_HINTS.entrySet().stream().filter(e -> text.contains(e.getKey())).map(Map.Entry::getValue).findFirst().orElse(null);
+    }
+
+    private static String staffing(BuildingType type, String all) {
+        String text = " " + all + " ";
+        String kind = type.extensions().stream().filter(Catalog.Extension::atBuild)
+                .filter(e -> text.contains(" " + String.join(" ", tokens(e.name())) + " ") || e.key().equals("werkfeuerwehr") && text.contains(" wf "))
+                .map(Catalog.Extension::key).findFirst().orElse(null);
+        if (kind != null) {
+            return kind;
+        }
+        if (!type.capacity().volunteerOption()) {
+            return "PROFESSIONAL";
+        }
+        if (text.contains("berufsfeuerwehr") || text.contains(" bf ") || text.contains("hauptamtlich")) {
+            return "PROFESSIONAL";
+        }
+        return "VOLUNTEER";
+    }
+
+    /** Die erste Zeile, die wie eine Wache klingt, sonst ein Vorschlag. */
+    private String name(List<String> rows, BuildingType type) {
+        return rows.stream().limit(15).filter(r -> r.length() >= 4 && r.length() <= 60 && !VEHICLE_LIKE.matcher(r).find())
+                .filter(r -> hint(" " + String.join(" ", tokens(r)) + " ") != null || r.toLowerCase(Locale.GERMAN).contains("wache")).findFirst().orElse(type.name());
+    }
+
+    private List<Line> lines(List<String> rows, List<Alias> aliases) {
+        List<Line> result = new ArrayList<>();
+        for (String row : rows) {
+            int count = 1;
+            String rest = row;
+            Matcher front = FRONT_COUNT.matcher(row);
+            Matcher back = BACK_COUNT.matcher(row);
+            if (front.find()) {
+                count = Integer.parseInt(front.group(1));
+                rest = row.substring(front.end());
+            } else if (back.find()) {
+                count = Integer.parseInt(back.group(1) == null ? back.group(2) : back.group(1));
+                rest = row.substring(0, back.start());
+            }
+            // Außer Dienst gestellte Fahrzeuge stehen zwar noch in der Liste, aber nicht mehr in der Halle.
+            Alias hit = RETIRED.matcher(row).find() ? null : match(tokens(FORMER.matcher(rest).replaceAll(" ")), aliases);
+            if (hit != null || VEHICLE_LIKE.matcher(row).find()) {
+                result.add(new Line(row.length() > 120 ? row.substring(0, 119) + "…" : row, hit == null ? null : hit.key,
+                        Math.max(1, Math.min(MAX_COUNT, count)), hit != null && hit.sure));
+            }
+            if (result.size() >= MAX_LINES) {
+                break;
+            }
+        }
+        return result;
+    }
+
+    /** Die längste passende Bezeichnung, damit „LF 20 KatS“ nicht als „LF 20“ gilt. */
+    private static Alias match(List<String> words, List<Alias> aliases) {
+        for (Alias alias : aliases) {
+            for (int i = 0; i + alias.tokens.size() <= words.size(); i++) {
+                if (words.subList(i, i + alias.tokens.size()).equals(alias.tokens)) {
+                    return alias;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Bezeichnungen für alles, was es in diesem Gebäude mit allen Ausbauten gibt, die längsten zuerst. */
+    private List<Alias> aliases(BuildingType type) {
+        Map<List<String>, Alias> found = new HashMap<>();
+        catalog.vehicleTypes().stream().filter(v -> v.active() && v.allowedBuildings().contains(type.key()))
+                .forEach(v -> add(found, v.key(), v.shortName(), v.name()));
+        catalog.equipmentTypes().stream().filter(e -> e.active() && e.allowedBuildings().contains(type.key()))
+                .forEach(e -> add(found, e.key(), e.shortName(), e.name()));
+        return found.values().stream().sorted(Comparator.comparingInt(Alias::length).reversed().thenComparing(Alias::key)).toList();
+    }
+
+    private void add(Map<List<String>, Alias> found, String key, String shortName, String name) {
+        put(found, new Alias(tokens(shortName), key, true), true);
+        put(found, new Alias(tokens(name), key, true), true);
+        for (String other : others.getOrDefault(key, List.of())) {
+            List<String> tokens = tokens(other);
+            // Ein einzelnes Kürzel wie „LF“ kann vieles sein.
+            put(found, new Alias(tokens, key, tokens.size() > 1 || other.length() > 6), false);
+        }
+    }
+
+    /** Der eigene Name eines Typs geht vor einer anderen Schreibweise. */
+    private static void put(Map<List<String>, Alias> found, Alias alias, boolean own) {
+        if (!alias.tokens.isEmpty()) {
+            if (own) {
+                found.put(alias.tokens, alias);
+            } else {
+                found.putIfAbsent(alias.tokens, alias);
+            }
+        }
+    }
+
+    private static String clean(String row) {
+        return row.replaceAll("[\\p{Cntrl}\\u00a0]+", " ").replaceAll("^[\\s•·*–-]+", "").strip();
+    }
+
+    /** Kleinbuchstaben ohne Umlaute, an Sonderzeichen und zwischen Buchstaben und Ziffern getrennt: „HLF20/16“ → hlf, 20, 16. */
+    static List<String> tokens(String text) {
+        String plain = text.toLowerCase(Locale.GERMAN).replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
+        plain = Normalizer.normalize(plain, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .replaceAll("(?<=[a-z])(?=\\d)|(?<=\\d)(?=[a-z])", " ");
+        return Pattern.compile("[^a-z0-9]+").splitAsStream(plain).filter(t -> !t.isEmpty()).toList();
+    }
+}
